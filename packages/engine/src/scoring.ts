@@ -1,0 +1,166 @@
+import { sumEyes } from './cards.js';
+import { isKaroAss, isKreuzBube } from './rules.js';
+import type { GameResult, GameState, Party, Play, ScoreItem, SpecialKey } from './types.js';
+import { levelIndex, otherParty } from './types.js';
+
+/** Augen, die eine Partei gegen eine gegnerische Absage der Stufe 1–4 mindestens braucht (TSR 7.1). */
+const BREAK_ABSAGE = [0, 90, 60, 30, 0];
+/** Augen, die eine Partei für die eigene Absage der Stufe 1–3 braucht; Stufe 4 ("schwarz") verlangt alle Stiche. */
+const MEET_ABSAGE = [0, 151, 181, 211, 0];
+/** Für (e)/(f): erreichte Augen gegen gegnerische Absage der Stufe 1–4. */
+const AGAINST_ABSAGE = [0, 120, 90, 60, 30];
+const AGAINST_KEYS = ['', 'gegen-keine90', 'gegen-keine60', 'gegen-keine30', 'gegen-schwarz'];
+const ABSAGE_KEYS = ['', 'keine90', 'keine60', 'keine30', 'schwarz'];
+
+interface PartyStats {
+  eyes: number;
+  tricks: number;
+  level: number;
+}
+
+/** Hat die Partei ihr Ziel erreicht (TSR 7.1.1 / 7.1.2)? */
+function wins(own: PartyStats, opp: PartyStats, party: Party): boolean {
+  if (own.level >= 1) {
+    return own.level === 4 ? opp.tricks === 0 : own.eyes >= MEET_ABSAGE[own.level]!;
+  }
+  if (opp.level >= 1) {
+    return opp.level === 4 ? own.tricks > 0 : own.eyes >= BREAK_ABSAGE[opp.level]!;
+  }
+  // Ohne Absagen: Re braucht 121, Kontra 120. Hat nur die Gegenseite angesagt, genügen 120.
+  const onlyOppAnnounced = opp.level === 0 && own.level < 0;
+  if (party === 're') return own.eyes >= (onlyOppAnnounced ? 120 : 121);
+  return own.eyes >= (own.level === 0 && opp.level < 0 ? 121 : 120);
+}
+
+/** Punkte nach TSR 7.2.2 (a): unter 90/60/30/schwarz, gutgeschrieben der Gegenpartei von `loser`. */
+function underItems(loser: PartyStats, beneficiary: Party): ScoreItem[] {
+  const items: ScoreItem[] = [];
+  const add = (key: string) => items.push({ key, party: beneficiary, points: 1, special: false });
+  if (loser.eyes < 90) add('unter90');
+  if (loser.eyes < 60) add('unter60');
+  if (loser.eyes < 30) add('unter30');
+  if (loser.tricks === 0) add('schwarz');
+  return items;
+}
+
+/** Punkte nach TSR 7.2.2 (e)/(f): von `party` erreichte Augen gegen Absagen der Gegenpartei. */
+function againstItems(own: PartyStats, opp: PartyStats, party: Party): ScoreItem[] {
+  const items: ScoreItem[] = [];
+  for (let l = 1; l <= opp.level; l++) {
+    if (own.eyes >= AGAINST_ABSAGE[l]!) items.push({ key: AGAINST_KEYS[l]!, party, points: 1, special: false });
+  }
+  return items;
+}
+
+function specialItems(state: GameState, parties: Party[], winner: Party | null, solo: boolean): ScoreItem[] {
+  const items: ScoreItem[] = [];
+  const scopes = state.config.rules.specials;
+  const on = (key: SpecialKey) => scopes[key] === 'alle' || (scopes[key] === 'ohne-soli' && !solo);
+  // "Gegen die Kreuz Damen" nur im Normalspiel (TSR 7.2.3).
+  if (winner === 'kontra' && !solo) items.push({ key: 'gegen-die-alten', party: 'kontra', points: 1, special: true });
+  state.tricks.forEach((t, i) => {
+    const winnerParty = parties[t.winner]!;
+    const trickNumber = i + 1;
+    const add = (key: string) => items.push({ key, party: winnerParty, points: 1, special: true, trickNumber });
+    const last = trickNumber === state.tricks.length;
+    const winningCard = t.plays.find((p) => p.seat === t.winner)!.card;
+    const caught = (p: Play) => parties[p.seat] !== winnerParty;
+
+    if (on('doppelkopf') && t.eyes >= 40) add('doppelkopf');
+    if (on('fuchsGefangen')) for (const p of t.plays) if (isKaroAss(p.card) && caught(p)) add('fuchs');
+    if (!last) return;
+    if (on('karlchen') && isKreuzBube(winningCard)) add('karlchen');
+    if (on('karlchenGefangen')) for (const p of t.plays) if (isKreuzBube(p.card) && caught(p)) add('karlchen-gefangen');
+    if (on('fuchsAmSchwanz') && isKaroAss(winningCard)) add('fuchs-am-schwanz');
+  });
+  return items;
+}
+
+/** Ergebnis, wenn kein Spiel zustande kam (geschmissen). */
+export function noGameResult(): GameResult {
+  return {
+    scoring: 'kein-spiel',
+    parties: ['kontra', 'kontra', 'kontra', 'kontra'],
+    eyes: { re: 0, kontra: 0 },
+    tricks: { re: 0, kontra: 0 },
+    winner: null,
+    items: [],
+    reValue: 0,
+    scores: [0, 0, 0, 0],
+  };
+}
+
+/** Rechnet ein beendetes Spiel nach TSR 7 ab (Plus-Minus-Wertung). */
+export function scoreGame(state: GameState): GameResult {
+  const contract = state.contract!;
+  const parties = state.parties.map((p) => p ?? 'kontra') as [Party, Party, Party, Party];
+  const solo =
+    contract.type === 'solo' ||
+    contract.type === 'stille-hochzeit' ||
+    (contract.type === 'hochzeit' && contract.partner === null);
+
+  const stats = (party: Party): PartyStats => {
+    const won = state.tricks.filter((t) => parties[t.winner] === party);
+    return {
+      eyes: sumEyes(won.flatMap((t) => t.plays.map((p) => p.card))),
+      tricks: won.length,
+      level: state.announcements.filter((a) => a.party === party).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1),
+    };
+  };
+  const re = stats('re');
+  const kontra = stats('kontra');
+  const of = (p: Party) => (p === 're' ? re : kontra);
+
+  const reWins = wins(re, kontra, 're');
+  const kontraWins = wins(kontra, re, 'kontra');
+  if (reWins && kontraWins) throw new Error('Interner Fehler: beide Parteien gewinnen');
+  const winner: Party | null = reWins ? 're' : kontraWins ? 'kontra' : null;
+
+  const items: ScoreItem[] = [];
+  if (winner) {
+    const loser = otherParty(winner);
+    const add = (key: string, points = 1) => items.push({ key, party: winner, points, special: false });
+    add('gewonnen');
+    items.push(...underItems(of(loser), winner));
+    // (b) Ansagen, (c)/(d) Absagen – zählen immer für den Gewinner.
+    const rules = state.config.rules;
+    for (const p of ['re', 'kontra'] as const) {
+      const lvl = of(p).level;
+      if (lvl >= 0 && !rules.announcementsDouble) add(`${p}-angesagt`, rules.onePointPerAnnouncement ? 1 : 2);
+      for (let l = 1; l <= lvl; l++) add(`${p}-${ABSAGE_KEYS[l]}`);
+    }
+    items.push(...againstItems(of(winner), of(loser), winner));
+    // Hausregel: Re und Kontra verdoppeln jeweils den bisherigen Spielwert.
+    if (rules.announcementsDouble) {
+      for (const p of ['re', 'kontra'] as const) {
+        if (of(p).level < 0) continue;
+        const value = items.reduce((sum, it) => sum + it.points, 0);
+        add(`${p}-verdoppelt`, value);
+      }
+    }
+  } else {
+    // TSR 7.1.3: Keine Partei gewinnt – nur (a), (e), (f) und Sonderpunkte.
+    items.push(...underItems(kontra, 're'), ...underItems(re, 'kontra'));
+    items.push(...againstItems(re, kontra, 're'), ...againstItems(kontra, re, 'kontra'));
+  }
+  items.push(...specialItems(state, parties, winner, solo));
+
+  const reValue = items.reduce((sum, it) => sum + (it.party === 're' ? it.points : -it.points), 0);
+  const scores = parties.map((p) => {
+    const sign = p === 're' ? 1 : -1;
+    const factor = solo && p === 're' ? 3 : 1;
+    return sign * factor * reValue + 0; // "+ 0" normalisiert -0 zu 0
+  }) as [number, number, number, number];
+
+  return {
+    scoring: solo ? 'solo' : 'normal',
+    parties,
+    eyes: { re: re.eyes, kontra: kontra.eyes },
+    tricks: { re: re.tricks, kontra: kontra.tricks },
+    winner,
+    items,
+    reValue,
+    scores,
+  };
+}
+

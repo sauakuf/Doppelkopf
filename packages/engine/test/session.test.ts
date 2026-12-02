@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type GameState,
+  type PartialTableSettings,
+  type SessionState,
+  applyAction,
+  createGame,
+  createRng,
+  createSession,
+  dealHands,
+  nextGame,
+  randomBotAction,
+  recordGame,
+  resolveTableSettings,
+  totalDeals,
+} from '../src/index.js';
+
+/** Spielt eine ganze Runde mit Zufallsspielern. `soloRate` steuert, wie oft freiwillig Solo gemeldet wird. */
+function playSession(names: string[], settings: PartialTableSettings, reservationRate = 0) {
+  let session: SessionState = createSession(names, resolveTableSettings({ ...settings, playerCount: names.length }));
+  const games: { forced: number | null; dealer: number; contract: string; seatPlayers: number[] }[] = [];
+  let seed = 1;
+  for (let next = nextGame(session); next; next = nextGame(session)) {
+    const rng = createRng(seed);
+    let g: GameState = createGame(next.config, dealHands(seed++, next.config.rules));
+    while (g.phase !== 'finished') g = applyAction(g, randomBotAction(g, rng, { reservationRate })!);
+    games.push({
+      forced: next.config.forcedSoloist === null ? null : next.seatPlayers[next.config.forcedSoloist]!,
+      dealer: session.dealer,
+      contract: g.contract!.type,
+      seatPlayers: next.seatPlayers,
+    });
+    session = recordGame(session, g, next);
+    if (games.length > 500) throw new Error('Endlosschleife');
+  }
+  return { session, games };
+}
+
+describe('Spielrunde', () => {
+  it('4 Spieler, 4 Runden: 16 Gaben, Geber wechselt reihum', () => {
+    const { session, games } = playSession(['A', 'B', 'C', 'D'], { rounds: 4, rules: { pflichtsolo: false } });
+    expect(totalDeals(session)).toBe(16);
+    expect(session.finished).toBe(true);
+    expect(session.dealsDone).toBe(16);
+    const regular = games.filter((g) => g.contract !== 'geschmissen');
+    expect(regular).toHaveLength(16);
+    expect(regular.map((g) => g.dealer)).toEqual([0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]);
+    expect(session.totals.reduce((a, b) => a + b, 0)).toBe(0);
+    expect(session.games.every((g) => g.report.meta.gameNumber !== undefined)).toBe(true);
+  });
+
+  it('5–7 Spieler: der Geber und ggf. seine rechten Nachbarn setzen aus', () => {
+    const { session, games } = playSession(['A', 'B', 'C', 'D', 'E', 'F'], { rounds: 4, rules: { pflichtsolo: false } });
+    expect(totalDeals(session)).toBe(24);
+    const first = games[0]!;
+    expect(first.dealer).toBe(0);
+    expect(first.seatPlayers).toEqual([1, 2, 3, 4]); // 0 (Geber) und 5 setzen aus
+    // Jeder spielt gleich oft
+    const regular = games.filter((g) => g.contract !== 'geschmissen');
+    const played = [0, 1, 2, 3, 4, 5].map((p) => regular.filter((g) => g.seatPlayers.includes(p)).length);
+    expect(new Set(played).size).toBe(1);
+    expect(session.totals.reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
+  it('1–3 Spieler werden mit Computergegnern aufgefüllt', () => {
+    const session = createSession(['Till', 'Anna'], resolveTableSettings({ playerCount: 2 }));
+    expect(session.players).toEqual([
+      { name: 'Till', computer: false },
+      { name: 'Anna', computer: false },
+      { name: 'Computer 1', computer: true },
+      { name: 'Computer 2', computer: true },
+    ]);
+    expect(totalDeals(session)).toBe(64);
+  });
+
+  it('Pflichtsolo mit Strafpunkten: wer keins gespielt hat, verliert Punkte', () => {
+    const { session } = playSession(['A', 'B', 'C', 'D'], { rounds: 6 });
+    const owing = session.owesPflichtsolo.flatMap((o, p) => (o ? [p] : []));
+    expect(owing.length).toBeGreaterThan(0); // Zufallsspieler melden kein Solo
+    // −1 je mitgespielter Runde, die drei anderen bekommen je ein Drittel
+    for (const offender of owing) {
+      expect(session.penalties).toContainEqual({ player: offender, points: -6, reason: 'pflichtsolo-fehlt' });
+      for (const p of [0, 1, 2, 3].filter((x) => x !== offender)) {
+        expect(session.penalties).toContainEqual({ player: p, points: 2, reason: 'anteil' });
+      }
+    }
+    expect(session.totals.reduce((a, b) => a + b, 0)).toBeCloseTo(0);
+  });
+
+  it('Pflichtsoli angehängt: nach der letzten Runde reihum', () => {
+    const { session, games } = playSession(['A', 'B', 'C', 'D', 'E'], { rounds: 4, rules: { pflichtsoloMode: 'angehaengt' } });
+    expect(session.owesPflichtsolo.every((o) => !o)).toBe(true);
+    const appended = games.slice(-5);
+    expect(appended.map((g) => g.forced)).toEqual([1, 2, 3, 4, 0]); // reihum ab links vom Geber
+    expect(appended.every((g) => g.contract === 'solo')).toBe(true);
+    // Der Vorgeführte sitzt auf Vorhand
+    expect(appended.every((g) => g.seatPlayers[0] === g.forced)).toBe(true);
+    expect(games.slice(0, -5).every((g) => g.forced === null)).toBe(true);
+    expect(session.penalties).toEqual([]);
+  });
+
+  it('Vorführung: in den letzten Runden reihum verpflichtet', () => {
+    const { session, games } = playSession(['A', 'B', 'C', 'D'], { rounds: 4, rules: { pflichtsoloMode: 'vorfuehrung' } });
+    expect(session.owesPflichtsolo.every((o) => !o)).toBe(true);
+    const forced = games.filter((g) => g.forced !== null);
+    expect(forced).toHaveLength(4);
+    // Vorführungen beginnen erst, wenn offene Pflichtsoli = verbleibende Gaben
+    const firstForced = games.findIndex((g) => g.forced !== null);
+    expect(games.slice(0, firstForced).filter((g) => g.contract !== 'geschmissen').length).toBe(12);
+  });
+
+  it('Nach Schmeißen gibt derselbe Spieler neu', () => {
+    const { games } = playSession(['A', 'B', 'C', 'D'], { rounds: 8, rules: { pflichtsolo: false } }, 0.6);
+    const i = games.findIndex((g) => g.contract === 'geschmissen');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(games[i + 1]!.dealer).toBe(games[i]!.dealer);
+  });
+});

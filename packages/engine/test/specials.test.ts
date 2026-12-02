@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_RULES,
+  type GameConfig,
+  type RuleSet,
+  createDeck,
+  createGame,
+  defaultConfig,
+  isTrump,
+  legalReservations,
+  trumpOrder,
+} from '../src/index.js';
+import { act, autoPlay, declareAll, handsWith, playId } from './helpers.js';
+
+const cfg = (rules: Partial<RuleSet> = {}, over: Partial<GameConfig> = {}): GameConfig => ({
+  ...defaultConfig(0, { ...DEFAULT_RULES, ...rules }),
+  ...over,
+});
+const types = (rs: { type: string }[]) => [...new Set(rs.map((r) => r.type))];
+
+describe('Weitere Soli', () => {
+  const count = (scheme: Parameters<typeof isTrump>[1]) => createDeck().filter((c) => isTrump(c, scheme)).length;
+
+  it('Trumpfanzahl und Reihenfolge', () => {
+    expect(count('rein-herz')).toBe(12);
+    expect(count('buben-damen')).toBe(16);
+    expect(count('koehler')).toBe(24);
+    expect(count('asse')).toBe(8);
+    expect(count('neunen')).toBe(8);
+    expect(trumpOrder('rein-herz').map((f) => f.rank)).toEqual(['A', '10', 'K', 'D', 'B', '9']);
+    expect(trumpOrder('koehler').map((f) => `${f.suit}-${f.rank}`).slice(0, 5)).toEqual([
+      'kreuz-K', 'pik-K', 'herz-K', 'karo-K', 'kreuz-D',
+    ]);
+    expect(trumpOrder('zehnen')[0]).toEqual({ suit: 'kreuz', rank: '10' });
+  });
+
+  it('nur erlaubte Soli dürfen gemeldet werden', () => {
+    const s = createGame(cfg(), handsWith({}));
+    const soli = legalReservations(s, 1).flatMap((r) => (r.type === 'solo' ? [r.kind] : []));
+    expect(soli).toEqual(['normal', 'karo', 'herz', 'pik', 'kreuz', 'rein-karo', 'rein-herz', 'rein-pik', 'rein-kreuz', 'damen', 'buben', 'fleischlos']);
+    expect(() => act(s, { type: 'declare', seat: 1, reservation: { type: 'solo', kind: 'koehler' } })).toThrow(/nicht erlaubt/);
+    const all = { ...DEFAULT_RULES.soli, koehler: true, neunen: true };
+    expect(legalReservations(createGame(cfg({ soli: all }), handsWith({})), 1).some((r) => r.type === 'solo' && r.kind === 'koehler')).toBe(true);
+  });
+});
+
+describe('Schweine', () => {
+  // Kreuz Damen getrennt, Karo-Karten so verteilt, dass nur Sitz 2 ein Schwein (beide Karo Asse) hat.
+  const base = {
+    1: 'herz-10-1',
+    2: 'karo-A-1 karo-A-2',
+    3: 'kreuz-D-1 karo-10-1 karo-K-1 karo-9-1',
+    0: 'kreuz-D-2 karo-10-2 karo-K-2 karo-9-2',
+  } as const;
+
+  it('Schwein sticht die Dulle', () => {
+    let s = declareAll(createGame(cfg(), handsWith(base)));
+    expect(s.schweine).toEqual([{ suit: 'karo', rank: 'A', level: 'schwein', holder: 2 }]);
+    s = playId(s, 'herz-10-1');
+    s = playId(s, 'karo-A-1');
+    s = autoPlay(s, (x) => x.tricks.length === 1);
+    expect(s.tricks[0]!.winner).toBe(2);
+  });
+
+  it('Wildsau über Schwein, Stufen über dem Maximum gelten nicht', () => {
+    const hands = handsWith({ ...base, 3: 'kreuz-D-1 karo-10-1 karo-K-1', 0: 'kreuz-D-2 karo-10-2 karo-K-2 karo-9-1 karo-9-2' });
+    const s = declareAll(createGame(cfg(), hands));
+    expect(s.schweine.map((x) => `${x.level}@${x.holder}`)).toEqual(['wildsau@0', 'schwein@2']);
+    const limited = declareAll(createGame(cfg({ maxSchwein: 'hyperschwein' }), hands));
+    expect(limited.schweine.map((x) => x.level)).toEqual(['schwein']);
+    const none = declareAll(createGame(cfg({ maxSchwein: null }), hands));
+    expect(none.schweine).toEqual([]);
+  });
+
+  it('Schwein-Karten sind einstellbar; im Solo nur beim normalen Solo', () => {
+    const hands = handsWith(base);
+    const s = declareAll(createGame(cfg({ schweinRanks: { schwein: 'K', superschwein: '10', hyperschwein: 'A', wildsau: '9' } }), hands));
+    expect(s.schweine.map((x) => `${x.level}:${x.rank}`)).toEqual(['hyperschwein:A']);
+    const farbsolo = declareAll(createGame(cfg(), hands), { 1: { type: 'solo', kind: 'karo' } });
+    expect(farbsolo.schweine).toEqual([]);
+    // Nur im "normalen" Solo gelten Schweine
+    const solo = declareAll(createGame(cfg(), hands), { 1: { type: 'solo', kind: 'normal' } });
+    expect(solo.schweine.map((x) => x.level)).toEqual(['schwein']);
+    expect(declareAll(createGame(cfg(), hands), { 1: { type: 'solo', kind: 'damen' } }).schweine).toEqual([]);
+  });
+});
+
+describe('Schmeißen', () => {
+  const volle = 'kreuz-A-1 kreuz-A-2 kreuz-10-1 kreuz-10-2 pik-A-1 pik-A-2 pik-10-1';
+
+  it('bei 7 Vollen: Spiel endet ohne Wertung', () => {
+    const s = createGame(cfg(), handsWith({ 1: volle, 3: 'kreuz-D-1' }));
+    expect(types(legalReservations(s, 1))).toContain('schmeissen');
+    expect(types(legalReservations(s, 2))).not.toContain('schmeissen');
+    const done = declareAll(s, { 1: { type: 'schmeissen' } });
+    expect(done.phase).toBe('finished');
+    expect(done.contract).toEqual({ type: 'geschmissen', seat: 1, reason: 'schmeissen' });
+    expect(done.result!.scores).toEqual([0, 0, 0, 0]);
+  });
+
+  it('bei 5 Neunen, nicht aber ohne die Regel', () => {
+    const hand = { 2: 'kreuz-9-1 kreuz-9-2 pik-9-1 pik-9-2 herz-9-1', 3: 'kreuz-D-1' };
+    expect(types(legalReservations(createGame(cfg(), handsWith(hand)), 1))).not.toContain('schmeissen');
+    const s = act(createGame(cfg(), handsWith(hand)), { type: 'declare', seat: 1, reservation: { type: 'gesund' } });
+    expect(types(legalReservations(s, 2))).toContain('schmeissen');
+    const off = act(createGame(cfg({ schmeissenNeunen: false }), handsWith(hand)), { type: 'declare', seat: 1, reservation: { type: 'gesund' } });
+    expect(types(legalReservations(off, 2))).not.toContain('schmeissen');
+  });
+
+  it('optional: keine Karte über Herz Bube', () => {
+    const weak = 'herz-B-1 karo-B-1 karo-9-1 kreuz-A-1 kreuz-9-1 kreuz-K-1 pik-9-1 pik-K-1 herz-9-1 herz-K-1 herz-A-1 pik-B-1';
+    const strong = weak.replace('pik-B-1', 'pik-K-2');
+    const has = (rules: Partial<RuleSet>, hand: string) =>
+      types(legalReservations(createGame(cfg(rules), handsWith({ 1: hand })), 1)).includes('schmeissen');
+    expect(has({}, strong)).toBe(false);
+    expect(has({ schmeissenNichtsUeberHerzBube: true }, strong)).toBe(true);
+    expect(has({ schmeissenNichtsUeberHerzBube: true }, weak)).toBe(false); // Pik Bube ist höher als Herz Bube
+  });
+
+  it('Solo geht vor Schmeißen, Schmeißen vor Armut', () => {
+    const hands = handsWith({ 1: volle, 2: 'kreuz-9-1 kreuz-9-2 pik-9-1 pik-9-2 herz-9-1 herz-9-2 herz-K-1 herz-K-2 herz-A-1 herz-A-2 karo-9-1 kreuz-K-1' });
+    const solo = declareAll(createGame(cfg(), hands), { 1: { type: 'schmeissen' }, 3: { type: 'solo', kind: 'buben' } });
+    expect(solo.contract!.type).toBe('solo');
+    const thrown = declareAll(createGame(cfg(), hands), { 1: { type: 'schmeissen' }, 2: { type: 'armut' } });
+    expect(thrown.contract!.type).toBe('geschmissen');
+  });
+});
+
+describe('Armut', () => {
+  const poor3 = 'kreuz-A-1 kreuz-A-2 kreuz-10-1 kreuz-10-2 kreuz-K-1 kreuz-K-2 pik-A-1 pik-A-2 pik-9-1 karo-9-1 karo-9-2 pik-K-1';
+  const poor4 = 'karo-A-1 karo-10-1 karo-K-1 karo-9-1 kreuz-A-1 kreuz-K-1 kreuz-9-1 pik-A-1 pik-K-1 pik-9-1 herz-A-1 herz-K-1';
+
+  it('Armut mit 3: Trümpfe abgeben, Mitnehmen, Zurückgeben, Re = Arme + Partner', () => {
+    let s = createGame(cfg(), handsWith({ 1: poor3 }));
+    expect(types(legalReservations(s, 1))).toContain('armut');
+    s = declareAll(s, { 1: { type: 'armut' } });
+    expect(s.phase).toBe('armut-geben');
+    expect(s.contract).toEqual({ type: 'armut', poor: 1, partner: null, cardCount: 3 });
+    expect(() => act(s, { type: 'armut-give', seat: 1, cards: ['karo-9-1', 'pik-K-1', 'pik-9-1'] })).toThrow(/alle Trümpfe/);
+    expect(() => act(s, { type: 'armut-give', seat: 1, cards: ['karo-9-1', 'karo-9-2'] })).toThrow(/genau 3/);
+    s = act(s, { type: 'armut-give', seat: 1, cards: ['karo-9-1', 'karo-9-2', 'pik-K-1'] });
+    expect(s.hands[1]).toHaveLength(9);
+    expect(s.turn).toBe(2);
+    s = act(s, { type: 'armut-answer', seat: 2, accept: false });
+    expect(() => act(s, { type: 'armut-answer', seat: 0, accept: true })).toThrow(/nicht an der Reihe/);
+    s = act(s, { type: 'armut-answer', seat: 3, accept: true });
+    expect(s.phase).toBe('armut-rueckgabe');
+    expect(s.hands[3]).toHaveLength(15);
+    const back = s.hands[3]!.slice(0, 3).map((c) => `${c.suit}-${c.rank}-${c.copy}`);
+    s = act(s, { type: 'armut-return', seat: 3, cards: back });
+    expect(s.phase).toBe('playing');
+    expect(s.hands.map((h) => h.length)).toEqual([12, 12, 12, 12]);
+    expect(s.parties).toEqual(['kontra', 're', 'kontra', 're']);
+    expect(s.turn).toBe(1); // Vorhand spielt aus
+    const done = autoPlay(s);
+    expect(done.result!.scoring).toBe('normal');
+    expect(done.result!.scores.reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
+  it('Armut mit 4 nur ohne Trumpf über Karo Ass', () => {
+    expect(types(legalReservations(createGame(cfg(), handsWith({ 1: poor4 })), 1))).toContain('armut');
+    expect(types(legalReservations(createGame(cfg({ armut4: false }), handsWith({ 1: poor4 })), 1))).not.toContain('armut');
+    const withQueen = poor4.replace('karo-9-1', 'karo-D-1');
+    expect(types(legalReservations(createGame(cfg(), handsWith({ 1: withQueen })), 1))).not.toContain('armut');
+    let s = declareAll(createGame(cfg(), handsWith({ 1: poor4, 2: 'kreuz-D-1 kreuz-D-2 pik-D-1 pik-10-1' })), { 1: { type: 'armut' } });
+    expect(s.contract).toMatchObject({ type: 'armut', cardCount: 4 });
+    s = act(s, { type: 'armut-give', seat: 1, cards: ['karo-A-1', 'karo-10-1', 'karo-K-1', 'karo-9-1'] });
+    s = act(s, { type: 'armut-answer', seat: 2, accept: true });
+    // Mit 4 müssen 4 Trümpfe zurück
+    expect(() => act(s, { type: 'armut-return', seat: 2, cards: ['karo-A-1', 'karo-10-1', 'karo-K-1', 'pik-10-1'] })).toThrow(/4 Trümpfe/);
+    s = act(s, { type: 'armut-return', seat: 2, cards: ['karo-A-1', 'karo-10-1', 'karo-K-1', 'pik-D-1'] });
+    expect(s.phase).toBe('playing');
+  });
+
+  it('Nimmt niemand mit, wird neu gegeben', () => {
+    let s = declareAll(createGame(cfg(), handsWith({ 1: poor3 })), { 1: { type: 'armut' } });
+    s = act(s, { type: 'armut-give', seat: 1, cards: ['karo-9-1', 'karo-9-2', 'pik-K-1'] });
+    for (const seat of [2, 3, 0] as const) s = act(s, { type: 'armut-answer', seat, accept: false });
+    expect(s.phase).toBe('finished');
+    expect(s.contract).toEqual({ type: 'geschmissen', seat: 1, reason: 'armut-abgelehnt' });
+    expect(s.hands[1]).toHaveLength(12);
+  });
+
+  it('Armut geht vor Hochzeit, Solo vor Armut', () => {
+    const hands = handsWith({ 1: poor3, 2: 'kreuz-D-1 kreuz-D-2' });
+    expect(declareAll(createGame(cfg(), hands), { 1: { type: 'armut' }, 2: { type: 'hochzeit' } }).contract!.type).toBe('armut');
+    expect(declareAll(createGame(cfg(), hands), { 1: { type: 'armut' }, 0: { type: 'solo', kind: 'damen' } }).contract!.type).toBe('solo');
+  });
+});

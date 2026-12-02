@@ -1,0 +1,65 @@
+# Doppelkopf
+
+Doppelkopf für Browser, Android und iOS. Aufgebaut in drei Phasen:
+
+1. **Spiellogik mit Tests** (`packages/engine`) ← fertig
+2. Frontend
+3. Spielberichte speichern und Statistiken
+
+## Spiellogik (`@doppelkopf/engine`)
+
+Reines TypeScript ohne Laufzeitabhängigkeiten, läuft im Browser, in Node und in
+React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Karten).
+
+- `cards.ts` – Karten, Augen, Bilddateinamen (`Kreuz Dame 1.png`)
+- `rules.ts` – Trumpfreihenfolgen aller Spielarten, Stichgewinner, Bedienpflicht
+- `game.ts` – Spielablauf als reine Funktionen: `createGame`, `applyAction`, `legalPlays`, `legalAnnouncements`
+- `scoring.ts` – Abrechnung nach TSR 7 (Plus-Minus-Wertung, Sonderpunkte, Solo dreifach)
+- `report.ts` – Spielbericht (JSON) mit allen Aktionen, exakt nachspielbar mit `replayReport`
+- `session.ts` – Spielrunde: Geberwechsel, Pflichtsolo, Lustsolo, Vorführung, Punktestand
+- `settings.ts` – Tisch-Einstellungen mit Standardwerten und Prüfung
+
+### Einstellbare Regeln (`RuleSet`, Standard in Klammern)
+
+- mit oder ohne Neunen (mit; ohne: 40 Karten, 10 Stiche, Ansagefristen 2 Karten früher)
+- zweite Dulle sticht die erste (an), außer im letzten Stich (an)
+- maximales Schwein (Wildsau) und Karte je Stufe (Schwein Asse, Superschwein Zehnen, Hyperschwein Könige, Wildsau Neunen)
+- Soli einzeln an/aus (Standard: Solo, Farbsolo, reines Farbsolo, Damen, Buben, Fleischloser).
+  Schweine gelten im Normalspiel, bei Hochzeit und Armut und im normalen Solo, nicht im Farbsolo Karo.
+- Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
+- Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus)
+- Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespielter Runde, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung
+- Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
+- Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
+  Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
+- `DDV_RULES` liefert die reinen Turnierregeln
+
+### Tisch-Einstellungen (`TableSettings`)
+
+Spieleranzahl 1–7 (4; bei 1–3 Computergegner, ab 5 setzt der Geber aus), Runden 4–32 (16; eine Runde = jeder gibt einmal), Anzeige: Rundenpunkte (aus),
+höchste Karte im Stich einrahmen (an, siehe `currentWinningPlayIndex`), bisherige Spielpunkte (an).
+
+Abgedeckt: Normalspiel, Hochzeit, stille Hochzeit, Armut (mit 3 bzw. 4 Trümpfen),
+Schmeißen, 18 Soli (normales Solo, Farbsolo, reines Farbsolo, Damen, Buben, Buben-Damen, Köhler,
+Fleischloser, Asse, Zehnen, Könige, Neunen), Schweine bis Wildsau, Vorbehaltsrangfolge
+(Pflichtsolo > Lustsolo > Schmeißen > Armut > Hochzeit), Re/Kontra und Absagen mit Fristen,
+Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spielern.
+
+`randomBotAction` (bot.ts) spielt zufällig, aber regelkonform, für Tests und als Platzhalter-Computergegner.
+
+```ts
+import { createGame, dealHands, defaultConfig, applyAction, legalPlays, cardId } from '@doppelkopf/engine';
+
+let game = createGame(defaultConfig(0), dealHands(123));
+game = applyAction(game, { type: 'declare', seat: 1, reservation: { type: 'gesund' } });
+// ...
+game = applyAction(game, { type: 'play', seat: game.turn!, card: cardId(legalPlays(game)[0]!) });
+```
+
+## Entwicklung
+
+```sh
+npm install
+npm test          # Vitest
+npm run typecheck
+```

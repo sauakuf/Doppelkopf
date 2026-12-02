@@ -1,0 +1,267 @@
+import type { Card, CardId, Rank } from './cards.js';
+import { SOLO_KINDS, type Face, type SoloKind } from './rules.js';
+
+/** Sitzplatz 0–3, im Uhrzeigersinn. Der linke Nachbar von Sitz s ist (s + 1) % 4. */
+export type Seat = 0 | 1 | 2 | 3;
+export const SEATS: readonly Seat[] = [0, 1, 2, 3];
+export const nextSeat = (s: Seat): Seat => ((s + 1) % 4) as Seat;
+
+export type Party = 're' | 'kontra';
+export const otherParty = (p: Party): Party => (p === 're' ? 'kontra' : 're');
+
+/** Was ein Spieler bei der Vorbehaltsabfrage meldet (TSR 4.1). */
+export type Reservation =
+  | { type: 'gesund' }
+  | { type: 'hochzeit' }
+  | { type: 'armut' }
+  | { type: 'schmeissen' }
+  | { type: 'solo'; kind: SoloKind };
+
+/**
+ * Stufen der An- und Absagen. Index 0 ist die Erstansage ("Re" bzw. "Kontra"),
+ * 1–4 sind die Absagen "keine 90", "keine 60", "keine 30", "schwarz".
+ */
+export type AnnouncementLevel = 're-kontra' | 'keine90' | 'keine60' | 'keine30' | 'schwarz';
+export const ANNOUNCEMENT_LEVELS: readonly AnnouncementLevel[] = ['re-kontra', 'keine90', 'keine60', 'keine30', 'schwarz'];
+export const levelIndex = (l: AnnouncementLevel): number => ANNOUNCEMENT_LEVELS.indexOf(l);
+
+export type Contract =
+  | { type: 'normal' }
+  /** Hochzeit (TSR 4.4). `clarifiedAtTrick` ist 1–3, sobald geklärt; `partner` fehlt, wenn der Hochzeiter allein spielt. */
+  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null }
+  /** Stille Hochzeit: beide Kreuz Damen, aber kein Vorbehalt (TSR 4.4.5). Gewertet wie ein Solo. */
+  | { type: 'stille-hochzeit'; soloist: Seat }
+  /** Solo. `pflicht` ist true für ein Pflichtsolo, `vorgefuehrt` für eine Vorführung. */
+  | { type: 'solo'; soloist: Seat; kind: SoloKind; pflicht: boolean; vorgefuehrt: boolean }
+  /** Armut: `poor` gibt seine Trümpfe ab, `partner` nimmt sie und gibt gleich viele Karten zurück. */
+  | { type: 'armut'; poor: Seat; partner: Seat | null; cardCount: number }
+  /** Kein Spiel: geschmissen oder Armut von niemandem mitgenommen. Derselbe Geber gibt neu. */
+  | { type: 'geschmissen'; seat: Seat; reason: 'schmeissen' | 'armut-abgelehnt' };
+
+export type SchweinLevel = 'schwein' | 'superschwein' | 'hyperschwein' | 'wildsau';
+/** Von niedrig nach hoch. */
+export const SCHWEIN_LEVELS: readonly SchweinLevel[] = ['schwein', 'superschwein', 'hyperschwein', 'wildsau'];
+
+export type PflichtsoloMode =
+  /** Wer am Ende kein Pflichtsolo gespielt hat, bekommt Strafpunkte. */
+  | 'strafpunkte'
+  /** Offene Pflichtsoli werden nach der letzten Runde reihum angehängt. */
+  | 'angehaengt'
+  /** In den letzten Runden wird reihum zum Pflichtsolo verpflichtet (Vorführung). */
+  | 'vorfuehrung';
+
+/** Wo ein Sonderpunkt gilt. */
+export type SpecialScope = 'aus' | 'ohne-soli' | 'alle';
+
+export type SpecialKey = 'doppelkopf' | 'karlchen' | 'karlchenGefangen' | 'fuchsGefangen' | 'fuchsAmSchwanz';
+
+/** Spielregeln, die sich beim Anlegen eines Tisches wählen lassen. */
+export interface RuleSet {
+  /** Re/Kontra verdoppeln den Spielwert, statt Punkte zu addieren. */
+  announcementsDouble: boolean;
+  /** Re/Kontra zählen je 1 Punkt statt 2 (DDV). Ohne Wirkung, wenn sie verdoppeln. */
+  onePointPerAnnouncement: boolean;
+  /**
+   * Sonderpunkte und wo sie gelten. "Soli" umfasst alles, was wie ein Solo gewertet wird
+   * (auch stille und alleingespielte Hochzeit).
+   * - doppelkopf: Stich mit mindestens 40 Augen
+   * - karlchen: Kreuz Bube gewinnt den letzten Stich
+   * - karlchenGefangen: Kreuz Bube der Gegenpartei im letzten Stich gefangen
+   * - fuchsGefangen: Karo Ass der Gegenpartei gefangen
+   * - fuchsAmSchwanz: Karo Ass gewinnt den letzten Stich
+   */
+  specials: Record<SpecialKey, SpecialScope>;
+  /** Mit Neunen (48 Karten, 12 je Spieler) oder ohne (40 Karten, 10 je Spieler). */
+  withNines: boolean;
+  /** Die zweite Herz 10 sticht die erste. */
+  secondDulleBeatsFirst: boolean;
+  /** Nur wirksam mit `secondDulleBeatsFirst`: im letzten Stich gewinnt doch die erste Dulle. */
+  dulleExceptLastTrick: boolean;
+  /** Höchstes erlaubtes Schwein (null = ohne Schweine). Alle niedrigeren Stufen gelten mit. */
+  maxSchwein: SchweinLevel | null;
+  /** Welcher Karo-Wert je Stufe das Schwein ist. Wer beide Exemplare hat, hat das Schwein. */
+  schweinRanks: Record<SchweinLevel, Rank>;
+  /** Erlaubte Soli. */
+  soli: Record<SoloKind, boolean>;
+  /** Hochzeit erlaubt. */
+  hochzeit: boolean;
+  /** Armut mit höchstens 3 Trümpfen. */
+  armut3: boolean;
+  /** Armut mit genau 4 Trümpfen, keiner höher als Karo Ass. */
+  armut4: boolean;
+  /** Schmeißen bei mindestens 7 Vollen (Asse und Zehnen). */
+  schmeissenVolle: boolean;
+  /** Schmeißen bei mindestens 5 Neunen (nur mit Neunen). */
+  schmeissenNeunen: boolean;
+  /** Schmeißen, wenn keine Karte höher als Herz Bube ist. */
+  schmeissenNichtsUeberHerzBube: boolean;
+  /** Jeder Spieler muss ein Pflichtsolo spielen. */
+  pflichtsolo: boolean;
+  pflichtsoloMode: PflichtsoloMode;
+  /**
+   * Strafpunkte für ein fehlendes Pflichtsolo je Runde, die der Spieler mitgespielt hat
+   * (bei Modus "strafpunkte"). Die anderen bekommen die Punkte anteilig gutgeschrieben.
+   */
+  pflichtsoloPenaltyPerRound: number;
+}
+
+const soli = (on: readonly SoloKind[]): Record<SoloKind, boolean> =>
+  Object.fromEntries(SOLO_KINDS.map((k) => [k, on.includes(k)])) as Record<SoloKind, boolean>;
+
+export const STANDARD_SOLI: readonly SoloKind[] = [
+  'normal',
+  'karo', 'herz', 'pik', 'kreuz', 'rein-karo', 'rein-herz', 'rein-pik', 'rein-kreuz', 'damen', 'buben', 'fleischlos',
+];
+
+export const DEFAULT_RULES: RuleSet = {
+  announcementsDouble: false,
+  onePointPerAnnouncement: true,
+  specials: {
+    doppelkopf: 'alle',
+    karlchen: 'ohne-soli',
+    karlchenGefangen: 'ohne-soli',
+    fuchsGefangen: 'ohne-soli',
+    fuchsAmSchwanz: 'ohne-soli',
+  },
+  withNines: true,
+  secondDulleBeatsFirst: true,
+  dulleExceptLastTrick: true,
+  maxSchwein: 'wildsau',
+  schweinRanks: { schwein: 'A', superschwein: '10', hyperschwein: 'K', wildsau: '9' },
+  soli: soli(STANDARD_SOLI),
+  hochzeit: true,
+  armut3: true,
+  armut4: true,
+  schmeissenVolle: true,
+  schmeissenNeunen: true,
+  schmeissenNichtsUeberHerzBube: false,
+  pflichtsolo: true,
+  pflichtsoloMode: 'strafpunkte',
+  pflichtsoloPenaltyPerRound: 1,
+};
+
+/** Reine DDV-Turnierregeln. */
+export const DDV_RULES: RuleSet = {
+  ...DEFAULT_RULES,
+  onePointPerAnnouncement: false,
+  specials: {
+    doppelkopf: 'ohne-soli',
+    karlchen: 'ohne-soli',
+    karlchenGefangen: 'aus',
+    fuchsGefangen: 'ohne-soli',
+    fuchsAmSchwanz: 'aus',
+  },
+  secondDulleBeatsFirst: false,
+  dulleExceptLastTrick: false,
+  maxSchwein: null,
+  soli: soli(['karo', 'herz', 'pik', 'kreuz', 'damen', 'buben', 'fleischlos']),
+  armut3: false,
+  armut4: false,
+  schmeissenVolle: false,
+  schmeissenNeunen: false,
+  pflichtsoloMode: 'vorfuehrung',
+};
+
+/** Ein aktives Schwein in einem Spiel. */
+export interface Schwein extends Face {
+  level: SchweinLevel;
+  holder: Seat;
+}
+
+/** Einstellungen eines einzelnen Spiels, typischerweise von der Spielrunde (Session) vorgegeben. */
+export interface GameConfig {
+  rules: RuleSet;
+  dealer: Seat;
+  /** Welche Spieler ihr Pflichtsolo noch schulden. Ein Solo dieser Spieler ist ein Pflichtsolo. */
+  owesPflichtsolo: [boolean, boolean, boolean, boolean];
+  /** Gesetzt, wenn dieser Spieler vorgeführt wird (TSR 4.2.3): keine Vorbehaltsabfrage, er muss ein Solo wählen. */
+  forcedSoloist: Seat | null;
+}
+
+export type GameAction =
+  | { type: 'declare'; seat: Seat; reservation: Reservation }
+  /** Armut: der Arme gibt seine Trümpfe (aufgefüllt auf 3 bzw. 4 Karten) ab. */
+  | { type: 'armut-give'; seat: Seat; cards: CardId[] }
+  /** Armut: ein Mitspieler nimmt mit oder lehnt ab. */
+  | { type: 'armut-answer'; seat: Seat; accept: boolean }
+  /** Armut: der Partner gibt gleich viele Karten zurück. */
+  | { type: 'armut-return'; seat: Seat; cards: CardId[] }
+  | { type: 'announce'; seat: Seat; level: AnnouncementLevel }
+  | { type: 'play'; seat: Seat; card: CardId };
+
+export interface Play {
+  seat: Seat;
+  card: Card;
+}
+
+export interface Trick {
+  leader: Seat;
+  plays: Play[];
+  winner: Seat;
+  eyes: number;
+}
+
+export interface AnnouncementRecord {
+  seat: Seat;
+  party: Party;
+  level: AnnouncementLevel;
+  /** Kartenzahl des Ansagenden zum Zeitpunkt der Ansage. */
+  handSize: number;
+  /** Nummer des Stichs (ab 1), während dessen angesagt wurde. */
+  trickNumber: number;
+  /** true, wenn die Erstansage nur als Erwiderung zulässig war (TSR 6.4.4). */
+  reply: boolean;
+}
+
+export type SpecialPointType = 'gegen-die-alten' | 'doppelkopf' | 'fuchs' | 'karlchen';
+
+export interface ScoreItem {
+  /** z. B. "gewonnen", "unter90", "re-angesagt", "re-keine90", "kontra-gegen-keine90", "doppelkopf" */
+  key: string;
+  /** Partei, der der Punkt gutgeschrieben wird. */
+  party: Party;
+  points: number;
+  special: boolean;
+  /** Bei Sonderpunkten: Nummer des Stichs (ab 1). */
+  trickNumber?: number;
+}
+
+export interface GameResult {
+  /** "solo" bei Solo, stiller und gescheiterter Hochzeit (Verdreifachung, keine Sonderpunkte). */
+  scoring: 'normal' | 'solo' | 'kein-spiel';
+  parties: [Party, Party, Party, Party];
+  eyes: { re: number; kontra: number };
+  tricks: { re: number; kontra: number };
+  winner: Party | null;
+  items: ScoreItem[];
+  /** Saldo aus Sicht der Re-Partei (vor Verdreifachung beim Solo). */
+  reValue: number;
+  /** Punkte je Sitzplatz. Summe ist immer 0. */
+  scores: [number, number, number, number];
+}
+
+export type Phase = 'reservations' | 'armut-geben' | 'armut-angebot' | 'armut-rueckgabe' | 'playing' | 'finished';
+
+export interface GameState {
+  config: GameConfig;
+  initialHands: Card[][];
+  hands: Card[][];
+  phase: Phase;
+  /** Meldungen der Vorbehaltsabfrage je Sitz (null = noch nicht gemeldet). */
+  reservations: (Reservation | null)[];
+  contract: Contract | null;
+  /** Abgegebene Karten der Armut, solange sie unterwegs sind. */
+  armutCards: Card[] | null;
+  /** Aktive Schweine, von hoch nach niedrig (ab Spielbeginn bekannt). */
+  schweine: Schwein[];
+  /** Parteizugehörigkeit je Sitz; null, solange unklar (Hochzeit vor dem Klärungsstich). */
+  parties: (Party | null)[];
+  tricks: Trick[];
+  currentTrick: { leader: Seat; plays: Play[] } | null;
+  /** Wer als Nächstes handeln muss (Vorbehalt melden oder Karte spielen). */
+  turn: Seat | null;
+  announcements: AnnouncementRecord[];
+  result: GameResult | null;
+  /** Alle angewendeten Aktionen in Reihenfolge, Grundlage für den Spielbericht. */
+  actions: GameAction[];
+}

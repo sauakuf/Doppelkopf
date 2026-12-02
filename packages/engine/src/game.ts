@@ -1,0 +1,533 @@
+import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
+import { createRng, shuffle } from './random.js';
+import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex } from './rules.js';
+import { noGameResult, scoreGame } from './scoring.js';
+import {
+  type AnnouncementLevel,
+  type Contract,
+  type GameAction,
+  type GameConfig,
+  type GameState,
+  type Party,
+  type Reservation,
+  type RuleSet,
+  type Schwein,
+  type Seat,
+  SCHWEIN_LEVELS,
+  DEFAULT_RULES,
+  ANNOUNCEMENT_LEVELS,
+  SEATS,
+  levelIndex,
+  nextSeat,
+  otherParty,
+} from './types.js';
+
+export class IllegalActionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'IllegalActionError';
+  }
+}
+
+const fail = (msg: string): never => {
+  throw new IllegalActionError(msg);
+};
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/** Karten je Spieler und damit Anzahl der Stiche: 12 mit Neunen, 10 ohne. */
+export const handSizeFor = (rules: RuleSet): number => (rules.withNines ? 12 : 10);
+
+/** Anzahl der Stiche dieses Spiels. */
+export const tricksPerGame = (state: GameState): number => handSizeFor(state.config.rules);
+
+/** Mischt zufällig, aber per Seed reproduzierbar, und gibt jedem der 4 Spieler gleich viele Karten. */
+export function dealHands(seed: number, rules: RuleSet = DEFAULT_RULES): Card[][] {
+  const n = handSizeFor(rules);
+  const deck = shuffle(createDeck(rules.withNines), createRng(seed));
+  return SEATS.map((s) => deck.slice(s * n, s * n + n));
+}
+
+export const defaultConfig = (dealer: Seat = 0, rules: RuleSet = DEFAULT_RULES): GameConfig => ({
+  rules: { ...rules },
+  dealer,
+  owesPflichtsolo: [true, true, true, true],
+  forcedSoloist: null,
+});
+
+/** Erstellt ein neues Spiel mit gegebenen Händen. */
+export function createGame(config: GameConfig, hands: readonly (readonly Card[])[]): GameState {
+  const n = handSizeFor(config.rules);
+  if (hands.length !== 4 || hands.some((h) => h.length !== n)) fail(`Es werden 4 Hände zu je ${n} Karten benötigt`);
+  const all = new Set(hands.flat().map(cardId));
+  const deck = createDeck(config.rules.withNines).map(cardId);
+  if (all.size !== deck.length || deck.some((id) => !all.has(id))) {
+    fail(`Die Hände müssen genau die ${deck.length} Karten des Blatts enthalten`);
+  }
+  const vorhand = nextSeat(config.dealer);
+  return {
+    config: clone(config),
+    initialHands: clone(hands as Card[][]),
+    hands: clone(hands as Card[][]),
+    phase: 'reservations',
+    reservations: [null, null, null, null],
+    contract: null,
+    armutCards: null,
+    schweine: [],
+    parties: [null, null, null, null],
+    tricks: [],
+    currentTrick: null,
+    turn: config.forcedSoloist ?? vorhand,
+    announcements: [],
+    result: null,
+    actions: [],
+  };
+}
+
+export const vorhandOf = (state: GameState): Seat => nextSeat(state.config.dealer);
+
+export function trumpScheme(state: GameState): TrumpScheme {
+  const c = state.contract;
+  return c?.type === 'solo' ? c.kind : 'karo';
+}
+
+/** Wendet eine Aktion an und liefert den neuen Zustand. Der alte Zustand bleibt unverändert. */
+export function applyAction(state: GameState, action: GameAction): GameState {
+  const s = clone(state);
+  switch (action.type) {
+    case 'declare':
+      declare(s, action.seat, action.reservation);
+      break;
+    case 'announce':
+      announce(s, action.seat, action.level);
+      break;
+    case 'play':
+      play(s, action.seat, parseCardId(action.card));
+      break;
+    case 'armut-give':
+      armutGive(s, action.seat, action.cards);
+      break;
+    case 'armut-answer':
+      armutAnswer(s, action.seat, action.accept);
+      break;
+    case 'armut-return':
+      armutReturn(s, action.seat, action.cards);
+      break;
+    default:
+      fail('Unbekannte Aktion');
+  }
+  s.actions.push(clone(action));
+  return s;
+}
+
+export function applyActions(state: GameState, actions: readonly GameAction[]): GameState {
+  return actions.reduce(applyAction, state);
+}
+
+// ---------------------------------------------------------------------------
+// Vorbehaltsabfrage
+// ---------------------------------------------------------------------------
+
+function hasBothKreuzDamen(hand: readonly Card[]): boolean {
+  return hand.filter(isKreuzDame).length === 2;
+}
+
+const KARO_ASS_INDEX = 9; // Position des Karo Ass in der Normalspiel-Trumpffolge
+const HERZ_BUBE_INDEX = 7;
+
+/** Anzahl abzugebender Karten, wenn der Spieler Armut anmelden darf, sonst null. */
+export function armutCardCount(hand: readonly Card[], rules: RuleSet): number | null {
+  const trumps = hand.filter((c) => isTrump(c, 'karo'));
+  if (rules.armut3 && trumps.length <= 3) return 3;
+  if (rules.armut4 && trumps.length === 4 && trumps.every((c) => trumpIndex(c, 'karo') >= KARO_ASS_INDEX)) return 4;
+  return null;
+}
+
+/** Darf der Spieler mit dieser Hand schmeißen? */
+export function canSchmeissen(hand: readonly Card[], rules: RuleSet): boolean {
+  const volle = hand.filter((c) => c.rank === 'A' || c.rank === '10').length;
+  const neunen = hand.filter((c) => c.rank === '9').length;
+  const highest = Math.min(...hand.map((c) => trumpIndex(c, 'karo')).filter((i) => i >= 0), Infinity);
+  return (
+    (rules.schmeissenVolle && volle >= 7) ||
+    (rules.schmeissenNeunen && rules.withNines && neunen >= 5) ||
+    (rules.schmeissenNichtsUeberHerzBube && highest >= HERZ_BUBE_INDEX)
+  );
+}
+
+export const soloAllowed = (kind: SoloKind, rules: RuleSet): boolean =>
+  rules.soli[kind] === true && (kind !== 'neunen' || rules.withNines);
+
+/** Prüft eine Meldung. Liefert einen Fehlertext oder null. */
+export function checkReservation(state: GameState, seat: Seat, r: Reservation): string | null {
+  if (state.phase !== 'reservations') return 'Die Vorbehaltsabfrage ist beendet';
+  if (state.turn !== seat) return `Spieler ${seat} ist nicht an der Reihe`;
+  const rules = state.config.rules;
+  const hand = state.hands[seat]!;
+  if (state.config.forcedSoloist !== null && r.type !== 'solo') return 'Bei einer Vorführung muss ein Solo gewählt werden';
+  switch (r.type) {
+    case 'gesund':
+      return null;
+    case 'hochzeit':
+      if (!rules.hochzeit) return 'Hochzeit ist nicht erlaubt';
+      return hasBothKreuzDamen(hand) ? null : 'Hochzeit nur mit beiden Kreuz Damen';
+    case 'armut':
+      return armutCardCount(hand, rules) !== null ? null : 'Mit dieser Hand ist keine Armut möglich';
+    case 'schmeissen':
+      return canSchmeissen(hand, rules) ? null : 'Mit dieser Hand darf nicht geschmissen werden';
+    case 'solo':
+      return soloAllowed(r.kind, rules) ? null : 'Dieses Solo ist nicht erlaubt';
+    default:
+      return 'Unbekannte Meldung';
+  }
+}
+
+/** Alle Meldungen, die der Spieler am Zug abgeben darf. */
+export function legalReservations(state: GameState, seat: Seat): Reservation[] {
+  const all: Reservation[] = [
+    { type: 'gesund' },
+    { type: 'hochzeit' },
+    { type: 'armut' },
+    { type: 'schmeissen' },
+    ...SOLO_KINDS.map((kind) => ({ type: 'solo', kind }) as Reservation),
+  ];
+  return all.filter((r) => checkReservation(state, seat, r) === null);
+}
+
+function declare(s: GameState, seat: Seat, r: Reservation): void {
+  const err = checkReservation(s, seat, r);
+  if (err) fail(err);
+  s.reservations[seat] = r;
+
+  if (s.config.forcedSoloist !== null && r.type === 'solo') {
+    startPlay(s, { type: 'solo', soloist: seat, kind: r.kind, pflicht: true, vorgefuehrt: true });
+    return;
+  }
+  const next = nextSeat(seat);
+  if (s.reservations[next] === null) {
+    s.turn = next;
+    return;
+  }
+  const contract = resolveContract(s);
+  if (contract.type === 'geschmissen') finishWithoutGame(s, contract);
+  else if (contract.type === 'armut') {
+    s.contract = contract;
+    s.phase = 'armut-geben';
+    s.turn = contract.poor;
+  } else startPlay(s, contract);
+}
+
+const ownsPflichtsolo = (s: GameState, seat: Seat) => s.config.rules.pflichtsolo && s.config.owesPflichtsolo[seat];
+
+/**
+ * Rangfolge: Pflichtsolo, Lustsolo, Schmeißen, Armut, Hochzeit (TSR 4.1.5 plus Sonderregeln).
+ * Bei gleichem Rang setzt sich der weiter vorn Sitzende durch.
+ */
+function resolveContract(s: GameState): Contract {
+  const order: Seat[] = [];
+  for (let p = vorhandOf(s), i = 0; i < 4; i++, p = nextSeat(p)) order.push(p);
+  const res = (seat: Seat) => s.reservations[seat]!;
+
+  for (const wantPflicht of [true, false]) {
+    for (const seat of order) {
+      const r = res(seat);
+      if (r.type === 'solo' && ownsPflichtsolo(s, seat) === wantPflicht) {
+        return { type: 'solo', soloist: seat, kind: r.kind, pflicht: wantPflicht, vorgefuehrt: false };
+      }
+    }
+  }
+  const first = (type: Reservation['type']) => order.find((seat) => res(seat).type === type);
+  const schmeisser = first('schmeissen');
+  if (schmeisser !== undefined) return { type: 'geschmissen', seat: schmeisser, reason: 'schmeissen' };
+  const poor = first('armut');
+  if (poor !== undefined) {
+    return { type: 'armut', poor, partner: null, cardCount: armutCardCount(s.hands[poor]!, s.config.rules)! };
+  }
+  const hochzeiter = first('hochzeit');
+  if (hochzeiter !== undefined) return { type: 'hochzeit', hochzeiter, clarifiedAtTrick: null, partner: null };
+  const silent = order.find((seat) => hasBothKreuzDamen(s.hands[seat]!));
+  if (silent !== undefined) return { type: 'stille-hochzeit', soloist: silent };
+  return { type: 'normal' };
+}
+
+function finishWithoutGame(s: GameState, contract: Contract): void {
+  s.contract = contract;
+  s.phase = 'finished';
+  s.turn = null;
+  s.parties = s.parties.map((p) => p ?? 'kontra');
+  s.result = noGameResult();
+}
+
+// ---------------------------------------------------------------------------
+// Armut
+// ---------------------------------------------------------------------------
+
+function takeCards(s: GameState, seat: Seat, ids: readonly CardId[], count: number): Card[] {
+  if (ids.length !== count) fail(`Es müssen genau ${count} Karten sein`);
+  if (new Set(ids).size !== ids.length) fail('Karten doppelt angegeben');
+  const hand = s.hands[seat]!;
+  const taken = ids.map((id) => {
+    const card = parseCardId(id);
+    const i = hand.findIndex((c) => sameCard(c, card));
+    if (i < 0) fail(`Spieler ${seat} hat die Karte ${id} nicht`);
+    return hand.splice(i, 1)[0]!;
+  });
+  return taken;
+}
+
+function armutGive(s: GameState, seat: Seat, ids: readonly CardId[]): void {
+  const c = s.contract;
+  if (s.phase !== 'armut-geben' || c?.type !== 'armut' || seat !== c.poor) return fail('Jetzt wird keine Armut abgegeben');
+  const trumps = s.hands[seat]!.filter((x) => isTrump(x, 'karo')).map(cardId);
+  if (!trumps.every((id) => ids.includes(id))) fail('Bei Armut müssen alle Trümpfe abgegeben werden');
+  s.armutCards = takeCards(s, seat, ids, c.cardCount);
+  s.phase = 'armut-angebot';
+  s.turn = nextSeat(seat);
+}
+
+function armutAnswer(s: GameState, seat: Seat, accept: boolean): void {
+  const c = s.contract;
+  if (s.phase !== 'armut-angebot' || c?.type !== 'armut') return fail('Es wird gerade keine Armut angeboten');
+  if (s.turn !== seat) fail(`Spieler ${seat} ist nicht an der Reihe`);
+  if (accept) {
+    c.partner = seat;
+    s.hands[seat]!.push(...s.armutCards!);
+    s.armutCards = null;
+    s.phase = 'armut-rueckgabe';
+    return;
+  }
+  const next = nextSeat(seat);
+  if (next === c.poor) {
+    // Niemand nimmt mit: neu geben. Der Arme bekommt seine Karten zurück, damit der Bericht stimmig bleibt.
+    s.hands[c.poor]!.push(...s.armutCards!);
+    s.armutCards = null;
+    finishWithoutGame(s, { type: 'geschmissen', seat: c.poor, reason: 'armut-abgelehnt' });
+  } else s.turn = next;
+}
+
+function armutReturn(s: GameState, seat: Seat, ids: readonly CardId[]): void {
+  const c = s.contract;
+  if (s.phase !== 'armut-rueckgabe' || c?.type !== 'armut' || seat !== c.partner) return fail('Jetzt wird nichts zurückgegeben');
+  // Bei Armut mit 4 müssen 4 Trümpfe zurückgegeben werden.
+  if (c.cardCount === 4 && !ids.every((id) => isTrump(parseCardId(id), 'karo'))) {
+    fail('Bei Armut mit 4 müssen 4 Trümpfe zurückgegeben werden');
+  }
+  const back = takeCards(s, seat, ids, c.cardCount);
+  s.hands[c.poor]!.push(...back);
+  startPlay(s, c);
+}
+
+// ---------------------------------------------------------------------------
+// Spielbeginn
+// ---------------------------------------------------------------------------
+
+/** Schweine: wer beide Exemplare der Karo-Karte hat, deren Karten werden höchste Trümpfe. */
+function findSchweine(s: GameState): Schwein[] {
+  const rules = s.config.rules;
+  if (rules.maxSchwein === null) return [];
+  const levels = SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1).reverse();
+  const out: Schwein[] = [];
+  for (const level of levels) {
+    const rank = rules.schweinRanks[level];
+    if (out.some((x) => x.rank === rank)) continue;
+    if (rank === '9' && !rules.withNines) continue;
+    const holder = SEATS.find((seat) => s.hands[seat]!.filter((c) => c.suit === 'karo' && c.rank === rank).length === 2);
+    if (holder !== undefined) out.push({ suit: 'karo', rank, level, holder });
+  }
+  return out;
+}
+
+function startPlay(s: GameState, contract: Contract): void {
+  s.contract = contract;
+  s.phase = 'playing';
+  switch (contract.type) {
+    case 'normal':
+      s.parties = s.hands.map((h) => (h.some(isKreuzDame) ? 're' : 'kontra'));
+      break;
+    case 'hochzeit':
+      s.parties = SEATS.map((seat) => (seat === contract.hochzeiter ? 're' : null));
+      break;
+    case 'armut':
+      s.parties = SEATS.map((seat) => (seat === contract.poor || seat === contract.partner ? 're' : 'kontra'));
+      break;
+    case 'stille-hochzeit':
+    case 'solo':
+      s.parties = SEATS.map((seat) => (seat === contract.soloist ? 're' : 'kontra'));
+      break;
+  }
+  // Schweine gelten in allen Spielen mit Normalspiel-Trümpfen außer Soli – mit Ausnahme des "normalen" Solos.
+  s.schweine = contract.type === 'solo' && contract.kind !== 'normal' ? [] : findSchweine(s);
+  // TSR 4.2.2: Beim Pflichtsolo spielt der Solist aus, sonst der linke Nachbar des Gebers (TSR 4.3.2).
+  const leader = contract.type === 'solo' && contract.pflicht ? contract.soloist : vorhandOf(s);
+  s.turn = leader;
+  s.currentTrick = { leader, plays: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Kartenspiel
+// ---------------------------------------------------------------------------
+
+/**
+ * Index der Karte im laufenden Stich, die ihn gerade gewinnen würde
+ * (z. B. um sie im Frontend einzurahmen), oder null bei leerem Stich.
+ */
+export function currentWinningPlayIndex(state: GameState): number | null {
+  const plays = state.currentTrick?.plays ?? [];
+  if (plays.length === 0) return null;
+  const rules = state.config.rules;
+  const lastTrick = state.tricks.length + 1 === tricksPerGame(state);
+  const secondDulleBeatsFirst = rules.secondDulleBeatsFirst && !(rules.dulleExceptLastTrick && lastTrick);
+  return trickWinnerIndex(plays.map((p) => p.card), trumpScheme(state), { secondDulleBeatsFirst, promoted: state.schweine });
+}
+
+/** Karten, die der Spieler am Zug jetzt legen darf. */
+export function legalPlays(state: GameState): Card[] {
+  if (state.phase !== 'playing' || state.turn === null || !state.currentTrick) return [];
+  return legalCards(
+    state.hands[state.turn]!,
+    state.currentTrick.plays.map((p) => p.card),
+    trumpScheme(state),
+  );
+}
+
+function play(s: GameState, seat: Seat, card: Card): void {
+  if (s.phase !== 'playing') fail('Es werden gerade keine Karten gespielt');
+  if (s.turn !== seat) fail(`Spieler ${seat} ist nicht an der Reihe`);
+  const hand = s.hands[seat]!;
+  const idx = hand.findIndex((c) => sameCard(c, card));
+  if (idx < 0) fail(`Spieler ${seat} hat die Karte ${cardId(card)} nicht`);
+  if (!legalPlays(s).some((c) => sameCard(c, card))) fail('Bedienpflicht verletzt');
+
+  hand.splice(idx, 1);
+  const trick = s.currentTrick!;
+  trick.plays.push({ seat, card });
+  if (trick.plays.length < 4) {
+    s.turn = nextSeat(seat);
+    return;
+  }
+
+  const lastTrick = s.tricks.length + 1 === tricksPerGame(s);
+  const winner = trick.plays[currentWinningPlayIndex(s)!]!.seat;
+  s.tricks.push({ leader: trick.leader, plays: trick.plays, winner, eyes: sumEyes(trick.plays.map((p) => p.card)) });
+  clarifyHochzeit(s, winner);
+
+  if (lastTrick) {
+    s.currentTrick = null;
+    s.turn = null;
+    s.phase = 'finished';
+    s.result = scoreGame(s);
+  } else {
+    s.currentTrick = { leader: winner, plays: [] };
+    s.turn = winner;
+  }
+}
+
+/** TSR 4.4.3: Klärung der Hochzeit in den ersten drei Stichen. */
+function clarifyHochzeit(s: GameState, winner: Seat): void {
+  const c = s.contract;
+  if (c?.type !== 'hochzeit' || c.clarifiedAtTrick !== null) return;
+  const n = s.tricks.length;
+  if (winner !== c.hochzeiter) {
+    c.partner = winner;
+    c.clarifiedAtTrick = n;
+    s.parties = SEATS.map((seat) => (seat === c.hochzeiter || seat === winner ? 're' : 'kontra'));
+  } else if (n === 3) {
+    c.clarifiedAtTrick = 3;
+    s.parties = SEATS.map((seat) => (seat === c.hochzeiter ? 're' : 'kontra'));
+  }
+}
+
+/** true, wenn das Spiel wie ein Solo abgerechnet wird. */
+export function isSoloScoring(contract: Contract): boolean {
+  return (
+    contract.type === 'solo' ||
+    contract.type === 'stille-hochzeit' ||
+    (contract.type === 'hochzeit' && contract.clarifiedAtTrick !== null && contract.partner === null)
+  );
+}
+
+// ---------------------------------------------------------------------------
+// An- und Absagen (TSR 6)
+// ---------------------------------------------------------------------------
+
+/** Höchste Stufe, die eine Partei angesagt hat (-1 = keine Ansage). */
+export function partyLevel(state: GameState, party: Party): number {
+  return state.announcements
+    .filter((a) => a.party === party)
+    .reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
+}
+
+/** Verschiebung der Fristen bei einer Hochzeit (TSR 6.4.2). */
+function deadlineShift(state: GameState): number {
+  const c = state.contract;
+  return c?.type === 'hochzeit' && c.clarifiedAtTrick !== null ? c.clarifiedAtTrick - 1 : 0;
+}
+
+/**
+ * Mindestanzahl Karten auf der Hand, um die Stufe regulär anzusagen.
+ * Mit Neunen: Re/Kontra bis 11, keine 90 bis 10 usw. Ohne Neunen jeweils 2 Karten weniger.
+ */
+const minCards = (state: GameState, level: number, shift: number) => tricksPerGame(state) - 1 - level - shift;
+
+/** Prüft eine An- oder Absage. Liefert einen Fehlertext oder null, wenn sie zulässig ist. */
+export function checkAnnouncement(state: GameState, seat: Seat, level: AnnouncementLevel): string | null {
+  if (state.phase !== 'playing') return 'Ansagen sind nur während des Spiels möglich';
+  const c = state.contract!;
+  if (c.type === 'hochzeit' && c.clarifiedAtTrick === null) return 'Ansagen erst nach dem Klärungsstich';
+  const party = state.parties[seat];
+  if (!party) return 'Partei noch unklar';
+
+  const target = levelIndex(level);
+  if (target < 0) return 'Unbekannte Ansage';
+  const own = partyLevel(state, party);
+  if (target <= own) return 'Diese Ansage wurde bereits gemacht';
+
+  const shift = deadlineShift(state);
+  const hand = state.hands[seat]!.length;
+  // Übersprungene Stufen sind mitangesagt (TSR 6.4.3); maßgeblich ist daher die Frist
+  // der niedrigsten noch offenen Stufe. Eine Absage setzt eine Erstansage voraus (6.3.2).
+  if (hand >= minCards(state, own + 1, shift)) {
+    // Eine Absage nach verspäteter Erwiderung ist nicht zulässig (TSR 6.4.4).
+    if (target > 0 && ownReplyWasLate(state, party)) return 'Nach einer verspäteten Erwiderung sind keine Absagen möglich';
+    return null;
+  }
+  if (target === 0) {
+    const opp = partyLevel(state, otherParty(party));
+    if (opp >= 0 && hand >= minCards(state, opp, shift) - 1) return null;
+  }
+  return 'Die Frist für diese Ansage ist abgelaufen';
+}
+
+function ownReplyWasLate(state: GameState, party: Party): boolean {
+  return state.announcements.some((a) => a.party === party && a.reply);
+}
+
+/** Alle An- und Absagen, die der Spieler jetzt machen darf. */
+export function legalAnnouncements(state: GameState, seat: Seat): AnnouncementLevel[] {
+  return ANNOUNCEMENT_LEVELS.filter((l) => checkAnnouncement(state, seat, l) === null);
+}
+
+function announce(s: GameState, seat: Seat, level: AnnouncementLevel): void {
+  const err = checkAnnouncement(s, seat, level);
+  if (err) fail(err);
+  const party = s.parties[seat]!;
+  const shift = deadlineShift(s);
+  const hand = s.hands[seat]!.length;
+  const own = partyLevel(s, party);
+  s.announcements.push({
+    seat,
+    party,
+    level,
+    handSize: hand,
+    trickNumber: s.tricks.length + 1,
+    reply: own < 0 && hand < minCards(s, 0, shift),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Hilfen
+// ---------------------------------------------------------------------------
+
+export function cardsOf(state: GameState, seat: Seat): CardId[] {
+  return state.hands[seat]!.map(cardId);
+}
