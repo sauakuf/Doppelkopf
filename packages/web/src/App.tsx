@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   type Card,
   type GameState,
+  type AnnouncementLevel,
   type Party,
   type Seat,
   SEATS,
@@ -158,13 +159,12 @@ export default function App() {
           <div className="me">
             <SeatInfo table={table} seat={h} active={actor === h} />
             {announcements.length > 0 && myParty && (
-              <div className="announce" role="group" aria-label="Ansagen">
-                {announcements.map((l) => (
-                  <button key={l} className={`ann ${l === 're-kontra' ? myParty : ''}`} onClick={() => act({ type: 'announce', seat: h, level: l })}>
-                    {announcementLabel(l, myParty)}
-                  </button>
-                ))}
-              </div>
+              <AnnounceBar
+                mode={prefs.announceMode}
+                levels={announcements}
+                party={myParty}
+                onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
+              />
             )}
             {selecting > 0 && (
               <div className="selectbar">
@@ -230,6 +230,45 @@ export default function App() {
       )}
     </div>
     </PrefsCtx.Provider>
+  );
+}
+
+function AnnounceBar({
+  mode,
+  levels,
+  party,
+  onAnnounce,
+}: {
+  mode: Prefs['announceMode'];
+  levels: AnnouncementLevel[];
+  party: Party;
+  onAnnounce: (l: AnnouncementLevel) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const row = (
+    <div className="announce" role="group" aria-label="Ansagen">
+      {levels.map((l) => (
+        <button
+          key={l}
+          className={`ann ${l === 're-kontra' ? party : ''}`}
+          onClick={() => {
+            onAnnounce(l);
+            setOpen(false);
+          }}
+        >
+          {announcementLabel(l, party)}
+        </button>
+      ))}
+      {mode === 'klappe' && <button onClick={() => setOpen(false)}>Abbrechen</button>}
+    </div>
+  );
+  if (mode === 'zeile' || open) return row;
+  return (
+    <div className="announce">
+      <button className="annopen" onClick={() => setOpen(true)} aria-expanded={false}>
+        An- und Absagen
+      </button>
+    </div>
   );
 }
 
@@ -598,6 +637,24 @@ function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partia
           </button>
         ))}
       </div>
+      <h3 className="sub">Gelegte Karten</h3>
+      <div className="choices">
+        {[true, false].map((on) => (
+          <button key={String(on)} className="choice" aria-pressed={prefs.animate === on} onClick={() => update({ animate: on })}>
+            <DemoTrick animate={on} />
+            {on ? 'Mit Legeanimation' : 'Karte liegt sofort'}
+          </button>
+        ))}
+      </div>
+      <h3 className="sub">An- und Absagen</h3>
+      <div className="choices">
+        {(['klappe', 'zeile'] as const).map((m) => (
+          <button key={m} className="choice" aria-pressed={prefs.announceMode === m} onClick={() => update({ announceMode: m })}>
+            <DemoAnnounce mode={m} />
+            {m === 'klappe' ? 'Aufklappen über Knopf' : 'Immer als Zeile'}
+          </button>
+        ))}
+      </div>
       <h3 className="sub">Anzeige</h3>
       {toggles.map((x) => (
         <label key={x.key} className="check">
@@ -611,5 +668,48 @@ function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partia
         </button>
       </div>
     </Dialog>
+  );
+}
+
+/** Takt für die Vorschauen in den Einstellungen. */
+function useTick(ms: number): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setN((x) => x + 1), ms);
+    return () => window.clearInterval(id);
+  }, [ms]);
+  return n;
+}
+
+const DEMO_CARDS = ['kreuz-D-1', 'herz-10-1', 'karo-A-1'];
+
+/** Kleine Vorschau: Karten fallen nacheinander in den Stich, mit oder ohne Animation. */
+function DemoTrick({ animate }: { animate: boolean }) {
+  const n = useTick(900) % (DEMO_CARDS.length + 2);
+  return (
+    <span className={`demo ${animate ? '' : 'still'}`} aria-hidden="true">
+      {DEMO_CARDS.slice(0, Math.min(n, DEMO_CARDS.length)).map((id, i) => (
+        <img key={id} src={`${BASE}cards/${id}.webp`} alt="" style={{ left: `${14 + i * 26}%`, rotate: `${(i - 1) * 6}deg` }} />
+      ))}
+    </span>
+  );
+}
+
+/** Kleine Vorschau der beiden Ansage-Varianten. */
+function DemoAnnounce({ mode }: { mode: Prefs['announceMode'] }) {
+  const tick = useTick(1400);
+  const open = mode === 'zeile' || tick % 2 === 1;
+  return (
+    <span className="demo ann-demo" aria-hidden="true">
+      {open ? (
+        <>
+          <i className="pill re">Re</i>
+          <i className="pill">keine 90</i>
+          {mode === 'klappe' && <i className="pill">Abbrechen</i>}
+        </>
+      ) : (
+        <i className="pill">An- und Absagen</i>
+      )}
+    </span>
   );
 }

@@ -39,9 +39,13 @@ export interface Prefs {
   showTotals: boolean;
   /** Die gerade höchste Karte im Stich einrahmen. */
   highlightHighest: boolean;
+  /** Gelegte Karten kurz einblenden statt sofort zeigen. */
+  animate: boolean;
+  /** Ansagen: hinter einem Knopf aufklappen oder immer als Zeile zeigen. */
+  announceMode: 'klappe' | 'zeile';
 }
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe' };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -69,6 +73,7 @@ export function usePrefs() {
     const t = themeOf(prefs.theme);
     const root = document.documentElement;
     root.dataset.tone = t.dark ? 'dark' : 'light';
+    root.classList.toggle('noanim', !prefs.animate);
     root.style.setProperty('--page', t.bg);
     root.style.setProperty('--accent', t.accent);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.swatch);
