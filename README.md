@@ -114,7 +114,8 @@ npm run typecheck
 
 ## Nächste Schritte
 
-Stand: Spiellogik, Browser-Oberfläche gegen 3 Computergegner und Tutorial sind fertig.
+Stand: Spiellogik, Browser-Oberfläche gegen 3 Computergegner, Tutorial und Regelwahl beim Anlegen
+einer Runde (Vorlagen Hausregeln, Einsteiger, Turnier/DDV; `packages/web/src/rules.ts`) sind fertig.
 
 1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
    Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
@@ -122,11 +123,9 @@ Stand: Spiellogik, Browser-Oberfläche gegen 3 Computergegner und Tutorial sind 
    besser spielen (Gewinnquote der Solisten ~45 %), Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der
    Vorausschau bewerten, Absagen auch auf Verdacht. Tutorial um Vorbehalte (Hochzeit, Armut, Solo,
    Schweine) erweitern.
-3. **Regeln am Tisch wählen:** die vorhandenen Regeloptionen (Schweine, Dulle, Soli, Pflichtsolo,
-   Sonderpunkte, Rundenzahl) beim Anlegen einer Runde in der Oberfläche einstellbar machen.
-4. **Bedienung und Tests:** Tastatursteuerung, Fokus in Dialogen, Screenreader-Texte;
+3. **Bedienung und Tests:** Tastatursteuerung, Fokus in Dialogen, Screenreader-Texte;
    Komponententests und Ende-zu-Ende-Tests im Browser (Playwright).
-5. **Mobil und PWA:** Manifest, Offline-Betrieb, Querformat, Schriften lokal statt Google Fonts.
-6. **Apps:** Capacitor für Android und iOS auf Basis des statischen Builds.
-7. **Online-Mehrspieler:** Server mit der Spiellogik als Schiedsrichter, Räume und Einladungen,
+4. **Mobil und PWA:** Manifest, Offline-Betrieb, Querformat, Schriften lokal statt Google Fonts.
+5. **Apps:** Capacitor für Android und iOS auf Basis des statischen Builds.
+6. **Online-Mehrspieler:** Server mit der Spiellogik als Schiedsrichter, Räume und Einladungen,
    echter Tischchat (die Oberfläche dafür steht), Wiederverbinden, Konten.

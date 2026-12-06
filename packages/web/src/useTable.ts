@@ -17,10 +17,11 @@ import {
   resolveTableSettings,
   setQuitRequest,
   type BotLevel,
-  type PflichtsoloMode,
+  type RuleSet,
   botAction,
 } from '@doppelkopf/engine';
 import { archiveRound, saveTable } from './persist';
+import { PRESETS } from './rules';
 
 export type Speed = 'langsam' | 'normal' | 'schnell';
 /** Wartezeiten der Computergegner je Tempo (ms). */
@@ -70,8 +71,8 @@ function startGame(session: SessionState, seed: number): Table | null {
 export interface RoundOptions {
   /** Stärke von Computer 1–3. */
   levels?: BotLevel[];
-  /** Pflichtsolo aus oder mit Strafpunkten bzw. Vorführung. */
-  pflichtsolo?: 'aus' | PflichtsoloMode;
+  /** Spielregeln der Runde (Standard: Hausregeln ohne Pflichtsolo). */
+  rules?: RuleSet;
 }
 
 /** Stärke des Computers auf Spielsitz `seat` (alte Spielstände ohne Angabe: leicht). */
@@ -80,8 +81,7 @@ export function levelOf(t: Table, seat: Seat): BotLevel {
 }
 
 export function newTable(name: string, rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
-  const pflicht = opts.pflichtsolo ?? 'aus';
-  const rules = pflicht === 'aus' ? { pflichtsolo: false } : { pflichtsolo: true, pflichtsoloMode: pflicht };
+  const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: 1, rounds, rules });
   const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels });
   return startGame(session, seed)!;

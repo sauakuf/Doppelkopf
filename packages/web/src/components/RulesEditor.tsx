@@ -1,0 +1,185 @@
+import { type PflichtsoloMode, type Rank, type RuleSet, SCHWEIN_LEVELS, SOLO_KINDS, type SpecialKey, type SpecialScope } from '@doppelkopf/engine';
+import { SOLO_LABEL } from '../labels';
+import { PFLICHT_LABEL, PRESETS, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors } from '../rules';
+
+const RANK_LABEL: Partial<Record<Rank, string>> = { A: 'Karo Ass', '10': 'Karo 10', K: 'Karo König', '9': 'Karo 9' };
+const SCHWEIN_RANKS: Rank[] = ['A', '10', 'K', '9'];
+
+/** Regelwahl beim Anlegen einer Runde: Vorlage plus aufklappbarer Editor. */
+export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r: RuleSet) => void }) {
+  const preset = presetOf(rules);
+  const set = <K extends keyof RuleSet>(key: K, value: RuleSet[K]) => onChange({ ...rules, [key]: value });
+  const check = (key: keyof RuleSet, label: string, disabled = false, note?: string) => (
+    <label className={`check${disabled ? ' off' : ''}`}>
+      <input type="checkbox" checked={rules[key] as boolean} disabled={disabled} onChange={(e) => set(key, e.target.checked as never)} />
+      <span>
+        {label}
+        {note && <span className="small"> {note}</span>}
+      </span>
+    </label>
+  );
+  const pflicht: 'aus' | PflichtsoloMode = rules.pflichtsolo ? rules.pflichtsoloMode : 'aus';
+  const errors = ruleErrors(rules);
+  const activeLevels = rules.maxSchwein ? SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1) : [];
+
+  return (
+    <div className="rules">
+      <label className="field">
+        Vorlage
+        <select
+          value={preset ?? 'eigene'}
+          onChange={(e) => {
+            const p = PRESETS.find((x) => x.id === e.target.value);
+            if (p) onChange(JSON.parse(JSON.stringify(p.rules)) as RuleSet);
+          }}
+        >
+          {PRESETS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+          {!preset && <option value="eigene">Eigene Regeln</option>}
+        </select>
+      </label>
+      <p className="small">
+        {preset ? PRESETS.find((p) => p.id === preset)!.text : 'Abgewandelt. Wähle eine Vorlage, um zu ihr zurückzukehren.'}
+      </p>
+      <label className="field">
+        Pflichtsolo
+        <select
+          value={pflicht}
+          onChange={(e) => {
+            const v = e.target.value as typeof pflicht;
+            onChange(v === 'aus' ? { ...rules, pflichtsolo: false } : { ...rules, pflichtsolo: true, pflichtsoloMode: v });
+          }}
+        >
+          {(Object.keys(PFLICHT_LABEL) as (keyof typeof PFLICHT_LABEL)[]).map((k) => (
+            <option key={k} value={k}>
+              {PFLICHT_LABEL[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {pflicht === 'strafpunkte' && (
+        <label className="field">
+          Strafpunkte je gespielter Runde
+          <input
+            type="number"
+            min={0}
+            max={10}
+            value={rules.pflichtsoloPenaltyPerRound}
+            onChange={(e) => set('pflichtsoloPenaltyPerRound', Math.max(0, Math.min(10, Math.round(Number(e.target.value) || 0))))}
+          />
+        </label>
+      )}
+
+      <details className="rule-details">
+        <summary>Regeln anpassen</summary>
+
+        <fieldset>
+          <legend>Karten und Dulle</legend>
+          {check('withNines', 'Mit Neunen', false, rules.withNines ? '(12 Karten je Spieler)' : '(10 Karten je Spieler)')}
+          {check('secondDulleBeatsFirst', 'Zweite Dulle (Herz 10) sticht die erste')}
+          {check('dulleExceptLastTrick', 'außer im letzten Stich', !rules.secondDulleBeatsFirst)}
+        </fieldset>
+
+        <fieldset>
+          <legend>Schweine</legend>
+          <p className="small">Wer beide Exemplare einer Karte hat, hat das Schwein: die Karte wird höchster Trumpf.</p>
+          <label className="field">
+            Erlaubt bis
+            <select value={rules.maxSchwein ?? 'aus'} onChange={(e) => set('maxSchwein', e.target.value === 'aus' ? null : (e.target.value as RuleSet['maxSchwein']))}>
+              <option value="aus">ohne Schweine</option>
+              {SCHWEIN_LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {SCHWEIN_LABEL[l]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {activeLevels.map((l) => (
+            <label key={l} className="field indent">
+              {SCHWEIN_LABEL[l]}
+              <select value={rules.schweinRanks[l]} onChange={(e) => {
+                  // Werte tauschen, damit jede Stufe eine eigene Karte behält.
+                  const r = e.target.value as Rank;
+                  const other = SCHWEIN_LEVELS.find((x) => x !== l && rules.schweinRanks[x] === r);
+                  set('schweinRanks', { ...rules.schweinRanks, [l]: r, ...(other ? { [other]: rules.schweinRanks[l] } : {}) });
+                }}>
+                {SCHWEIN_RANKS.map((r) => (
+                  <option key={r} value={r} disabled={r === '9' && !rules.withNines}>
+                    beide {RANK_LABEL[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {activeLevels.length > 1 && check('schweineStacked', 'Stufen bauen aufeinander auf', false, '(z. B. Superschwein nur, wenn es ein Schwein gibt)')}
+        </fieldset>
+
+        <fieldset>
+          <legend>Ansagen</legend>
+          {check('announcementsDouble', 'Re und Kontra verdoppeln den Spielwert')}
+          {check('onePointPerAnnouncement', 'Re und Kontra zählen je 1 Punkt statt 2', rules.announcementsDouble)}
+        </fieldset>
+
+        <fieldset>
+          <legend>Sonderpunkte</legend>
+          {(Object.keys(SPECIAL_LABEL) as SpecialKey[]).map((k) => (
+            <label key={k} className="field">
+              <span>{SPECIAL_LABEL[k]}</span>
+              <select value={rules.specials[k]} onChange={(e) => set('specials', { ...rules.specials, [k]: e.target.value as SpecialScope })}>
+                {(Object.keys(SCOPE_LABEL) as SpecialScope[]).map((s) => (
+                  <option key={s} value={s}>
+                    {SCOPE_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset>
+          <legend>Vorbehalte</legend>
+          {check('hochzeit', 'Hochzeit', false, '(beide Kreuz Damen)')}
+          {check('armut3', 'Armut mit höchstens 3 Trümpfen')}
+          {check('armut4', 'Armut mit 4 Trümpfen, keiner höher als Karo Ass')}
+          {check('schmeissenVolle', 'Schmeißen bei 7 Vollen', false, '(Asse und Zehnen)')}
+          {check('schmeissenNeunen', 'Schmeißen bei 5 Neunen', !rules.withNines)}
+          {check('schmeissenNichtsUeberHerzBube', 'Schmeißen, wenn kein Trumpf höher als Herz Bube')}
+        </fieldset>
+
+        <fieldset>
+          <legend>Erlaubte Soli</legend>
+          <div className="soli-grid">
+            {SOLO_KINDS.map((k) => {
+              const off = k === 'neunen' && !rules.withNines;
+              return (
+                <label key={k} className={`check${off ? ' off' : ''}`}>
+                  <input type="checkbox" checked={rules.soli[k]} disabled={off} onChange={(e) => set('soli', { ...rules.soli, [k]: e.target.checked })} />
+                  <span>{SOLO_LABEL[k]}</span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="row">
+            <button type="button" className="small-btn" onClick={() => set('soli', Object.fromEntries(SOLO_KINDS.map((k) => [k, true])) as RuleSet['soli'])}>
+              alle
+            </button>
+            <button type="button" className="small-btn" onClick={() => set('soli', Object.fromEntries(SOLO_KINDS.map((k) => [k, false])) as RuleSet['soli'])}>
+              keine
+            </button>
+          </div>
+        </fieldset>
+      </details>
+
+      {errors.length > 0 && (
+        <ul className="errors" role="alert">
+          {errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

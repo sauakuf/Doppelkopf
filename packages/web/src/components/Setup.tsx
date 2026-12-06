@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
+import { type BotLevel, BOT_LEVELS, type RuleSet } from '@doppelkopf/engine';
+import { RulesEditor } from './RulesEditor';
+import { PRESETS, ruleErrors, sanitizeRules } from '../rules';
 import { Dialog } from './Dialog';
 import { loadArchive } from '../persist';
 import type { RoundOptions } from '../useTable';
@@ -20,15 +22,18 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
 };
 
 const SETUP_KEY = 'doppelkopf.setup.v1';
-type SetupChoice = { rounds: number; levels: BotLevel[]; pflichtsolo: NonNullable<RoundOptions['pflichtsolo']> };
+type SetupChoice = { rounds: number; levels: BotLevel[]; rules: RuleSet };
 function loadChoice(): SetupChoice {
-  const d: SetupChoice = { rounds: 4, levels: ['mittel', 'mittel', 'mittel'], pflichtsolo: 'aus' };
+  const d: SetupChoice = { rounds: 4, levels: ['mittel', 'mittel', 'mittel'], rules: JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet };
   try {
-    const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SetupChoice>;
+    const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SetupChoice> & { pflichtsolo?: string };
+    let rules = r.rules ? sanitizeRules(r.rules) : d.rules;
+    // Ältere Speicherstände kannten nur die Pflichtsolo-Wahl.
+    if (!r.rules && (r.pflichtsolo === 'strafpunkte' || r.pflichtsolo === 'vorfuehrung')) rules = { ...rules, pflichtsolo: true, pflichtsoloMode: r.pflichtsolo };
     return {
       rounds: [4, 8, 16].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
       levels: Array.isArray(r.levels) && r.levels.length === 3 && r.levels.every((l) => BOT_LEVELS.includes(l)) ? r.levels : d.levels,
-      pflichtsolo: ['aus', 'strafpunkte', 'vorfuehrung'].includes(r.pflichtsolo ?? '') ? r.pflichtsolo! : d.pflichtsolo,
+      rules,
     };
   } catch {
     return d;
@@ -50,7 +55,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
           } catch {
             // egal
           }
-          onStart('Du', rounds, { levels: choice.levels, pflichtsolo: choice.pflichtsolo });
+          onStart('Du', rounds, { levels: choice.levels, rules: choice.rules });
         }}
       >
         <p>Du spielst gegen drei Computergegner. Eine Runde heißt: jeder gibt einmal, also 4 Spiele je Runde.</p>
@@ -87,14 +92,8 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
             </li>
           ))}
         </ul>
-        <label className="field">
-          Pflichtsolo
-          <select value={choice.pflichtsolo} onChange={(e) => setChoice({ ...choice, pflichtsolo: e.target.value as SetupChoice['pflichtsolo'] })}>
-            <option value="aus">aus</option>
-            <option value="strafpunkte">an, sonst Strafpunkte am Ende</option>
-            <option value="vorfuehrung">an, sonst Vorführung in den letzten Spielen</option>
-          </select>
-        </label>
+        <h3 className="sub">Regeln</h3>
+        <RulesEditor rules={choice.rules} onChange={(rules) => setChoice({ ...choice, rules })} />
         <p className="small">Die laufende Runde wird dabei beendet. Gespeichert wird automatisch.</p>
         {archive.length > 0 && (
           <details>
@@ -113,11 +112,11 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
             </ol>
           </details>
         )}
-        <div className="row end">
+        <div className="row end sticky-foot">
           <button type="button" onClick={onCancel}>
             Abbrechen
           </button>
-          <button className="primary" type="submit">
+          <button className="primary" type="submit" disabled={ruleErrors(choice.rules).length > 0}>
             Mischen und geben
           </button>
         </div>

@@ -394,3 +394,19 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .levels { margin: 4px 0 10px; padding-left: 18px; }
 .levels li { margin-bottom: 2px; }
 .lvl { font-size: 11px; color: var(--muted); font-weight: 400; }
+
+/* Regelwahl in „Neue Runde“ */
+.rules .rule-details { margin: 8px 0; }
+.rules .rule-details > summary { cursor: pointer; font-weight: 700; }
+.rules fieldset { border: 1px solid rgba(34, 29, 20, 0.25); border-radius: 8px; padding: 6px 12px 10px; margin: 10px 0; }
+.rules legend { font-weight: 700; padding: 0 4px; }
+.rules fieldset .field { margin: 6px 0; }
+.rules .field.indent { padding-left: 18px; }
+.rules .check { display: flex; align-items: baseline; gap: 8px; margin: 6px 0; }
+.rules .check.off { opacity: 0.5; }
+.rules .soli-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; }
+.rules .small-btn { font-size: 13px; padding: 2px 10px; }
+.rules input[type='number'] { width: 4.5em; }
+.rules .errors { color: #a8261b; font-weight: 600; margin: 8px 0; padding-left: 20px; }
+.rules-summary { margin: 4px 0 0; padding-left: 18px; }
+.rules-summary li { margin: 2px 0; }
