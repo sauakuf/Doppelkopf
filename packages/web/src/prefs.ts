@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DEFAULT_NORMAL_ORDER, type FaceId, normalizeOrder } from './sort';
 
 /** Ein Tischhintergrund: Fläche plus passende Text- und Akzentfarben. */
 export interface Theme {
@@ -49,16 +50,21 @@ export interface Prefs {
   notifyVisual: boolean;
   /** Ton bei An- und Absagen. */
   notifySound: boolean;
+  /** Eigene Sortierung der Hand im Normalspiel (auch Hochzeit und Armut). */
+  normalOrder: FaceId[];
 }
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER] };
 
 const KEY = 'doppelkopf.prefs.v1';
 
 function load(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<Prefs>) };
+    if (raw) {
+      const p = { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<Prefs>) };
+      return { ...p, normalOrder: normalizeOrder(p.normalOrder) };
+    }
   } catch {
     // Kein Speicher verfügbar: Standardwerte.
   }

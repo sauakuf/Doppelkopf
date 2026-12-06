@@ -81,6 +81,12 @@ export interface RuleSet {
   maxSchwein: SchweinLevel | null;
   /** Welcher Karo-Wert je Stufe das Schwein ist. Wer beide Exemplare hat, hat das Schwein. */
   schweinRanks: Record<SchweinLevel, Rank>;
+  /**
+   * Stufen bauen aufeinander auf: Eine höhere Stufe gilt nur, wenn alle niedrigeren
+   * im Spiel sind (z. B. keine Wildsau ohne Schwein, Super- und Hyperschwein).
+   * Wer die Stufen hält, ist egal.
+   */
+  schweineStacked: boolean;
   /** Erlaubte Soli. */
   soli: Record<SoloKind, boolean>;
   /** Hochzeit erlaubt. */
@@ -128,6 +134,7 @@ export const DEFAULT_RULES: RuleSet = {
   dulleExceptLastTrick: true,
   maxSchwein: 'wildsau',
   schweinRanks: { schwein: 'A', superschwein: '10', hyperschwein: 'K', wildsau: '9' },
+  schweineStacked: true,
   soli: soli(STANDARD_SOLI),
   hochzeit: true,
   armut3: true,

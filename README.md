@@ -23,7 +23,7 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 
 - mit oder ohne Neunen (mit; ohne: 40 Karten, 10 Stiche, Ansagefristen 2 Karten früher)
 - zweite Dulle sticht die erste (an), außer im letzten Stich (an)
-- maximales Schwein (Wildsau) und Karte je Stufe (Schwein Asse, Superschwein Zehnen, Hyperschwein Könige, Wildsau Neunen)
+- maximales Schwein (Wildsau) und Karte je Stufe; Stufen bauen aufeinander auf (an: keine Wildsau ohne Schwein, Super- und Hyperschwein) (Schwein Asse, Superschwein Zehnen, Hyperschwein Könige, Wildsau Neunen)
 - Soli einzeln an/aus (Standard: Solo, Farbsolo, reines Farbsolo, Damen, Buben, Fleischloser).
   Schweine gelten im Normalspiel, bei Hochzeit und Armut und im normalen Solo, nicht im Farbsolo Karo.
 - Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
@@ -68,6 +68,7 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
 - `src/useTable.ts` – Spielrunde (Session) und Spiel halten, Computergegner mit Pause ziehen lassen
 - `src/App.tsx` – Tisch: Hand, Stich, Gegner, Vorbehalt, Armut, Ansagen, Abrechnung, Punktestand
 - `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
+- `src/sort.ts`, `src/drag.ts` – eigene Sortierung im Normalspiel (Einstellungen) und Umsortieren der Hand per Ziehen (Maus und Touch)
 - `src/labels.ts` – deutsche Bezeichnungen für Spielarten, Ansagen und Wertungspunkte
 - `public/cards/` – Kartenbilder als WebP (aus den PNGs im Projektordner, Dateiname = Karten-ID,
   z. B. `kreuz-D-1.webp`; Rückseite `back.webp` aus „LO TR 1.png“)

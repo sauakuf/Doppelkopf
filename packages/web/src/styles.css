@@ -143,7 +143,8 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .card:last-child { flex: none; width: var(--cw); margin-right: 0; }
 .card:hover:not(:disabled) { background: none; }
 .card img { display: block; width: var(--cw); border-radius: 6px; box-shadow: -2px 2px 6px rgba(0, 0, 0, 0.45); transition: transform 0.15s; }
-.card:disabled { opacity: 1; cursor: default; }
+.card[aria-disabled='true'] { cursor: grab; }
+.card { touch-action: none; user-select: none; -webkit-user-select: none; }
 .card.playable { cursor: pointer; }
 .card.playable img { transform: translateY(-8px); box-shadow: -2px 6px 10px rgba(0, 0, 0, 0.5); }
 .card.playable:hover img, .card.playable:focus-visible img { transform: translateY(-16px); }
@@ -283,3 +284,8 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .demo.stage .banner.i0 { --fs: 18px; } .demo.stage .banner.i1 { --fs: 21px; } .demo.stage .banner.i3 { --fs: 26px; } .demo.stage .banner.i5 { --fs: 32px; }
 @media (prefers-reduced-motion: reduce) { .banner { animation: none !important; } }
 @media (max-width: 1000px) { .chat { margin-top: 0; } }
+
+/* Eigene Sortierung */
+.order { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin: 6px 0; }
+.ordercard { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.ordercard img { display: block; width: 100%; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); pointer-events: none; }

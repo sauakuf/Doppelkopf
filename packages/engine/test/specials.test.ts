@@ -62,19 +62,34 @@ describe('Schweine', () => {
     expect(s.tricks[0]!.winner).toBe(2);
   });
 
-  it('Wildsau über Schwein, Stufen über dem Maximum gelten nicht', () => {
+  it('Stufen bauen aufeinander auf: keine Wildsau ohne Super- und Hyperschwein', () => {
     const hands = handsWith({ ...base, 3: 'kreuz-D-1 karo-10-1 karo-K-1', 0: 'kreuz-D-2 karo-10-2 karo-K-2 karo-9-1 karo-9-2' });
-    const s = declareAll(createGame(cfg(), hands));
+    expect(declareAll(createGame(cfg(), hands)).schweine.map((x) => x.level)).toEqual(['schwein']);
+    const chain = handsWith({ 1: 'herz-10-1 karo-K-1 karo-K-2 karo-9-1 karo-9-2', 2: 'karo-A-1 karo-A-2', 3: 'kreuz-D-1 karo-10-1 karo-10-2', 0: 'kreuz-D-2' });
+    expect(declareAll(createGame(cfg(), chain)).schweine.map((x) => `${x.level}@${x.holder}`)).toEqual([
+      'wildsau@1',
+      'hyperschwein@1',
+      'superschwein@3',
+      'schwein@2',
+    ]);
+    const noSchwein = handsWith({ 1: 'karo-A-1 karo-9-1 karo-9-2', 2: 'karo-A-2', 3: 'kreuz-D-1', 0: 'kreuz-D-2' });
+    expect(declareAll(createGame(cfg(), noSchwein)).schweine).toEqual([]);
+  });
+
+  it('Wildsau über Schwein, Stufen über dem Maximum gelten nicht (Stufen einzeln)', () => {
+    const hands = handsWith({ ...base, 3: 'kreuz-D-1 karo-10-1 karo-K-1', 0: 'kreuz-D-2 karo-10-2 karo-K-2 karo-9-1 karo-9-2' });
+    const single = (r: Partial<RuleSet> = {}) => cfg({ schweineStacked: false, ...r });
+    const s = declareAll(createGame(single(), hands));
     expect(s.schweine.map((x) => `${x.level}@${x.holder}`)).toEqual(['wildsau@0', 'schwein@2']);
-    const limited = declareAll(createGame(cfg({ maxSchwein: 'hyperschwein' }), hands));
+    const limited = declareAll(createGame(single({ maxSchwein: 'hyperschwein' }), hands));
     expect(limited.schweine.map((x) => x.level)).toEqual(['schwein']);
-    const none = declareAll(createGame(cfg({ maxSchwein: null }), hands));
+    const none = declareAll(createGame(single({ maxSchwein: null }), hands));
     expect(none.schweine).toEqual([]);
   });
 
   it('Schwein-Karten sind einstellbar; im Solo nur beim normalen Solo', () => {
     const hands = handsWith(base);
-    const s = declareAll(createGame(cfg({ schweinRanks: { schwein: 'K', superschwein: '10', hyperschwein: 'A', wildsau: '9' } }), hands));
+    const s = declareAll(createGame(cfg({ schweineStacked: false, schweinRanks: { schwein: 'K', superschwein: '10', hyperschwein: 'A', wildsau: '9' } }), hands));
     expect(s.schweine.map((x) => `${x.level}:${x.rank}`)).toEqual(['hyperschwein:A']);
     const farbsolo = declareAll(createGame(cfg(), hands), { 1: { type: 'solo', kind: 'karo' } });
     expect(farbsolo.schweine).toEqual([]);

@@ -325,16 +325,20 @@ function armutReturn(s: GameState, seat: Seat, ids: readonly CardId[]): void {
 function findSchweine(s: GameState): Schwein[] {
   const rules = s.config.rules;
   if (rules.maxSchwein === null) return [];
-  const levels = SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1).reverse();
+  const levels = SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1);
   const out: Schwein[] = [];
+  // Von unten nach oben; bei aufeinander aufbauenden Stufen endet die Kette an der ersten fehlenden.
   for (const level of levels) {
     const rank = rules.schweinRanks[level];
     if (out.some((x) => x.rank === rank)) continue;
-    if (rank === '9' && !rules.withNines) continue;
-    const holder = SEATS.find((seat) => s.hands[seat]!.filter((c) => c.suit === 'karo' && c.rank === rank).length === 2);
+    const holder =
+      rank === '9' && !rules.withNines
+        ? undefined
+        : SEATS.find((seat) => s.hands[seat]!.filter((c) => c.suit === 'karo' && c.rank === rank).length === 2);
     if (holder !== undefined) out.push({ suit: 'karo', rank, level, holder });
+    else if (rules.schweineStacked) break;
   }
-  return out;
+  return out.reverse();
 }
 
 function startPlay(s: GameState, contract: Contract): void {

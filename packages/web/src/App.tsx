@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { intensityOf, playAnnounceSound } from './notify';
+import { DEFAULT_NORMAL_ORDER, sortByOrder } from './sort';
+import { useDragReorder } from './drag';
 import {
   type Card,
   type GameState,
@@ -93,7 +95,22 @@ export default function App() {
   const name = (s: number) => nameOf(table, s);
 
   const scheme = g.contract ? trumpScheme(g) : 'karo';
-  const hand = useMemo(() => sortHand(g.hands[h]!, scheme, g.schweine), [g, h, scheme]);
+  const sorted = useMemo(
+    () => (g.contract?.type === 'solo' ? sortHand(g.hands[h]!, scheme, g.schweine) : sortByOrder(g.hands[h]!, prefs.normalOrder, g.schweine)),
+    [g, h, scheme, prefs.normalOrder],
+  );
+  // Von Hand umsortiert (per Ziehen): gilt bis zum nächsten Geben.
+  const gameKey = `${table.session.games.length}:${g.initialHands[h]!.map(cardId).join(',')}`;
+  const [manual, setManual] = useState<{ key: string; ids: string[] } | null>(null);
+  const hand = useMemo(() => {
+    if (!manual || manual.key !== gameKey) return sorted;
+    const byId = new Map(sorted.map((c) => [cardId(c), c]));
+    const out = manual.ids.filter((id) => byId.has(id)).map((id) => byId.get(id)!);
+    for (const c of sorted) if (!manual.ids.includes(cardId(c))) out.push(c);
+    return out;
+  }, [sorted, manual, gameKey]);
+  const handIds = hand.map(cardId);
+  const drag = useDragReorder(handIds, (ids) => setManual({ key: gameKey, ids }));
   const legal = useMemo(() => new Set(actor === h && g.phase === 'playing' ? legalPlays(g).map(cardId) : []), [g, actor, h]);
 
   const selecting =
@@ -106,6 +123,7 @@ export default function App() {
   const blocked = g.phase === 'playing' && now < blockUntil;
   const blockLeft = Math.ceil((blockUntil - now) / 1000);
   const onCard = (c: Card) => {
+    if (drag.wasDrag()) return;
     const id = cardId(c);
     if (selecting) {
       setSelected(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
@@ -219,8 +237,9 @@ export default function App() {
                   <button
                     key={id}
                     className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''}`}
+                    {...drag.handlers(id)}
                     onClick={() => onCard(c)}
-                    disabled={!(playable || selecting > 0)}
+                    aria-disabled={!(playable || selecting > 0)}
                     aria-label={cardLabel(c)}
                   >
                     <img src={cardSrc(c)} alt="" draggable={false} />
@@ -807,6 +826,9 @@ function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partia
       </label>
       <p className="small">Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:</p>
       <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} />
+      <h3 className="sub">Sortierung im Normalspiel</h3>
+      <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
+      <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />
       <h3 className="sub">Anzeige</h3>
       {toggles.map((x) => (
         <label key={x.key} className="check">
@@ -901,3 +923,30 @@ function DemoNotify({ visual, sound }: { visual: boolean; sound: boolean }) {
     </div>
   );
 }
+
+/** Eigene Sortierung festlegen: alle 24 Kartenbilder per Ziehen ordnen. */
+function OrderEditor({ order, onChange }: { order: string[]; onChange: (o: string[]) => void }) {
+  const drag = useDragReorder(order, onChange);
+  const changed = order.join() !== DEFAULT_NORMAL_ORDER.join();
+  return (
+    <div>
+      <div className="order">
+        {order.map((f) => (
+          <span key={f} className="ordercard" {...drag.handlers(f)}>
+            <img src={`${BASE}cards/${f}-1.webp`} alt={cardLabel({ ...(parseFace(f)), copy: 1 })} draggable={false} />
+          </span>
+        ))}
+      </div>
+      <div className="row">
+        <button disabled={!changed} onClick={() => onChange([...DEFAULT_NORMAL_ORDER])}>
+          Standardsortierung
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const parseFace = (f: string) => {
+  const [suit, rank] = f.split('-') as [Card['suit'], Card['rank']];
+  return { suit, rank };
+};
