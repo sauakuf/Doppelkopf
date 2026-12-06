@@ -225,14 +225,14 @@ export const parseFace = (f: string) => {
 /** Kleine Vorschau der Handkarten-Darstellung. */
 function DemoHand({ layout }: { layout: HandLayout }) {
   const n = layout === 'zwei' ? [6, 6] : [12];
-  const w = layout === 'reihe' ? 14 : layout === 'gross' ? 20 : 22;
+  const w = layout === 'reihe' ? 14 : layout === 'gross' ? 20 : 15;
   return (
     <div className="demohand" aria-hidden="true">
       {n.map((k, r) => (
-        <div key={r} className="demorow" style={{ marginTop: r ? -w * 1.1 : 0 }}>
+        <div key={r} className="demorow" style={{ marginTop: r ? 2 : 0 }}>
           {Array.from({ length: k }, (_, i) => {
             const dim = layout !== 'reihe' && (r * 6 + i) % 3 !== 0;
-            const step = layout === 'reihe' ? w * 0.78 : layout === 'gross' ? (dim ? w * 0.3 : w * 0.58) : dim ? w * 0.55 : w * 0.88;
+            const step = layout === 'reihe' ? w * 0.78 : layout === 'gross' ? (dim ? w * 0.3 : w * 0.58) : w + 2;
             return <i key={i} className={dim ? 'dim' : ''} style={{ width: w, height: w * 1.42, marginRight: step - w }} />;
           })}
         </div>

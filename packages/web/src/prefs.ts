@@ -92,7 +92,7 @@ export interface Prefs {
 export type HandLayout = 'reihe' | 'gross' | 'zwei';
 export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string }[] = [
   { id: 'gross', name: 'Groß', text: 'Größere Karten, die nicht spielbaren rücken eng zusammen' },
-  { id: 'zwei', name: 'Zwei Reihen', text: 'Am größten, gut fürs Handy' },
+  { id: 'zwei', name: 'Zwei Reihen', text: 'Je 6 Karten, ohne Überlappung' },
   { id: 'reihe', name: 'Klein', text: 'Eine Reihe, wenig Überlappung' },
 ];
 
