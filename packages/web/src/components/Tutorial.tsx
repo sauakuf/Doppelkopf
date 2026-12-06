@@ -128,7 +128,8 @@ const LESSONS_BASICS: Lesson[] = [
         <Cards ids={['herz-A-1', 'herz-K-1', 'herz-9-1']} labels={['Herz Ass', 'Herz König', 'Herz 9']} />
         <p>
           Herz hat als Fehlfarbe keine 10, weil die Herz 10 ein Trumpf ist. Es gibt also nur 6 Herz-Karten, aber je 8 in Kreuz und Pik. Deshalb hat beim ersten Herz-Stich
-          oft schon jemand kein Herz mehr und sticht mit Trumpf. Ein Kreuz Ass oder Pik Ass geht dagegen beim ersten Mal meistens durch.
+          deutlich häufiger schon jemand kein Herz mehr und kann mit Trumpf stechen als bei Kreuz oder Pik. Ein Kreuz Ass oder Pik Ass ist beim ersten Mal also die
+          sicherere Wahl.
         </p>
       </>
     ),
