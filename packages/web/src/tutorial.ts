@@ -14,6 +14,7 @@ import {
   eyes,
   isTrump,
   knownParty,
+  partnerIsSafe,
   legalPlays,
   nextGame,
   resolveTableSettings,
@@ -167,9 +168,13 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
     const wins = currentWinningPlayIndex(probe) === trick.plays.length;
     const leader = trick.plays.length ? trick.plays[currentWinningPlayIndex(g)!]!.seat : null;
     const partnerAhead = leader !== null && knownParty(g, human, leader) === g.parties[human] && g.parties[human] !== null;
+    const safe = partnerAhead && partnerIsSafe(g, human, leader!);
     let why = '';
     if (trick.plays.length === 0) why = '';
-    else if (partnerAhead && !wins) why = ' Dein Partner liegt vorn: Gib ruhig viele Punkte dazu (das heißt „schmieren“).';
+    else if (safe && !wins) why = ' Dein Partner liegt sicher vorn: Gib ruhig viele Punkte dazu (das heißt „schmieren“).';
+    else if (partnerAhead && wins)
+      why = ` Dein Partner liegt zwar vorn, aber nach dir kann ${trick.plays.length === 2 ? 'noch ein Gegner' : 'noch jemand'} mit Trumpf stechen. Mit ${cardLabel(card)} holst du den Stich sicher für euch.`;
+    else if (partnerAhead) why = ' Dein Partner liegt vorn, kann aber noch überstochen werden. Gib deshalb lieber wenige Punkte dazu.';
     else if (wins) why = ' Damit holst du den Stich.';
     else why = ' Den Stich bekommst du nicht, also gib möglichst wenige Punkte ab.';
     parts.push(`Vorschlag: ${cardLabel(card)}.${why}`);

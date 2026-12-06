@@ -61,6 +61,26 @@ function wouldWin(state: GameState, seat: Seat, card: Card): boolean {
   return currentWinningPlayIndex(probe) === trick.plays.length;
 }
 
+/**
+ * Gewinnt der Partner den Stich sicher? Ja, wenn nach `seat` nur noch Partner kommen,
+ * oder wenn seine Karte ein hoher Trumpf ist (ab Kreuz Bube). Ein Fehl-Ass ist nur sicher,
+ * wenn die Farbe zum ersten Mal läuft und es nicht Herz ist (Herz hat nur 6 Karten).
+ */
+export function partnerIsSafe(state: GameState, seat: Seat, partner: Seat): boolean {
+  const trick = state.currentTrick!;
+  const played = new Set(trick.plays.map((p) => p.seat));
+  const after = SEATS.filter((s) => s !== seat && !played.has(s));
+  const mine = state.parties[seat];
+  if (after.every((s) => knownParty(state, seat, s) === mine)) return true;
+  const card = trick.plays.find((p) => p.seat === partner)!.card;
+  const sch = scheme(state);
+  if (isTrump(card, sch)) return power(state, card) >= 1000 - 4;
+  const led = trick.plays[0]!.card;
+  if (isTrump(led, sch) || led.suit !== card.suit) return false;
+  const roundsBefore = state.tricks.filter((t) => !isTrump(t.plays[0]!.card, sch) && t.plays[0]!.card.suit === card.suit).length;
+  return card.rank === 'A' && card.suit !== 'herz' && roundsBefore === 0;
+}
+
 function chooseCard(state: GameState, seat: Seat): Card {
   const legal = legalPlays(state);
   const trick = state.currentTrick!;
@@ -80,17 +100,20 @@ function chooseCard(state: GameState, seat: Seat): Card {
   const last = trick.plays.length === 3;
   const trickEyes = sumEyes(trick.plays.map((p) => p.card));
   const winners = legal.filter((c) => wouldWin(state, seat, c));
+  const safe = partnerWins && partnerIsSafe(state, seat, winnerSeat);
 
-  if (partnerWins && (last || power(state, trick.plays.find((p) => p.seat === winnerSeat)!.card) >= 1000 - 4)) {
+  if (safe) {
     // Partner liegt sicher vorn: Augen schmieren, aber keine hohen Trümpfe verschenken.
     const fat = legal.filter((c) => power(state, c) < 1000 - 4);
     const pool = fat.length > 0 ? fat : legal;
     return pool.slice().sort((a, b) => eyes(b) - eyes(a) || power(state, a) - power(state, b))[0]!;
   }
-  if (!partnerWins && winners.length > 0 && (last || trickEyes >= 10)) {
+  // Gegner vorn, oder der Partner kann nach mir noch überstochen werden: selbst holen, wenn es sich lohnt.
+  if (winners.length > 0 && (last || trickEyes >= 10)) {
     const sorted = winners.slice().sort((a, b) => power(state, a) - power(state, b));
-    // Als Letzter reicht die kleinste Karte, sonst lieber etwas höher, damit nicht überstochen wird.
-    return last ? sorted[0]! : sorted[Math.min(sorted.length - 1, 1)]!;
+    if (last) return sorted[0]!;
+    // Nach mir kommt noch jemand: lieber eine hohe Karte (ab Dame), sonst die zweitkleinste.
+    return sorted.find((c) => power(state, c) >= 1000 - 8) ?? sorted[Math.min(sorted.length - 1, 1)]!;
   }
   return weakest(state, legal);
 }

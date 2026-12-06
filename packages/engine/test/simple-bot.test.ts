@@ -99,4 +99,24 @@ describe('knownParty bei öffentlichen Spielarten', () => {
     expect(knownParty(s, 0, 1)).toBe('kontra');
     expect(knownParty(s, 1, 0)).toBeNull();
   });
+
+  it('sticht selbst, wenn der Partner vorn liegt, aber nach ihm noch ein Gegner stechen kann', () => {
+    let s = createGame(
+      defaultConfig(3),
+      handsWith({
+        0: 'kreuz-D-1 herz-A-1',
+        1: 'herz-9-1',
+        2: 'herz-10-1 kreuz-D-2 pik-K-1 pik-K-2 pik-9-1 pik-9-2 pik-10-1 pik-10-2 karo-9-1 karo-9-2 karo-K-1 karo-K-2',
+      }),
+    );
+    for (const seat of [0, 1, 2, 3] as Seat[]) s = applyAction(s, { type: 'declare', seat, reservation: { type: 'gesund' } });
+    s = applyAction(s, { type: 'announce', seat: 0, level: 're-kontra' });
+    s = applyAction(s, { type: 'play', seat: 0, card: 'herz-A-1' });
+    s = applyAction(s, { type: 'play', seat: 1, card: 'herz-9-1' });
+    // Sitz 2 weiß: Sitz 0 ist Partner (Re angesagt). Aber Sitz 3 kann noch stechen, und Herz läuft selten zweimal.
+    expect(knownParty(s, 2, 0)).toBe('re');
+    const a = simpleBotAction(s, 2);
+    expect(a?.type).toBe('play');
+    expect(['herz-10-1', 'kreuz-D-2']).toContain(a?.type === 'play' ? a.card : '');
+  });
 });
