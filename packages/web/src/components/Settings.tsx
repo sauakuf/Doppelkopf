@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
 import { type Prefs, THEMES, REMIND_STEPS } from '../prefs';
-import { playAnnounceSound, playReminderSound } from '../notify';
+import { REMINDER_SOUNDS, playAnnounceSound, playReminderSound } from '../notify';
 import { DEFAULT_NORMAL_ORDER } from '../sort';
 import { useDragReorder } from '../drag';
 import { BASE } from '../table-info';
@@ -83,8 +83,18 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
           </select>
         </label>
       ))}
-      <div className="row">
-        <button onClick={() => playReminderSound()}>Erinnerungston anhören</button>
+      <p className="small">Signal (antippen zum Auswählen, „Anhören“ zum Probehören):</p>
+      <div className="sounds">
+        {REMINDER_SOUNDS.map((s) => (
+          <div key={s.id} className={`sound ${prefs.reminderSound === s.id ? 'on' : ''}`}>
+            <button aria-pressed={prefs.reminderSound === s.id} onClick={() => { update({ reminderSound: s.id }); playReminderSound(s.id); }}>
+              {s.name}
+            </button>
+            <button className="listen" onClick={() => playReminderSound(s.id)} aria-label={`${s.name} anhören`}>
+              Anhören
+            </button>
+          </div>
+        ))}
       </div>
       <h3 className="sub">Sortierung im Normalspiel</h3>
       <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>

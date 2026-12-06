@@ -35,7 +35,16 @@ export interface SessionState {
    */
   penalties: { player: number; points: number; reason: 'pflichtsolo-fehlt' | 'anteil' }[];
   finished: boolean;
+  /** Wer vorzeitig aufhören möchte (je Teilnehmer). Fehlt in Spielständen älterer Versionen. */
+  quitRequested?: boolean[];
+  /** Nach so vielen Gaben endet die Runde vorzeitig (nach einer Abstimmung), sonst null. */
+  endAfterDeals?: number | null;
+  /** true, wenn die Runde vorzeitig beendet wurde. */
+  endedEarly?: boolean;
 }
+
+/** Wie die Runde nach einem Aufhören-Wunsch enden soll. */
+export type QuitChoice = 'sofort' | 'volle-runden';
 
 export interface NextGame {
   config: GameConfig;
@@ -62,6 +71,9 @@ export function createSession(
     games: [],
     penalties: [],
     finished: false,
+    quitRequested: players.map(() => false),
+    endAfterDeals: null,
+    endedEarly: false,
   };
 }
 
@@ -105,6 +117,7 @@ export function nextGame(s: SessionState): NextGame | null {
   const open = s.owesPflichtsolo.filter(Boolean).length;
   const remaining = totalDeals(s) - s.dealsDone;
 
+  if (s.endAfterDeals != null && s.dealsDone >= s.endAfterDeals) return null;
   if (remaining > 0) {
     let forced: number | null = null;
     if (rules.pflichtsolo && rules.pflichtsoloMode === 'vorfuehrung' && open > 0 && open >= remaining) {
@@ -147,12 +160,45 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   return out;
 }
 
+/** Ein Teilnehmer meldet (oder widerruft), dass er vorzeitig aufhören möchte. */
+export function setQuitRequest(s: SessionState, player: number, wanted: boolean): SessionState {
+  const quitRequested = s.players.map((_, i) => s.quitRequested?.[i] ?? false);
+  quitRequested[player] = wanted;
+  return { ...s, quitRequested };
+}
+
+/** Vor dem nächsten Geben abstimmen? Ja, wenn mindestens einer aufhören möchte und noch nichts entschieden ist. */
+export function quitVoteDue(s: SessionState): boolean {
+  return !s.finished && s.endAfterDeals == null && (s.quitRequested ?? []).some(Boolean);
+}
+
+/**
+ * Wertet die Abstimmung aus: Mehrheit entscheidet, bei Gleichstand wird bis zum Ende der
+ * laufenden Runde gespielt (jeder hat gleich oft gegeben). Liefert die Spielrunde, die
+ * entweder sofort beendet ist oder nach der passenden Zahl Gaben endet.
+ */
+export function resolveQuitVote(s: SessionState, votes: readonly QuitChoice[]): SessionState {
+  const choice = quitVoteOutcome(votes);
+  const n = s.players.length;
+  const endAfterDeals = choice === 'sofort' ? s.dealsDone : Math.ceil(s.dealsDone / n) * n;
+  let out: SessionState = { ...s, endAfterDeals, quitRequested: s.players.map(() => false), endedEarly: true };
+  if (nextGame(out) === null) out = finishSession(out);
+  return out;
+}
+
+/** Ergebnis einer Abstimmung, ohne sie anzuwenden (für die Anzeige). */
+export function quitVoteOutcome(votes: readonly QuitChoice[]): QuitChoice {
+  const sofort = votes.filter((v) => v === 'sofort').length;
+  return sofort > votes.length - sofort ? 'sofort' : 'volle-runden';
+}
+
 function finishSession(s: SessionState): SessionState {
   const rules = s.settings.rules;
   const penalties: SessionState['penalties'] = [];
   if (rules.pflichtsolo && rules.pflichtsoloMode === 'strafpunkte') {
-    // Alle Teilnehmer sind die ganze Spielrunde dabei, also hat jeder alle Runden mitgespielt.
-    const roundsPlayed = s.players.map(() => s.settings.rounds);
+    // Alle Teilnehmer sind die ganze Spielrunde dabei. Bei vorzeitigem Ende zählen die angefangenen Runden.
+    const rounds = s.endedEarly ? Math.ceil(s.dealsDone / s.players.length) : s.settings.rounds;
+    const roundsPlayed = s.players.map(() => rounds);
     s.owesPflichtsolo.forEach((owes, offender) => {
       if (!owes) return;
       const points = rules.pflichtsoloPenaltyPerRound * roundsPlayed[offender]!;

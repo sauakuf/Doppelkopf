@@ -167,6 +167,7 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
   const rows = s.players.map((p, i) => ({ name: i === 0 ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
   return (
     <Dialog title="Rundenende">
+      {s.endedEarly && <p className="small">Vorzeitig beendet nach {s.games.length} {s.games.length === 1 ? 'Spiel' : 'Spielen'}.</p>}
       <ol className="final">
         {rows.map((r) => (
           <li key={r.name}>

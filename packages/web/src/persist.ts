@@ -1,0 +1,97 @@
+import { type GameAction, type NextGame, type Seat, type SessionState, applyActions, cardId, createGame, parseCardId } from '@doppelkopf/engine';
+import type { Table } from './useTable';
+
+/**
+ * Gespeicherter Spielstand. Das laufende Spiel steht als Ausgangsblatt plus Liste aller
+ * Aktionen (Vorbehalte, Armut, Ansagen, Karten) darin und wird beim Laden mit der
+ * Spiellogik nachgespielt; die Spielrunde enthält die Berichte aller beendeten Spiele.
+ */
+export interface SavedTable {
+  version: 1;
+  savedAt: string;
+  session: SessionState;
+  next: NextGame;
+  human: Seat;
+  initialHands: string[][];
+  actions: GameAction[];
+  pendingVote: boolean;
+}
+
+/** Kurzfassung einer beendeten Spielrunde für die Liste früherer Runden. */
+export interface ArchivedRound {
+  endedAt: string;
+  games: number;
+  endedEarly: boolean;
+  players: { name: string; total: number }[];
+}
+
+const TABLE_KEY = 'doppelkopf.table.v1';
+const ARCHIVE_KEY = 'doppelkopf.rounds.v1';
+const ARCHIVE_MAX = 30;
+
+export function serializeTable(t: Table, now = new Date()): SavedTable {
+  return {
+    version: 1,
+    savedAt: now.toISOString(),
+    session: t.session,
+    next: t.next,
+    human: t.human,
+    initialHands: t.game.initialHands.map((h) => h.map(cardId)),
+    actions: t.game.actions,
+    pendingVote: !!t.pendingVote,
+  };
+}
+
+/** Baut den Tisch aus einem Spielstand wieder auf. Wirft, wenn der Stand nicht passt. */
+export function restoreTable(saved: SavedTable): Table {
+  if (saved?.version !== 1) throw new Error('Unbekannte Version des Spielstands');
+  const start = createGame(saved.next.config, saved.initialHands.map((h) => h.map(parseCardId)));
+  const game = applyActions(start, saved.actions);
+  return { session: saved.session, next: saved.next, human: saved.human, game, pendingVote: saved.pendingVote };
+}
+
+/** Kurzfassung einer Runde für das Archiv. */
+export function archiveEntry(s: SessionState, now = new Date()): ArchivedRound {
+  return {
+    endedAt: now.toISOString(),
+    games: s.games.length,
+    endedEarly: !!s.endedEarly,
+    players: s.players.map((p, i) => ({ name: i === 0 ? 'Du' : p.name, total: s.totals[i]! })),
+  };
+}
+
+function read<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Speicher voll oder nicht verfügbar: ohne Speichern weiterspielen.
+  }
+}
+
+/** Gespeicherten Tisch laden; null, wenn keiner da ist oder er sich nicht nachspielen lässt. */
+export function loadTable(): Table | null {
+  const saved = read<SavedTable>(TABLE_KEY);
+  if (!saved) return null;
+  try {
+    return restoreTable(saved);
+  } catch {
+    return null;
+  }
+}
+
+export const saveTable = (t: Table) => write(TABLE_KEY, serializeTable(t));
+
+export const loadArchive = (): ArchivedRound[] => read<ArchivedRound[]>(ARCHIVE_KEY) ?? [];
+
+export function archiveRound(s: SessionState): void {
+  write(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
+}

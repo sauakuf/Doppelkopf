@@ -9,28 +9,58 @@ export const intensityOf = (level: AnnouncementLevel, countInGame: number): numb
 
 let ctx: AudioContext | null = null;
 
-/** Sanfter Doppelgong als Erinnerung. */
-export function playReminderSound(): void {
+/** Ein Ton: Frequenz (Hz), Beginn und Dauer (s), Klangform, Lautstärke 0–1. */
+type Note = [freq: number, start: number, dur: number, wave: OscillatorType, vol: number];
+
+export interface ReminderSound {
+  id: string;
+  name: string;
+  notes: Note[];
+}
+
+const seq = (freqs: number[], step: number, dur: number, wave: OscillatorType, vol: number): Note[] =>
+  freqs.map((f, i) => [f, i * step, dur, wave, vol]);
+
+/** Zehn Erinnerungssignale zur Auswahl. */
+export const REMINDER_SOUNDS: readonly ReminderSound[] = [
+  { id: 'gong', name: 'Doppelgong', notes: seq([659, 523], 0.35, 0.9, 'sine', 0.18) },
+  { id: 'glocke', name: 'Glocke', notes: [[880, 0, 1.4, 'sine', 0.16], [1760, 0, 0.6, 'sine', 0.05], [880, 0.6, 1.2, 'sine', 0.12]] },
+  { id: 'klopfen', name: 'Klopfen', notes: seq([180, 180, 180], 0.16, 0.07, 'square', 0.12) },
+  { id: 'pfiff', name: 'Pfiff', notes: [[1400, 0, 0.18, 'sine', 0.14], [1900, 0.22, 0.3, 'sine', 0.14]] },
+  { id: 'fanfare', name: 'Fanfare', notes: seq([523, 659, 784, 1047], 0.13, 0.25, 'sawtooth', 0.07) },
+  { id: 'kuckuck', name: 'Kuckuck', notes: seq([784, 622, 784, 622], 0.35, 0.28, 'triangle', 0.18) },
+  { id: 'tropfen', name: 'Tropfen', notes: seq([1568, 1175, 1319], 0.18, 0.12, 'sine', 0.16) },
+  { id: 'xylophon', name: 'Xylophon', notes: seq([1047, 880, 784, 659, 523], 0.09, 0.2, 'triangle', 0.16) },
+  { id: 'hupe', name: 'Hupe', notes: [[311, 0, 0.25, 'square', 0.09], [311, 0.35, 0.4, 'square', 0.09]] },
+  { id: 'spieluhr', name: 'Spieluhr', notes: seq([1319, 1568, 1760, 1568, 1319, 1175], 0.16, 0.35, 'sine', 0.1) },
+];
+
+function playNotes(notes: readonly Note[]): void {
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
     const now = ctx.currentTime;
-    [659, 523].forEach((f, i) => {
-      const t0 = now + i * 0.35;
-      const osc = ctx!.createOscillator();
-      const gain = ctx!.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = f;
+    for (const [freq, start, dur, wave, vol] of notes) {
+      const t0 = now + start;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = wave;
+      osc.frequency.value = freq;
       gain.gain.setValueAtTime(0, t0);
-      gain.gain.linearRampToValueAtTime(0.18, t0 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
-      osc.connect(gain).connect(ctx!.destination);
+      gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain).connect(ctx.destination);
       osc.start(t0);
-      osc.stop(t0 + 1);
-    });
+      osc.stop(t0 + dur + 0.05);
+    }
   } catch {
     // Kein Ton verfügbar.
   }
+}
+
+/** Spielt das gewählte Erinnerungssignal (unbekannte Namen: das erste). */
+export function playReminderSound(id = 'gong'): void {
+  playNotes((REMINDER_SOUNDS.find((s) => s.id === id) ?? REMINDER_SOUNDS[0]!).notes);
 }
 
 /** Kurze Tonfolge: je stärker die Ansage, desto mehr, höhere und lautere Töne. */

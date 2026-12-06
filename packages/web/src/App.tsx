@@ -27,6 +27,8 @@ import { Scores } from './components/Scores';
 import { Opponent, SeatInfo } from './components/Seats';
 import { Settings } from './components/Settings';
 import { Setup } from './components/Setup';
+import { QuitVote } from './components/QuitVote';
+import { loadTable } from './persist';
 import { Trick } from './components/TrickArea';
 
 export default function App() {
@@ -36,7 +38,7 @@ export default function App() {
   const [reportOpen, setReportOpen] = useState(false);
   // Solange ein Dialog offen ist, warten die Computer und es gibt keine Erinnerung.
   const paused = setupOpen || settingsOpen || reportOpen;
-  const { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil } = useTable(() => newTable('Du', 4), {
+  const { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest } = useTable(() => loadTable() ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     paused,
   });
@@ -104,7 +106,9 @@ export default function App() {
   const myParty = g.parties[h] ?? null;
   const announcements = g.phase === 'playing' ? legalAnnouncements(g, h) : [];
   // Gezählt werden Gaben: nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
-  const gameNo = Math.min(table.session.dealsDone + 1, totalDeals(table.session));
+  const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
+  const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
+  const wantsQuit = table.session.quitRequested?.[0] ?? false;
 
   const ask =
     g.phase === 'reservations' && actor === h ? (
@@ -132,7 +136,9 @@ export default function App() {
         <h1>Doppelkopf</h1>
         <div className="info">
           <span>
-            Spiel {gameNo} von {totalDeals(table.session)}
+            {table.session.finished
+              ? `Runde beendet nach ${table.session.games.length} ${table.session.games.length === 1 ? 'Spiel' : 'Spielen'}`
+              : `Spiel ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
           </span>
           <span className="contract">{contractLabel(g.contract, name)}</span>
           {g.schweine.length > 0 && <span>Schweine: {g.schweine.map((s) => `${name(s.holder)} (Karo ${s.rank === 'A' ? 'Ass' : s.rank === 'K' ? 'König' : s.rank})`).join(', ')}</span>}
@@ -147,6 +153,11 @@ export default function App() {
             </select>
           </label>
           <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
+          {!table.session.finished && table.session.endAfterDeals == null && (
+            <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={toggleQuitRequest}>
+              {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+            </button>
+          )}
           <button className="ghost" onClick={() => setSetupOpen(true)}>
             Neue Runde
           </button>
@@ -241,7 +252,14 @@ export default function App() {
         </div>
       </main>
 
-      {g.phase === 'finished' && !table.session.finished && <Result table={table} onNext={continueSession} />}
+      {g.phase === 'finished' && !table.session.finished && !table.pendingVote && <Result table={table} onNext={continueSession} />}
+      {table.pendingVote && !table.session.finished && (
+        <QuitVote
+          table={table}
+          onVote={vote}
+          onWithdraw={withdraw}
+        />
+      )}
       {table.session.finished && <Final table={table} onRestart={() => setSetupOpen(true)} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {settingsOpen && <Settings prefs={prefs} update={update} onClose={() => setSettingsOpen(false)} />}

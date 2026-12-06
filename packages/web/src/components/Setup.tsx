@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Dialog } from './Dialog';
+import { loadArchive } from '../persist';
 
 export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: number) => void; onCancel: () => void }) {
   const [rounds, setRounds] = useState(4);
+  const [archive] = useState(loadArchive);
   return (
     <Dialog title="Neue Runde" onClose={onCancel}>
       <form
@@ -22,6 +24,24 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
             ))}
           </select>
         </label>
+        <p className="small">Die laufende Runde wird dabei beendet. Gespeichert wird automatisch.</p>
+        {archive.length > 0 && (
+          <details>
+            <summary>Frühere Runden ({archive.length})</summary>
+            <ol className="archive">
+              {archive.map((a, i) => (
+                <li key={i}>
+                  <span className="small">
+                    {new Date(a.endedAt).toLocaleDateString('de-DE')} · {a.games} Spiele{a.endedEarly ? ', vorzeitig' : ''}
+                  </span>
+                  <span>
+                    {a.players.map((p) => `${p.name} ${p.total > 0 ? '+' : ''}${p.total}`).join(' · ')}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         <div className="row end">
           <button type="button" onClick={onCancel}>
             Abbrechen

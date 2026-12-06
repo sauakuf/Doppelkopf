@@ -16,7 +16,8 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - `game.ts` – Spielablauf als reine Funktionen: `createGame`, `applyAction`, `legalPlays`, `legalAnnouncements`
 - `scoring.ts` – Abrechnung nach TSR 7 (Plus-Minus-Wertung, Sonderpunkte, Solo dreifach)
 - `report.ts` – Spielbericht (JSON) mit allen Aktionen, exakt nachspielbar mit `replayReport`
-- `session.ts` – Spielrunde: Geberwechsel, Pflichtsolo, Lustsolo, Vorführung, Punktestand
+- `session.ts` – Spielrunde: Geberwechsel, Pflichtsolo, Lustsolo, Vorführung, Punktestand,
+  vorzeitiges Ende (Aufhören-Wunsch, Abstimmung „sofort“ oder „nach vollen Runden“)
 - `settings.ts` – Tisch-Einstellungen mit Standardwerten und Prüfung
 
 ### Einstellbare Regeln (`RuleSet`, Standard in Klammern)
@@ -71,6 +72,8 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
   Log, Chat, Abrechnung, Einstellungen, Dialoge)
 - `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
 - `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
+- `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und
+  Aktionsliste, beim Laden mit der Spiellogik nachgespielt; Archiv beendeter Runden
 - `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
 - `src/sort.ts`, `src/drag.ts` – eigene Sortierung im Normalspiel (Einstellungen) und Umsortieren der Hand per Ziehen (Maus und Touch)
 - `src/labels.ts` – deutsche Bezeichnungen für Spielarten, Ansagen und Wertungspunkte
@@ -97,8 +100,8 @@ npm run typecheck
 
 Stand: Spiellogik und Browser-Oberfläche gegen 3 Computergegner sind fertig.
 
-1. **Spielstand behalten:** laufende Runde und Spielberichte im Browser speichern
-   (IndexedDB), damit nach dem Neuladen weitergespielt werden kann; Statistiken aus den Berichten.
+1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
+   Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
 2. **Bessere Computergegner:** Soli und Vorbehalte (Hochzeit, Armut) spielen, Karten zählen,
    Absagen, mehrere Stärken. Danach Pflichtsolo wieder einschalten. Bots gegeneinander messen.
 3. **Regeln am Tisch wählen:** die vorhandenen Regeloptionen (Schweine, Dulle, Soli, Pflichtsolo,

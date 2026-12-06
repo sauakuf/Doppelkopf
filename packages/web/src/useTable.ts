@@ -11,9 +11,14 @@ import {
   dealHands,
   nextGame,
   recordGame,
+  type QuitChoice,
+  quitVoteDue,
+  resolveQuitVote,
   resolveTableSettings,
+  setQuitRequest,
   simpleBotAction,
 } from '@doppelkopf/engine';
+import { archiveRound, saveTable } from './persist';
 
 export type Speed = 'langsam' | 'normal' | 'schnell';
 /** Wartezeiten der Computergegner je Tempo (ms). */
@@ -29,6 +34,8 @@ export interface Table {
   game: GameState;
   /** Spielsitz (0–3) des Menschen in diesem Spiel. */
   human: Seat;
+  /** Vor dem nächsten Geben wird abgestimmt, ob und wie die Runde vorzeitig endet. */
+  pendingVote?: boolean;
 }
 
 /** Wer gerade handeln muss (auch in den Armut-Phasen), oder null. */
@@ -61,12 +68,36 @@ export function newTable(name: string, rounds: number, seed = randomSeed()): Tab
   return startGame(session, seed)!;
 }
 
-/** Beendetes Spiel in die Spielrunde übernehmen und das nächste geben (oder die Runde beenden). */
+/**
+ * Beendetes Spiel in die Spielrunde übernehmen und das nächste geben (oder die Runde beenden).
+ * Möchte jemand aufhören, wird vorher abgestimmt (`pendingVote`).
+ */
 export function advance(t: Table, seed = randomSeed()): Table {
-  if (t.game.phase !== 'finished') return t;
+  if (t.game.phase !== 'finished' || t.pendingVote) return t;
   const session = recordGame(t.session, t.game, t.next);
+  if (quitVoteDue(session)) return { ...t, session, pendingVote: true };
   return startGame(session, seed) ?? { ...t, session };
 }
+
+/** Abstimmung auswerten und danach geben oder die Runde beenden. */
+export function resolveVote(t: Table, votes: readonly QuitChoice[], seed = randomSeed()): Table {
+  if (!t.pendingVote) return t;
+  const session = resolveQuitVote(t.session, votes);
+  return startGame(session, seed) ?? { ...t, session, pendingVote: false };
+}
+
+/** Alle Aufhören-Wünsche zurückgenommen: ohne Abstimmung weitergeben. */
+export function withdrawVote(t: Table, seed = randomSeed()): Table {
+  if (!t.pendingVote) return t;
+  const session = { ...t.session, quitRequested: t.session.players.map(() => false) };
+  return startGame(session, seed) ?? { ...t, session, pendingVote: false };
+}
+
+/** Der Mensch (Teilnehmer 0) möchte aufhören oder nimmt den Wunsch zurück. */
+export const toggleQuit = (t: Table): Table => ({
+  ...t,
+  session: setQuitRequest(t.session, 0, !(t.session.quitRequested?.[0] ?? false)),
+});
 
 /** Eindeutige Nummer des laufenden Spiels innerhalb der Spielrunde. */
 export const gameKeyOf = (t: Table): number => t.session.games.length;
@@ -141,8 +172,21 @@ export function useTable(initial: () => Table, { blockMs, paused }: TableOptions
     return () => window.clearTimeout(id);
   }, [table, speed, act, blockUntil, paused]);
 
+  // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
+  useEffect(() => saveTable(table), [table]);
+  const finished = table.session.finished;
+  const archived = useRef(finished);
+  useEffect(() => {
+    if (finished && !archived.current) archiveRound(table.session);
+    archived.current = finished;
+  }, [finished, table.session]);
+
   const continueSession = useCallback(() => setTable((t) => advance(t)), []);
+  // Die Computergegner schließen sich der Wahl des Menschen an.
+  const vote = useCallback((choice: QuitChoice) => setTable((t) => resolveVote(t, [choice])), []);
+  const withdraw = useCallback(() => setTable((t) => withdrawVote(t)), []);
+  const toggleQuitRequest = useCallback(() => setTable(toggleQuit), []);
   const restart = useCallback((name: string, rounds: number) => setTable(newTable(name, rounds)), []);
 
-  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil };
+  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest };
 }

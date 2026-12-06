@@ -299,3 +299,13 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .alltricks img.win { outline: 2px solid #1d5537; }
 .me.nudge .seatinfo { animation: nudge 1.2s ease-in-out 3; border-color: var(--accent); }
 @keyframes nudge { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent); } }
+.sounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.sound { display: flex; gap: 4px; }
+.sound button { min-height: 40px; padding: 6px 10px; font-size: 14px; }
+.sound button:first-child { flex: 1; text-align: left; }
+.dialog .sound.on button:first-child { background: #1d5537; color: #f3ead7; border-color: #1d5537; }
+.listen { flex: none; }
+.quit.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.res button .small { display: block; font-weight: 400; margin: 2px 0 0; }
+.archive { padding-left: 20px; margin: 6px 0; }
+.archive li { display: flex; flex-direction: column; padding: 3px 0; font-size: 14px; }

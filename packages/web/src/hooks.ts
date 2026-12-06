@@ -12,16 +12,17 @@ export function useReminder(table: Table, prefs: Prefs, paused = false): boolean
   const actor = actorOf(g);
   const mine = !paused && actor === table.human && g.phase !== 'finished';
   const seconds = !mine ? 0 : g.phase === 'playing' ? prefs.remindPlaySec : prefs.remindDeclareSec;
+  const sound = prefs.reminderSound;
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
     setNudge(false);
     if (seconds <= 0) return;
     const id = window.setInterval(() => {
       setNudge(true);
-      playReminderSound();
+      playReminderSound(sound);
     }, seconds * 1000);
     return () => window.clearInterval(id);
-  }, [g, seconds]);
+  }, [g, seconds, sound]);
   return nudge;
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_NORMAL_ORDER, type FaceId, normalizeOrder } from './sort';
+import { REMINDER_SOUNDS } from './notify';
 
 /** Ein Tischhintergrund: Fläche plus passende Text- und Akzentfarben. */
 export interface Theme {
@@ -56,9 +57,11 @@ export interface Prefs {
   remindDeclareSec: number;
   /** Erinnerungston nach so vielen Sekunden, wenn eine Karte gelegt werden muss (0 = aus). */
   remindPlaySec: number;
+  /** Welches Erinnerungssignal ertönt. */
+  reminderSound: string;
 }
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30 };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong' };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -88,6 +91,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     normalOrder: normalizeOrder(Array.isArray(r.normalOrder) ? (r.normalOrder as string[]) : undefined),
     remindDeclareSec: pick(r.remindDeclareSec, REMIND_STEPS, d.remindDeclareSec),
     remindPlaySec: pick(r.remindPlaySec, REMIND_STEPS, d.remindPlaySec),
+    reminderSound: pick(r.reminderSound, REMINDER_SOUNDS.map((x) => x.id), d.reminderSound),
   };
 }
 
