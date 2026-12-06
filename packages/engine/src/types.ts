@@ -183,6 +183,8 @@ export interface GameConfig {
   owesPflichtsolo: [boolean, boolean, boolean, boolean];
   /** Gesetzt, wenn dieser Spieler vorgeführt wird (TSR 4.2.3): keine Vorbehaltsabfrage, er muss ein Solo wählen. */
   forcedSoloist: Seat | null;
+  /** Sitze, die nicht bedienen müssen (Computerstufe „random+“). Fehlt = alle müssen bedienen. */
+  revokeAllowed?: [boolean, boolean, boolean, boolean];
 }
 
 export type GameAction =

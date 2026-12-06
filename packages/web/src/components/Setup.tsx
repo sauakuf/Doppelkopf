@@ -1,16 +1,56 @@
 import { useState } from 'react';
+import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
 import { Dialog } from './Dialog';
 import { loadArchive } from '../persist';
+import type { RoundOptions } from '../useTable';
 
-export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: number) => void; onCancel: () => void }) {
-  const [rounds, setRounds] = useState(4);
+export const LEVEL_LABEL: Record<BotLevel, string> = {
+  random: 'Random',
+  'random+': 'Random+',
+  leicht: 'Leicht',
+  mittel: 'Mittel',
+  schwer: 'Schwer',
+};
+const LEVEL_TEXT: Record<BotLevel, string> = {
+  random: 'legt eine zufällige erlaubte Karte',
+  'random+': 'legt irgendeine Karte, bedient auch falsch',
+  leicht: 'einfache Faustregeln',
+  mittel: 'zählt Karten und denkt ein paar Züge voraus',
+  schwer: 'denkt gründlich voraus, spielt Soli, Hochzeit, Armut und sagt ab',
+};
+
+const SETUP_KEY = 'doppelkopf.setup.v1';
+type SetupChoice = { rounds: number; levels: BotLevel[]; pflichtsolo: NonNullable<RoundOptions['pflichtsolo']> };
+function loadChoice(): SetupChoice {
+  const d: SetupChoice = { rounds: 4, levels: ['mittel', 'mittel', 'mittel'], pflichtsolo: 'aus' };
+  try {
+    const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SetupChoice>;
+    return {
+      rounds: [4, 8, 16].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
+      levels: Array.isArray(r.levels) && r.levels.length === 3 && r.levels.every((l) => BOT_LEVELS.includes(l)) ? r.levels : d.levels,
+      pflichtsolo: ['aus', 'strafpunkte', 'vorfuehrung'].includes(r.pflichtsolo ?? '') ? r.pflichtsolo! : d.pflichtsolo,
+    };
+  } catch {
+    return d;
+  }
+}
+
+export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: number, opts: RoundOptions) => void; onCancel: () => void }) {
+  const [choice, setChoice] = useState(loadChoice);
+  const rounds = choice.rounds;
+  const setRounds = (n: number) => setChoice({ ...choice, rounds: n });
   const [archive] = useState(loadArchive);
   return (
     <Dialog title="Neue Runde" onClose={onCancel}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onStart('Du', rounds);
+          try {
+            localStorage.setItem(SETUP_KEY, JSON.stringify(choice));
+          } catch {
+            // egal
+          }
+          onStart('Du', rounds, { levels: choice.levels, pflichtsolo: choice.pflichtsolo });
         }}
       >
         <p>Du spielst gegen drei Computergegner. Eine Runde heißt: jeder gibt einmal, also 4 Spiele je Runde.</p>
@@ -22,6 +62,37 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
                 {n} ({n * 4} Spiele)
               </option>
             ))}
+          </select>
+        </label>
+        <h3 className="sub">Computergegner</h3>
+        {choice.levels.map((l, i) => (
+          <label key={i} className="field">
+            Computer {i + 1}
+            <select
+              value={l}
+              onChange={(e) => setChoice({ ...choice, levels: choice.levels.map((x, j) => (j === i ? (e.target.value as BotLevel) : x)) })}
+            >
+              {BOT_LEVELS.map((b) => (
+                <option key={b} value={b}>
+                  {LEVEL_LABEL[b]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <ul className="small levels">
+          {BOT_LEVELS.map((b) => (
+            <li key={b}>
+              <b>{LEVEL_LABEL[b]}:</b> {LEVEL_TEXT[b]}
+            </li>
+          ))}
+        </ul>
+        <label className="field">
+          Pflichtsolo
+          <select value={choice.pflichtsolo} onChange={(e) => setChoice({ ...choice, pflichtsolo: e.target.value as SetupChoice['pflichtsolo'] })}>
+            <option value="aus">aus</option>
+            <option value="strafpunkte">an, sonst Strafpunkte am Ende</option>
+            <option value="vorfuehrung">an, sonst Vorführung in den letzten Spielen</option>
           </select>
         </label>
         <p className="small">Die laufende Runde wird dabei beendet. Gespeichert wird automatisch.</p>

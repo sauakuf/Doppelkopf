@@ -1,3 +1,4 @@
+import type { BotLevel } from './smart-bot.js';
 import { createReport, type GameReport } from './report.js';
 import { DEFAULT_TABLE_SETTINGS, type TableSettings } from './settings.js';
 import type { GameConfig, GameState, Seat } from './types.js';
@@ -7,6 +8,8 @@ export interface SessionPlayer {
   name: string;
   /** Computergegner, der bei weniger als 4 Spielern auffüllt. */
   computer: boolean;
+  /** Spielstärke des Computergegners (fehlt bei Menschen; alte Spielstände: leicht). */
+  level?: BotLevel;
 }
 
 export interface SessionGame {
@@ -55,11 +58,11 @@ export interface NextGame {
 export function createSession(
   names: readonly string[],
   settings: TableSettings = DEFAULT_TABLE_SETTINGS,
-  options: { firstDealer?: number } = {},
+  options: { firstDealer?: number; levels?: readonly BotLevel[] } = {},
 ): SessionState {
   if (names.length !== settings.playerCount) throw new Error('Anzahl Namen passt nicht zur Spieleranzahl');
   const players: SessionPlayer[] = names.map((name) => ({ name, computer: false }));
-  for (let i = 1; players.length < 4; i++) players.push({ name: `Computer ${i}`, computer: true });
+  for (let i = 1; players.length < 4; i++) players.push({ name: `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel' });
   const owes = settings.rules.pflichtsolo;
   return {
     settings: JSON.parse(JSON.stringify(settings)) as TableSettings,

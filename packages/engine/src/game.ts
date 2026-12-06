@@ -400,7 +400,7 @@ function play(s: GameState, seat: Seat, card: Card): void {
   const hand = s.hands[seat]!;
   const idx = hand.findIndex((c) => sameCard(c, card));
   if (idx < 0) fail(`Spieler ${seat} hat die Karte ${cardId(card)} nicht`);
-  if (!legalPlays(s).some((c) => sameCard(c, card))) fail('Bedienpflicht verletzt');
+  if (!s.config.revokeAllowed?.[seat] && !legalPlays(s).some((c) => sameCard(c, card))) fail('Bedienpflicht verletzt');
 
   hand.splice(idx, 1);
   const trick = s.currentTrick!;

@@ -1,6 +1,7 @@
 import { useContext } from 'react';
 import { type GameState, type Seat, cardId, cardLabel, knownParty, sortHand } from '@doppelkopf/engine';
-import { type Table } from '../useTable';
+import { LEVEL_LABEL } from './Setup';
+import { type Table, levelOf } from '../useTable';
 import { PrefsCtx } from '../prefs-context';
 import { announcementLabel, partyLabel } from '../labels';
 import { BACK, POS, cardSrc, leadSeatOf, nameOf, posOf } from '../table-info';
@@ -32,6 +33,9 @@ export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; ac
   return (
     <div className={`seatinfo ${active ? 'active' : ''}`}>
       <strong>{nameOf(table, seat)}</strong>
+      {seat !== table.human && table.session.players[table.next.seatPlayers[seat]!]?.level && (
+        <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
+      )}
       {g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
       {(prefs.showTricks || (prefs.showEyes && seat === table.human && won.length > 0)) && (
         <span className="tricks">

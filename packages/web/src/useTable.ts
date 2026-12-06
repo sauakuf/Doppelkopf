@@ -16,7 +16,9 @@ import {
   resolveQuitVote,
   resolveTableSettings,
   setQuitRequest,
-  simpleBotAction,
+  type BotLevel,
+  type PflichtsoloMode,
+  botAction,
 } from '@doppelkopf/engine';
 import { archiveRound, saveTable } from './persist';
 
@@ -56,15 +58,32 @@ function randomSeed(): number {
 function startGame(session: SessionState, seed: number): Table | null {
   const next = nextGame(session);
   if (!next) return null;
+  // Computer der Stufe „random+“ dürfen falsch bedienen.
+  const revoke = next.seatPlayers.map((p) => session.players[p]!.level === 'random+');
+  if (revoke.some(Boolean)) next.config = { ...next.config, revokeAllowed: revoke as [boolean, boolean, boolean, boolean] };
   const game = createGame(next.config, dealHands(seed, next.config.rules));
   return { session, next, game, human: next.seatPlayers.indexOf(0) as Seat };
 }
 
 /** Neuer Tisch: der Mensch (Index 0) gegen drei Computergegner. */
-export function newTable(name: string, rounds: number, seed = randomSeed()): Table {
-  // Pflichtsolo ist aus, solange die Computergegner keine Soli spielen.
-  const settings = resolveTableSettings({ playerCount: 1, rounds, rules: { pflichtsolo: false } });
-  const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4 });
+/** Einstellungen beim Anlegen einer Runde. */
+export interface RoundOptions {
+  /** Stärke von Computer 1–3. */
+  levels?: BotLevel[];
+  /** Pflichtsolo aus oder mit Strafpunkten bzw. Vorführung. */
+  pflichtsolo?: 'aus' | PflichtsoloMode;
+}
+
+/** Stärke des Computers auf Spielsitz `seat` (alte Spielstände ohne Angabe: leicht). */
+export function levelOf(t: Table, seat: Seat): BotLevel {
+  return t.session.players[t.next.seatPlayers[seat]!]?.level ?? 'leicht';
+}
+
+export function newTable(name: string, rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
+  const pflicht = opts.pflichtsolo ?? 'aus';
+  const rules = pflicht === 'aus' ? { pflichtsolo: false } : { pflichtsolo: true, pflichtsoloMode: pflicht };
+  const settings = resolveTableSettings({ playerCount: 1, rounds, rules });
+  const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels });
   return startGame(session, seed)!;
 }
 
@@ -168,7 +187,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     const actor = actorOf(g);
     if (paused || actor === null || actor === table.human) return;
     const id = window.setTimeout(() => {
-      const action = simpleBotAction(g, actor);
+      const action = botAction(g, actor, levelOf(table, actor));
       if (action) act(action);
     }, botDelay(g, speed, blockUntil, Date.now()));
     return () => window.clearTimeout(id);
@@ -190,7 +209,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const vote = useCallback((choice: QuitChoice) => setTable((t) => resolveVote(t, [choice])), []);
   const withdraw = useCallback(() => setTable((t) => withdrawVote(t)), []);
   const toggleQuitRequest = useCallback(() => setTable(toggleQuit), []);
-  const restart = useCallback((name: string, rounds: number) => setTable(newTable(name, rounds)), []);
+  const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
 
   return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, replace };

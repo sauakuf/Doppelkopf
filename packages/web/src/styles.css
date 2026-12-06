@@ -391,3 +391,6 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
   .handrow.zwei > .announce { grid-column: 1; grid-row: 1; justify-self: end; flex-direction: column; align-items: stretch; }
   .hand.zwei { --cw: clamp(54px, min(11vw, 10.4vh), 150px); }
 }
+.levels { margin: 4px 0 10px; padding-left: 18px; }
+.levels li { margin-bottom: 2px; }
+.lvl { font-size: 11px; color: var(--muted); font-weight: 400; }

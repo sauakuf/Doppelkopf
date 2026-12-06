@@ -55,8 +55,8 @@ export default function App() {
       {setupOpen && (
         <Setup
           onCancel={() => setSetupOpen(false)}
-          onStart={(n, r) => {
-            ctl.restart(n, r);
+          onStart={(n, r, o) => {
+            ctl.restart(n, r, o);
             setSetupOpen(false);
           }}
         />

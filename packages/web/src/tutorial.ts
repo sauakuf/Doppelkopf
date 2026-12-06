@@ -59,7 +59,7 @@ export function pickNames(rand: () => number = Math.random): string[] {
 /** Tisch für ein Übungsspiel: immer dasselbe Blatt, der Mensch auf Platz 0, Computer mit lustigen Namen. */
 export function tutorialTable(stage: 1 | 2, names: string[] = pickNames()): Table {
   const { seed, rules } = TUTORIAL_GAMES[stage];
-  const session = createSession(['Du'], resolveTableSettings({ playerCount: 1, rounds: 4, rules }), { firstDealer: 3 });
+  const session = createSession(['Du'], resolveTableSettings({ playerCount: 1, rounds: 4, rules }), { firstDealer: 3, levels: ['leicht', 'leicht', 'leicht'] });
   session.players.forEach((p, i) => {
     if (i > 0 && names[i - 1]) p.name = names[i - 1]!;
   });

@@ -50,6 +50,18 @@ Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spi
 spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
 Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
 
+`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet fünf Stärken, alle nur mit Tischwissen
+(eigene Hand, gespielte Karten, Ansagen, offen bekannte Parteien):
+`random` (zufällige erlaubte Karte), `random+` (beliebige Karte, darf falsch bedienen; nur wenn
+`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel` und `schwer`.
+Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
+(wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
+Karte schnell zu Ende (12 bzw. 40 Stichproben). Schwer spielt zusätzlich Soli (Schwelle per Simulation
+abgestimmt), Hochzeit, Armut, Pflichtsolo und sagt sichere Absagen an.
+Messung mit `npx vite-node scripts/bot-arena.ts A B Spiele` (Duplikat: jedes Blatt zweimal mit getauschten Plätzen),
+Punkte je Spieler und Spiel: leicht +0,59 gegen random, random+ +0,21 gegen random, mittel +0,23 gegen leicht
+(+5 Augen), schwer +0,59 gegen mittel und +0,62 gegen leicht (+15 Augen).
+
 `randomBotAction` (bot.ts) spielt zufällig, aber regelkonform, für Tests und als Platzhalter-Computergegner.
 
 ```ts
@@ -106,9 +118,10 @@ Stand: Spiellogik, Browser-Oberfläche gegen 3 Computergegner und Tutorial sind 
 
 1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
    Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
-2. **Bessere Computergegner:** Soli und Vorbehalte (Hochzeit, Armut) spielen, Karten zählen,
-   Absagen, mehrere Stärken. Danach Pflichtsolo wieder einschalten. Bots gegeneinander messen.
-   Tutorial um Vorbehalte (Hochzeit, Armut, Solo, Schweine) erweitern.
+2. **Computergegner weiter verbessern:** fünf Stärken gibt es (je Computer wählbar). Offen: Soli
+   besser spielen (Gewinnquote der Solisten ~45 %), Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der
+   Vorausschau bewerten, Absagen auch auf Verdacht. Tutorial um Vorbehalte (Hochzeit, Armut, Solo,
+   Schweine) erweitern.
 3. **Regeln am Tisch wählen:** die vorhandenen Regeloptionen (Schweine, Dulle, Soli, Pflichtsolo,
    Sonderpunkte, Rundenzahl) beim Anlegen einer Runde in der Oberfläche einstellbar machen.
 4. **Bedienung und Tests:** Tastatursteuerung, Fokus in Dialogen, Screenreader-Texte;
