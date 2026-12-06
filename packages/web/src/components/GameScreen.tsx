@@ -210,14 +210,6 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
           {tutorial?.hint && !hintInMiddle && <div className="hint inline">{tutorial.hint}</div>}
           <div className={`me ${nudge ? 'nudge' : ''}`}>
             <SeatInfo table={table} seat={h} active={actor === h} />
-            {announcements.length > 0 && myParty && (
-              <AnnounceBar
-                mode={prefs.announceMode}
-                levels={announcements}
-                party={myParty}
-                onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
-              />
-            )}
             {selecting > 0 && (
               <div className="selectbar">
                 <span>
@@ -238,6 +230,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
               </div>
             )}
             {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
+            <div className={`handrow ${prefs.handLayout}`}>
+              {announcements.length > 0 && myParty && (
+                <AnnounceBar
+                  mode={prefs.announceMode}
+                  levels={announcements}
+                  party={myParty}
+                  onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
+                />
+              )}
             <div className={`hands ${prefs.handLayout}`}>
               {(prefs.handLayout === 'zwei' && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
                 <div key={r} className={`hand ${prefs.handLayout}`} style={{ ['--n' as string]: row.length }}>
@@ -262,6 +263,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
               })}
                 </div>
               ))}
+            </div>
             </div>
           </div>
           {error && (
