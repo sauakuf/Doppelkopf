@@ -130,6 +130,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
   const wantsQuit = table.session.quitRequested?.[0] ?? false;
 
+  // Erster Tipp eines Übungsspiels: in der Tischmitte, dort ist noch Platz.
+  const hintInMiddle = !!tutorial?.hint && g.phase === 'playing' && g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0;
   const ask =
     g.phase === 'reservations' && actor === h ? (
       <Reservations table={table} onPick={(r) => act({ type: 'declare', seat: h, reservation: r })} />
@@ -203,9 +205,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
               ) : null
             }
           >
-            {ask}
+            {ask || (hintInMiddle ? <div className="hint middle">{tutorial!.hint}</div> : null)}
           </Trick>
-          {tutorial?.hint && <div className="hint">{tutorial.hint}</div>}
+          {tutorial?.hint && !hintInMiddle && <div className="hint">{tutorial.hint}</div>}
           <div className={`me ${nudge ? 'nudge' : ''}`}>
             <SeatInfo table={table} seat={h} active={actor === h} />
             {announcements.length > 0 && myParty && (

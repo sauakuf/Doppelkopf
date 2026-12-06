@@ -346,3 +346,5 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
   .table > .hint { grid-area: hint; max-width: none; margin: 0; font-size: 13px; padding: 6px 10px; }
   .small-check { font-size: 13px; min-height: 28px; }
 }
+.hint .row { margin-top: 6px; }
+.hint.middle { align-self: center; justify-self: center; max-width: min(460px, 100%); font-size: 16px; }

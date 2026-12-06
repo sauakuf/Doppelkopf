@@ -94,7 +94,7 @@ const LESSONS_BASICS: Lesson[] = [
         <p>
           Alle Karten zusammen haben <b>240 Punkte</b>. Die Partei Re braucht <b>mindestens 121 Punkte</b> in den gewonnenen Stichen. Die Gegenseite
           (Kontra) gewinnt schon mit 120. Trotzdem ist Re im Vorteil, denn Re hat die beiden Kreuz Damen, die zweithöchsten Karten im Spiel.
-          Wer Re und wer Kontra ist, erfährst du gleich.
+          Wer eine Kreuz Dame hat, gehört zu Re, die anderen zu Kontra.
         </p>
         <p>Merke: Asse und Zehnen sind die wertvollen Karten. Sie heißen auch „Volle“.</p>
       </>
@@ -107,10 +107,10 @@ const LESSONS_BASICS: Lesson[] = [
         <p>Diese 13 Karten (jeweils doppelt, also 26) sind <b>Trumpf</b>. Ein Trumpf schlägt jede andere Karte. Untereinander gilt diese Reihenfolge, links ist am höchsten:</p>
         <Cards ids={TRUMPS} labels={TRUMPS.map((_, i) => `${i + 1}.`)} />
         <p>
-          Ganz oben steht die <b>Herz 10</b>, die „Dulle“. Dann kommen alle Damen, dann alle Buben, jeweils Kreuz, Pik, Herz, Karo. Danach folgen die übrigen Karo-Karten: Ass, 10,
-          König, Neun.
+          Ganz oben steht die <b>Herz 10</b>, die „Dulle“. Dann kommen die Damen in der Reihenfolge Kreuz, Pik, Herz, Karo und danach die Buben in derselben Reihenfolge. Am Ende folgen die
+          übrigen Karo-Karten: Ass, 10, König, Neun.
         </p>
-        <p>Liegen zwei gleiche Karten in einem Stich, gewinnt die zuerst gespielte.</p>
+        <p>Liegen zwei gleiche Karten in einem Stich, ist die zuerst gelegte höher.</p>
         <p>
           <b>Ausnahme Dulle:</b> Hier sticht die zweite Dulle die erste. Warum? Sonst wäre die Dulle ein sicherer Stich: Wer sie legt, hätte gewonnen, und mehr gäbe es
           nicht zu überlegen. So muss jeder abwägen, ob die zweite Dulle noch kommt. Wer zuerst legt, riskiert etwas, wer abwartet, kann gezielt zurückschlagen.
@@ -158,7 +158,7 @@ const LESSONS_BASICS: Lesson[] = [
       <>
         <Cards ids={['kreuz-D-1', 'kreuz-D-2']} labels={['Kreuz Dame', 'Kreuz Dame']} />
         <p>
-          Wer eine <b>Kreuz Dame</b> hat, gehört zur Partei <b>Re</b>. Die beiden anderen spielen <b>Kontra</b>. Wer dein Partner ist, weißt du erst, wenn er seine Kreuz Dame
+          Zur Erinnerung: Wer eine <b>Kreuz Dame</b> hat, gehört zur Partei <b>Re</b>. Die beiden anderen spielen <b>Kontra</b>. Wer dein Partner ist, weißt du erst, wenn er seine Kreuz Dame
           spielt oder sich mit einer Ansage zu erkennen gibt. Was Ansagen sind, erklären wir später.
         </p>
         <p>
@@ -302,11 +302,16 @@ const STEPS: Step[] = [
 
 /** Ein Übungsspiel: fester Tisch, wird nicht gespeichert, mit Tipps. */
 function TutorialGame({ stage, prefs, paused, tools, onDone }: { stage: 1 | 2; prefs: Prefs; paused: boolean; tools: ReactNode; onDone: () => void }) {
-  const ctl = useTable(() => tutorialTable(stage), { blockMs: stage === 2 ? prefs.blockSeconds * 1000 : 0, paused, persist: false });
   const [open, setOpen] = useState(stage === 1);
   const [showTips, setShowTips] = useState(true);
+  // Nach jedem Stich warten die Computer, bis du die Erklärung gelesen hast.
+  const [readTricks, setReadTricks] = useState(0);
+  const [waiting, setWaiting] = useState(false);
+  const ctl = useTable(() => tutorialTable(stage), { blockMs: stage === 2 ? prefs.blockSeconds * 1000 : 0, paused: paused || waiting, persist: false });
   const { table, act } = ctl;
   const g = table.game;
+  const mustRead = showTips && g.phase === 'playing' && g.tricks.length > readTricks && (g.currentTrick?.plays.length ?? 0) === 0 && g.turn !== table.human;
+  useEffect(() => setWaiting(mustRead), [mustRead]);
   // Im Tutorial sind alle „gesund“: Die Vorbehalte kommen später.
   useEffect(() => {
     if (g.phase === 'reservations' && actorOf(g) === table.human) act({ type: 'declare', seat: table.human, reservation: { type: 'gesund' } });
@@ -341,7 +346,19 @@ function TutorialGame({ stage, prefs, paused, tools, onDone }: { stage: 1 | 2; p
         title: `Tutorial: Übungsspiel ${stage}`,
         openCards: open,
         allowAnnounce: stage === 2,
-        hint: showTips && (intro || hint.text) ? <p>{intro + hint.text}</p> : null,
+        hint:
+          showTips && (intro || hint.text) ? (
+            <>
+              <p>{intro + hint.text}</p>
+              {mustRead && (
+                <div className="row end">
+                  <button className="primary" autoFocus onClick={() => setReadTricks(g.tricks.length)}>
+                    Weiter
+                  </button>
+                </div>
+              )}
+            </>
+          ) : null,
         suggest: showTips ? hint.suggest : null,
         endLabel: stage === 1 ? 'Weiter zu den Sonderregeln' : 'Tutorial abschließen',
         onGameEnd: onDone,
