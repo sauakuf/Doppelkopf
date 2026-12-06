@@ -62,15 +62,41 @@ export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEye
 
 const KEY = 'doppelkopf.prefs.v1';
 
+/** Wählbare Erinnerungszeiten in Sekunden (0 = aus). */
+export const REMIND_STEPS = [0, 15, 30, 60, 120];
+
+/**
+ * Prüft gespeicherte Einstellungen (sie können aus älteren Versionen stammen oder
+ * von Hand verändert sein) und ersetzt alles Ungültige durch den Standardwert.
+ */
+export function sanitizePrefs(raw: unknown): Prefs {
+  const d = DEFAULT_PREFS;
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const bool = (k: keyof Prefs) => (typeof r[k] === 'boolean' ? (r[k] as boolean) : (d[k] as boolean));
+  const pick = <T,>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
+  return {
+    theme: pick(r.theme, THEMES.map((t) => t.id), d.theme),
+    showTricks: bool('showTricks'),
+    showEyes: bool('showEyes'),
+    showTotals: bool('showTotals'),
+    highlightHighest: bool('highlightHighest'),
+    animate: bool('animate'),
+    announceMode: pick(r.announceMode, ['klappe', 'zeile'] as const, d.announceMode),
+    blockSeconds: pick(r.blockSeconds, [0, 1, 2, 3, 4, 5], d.blockSeconds),
+    notifyVisual: bool('notifyVisual'),
+    notifySound: bool('notifySound'),
+    normalOrder: normalizeOrder(Array.isArray(r.normalOrder) ? (r.normalOrder as string[]) : undefined),
+    remindDeclareSec: pick(r.remindDeclareSec, REMIND_STEPS, d.remindDeclareSec),
+    remindPlaySec: pick(r.remindPlaySec, REMIND_STEPS, d.remindPlaySec),
+  };
+}
+
 function load(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const p = { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<Prefs>) };
-      return { ...p, normalOrder: normalizeOrder(p.normalOrder) };
-    }
+    if (raw) return sanitizePrefs(JSON.parse(raw));
   } catch {
-    // Kein Speicher verfügbar: Standardwerte.
+    // Kein Speicher verfügbar oder kaputte Daten: Standardwerte.
   }
   return DEFAULT_PREFS;
 }

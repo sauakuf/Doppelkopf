@@ -1,0 +1,202 @@
+import { useState } from 'react';
+import { type Card, cardLabel } from '@doppelkopf/engine';
+import { type Prefs, THEMES, REMIND_STEPS } from '../prefs';
+import { playAnnounceSound, playReminderSound } from '../notify';
+import { DEFAULT_NORMAL_ORDER } from '../sort';
+import { useDragReorder } from '../drag';
+import { BASE } from '../table-info';
+import { useTick } from '../hooks';
+import { Dialog } from './Dialog';
+
+export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partial<Prefs>) => void; onClose: () => void }) {
+  const toggles: { key: 'showTricks' | 'showEyes' | 'showTotals' | 'highlightHighest'; label: string }[] = [
+    { key: 'showTricks', label: 'Anzahl der Stiche anzeigen' },
+    { key: 'showEyes', label: 'Augen im laufenden Spiel anzeigen' },
+    { key: 'showTotals', label: 'Punktestand anzeigen' },
+    { key: 'highlightHighest', label: 'Höchste Karte im Stich einrahmen' },
+  ];
+  return (
+    <Dialog title="Einstellungen" wide onClose={onClose}>
+      <h3 className="sub">Hintergrund</h3>
+      <div className="themes">
+        {THEMES.map((th) => (
+          <button key={th.id} aria-pressed={prefs.theme === th.id} onClick={() => update({ theme: th.id })}>
+            <i style={{ background: th.bg }} />
+            {th.name}
+          </button>
+        ))}
+      </div>
+      <h3 className="sub">Gelegte Karten</h3>
+      <div className="choices">
+        {[true, false].map((on) => (
+          <button key={String(on)} className="choice" aria-pressed={prefs.animate === on} onClick={() => update({ animate: on })}>
+            <DemoTrick animate={on} />
+            {on ? 'Mit Legeanimation' : 'Karte liegt sofort'}
+          </button>
+        ))}
+      </div>
+      <h3 className="sub">An- und Absagen</h3>
+      <div className="choices">
+        {(['klappe', 'zeile'] as const).map((m) => (
+          <button key={m} className="choice" aria-pressed={prefs.announceMode === m} onClick={() => update({ announceMode: m })}>
+            <DemoAnnounce mode={m} />
+            {m === 'klappe' ? 'Aufklappen über Knopf' : 'Immer als Zeile'}
+          </button>
+        ))}
+      </div>
+      <h3 className="sub">Nach einer Ansage</h3>
+      <label className="field">
+        Karten sperren für
+        <select value={prefs.blockSeconds} onChange={(e) => update({ blockSeconds: Number(e.target.value) })}>
+          {[0, 1, 2, 3, 4, 5].map((s) => (
+            <option key={s} value={s}>
+              {s === 0 ? 'gar nicht' : `${s} Sekunde${s === 1 ? '' : 'n'}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={prefs.notifyVisual} onChange={(e) => update({ notifyVisual: e.target.checked })} />
+        Große Einblendung
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={prefs.notifySound} onChange={(e) => update({ notifySound: e.target.checked })} />
+        Ton
+      </label>
+      <p className="small">Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:</p>
+      <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} />
+      <h3 className="sub">Erinnerung, wenn du lange nicht reagierst</h3>
+      {(
+        [
+          ['remindDeclareSec', 'Vorbehalt und Armut'],
+          ['remindPlaySec', 'Karte legen'],
+        ] as const
+      ).map(([key, label]) => (
+        <label key={key} className="field">
+          {label}
+          <select value={prefs[key]} onChange={(e) => update({ [key]: Number(e.target.value) })}>
+            {REMIND_STEPS.map((s) => (
+              <option key={s} value={s}>
+                {s === 0 ? 'aus' : s < 60 ? `nach ${s} Sekunden` : `nach ${s / 60} Minute${s === 60 ? '' : 'n'}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+      <div className="row">
+        <button onClick={() => playReminderSound()}>Erinnerungston anhören</button>
+      </div>
+      <h3 className="sub">Sortierung im Normalspiel</h3>
+      <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
+      <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />
+      <h3 className="sub">Anzeige</h3>
+      {toggles.map((x) => (
+        <label key={x.key} className="check">
+          <input type="checkbox" checked={prefs[x.key]} onChange={(e) => update({ [x.key]: e.target.checked })} />
+          {x.label}
+        </label>
+      ))}
+      <div className="row end">
+        <button className="primary" autoFocus onClick={onClose}>
+          Fertig
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export const DEMO_CARDS = ['kreuz-D-1', 'herz-10-1', 'karo-A-1'];
+
+/** Kleine Vorschau: Karten fallen nacheinander in den Stich, mit oder ohne Animation. */
+export function DemoTrick({ animate }: { animate: boolean }) {
+  const n = useTick(900) % (DEMO_CARDS.length + 2);
+  return (
+    <span className={`demo ${animate ? '' : 'still'}`} aria-hidden="true">
+      {DEMO_CARDS.slice(0, Math.min(n, DEMO_CARDS.length)).map((id, i) => (
+        <img key={id} src={`${BASE}cards/${id}.webp`} alt="" style={{ left: `${14 + i * 26}%`, rotate: `${(i - 1) * 6}deg` }} />
+      ))}
+    </span>
+  );
+}
+
+/** Kleine Vorschau der beiden Ansage-Varianten. */
+export function DemoAnnounce({ mode }: { mode: Prefs['announceMode'] }) {
+  const tick = useTick(1400);
+  const open = mode === 'zeile' || tick % 2 === 1;
+  return (
+    <span className="demo ann-demo" aria-hidden="true">
+      {open ? (
+        <>
+          <i className="pill re">Re</i>
+          <i className="pill">keine 90</i>
+          {mode === 'klappe' && <i className="pill">Abbrechen</i>}
+        </>
+      ) : (
+        <i className="pill">An- und Absagen</i>
+      )}
+    </span>
+  );
+}
+
+/** Probe der Ansage-Meldungen in vier Stärken. */
+export function DemoNotify({ visual, sound }: { visual: boolean; sound: boolean }) {
+  const [shown, setShown] = useState<{ key: number; i: number; text: string } | null>(null);
+  const samples: { text: string; i: number }[] = [
+    { text: 'Re!', i: 0 },
+    { text: 'Kontra!', i: 1 },
+    { text: 'keine 90!', i: 3 },
+    { text: 'schwarz!', i: 5 },
+  ];
+  return (
+    <div className="demo-notify">
+      <div className="row">
+        {samples.map((s) => (
+          <button
+            key={s.text}
+            onClick={() => {
+              if (sound) playAnnounceSound(s.i);
+              setShown({ key: Date.now(), i: s.i, text: s.text });
+            }}
+          >
+            {s.text.replace('!', '')}
+          </button>
+        ))}
+      </div>
+      <span className="demo stage" aria-hidden="true">
+        {visual && shown && (
+          <span key={shown.key} className={`banner ${shown.text === 'Kontra!' ? 'kontra' : 're'} i${shown.i}`}>
+            {shown.text}
+          </span>
+        )}
+        {!visual && <span className="small">Einblendung ist aus</span>}
+      </span>
+    </div>
+  );
+}
+
+/** Eigene Sortierung festlegen: alle 24 Kartenbilder per Ziehen ordnen. */
+export function OrderEditor({ order, onChange }: { order: string[]; onChange: (o: string[]) => void }) {
+  const drag = useDragReorder(order, onChange);
+  const changed = order.join() !== DEFAULT_NORMAL_ORDER.join();
+  return (
+    <div>
+      <div className="order">
+        {order.map((f) => (
+          <span key={f} className="ordercard" {...drag.handlers(f)}>
+            <img src={`${BASE}cards/${f}-1.webp`} alt={cardLabel({ ...(parseFace(f)), copy: 1 })} draggable={false} />
+          </span>
+        ))}
+      </div>
+      <div className="row">
+        <button disabled={!changed} onClick={() => onChange([...DEFAULT_NORMAL_ORDER])}>
+          Standardsortierung
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export const parseFace = (f: string) => {
+  const [suit, rank] = f.split('-') as [Card['suit'], Card['rank']];
+  return { suit, rank };
+};

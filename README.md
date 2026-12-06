@@ -65,8 +65,12 @@ game = applyAction(game, { type: 'play', seat: game.turn!, card: cardId(legalPla
 Vite + React + TypeScript, statischer Build mit relativen Pfaden (`base: './'`), damit derselbe
 Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
 
-- `src/useTable.ts` – Spielrunde (Session) und Spiel halten, Computergegner mit Pause ziehen lassen
-- `src/App.tsx` – Tisch: Hand, Stich, Gegner, Vorbehalt, Armut, Ansagen, Abrechnung, Punktestand
+- `src/useTable.ts` – Spielrunde (Session) und Spiel halten, Computergegner mit Pause ziehen lassen;
+  reine Hilfen `advance`, `botDelay`, `announcementTracker` (getestet)
+- `src/App.tsx` – setzt den Tisch zusammen; Bausteine in `src/components/` (Sitze, Stich, Ansagen,
+  Log, Chat, Abrechnung, Einstellungen, Dialoge)
+- `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
+- `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
 - `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
 - `src/sort.ts`, `src/drag.ts` – eigene Sortierung im Normalspiel (Einstellungen) und Umsortieren der Hand per Ziehen (Maus und Touch)
 - `src/labels.ts` – deutsche Bezeichnungen für Spielarten, Ansagen und Wertungspunkte
@@ -76,6 +80,7 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
 Vorerst: 1 Mensch gegen 3 Computer, Pflichtsolo aus (die Computer spielen keine Soli), Runden wählbar (4/8/16).
 
 ```sh
+npm test -w @doppelkopf/web        # Vitest: Sortierung, Einstellungen, ganze Spielrunde
 npm run dev -w @doppelkopf/web     # Entwicklungsserver
 npm run build -w @doppelkopf/web   # Build nach packages/web/dist
 ```
@@ -87,3 +92,20 @@ npm install
 npm test          # Vitest
 npm run typecheck
 ```
+
+## Nächste Schritte
+
+Stand: Spiellogik und Browser-Oberfläche gegen 3 Computergegner sind fertig.
+
+1. **Spielstand behalten:** laufende Runde und Spielberichte im Browser speichern
+   (IndexedDB), damit nach dem Neuladen weitergespielt werden kann; Statistiken aus den Berichten.
+2. **Bessere Computergegner:** Soli und Vorbehalte (Hochzeit, Armut) spielen, Karten zählen,
+   Absagen, mehrere Stärken. Danach Pflichtsolo wieder einschalten. Bots gegeneinander messen.
+3. **Regeln am Tisch wählen:** die vorhandenen Regeloptionen (Schweine, Dulle, Soli, Pflichtsolo,
+   Sonderpunkte, Rundenzahl) beim Anlegen einer Runde in der Oberfläche einstellbar machen.
+4. **Bedienung und Tests:** Tastatursteuerung, Fokus in Dialogen, Screenreader-Texte;
+   Komponententests und Ende-zu-Ende-Tests im Browser (Playwright).
+5. **Mobil und PWA:** Manifest, Offline-Betrieb, Querformat, Schriften lokal statt Google Fonts.
+6. **Apps:** Capacitor für Android und iOS auf Basis des statischen Builds.
+7. **Online-Mehrspieler:** Server mit der Spiellogik als Schiedsrichter, Räume und Einladungen,
+   echter Tischchat (die Oberfläche dafür steht), Wiederverbinden, Konten.

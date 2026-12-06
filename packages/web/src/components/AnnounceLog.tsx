@@ -1,0 +1,26 @@
+import { type Table } from '../useTable';
+import { announcementLabel } from '../labels';
+import { nameOf } from '../table-info';
+
+/** Oben links: wer in diesem Spiel was an- oder abgesagt hat. */
+export function AnnounceLog({ table }: { table: Table }) {
+  const g = table.game;
+  return (
+    <section className="log" aria-label="Ansagen in diesem Spiel">
+      <h2>Ansagen</h2>
+      {g.announcements.length === 0 ? (
+        <p className="small">Noch keine</p>
+      ) : (
+        <ol>
+          {g.announcements.map((a, i) => (
+            <li key={i}>
+              <span className={`dot ${a.party}`} />
+              <b>{nameOf(table, a.seat)}</b> {announcementLabel(a.level, a.party)}
+              <span className="small"> · Stich {a.trickNumber}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

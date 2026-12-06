@@ -1,0 +1,66 @@
+import { useEffect, useRef, useState } from 'react';
+import { type Party } from '@doppelkopf/engine';
+import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
+import { type Prefs } from './prefs';
+import { intensityOf, playAnnounceSound, playReminderSound } from './notify';
+import { announcementLabel } from './labels';
+import { nameOf } from './table-info';
+
+/** Erinnert per Ton (und Hervorhebung), wenn der Mensch lange nicht reagiert. */
+export function useReminder(table: Table, prefs: Prefs, paused = false): boolean {
+  const g = table.game;
+  const actor = actorOf(g);
+  const mine = !paused && actor === table.human && g.phase !== 'finished';
+  const seconds = !mine ? 0 : g.phase === 'playing' ? prefs.remindPlaySec : prefs.remindDeclareSec;
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    setNudge(false);
+    if (seconds <= 0) return;
+    const id = window.setInterval(() => {
+      setNudge(true);
+      playReminderSound();
+    }, seconds * 1000);
+    return () => window.clearInterval(id);
+  }, [g, seconds]);
+  return nudge;
+}
+
+export interface Banner {
+  key: number;
+  text: string;
+  party: Party;
+  intensity: number;
+}
+
+/** Meldet neue An- und Absagen: Einblendung (zurückgegeben) und Ton, je nach Einstellung. */
+export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
+  const anns = table.game.announcements;
+  const tracker = useRef(announcementTracker());
+  const [banner, setBanner] = useState<Banner | null>(null);
+  useEffect(() => {
+    if (!tracker.current(gameKeyOf(table), anns.length)) return;
+    const a = anns[anns.length - 1]!;
+    const intensity = intensityOf(a.level, anns.length);
+    const who = nameOf(table, a.seat);
+    const label = announcementLabel(a.level, a.party);
+    setBanner({ key: Date.now(), text: who === 'Du' ? `Du sagst ${label}!` : `${who}: ${label}!`, party: a.party, intensity });
+    if (prefs.notifySound) playAnnounceSound(intensity);
+  }, [anns, table, prefs.notifySound]);
+  const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
+  useEffect(() => {
+    if (!banner) return;
+    const id = window.setTimeout(() => setBanner(null), hideAfter);
+    return () => window.clearTimeout(id);
+  }, [banner, hideAfter]);
+  return banner;
+}
+
+/** Takt für die Vorschauen in den Einstellungen. */
+export function useTick(ms: number): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setN((x) => x + 1), ms);
+    return () => window.clearInterval(id);
+  }, [ms]);
+  return n;
+}

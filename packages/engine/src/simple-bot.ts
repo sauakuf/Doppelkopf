@@ -15,7 +15,8 @@ export function knownParty(state: GameState, viewer: Seat, seat: Seat): Party | 
   const c = state.contract;
   if (!c) return null;
   if (c.type === 'solo' || c.type === 'armut' || c.type === 'geschmissen') return actual;
-  if (c.type === 'hochzeit') return c.clarifiedAtTrick !== null ? actual : null;
+  // Der Hochzeiter ist offen Re; die übrigen erst nach dem Klärungsstich.
+  if (c.type === 'hochzeit') return c.clarifiedAtTrick !== null || seat === c.hochzeiter ? actual : null;
   if (state.phase === 'finished') return actual;
 
   // Normalspiel oder stille Hochzeit: aus Sicht des Betrachters schlussfolgern.

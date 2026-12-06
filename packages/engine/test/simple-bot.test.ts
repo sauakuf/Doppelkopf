@@ -71,3 +71,32 @@ describe('knownParty', () => {
     expect(knownParty(s, 2, 3)).toBe('kontra');
   });
 });
+
+describe('knownParty bei öffentlichen Spielarten', () => {
+  it('Solo: alle Parteien sind sofort bekannt', () => {
+    let s = createGame(defaultConfig(3), handsWith({ 0: 'kreuz-D-1', 2: 'kreuz-D-2' }));
+    s = applyAction(s, { type: 'declare', seat: 0, reservation: { type: 'solo', kind: 'damen' } });
+    for (const seat of [1, 2, 3] as Seat[]) s = applyAction(s, { type: 'declare', seat, reservation: { type: 'gesund' } });
+    expect(s.contract?.type).toBe('solo');
+    expect(knownParty(s, 1, 0)).toBe('re');
+    expect(knownParty(s, 1, 2)).toBe('kontra');
+  });
+
+  it('Hochzeit: der Hochzeiter ist Re, die anderen bis zum Klärungsstich unbekannt', () => {
+    let s = createGame(defaultConfig(3), handsWith({ 0: 'kreuz-D-1 kreuz-D-2' }));
+    s = applyAction(s, { type: 'declare', seat: 0, reservation: { type: 'hochzeit' } });
+    for (const seat of [1, 2, 3] as Seat[]) s = applyAction(s, { type: 'declare', seat, reservation: { type: 'gesund' } });
+    expect(s.contract?.type).toBe('hochzeit');
+    expect(knownParty(s, 1, 0)).toBe('re');
+    expect(knownParty(s, 0, 1)).toBeNull();
+    expect(knownParty(s, 2, 1)).toBeNull();
+  });
+
+  it('stille Hochzeit: wer beide Kreuz Damen hat, weiß, dass alle anderen Kontra sind', () => {
+    let s = createGame(defaultConfig(3), handsWith({ 0: 'kreuz-D-1 kreuz-D-2' }));
+    for (const seat of [0, 1, 2, 3] as Seat[]) s = applyAction(s, { type: 'declare', seat, reservation: { type: 'gesund' } });
+    expect(s.contract?.type).toBe('stille-hochzeit');
+    expect(knownParty(s, 0, 1)).toBe('kontra');
+    expect(knownParty(s, 1, 0)).toBeNull();
+  });
+});
