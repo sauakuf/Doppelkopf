@@ -3,7 +3,7 @@
 Doppelkopf für Browser, Android und iOS. Aufgebaut in drei Phasen:
 
 1. **Spiellogik mit Tests** (`packages/engine`) ← fertig
-2. Frontend
+2. **Frontend** (`packages/web`) ← Browser-Oberfläche gegen 3 Computergegner
 3. Spielberichte speichern und Statistiken
 
 ## Spiellogik (`@doppelkopf/engine`)
@@ -45,6 +45,10 @@ Fleischloser, Asse, Zehnen, Könige, Neunen), Schweine bis Wildsau, Vorbehaltsra
 (Pflichtsolo > Lustsolo > Schmeißen > Armut > Hochzeit), Re/Kontra und Absagen mit Fristen,
 Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spielern.
 
+`simpleBotAction` (simple-bot.ts) ist der einfache Computergegner der Oberfläche: meldet gesund,
+spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
+Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
+
 `randomBotAction` (bot.ts) spielt zufällig, aber regelkonform, für Tests und als Platzhalter-Computergegner.
 
 ```ts
@@ -54,6 +58,24 @@ let game = createGame(defaultConfig(0), dealHands(123));
 game = applyAction(game, { type: 'declare', seat: 1, reservation: { type: 'gesund' } });
 // ...
 game = applyAction(game, { type: 'play', seat: game.turn!, card: cardId(legalPlays(game)[0]!) });
+```
+
+## Oberfläche (`@doppelkopf/web`)
+
+Vite + React + TypeScript, statischer Build mit relativen Pfaden (`base: './'`), damit derselbe
+Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
+
+- `src/useTable.ts` – Spielrunde (Session) und Spiel halten, Computergegner mit Pause ziehen lassen
+- `src/App.tsx` – Tisch: Hand, Stich, Gegner, Vorbehalt, Armut, Ansagen, Abrechnung, Punktestand
+- `src/labels.ts` – deutsche Bezeichnungen für Spielarten, Ansagen und Wertungspunkte
+- `public/cards/` – Kartenbilder als WebP (aus den PNGs im Projektordner, Dateiname = Karten-ID,
+  z. B. `kreuz-D-1.webp`; Rückseite `back.webp` aus „LO TR 1.png“)
+
+Vorerst: 1 Mensch gegen 3 Computer, Pflichtsolo aus (die Computer spielen keine Soli), Runden wählbar (4/8/16).
+
+```sh
+npm run dev -w @doppelkopf/web     # Entwicklungsserver
+npm run build -w @doppelkopf/web   # Build nach packages/web/dist
 ```
 
 ## Entwicklung

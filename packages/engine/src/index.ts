@@ -8,3 +8,4 @@ export * from './report.js';
 export * from './session.js';
 export * from './settings.js';
 export * from './bot.js';
+export * from './simple-bot.js';

@@ -1,0 +1,157 @@
+import { type Card, cardId, eyes, sumEyes } from './cards.js';
+import { currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations } from './game.js';
+import { isKreuzDame, isTrump, trumpIndex } from './rules.js';
+import type { GameAction, GameState, Party, Reservation, Seat } from './types.js';
+import { SEATS } from './types.js';
+
+/**
+ * Was `viewer` über die Partei von `seat` wissen kann, ohne fremde Karten zu sehen.
+ * Öffentlich sind Solo, Armut und geklärte Hochzeit; sonst verraten Ansagen und
+ * gespielte Kreuz Damen die Parteien. null = unbekannt.
+ */
+export function knownParty(state: GameState, viewer: Seat, seat: Seat): Party | null {
+  const actual = state.parties[seat] ?? null;
+  if (seat === viewer || actual === null) return actual;
+  const c = state.contract;
+  if (!c) return null;
+  if (c.type === 'solo' || c.type === 'armut' || c.type === 'geschmissen') return actual;
+  if (c.type === 'hochzeit') return c.clarifiedAtTrick !== null ? actual : null;
+  if (state.phase === 'finished') return actual;
+
+  // Normalspiel oder stille Hochzeit: aus Sicht des Betrachters schlussfolgern.
+  const known: (Party | null)[] = SEATS.map(() => null);
+  known[viewer] = state.parties[viewer] ?? null;
+  for (const a of state.announcements) known[a.seat] = a.party;
+  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
+  for (const p of played) if (isKreuzDame(p.card)) known[p.seat] = 're';
+  const ownDamen = state.hands[viewer]!.filter(isKreuzDame).length + played.filter((p) => p.seat === viewer && isKreuzDame(p.card)).length;
+  if (ownDamen === 2) return 'kontra'; // stille Hochzeit des Betrachters
+  const re = known.filter((p) => p === 're').length;
+  const kontra = known.filter((p) => p === 'kontra').length;
+  if (known[seat]) return known[seat]!;
+  if (re === 2) return 'kontra';
+  if (kontra === 2) return 're';
+  // Beide Kreuz Damen gesehen, aber nur ein Re bekannt: Ein Spieler hatte beide (stille Hochzeit).
+  if (played.filter((p) => isKreuzDame(p.card)).length === 2) return 'kontra';
+  return null;
+}
+
+/** Spielstärke einer Karte für die Auswahl (höher ist stärker). */
+function power(state: GameState, card: Card): number {
+  const promoted = state.schweine.findIndex((p) => p.suit === card.suit && p.rank === card.rank);
+  if (promoted >= 0) return 2000 - promoted;
+  const scheme = state.contract?.type === 'solo' ? state.contract.kind : 'karo';
+  const ti = trumpIndex(card, scheme);
+  if (ti >= 0) return 1000 - ti;
+  return eyes(card);
+}
+
+const weakest = (state: GameState, cards: Card[]) =>
+  cards.slice().sort((a, b) => eyes(a) - eyes(b) || power(state, a) - power(state, b))[0]!;
+
+function scheme(state: GameState) {
+  return state.contract?.type === 'solo' ? state.contract.kind : 'karo';
+}
+
+/** Würde `seat` den Stich mit `card` gerade gewinnen? */
+function wouldWin(state: GameState, seat: Seat, card: Card): boolean {
+  const trick = state.currentTrick!;
+  const probe = { ...state, currentTrick: { ...trick, plays: [...trick.plays, { seat, card }] } };
+  return currentWinningPlayIndex(probe) === trick.plays.length;
+}
+
+function chooseCard(state: GameState, seat: Seat): Card {
+  const legal = legalPlays(state);
+  const trick = state.currentTrick!;
+  const sch = scheme(state);
+  if (legal.length === 1) return legal[0]!;
+
+  if (trick.plays.length === 0) {
+    // Ausspielen: ein Fehl-Ass in einer Farbe, die noch nicht gelaufen ist, sonst die schwächste Karte.
+    const ledSuits = new Set(state.tricks.map((t) => (isTrump(t.plays[0]!.card, sch) ? 'trumpf' : t.plays[0]!.card.suit)));
+    const ace = legal.find((c) => c.rank === 'A' && !isTrump(c, sch) && !ledSuits.has(c.suit));
+    return ace ?? weakest(state, legal);
+  }
+
+  const winnerSeat = trick.plays[currentWinningPlayIndex(state)!]!.seat;
+  const mine = state.parties[seat] ?? null;
+  const partnerWins = mine !== null && knownParty(state, seat, winnerSeat) === mine;
+  const last = trick.plays.length === 3;
+  const trickEyes = sumEyes(trick.plays.map((p) => p.card));
+  const winners = legal.filter((c) => wouldWin(state, seat, c));
+
+  if (partnerWins && (last || power(state, trick.plays.find((p) => p.seat === winnerSeat)!.card) >= 1000 - 4)) {
+    // Partner liegt sicher vorn: Augen schmieren, aber keine hohen Trümpfe verschenken.
+    const fat = legal.filter((c) => power(state, c) < 1000 - 4);
+    const pool = fat.length > 0 ? fat : legal;
+    return pool.slice().sort((a, b) => eyes(b) - eyes(a) || power(state, a) - power(state, b))[0]!;
+  }
+  if (!partnerWins && winners.length > 0 && (last || trickEyes >= 10)) {
+    const sorted = winners.slice().sort((a, b) => power(state, a) - power(state, b));
+    // Als Letzter reicht die kleinste Karte, sonst lieber etwas höher, damit nicht überstochen wird.
+    return last ? sorted[0]! : sorted[Math.min(sorted.length - 1, 1)]!;
+  }
+  return weakest(state, legal);
+}
+
+/** Starke Hand: viele Trümpfe und mehrere sehr hohe. */
+function wantsToAnnounce(state: GameState, seat: Seat): boolean {
+  const sch = scheme(state);
+  const hand = state.hands[seat]!;
+  const trumps = hand.filter((c) => isTrump(c, sch));
+  const high = trumps.filter((c) => power(state, c) >= 1000 - 2).length;
+  return trumps.length >= 7 && high >= 3;
+}
+
+function chooseReservation(state: GameState, seat: Seat): Reservation {
+  const options = legalReservations(state, seat);
+  return options.find((r) => r.type === 'gesund') ?? options.find((r) => r.type === 'solo' && r.kind === 'normal') ?? options[0]!;
+}
+
+/**
+ * Einfacher Computergegner: meldet "gesund", spielt mit wenigen Faustregeln
+ * (Fehl-Ass vorspielen, Partner schmieren, billig stechen, sonst abwerfen) und
+ * sagt bei sehr starker Hand Re/Kontra an. Sieht nur, was ein Spieler am Tisch sieht.
+ * Liefert die Aktion von `seat`, oder null, wenn dieser Spieler gerade nichts tun muss.
+ */
+export function simpleBotAction(state: GameState, seat: Seat): GameAction | null {
+  const c = state.contract;
+  switch (state.phase) {
+    case 'reservations':
+      return state.turn === seat ? { type: 'declare', seat, reservation: chooseReservation(state, seat) } : null;
+    case 'armut-geben': {
+      if (c?.type !== 'armut' || c.poor !== seat) return null;
+      const hand = state.hands[seat]!;
+      const trumps = hand.filter((x) => isTrump(x, 'karo'));
+      const rest = hand.filter((x) => !isTrump(x, 'karo')).sort((a, b) => eyes(a) - eyes(b));
+      return { type: 'armut-give', seat, cards: [...trumps, ...rest.slice(0, c.cardCount - trumps.length)].map(cardId) };
+    }
+    case 'armut-angebot': {
+      if (state.turn !== seat) return null;
+      const trumps = state.hands[seat]!.filter((x) => isTrump(x, 'karo')).length;
+      return { type: 'armut-answer', seat, accept: trumps >= 7 };
+    }
+    case 'armut-rueckgabe': {
+      if (c?.type !== 'armut' || c.partner !== seat) return null;
+      const hand = state.hands[seat]!;
+      const pool = c.cardCount === 4 ? hand.filter((x) => isTrump(x, 'karo')) : hand;
+      const back = pool
+        .slice()
+        .sort((a, b) => Number(isTrump(a, 'karo')) - Number(isTrump(b, 'karo')) || eyes(a) - eyes(b) || power(state, a) - power(state, b))
+        .slice(0, c.cardCount);
+      return { type: 'armut-return', seat, cards: back.map(cardId) };
+    }
+    case 'playing': {
+      if (state.turn !== seat) return null;
+      const ann = legalAnnouncements(state, seat);
+      const party = state.parties[seat];
+      const alreadyOwn = state.announcements.some((a) => a.party === party);
+      if (!alreadyOwn && ann.includes('re-kontra') && wantsToAnnounce(state, seat)) {
+        return { type: 'announce', seat, level: 're-kontra' };
+      }
+      return { type: 'play', seat, card: cardId(chooseCard(state, seat)) };
+    }
+    default:
+      return null;
+  }
+}
