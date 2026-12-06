@@ -207,7 +207,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
           >
             {ask || (hintInMiddle ? <div className="hint middle">{tutorial!.hint}</div> : null)}
           </Trick>
-          {tutorial?.hint && !hintInMiddle && <div className="hint">{tutorial.hint}</div>}
+          {tutorial?.hint && !hintInMiddle && <div className="hint inline">{tutorial.hint}</div>}
           <div className={`me ${nudge ? 'nudge' : ''}`}>
             <SeatInfo table={table} seat={h} active={actor === h} />
             {announcements.length > 0 && myParty && (
@@ -238,8 +238,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
               </div>
             )}
             {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
-            <div className="hand" style={{ ['--n' as string]: hand.length }}>
-              {hand.map((c) => {
+            <div className={`hands ${prefs.handLayout}`}>
+              {(prefs.handLayout === 'zwei' && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
+                <div key={r} className={`hand ${prefs.handLayout}`} style={{ ['--n' as string]: row.length }}>
+              {row.map((c) => {
                 const id = cardId(c);
                 const playable = legal.has(id);
                 const picked = selecting > 0 && sel.includes(id);
@@ -258,6 +260,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
                   </button>
                 );
               })}
+                </div>
+              ))}
             </div>
           </div>
           {error && (
@@ -268,7 +272,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
         </section>
 
         <div className="sidecol">
-          <Scores table={table} myParty={myParty} />
+          <Scores table={table} myParty={myParty} tutorial={!!tutorial}>
+            {tutorial?.hint && !hintInMiddle && <div className="hint side">{tutorial.hint}</div>}
+          </Scores>
           {!tutorial && <Chat table={table} />}
         </div>
       </main>

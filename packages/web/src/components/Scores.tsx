@@ -1,88 +1,149 @@
-import { useContext } from 'react';
-import { type Party, SEATS, knownParty } from '@doppelkopf/engine';
-import { type Table } from '../useTable';
-import { PrefsCtx } from '../prefs-context';
-import { partyLabel } from '../labels';
-import { contractLabel, dealInfo, nameOf } from '../table-info';
+import { useContext } from "react";
+import { type Party, SEATS, knownParty } from "@doppelkopf/engine";
+import { type Table } from "../useTable";
+import { PrefsCtx } from "../prefs-context";
+import { partyLabel } from "../labels";
+import { contractLabel, dealInfo, nameOf } from "../table-info";
 
-export function Scores({ table, myParty }: { table: Table; myParty: Party | null }) {
+/** Seitenleiste: dieses Spiel, Punktestand, Geber. Im Tutorial (`tutorial`) nur „Dieses Spiel“ und darunter `children` (die Tipps). */
+export function Scores({
+  table,
+  myParty,
+  tutorial = false,
+  children,
+}: {
+  table: Table;
+  myParty: Party | null;
+  tutorial?: boolean;
+  children?: React.ReactNode;
+}) {
   const prefs = useContext(PrefsCtx);
   const info = dealInfo(table);
   const g = table.game;
   const h = table.human;
   const s = table.session;
   const partners = SEATS.filter((x) => knownParty(g, h, x) === myParty);
-  const partyEyes = g.tricks.filter((t) => partners.includes(t.winner)).reduce((a, t) => a + t.eyes, 0);
-  const myEyes = g.tricks.filter((t) => t.winner === h).reduce((a, t) => a + t.eyes, 0);
-  const soli = s.players.map((_, i) =>
-    s.games.filter((sg) => sg.report.contract.type === 'solo' && sg.seatPlayers[(sg.report.contract as { soloist: number }).soloist] === i).length,
+  const partyEyes = g.tricks
+    .filter((t) => partners.includes(t.winner))
+    .reduce((a, t) => a + t.eyes, 0);
+  const myEyes = g.tricks
+    .filter((t) => t.winner === h)
+    .reduce((a, t) => a + t.eyes, 0);
+  const soli = s.players.map(
+    (_, i) =>
+      s.games.filter(
+        (sg) =>
+          sg.report.contract.type === "solo" &&
+          sg.seatPlayers[
+            (sg.report.contract as { soloist: number }).soloist
+          ] === i,
+      ).length,
   );
-  const order = s.players.map((p, i) => ({ name: i === 0 ? 'Du' : p.name, total: s.totals[i]!, me: i === 0, soli: soli[i]! }));
+  const order = s.players.map((p, i) => ({
+    name: i === 0 ? "Du" : p.name,
+    total: s.totals[i]!,
+    me: i === 0,
+    soli: soli[i]!,
+  }));
   return (
     <aside className="scores">
-      {prefs.showEyes && g.phase !== 'reservations' && myParty && (
+      {prefs.showEyes && g.phase !== "reservations" && myParty && (
         <div className="eyes">
           <h2>Dieses Spiel</h2>
           <p>
             Du bist <b className={myParty}>{partyLabel(myParty)}</b>
-            {partners.length > 1 ? ` mit ${partners.filter((x) => x !== h).map((x) => nameOf(table, x)).join(', ')}` : ''}.
+            {partners.length > 1
+              ? ` mit ${partners
+                  .filter((x) => x !== h)
+                  .map((x) => nameOf(table, x))
+                  .join(", ")}`
+              : ""}
+            .
           </p>
           <div className="meter" aria-label={`${partyEyes} von 240 Punkte`}>
             <i style={{ width: `${(partyEyes / 240) * 100}%` }} />
             <em style={{ left: `${(121 / 240) * 100}%` }} />
           </div>
           <p className="small">
-            {partners.length > 1 ? `Eure Partei: ${partyEyes}` : `Deine Stiche: ${myEyes}`} Punkte, {myParty === 're' ? '121' : '120'} zum Sieg
+            {partners.length > 1
+              ? `Eure Partei: ${partyEyes}`
+              : `Deine Stiche: ${myEyes}`}{" "}
+            Punkte, {myParty === "re" ? "121" : "120"} zum Sieg
           </p>
         </div>
       )}
-      <h2>{prefs.showTotals ? 'Punktestand' : 'Spieler'}</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Spieler</th>
-            <th className="solo">Solo</th>
-            {prefs.showTotals && <th className="num">Punkte</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {order.map((p) => (
-            <tr key={p.name} className={p.me ? 'mine' : ''}>
-              <td>{p.name}</td>
-              <td className="solo">{p.soli > 0 ? (p.soli > 1 ? `${p.soli}×` : 'gespielt') : '–'}</td>
-              {prefs.showTotals && <td className="num">{p.total > 0 ? `+${p.total}` : p.total}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="next">
-        Dieses Spiel: {info.now}
-        {info.next && (
-          <>
-            <br />
-            Nächstes Spiel: {info.next}
-          </>
-        )}
-      </p>
-      {s.games.length > 0 && (
-        <details>
-          <summary>Bisherige Spiele ({s.games.length})</summary>
-          <ol className="history">
-            {s.games
-              .slice()
-              .reverse()
-              .map((sg, i) => {
-                const seat = sg.seatPlayers.indexOf(0);
-                const pts = sg.report.result.scores[seat]!;
-                return (
-                  <li key={i} value={s.games.length - i}>
-                    {contractLabel(sg.report.contract, (x) => (x === seat ? 'Du' : s.players[sg.seatPlayers[x]!]!.name))}
-                    {prefs.showTotals && <span className={`num ${pts > 0 ? 'plus' : pts < 0 ? 'minus' : ''}`}>{pts > 0 ? `+${pts}` : pts}</span>}
-                  </li>
-                );
-              })}
-          </ol>
-        </details>
+      {children}
+      {!tutorial && (
+        <>
+          <h2>{prefs.showTotals ? "Punktestand" : "Spieler"}</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Spieler</th>
+                <th className="solo">Solo</th>
+                {prefs.showTotals && <th className="num">Punkte</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {order.map((p) => (
+                <tr key={p.name} className={p.me ? "mine" : ""}>
+                  <td>{p.name}</td>
+                  <td className="solo">
+                    {p.soli > 0
+                      ? p.soli > 1
+                        ? `${p.soli}×`
+                        : "gespielt"
+                      : "–"}
+                  </td>
+                  {prefs.showTotals && (
+                    <td className="num">
+                      {p.total > 0 ? `+${p.total}` : p.total}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="next">
+            Dieses Spiel: {info.now}
+            {info.next && (
+              <>
+                <br />
+                Nächstes Spiel: {info.next}
+              </>
+            )}
+          </p>
+          {s.games.length > 0 && (
+            <details>
+              <summary>Bisherige Spiele ({s.games.length})</summary>
+              <ol className="history">
+                {s.games
+                  .slice()
+                  .reverse()
+                  .map((sg, i) => {
+                    const seat = sg.seatPlayers.indexOf(0);
+                    const pts = sg.report.result.scores[seat]!;
+                    return (
+                      <li key={i} value={s.games.length - i}>
+                        {contractLabel(sg.report.contract, (x) =>
+                          x === seat
+                            ? "Du"
+                            : s.players[sg.seatPlayers[x]!]!.name,
+                        )}
+                        {prefs.showTotals && (
+                          <span
+                            className={`num ${pts > 0 ? "plus" : pts < 0 ? "minus" : ""}`}
+                          >
+                            {pts > 0 ? `+${pts}` : pts}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+              </ol>
+            </details>
+          )}
+        </>
       )}
     </aside>
   );

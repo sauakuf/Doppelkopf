@@ -85,9 +85,18 @@ export interface Prefs {
   remindPlaySec: number;
   /** Welches Erinnerungssignal ertönt. */
   reminderSound: string;
+  /** Handkarten: eine Reihe wie bisher, groß mit stärkerer Überlappung, oder zwei Reihen. */
+  handLayout: HandLayout;
 }
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong' };
+export type HandLayout = 'reihe' | 'gross' | 'zwei';
+export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string }[] = [
+  { id: 'gross', name: 'Groß', text: 'Größere Karten, die nicht spielbaren rücken eng zusammen' },
+  { id: 'zwei', name: 'Zwei Reihen', text: 'Am größten, gut fürs Handy' },
+  { id: 'reihe', name: 'Klein', text: 'Eine Reihe, wenig Überlappung' },
+];
+
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross' };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -118,6 +127,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     remindDeclareSec: pick(r.remindDeclareSec, REMIND_STEPS, d.remindDeclareSec),
     remindPlaySec: pick(r.remindPlaySec, REMIND_STEPS, d.remindPlaySec),
     reminderSound: pick(r.reminderSound, REMINDER_SOUNDS.map((x) => x.id), d.reminderSound),
+    handLayout: pick(r.handLayout, HAND_LAYOUTS.map((x) => x.id), d.handLayout),
   };
 }
 

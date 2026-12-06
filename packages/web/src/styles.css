@@ -351,3 +351,36 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 /* Fertig-Knopf in langen Dialogen immer sichtbar */
 .dialog .sticky-foot { position: sticky; bottom: -20px; margin: 12px -22px -20px; padding: 10px 22px 14px; background: var(--paper); border-top: 1px solid rgba(34, 29, 20, 0.15); align-items: center; z-index: 1; }
 .dialog .sticky-foot .small { margin-right: auto; }
+/* Handkarten-Darstellung */
+.hands { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.hand.gross { --cw: clamp(56px, min(11.5vw, 14.5vh), 140px); max-width: 100%; }
+.hand.gross .card { margin-right: calc(var(--cw) * -0.42); }
+.hand.gross .card.dim { margin-right: calc(var(--cw) * -0.7); }
+.hand.gross .card:last-child { margin-right: 0; }
+.hand.zwei { --cw: clamp(60px, min(13vw, 13vh), 140px); max-width: 100%; }
+.hand.zwei .card { margin-right: calc(var(--cw) * -0.12); }
+.hand.zwei .card.dim { margin-right: calc(var(--cw) * -0.45); }
+.hand.zwei .card:last-child { margin-right: 0; }
+.hand.zwei + .hand.zwei { margin-top: calc(var(--cw) * -1.12); padding-top: 0; }
+.hand .card.dim:hover img { filter: brightness(0.8) saturate(0.8); }
+@media (max-width: 600px) {
+  .hand.gross { --cw: clamp(46px, 25vw, 110px); }
+  .hand.gross .card { margin-right: calc(var(--cw) * -0.6); }
+  .hand.gross .card.dim { margin-right: calc(var(--cw) * -0.78); }
+  .hand.zwei { --cw: clamp(46px, 23vw, 100px); }
+  .hand.zwei .card { margin-right: calc(var(--cw) * -0.3); }
+  .hand.zwei .card.dim { margin-right: calc(var(--cw) * -0.55); }
+}
+.choices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice .small { font-size: 12px; line-height: 1.25; }
+.demohand { height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; background: rgba(34, 29, 20, 0.06); overflow: hidden; }
+.demorow { display: flex; }
+.demohand i { display: block; flex: none; border-radius: 2px; background: #fff; border: 1px solid #b9ad94; box-shadow: -1px 1px 2px rgba(0, 0, 0, 0.2); }
+.demohand i.dim { background: #c9c0ad; }
+.demohand i:last-child { margin-right: 0 !important; }
+@media (max-width: 520px) { .choices.three { grid-template-columns: 1fr; } }
+/* Tipps: breite Ansicht in der Seitenleiste, schmale unter dem Stich */
+.hint.side { margin: 10px 0 0; max-width: none; background: transparent; padding: 4px 0 4px 12px; font-size: 15px; }
+@media (min-width: 1001px) { .hint.inline { display: none; } }
+@media (max-width: 1000px) { .hint.side { display: none; } }
+.tools { flex-wrap: wrap; justify-content: flex-end; }

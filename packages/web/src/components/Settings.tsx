@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
-import { type Prefs, THEMES, REMIND_STEPS } from '../prefs';
+import { type Prefs, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout } from '../prefs';
 import { REMINDER_SOUNDS, playAnnounceSound, playReminderSound } from '../notify';
 import { DEFAULT_NORMAL_ORDER } from '../sort';
 import { useDragReorder } from '../drag';
@@ -23,6 +23,16 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
           <button key={th.id} aria-pressed={prefs.theme === th.id} onClick={() => update({ theme: th.id })}>
             <i style={{ background: th.bg }} />
             {th.name}
+          </button>
+        ))}
+      </div>
+      <h3 className="sub">Handkarten</h3>
+      <div className="choices three">
+        {HAND_LAYOUTS.map((l) => (
+          <button key={l.id} className="choice" aria-pressed={prefs.handLayout === l.id} onClick={() => update({ handLayout: l.id })}>
+            <DemoHand layout={l.id} />
+            <b>{l.name}</b>
+            <span className="small">{l.text}</span>
           </button>
         ))}
       </div>
@@ -211,3 +221,22 @@ export const parseFace = (f: string) => {
   const [suit, rank] = f.split('-') as [Card['suit'], Card['rank']];
   return { suit, rank };
 };
+
+/** Kleine Vorschau der Handkarten-Darstellung. */
+function DemoHand({ layout }: { layout: HandLayout }) {
+  const n = layout === 'zwei' ? [6, 6] : [12];
+  const w = layout === 'reihe' ? 14 : layout === 'gross' ? 20 : 22;
+  return (
+    <div className="demohand" aria-hidden="true">
+      {n.map((k, r) => (
+        <div key={r} className="demorow" style={{ marginTop: r ? -w * 1.1 : 0 }}>
+          {Array.from({ length: k }, (_, i) => {
+            const dim = layout !== 'reihe' && (r * 6 + i) % 3 !== 0;
+            const step = layout === 'reihe' ? w * 0.78 : layout === 'gross' ? (dim ? w * 0.3 : w * 0.58) : dim ? w * 0.55 : w * 0.88;
+            return <i key={i} className={dim ? 'dim' : ''} style={{ width: w, height: w * 1.42, marginRight: step - w }} />;
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
