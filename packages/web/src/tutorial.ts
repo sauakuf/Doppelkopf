@@ -173,7 +173,7 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
     if (trick.plays.length === 0) why = '';
     else if (safe && !wins) why = ' Dein Partner liegt sicher vorn: Gib ruhig viele Punkte dazu (das heißt „schmieren“).';
     else if (partnerAhead && wins)
-      why = ` Dein Partner liegt zwar vorn, aber nach dir kann ${trick.plays.length === 2 ? 'noch ein Gegner' : 'noch jemand'} mit Trumpf stechen. Mit ${cardLabel(card)} holst du den Stich sicher für euch.`;
+      why = ` Dein Partner liegt zwar vorn, aber nach dir kann ${trick.plays.length === 2 ? 'noch ein Gegner' : 'noch jemand'} mit Trumpf stechen. ${card.rank === 'D' || (card.suit === 'herz' && card.rank === '10') ? `Mit ${cardLabel(card)} holst du den Stich sicher für euch.` : `Mit ${cardLabel(card)} gehst du selbst in Führung, das ist besser als nichts.`}`;
     else if (partnerAhead) why = ' Dein Partner liegt vorn, kann aber noch überstochen werden. Gib deshalb lieber wenige Punkte dazu.';
     else if (wins) why = ' Damit holst du den Stich.';
     else why = ' Den Stich bekommst du nicht, also gib möglichst wenige Punkte ab.';
