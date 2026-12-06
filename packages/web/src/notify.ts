@@ -89,7 +89,7 @@ export function playAnnounceSound(intensity: number): void {
       const t0 = now + i * 0.11;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = intensity >= 3 ? 'square' : 'triangle';
+      osc.type = 'triangle'; // für alle Stufen: warm statt elektrisch
       osc.frequency.value = base * Math.pow(2, (i * 4) / 12);
       gain.gain.setValueAtTime(0, t0);
       gain.gain.linearRampToValueAtTime(volume, t0 + 0.015);
