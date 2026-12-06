@@ -43,9 +43,15 @@ export interface Prefs {
   animate: boolean;
   /** Ansagen: hinter einem Knopf aufklappen oder immer als Zeile zeigen. */
   announceMode: 'klappe' | 'zeile';
+  /** Sekunden (0–5), die nach einer An- oder Absage keine Karte gelegt werden kann. */
+  blockSeconds: number;
+  /** Große Einblendung bei An- und Absagen. */
+  notifyVisual: boolean;
+  /** Ton bei An- und Absagen. */
+  notifySound: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe' };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true };
 
 const KEY = 'doppelkopf.prefs.v1';
 

@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { intensityOf, playAnnounceSound } from './notify';
 import {
   type Card,
   type GameState,
@@ -67,8 +68,22 @@ function nameOf(t: Table, seat: number): string {
 }
 
 export default function App() {
-  const { table, act, error, setError, speed, setSpeed, continueSession, restart } = useTable(() => newTable('Du', 4));
   const { prefs, update } = usePrefs();
+  const { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil } = useTable(
+    () => newTable('Du', 4),
+    prefs.blockSeconds * 1000,
+  );
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (blockUntil <= Date.now()) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= blockUntil) window.clearInterval(id);
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [blockUntil]);
+  const banner = useAnnounceBanner(table, prefs);
   const [setupOpen, setSetupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -88,13 +103,15 @@ export default function App() {
     ? hand.filter((c) => isTrump(c, 'karo')).map(cardId)
     : selected;
 
+  const blocked = g.phase === 'playing' && now < blockUntil;
+  const blockLeft = Math.ceil((blockUntil - now) / 1000);
   const onCard = (c: Card) => {
     const id = cardId(c);
     if (selecting) {
       setSelected(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
       return;
     }
-    if (legal.has(id)) act({ type: 'play', seat: h, card: id });
+    if (legal.has(id) && !blocked) act({ type: 'play', seat: h, card: id });
   };
 
   const myParty = g.parties[h] ?? null;
@@ -150,6 +167,12 @@ export default function App() {
 
       <main className="layout">
         <section className="table" aria-label="Spieltisch">
+          <AnnounceLog table={table} />
+          {banner && prefs.notifyVisual && (
+            <div key={banner.key} className={`banner ${banner.party} i${banner.intensity}`} role="status">
+              {banner.text}
+            </div>
+          )}
           {SEATS.filter((s) => s !== h).map((s) => (
             <Opponent key={s} table={table} seat={s} active={actor === s} />
           ))}
@@ -185,6 +208,7 @@ export default function App() {
                 </button>
               </div>
             )}
+            {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
             <div className="hand" style={{ ['--n' as string]: hand.length }}>
               {hand.map((c) => {
                 const id = cardId(c);
@@ -194,7 +218,7 @@ export default function App() {
                 return (
                   <button
                     key={id}
-                    className={`card ${playable ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''}`}
+                    className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''}`}
                     onClick={() => onCard(c)}
                     disabled={!(playable || selecting > 0)}
                     aria-label={cardLabel(c)}
@@ -212,7 +236,10 @@ export default function App() {
           )}
         </section>
 
-        <Scores table={table} myParty={myParty} />
+        <div className="sidecol">
+          <Scores table={table} myParty={myParty} />
+          <Chat table={table} />
+        </div>
       </main>
 
       {g.phase === 'finished' && !table.session.finished && <Result table={table} onNext={continueSession} />}
@@ -230,6 +257,110 @@ export default function App() {
       )}
     </div>
     </PrefsCtx.Provider>
+  );
+}
+
+interface Banner {
+  key: number;
+  text: string;
+  party: Party;
+  intensity: number;
+}
+
+/** Meldet neue An- und Absagen: Einblendung (zurückgegeben) und Ton, je nach Einstellung. */
+function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
+  const anns = table.game.announcements;
+  const seen = useRef(anns.length);
+  const [banner, setBanner] = useState<Banner | null>(null);
+  useEffect(() => {
+    if (anns.length < seen.current) seen.current = 0; // neues Spiel
+    if (anns.length === seen.current) return;
+    const a = anns[anns.length - 1]!;
+    seen.current = anns.length;
+    const intensity = intensityOf(a.level, anns.length);
+    const who = nameOf(table, a.seat);
+    const text = `${who}${who === 'Du' ? '' : ':'} ${announcementLabel(a.level, a.party)}!`;
+    setBanner({ key: Date.now(), text: who === 'Du' ? `Du sagst ${announcementLabel(a.level, a.party)}!` : text, party: a.party, intensity });
+    if (prefs.notifySound) playAnnounceSound(intensity);
+  }, [anns, table, prefs.notifySound]);
+  const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
+  useEffect(() => {
+    if (!banner) return;
+    const id = window.setTimeout(() => setBanner(null), hideAfter);
+    return () => window.clearTimeout(id);
+  }, [banner, hideAfter]);
+  return banner;
+}
+
+/** Oben links: wer in diesem Spiel was an- oder abgesagt hat. */
+function AnnounceLog({ table }: { table: Table }) {
+  const g = table.game;
+  return (
+    <section className="log" aria-label="Ansagen in diesem Spiel">
+      <h2>Ansagen</h2>
+      {g.announcements.length === 0 ? (
+        <p className="small">Noch keine</p>
+      ) : (
+        <ol>
+          {g.announcements.map((a, i) => (
+            <li key={i}>
+              <span className={`dot ${a.party}`} />
+              <b>{nameOf(table, a.seat)}</b> {announcementLabel(a.level, a.party)}
+              <span className="small"> · Stich {a.trickNumber}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+interface ChatLine {
+  from: string;
+  text: string;
+  me: boolean;
+}
+
+const BOT_REPLIES = ['Gut gespielt!', 'Na warte …', 'Hm.', 'Das wird knapp.', 'Viel Glück!', 'Ich sag nix.', 'Mal sehen, wer zuletzt lacht.', 'Ganz ruhig.', 'Wer gibt eigentlich?'];
+
+/** Unten rechts: Tischchat. Die Computergegner antworten ab und zu mit einem kurzen Spruch. */
+function Chat({ table }: { table: Table }) {
+  const [lines, setLines] = useState<ChatLine[]>([{ from: 'Computer 2', text: 'Servus zusammen!', me: false }]);
+  const [text, setText] = useState('');
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight });
+  }, [lines]);
+  const bots = table.session.players.filter((p) => p.computer).map((p) => p.name);
+  const send = (e: React.FormEvent) => {
+    e.preventDefault();
+    const msg = text.trim();
+    if (!msg) return;
+    setLines((l) => [...l, { from: 'Du', text: msg, me: true }]);
+    setText('');
+    if (Math.random() < 0.6 && bots.length > 0) {
+      const from = bots[Math.floor(Math.random() * bots.length)]!;
+      const reply = BOT_REPLIES[Math.floor(Math.random() * BOT_REPLIES.length)]!;
+      window.setTimeout(() => setLines((l) => [...l, { from, text: reply, me: false }]), 900 + Math.random() * 1500);
+    }
+  };
+  return (
+    <section className="chat" aria-label="Chat">
+      <h2>Chat</h2>
+      <ol ref={list}>
+        {lines.map((l, i) => (
+          <li key={i} className={l.me ? 'me-line' : ''}>
+            <b>{l.from}</b> {l.text}
+          </li>
+        ))}
+      </ol>
+      <form onSubmit={send}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Nachricht an den Tisch" maxLength={200} aria-label="Nachricht" />
+        <button type="submit" disabled={!text.trim()}>
+          Senden
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -655,6 +786,27 @@ function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partia
           </button>
         ))}
       </div>
+      <h3 className="sub">Nach einer Ansage</h3>
+      <label className="field">
+        Karten sperren für
+        <select value={prefs.blockSeconds} onChange={(e) => update({ blockSeconds: Number(e.target.value) })}>
+          {[0, 1, 2, 3, 4, 5].map((s) => (
+            <option key={s} value={s}>
+              {s === 0 ? 'gar nicht' : `${s} Sekunde${s === 1 ? '' : 'n'}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={prefs.notifyVisual} onChange={(e) => update({ notifyVisual: e.target.checked })} />
+        Große Einblendung
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={prefs.notifySound} onChange={(e) => update({ notifySound: e.target.checked })} />
+        Ton
+      </label>
+      <p className="small">Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:</p>
+      <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} />
       <h3 className="sub">Anzeige</h3>
       {toggles.map((x) => (
         <label key={x.key} className="check">
@@ -711,5 +863,41 @@ function DemoAnnounce({ mode }: { mode: Prefs['announceMode'] }) {
         <i className="pill">An- und Absagen</i>
       )}
     </span>
+  );
+}
+
+/** Probe der Ansage-Meldungen in vier Stärken. */
+function DemoNotify({ visual, sound }: { visual: boolean; sound: boolean }) {
+  const [shown, setShown] = useState<{ key: number; i: number; text: string } | null>(null);
+  const samples: { text: string; i: number }[] = [
+    { text: 'Re!', i: 0 },
+    { text: 'Kontra!', i: 1 },
+    { text: 'keine 90!', i: 3 },
+    { text: 'schwarz!', i: 5 },
+  ];
+  return (
+    <div className="demo-notify">
+      <div className="row">
+        {samples.map((s) => (
+          <button
+            key={s.text}
+            onClick={() => {
+              if (sound) playAnnounceSound(s.i);
+              setShown({ key: Date.now(), i: s.i, text: s.text });
+            }}
+          >
+            {s.text.replace('!', '')}
+          </button>
+        ))}
+      </div>
+      <span className="demo stage" aria-hidden="true">
+        {visual && shown && (
+          <span key={shown.key} className={`banner ${shown.text === 'Kontra!' ? 'kontra' : 're'} i${shown.i}`}>
+            {shown.text}
+          </span>
+        )}
+        {!visual && <span className="small">Einblendung ist aus</span>}
+      </span>
+    </div>
   );
 }

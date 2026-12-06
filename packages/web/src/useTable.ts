@@ -59,11 +59,19 @@ export function newTable(name: string, rounds: number): Table {
   return startGame(session)!;
 }
 
-export function useTable(initial: () => Table) {
+/** `blockMs`: wie lange nach einer An- oder Absage niemand eine Karte legen darf. */
+export function useTable(initial: () => Table, blockMs = 0) {
   const [table, setTable] = useState<Table>(initial);
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
   const timer = useRef<number | undefined>(undefined);
+  const [blockUntil, setBlockUntil] = useState(0);
+  const annCount = table.game.announcements.length;
+  const lastAnnCount = useRef(annCount);
+  useEffect(() => {
+    if (annCount > lastAnnCount.current && blockMs > 0) setBlockUntil(Date.now() + blockMs);
+    lastAnnCount.current = annCount;
+  }, [annCount, blockMs]);
 
   const act = useCallback((action: GameAction) => {
     setTable((t) => {
@@ -85,13 +93,15 @@ export function useTable(initial: () => Table) {
     if (actor === null || actor === table.human) return;
     const trickJustDone = g.phase === 'playing' && g.currentTrick?.plays.length === 0 && g.tricks.length > 0;
     const d = DELAY[speed];
-    const wait = trickJustDone ? d.trick : g.phase === 'reservations' ? d.card / 2 : d.card;
+    let wait = trickJustDone ? d.trick : g.phase === 'reservations' ? d.card / 2 : d.card;
+    // Nach einer Ansage ist das Legen gesperrt.
+    if (g.phase === 'playing') wait = Math.max(wait, blockUntil - Date.now() + 150);
     timer.current = window.setTimeout(() => {
       const action = simpleBotAction(g, actor);
       if (action) act(action);
     }, wait);
     return () => window.clearTimeout(timer.current);
-  }, [table, speed, act]);
+  }, [table, speed, act, blockUntil]);
 
   /** Beendetes Spiel übernehmen und das nächste geben. */
   const continueSession = useCallback(() => {
@@ -104,5 +114,5 @@ export function useTable(initial: () => Table) {
 
   const restart = useCallback((name: string, rounds: number) => setTable(newTable(name, rounds)), []);
 
-  return { table, act, error, setError, speed, setSpeed, continueSession, restart };
+  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil };
 }
