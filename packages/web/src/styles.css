@@ -348,3 +348,6 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 }
 .hint .row { margin-top: 6px; }
 .hint.middle { align-self: center; justify-self: center; max-width: min(460px, 100%); font-size: 16px; }
+/* Fertig-Knopf in langen Dialogen immer sichtbar */
+.dialog .sticky-foot { position: sticky; bottom: -20px; margin: 12px -22px -20px; padding: 10px 22px 14px; background: var(--paper); border-top: 1px solid rgba(34, 29, 20, 0.15); align-items: center; z-index: 1; }
+.dialog .sticky-foot .small { margin-right: auto; }

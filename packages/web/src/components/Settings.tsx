@@ -106,7 +106,8 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
           {x.label}
         </label>
       ))}
-      <div className="row end">
+      <div className="row end sticky-foot">
+        <span className="small">Änderungen gelten sofort.</span>
         <button className="primary" autoFocus onClick={onClose}>
           Fertig
         </button>
