@@ -67,6 +67,7 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
 
 - `src/useTable.ts` – Spielrunde (Session) und Spiel halten, Computergegner mit Pause ziehen lassen
 - `src/App.tsx` – Tisch: Hand, Stich, Gegner, Vorbehalt, Armut, Ansagen, Abrechnung, Punktestand
+- `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
 - `src/labels.ts` – deutsche Bezeichnungen für Spielarten, Ansagen und Wertungspunkte
 - `public/cards/` – Kartenbilder als WebP (aus den PNGs im Projektordner, Dateiname = Karten-ID,
   z. B. `kreuz-D-1.webp`; Rückseite `back.webp` aus „LO TR 1.png“)

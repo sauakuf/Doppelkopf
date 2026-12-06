@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+
+/** Ein Tischhintergrund: Fläche plus passende Text- und Akzentfarben. */
+export interface Theme {
+  id: string;
+  name: string;
+  dark: boolean;
+  /** CSS-Hintergrund der ganzen Seite. */
+  bg: string;
+  /** Farbe für die Vorschau in der Auswahl. */
+  swatch: string;
+  accent: string;
+}
+
+const felt = (a: string, b: string, c: string) => `radial-gradient(120% 90% at 50% 40%, ${a} 0%, ${b} 45%, ${c} 100%)`;
+const wood = (a: string, b: string) =>
+  `repeating-linear-gradient(92deg, rgba(0,0,0,0.05) 0 2px, transparent 2px 9px, rgba(255,255,255,0.03) 9px 11px, transparent 11px 23px), linear-gradient(180deg, ${a}, ${b})`;
+
+export const THEMES: readonly Theme[] = [
+  { id: 'leinen', name: 'Leinen', dark: false, bg: felt('#faf6ec', '#f1eadb', '#e2d7c0'), swatch: '#efe7d6', accent: '#8a6420' },
+  { id: 'salbei', name: 'Salbei', dark: false, bg: felt('#eef4ea', '#dfe9da', '#c6d6c0'), swatch: '#d9e5d3', accent: '#3f6b3a' },
+  { id: 'himmel', name: 'Himmel', dark: false, bg: felt('#f0f6fb', '#dfeaf4', '#c4d7e8'), swatch: '#d8e6f2', accent: '#2f5f8c' },
+  { id: 'sand', name: 'Sand', dark: false, bg: felt('#fbf1db', '#f1e2bf', '#e0c995'), swatch: '#efdcb2', accent: '#8a5a14' },
+  { id: 'rose', name: 'Rosé', dark: false, bg: felt('#fcf0ed', '#f2dfda', '#e3c4bc'), swatch: '#efd8d2', accent: '#94403a' },
+  { id: 'ahorn', name: 'Ahornholz', dark: false, bg: wood('#e9d2ac', '#d7b98a'), swatch: '#e2c79c', accent: '#7a4a14' },
+  { id: 'filz', name: 'Filzgrün', dark: true, bg: felt('#1d5537', '#174a30', '#10331f'), swatch: '#1d5537', accent: '#d8b46a' },
+  { id: 'billard', name: 'Billardblau', dark: true, bg: felt('#1f5378', '#17425f', '#0d2a40'), swatch: '#1f5378', accent: '#e0c27a' },
+  { id: 'bordeaux', name: 'Bordeaux', dark: true, bg: felt('#6e2233', '#561a28', '#360e18'), swatch: '#6e2233', accent: '#e6c27c' },
+  { id: 'nuss', name: 'Nussholz', dark: true, bg: wood('#5b3b22', '#3a2415'), swatch: '#4d321d', accent: '#e2b86e' },
+];
+
+export interface Prefs {
+  theme: string;
+  /** Anzahl der Stiche je Spieler anzeigen. */
+  showTricks: boolean;
+  /** Augen im laufenden Spiel anzeigen (eigene Stiche, Partei, Fortschrittsbalken). */
+  showEyes: boolean;
+  /** Punktestand der Spielrunde anzeigen. */
+  showTotals: boolean;
+  /** Die gerade höchste Karte im Stich einrahmen. */
+  highlightHighest: boolean;
+}
+
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true };
+
+const KEY = 'doppelkopf.prefs.v1';
+
+function load(): Prefs {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<Prefs>) };
+  } catch {
+    // Kein Speicher verfügbar: Standardwerte.
+  }
+  return DEFAULT_PREFS;
+}
+
+export const themeOf = (id: string): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
+
+/** Einstellungen des Spielers, im Browser gemerkt. Setzt das Farbschema auf das Wurzelelement. */
+export function usePrefs() {
+  const [prefs, setPrefs] = useState<Prefs>(load);
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(prefs));
+    } catch {
+      // ignorieren
+    }
+    const t = themeOf(prefs.theme);
+    const root = document.documentElement;
+    root.dataset.tone = t.dark ? 'dark' : 'light';
+    root.style.setProperty('--page', t.bg);
+    root.style.setProperty('--accent', t.accent);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.swatch);
+  }, [prefs]);
+  const update = (p: Partial<Prefs>) => setPrefs((old) => ({ ...old, ...p }));
+  return { prefs, update };
+}

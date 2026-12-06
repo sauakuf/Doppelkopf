@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   type Card,
   type GameState,
@@ -13,11 +13,16 @@ import {
   legalAnnouncements,
   legalPlays,
   legalReservations,
+  nextGame,
+  recordGame,
   sortHand,
   totalDeals,
   trumpScheme,
 } from '@doppelkopf/engine';
 import { type Speed, type Table, actorOf, newTable, useTable } from './useTable';
+import { DEFAULT_PREFS, type Prefs, THEMES, usePrefs } from './prefs';
+
+const PrefsCtx = createContext<Prefs>(DEFAULT_PREFS);
 import { announcementLabel, contractLabel as rawContractLabel, itemLabel, partyLabel, reservationLabel } from './labels';
 
 /** Vertragsbezeichnung mit „dir“ statt „Du“, wo es grammatisch nötig ist. */
@@ -32,6 +37,29 @@ const BACK = `${BASE}cards/back.webp`;
 const posOf = (seat: Seat, human: Seat) => (seat - human + 4) % 4;
 const POS = ['bottom', 'left', 'top', 'right'] as const;
 
+/** Name eines Tischspielers (Index in `players`); der Mensch ist immer Index 0. */
+const playerName = (t: Table, p: number) => (p === 0 ? 'Du' : t.session.players[p]!.name);
+const verb = (who: string, du: string, er: string) => `${who} ${who === 'Du' ? du : er}`;
+
+/** Wer im laufenden und im nächsten Spiel gibt und die erste Karte legt. */
+function dealInfo(t: Table): { now: string; next: string | null } {
+  const g = t.game;
+  const sp = t.next.seatPlayers;
+  const c = g.contract;
+  const leadSeat = c?.type === 'solo' && c.pflicht ? c.soloist : ((g.config.dealer + 1) % 4);
+  const now = `${verb(playerName(t, sp[g.config.dealer]!), 'gibst', 'gibt')}, ${verb(playerName(t, sp[leadSeat]!), 'kommst', 'kommt')} raus.`;
+  let next: string | null = null;
+  if (g.phase === 'finished') {
+    const n = nextGame(recordGame(t.session, g, t.next));
+    if (n) next = `${verb(playerName(t, n.seatPlayers[3]), 'gibst', 'gibt')}, ${verb(playerName(t, n.seatPlayers[n.config.forcedSoloist ?? 0]), 'kommst', 'kommt')} raus.`;
+  } else if (!t.session.finished) {
+    const n = t.session.players.length;
+    const d = (t.session.dealer + 1) % n;
+    next = `${verb(playerName(t, d), 'gibst', 'gibt')}, ${verb(playerName(t, (d + 1) % n), 'kommst', 'kommt')} raus.`;
+  }
+  return { now, next };
+}
+
 function nameOf(t: Table, seat: number): string {
   const p = t.session.players[t.next.seatPlayers[seat]!]!;
   return seat === t.human ? 'Du' : p.name;
@@ -39,14 +67,15 @@ function nameOf(t: Table, seat: number): string {
 
 export default function App() {
   const { table, act, error, setError, speed, setSpeed, continueSession, restart } = useTable(() => newTable('Du', 4));
+  const { prefs, update } = usePrefs();
   const [setupOpen, setSetupOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const g = table.game;
   const h = table.human;
   const actor = actorOf(g);
   const name = (s: number) => nameOf(table, s);
 
-  const display = table.session.settings.display;
   const scheme = g.contract ? trumpScheme(g) : 'karo';
   const hand = useMemo(() => sortHand(g.hands[h]!, scheme, g.schweine), [g, h, scheme]);
   const legal = useMemo(() => new Set(actor === h && g.phase === 'playing' ? legalPlays(g).map(cardId) : []), [g, actor, h]);
@@ -91,6 +120,7 @@ export default function App() {
       ) : null;
 
   return (
+    <PrefsCtx.Provider value={prefs}>
     <div className="app">
       <header className="bar">
         <h1>Doppelkopf</h1>
@@ -110,6 +140,7 @@ export default function App() {
               <option value="schnell">schnell</option>
             </select>
           </label>
+          <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
           <button className="ghost" onClick={() => setSetupOpen(true)}>
             Neue Runde
           </button>
@@ -121,7 +152,7 @@ export default function App() {
           {SEATS.filter((s) => s !== h).map((s) => (
             <Opponent key={s} table={table} seat={s} active={actor === s} />
           ))}
-          <Trick table={table} highlight={display.highlightHighestCard}>
+          <Trick table={table} highlight={prefs.highlightHighest}>
             {ask}
           </Trick>
           <div className="me">
@@ -181,11 +212,12 @@ export default function App() {
           )}
         </section>
 
-        <Scores table={table} showGamePoints={display.showGamePoints} myParty={myParty} />
+        <Scores table={table} myParty={myParty} />
       </main>
 
       {g.phase === 'finished' && !table.session.finished && <Result table={table} onNext={continueSession} />}
       {table.session.finished && <Final table={table} onRestart={() => setSetupOpen(true)} />}
+      {settingsOpen && <Settings prefs={prefs} update={update} onClose={() => setSettingsOpen(false)} />}
       {setupOpen && (
         <Setup
           onCancel={() => setSetupOpen(false)}
@@ -197,6 +229,7 @@ export default function App() {
         />
       )}
     </div>
+    </PrefsCtx.Provider>
   );
 }
 
@@ -204,6 +237,9 @@ function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat })
   const party = knownParty(g, viewer, seat);
   const anns = g.announcements.filter((a) => a.seat === seat);
   const res = g.phase === 'reservations' ? g.reservations[seat] : null;
+  const c = g.contract;
+  const leadSeat = c?.type === 'solo' && c.pflicht ? c.soloist : (g.config.dealer + 1) % 4;
+  const beforeFirstCard = g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0 && g.phase !== 'finished';
   return (
     <span className="badges">
       {party && g.phase !== 'reservations' && !anns.some((a) => a.level === 're-kontra') && <span className={`badge ${party}`}>{partyLabel(party)}</span>}
@@ -212,6 +248,7 @@ function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat })
           {announcementLabel(a.level, a.party)}!
         </span>
       ))}
+      {beforeFirstCard && seat === leadSeat && <span className="badge lead">kommt raus</span>}
       {res && <span className="badge quiet">{res.type === 'gesund' ? 'gesund' : 'Vorbehalt'}</span>}
     </span>
   );
@@ -220,14 +257,18 @@ function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat })
 function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; active: boolean }) {
   const g = table.game;
   const won = g.tricks.filter((t) => t.winner === seat);
+  const prefs = useContext(PrefsCtx);
   return (
     <div className={`seatinfo ${active ? 'active' : ''}`}>
       <strong>{nameOf(table, seat)}</strong>
       {g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
-      <span className="tricks">
-        {won.length} {won.length === 1 ? 'Stich' : 'Stiche'}
-        {seat === table.human && won.length > 0 && ` · ${won.reduce((s, t) => s + t.eyes, 0)} Augen`}
-      </span>
+      {(prefs.showTricks || (prefs.showEyes && seat === table.human && won.length > 0)) && (
+        <span className="tricks">
+          {prefs.showTricks && `${won.length} ${won.length === 1 ? 'Stich' : 'Stiche'}`}
+          {prefs.showTricks && prefs.showEyes && seat === table.human && won.length > 0 && ' · '}
+          {prefs.showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Augen`}
+        </span>
+      )}
       <Badges g={g} seat={seat} viewer={table.human} />
     </div>
   );
@@ -251,9 +292,13 @@ function Trick({ table, highlight, children }: { table: Table; highlight: boolea
   const g = table.game;
   const current = g.currentTrick?.plays ?? [];
   const last = g.tricks[g.tricks.length - 1];
-  const showingLast = current.length === 0 && !!last;
-  const plays = showingLast ? last.plays : current;
-  const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : highlight ? currentWinningPlayIndex(g) : null;
+  const [peek, setPeek] = useState(false);
+  // Beim nächsten Stich wieder den laufenden zeigen.
+  useEffect(() => setPeek(false), [g.tricks.length]);
+  const autoLast = current.length === 0 && !!last;
+  const showingLast = !!last && (autoLast || peek);
+  const plays = showingLast ? last!.plays : current;
+  const best = showingLast ? plays.findIndex((p) => p.seat === last!.winner) : highlight ? currentWinningPlayIndex(g) : null;
   const actor = actorOf(g);
   const name = (s: number) => nameOf(table, s);
 
@@ -262,7 +307,7 @@ function Trick({ table, highlight, children }: { table: Table; highlight: boolea
   else if (g.phase.startsWith('armut')) status = actor === table.human ? '' : `${name(actor!)} ist bei der Armut dran …`;
   else if (g.phase === 'playing') {
     const who = actor === table.human ? 'Du spielst' : `${name(actor!)} spielt`;
-    status = showingLast ? `Stich an ${last.winner === table.human ? 'dich' : name(last.winner)} (${last.eyes} Augen). ${who} aus.` : actor === table.human ? 'Du bist am Zug' : '';
+    status = peek && !autoLast ? `Letzter Stich: an ${last!.winner === table.human ? 'dich' : name(last!.winner)} (${last!.eyes} Augen).` : showingLast ? `Stich an ${last.winner === table.human ? 'dich' : name(last.winner)} (${last.eyes} Augen). ${who} aus.` : actor === table.human ? 'Du bist am Zug' : '';
   } else if (g.phase === 'finished' && last) status = `Letzter Stich an ${last.winner === table.human ? 'dich' : name(last.winner)}`;
 
   return (
@@ -283,21 +328,31 @@ function Trick({ table, highlight, children }: { table: Table; highlight: boolea
         {status}
         {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, 12)}</span>}
       </p>
+      {!children && last && !autoLast && (
+        <button className="peek" onClick={() => setPeek(!peek)} aria-pressed={peek}>
+          {peek ? 'Zurück zum Stich' : 'Letzten Stich ansehen'}
+        </button>
+      )}
     </div>
   );
 }
 
-function Scores({ table, showGamePoints, myParty }: { table: Table; showGamePoints: boolean; myParty: Party | null }) {
+function Scores({ table, myParty }: { table: Table; myParty: Party | null }) {
+  const prefs = useContext(PrefsCtx);
+  const info = dealInfo(table);
   const g = table.game;
   const h = table.human;
   const s = table.session;
   const partners = SEATS.filter((x) => knownParty(g, h, x) === myParty);
   const partyEyes = g.tricks.filter((t) => partners.includes(t.winner)).reduce((a, t) => a + t.eyes, 0);
   const myEyes = g.tricks.filter((t) => t.winner === h).reduce((a, t) => a + t.eyes, 0);
-  const order = s.players.map((p, i) => ({ name: i === 0 ? 'Du' : p.name, total: s.totals[i]!, me: i === 0 }));
+  const soli = s.players.map((_, i) =>
+    s.games.filter((sg) => sg.report.contract.type === 'solo' && sg.seatPlayers[(sg.report.contract as { soloist: number }).soloist] === i).length,
+  );
+  const order = s.players.map((p, i) => ({ name: i === 0 ? 'Du' : p.name, total: s.totals[i]!, me: i === 0, soli: soli[i]! }));
   return (
     <aside className="scores">
-      {showGamePoints && g.phase !== 'reservations' && myParty && (
+      {prefs.showEyes && g.phase !== 'reservations' && myParty && (
         <div className="eyes">
           <h2>Dieses Spiel</h2>
           <p>
@@ -313,17 +368,34 @@ function Scores({ table, showGamePoints, myParty }: { table: Table; showGamePoin
           </p>
         </div>
       )}
-      <h2>Punktestand</h2>
+      <h2>{prefs.showTotals ? 'Punktestand' : 'Spieler'}</h2>
       <table>
+        <thead>
+          <tr>
+            <th>Spieler</th>
+            <th className="solo">Solo</th>
+            {prefs.showTotals && <th className="num">Punkte</th>}
+          </tr>
+        </thead>
         <tbody>
           {order.map((p) => (
             <tr key={p.name} className={p.me ? 'mine' : ''}>
               <td>{p.name}</td>
-              <td className="num">{p.total > 0 ? `+${p.total}` : p.total}</td>
+              <td className="solo">{p.soli > 0 ? (p.soli > 1 ? `${p.soli}×` : 'gespielt') : '–'}</td>
+              {prefs.showTotals && <td className="num">{p.total > 0 ? `+${p.total}` : p.total}</td>}
             </tr>
           ))}
         </tbody>
       </table>
+      <p className="next">
+        Dieses Spiel: {info.now}
+        {info.next && (
+          <>
+            <br />
+            Nächstes Spiel: {info.next}
+          </>
+        )}
+      </p>
       {s.games.length > 0 && (
         <details>
           <summary>Bisherige Spiele ({s.games.length})</summary>
@@ -337,7 +409,7 @@ function Scores({ table, showGamePoints, myParty }: { table: Table; showGamePoin
                 return (
                   <li key={i} value={s.games.length - i}>
                     {contractLabel(sg.report.contract, (x) => (x === seat ? 'Du' : s.players[sg.seatPlayers[x]!]!.name))}
-                    <span className={`num ${pts > 0 ? 'plus' : pts < 0 ? 'minus' : ''}`}>{pts > 0 ? `+${pts}` : pts}</span>
+                    {prefs.showTotals && <span className={`num ${pts > 0 ? 'plus' : pts < 0 ? 'minus' : ''}`}>{pts > 0 ? `+${pts}` : pts}</span>}
                   </li>
                 );
               })}
@@ -372,9 +444,9 @@ function Reservations({ table, onPick }: { table: Table; onPick: (r: ReturnType<
         {before.length > 0 && (
           <p className="small">{before.map((s) => `${nameOf(table, s)}: ${g.reservations[s]!.type === 'gesund' ? 'gesund' : 'Vorbehalt'}`).join(' · ')}</p>
         )}
-        <div className="row">
+        <div className="res">
           {plain.map((r) => (
-            <button key={r.type} className={r.type === 'gesund' ? 'primary' : ''} onClick={() => onPick(r)}>
+            <button key={r.type} onClick={() => onPick(r)}>
               {reservationLabel(r)}
             </button>
           ))}
@@ -442,6 +514,7 @@ function Result({ table, onNext }: { table: Table; onNext: () => void }) {
           </table>
         </>
       )}
+      {dealInfo(table).next && <p className="small">Nächstes Spiel: {dealInfo(table).next}</p>}
       <div className="row end">
         <button className="primary" autoFocus onClick={onNext}>
           Nächstes Spiel
@@ -503,6 +576,40 @@ function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: number) 
           </button>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partial<Prefs>) => void; onClose: () => void }) {
+  const toggles: { key: 'showTricks' | 'showEyes' | 'showTotals' | 'highlightHighest'; label: string }[] = [
+    { key: 'showTricks', label: 'Anzahl der Stiche anzeigen' },
+    { key: 'showEyes', label: 'Augen im laufenden Spiel anzeigen' },
+    { key: 'showTotals', label: 'Punktestand anzeigen' },
+    { key: 'highlightHighest', label: 'Höchste Karte im Stich einrahmen' },
+  ];
+  return (
+    <Dialog title="Einstellungen" wide>
+      <h3 className="sub">Hintergrund</h3>
+      <div className="themes">
+        {THEMES.map((th) => (
+          <button key={th.id} aria-pressed={prefs.theme === th.id} onClick={() => update({ theme: th.id })}>
+            <i style={{ background: th.bg }} />
+            {th.name}
+          </button>
+        ))}
+      </div>
+      <h3 className="sub">Anzeige</h3>
+      {toggles.map((x) => (
+        <label key={x.key} className="check">
+          <input type="checkbox" checked={prefs[x.key]} onChange={(e) => update({ [x.key]: e.target.checked })} />
+          {x.label}
+        </label>
+      ))}
+      <div className="row end">
+        <button className="primary" autoFocus onClick={onClose}>
+          Fertig
+        </button>
+      </div>
     </Dialog>
   );
 }
