@@ -1,9 +1,9 @@
 import { useContext } from 'react';
-import { type GameState, type Seat, knownParty } from '@doppelkopf/engine';
+import { type GameState, type Seat, cardId, cardLabel, knownParty, sortHand } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { PrefsCtx } from '../prefs-context';
 import { announcementLabel, partyLabel } from '../labels';
-import { BACK, POS, leadSeatOf, nameOf, posOf } from '../table-info';
+import { BACK, POS, cardSrc, leadSeatOf, nameOf, posOf } from '../table-info';
 
 export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat }) {
   const party = knownParty(g, viewer, seat);
@@ -45,16 +45,27 @@ export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; ac
   );
 }
 
-export function Opponent({ table, seat, active }: { table: Table; seat: Seat; active: boolean }) {
-  const n = table.game.hands[seat]!.length;
+/** Gegner mit verdeckten Karten, im Tutorial auf Wunsch mit offenen. */
+export function Opponent({ table, seat, active, open = false }: { table: Table; seat: Seat; active: boolean; open?: boolean }) {
+  const g = table.game;
+  const n = g.hands[seat]!.length;
+  const scheme = g.contract?.type === 'solo' ? g.contract.kind : 'karo';
   return (
     <div className={`opp ${POS[posOf(seat, table.human)]}`}>
       <SeatInfo table={table} seat={seat} active={active} />
-      <div className="backs" aria-label={`${n} Karten`}>
-        {Array.from({ length: n }, (_, i) => (
-          <img key={i} src={BACK} alt="" />
-        ))}
-      </div>
+      {open ? (
+        <div className="openhand" aria-label={`Karten von ${nameOf(table, seat)}`}>
+          {sortHand(g.hands[seat]!, scheme, g.schweine).map((c) => (
+            <img key={cardId(c)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />
+          ))}
+        </div>
+      ) : (
+        <div className="backs" aria-label={`${n} Karten`}>
+          {Array.from({ length: n }, (_, i) => (
+            <img key={i} src={BACK} alt="" />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

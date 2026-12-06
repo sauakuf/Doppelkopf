@@ -121,9 +121,9 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
   );
 }
 
-export function Result({ table, onNext }: { table: Table; onNext: () => void }) {
+export function Result({ table, onNext, button }: { table: Table; onNext: () => void; button?: string }) {
   const g = table.game;
-  const info = dealInfo(table);
+  const info = button ? { next: null } : dealInfo(table);
   return (
     <ResultView
       result={g.result!}
@@ -132,7 +132,7 @@ export function Result({ table, onNext }: { table: Table; onNext: () => void }) 
       human={table.human}
       tricks={g.tricks}
       note={info.next ? `Nächstes Spiel: ${info.next}` : null}
-      button="Nächstes Spiel"
+      button={button ?? 'Nächstes Spiel'}
       onClose={onNext}
     />
   );

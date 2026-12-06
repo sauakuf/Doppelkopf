@@ -76,6 +76,10 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
   Aktionsliste, beim Laden mit der Spiellogik nachgespielt; Archiv beendeter Runden
 - `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
 - `src/sort.ts`, `src/drag.ts` – eigene Sortierung im Normalspiel (Einstellungen) und Umsortieren der Hand per Ziehen (Maus und Touch)
+- `src/tutorial.ts`, `src/components/Tutorial.tsx` – Tutorial für Neulinge: Lektionen zu Karten, Augen,
+  Trümpfen, Stich und Parteien; Übungsspiel 1 mit festem Blatt, offenen Karten und Tipps (Vorschlag
+  leuchtet); Sonderregeln und ein Lehrbeispiel zu Fuchs und Karlchen; Übungsspiel 2 mit Sonderpunkten
+  und Warnungen. Wird beim ersten Besuch angeboten, später über „Tutorial“ in der Kopfleiste.
 - `src/labels.ts` – deutsche Bezeichnungen für Spielarten, Ansagen und Wertungspunkte
 - `public/cards/` – Kartenbilder als WebP (aus den PNGs im Projektordner, Dateiname = Karten-ID,
   z. B. `kreuz-D-1.webp`; Rückseite `back.webp` aus „LO TR 1.png“)
@@ -98,12 +102,13 @@ npm run typecheck
 
 ## Nächste Schritte
 
-Stand: Spiellogik und Browser-Oberfläche gegen 3 Computergegner sind fertig.
+Stand: Spiellogik, Browser-Oberfläche gegen 3 Computergegner und Tutorial sind fertig.
 
 1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
    Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
 2. **Bessere Computergegner:** Soli und Vorbehalte (Hochzeit, Armut) spielen, Karten zählen,
    Absagen, mehrere Stärken. Danach Pflichtsolo wieder einschalten. Bots gegeneinander messen.
+   Tutorial um Vorbehalte (Hochzeit, Armut, Solo, Schweine) erweitern.
 3. **Regeln am Tisch wählen:** die vorhandenen Regeloptionen (Schweine, Dulle, Soli, Pflichtsolo,
    Sonderpunkte, Rundenzahl) beim Anlegen einer Runde in der Oberfläche einstellbar machen.
 4. **Bedienung und Tests:** Tastatursteuerung, Fokus in Dialogen, Screenreader-Texte;

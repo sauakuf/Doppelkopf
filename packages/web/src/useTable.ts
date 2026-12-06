@@ -126,9 +126,11 @@ export interface TableOptions {
   blockMs: number;
   /** Computergegner warten, z. B. solange ein Dialog offen ist. */
   paused: boolean;
+  /** Spielstand speichern und beendete Runden archivieren (aus für das Tutorial). */
+  persist?: boolean;
 }
 
-export function useTable(initial: () => Table, { blockMs, paused }: TableOptions) {
+export function useTable(initial: () => Table, { blockMs, paused, persist = true }: TableOptions) {
   const [table, setTable] = useState<Table>(initial);
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
@@ -173,13 +175,15 @@ export function useTable(initial: () => Table, { blockMs, paused }: TableOptions
   }, [table, speed, act, blockUntil, paused]);
 
   // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
-  useEffect(() => saveTable(table), [table]);
+  useEffect(() => {
+    if (persist) saveTable(table);
+  }, [table, persist]);
   const finished = table.session.finished;
   const archived = useRef(finished);
   useEffect(() => {
-    if (finished && !archived.current) archiveRound(table.session);
+    if (finished && !archived.current && persist) archiveRound(table.session);
     archived.current = finished;
-  }, [finished, table.session]);
+  }, [finished, table.session, persist]);
 
   const continueSession = useCallback(() => setTable((t) => advance(t)), []);
   // Die Computergegner schließen sich der Wahl des Menschen an.
@@ -187,6 +191,9 @@ export function useTable(initial: () => Table, { blockMs, paused }: TableOptions
   const withdraw = useCallback(() => setTable((t) => withdrawVote(t)), []);
   const toggleQuitRequest = useCallback(() => setTable(toggleQuit), []);
   const restart = useCallback((name: string, rounds: number) => setTable(newTable(name, rounds)), []);
+  const replace = useCallback((t: Table) => setTable(t), []);
 
-  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest };
+  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, replace };
 }
+
+export type TableControl = ReturnType<typeof useTable>;

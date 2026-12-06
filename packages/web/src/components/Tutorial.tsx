@@ -1,0 +1,433 @@
+import { type ReactNode, useEffect, useState } from 'react';
+import { type Card, parseCardId } from '@doppelkopf/engine';
+import { type Prefs } from '../prefs';
+import { actorOf, useTable } from '../useTable';
+import { cardSrc, nameOf } from '../table-info';
+import { hintFor, tutorialTable } from '../tutorial';
+import { GameScreen } from './GameScreen';
+import { Dialog } from './Dialog';
+
+const OFFER_KEY = 'doppelkopf.tutorialOffered';
+
+/** Wurde das Tutorial in diesem Browser schon einmal angeboten? */
+export function tutorialOffered(): boolean {
+  try {
+    return localStorage.getItem(OFFER_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markOffered(): void {
+  try {
+    localStorage.setItem(OFFER_KEY, '1');
+  } catch {
+    // ignorieren
+  }
+}
+
+/** Beim ersten Besuch: Tutorial anbieten. */
+export function TutorialOffer({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+  useEffect(markOffered, []);
+  return (
+    <Dialog title="Willkommen!" onClose={onSkip}>
+      <p>Neu bei Doppelkopf? Das Tutorial erklärt die Karten und führt dich durch zwei Übungsspiele. Es dauert etwa 15 Minuten.</p>
+      <div className="row end">
+        <button onClick={onSkip}>Ich kenne die Regeln</button>
+        <button className="primary" autoFocus onClick={onStart}>
+          Tutorial starten
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Kartenreihe aus IDs wie "kreuz-D-1"; optional mit Beschriftung darunter. */
+function Cards({ ids, labels }: { ids: string[]; labels?: string[] }) {
+  return (
+    <div className="lesson-cards">
+      {ids.map((id, i) => (
+        <figure key={id + i}>
+          <img src={cardSrc(parseCardId(id))} alt={labels?.[i] ?? id} />
+          {labels && <figcaption>{labels[i]}</figcaption>}
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+const TRUMPS = ['herz-10-1', 'kreuz-D-1', 'pik-D-1', 'herz-D-1', 'karo-D-1', 'kreuz-B-1', 'pik-B-1', 'herz-B-1', 'karo-B-1', 'karo-A-1', 'karo-10-1', 'karo-K-1', 'karo-9-1'];
+
+interface Lesson {
+  title: string;
+  body: ReactNode;
+}
+
+const LESSONS_BASICS: Lesson[] = [
+  {
+    title: 'Willkommen beim Doppelkopf',
+    body: (
+      <>
+        <p>Doppelkopf spielen vier Personen, meist zwei gegen zwei. Wer zusammenspielt, ist am Anfang geheim. Das macht den Reiz aus.</p>
+        <p>Du lernst zuerst die Karten kennen, spielst dann ein Übungsspiel mit offenen Karten und Tipps, lernst die Sonderregeln und spielst zum Schluss ein zweites Übungsspiel.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Das Blatt',
+    body: (
+      <>
+        <p>
+          Es gibt 48 Karten in vier Farben: <b>Kreuz, Pik, Herz und Karo</b>. Jede Farbe hat sechs Werte: Ass, 10, König, Dame, Bube und Neun. Jede Karte gibt es
+          <b> zweimal</b>, daher der Name „Doppel“kopf.
+        </p>
+        <Cards ids={['kreuz-A-1', 'pik-10-1', 'herz-K-1', 'karo-D-1', 'kreuz-B-1', 'herz-9-1']} labels={['Ass', '10', 'König', 'Dame', 'Bube', 'Neun']} />
+        <p>Jeder bekommt 12 Karten. Gespielt werden 12 Stiche.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Augen: was die Karten wert sind',
+    body: (
+      <>
+        <Cards ids={['pik-A-1', 'pik-10-1', 'pik-K-1', 'pik-D-1', 'pik-B-1', 'pik-9-1']} labels={['11 Augen', '10 Augen', '4 Augen', '3 Augen', '2 Augen', '0 Augen']} />
+        <p>
+          Alle Karten zusammen haben <b>240 Augen</b>. Wer gewinnen will, braucht mit seinem Partner <b>mindestens 121 Augen</b> in den gewonnenen Stichen. Die
+          Gegenseite (Kontra) gewinnt schon mit 120.
+        </p>
+        <p>Merke: Asse und Zehnen sind die wertvollen Karten. Sie heißen auch „Volle“.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Trümpfe: die stärksten Karten',
+    body: (
+      <>
+        <p>Diese 13 Karten (jeweils doppelt, also 26) sind <b>Trumpf</b>. Ein Trumpf schlägt jede andere Karte. Untereinander gilt diese Reihenfolge, links ist am höchsten:</p>
+        <Cards ids={TRUMPS} labels={TRUMPS.map((_, i) => `${i + 1}.`)} />
+        <p>
+          Ganz oben steht die <b>Herz 10</b>, die „Dulle“. Dann kommen alle Damen, dann alle Buben, jeweils Kreuz, Pik, Herz, Karo. Danach folgen die übrigen Karo-Karten: Ass, 10,
+          König, Neun.
+        </p>
+        <p>Liegen zwei gleiche Karten in einem Stich, gewinnt die zuerst gespielte. Nur bei den Dullen sticht hier die zweite die erste, außer im letzten Stich.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Fehlfarben',
+    body: (
+      <>
+        <p>Alle anderen Karten heißen <b>Fehlfarben</b>. Innerhalb einer Farbe gilt: Ass vor 10 vor König vor Neun.</p>
+        <Cards ids={['kreuz-A-1', 'kreuz-10-1', 'kreuz-K-1', 'kreuz-9-1']} labels={['Kreuz Ass', 'Kreuz 10', 'Kreuz König', 'Kreuz 9']} />
+        <Cards ids={['pik-A-1', 'pik-10-1', 'pik-K-1', 'pik-9-1']} labels={['Pik Ass', 'Pik 10', 'Pik König', 'Pik 9']} />
+        <Cards ids={['herz-A-1', 'herz-K-1', 'herz-9-1']} labels={['Herz Ass', 'Herz König', 'Herz 9']} />
+        <p>Herz hat keine 10 als Fehlfarbe, weil die Herz 10 ein Trumpf ist. Deshalb sind Herz-Stiche oft schnell vorbei.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Ein Stich',
+    body: (
+      <>
+        <p>Wer ausspielt, legt eine Karte. Dann folgen die anderen im Uhrzeigersinn. In der App ist das von dir aus nach links.</p>
+        <ul>
+          <li>
+            <b>Bedienen:</b> Du musst dieselbe Farbe legen, wenn du sie hast. Achtung: <b>Trumpf ist eine eigene Farbe</b>. Wird Karo 9 gespielt, ist das Trumpf, und du musst Trumpf
+            legen.
+          </li>
+          <li>
+            <b>Nicht bedienen können:</b> Dann darfst du jede Karte legen. Mit einem Trumpf <b>stichst</b> du, mit einer anderen Karte <b>wirfst du ab</b>.
+          </li>
+          <li>Die höchste Karte gewinnt den Stich. Der Gewinner bekommt alle vier Karten und spielt den nächsten Stich aus.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: 'Wer spielt mit wem?',
+    body: (
+      <>
+        <Cards ids={['kreuz-D-1', 'kreuz-D-2']} labels={['Kreuz Dame', 'Kreuz Dame']} />
+        <p>
+          Wer eine <b>Kreuz Dame</b> hat, gehört zur Partei <b>Re</b>. Die beiden anderen spielen <b>Kontra</b>. Wer dein Partner ist, weißt du erst, wenn er seine Kreuz Dame
+          spielt oder sich mit einer Ansage verrät.
+        </p>
+        <p>
+          Jetzt geht es los mit dem <b>Übungsspiel 1</b>. Alle Karten liegen offen, und unter dem Stich bekommst du Tipps. Die vorgeschlagene Karte leuchtet. Du musst ihr
+          aber nicht folgen.
+        </p>
+      </>
+    ),
+  },
+];
+
+const LESSONS_SPECIALS: Lesson[] = [
+  {
+    title: 'Abrechnung und Ansagen',
+    body: (
+      <>
+        <p>Die Gewinner bekommen Punkte, die Verlierer genauso viele Minuspunkte. Einen Punkt gibt es fürs Gewinnen, je einen weiteren, wenn die Gegner unter 90, 60 oder 30 Augen bleiben.</p>
+        <p>
+          Wer sich sicher ist, kann <b>„Re“</b> oder <b>„Kontra“</b> ansagen. Das geht, solange man noch mindestens 11 Karten hat. Es bringt einen Extrapunkt, verrät aber deine
+          Partei. Später kannst du noch <b>„keine 90“</b>, „keine 60“ und so weiter absagen. Das bringt mehr Punkte, ist aber riskant.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Sonderpunkte',
+    body: (
+      <>
+        <Cards ids={['karo-A-1', 'kreuz-B-1']} labels={['Fuchs', 'Karlchen']} />
+        <ul>
+          <li>
+            <b>Fuchs gefangen:</b> Das Karo Ass heißt Fuchs. Gewinnt die Gegenpartei den Stich, in dem dein Fuchs liegt, bekommt sie einen Sonderpunkt.
+          </li>
+          <li>
+            <b>Karlchen:</b> Gewinnt ein Kreuz Bube den <b>letzten</b> Stich, gibt es einen Punkt. Wird er im letzten Stich von den Gegnern gefangen, bekommen die den Punkt.
+          </li>
+          <li>
+            <b>Doppelkopf:</b> Ein Stich mit mindestens 40 Augen bringt einen Punkt.
+          </li>
+          <li>
+            <b>Gegen die Kreuz Damen:</b> Gewinnt Kontra, bekommt Kontra einen Punkt dazu.
+          </li>
+        </ul>
+        <p>Auf der nächsten Seite siehst du einen typischen Anfängerfehler.</p>
+      </>
+    ),
+  },
+];
+
+/** Lehrbeispiel: Fuchs und Karlchen bis zum Schluss behalten. */
+const EXAMPLE: { title: string; trick: [string, string][]; text: string }[] = [
+  {
+    title: 'Die Lage vor Stich 11',
+    trick: [
+      ['Du (Re)', 'herz-10-1'],
+      ['Du (Re)', 'pik-D-1'],
+      ['Computer 1 (Kontra)', 'karo-A-1'],
+      ['Computer 1 (Kontra)', 'kreuz-B-1'],
+    ],
+    text: 'Computer 1 spielt Kontra und hat sich Fuchs und Karlchen bis zum Schluss aufgehoben. Du hast noch die Dulle und eine Pik Dame, also zwei hohe Trümpfe.',
+  },
+  {
+    title: 'Stich 11',
+    trick: [
+      ['Du', 'herz-10-1'],
+      ['Computer 1', 'karo-A-1'],
+      ['Computer 2', 'kreuz-D-2'],
+      ['Computer 3', 'herz-B-1'],
+    ],
+    text: 'Du spielst die Dulle aus. Computer 1 muss Trumpf bedienen und hat nur noch Fuchs und Karlchen. Er gibt den Fuchs. Die Dulle gewinnt: Fuchs gefangen, +1 für Re.',
+  },
+  {
+    title: 'Stich 12',
+    trick: [
+      ['Du', 'pik-D-1'],
+      ['Computer 1', 'kreuz-B-1'],
+      ['Computer 2', 'karo-D-2'],
+      ['Computer 3', 'karo-10-1'],
+    ],
+    text: 'Jetzt bleibt Computer 1 nur noch der Karlchen. Gegen deine Pik Dame hat er keine Chance: Karlchen gefangen, noch einmal +1 für Re.',
+  },
+  {
+    title: 'Was er besser gemacht hätte',
+    trick: [],
+    text: 'Fuchs und Karlchen sind niedrige Trümpfe. Den letzten Stich holt man damit fast nie. Leg den Fuchs früh in einen Stich, den dein Partner sicher gewinnt, zum Beispiel wenn er eine Dulle gelegt hat. Den Karlchen wirfst du ab, solange er niemandem schadet. Im zweiten Übungsspiel hast du selbst Fuchs und Karlchen. Die Tipps erinnern dich gegen Ende daran.',
+  },
+];
+
+function ExampleViewer({ onDone }: { onDone: () => void }) {
+  const [i, setI] = useState(0);
+  const step = EXAMPLE[i]!;
+  return (
+    <>
+      <h3 className="sub">
+        Lehrbeispiel {i + 1}/{EXAMPLE.length}: {step.title}
+      </h3>
+      {step.trick.length > 0 && (
+        <div className="lesson-cards">
+          {step.trick.map(([who, id], k) => (
+            <figure key={k} className={i > 0 && k === 0 ? 'win' : ''}>
+              <img src={cardSrc(parseCardId(id))} alt={id} />
+              <figcaption>{who}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      <p>{step.text}</p>
+      <div className="row end">
+        <button disabled={i === 0} onClick={() => setI(i - 1)}>
+          Zurück
+        </button>
+        {i < EXAMPLE.length - 1 ? (
+          <button className="primary" onClick={() => setI(i + 1)}>
+            Weiter
+          </button>
+        ) : (
+          <button className="primary" onClick={onDone}>
+            Zum Übungsspiel 2
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+type Step = { kind: 'lesson'; lesson: Lesson } | { kind: 'game'; stage: 1 | 2 } | { kind: 'example' } | { kind: 'done' };
+
+const STEPS: Step[] = [
+  ...LESSONS_BASICS.map((lesson) => ({ kind: 'lesson', lesson }) as Step),
+  { kind: 'game', stage: 1 },
+  ...LESSONS_SPECIALS.map((lesson) => ({ kind: 'lesson', lesson }) as Step),
+  { kind: 'example' },
+  { kind: 'game', stage: 2 },
+  { kind: 'done' },
+];
+
+/** Ein Übungsspiel: fester Tisch, wird nicht gespeichert, mit Tipps. */
+function TutorialGame({ stage, prefs, paused, tools, onDone }: { stage: 1 | 2; prefs: Prefs; paused: boolean; tools: ReactNode; onDone: () => void }) {
+  const ctl = useTable(() => tutorialTable(stage), { blockMs: stage === 2 ? prefs.blockSeconds * 1000 : 0, paused, persist: false });
+  const [open, setOpen] = useState(stage === 1);
+  const [showTips, setShowTips] = useState(true);
+  const { table, act } = ctl;
+  const g = table.game;
+  // Im Tutorial sind alle „gesund“: Die Vorbehalte kommen später.
+  useEffect(() => {
+    if (g.phase === 'reservations' && actorOf(g) === table.human) act({ type: 'declare', seat: table.human, reservation: { type: 'gesund' } });
+  }, [g, table.human, act]);
+  const hint = hintFor(g, table.human, (s) => nameOf(table, s), stage);
+  const intro =
+    g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0
+      ? stage === 1
+        ? 'Du hast eine Kreuz Dame, also bist du Re. Die andere Kreuz Dame hat Computer 2, er ist dein Partner. Bei offenen Karten siehst du das. '
+        : 'Jetzt mit Sonderpunkten. Die Karten der anderen sind verdeckt, du kannst sie aber aufdecken. Ansagen sind erlaubt. '
+      : '';
+  return (
+    <GameScreen
+      ctl={ctl}
+      prefs={prefs}
+      paused={paused}
+      onNewRound={onDone}
+      tools={
+        <>
+          <label className="check small-check">
+            <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
+            Karten offen
+          </label>
+          <label className="check small-check">
+            <input type="checkbox" checked={showTips} onChange={(e) => setShowTips(e.target.checked)} />
+            Tipps
+          </label>
+          {tools}
+        </>
+      }
+      tutorial={{
+        title: `Tutorial: Übungsspiel ${stage}`,
+        openCards: open,
+        allowAnnounce: stage === 2,
+        hint: showTips && (intro || hint.text) ? <p>{intro + hint.text}</p> : null,
+        suggest: showTips ? hint.suggest : null,
+        endLabel: stage === 1 ? 'Weiter zu den Sonderregeln' : 'Tutorial abschließen',
+        onGameEnd: onDone,
+      }}
+    />
+  );
+}
+
+/** Das Tutorial: Lektionen, zwei Übungsspiele und ein Lehrbeispiel. */
+export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; paused: boolean; tools: ReactNode; onExit: () => void }) {
+  const [index, setIndex] = useState(0);
+  const step = STEPS[index]!;
+  const next = () => setIndex((i) => Math.min(i + 1, STEPS.length - 1));
+  const back = () => setIndex((i) => Math.max(i - 1, 0));
+  const exit = <button onClick={onExit}>Tutorial beenden</button>;
+
+  if (step.kind === 'game')
+    return (
+      <TutorialGame
+        key={step.stage}
+        stage={step.stage}
+        prefs={prefs}
+        paused={paused}
+        onDone={next}
+        tools={
+          <>
+            {tools}
+            {exit}
+          </>
+        }
+      />
+    );
+
+  return (
+    <div className="app">
+      <header className="bar">
+        <h1>Doppelkopf</h1>
+        <div className="info">
+          <span>
+            Tutorial, Schritt {index + 1} von {STEPS.length}
+          </span>
+        </div>
+        <div className="tools">
+          {tools}
+          {exit}
+        </div>
+      </header>
+      <main className="lesson">
+        <div className="progress" aria-hidden="true">
+          <i style={{ width: `${((index + 1) / STEPS.length) * 100}%` }} />
+        </div>
+        <article className="lesson-page">
+          {step.kind === 'lesson' && (
+            <>
+              <h2>{step.lesson.title}</h2>
+              {step.lesson.body}
+              <div className="row end">
+                <button disabled={index === 0} onClick={back}>
+                  Zurück
+                </button>
+                <button className="primary" autoFocus onClick={next}>
+                  {STEPS[index + 1]?.kind === 'game' ? 'Übungsspiel starten' : 'Weiter'}
+                </button>
+              </div>
+            </>
+          )}
+          {step.kind === 'example' && (
+            <>
+              <h2>Ein typischer Fehler</h2>
+              <ExampleViewer onDone={next} />
+            </>
+          )}
+          {step.kind === 'done' && (
+            <>
+              <h2>Geschafft!</h2>
+              <p>Du kennst jetzt die Grundregeln, die Trümpfe und die wichtigsten Sonderpunkte. Im richtigen Spiel kommen noch Vorbehalte dazu:</p>
+              <ul>
+                <li>
+                  <b>Hochzeit:</b> Wer beide Kreuz Damen hat, sucht sich mit dem ersten fremden Stich einen Partner.
+                </li>
+                <li>
+                  <b>Solo:</b> Einer spielt allein gegen drei und zählt dreifach.
+                </li>
+                <li>
+                  <b>Schweine:</b> Wer beide Karo Asse hat, dem gehören die höchsten Trümpfe.
+                </li>
+              </ul>
+              <p>Tipps findest du dort keine mehr. Viel Spaß!</p>
+              <div className="row end">
+                <button onClick={() => setIndex(0)}>Noch einmal von vorn</button>
+                <button className="primary" autoFocus onClick={onExit}>
+                  Zum richtigen Spiel
+                </button>
+              </div>
+            </>
+          )}
+        </article>
+      </main>
+    </div>
+  );
+}
+
+export type { Card };
