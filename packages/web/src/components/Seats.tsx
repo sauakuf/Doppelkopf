@@ -37,7 +37,7 @@ export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; ac
         <span className="tricks">
           {prefs.showTricks && `${won.length} ${won.length === 1 ? 'Stich' : 'Stiche'}`}
           {prefs.showTricks && prefs.showEyes && seat === table.human && won.length > 0 && ' · '}
-          {prefs.showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Augen`}
+          {prefs.showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Punkte`}
         </span>
       )}
       <Badges g={g} seat={seat} viewer={table.human} />

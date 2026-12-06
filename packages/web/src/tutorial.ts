@@ -11,6 +11,7 @@ import {
   createSession,
   currentWinningPlayIndex,
   dealHands,
+  eyes,
   isTrump,
   knownParty,
   legalPlays,
@@ -32,7 +33,7 @@ export const TUTORIAL_RULES_1: RuleSet = {
 export const TUTORIAL_RULES_2: RuleSet = { ...DEFAULT_RULES, pflichtsolo: false, maxSchwein: null };
 
 /**
- * Feste Blätter, ausgesucht für den Unterricht: Du sitzt auf Platz 0 und spielst aus.
+ * Feste Blätter, ausgesucht für den Unterricht: Du sitzt auf Platz 0 und spielst auf.
  * Spiel 1: Du bist Re mit Computer 2 als Partner, die Computer sagen nichts an.
  * Spiel 2: Du hast Fuchs (Karo Ass) und Karlchen (Kreuz Bube), es fallen Sonderpunkte.
  */
@@ -41,10 +42,26 @@ export const TUTORIAL_GAMES = {
   2: { seed: 36, rules: TUTORIAL_RULES_2 },
 } as const;
 
-/** Tisch für ein Übungsspiel: immer dasselbe Blatt, der Mensch auf Platz 0. */
-export function tutorialTable(stage: 1 | 2): Table {
+/** Lustige Namen für die Computer im Tutorial: Adjektiv und Tier, passend gebeugt. */
+export const FUNNY_NAMES = [
+  'Flauschiger Flamingo', 'Pfiffiger Pinguin', 'Kecke Krabbe', 'Mutiger Maulwurf', 'Listige Libelle', 'Dösender Dachs',
+  'Hüpfendes Huhn', 'Freche Fledermaus', 'Gemütliches Gürteltier', 'Wilder Waschbär', 'Schlaue Schnecke', 'Tapferer Tapir',
+  'Kichernde Kuh', 'Brummiger Bär', 'Eitler Esel', 'Zappelige Ziege', 'Rasante Robbe', 'Lässiges Lama', 'Pummeliger Panda', 'Sture Stute',
+] as const;
+
+/** Drei verschiedene Namen aus FUNNY_NAMES. */
+export function pickNames(rand: () => number = Math.random): string[] {
+  const pool = [...FUNNY_NAMES];
+  return [0, 1, 2].map(() => pool.splice(Math.floor(rand() * pool.length), 1)[0]!);
+}
+
+/** Tisch für ein Übungsspiel: immer dasselbe Blatt, der Mensch auf Platz 0, Computer mit lustigen Namen. */
+export function tutorialTable(stage: 1 | 2, names: string[] = pickNames()): Table {
   const { seed, rules } = TUTORIAL_GAMES[stage];
   const session = createSession(['Du'], resolveTableSettings({ playerCount: 1, rounds: 4, rules }), { firstDealer: 3 });
+  session.players.forEach((p, i) => {
+    if (i > 0 && names[i - 1]) p.name = names[i - 1]!;
+  });
   const next = nextGame(session)!;
   const game = createGame(next.config, dealHands(seed, next.config.rules));
   return { session, next, game, human: next.seatPlayers.indexOf(0) as Seat };
@@ -59,12 +76,53 @@ export function explainTrick(g: GameState, trick: Trick, name: (s: number) => st
   const led = trick.plays[0]!.card;
   const win = trick.plays.find((p) => p.seat === trick.winner)!.card;
   const who = name(trick.winner);
+  const du = who === 'Du';
   const s = scheme(g);
   let why: string;
-  if (isTrump(win, s) && !isTrump(led, s)) why = `${who} sticht mit ${cardLabel(win)}: Trumpf schlägt jede Fehlfarbe.`;
-  else if (isTrump(win, s)) why = `${who} gewinnt mit ${cardLabel(win)}, dem höchsten Trumpf in diesem Stich.`;
-  else why = `${who} gewinnt mit ${cardLabel(win)}, der höchsten ${SUIT_NAME[win.suit]}-Karte. Andere Fehlfarben zählen nicht.`;
-  return `${why} Der Stich hat ${trick.eyes} Augen.${trick.eyes >= 40 ? ' Mindestens 40 Augen in einem Stich: ein Doppelkopf!' : ''}`;
+  if (isTrump(win, s) && !isTrump(led, s)) why = `${who} ${du ? 'stichst' : 'sticht'} mit ${cardLabel(win)}: Trumpf schlägt jede Fehlfarbe.`;
+  else if (isTrump(win, s)) why = `${who} ${du ? 'gewinnst' : 'gewinnt'} mit ${cardLabel(win)}, dem höchsten Trumpf in diesem Stich.`;
+  else why = `${who} ${du ? 'gewinnst' : 'gewinnt'} mit ${cardLabel(win)}, der höchsten ${SUIT_NAME[win.suit]}-Karte. Andere Fehlfarben zählen nicht.`;
+  return `${why} Der Stich hat ${trick.eyes} Punkte.${trick.eyes >= 40 ? ' Mindestens 40 Punkte in einem Stich: ein Doppelkopf!' : ''}`;
+}
+
+const PARTY = { re: 'Re', kontra: 'Kontra' } as const;
+const ABSAGE = { keine90: 'keine 90', keine60: 'keine 60', keine30: 'keine 30', schwarz: 'schwarz' } as const;
+
+/** Erklärt Ansagen aus dem laufenden und dem letzten Stich. */
+export function announceNotes(g: GameState, name: (s: number) => string): string[] {
+  const now = g.tricks.length + 1;
+  return g.announcements
+    .filter((a) => a.trickNumber >= now - 1)
+    .map((a) => {
+      const who = name(a.seat);
+      const du = who === 'Du';
+      const party = PARTY[a.party];
+      if (a.level === 're-kontra') {
+        const has = a.party === 're' ? 'eine Kreuz Dame' : 'keine Kreuz Dame';
+        return du
+          ? `Du hast „${party}“ angesagt. Jetzt wissen alle, dass du ${party} spielst, und das Spiel zählt einen Spielpunkt mehr.`
+          : `${who} hat „${party}“ angesagt. Das heißt: ${who} hat ${has}, spielt also ${party} und traut sich den Sieg zu. Das Spiel zählt dadurch einen Spielpunkt mehr, egal wer gewinnt.`;
+      }
+      const lvl = ABSAGE[a.level];
+      const goal = a.level === 'schwarz' ? 'keinen einzigen Stich bekommen' : `weniger als ${lvl.slice(6)} Punkte bekommen`;
+      return `${du ? 'Du hast' : `${who} hat`} „${lvl}“ abgesagt: Die Gegner sollen ${goal}. Klappt das, gibt es einen Spielpunkt mehr. Wenn nicht, verliert ${party}.`;
+    });
+}
+
+/** Für das Aufspiel: Fehl-Ass einer neuen Farbe, sonst die letzte Karte einer Fehlfarbe (dann frei zum Stechen). */
+function leadAdvice(g: GameState, hand: readonly Card[]): { card: Card; why: string } | null {
+  const s = scheme(g);
+  const fehl = hand.filter((c) => !isTrump(c, s));
+  const ledSuits = new Set(g.tricks.map((t) => t.plays[0]!.card).filter((c) => !isTrump(c, s)).map((c) => c.suit));
+  const ace = fehl.find((c) => c.rank === 'A' && !ledSuits.has(c.suit));
+  if (ace) return { card: ace, why: `Ein Ass in einer Farbe, die noch nicht gespielt wurde, geht oft durch und holt sicher Punkte.` };
+  const singles = fehl.filter((c) => fehl.filter((d) => d.suit === c.suit).length === 1 && c.rank !== 'A');
+  if (singles.length) {
+    const c = [...singles].sort((a, b) => eyes(a) - eyes(b))[0]!;
+    const suit = SUIT_NAME[c.suit];
+    return { card: c, why: `Das ist deine letzte ${suit}-Karte. Danach bist du in ${suit} frei: Wird ${suit} noch einmal aufgespielt, darfst du mit Trumpf stechen.` };
+  }
+  return null;
 }
 
 export interface Hint {
@@ -78,24 +136,31 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
   if (g.phase !== 'playing') return { text: '', suggest: null };
   const trick = g.currentTrick!;
   const last = g.tricks[g.tricks.length - 1];
+  const notes = announceNotes(g, name);
   if (g.turn !== human) {
-    if (trick.plays.length === 0 && last) return { text: explainTrick(g, last, name), suggest: null };
-    return { text: `${name(g.turn!)} ist am Zug.`, suggest: null };
+    if (trick.plays.length === 0 && last) return { text: [explainTrick(g, last, name), ...notes].join(' '), suggest: null };
+    return { text: [`${name(g.turn!)} ist am Zug.`, ...notes].join(' '), suggest: null };
   }
   const hand = g.hands[human]!;
   const legal = legalPlays(g);
   const parts: string[] = [];
   if (last && trick.plays.length === 0) parts.push(explainTrick(g, last, name));
+  parts.push(...notes);
+  const lead = trick.plays.length === 0 ? leadAdvice(g, hand) : null;
   if (trick.plays.length === 0) {
-    parts.push('Du spielst aus: Du darfst jede Karte legen. Ein Fehl-Ass in einer Farbe, die noch nicht gespielt wurde, holt oft sicher Augen.');
+    parts.push('Du spielst auf: Du darfst jede Karte legen.');
   } else {
     const ledColour = colourOf(g, trick.plays[0]!.card);
-    if (legal.length < hand.length) parts.push(`${ledColour} wurde ausgespielt, und du hast ${ledColour}: Du musst bedienen. Erlaubt sind nur die angehobenen Karten.`);
-    else parts.push(`${ledColour} wurde ausgespielt, du hast aber keine. Du darfst jede Karte legen: Mit Trumpf stichst du, sonst wirfst du eine Karte ab.`);
+    if (hand.some((c) => colourOf(g, c) === ledColour))
+      parts.push(`${ledColour} wurde aufgespielt, und du hast ${ledColour}: Du musst bedienen.${legal.length < hand.length ? ' Erlaubt sind nur die angehobenen Karten.' : ''}`);
+    else parts.push(`${ledColour} wurde aufgespielt, du hast aber keine. Du darfst jede Karte legen: Mit Trumpf stichst du, sonst wirfst du eine Karte ab.`);
   }
   const action = simpleBotAction(g, human);
   let suggest: string | null = null;
-  if (action?.type === 'play') {
+  if (lead) {
+    suggest = cardId(lead.card);
+    parts.push(`Vorschlag: ${cardLabel(lead.card)}. ${lead.why}`);
+  } else if (action?.type === 'play') {
     suggest = action.card;
     const card = legal.find((c) => cardId(c) === action.card)!;
     const probe = { ...g, currentTrick: { ...trick, plays: [...trick.plays, { seat: human, card }] } };
@@ -104,9 +169,9 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
     const partnerAhead = leader !== null && knownParty(g, human, leader) === g.parties[human] && g.parties[human] !== null;
     let why = '';
     if (trick.plays.length === 0) why = '';
-    else if (partnerAhead && !wins) why = ' Dein Partner liegt vorn: Gib ihm ruhig Augen (das heißt „schmieren“).';
+    else if (partnerAhead && !wins) why = ' Dein Partner liegt vorn: Gib ruhig viele Punkte dazu (das heißt „schmieren“).';
     else if (wins) why = ' Damit holst du den Stich.';
-    else why = ' Den Stich bekommst du nicht, also gib möglichst wenige Augen ab.';
+    else why = ' Den Stich bekommst du nicht, also gib möglichst wenige Punkte ab.';
     parts.push(`Vorschlag: ${cardLabel(card)}.${why}`);
   }
   if (stage === 2 && hand.length <= 5) {

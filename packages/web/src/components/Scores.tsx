@@ -27,12 +27,12 @@ export function Scores({ table, myParty }: { table: Table; myParty: Party | null
             Du bist <b className={myParty}>{partyLabel(myParty)}</b>
             {partners.length > 1 ? ` mit ${partners.filter((x) => x !== h).map((x) => nameOf(table, x)).join(', ')}` : ''}.
           </p>
-          <div className="meter" aria-label={`${partyEyes} von 240 Augen`}>
+          <div className="meter" aria-label={`${partyEyes} von 240 Punkte`}>
             <i style={{ width: `${(partyEyes / 240) * 100}%` }} />
             <em style={{ left: `${(121 / 240) * 100}%` }} />
           </div>
           <p className="small">
-            {partners.length > 1 ? `Eure Partei: ${partyEyes}` : `Deine Stiche: ${myEyes}`} Augen, {myParty === 're' ? '121' : '120'} zum Sieg
+            {partners.length > 1 ? `Eure Partei: ${partyEyes}` : `Deine Stiche: ${myEyes}`} Punkte, {myParty === 're' ? '121' : '120'} zum Sieg
           </p>
         </div>
       )}

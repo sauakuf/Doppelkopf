@@ -87,13 +87,14 @@ const LESSONS_BASICS: Lesson[] = [
     ),
   },
   {
-    title: 'Augen: was die Karten wert sind',
+    title: 'Punkte: was die Karten wert sind',
     body: (
       <>
-        <Cards ids={['pik-A-1', 'pik-10-1', 'pik-K-1', 'pik-D-1', 'pik-B-1', 'pik-9-1']} labels={['11 Augen', '10 Augen', '4 Augen', '3 Augen', '2 Augen', '0 Augen']} />
+        <Cards ids={['pik-A-1', 'pik-10-1', 'pik-K-1', 'pik-D-1', 'pik-B-1', 'pik-9-1']} labels={['11 Punkte', '10 Punkte', '4 Punkte', '3 Punkte', '2 Punkte', '0 Punkte']} />
         <p>
-          Alle Karten zusammen haben <b>240 Augen</b>. Wer gewinnen will, braucht mit seinem Partner <b>mindestens 121 Augen</b> in den gewonnenen Stichen. Die
-          Gegenseite (Kontra) gewinnt schon mit 120.
+          Alle Karten zusammen haben <b>240 Punkte</b>. Die Partei Re braucht <b>mindestens 121 Punkte</b> in den gewonnenen Stichen. Die Gegenseite
+          (Kontra) gewinnt schon mit 120. Das ist gerecht, denn Re hat die beiden Kreuz Damen, die zweithöchsten Karten im Spiel, und ist damit im Vorteil.
+          Wer Re und wer Kontra ist, erfährst du gleich.
         </p>
         <p>Merke: Asse und Zehnen sind die wertvollen Karten. Sie heißen auch „Volle“.</p>
       </>
@@ -109,7 +110,11 @@ const LESSONS_BASICS: Lesson[] = [
           Ganz oben steht die <b>Herz 10</b>, die „Dulle“. Dann kommen alle Damen, dann alle Buben, jeweils Kreuz, Pik, Herz, Karo. Danach folgen die übrigen Karo-Karten: Ass, 10,
           König, Neun.
         </p>
-        <p>Liegen zwei gleiche Karten in einem Stich, gewinnt die zuerst gespielte. Nur bei den Dullen sticht hier die zweite die erste, außer im letzten Stich.</p>
+        <p>Liegen zwei gleiche Karten in einem Stich, gewinnt die zuerst gespielte.</p>
+        <p>
+          <b>Ausnahme Dulle:</b> Hier sticht die zweite Dulle die erste. Warum? Sonst wäre die Dulle ein sicherer Stich: Wer sie legt, hätte gewonnen, und mehr gäbe es
+          nicht zu überlegen. So muss jeder abwägen, ob die zweite Dulle noch kommt. Wer zuerst legt, riskiert etwas, wer abwartet, kann gezielt zurückschlagen.
+        </p>
       </>
     ),
   },
@@ -121,7 +126,10 @@ const LESSONS_BASICS: Lesson[] = [
         <Cards ids={['kreuz-A-1', 'kreuz-10-1', 'kreuz-K-1', 'kreuz-9-1']} labels={['Kreuz Ass', 'Kreuz 10', 'Kreuz König', 'Kreuz 9']} />
         <Cards ids={['pik-A-1', 'pik-10-1', 'pik-K-1', 'pik-9-1']} labels={['Pik Ass', 'Pik 10', 'Pik König', 'Pik 9']} />
         <Cards ids={['herz-A-1', 'herz-K-1', 'herz-9-1']} labels={['Herz Ass', 'Herz König', 'Herz 9']} />
-        <p>Herz hat keine 10 als Fehlfarbe, weil die Herz 10 ein Trumpf ist. Deshalb sind Herz-Stiche oft schnell vorbei.</p>
+        <p>
+          Herz hat als Fehlfarbe keine 10, weil die Herz 10 ein Trumpf ist. Es gibt also nur 6 Herz-Karten, aber je 8 in Kreuz und Pik. Deshalb hat beim ersten Herz-Stich
+          oft schon jemand kein Herz mehr und sticht mit Trumpf. Ein Kreuz Ass oder Pik Ass geht dagegen beim ersten Mal meistens durch.
+        </p>
       </>
     ),
   },
@@ -129,7 +137,7 @@ const LESSONS_BASICS: Lesson[] = [
     title: 'Ein Stich',
     body: (
       <>
-        <p>Wer ausspielt, legt eine Karte. Dann folgen die anderen im Uhrzeigersinn. In der App ist das von dir aus nach links.</p>
+        <p>Wer aufspielt, legt die erste Karte. Dann folgen die anderen im Uhrzeigersinn. In der App ist das von dir aus nach links.</p>
         <ul>
           <li>
             <b>Bedienen:</b> Du musst dieselbe Farbe legen, wenn du sie hast. Achtung: <b>Trumpf ist eine eigene Farbe</b>. Wird Karo 9 gespielt, ist das Trumpf, und du musst Trumpf
@@ -138,7 +146,7 @@ const LESSONS_BASICS: Lesson[] = [
           <li>
             <b>Nicht bedienen können:</b> Dann darfst du jede Karte legen. Mit einem Trumpf <b>stichst</b> du, mit einer anderen Karte <b>wirfst du ab</b>.
           </li>
-          <li>Die höchste Karte gewinnt den Stich. Der Gewinner bekommt alle vier Karten und spielt den nächsten Stich aus.</li>
+          <li>Die höchste Karte gewinnt den Stich. Der Gewinner bekommt alle vier Karten und spielt im nächsten Stich auf.</li>
         </ul>
       </>
     ),
@@ -150,7 +158,7 @@ const LESSONS_BASICS: Lesson[] = [
         <Cards ids={['kreuz-D-1', 'kreuz-D-2']} labels={['Kreuz Dame', 'Kreuz Dame']} />
         <p>
           Wer eine <b>Kreuz Dame</b> hat, gehört zur Partei <b>Re</b>. Die beiden anderen spielen <b>Kontra</b>. Wer dein Partner ist, weißt du erst, wenn er seine Kreuz Dame
-          spielt oder sich mit einer Ansage verrät.
+          spielt oder sich mit einer Ansage zu erkennen gibt. Was Ansagen sind, erklären wir später.
         </p>
         <p>
           Jetzt geht es los mit dem <b>Übungsspiel 1</b>. Alle Karten liegen offen, und unter dem Stich bekommst du Tipps. Die vorgeschlagene Karte leuchtet. Du musst ihr
@@ -166,10 +174,14 @@ const LESSONS_SPECIALS: Lesson[] = [
     title: 'Abrechnung und Ansagen',
     body: (
       <>
-        <p>Die Gewinner bekommen Punkte, die Verlierer genauso viele Minuspunkte. Einen Punkt gibt es fürs Gewinnen, je einen weiteren, wenn die Gegner unter 90, 60 oder 30 Augen bleiben.</p>
         <p>
-          Wer sich sicher ist, kann <b>„Re“</b> oder <b>„Kontra“</b> ansagen. Das geht, solange man noch mindestens 11 Karten hat. Es bringt einen Extrapunkt, verrät aber deine
-          Partei. Später kannst du noch <b>„keine 90“</b>, „keine 60“ und so weiter absagen. Das bringt mehr Punkte, ist aber riskant.
+          Nach jedem Spiel gibt es <b>Spielpunkte</b> für den Punktestand: die Gewinner bekommen sie gutgeschrieben, die Verlierer genauso viele abgezogen. Einen Spielpunkt
+          gibt es fürs Gewinnen, je einen weiteren, wenn die Gegner unter 90, 60 oder 30 Punkten bleiben.
+        </p>
+        <p>
+          Wer sich sicher ist, kann <b>„Re“</b> oder <b>„Kontra“</b> ansagen. Das geht, solange man noch mindestens 11 Karten hat. Es bringt einen zusätzlichen Spielpunkt, zeigt aber
+          allen, zu welcher Partei du gehörst. Später kannst du noch <b>„keine 90“</b>, „keine 60“ und so weiter absagen. Das bringt mehr Spielpunkte, ist aber riskant.
+          Sagt im Übungsspiel jemand an, erklärt dir der Tipp, was das bedeutet.
         </p>
       </>
     ),
@@ -187,12 +199,13 @@ const LESSONS_SPECIALS: Lesson[] = [
             <b>Karlchen:</b> Gewinnt ein Kreuz Bube den <b>letzten</b> Stich, gibt es einen Punkt. Wird er im letzten Stich von den Gegnern gefangen, bekommen die den Punkt.
           </li>
           <li>
-            <b>Doppelkopf:</b> Ein Stich mit mindestens 40 Augen bringt einen Punkt.
+            <b>Doppelkopf:</b> Ein Stich mit mindestens 40 Punkten bringt einen Sonderpunkt.
           </li>
           <li>
             <b>Gegen die Kreuz Damen:</b> Gewinnt Kontra, bekommt Kontra einen Punkt dazu.
           </li>
         </ul>
+        <p>Noch eine Feinheit zur Dulle: Im <b>letzten Stich</b> gewinnt doch die erste Dulle.</p>
         <p>Auf der nächsten Seite siehst du einen typischen Anfängerfehler.</p>
       </>
     ),
@@ -206,30 +219,30 @@ const EXAMPLE: { title: string; trick: [string, string][]; text: string }[] = [
     trick: [
       ['Du (Re)', 'herz-10-1'],
       ['Du (Re)', 'pik-D-1'],
-      ['Computer 1 (Kontra)', 'karo-A-1'],
-      ['Computer 1 (Kontra)', 'kreuz-B-1'],
+      ['Gieriger Geier (Kontra)', 'karo-A-1'],
+      ['Gieriger Geier (Kontra)', 'kreuz-B-1'],
     ],
-    text: 'Computer 1 spielt Kontra und hat sich Fuchs und Karlchen bis zum Schluss aufgehoben. Du hast noch die Dulle und eine Pik Dame, also zwei hohe Trümpfe.',
+    text: 'Der gierige Geier spielt Kontra und hat sich Fuchs und Karlchen bis zum Schluss aufgehoben. Du hast noch die Dulle und eine Pik Dame, also zwei hohe Trümpfe.',
   },
   {
     title: 'Stich 11',
     trick: [
       ['Du', 'herz-10-1'],
-      ['Computer 1', 'karo-A-1'],
-      ['Computer 2', 'kreuz-D-2'],
-      ['Computer 3', 'herz-B-1'],
+      ['Gieriger Geier', 'karo-A-1'],
+      ['Flinker Flamingo', 'kreuz-D-2'],
+      ['Müder Mops', 'herz-B-1'],
     ],
-    text: 'Du spielst die Dulle aus. Computer 1 muss Trumpf bedienen und hat nur noch Fuchs und Karlchen. Er gibt den Fuchs. Die Dulle gewinnt: Fuchs gefangen, +1 für Re.',
+    text: 'Du spielst die Dulle auf. Der Geier muss Trumpf bedienen und hat nur noch Fuchs und Karlchen. Er gibt den Fuchs. Die Dulle gewinnt: Fuchs gefangen, +1 für Re.',
   },
   {
     title: 'Stich 12',
     trick: [
       ['Du', 'pik-D-1'],
-      ['Computer 1', 'kreuz-B-1'],
-      ['Computer 2', 'karo-D-2'],
-      ['Computer 3', 'karo-10-1'],
+      ['Gieriger Geier', 'kreuz-B-1'],
+      ['Flinker Flamingo', 'karo-D-2'],
+      ['Müder Mops', 'karo-10-1'],
     ],
-    text: 'Jetzt bleibt Computer 1 nur noch der Karlchen. Gegen deine Pik Dame hat er keine Chance: Karlchen gefangen, noch einmal +1 für Re.',
+    text: 'Jetzt bleibt dem Geier nur noch der Karlchen. Gegen deine Pik Dame hat er keine Chance: Karlchen gefangen, noch einmal +1 für Re.',
   },
   {
     title: 'Was er besser gemacht hätte',
@@ -301,7 +314,7 @@ function TutorialGame({ stage, prefs, paused, tools, onDone }: { stage: 1 | 2; p
   const intro =
     g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0
       ? stage === 1
-        ? 'Du hast eine Kreuz Dame, also bist du Re. Die andere Kreuz Dame hat Computer 2, er ist dein Partner. Bei offenen Karten siehst du das. '
+        ? `Du hast eine Kreuz Dame, also bist du Re. ${nameOf(table, 2)} hat die andere Kreuz Dame: Ihr spielt zusammen. Bei offenen Karten siehst du das. `
         : 'Jetzt mit Sonderpunkten. Die Karten der anderen sind verdeckt, du kannst sie aber aufdecken. Ansagen sind erlaubt. '
       : '';
   return (

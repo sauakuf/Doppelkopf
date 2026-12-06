@@ -22,7 +22,7 @@ export function Trick({ table, highlight, children, extra }: { table: Table; hig
   else if (g.phase.startsWith('armut')) status = actor === table.human ? '' : `${name(actor!)} ist bei der Armut dran …`;
   else if (g.phase === 'playing') {
     const who = actor === table.human ? 'Du spielst' : `${name(actor!)} spielt`;
-    status = peek && !autoLast ? `Letzter Stich: an ${last!.winner === table.human ? 'dich' : name(last!.winner)} (${last!.eyes} Augen).` : showingLast ? `Stich an ${last.winner === table.human ? 'dich' : name(last.winner)} (${last.eyes} Augen). ${who} aus.` : actor === table.human ? 'Du bist am Zug' : '';
+    status = peek && !autoLast ? `Letzter Stich: an ${last!.winner === table.human ? 'dich' : name(last!.winner)} (${last!.eyes} Punkte).` : showingLast ? `Stich an ${last.winner === table.human ? 'dich' : name(last.winner)} (${last.eyes} Punkte). ${who} auf.` : actor === table.human ? 'Du bist am Zug' : '';
   } else if (g.phase === 'finished' && last) status = `Letzter Stich an ${last.winner === table.human ? 'dich' : name(last.winner)}`;
 
   return (

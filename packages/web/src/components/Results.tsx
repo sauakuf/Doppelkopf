@@ -52,7 +52,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
               <div key={p} className={`side ${p} ${r.winner === p ? 'won' : ''}`}>
                 <b>{partyLabel(p)}</b>
                 <span>{members(p)}</span>
-                <span className="eyesbig">{r.eyes[p]} Augen</span>
+                <span className="eyesbig">{r.eyes[p]} Punkte</span>
                 <span className="small">{r.tricks[p]} {r.tricks[p] === 1 ? 'Stich' : 'Stiche'}</span>
               </div>
             ))}
@@ -102,7 +102,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
                       />
                     ))}
                     <span className="small">
-                      {name(tr.winner)} · {tr.eyes} Augen
+                      {name(tr.winner)} · {tr.eyes} Punkte
                     </span>
                   </li>
                 ))}

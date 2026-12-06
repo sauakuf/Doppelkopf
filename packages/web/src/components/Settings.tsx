@@ -11,7 +11,7 @@ import { Dialog } from './Dialog';
 export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partial<Prefs>) => void; onClose: () => void }) {
   const toggles: { key: 'showTricks' | 'showEyes' | 'showTotals' | 'highlightHighest'; label: string }[] = [
     { key: 'showTricks', label: 'Anzahl der Stiche anzeigen' },
-    { key: 'showEyes', label: 'Augen im laufenden Spiel anzeigen' },
+    { key: 'showEyes', label: 'Kartenpunkte im laufenden Spiel anzeigen' },
     { key: 'showTotals', label: 'Punktestand anzeigen' },
     { key: 'highlightHighest', label: 'Höchste Karte im Stich einrahmen' },
   ];
