@@ -93,7 +93,7 @@ const LESSONS_BASICS: Lesson[] = [
         <Cards ids={['pik-A-1', 'pik-10-1', 'pik-K-1', 'pik-D-1', 'pik-B-1', 'pik-9-1']} labels={['11 Punkte', '10 Punkte', '4 Punkte', '3 Punkte', '2 Punkte', '0 Punkte']} />
         <p>
           Alle Karten zusammen haben <b>240 Punkte</b>. Die Partei Re braucht <b>mindestens 121 Punkte</b> in den gewonnenen Stichen. Die Gegenseite
-          (Kontra) gewinnt schon mit 120. Das ist gerecht, denn Re hat die beiden Kreuz Damen, die zweithöchsten Karten im Spiel, und ist damit im Vorteil.
+          (Kontra) gewinnt schon mit 120. Trotzdem ist Re im Vorteil, denn Re hat die beiden Kreuz Damen, die zweithöchsten Karten im Spiel.
           Wer Re und wer Kontra ist, erfährst du gleich.
         </p>
         <p>Merke: Asse und Zehnen sind die wertvollen Karten. Sie heißen auch „Volle“.</p>
