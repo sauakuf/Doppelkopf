@@ -81,8 +81,8 @@ describe('Aufhören an der Oberfläche', () => {
 
 describe('Erinnerungssignale', () => {
   it('zehn verschiedene, gespeicherte Wahl wird geprüft', () => {
-    expect(REMINDER_SOUNDS).toHaveLength(10);
-    expect(new Set(REMINDER_SOUNDS.map((s) => s.id)).size).toBe(10);
+    expect(REMINDER_SOUNDS).toHaveLength(14);
+    expect(new Set(REMINDER_SOUNDS.map((s) => s.id)).size).toBe(14);
     expect(sanitizePrefs({ reminderSound: 'kuckuck' }).reminderSound).toBe('kuckuck');
     expect(sanitizePrefs({ reminderSound: 'gibtsnicht' }).reminderSound).toBe('gong');
   });

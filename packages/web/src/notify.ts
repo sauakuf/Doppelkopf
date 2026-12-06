@@ -22,6 +22,14 @@ const seq = (freqs: number[], step: number, dur: number, wave: OscillatorType, v
   freqs.map((f, i) => [f, i * step, dur, wave, vol]);
 
 /** Zehn Erinnerungssignale zur Auswahl. */
+/** Glockenschlag: Grundton plus kurzer, leiser Oberton (ratio), zu jedem Zeitpunkt in `at`. */
+function bell(freq: number, at: number[], dur: number, vol: number, ratio = 2): Note[] {
+  return at.flatMap((t, i): Note[] => [
+    [freq, t, dur, 'sine', vol * (i ? 0.8 : 1)],
+    [freq * ratio, t, dur * 0.4, 'sine', vol * 0.3],
+  ]);
+}
+
 export const REMINDER_SOUNDS: readonly ReminderSound[] = [
   { id: 'gong', name: 'Doppelgong', notes: seq([659, 523], 0.35, 0.9, 'sine', 0.18) },
   { id: 'glocke', name: 'Glocke', notes: [[880, 0, 1.4, 'sine', 0.16], [1760, 0, 0.6, 'sine', 0.05], [880, 0.6, 1.2, 'sine', 0.12]] },
@@ -33,6 +41,11 @@ export const REMINDER_SOUNDS: readonly ReminderSound[] = [
   { id: 'xylophon', name: 'Xylophon', notes: seq([1047, 880, 784, 659, 523], 0.09, 0.2, 'triangle', 0.16) },
   { id: 'hupe', name: 'Hupe', notes: [[311, 0, 0.25, 'square', 0.09], [311, 0.35, 0.4, 'square', 0.09]] },
   { id: 'spieluhr', name: 'Spieluhr', notes: seq([1319, 1568, 1760, 1568, 1319, 1175], 0.16, 0.35, 'sine', 0.1) },
+  // Vier weitere Glockenklänge: Grundton mit leisem Oberton, sanft ausklingend.
+  { id: 'gloeckchen', name: 'Glöckchen', notes: bell(1319, [0, 0.45], 0.9, 0.12) },
+  { id: 'klangschale', name: 'Klangschale', notes: [...bell(523, [0, 0.9], 2.2, 0.15, 2.76)] },
+  { id: 'dingdong', name: 'Ding-Dong', notes: [...bell(1175, [0], 1.1, 0.14), ...bell(932, [0.5], 1.4, 0.14)] },
+  { id: 'turmglocke', name: 'Turmglocke', notes: bell(392, [0, 0.8], 2, 0.18, 2.4) },
 ];
 
 function playNotes(notes: readonly Note[]): void {
