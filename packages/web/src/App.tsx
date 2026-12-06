@@ -1,11 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { intensityOf, playAnnounceSound } from './notify';
+import { intensityOf, playAnnounceSound, playReminderSound } from './notify';
 import { DEFAULT_NORMAL_ORDER, sortByOrder } from './sort';
 import { useDragReorder } from './drag';
 import {
   type Card,
   type GameState,
   type AnnouncementLevel,
+  type Contract,
+  type GameResult,
+  type Trick as TrickData,
+  replayReport,
   type Party,
   type Seat,
   SEATS,
@@ -86,6 +90,13 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [blockUntil]);
   const banner = useAnnounceBanner(table, prefs);
+  const [reportOpen, setReportOpen] = useState(false);
+  const canSeeReport =
+    table.session.games.length > 0 && table.game.tricks.length === 0 && (table.game.currentTrick?.plays.length ?? 0) === 0 && table.game.phase !== 'finished';
+  useEffect(() => {
+    if (!canSeeReport) setReportOpen(false);
+  }, [canSeeReport]);
+  const nudge = useReminder(table, prefs);
   const [setupOpen, setSetupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -194,10 +205,20 @@ export default function App() {
           {SEATS.filter((s) => s !== h).map((s) => (
             <Opponent key={s} table={table} seat={s} active={actor === s} />
           ))}
-          <Trick table={table} highlight={prefs.highlightHighest}>
+          <Trick
+            table={table}
+            highlight={prefs.highlightHighest}
+            extra={
+              canSeeReport ? (
+                <button className="peek" onClick={() => setReportOpen(true)}>
+                  Letztes Spiel ansehen
+                </button>
+              ) : null
+            }
+          >
             {ask}
           </Trick>
-          <div className="me">
+          <div className={`me ${nudge ? 'nudge' : ''}`}>
             <SeatInfo table={table} seat={h} active={actor === h} />
             {announcements.length > 0 && myParty && (
               <AnnounceBar
@@ -263,6 +284,7 @@ export default function App() {
 
       {g.phase === 'finished' && !table.session.finished && <Result table={table} onNext={continueSession} />}
       {table.session.finished && <Final table={table} onRestart={() => setSetupOpen(true)} />}
+      {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {settingsOpen && <Settings prefs={prefs} update={update} onClose={() => setSettingsOpen(false)} />}
       {setupOpen && (
         <Setup
@@ -277,6 +299,25 @@ export default function App() {
     </div>
     </PrefsCtx.Provider>
   );
+}
+
+/** Erinnert per Ton (und Hervorhebung), wenn der Mensch lange nicht reagiert. */
+function useReminder(table: Table, prefs: Prefs): boolean {
+  const g = table.game;
+  const actor = actorOf(g);
+  const mine = actor === table.human && g.phase !== 'finished';
+  const seconds = !mine ? 0 : g.phase === 'playing' ? prefs.remindPlaySec : prefs.remindDeclareSec;
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    setNudge(false);
+    if (seconds <= 0) return;
+    const id = window.setInterval(() => {
+      setNudge(true);
+      playReminderSound();
+    }, seconds * 1000);
+    return () => window.clearInterval(id);
+  }, [g, seconds]);
+  return nudge;
 }
 
 interface Banner {
@@ -477,7 +518,7 @@ function Opponent({ table, seat, active }: { table: Table; seat: Seat; active: b
   );
 }
 
-function Trick({ table, highlight, children }: { table: Table; highlight: boolean; children?: React.ReactNode }) {
+function Trick({ table, highlight, children, extra }: { table: Table; highlight: boolean; children?: React.ReactNode; extra?: React.ReactNode }) {
   const g = table.game;
   const current = g.currentTrick?.plays ?? [];
   const last = g.tricks[g.tricks.length - 1];
@@ -522,6 +563,7 @@ function Trick({ table, highlight, children }: { table: Table; highlight: boolea
           {peek ? 'Zurück zum Stich' : 'Letzten Stich ansehen'}
         </button>
       )}
+      {extra}
     </div>
   );
 }
@@ -657,24 +699,37 @@ function Reservations({ table, onPick }: { table: Table; onPick: (r: ReturnType<
   );
 }
 
-function Result({ table, onNext }: { table: Table; onNext: () => void }) {
-  const g = table.game;
-  const r = g.result!;
-  const h = table.human;
-  const name = (s: number) => nameOf(table, s);
-  const mine = r.scores[h]!;
+interface ResultViewProps {
+  result: GameResult;
+  contract: Contract | null;
+  /** Name je Spielsitz dieses Spiels. */
+  name: (seat: number) => string;
+  human: number;
+  tricks?: TrickData[];
+  note?: string | null;
+  button: string;
+  onClose: () => void;
+}
+
+/** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
+function ResultView({ result: r, contract, name, human, tricks, note, button, onClose }: ResultViewProps) {
+  const mine = r.scores[human]!;
   const none = r.scoring === 'kein-spiel';
   const title = none ? 'Kein Spiel' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
   const members = (p: Party) => SEATS.filter((s) => r.parties[s] === p).map(name).join(', ');
+  const sum = (p: Party) => r.items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
+  const value = Math.abs(r.reValue);
+  const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
   return (
     <Dialog title={title} wide>
       {none ? (
-        <p>{contractLabel(g.contract, name)}. Es wird neu gegeben.</p>
+        <p>{contractLabel(contract, name)}. Es wird neu gegeben.</p>
       ) : (
         <>
           <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
-            {mine > 0 ? `+${mine}` : mine} für dich
+            {mine > 0 ? `+${mine}` : mine} für {name(human) === 'Du' ? 'dich' : name(human)}
           </p>
+          <p className="small">{contractLabel(contract, name)}</p>
           <div className="sides">
             {(['re', 'kontra'] as const).map((p) => (
               <div key={p} className={`side ${p} ${r.winner === p ? 'won' : ''}`}>
@@ -686,30 +741,106 @@ function Result({ table, onNext }: { table: Table; onNext: () => void }) {
             ))}
           </div>
           <table className="items">
+            <thead>
+              <tr>
+                <th />
+                <th className="num">Re</th>
+                <th className="num">Kontra</th>
+              </tr>
+            </thead>
             <tbody>
               {r.items.map((it, i) => (
                 <tr key={i}>
                   <td>{itemLabel(it)}</td>
-                  <td>{partyLabel(it.party)}</td>
-                  <td className="num">{it.points}</td>
+                  <td className="num">{it.party === 're' ? it.points : ''}</td>
+                  <td className="num">{it.party === 'kontra' ? it.points : ''}</td>
                 </tr>
               ))}
-              <tr className="sum">
-                <td>Spielwert{r.scoring === 'solo' ? ' (Solist dreifach)' : ''}</td>
-                <td />
-                <td className="num">{Math.abs(r.reValue)}</td>
+              <tr className="sub">
+                <td>Summe</td>
+                <td className="num">{sum('re')}</td>
+                <td className="num">{sum('kontra')}</td>
               </tr>
             </tbody>
           </table>
+          <p className="value">
+            Spielwert: {sum('re')} − {sum('kontra')} = <b>{value}</b>
+            {value > 0 && ` für ${partyLabel(ahead)}`}
+            {r.scoring === 'solo' && ' (Solist zählt dreifach)'}
+          </p>
+          {tricks && tricks.length > 0 && (
+            <details>
+              <summary>Alle Stiche ansehen</summary>
+              <ol className="alltricks">
+                {tricks.map((tr, i) => (
+                  <li key={i}>
+                    <span className="tn">{i + 1}</span>
+                    {tr.plays.map((pl) => (
+                      <img
+                        key={cardId(pl.card)}
+                        src={cardSrc(pl.card)}
+                        alt={`${name(pl.seat)}: ${cardLabel(pl.card)}`}
+                        title={name(pl.seat)}
+                        className={pl.seat === tr.winner ? 'win' : ''}
+                      />
+                    ))}
+                    <span className="small">
+                      {name(tr.winner)} · {tr.eyes} Augen
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
         </>
       )}
-      {dealInfo(table).next && <p className="small">Nächstes Spiel: {dealInfo(table).next}</p>}
+      {note && <p className="small">{note}</p>}
       <div className="row end">
-        <button className="primary" autoFocus onClick={onNext}>
-          Nächstes Spiel
+        <button className="primary" autoFocus onClick={onClose}>
+          {button}
         </button>
       </div>
     </Dialog>
+  );
+}
+
+function Result({ table, onNext }: { table: Table; onNext: () => void }) {
+  const g = table.game;
+  const info = dealInfo(table);
+  return (
+    <ResultView
+      result={g.result!}
+      contract={g.contract}
+      name={(s) => nameOf(table, s)}
+      human={table.human}
+      tricks={g.tricks}
+      note={info.next ? `Nächstes Spiel: ${info.next}` : null}
+      button="Nächstes Spiel"
+      onClose={onNext}
+    />
+  );
+}
+
+/** Bericht des vorigen Spiels, aufrufbar bis zur ersten Karte des neuen. */
+function LastReport({ table, onClose }: { table: Table; onClose: () => void }) {
+  const sg = table.session.games[table.session.games.length - 1]!;
+  const tricks = useMemo(() => {
+    try {
+      return replayReport(sg.report).tricks;
+    } catch {
+      return [];
+    }
+  }, [sg]);
+  return (
+    <ResultView
+      result={sg.report.result}
+      contract={sg.report.contract}
+      name={(s) => playerName(table, sg.seatPlayers[s]!)}
+      human={sg.seatPlayers.indexOf(0)}
+      tricks={tricks}
+      button="Schließen"
+      onClose={onClose}
+    />
   );
 }
 
@@ -826,6 +957,27 @@ function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partia
       </label>
       <p className="small">Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:</p>
       <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} />
+      <h3 className="sub">Erinnerung, wenn du lange nicht reagierst</h3>
+      {(
+        [
+          ['remindDeclareSec', 'Vorbehalt und Armut'],
+          ['remindPlaySec', 'Karte legen'],
+        ] as const
+      ).map(([key, label]) => (
+        <label key={key} className="field">
+          {label}
+          <select value={prefs[key]} onChange={(e) => update({ [key]: Number(e.target.value) })}>
+            {[0, 15, 30, 60, 120].map((s) => (
+              <option key={s} value={s}>
+                {s === 0 ? 'aus' : s < 60 ? `nach ${s} Sekunden` : `nach ${s / 60} Minute${s === 60 ? '' : 'n'}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+      <div className="row">
+        <button onClick={() => playReminderSound()}>Erinnerungston anhören</button>
+      </div>
       <h3 className="sub">Sortierung im Normalspiel</h3>
       <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
       <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />

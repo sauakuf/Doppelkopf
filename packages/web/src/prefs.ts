@@ -52,9 +52,13 @@ export interface Prefs {
   notifySound: boolean;
   /** Eigene Sortierung der Hand im Normalspiel (auch Hochzeit und Armut). */
   normalOrder: FaceId[];
+  /** Erinnerungston nach so vielen Sekunden ohne Reaktion bei Vorbehalt/Armut (0 = aus). */
+  remindDeclareSec: number;
+  /** Erinnerungston nach so vielen Sekunden, wenn eine Karte gelegt werden muss (0 = aus). */
+  remindPlaySec: number;
 }
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER] };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30 };
 
 const KEY = 'doppelkopf.prefs.v1';
 

@@ -289,3 +289,13 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .order { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin: 6px 0; }
 .ordercard { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .ordercard img { display: block; width: 100%; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); pointer-events: none; }
+.items th { font-size: 13px; font-weight: 700; color: #6a5f48; padding: 2px 6px 2px 0; }
+.items tr.sub td { font-weight: 700; border-top: 2px solid rgba(34, 29, 20, 0.3); }
+.value { margin: 10px 0 4px; font-size: 17px; }
+.alltricks { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
+.alltricks li { display: flex; align-items: center; gap: 4px; }
+.alltricks .tn { width: 22px; text-align: right; color: #6a5f48; font-size: 13px; }
+.alltricks img { width: 34px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.alltricks img.win { outline: 2px solid #1d5537; }
+.me.nudge .seatinfo { animation: nudge 1.2s ease-in-out 3; border-color: var(--accent); }
+@keyframes nudge { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent); } }
