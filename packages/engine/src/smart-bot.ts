@@ -1,9 +1,10 @@
 import { type Card, cardId, eyes } from './cards.js';
-import { applyAction, checkAnnouncement, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
-import { type SoloKind, type TrumpScheme, isTrump, trumpIndex, trumpOrder } from './rules.js';
-import { simpleBotAction } from './simple-bot.js';
+import { applyAction, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
+import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
+import { knownParty, simpleBotAction } from './simple-bot.js';
 import { gameEstimate, partyWinChance, pimcChoose, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
+import { SEATS } from './types.js';
 
 /** Spielstärke der Computergegner. */
 export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer';
@@ -80,7 +81,76 @@ function lookahead(state: GameState, seat: Seat, rng: () => number, samples: num
   // Gleiche Karten (zwei Exemplare) nur einmal bewerten.
   const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
   if (faces.length === 1) return faces[0]!;
-  return pimcChoose(state, seat, faces, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful });
+  const pool = BOT_TUNING.tableRules ? tableRules(state, seat, faces) : faces;
+  if (pool.length === 1) return pool[0]!;
+  return pimcChoose(state, seat, pool, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful });
+}
+
+/** Gewinnt `seat` mit `card` den laufenden Stich (Stand jetzt)? */
+function takesTrick(state: GameState, seat: Seat, card: Card): boolean {
+  const trick = state.currentTrick!;
+  const probe = { ...state, currentTrick: { ...trick, plays: [...trick.plays, { seat, card }] } };
+  return currentWinningPlayIndex(probe) === trick.plays.length;
+}
+
+/**
+ * Faustregeln vom echten Tisch, bevor die Karten durchgerechnet werden. Sie nehmen nur Karten aus
+ * der Auswahl, nie alle, und stützen sich nur auf Tischwissen:
+ * - Hat der bekannte Partner den Stich und kommt kein Gegner (oder Unbekannter) mehr, wird nicht
+ *   übernommen, sondern geschmiert.
+ * - Der Fuchs wird nur gelegt, wo er sicher bei uns landet.
+ * - Wer eine Fehlfarbe absticht, während hinter ihm noch ein Gegner sitzt, nimmt mindestens den
+ *   Karo Buben, solange der Fuchs noch unterwegs ist, damit der Hintermann ihn nicht durchbringt.
+ * - Ausspielen im Normalspiel: ein Fehl-Ass, dessen Farbe noch nicht lief, kommt vor Trumpf.
+ */
+export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] {
+  const c = state.contract;
+  if (!c || state.phase !== 'playing') return faces;
+  const scheme = trumpScheme(state);
+  const solo = c.type === 'solo';
+  const mine = state.parties[seat] ?? null;
+  const promoted = (x: Card) => state.schweine.some((p) => p.suit === x.suit && p.rank === x.rank);
+  const trumpLike = (x: Card) => isTrump(x, scheme) || promoted(x);
+  const fuchsCounts = !solo && state.config.rules.specials.fuchsGefangen !== 'aus';
+  const isFuchs = (x: Card) => fuchsCounts && isKaroAss(x) && isTrump(x, scheme) && !promoted(x);
+  const plays = state.currentTrick?.plays ?? [];
+  const played = new Set(plays.map((p) => p.seat));
+  const after = SEATS.filter((s) => s !== seat && !played.has(s));
+  const friend = (s: Seat) => mine !== null && knownParty(state, seat, s) === mine;
+  const allFriendsAfter = after.every(friend);
+  let pool = faces;
+  const keep = (f: (x: Card) => boolean) => {
+    const next = pool.filter(f);
+    if (next.length) pool = next;
+  };
+
+  if (plays.length > 0) {
+    const w = plays[currentWinningPlayIndex(state)!]!.seat;
+    const partnerHas = w !== seat && friend(w);
+    // 1. Sicherer Partnerstich: nicht übernehmen.
+    if (partnerHas && allFriendsAfter) keep((x) => !takesTrick(state, seat, x));
+    // 2. Fuchs nur in sichere Stiche.
+    const fuchsSafe = allFriendsAfter && (partnerHas || pool.some((x) => isFuchs(x) && takesTrick(state, seat, x)));
+    if (!fuchsSafe) keep((x) => !isFuchs(x));
+    // 3. Abstechen hoch genug, solange der Fuchs noch unterwegs ist.
+    const led = plays[0]!.card;
+    const fuchsOut =
+      fuchsCounts &&
+      state.hands[seat]!.filter(isKaroAss).length + [...state.tricks.flatMap((t) => t.plays), ...plays].filter((p) => isKaroAss(p.card)).length < 2;
+    if (!trumpLike(led) && !partnerHas && !allFriendsAfter && fuchsOut) {
+      const jack = trumpIndex({ suit: 'karo', rank: 'B', copy: 1 }, scheme);
+      const low = (x: Card) => trumpLike(x) && !promoted(x) && takesTrick(state, seat, x) && jack >= 0 && trumpIndex(x, scheme) > jack;
+      if (pool.some(low) && pool.some((x) => trumpLike(x) && !low(x) && !isFuchs(x) && takesTrick(state, seat, x))) keep((x) => !low(x));
+    }
+  } else {
+    if (pool.some(isFuchs) && state.hands[seat]!.length > 1) keep((x) => !isFuchs(x));
+    // 4. Erst die Fehl-Asse, deren Farbe noch nicht lief (Herz nur, wenn keiner Herz-frei ist).
+    if (!solo) {
+      const ran = (suit: string) => state.tricks.some((t) => !trumpLike(t.plays[0]!.card) && t.plays[0]!.card.suit === suit);
+      keep((x) => !trumpLike(x) && x.rank === 'A' && !ran(x.suit));
+    }
+  }
+  return pool;
 }
 
 // ---------------------------------------------------------------------------
@@ -244,7 +314,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 40, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 40, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */
