@@ -19,9 +19,9 @@ import {
   setQuitRequest,
   type BotLevel,
   type RuleSet,
-  botAction,
 } from '@doppelkopf/engine';
 import { archiveRound, saveTable } from './persist';
+import { computeBotAction } from './bot-client';
 import { PRESETS } from './rules';
 
 export type Speed = 'langsam' | 'normal' | 'schnell';
@@ -207,11 +207,20 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     const g = table.game;
     const actor = actorOf(g);
     if (paused || actor === null || actor === table.human) return;
-    const id = window.setTimeout(() => {
-      const action = botAction(g, actor, levelOf(table, actor));
-      if (action) act(action);
-    }, botDelay(g, speed, blockUntil, Date.now()));
-    return () => window.clearTimeout(id);
+    // Rechnen (im Hintergrund) und Wartezeit laufen gleichzeitig; gezogen wird, wenn beides fertig ist.
+    let cancelled = false;
+    const cleanups: (() => void)[] = [];
+    const wait = new Promise<void>((resolve) => {
+      const id = window.setTimeout(resolve, botDelay(g, speed, blockUntil, Date.now()));
+      cleanups.push(() => window.clearTimeout(id));
+    });
+    void Promise.all([computeBotAction(g, actor, levelOf(table, actor)), wait]).then(([action]) => {
+      if (!cancelled && action) act(action);
+    });
+    return () => {
+      cancelled = true;
+      cleanups.forEach((f) => f());
+    };
   }, [table, speed, act, blockUntil, paused]);
 
   // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
