@@ -64,7 +64,7 @@ Schwer meldet ein Solo nach erwarteten Spielpunkten (`gameEstimate`: übrige Kar
 Karten durchspielen, Punkte mit unter 90/60/30 und gegen die Alten, im Solo dreifach). Alle erlaubten Soli
 werden grob mit 8 Verteilungen geprüft, die besten zwei und das gesunde Spiel mit 30. Lustsolo nur mit mindestens
 1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4.
-Gegner sagen gegen ein Solo Kontra mit zwei der vier höchsten Trümpfe und mindestens vier Trümpfen.
+Gegner sagen gegen ein Solo Kontra mit drei der vier höchsten Trümpfe und mindestens fünf Trümpfen.
 `scripts/hand-ev.ts` spielt eine feste Hand viele Male gesund und als Solo (alle schwer, andere dürfen selbst
 melden) und liefert Punkte je Spiel für Mittelwert und Median. Dazu Hochzeit, Armut und sichere
 Absagen. Re/Kontra nach tills Faustregel: mindestens 7 Trümpfe, Dulle oder Pik Dame (bzw. zweite Kreuz Dame

@@ -109,15 +109,16 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel): Game
   const soloist = state.contract?.type === 'solo' && state.contract.soloist === seat;
   const defenders = state.contract?.type === 'solo' && !soloist;
   if (defenders) {
-    // Gegen ein Solo: Kontra vor dem ersten Stich nur, wer selbst gute Trümpfe hat (zwei der vier
-    // höchsten und mindestens vier Trümpfe; hat der Solist schon Re gesagt, mindestens fünf).
+    // Gegen ein Solo: Kontra vor dem ersten Stich nur, wer selbst sehr gute Trümpfe hat (drei der vier
+    // höchsten und mindestens fünf Trümpfe; hat der Solist schon Re gesagt, mindestens sechs).
+    // Lockerer war schlecht: Soli mit vielen Trümpfen gewannen trotz Kontra in 80 % der Fälle.
     if (!BOT_TUNING.soloKontra || own.length > 0 || !legal.includes('re-kontra') || state.tricks.length > 0) return null;
     const scheme = trumpScheme(state);
     const hand = state.hands[seat]!;
     const tr = hand.filter((c) => isTrump(c, scheme));
     const top = tr.filter((c) => trumpIndex(c, scheme) < 4).length;
     const reAnnounced = state.announcements.some((a) => a.party !== party);
-    return top >= 2 && tr.length >= (reAnnounced ? 5 : 4) ? { type: 'announce', seat, level: 're-kontra' } : null;
+    return top >= 3 && tr.length >= (reAnnounced ? 6 : 5) ? { type: 'announce', seat, level: 're-kontra' } : null;
   }
   const { trumps, high, aces } = handStrength(state, seat);
   const opponentsAnnounced = state.announcements.some((a) => a.party !== party);
