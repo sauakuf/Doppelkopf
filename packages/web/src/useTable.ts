@@ -221,7 +221,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const finished = table.session.finished;
   const archived = useRef(finished);
   useEffect(() => {
-    if (finished && !archived.current && persist) archiveRound(table.session);
+    if (finished && !archived.current && persist && !table.session.replay) archiveRound(table.session);
     archived.current = finished;
   }, [finished, table.session, persist]);
 

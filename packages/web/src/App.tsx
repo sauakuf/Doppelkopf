@@ -8,6 +8,8 @@ import { Dialog } from './components/Dialog';
 import { GameScreen } from './components/GameScreen';
 import { Settings } from './components/Settings';
 import { Setup } from './components/Setup';
+import { ImportGame } from './components/Share';
+import { tableFromShared } from './share';
 import { Tutorial, TutorialOffer, tutorialOffered } from './components/Tutorial';
 
 export default function App() {
@@ -18,8 +20,9 @@ export default function App() {
   // Ohne gespeicherten Spielstand und beim ersten Besuch das Tutorial anbieten.
   const [offerOpen, setOfferOpen] = useState(() => !saved && !tutorialOffered());
   const [inTutorial, setInTutorial] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || settingsOpen || offerOpen;
+  const dialogs = setupOpen || settingsOpen || offerOpen || importOpen;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     paused: dialogs || inTutorial,
@@ -44,6 +47,7 @@ export default function App() {
       <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
       {!early && tutorialBtn}
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
+      <button onClick={() => setImportOpen(true)}>Spiel einfügen</button>
     </>
   );
 
@@ -73,6 +77,15 @@ export default function App() {
             </button>
           </div>
         </Dialog>
+      )}
+      {importOpen && (
+        <ImportGame
+          onClose={() => setImportOpen(false)}
+          onLoad={(g, mode) => {
+            ctl.replace(tableFromShared(g, mode));
+            setImportOpen(false);
+          }}
+        />
       )}
       {settingsOpen && <Settings prefs={prefs} update={update} onClose={() => setSettingsOpen(false)} />}
       {setupOpen && (

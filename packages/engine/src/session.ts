@@ -44,6 +44,8 @@ export interface SessionState {
   endAfterDeals?: number | null;
   /** true, wenn die Runde vorzeitig beendet wurde. */
   endedEarly?: boolean;
+  /** Nachgespieltes, geteiltes Spiel: zählt nicht in Archiv und Statistik. */
+  replay?: boolean;
 }
 
 /** Wie die Runde nach einem Aufhören-Wunsch enden soll. */

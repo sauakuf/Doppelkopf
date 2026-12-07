@@ -12,6 +12,8 @@ import { type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
 import { cardSrc, contractLabel, dealInfo, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
+import { ShareButton } from './Share';
+import { sharedFromLastGame, sharedFromTable } from '../share';
 
 export interface ResultViewProps {
   result: GameResult;
@@ -163,11 +165,14 @@ export function Result({ table, onNext, button, onToggleQuit }: { table: Table; 
       button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
       onClose={onNext}
       extra={
-        onToggleQuit && table.session.endAfterDeals == null ? (
-          <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onToggleQuit}>
-            {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
-          </button>
-        ) : null
+        <>
+          {!button && <ShareButton game={() => sharedFromTable(table)} />}
+          {onToggleQuit && table.session.endAfterDeals == null && (
+            <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onToggleQuit}>
+              {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+            </button>
+          )}
+        </>
       }
     />
   );
@@ -176,13 +181,14 @@ export function Result({ table, onNext, button, onToggleQuit }: { table: Table; 
 /** Bericht des vorigen Spiels, aufrufbar bis zur ersten Karte des neuen. */
 export function LastReport({ table, onClose }: { table: Table; onClose: () => void }) {
   const sg = table.session.games[table.session.games.length - 1]!;
-  const tricks = useMemo(() => {
+  const game = useMemo(() => {
     try {
-      return replayReport(sg.report).tricks;
+      return replayReport(sg.report);
     } catch {
-      return [];
+      return null;
     }
   }, [sg]);
+  const tricks = game?.tricks ?? [];
   return (
     <ResultView
       result={sg.report.result}
@@ -193,6 +199,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
       button="Schließen"
       onClose={onClose}
       escapable
+      extra={game ? <ShareButton game={() => sharedFromLastGame(table, game, sg.seatPlayers)} /> : null}
     />
   );
 }

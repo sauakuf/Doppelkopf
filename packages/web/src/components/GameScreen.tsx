@@ -29,6 +29,8 @@ import { Scores } from './Scores';
 import { Opponent, SeatInfo } from './Seats';
 import { QuitAlone, QuitVote } from './QuitVote';
 import { LEVEL_LABEL } from './Setup';
+import { ShareButton } from './Share';
+import { sharedFromTable } from '../share';
 import { Trick } from './TrickArea';
 
 /** Besonderheiten am Tisch während des Tutorials. */
@@ -179,7 +181,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         <h1>Doppelkopf</h1>
         <div className="info">
           {tutorial ? <span>{tutorial.title}</span> : <span>
-            {table.session.finished
+            {table.session.replay
+              ? 'Nachgespieltes Spiel'
+              : table.session.finished
               ? `Runde beendet nach ${table.session.games.length} ${table.session.games.length === 1 ? 'Spiel' : 'Spielen'}`
               : `Spiel ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
           </span>}
@@ -217,6 +221,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               </fieldset>
             )}
             {menu}
+            {!tutorial && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
             {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
               <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
                 {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
