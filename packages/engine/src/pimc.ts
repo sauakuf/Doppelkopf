@@ -19,6 +19,12 @@ export interface PimcOptions {
   special: number;
   /** Ausspiel-Politik schont Fuchs und Karlchen und schmiert nur in sichere Stiche. */
   careful: boolean;
+  /**
+   * Wie stark Hinweise auf Partner zählen (0 = gar nicht): Wer freiwillig 10 oder mehr Augen in einen
+   * fremden Stich wirft, spielt wahrscheinlich mit dem, der ihn gerade hatte. Verteilungen, die dem
+   * widersprechen, werden nur mit Wahrscheinlichkeit 1 − signals behalten.
+   */
+  signals?: number;
 }
 
 export const DEFAULT_PIMC: PimcOptions = { special: 10, careful: true };
@@ -30,8 +36,9 @@ export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], sam
   for (let i = 0; i < samples * 3 && used < samples; i++) {
     const deal = sampleHands(state, seat, ctx, rng);
     if (!deal) continue;
-    used++;
     const parties = partiesFor(state, deal);
+    if (!fitsSignals(ctx, parties, rng)) continue;
+    used++;
     candidates.forEach((c, ci) => {
       totals[ci]! += playout(state, ctx, deal, parties, seat, c);
     });
@@ -59,6 +66,8 @@ interface Ctx {
   dulleExceptLast: boolean;
   totalTricks: number;
   opts: PimcOptions;
+  /** Hinweise „a spielt wahrscheinlich mit b“ (nur Normalspiel, nur solange die Parteien offen sind). */
+  signals: { a: Seat; b: Seat }[];
   /** Welche Sonderpunkte in diesem Spiel zählen. */
   sp: { doppelkopf: boolean; fuchs: boolean; karlchen: boolean; karlchenGefangen: boolean; fuchsAmSchwanz: boolean };
 }
@@ -97,7 +106,9 @@ function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
       }
     }
   }
+  const signals = opts.signals && (!c || c.type === 'normal') ? partnerSignals(state) : [];
   return {
+    signals,
     trumpCap,
     scheme,
     unseen,
@@ -155,6 +166,40 @@ function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number):
     if (need[s]! > 0) return null;
   }
   return hands;
+}
+
+/**
+ * Schmieren als Zeichen: Wer 10 oder mehr Augen einer Fehlfarbe in einen Stich legt, den ein anderer
+ * gerade hat, will ihn wahrscheinlich seinem Partner geben. Freiwillig ist das sicher beim Abwerfen
+ * (Farbe nicht bedient); beim Bedienen erst, wenn er die Farbe später kleiner bedient hat (er hatte
+ * die Wahl). Liefert Paare „a spielt wahrscheinlich mit b“; nur Tischwissen.
+ */
+export function partnerSignals(state: GameState): { a: Seat; b: Seat }[] {
+  const scheme = trumpScheme(state);
+  const signals: { a: Seat; b: Seat }[] = [];
+  const all = [...state.tricks.map((t) => t.plays), ...(state.currentTrick ? [state.currentTrick.plays] : [])];
+  const later = (who: Seat, from: number, suit: string, below: Card) =>
+    all.slice(from + 1).some((ps) => ps.some((p) => p.seat === who && !isTrump(p.card, scheme) && p.card.suit === suit && eyes(p.card) < eyes(below)));
+  all.forEach((plays, ti) => {
+    for (let i = 1; i < plays.length; i++) {
+      const p = plays[i]!;
+      if (isTrump(p.card, scheme) || eyes(p.card) < 10) continue;
+      const before = plays.slice(0, i);
+      const w = before[trickWinnerIndex(before.map((x) => x.card), scheme)]!.seat;
+      if (w === p.seat) continue;
+      const led = plays[0]!.card;
+      const discard = playSuit(p.card, scheme) !== playSuit(led, scheme);
+      if (discard || later(p.seat, ti, p.card.suit, p.card)) signals.push({ a: p.seat, b: w });
+    }
+  });
+  return signals;
+}
+
+/** Passt die Stichprobe zu den Hinweisen? Widersprüche werden nur selten behalten. */
+function fitsSignals(ctx: Ctx, parties: Party[], rng: () => number): boolean {
+  const w = ctx.opts.signals ?? 0;
+  for (const g of ctx.signals) if (parties[g.a] !== parties[g.b] && rng() < w) return false;
+  return true;
 }
 
 /** Parteien in der Stichprobe: im Normalspiel sind die Kreuz-Damen-Halter Re. */

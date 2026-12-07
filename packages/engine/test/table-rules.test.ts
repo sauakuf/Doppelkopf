@@ -71,3 +71,20 @@ describe('Faustregeln vor dem Durchrechnen (schwer)', () => {
     expect(choices(s, 0).sort()).toEqual(['herz-A', 'kreuz-A']);
   });
 });
+
+describe('Partner aus dem Spiel erschließen', () => {
+  it('Abwerfen einer Zehn in einen fremden Stich ist ein Hinweis, Bedienen erst mit späterer Wahl', async () => {
+    const { partnerSignals } = await import('../src/index.js');
+    let s = start();
+    // Stich 1: Seat 0 spielt Kreuz Ass, alle bedienen bis auf Seat 2 (wirft Kreuz König? nein: bedient)
+    s = play(s, 0, 'kreuz-A-1');
+    s = play(s, 1, 'kreuz-10-2'); // bedient mit der Zehn: noch kein Hinweis
+    s = play(s, 2, 'kreuz-K-2');
+    s = play(s, 3, 'karo-K-2'); // sticht
+    expect(partnerSignals(s)).toEqual([]);
+    // Stich 2 (Seat 3 kommt raus): Pik, Seat 0 ist pikfrei und wirft die Kreuz Zehn ab.
+    s = play(s, 3, 'pik-K-2');
+    s = play(s, 0, 'kreuz-10-1');
+    expect(partnerSignals(s)).toEqual([{ a: 0, b: 3 }]);
+  });
+});
