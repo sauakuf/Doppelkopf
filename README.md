@@ -173,3 +173,17 @@ einer Runde (Vorlagen Hausregeln, Einsteiger, Turnier/DDV; `packages/web/src/rul
 5. **Apps:** Capacitor für Android und iOS auf Basis des statischen Builds.
 6. **Online-Mehrspieler:** Server mit der Spiellogik als Schiedsrichter, Räume und Einladungen,
    echter Tischchat (die Oberfläche dafür steht), Wiederverbinden, Konten.
+
+## Android- und iOS-App (Capacitor)
+
+`packages/web` ist zugleich ein Capacitor-Projekt (`capacitor.config.ts`, Ordner `android/` und `ios/`). Die Apps
+enthalten denselben Build wie die Webseite und laufen ohne Internet. Voraussetzungen laut Capacitor 9: Node 24,
+Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mit Xcode 27.
+
+- `npm run app:android --workspace @doppelkopf/web`: baut die Webseite, kopiert sie in die Projekte und öffnet
+  Android Studio. Dort „Run“ auf ein Handy oder den Emulator.
+- `npm run app:ios --workspace @doppelkopf/web`: dasselbe für Xcode (Pakete über Swift Package Manager).
+- Symbole und Startbilder kommen aus `packages/web/assets/` (Dulle und Kreuz Dame auf grünem Filz).
+- `.github/workflows/android.yml` baut bei jedem Push eine Test-APK, sobald das Projekt auf GitHub liegt.
+- Die App-Kennung `app.doppelkopf.spiel` ist vorläufig und muss vor dem ersten Store-Upload festgelegt werden.
+  Für die Stores braucht es außerdem Entwicklerkonten (Google Play einmalig, Apple jährlich) und Signierschlüssel.

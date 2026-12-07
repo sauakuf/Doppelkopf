@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 
 /**
  * Smartphone-App (PWA): Service Worker anmelden, Installation anbieten, neue Versionen melden.
@@ -31,7 +32,8 @@ export const isStandalone = (): boolean =>
 export const isIOS = (): boolean => typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 export function setupPwa(): void {
-  if (typeof window === 'undefined' || !topLevel()) return;
+  // In der Android-/iOS-App (Capacitor) liegt alles schon im Paket: kein Service Worker, kein Installieren.
+  if (typeof window === 'undefined' || !topLevel() || Capacitor.isNativePlatform()) return;
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e as InstallPromptEvent;
@@ -83,7 +85,7 @@ export function usePwa() {
   return {
     canInstall: deferred !== null,
     /** Auf dem iPhone muss man selbst „Zum Home-Bildschirm“ wählen. */
-    iosHint: isIOS() && !isStandalone() && topLevel(),
+    iosHint: isIOS() && !isStandalone() && topLevel() && !Capacitor.isNativePlatform(),
     install: async () => {
       if (!deferred) return;
       await deferred.prompt();
