@@ -237,6 +237,19 @@ function policy(
         if (opp.every((c) => str(c) < str(top) || (str(c) === str(top) && !(ctx.secondDulle && c.suit === 'herz' && c.rank === '10')))) return top;
       }
     }
+    // Sichere Stiche zuerst abholen: Karten, die kein Gegner mehr übernehmen kann (offene Karten).
+    if (careful) {
+      const opponents = SEATS.filter((s) => s !== me && parties[s] !== parties[me]);
+      const sure = legal.filter((c) => opponents.every((s) => !legalCards(hands[s]!, [c], ctx.scheme).some((d) => trickWinnerIndex([c, d], ctx.scheme, opts) === 1)));
+      const isT = (c: Card) => isTrump(c, ctx.scheme) || str(c) >= 2000 - 10;
+      const sureSide = sure.filter((c) => !isT(c));
+      if (sureSide.length) return sureSide.reduce((a, b) => (eyes(b) > eyes(a) || (eyes(b) === eyes(a) && str(b) < str(a)) ? b : a));
+      // Haben die Gegner keine Trümpfe mehr, bleiben die eigenen zum Stechen: erst eine Fehlkarte abgeben.
+      const oppHasTrump = opponents.some((s) => hands[s]!.some(isT));
+      const side = legal.filter((c) => !isT(c));
+      if (!oppHasTrump && side.length) return cheapest(side);
+      if (sure.length) return sure.reduce((a, b) => (eyes(b) > eyes(a) || (eyes(b) === eyes(a) && str(b) < str(a)) ? b : a));
+    }
     const ace = legal.find((c) => !isTrump(c, ctx.scheme) && c.rank === 'A');
     if (ace) return ace;
     return cheapest(legal);
@@ -301,4 +314,18 @@ export function soloEstimate(state: GameState, seat: Seat, kind: SoloKind, sampl
     if (r.eyes >= 121) wins++;
   }
   return used ? { win: wins / used, eyes: eyesSum / used } : { win: 0, eyes: 0 };
+}
+
+/** Nur für Auswertungen: spielt ein Spiel mit offenen Karten zu Ende; Augen der Partei von `seat`. */
+export function openPlayoutEyes(state: GameState, seat: Seat, careful = true): number {
+  const ctx = context(state, seat, { special: 0, careful });
+  return playoutRaw(state, ctx, state.hands.map((h) => h.slice()), state.parties as Party[], seat, null).eyes;
+}
+
+/** Solo-Gruppen mit ähnlicher Struktur (für die Kalibrierung der Schätzung). */
+export type SoloGroup = 'farbe' | 'kurz' | 'fleischlos';
+export function soloGroup(kind: SoloKind): SoloGroup {
+  if (kind === 'fleischlos') return 'fleischlos';
+  if (['damen', 'buben', 'buben-damen', 'koehler', 'asse', 'zehnen', 'koenige', 'neunen'].includes(kind)) return 'kurz';
+  return 'farbe';
 }

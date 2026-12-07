@@ -57,18 +57,21 @@ Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien
 Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
 (wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
 Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
-Sonderpunkte (Fuchs, Karlchen, Doppelkopf; `BOT_TUNING.special` Augen je Punkt). In den Probespielen schmiert
-niemand in unsichere Stiche, Fuchs und Karlchen werden geschont, der Solist zieht mit dem höchsten Trumpf.
-Schwer meldet ein Solo nach geschätzter Gewinnchance (`soloEstimate`: übrige Karten 30-mal verteilen und
-durchspielen, kalibriert mit `scripts/solo-calib.ts`): Lustsolo ab 60 %, mit einer auch im Normalspiel starken
-Hand erst ab 72 %, offenes Pflichtsolo ab 45 %, in den letzten 8 Spielen ab 32 %. Dazu Hochzeit, Armut und
-sichere Absagen. Re/Kontra nach tills Faustregel: mindestens 7 Trümpfe, Dulle oder Pik Dame (bzw. zweite
-Kreuz Dame oder Schwein) und Asse in zwei Fehlfarben.
+Sonderpunkte (Fuchs, Karlchen, Doppelkopf; `BOT_TUNING.special` Augen je Punkt). In den Probespielen holt der
+Ausspieler zuerst sichere Stiche ab (Fehl vor Trumpf), der Solist zieht mit dem höchsten Trumpf und hebt Trümpfe
+zum Stechen auf, niemand schmiert in unsichere Stiche, Fuchs und Karlchen werden geschont.
+Schwer meldet ein Solo nach geschätzter Gewinnchance (`soloEstimate`: übrige Karten verteilen und mit offenen
+Karten durchspielen; alle erlaubten Soli grob mit 8, die besten zwei mit 30 Verteilungen; kalibriert mit
+`scripts/solo-calib.ts`): Lustsolo ab 75 %, mit einer auch im Normalspiel starken Hand ab 85 %, offenes
+Pflichtsolo ab 50 %, in den letzten 8 Spielen ab 35 %. Dauer etwa 30 ms. Dazu Hochzeit, Armut und sichere
+Absagen. Re/Kontra nach tills Faustregel: mindestens 7 Trümpfe, Dulle oder Pik Dame (bzw. zweite Kreuz Dame
+oder Schwein) und Asse in zwei Fehlfarben.
 Messung mit `npx vite-node scripts/bot-arena.ts A B Spiele` (Duplikat: jedes Blatt zweimal mit getauschten Plätzen;
 `TUNE_A`/`TUNE_B` für getrennte Stellschrauben), Punkte je Spieler und Spiel: leicht +0,59 gegen random,
-random+ +0,21 gegen random, mittel +0,23 gegen leicht (+5 Augen), schwer +0,59 gegen mittel (+15 Augen).
-Soli von schwer: 7 % der Spiele, davon 74 % gewonnen (vorher 3 %, kaum gewonnen). Sonderpunkte, Fuchs-Schonung
-und tills Ansageregel ändern die Spielstärke messbar nicht (je ±0,05 Punkte, im Rauschen).
+random+ +0,21 gegen random, mittel +0,23 gegen leicht, schwer +0,5 gegen mittel (mittel nutzt dieselben
+verbesserten Probespiele). Die neue Ausspielweise bringt +0,07 gegenüber der alten. Soli von schwer: etwa 8 %
+der Spiele, davon rund 74 % gewonnen. tills Beispielhände (Dezember 2026): D wird als Bubensolo gespielt
+(Schätzung 85 %), bei B und C findet er ein Kreuz-Solo mit zehn Trümpfen (70 %+), bei A ein reines Pik-Solo.
 
 `randomBotAction` (bot.ts) spielt zufällig, aber regelkonform, für Tests und als Platzhalter-Computergegner.
 

@@ -193,10 +193,10 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
 export const BOT_TUNING = { samples: 40, mittelSamples: 12, pflichtSolo: 8.5, announce: true, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
-  /** Solo (schwer): so viele Solo-Arten genau schätzen, ab diesem Faustwert, mit so vielen Verteilungen. */
-  soloKinds: 3, soloPrefilter: 6, soloSamples: 30,
+  /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
+  soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötige Gewinnchance: Lustsolo, Lustsolo bei auch im Normalspiel starker Hand, Pflichtsolo, Pflichtsolo kurz vor Schluss. */
-  soloWin: 0.6, soloWinStrongNormal: 0.72, pflichtWin: 0.45, pflichtWinLate: 0.32, pflichtSoon: 8,
+  soloWin: 0.75, soloWinStrongNormal: 0.85, pflichtWin: 0.5, pflichtWinLate: 0.35, pflichtSoon: 8,
 };
 
 /**
@@ -212,12 +212,15 @@ function chooseReservation(state: GameState, seat: Seat, rng: () => number): Res
   const owes = state.config.rules.pflichtsolo && state.config.owesPflichtsolo[seat];
   if (!has('gesund')) return bestSolo(state, seat, options)?.r ?? options[0]!; // Vorführung: ein Solo muss her.
   // Vorauswahl nach Faustwert, dann genau schätzen.
-  const ranked = soli.map((r) => ({ r, v: soloValue(hand, r.kind) })).sort((a, b) => b.v - a.v).slice(0, BOT_TUNING.soloKinds);
+  // Alle erlaubten Soli grob schätzen (wenige Verteilungen), die besten zwei genauer.
+  // Ein Faustwert allein übersieht zu viel (z. B. Kreuz-Solo mit zehn Trümpfen, starke Bubensoli).
   let best: { r: Reservation; win: number } | null = null;
-  if (ranked.length && ranked[0]!.v >= BOT_TUNING.soloPrefilter) {
-    for (const { r } of ranked) {
-      const { win } = soloEstimate(state, seat, r.kind, BOT_TUNING.soloSamples, rng);
-      if (!best || win > best.win) best = { r, win };
+  if (soli.length && Math.max(...soli.map((r) => soloValue(hand, r.kind))) >= BOT_TUNING.soloPrefilter - 2) {
+    const rough = soli.map((r) => ({ r, win: soloEstimate(state, seat, r.kind, BOT_TUNING.soloRough, rng).win })).sort((x, y) => y.win - x.win);
+    for (const { r, win } of rough.slice(0, 2)) {
+      if (win < 0.15) continue;
+      const fine = soloEstimate(state, seat, r.kind, BOT_TUNING.soloSamples, rng).win;
+      if (!best || fine > best.win) best = { r, win: fine };
     }
   }
   let need = BOT_TUNING.soloWin;
