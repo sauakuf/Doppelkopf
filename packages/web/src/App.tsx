@@ -3,6 +3,8 @@ import { newTable, useTable } from './useTable';
 import { usePrefs } from './prefs';
 import { PrefsCtx } from './prefs-context';
 import { loadArchive, loadTable } from './persist';
+import { usePwa } from './pwa';
+import { Dialog } from './components/Dialog';
 import { GameScreen } from './components/GameScreen';
 import { Settings } from './components/Settings';
 import { Setup } from './components/Setup';
@@ -28,8 +30,17 @@ export default function App() {
   const [early] = useState(() => loadArchive().length === 0);
   const tutorialBtn = <button onClick={() => setInTutorial(true)}>Tutorial</button>;
   const tools = <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>;
+  const pwa = usePwa();
+  const [iosHelp, setIosHelp] = useState(false);
   const menu = (
     <>
+      {pwa.updateReady && (
+        <button className="primary" onClick={pwa.applyUpdate}>
+          Neue Version laden
+        </button>
+      )}
+      {pwa.canInstall && <button onClick={() => void pwa.install()}>Als App installieren</button>}
+      {!pwa.canInstall && pwa.iosHint && <button onClick={() => setIosHelp(true)}>Als App installieren</button>}
       <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
       {!early && tutorialBtn}
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
@@ -51,6 +62,17 @@ export default function App() {
           }}
           onSkip={() => setOfferOpen(false)}
         />
+      )}
+      {iosHelp && (
+        <Dialog title="Als App installieren" onClose={() => setIosHelp(false)}>
+          <p>Auf dem iPhone oder iPad in Safari unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil nach oben) und dann <b>„Zum Home-Bildschirm“</b> wählen.</p>
+          <p>Danach startet Doppelkopf wie eine App, ohne Browserleiste, und läuft auch ohne Internet.</p>
+          <div className="row end">
+            <button className="primary" onClick={() => setIosHelp(false)}>
+              Verstanden
+            </button>
+          </div>
+        </Dialog>
       )}
       {settingsOpen && <Settings prefs={prefs} update={update} onClose={() => setSettingsOpen(false)} />}
       {setupOpen && (

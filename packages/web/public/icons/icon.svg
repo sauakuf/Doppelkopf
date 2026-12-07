@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="0" fill="#123726"/>
+  <circle cx="256" cy="256" r="230" fill="#1c4a33"/>
+  <g transform="translate(256 270)">
+    <g transform="rotate(-14) translate(-62 0)">
+      <rect x="-80" y="-120" width="160" height="230" rx="16" fill="#f8f2e6" stroke="#c9b99a" stroke-width="4"/>
+      <text x="-60" y="-78" font-family="Georgia, serif" font-weight="700" font-size="44" fill="#b8232c">10</text>
+      <path d="M0 -22 C-14 -50 -58 -44 -58 -10 C-58 22 -18 42 0 66 C18 42 58 22 58 -10 C58 -44 14 -50 0 -22Z" fill="#c8312b"/>
+    </g>
+    <g transform="rotate(10) translate(56 -8)">
+      <rect x="-80" y="-120" width="160" height="230" rx="16" fill="#fffaf0" stroke="#c9b99a" stroke-width="4"/>
+      <text x="-62" y="-78" font-family="Georgia, serif" font-weight="700" font-size="44" fill="#1f1a14">D</text>
+      <g fill="#1f1a14" transform="translate(0 0)">
+        <circle cx="0" cy="-34" r="24"/><circle cx="-28" cy="6" r="24"/><circle cx="28" cy="6" r="24"/>
+        <path d="M-7 4 L7 4 L14 60 L-14 60Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

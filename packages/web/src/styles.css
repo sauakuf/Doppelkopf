@@ -474,3 +474,46 @@ button.read { font-size: 14px; }
 .gear-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; padding: 12px; border-radius: 12px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); }
 .gear-pop button { width: 100%; text-align: left; }
 .gear-pop .field { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; }
+
+/* Smartphone / installierte App */
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+button, select, summary, label { touch-action: manipulation; }
+.backs, .tc, .trick img { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.scrim { padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+
+/* Handy quer: wenig Höhe. Gegner links und rechts neben Stich und oberem Gegner, Hand darunter. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --cw: clamp(40px, 14.5vh, 72px); }
+  .bar { padding: 2px max(10px, env(safe-area-inset-left)); gap: 2px 12px; }
+  .bar h1 { font-size: 18px; }
+  .info { font-size: 13px; flex-basis: auto; order: 0; }
+  .tools button, .gear > summary { min-height: 34px; height: 34px; padding: 4px 10px; }
+  .gear > summary { width: 36px; }
+  .layout { padding: 2px 6px 6px; }
+  .table {
+    grid-template-columns: minmax(80px, 1fr) minmax(0, 3fr) minmax(80px, 1fr);
+    grid-template-areas: 'left top right' 'left mid right' 'me me me';
+    grid-template-rows: auto 1fr auto;
+    min-height: calc(100dvh - 44px);
+    gap: 2px;
+  }
+  .log { position: absolute; left: 0; top: 0; z-index: 2; padding: 4px 8px; font-size: 12px; max-width: 30%; }
+  .log h2 { font-size: 13px; margin: 0; }
+  .log .small { display: none; }
+  .opp { gap: 2px; }
+  .seatinfo { padding: 2px 8px; font-size: 13px; gap: 2px 6px; }
+  .opp.left .seatinfo, .opp.right .seatinfo { flex-direction: column; border-radius: 10px; }
+  .backs img { width: calc(var(--cw) * 0.34); }
+  .opp.left .backs, .opp.right .backs { padding-top: calc(var(--cw) * 0.42); }
+  .opp.left .backs img, .opp.right .backs img { margin-top: calc(var(--cw) * -0.42); }
+  .trickzone { gap: 2px; }
+  .trick { width: calc(var(--cw) * 3); height: calc(var(--ch) * 1.75); }
+  .me { gap: 2px; }
+  .me > .seatinfo { position: absolute; left: 0; bottom: calc(var(--ch) * 1.35 + 12px); }
+  .handrow > .announce { position: absolute; right: 0; bottom: calc(var(--ch) * 1.35 + 12px); z-index: 2; }
+  .handrow.zwei { display: contents; }
+  .hand.gross, .hand.zwei, .hand.reihe, .compact .hand.gross, .compact .hand.zwei { --cw: clamp(44px, min(9vw, 19vh), 90px); }
+  .hand { padding-top: 4px; }
+  .status { font-size: 14px; }
+}

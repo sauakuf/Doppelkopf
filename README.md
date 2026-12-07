@@ -122,6 +122,12 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
   (Punkte der Partner, wenn der Spieler für seine Partei als Erster angesagt hat). Filter nach Spielart: Normalspiel,
   Hochzeit, Solo selbst/als Gegner, Armut selbst/angenommen/als Gegner. „Diese Runde“ oder „Alle Runden“ (beim
   Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
+- Smartphone-App (PWA): `public/manifest.webmanifest`, Symbole in `public/icons/` (Dulle und Kreuz Dame), Schriften
+  selbst gehostet in `public/fonts/` (Alegreya, SIL Open Font License), `src/pwa.ts` meldet den Service Worker an,
+  bietet „Als App installieren“ im Zahnrad-Menü (auf dem iPhone mit Anleitung) und „Neue Version laden“. Der Service
+  Worker entsteht beim Build aus `src/sw-template.js` (Plugin in `vite.config.ts`): alle Dateien werden vorab
+  gespeichert, das Spiel läuft danach ohne Internet. Er wird nur auf einer eigenen https-Seite aktiv, nicht im Artifact.
+  Handy quer: eigene Anordnung für niedrige Bildschirme (Gegner seitlich, Hand unten, alles ohne Scrollen).
 - Kopfleiste im Spiel: Tempo, Einstellungen, Neue Runde und „Ich möchte aufhören“ liegen hinter dem Zahnrad;
   „Tutorial“ bleibt sichtbar, bis die erste Runde zu Ende gespielt ist.
 - Einstellung „Tisch“: Standard oder Kompakt (Gegnerkarten klein und eng gestapelt, kleinerer Stich, mehr Platz für die Hand).
