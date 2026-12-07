@@ -19,7 +19,7 @@ import { type Prefs } from '../prefs';
 import { sortByOrder } from '../sort';
 import { useDragReorder } from '../drag';
 import { cardSrc, contractLabel, nameOf } from '../table-info';
-import { useAnnounceBanner, useReminder } from '../hooks';
+import { useAnnounceBanner, useReminder, useVibration } from '../hooks';
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat } from './Chat';
@@ -101,7 +101,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
     if (!canSeeReport) setReportOpen(false);
   }, [canSeeReport]);
   const nudge = useReminder(table, prefs, paused || !!tutorial);
+  useVibration(table, prefs, paused);
   const [selected, setSelected] = useState<string[]>([]);
+  const [lifted, setLifted] = useState<string | null>(null);
+  useEffect(() => setLifted(null), [table.game]);
   useEffect(() => setSelected([]), [table.session, table.game.initialHands]);
   const g = table.game;
   const h = table.human;
@@ -143,7 +146,14 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
       setSelected(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
       return;
     }
-    if (legal.has(id) && !blocked) act({ type: 'play', seat: h, card: id });
+    if (!legal.has(id) || blocked) return;
+    // Mit Bestätigung: erster Tipp hebt die Karte an, zweiter legt sie.
+    if (prefs.confirmPlay && !tutorial && lifted !== id) {
+      setLifted(id);
+      return;
+    }
+    setLifted(null);
+    act({ type: 'play', seat: h, card: id });
   };
 
   const myParty = g.parties[h] ?? null;
@@ -299,7 +309,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 return (
                   <button
                     key={id}
-                    className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''}`}
+                    className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''}`}
                     {...drag.handlers(id)}
                     onClick={() => onCard(c)}
                     aria-disabled={!(playable || selecting > 0)}

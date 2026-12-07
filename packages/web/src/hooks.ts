@@ -20,10 +20,37 @@ export function useReminder(table: Table, prefs: Prefs, paused = false): boolean
     const id = window.setInterval(() => {
       setNudge(true);
       playReminderSound(sound);
+      if (prefs.vibrate) buzz(200);
     }, seconds * 1000);
     return () => window.clearInterval(id);
-  }, [g, seconds, sound]);
+  }, [g, seconds, sound, prefs.vibrate]);
   return nudge;
+}
+
+/** Kurz vibrieren, wo das Gerät es kann (Android; iPhones haben keine Vibration für Webseiten). */
+export function buzz(pattern: number | number[]): void {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // ohne Vibration weiter
+  }
+}
+
+/** Vibration, wenn du an den Zug kommst und wenn du einen Stich bekommst. */
+export function useVibration(table: Table, prefs: Prefs, paused = false): void {
+  const g = table.game;
+  const mine = !paused && actorOf(g) === table.human && g.phase !== 'finished';
+  const wasMine = useRef(mine);
+  const tricks = useRef(g.tricks.length);
+  useEffect(() => {
+    if (prefs.vibrate && mine && !wasMine.current) buzz(35);
+    wasMine.current = mine;
+  }, [mine, prefs.vibrate]);
+  useEffect(() => {
+    const n = g.tricks.length;
+    if (prefs.vibrate && n > tricks.current && g.tricks[n - 1]!.winner === table.human) buzz([25, 70, 25]);
+    tricks.current = n;
+  }, [g.tricks, table.human, prefs.vibrate]);
 }
 
 export interface Banner {

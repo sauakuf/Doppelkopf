@@ -4,7 +4,7 @@ import { type Prefs, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, type Han
 import { REMINDER_SOUNDS, playAnnounceSound, playReminderSound } from '../notify';
 import { DEFAULT_NORMAL_ORDER } from '../sort';
 import { useDragReorder } from '../drag';
-import { BASE } from '../table-info';
+import { BASE, faceSrc } from '../table-info';
 import { useTick } from '../hooks';
 import { Dialog } from './Dialog';
 
@@ -46,6 +46,32 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
           </button>
         ))}
       </div>
+      <h3 className="sub">Karten</h3>
+      <div className="choices">
+        {[false, true].map((on) => (
+          <button key={String(on)} className="choice" aria-pressed={prefs.fourColor === on} onClick={() => update({ fourColor: on })}>
+            <span className="demo-cards">
+              {['karo-A', 'herz-A', 'kreuz-A', 'pik-A'].map((f) => (
+                <img key={f} src={on ? `${BASE}${f.startsWith('karo') || f.startsWith('kreuz') ? 'cards4' : 'cards'}/${f}-1.webp` : `${BASE}cards/${f}-1.webp`} alt="" />
+              ))}
+            </span>
+            <b>{on ? 'Vier Farben' : 'Klassisch'}</b>
+            <span className="small">{on ? 'Karo blau, Kreuz grün: leichter zu unterscheiden, auch bei Farbschwäche' : 'Karo und Herz rot, Kreuz und Pik schwarz'}</span>
+          </button>
+        ))}
+      </div>
+      <div className="choices">
+        {[false, true].map((on) => (
+          <button key={String(on)} className="choice" aria-pressed={prefs.confirmPlay === on} onClick={() => update({ confirmPlay: on })}>
+            <b>{on ? 'Mit Bestätigung' : 'Ein Tipp'}</b>
+            <span className="small">{on ? 'Erster Tipp hebt die Karte an, zweiter legt sie' : 'Karte wird sofort gelegt'}</span>
+          </button>
+        ))}
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={prefs.vibrate} onChange={(e) => update({ vibrate: e.target.checked })} />
+        Vibrieren, wenn du am Zug bist und wenn du einen Stich bekommst (Android)
+      </label>
       <h3 className="sub">Gelegte Karten</h3>
       <div className="choices">
         {[true, false].map((on) => (
@@ -155,7 +181,7 @@ export function DemoTrick({ animate }: { animate: boolean }) {
   return (
     <span className={`demo ${animate ? '' : 'still'}`} aria-hidden="true">
       {DEMO_CARDS.slice(0, Math.min(n, DEMO_CARDS.length)).map((id, i) => (
-        <img key={id} src={`${BASE}cards/${id}.webp`} alt="" style={{ left: `${14 + i * 26}%`, rotate: `${(i - 1) * 6}deg` }} />
+        <img key={id} src={faceSrc(id)} alt="" style={{ left: `${14 + i * 26}%`, rotate: `${(i - 1) * 6}deg` }} />
       ))}
     </span>
   );
@@ -225,7 +251,7 @@ export function OrderEditor({ order, onChange }: { order: string[]; onChange: (o
       <div className="order">
         {order.map((f) => (
           <span key={f} className="ordercard" {...drag.handlers(f)}>
-            <img src={`${BASE}cards/${f}-1.webp`} alt={cardLabel({ ...(parseFace(f)), copy: 1 })} draggable={false} />
+            <img src={faceSrc(`${f}-1`)} alt={cardLabel({ ...(parseFace(f)), copy: 1 })} draggable={false} />
           </span>
         ))}
       </div>

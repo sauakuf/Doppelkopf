@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { newTable, useTable } from './useTable';
 import { usePrefs } from './prefs';
+import { setFourColor } from './table-info';
 import { PrefsCtx } from './prefs-context';
 import { loadArchive, loadTable } from './persist';
 import { usePwa } from './pwa';
@@ -14,6 +15,7 @@ import { Tutorial, TutorialOffer, tutorialOffered } from './components/Tutorial'
 
 export default function App() {
   const { prefs, update } = usePrefs();
+  setFourColor(prefs.fourColor);
   const [setupOpen, setSetupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [saved] = useState(loadTable);

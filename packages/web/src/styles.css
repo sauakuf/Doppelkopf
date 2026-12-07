@@ -150,6 +150,8 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .card.playable:hover img, .card.playable:focus-visible img { transform: translateY(-16px); }
 .card.dim img { filter: brightness(0.6) saturate(0.7); }
 .card.picked img { transform: translateY(-16px); outline: 3px solid var(--accent); }
+.card.playable.lifted img { transform: translateY(-30px); outline: 3px solid var(--accent); outline-offset: 1px; }
+.card.lifted { z-index: 3; }
 .card:focus-visible { outline: none; }
 
 .error { position: absolute; left: 50%; bottom: calc(var(--ch) + 40px); transform: translateX(-50%); background: #7d2418; color: #fff; padding: 8px 14px; border-radius: 10px; cursor: pointer; z-index: 20; }
@@ -531,3 +533,5 @@ button, select, summary, label { touch-action: manipulation; }
 .show-result { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: #222; word-break: break-all; }
 .share-error { color: #a8261b; }
+.demo-cards { display: flex; justify-content: center; gap: 4px; margin-bottom: 6px; }
+.demo-cards img { width: 36px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }

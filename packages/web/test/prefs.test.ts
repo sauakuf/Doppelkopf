@@ -28,3 +28,24 @@ describe('Einstellungen', () => {
     expect(p).toMatchObject({ theme: 'filz', blockSeconds: 0, showTricks: false, announceMode: 'zeile', remindDeclareSec: 0, notifySound: false });
   });
 });
+
+describe('Neue Einstellungen', () => {
+  it('Bestätigung, Vibration und Vierfarbenblatt haben Standardwerte und werden geprüft', async () => {
+    const { sanitizePrefs } = await import('../src/prefs');
+    const d = sanitizePrefs({});
+    expect([d.confirmPlay, d.vibrate, d.fourColor]).toEqual([false, true, false]);
+    const p = sanitizePrefs({ confirmPlay: true, vibrate: false, fourColor: 'ja' });
+    expect([p.confirmPlay, p.vibrate, p.fourColor]).toEqual([true, false, false]);
+  });
+
+  it('Vierfarbenblatt tauscht nur Karo und Kreuz', async () => {
+    const { faceSrc, setFourColor } = await import('../src/table-info');
+    setFourColor(true);
+    expect(faceSrc('karo-A-1')).toContain('cards4/');
+    expect(faceSrc('kreuz-9-2')).toContain('cards4/');
+    expect(faceSrc('herz-10-1')).toContain('cards/');
+    expect(faceSrc('herz-10-1')).not.toContain('cards4');
+    setFourColor(false);
+    expect(faceSrc('karo-A-1')).not.toContain('cards4');
+  });
+});

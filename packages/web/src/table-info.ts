@@ -8,7 +8,13 @@ export const contractLabel: typeof rawContractLabel = (c, name) =>
 
 export const BASE = import.meta.env.BASE_URL;
 
-export const cardSrc = (c: Card) => `${BASE}cards/${cardId(c)}.webp`;
+let fourColor = false;
+/** Vierfarbenblatt an- oder ausschalten (Karo blau, Kreuz grün). */
+export const setFourColor = (on: boolean) => {
+  fourColor = on;
+};
+export const faceSrc = (id: string) => `${BASE}${fourColor && (id.startsWith('karo') || id.startsWith('kreuz')) ? 'cards4' : 'cards'}/${id}.webp`;
+export const cardSrc = (c: Card) => faceSrc(cardId(c));
 
 export const BACK = `${BASE}cards/back.webp`;
 
