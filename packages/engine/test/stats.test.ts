@@ -9,6 +9,9 @@ import {
   createRng,
   createSession,
   dealHands,
+  defaultConfig,
+  goalEyes,
+  randomBotAction,
   mergeStats,
   nextGame,
   recordGame,
@@ -70,5 +73,21 @@ describe('Statistik', () => {
     const m = mergeStats(a, b);
     const du = m.find((p) => p.name === 'Du')!;
     for (const mode of STAT_MODES) expect(du.modes[mode].games).toBe(a[0]!.modes[mode].games + b[0]!.modes[mode].games);
+  });
+});
+
+describe('Siegziel nach Ansagen (für die Probespiele)', () => {
+  it('goalEyes stimmt mit der Abrechnung überein (zufällige Spiele mit vielen Ansagen)', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const rng = createRng(seed);
+      let g: GameState = createGame(defaultConfig((seed % 4) as 0), dealHands(seed));
+      while (g.phase !== 'finished') g = applyAction(g, randomBotAction(g, rng, { announceRate: 0.25, reservationRate: 0.1 })!);
+      const r = g.result!;
+      if (r.scoring === 'kein-spiel' || r.tricks.re === 0 || r.tricks.kontra === 0) continue;
+      for (const party of ['re', 'kontra'] as const) expect(r.eyes[party] >= goalEyes(g, party), `Spiel ${seed}, ${party}`).toBe(r.winner === party);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(300);
   });
 });

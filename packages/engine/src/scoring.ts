@@ -32,6 +32,20 @@ function wins(own: PartyStats, opp: PartyStats, party: Party): boolean {
   return own.eyes >= (own.level === 0 && opp.level < 0 ? 121 : 120);
 }
 
+/**
+ * Augen, die `party` zum Sieg braucht, nach den bisherigen An- und Absagen (wie `wins`; schwarz
+ * näherungsweise als 240 bzw. 1 Auge). Für die Probespiele der Computergegner.
+ */
+export function goalEyes(state: GameState, party: Party): number {
+  const level = (p: Party) => state.announcements.filter((a) => a.party === p).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
+  const own = level(party);
+  const opp = level(party === 're' ? 'kontra' : 're');
+  if (own >= 1) return own === 4 ? 240 : MEET_ABSAGE[own]!;
+  if (opp >= 1) return opp === 4 ? 1 : BREAK_ABSAGE[opp]!;
+  if (party === 're') return opp === 0 && own < 0 ? 120 : 121;
+  return own === 0 && opp < 0 ? 121 : 120;
+}
+
 /** Punkte nach TSR 7.2.2 (a): unter 90/60/30/schwarz, gutgeschrieben der Gegenpartei von `loser`. */
 function underItems(loser: PartyStats, beneficiary: Party): ScoreItem[] {
   const items: ScoreItem[] = [];

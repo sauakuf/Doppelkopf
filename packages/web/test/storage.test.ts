@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
 import { actorOf, advance, newTable } from '../src/useTable';
-import { archiveRound, loadArchive, loadTable, saveTable } from '../src/persist';
+import { archiveRound, loadArchive, loadStats, loadTable, saveTable } from '../src/persist';
 import { dealInfo, leadSeatOf, nameOf, posOf } from '../src/table-info';
 import { PRESETS } from '../src/rules';
 
@@ -81,6 +81,17 @@ describe('Speichern im Browser', () => {
     expect(a[0]!.endedEarly).toBe(true);
     expect(a[0]!.games).toBe(1);
     expect(a[0]!.players[0]!.name).toBe('Du');
+  });
+
+  it('Statistik aller Runden: wird beim Archivieren aufsummiert, kaputte Daten werden ignoriert', () => {
+    const t = advance(finishGame(newTable('Du', 4, 3)), 4);
+    archiveRound(t.session);
+    archiveRound(t.session);
+    const du = loadStats().find((p) => p.name === 'Du')!;
+    const games = Object.values(du.modes).reduce((a, m) => a + m.games, 0);
+    expect(games).toBe(2 * t.session.games.filter((g) => g.report.result.scoring !== 'kein-spiel').length);
+    localStorage.setItem('doppelkopf.stats.v1', '{"kaputt":1}');
+    expect(loadStats()).toEqual([]);
   });
 });
 

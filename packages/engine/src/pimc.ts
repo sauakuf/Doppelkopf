@@ -1,7 +1,7 @@
 import { type Card, createDeck, eyes, sameCard } from './cards.js';
 import { applyAction, createGame, legalReservations, tricksPerGame, trumpScheme } from './game.js';
 import { isKaroAss, isKreuzBube, isKreuzDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, type TrumpScheme } from './rules.js';
-import { isSoloScoring } from './scoring.js';
+import { goalEyes, isSoloScoring } from './scoring.js';
 import { knownParty } from './simple-bot.js';
 import type { GameState, Party, Seat } from './types.js';
 import type { SoloKind } from './rules.js';
@@ -167,7 +167,7 @@ function partiesFor(state: GameState, hands: Card[][]): Party[] {
 /** Schnelles Ausspielen bis zum Ende mit offenen Karten; Ergebnis aus Sicht von `seat`. */
 function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null): number {
   const r = playoutRaw(state, ctx, deal, parties, seat, first);
-  const goal = parties[seat] === 're' ? 121 : 120;
+  const goal = goalEyes(state, parties[seat]!);
   return r.eyes + (r.eyes >= goal ? 40 : 0) + (r.eyes >= goal + 30 ? 10 : 0) + r.specials * ctx.opts.special;
 }
 
@@ -382,6 +382,7 @@ export function soloGroup(kind: SoloKind): SoloGroup {
 export function partyWinChance(state: GameState, seat: Seat, samples: number, rng: () => number, accept?: (deal: readonly (readonly Card[])[]) => boolean, maxTries = samples * 3): number | null {
   const ctx = context(state, seat, { special: 0, careful: true });
   let wins = 0;
+  const goals = { re: goalEyes(state, 're'), kontra: goalEyes(state, 'kontra') };
   let used = 0;
   for (let i = 0; i < maxTries && used < samples; i++) {
     const deal = sampleHands(state, seat, ctx, rng);
@@ -389,7 +390,7 @@ export function partyWinChance(state: GameState, seat: Seat, samples: number, rn
     const parties = partiesFor(state, deal);
     const r = playoutRaw(state, ctx, deal, parties, seat, null);
     used++;
-    if (r.eyes >= (parties[seat] === 're' ? 121 : 120)) wins++;
+    if (r.eyes >= goals[parties[seat]!]) wins++;
   }
   if (used < Math.min(samples, 8)) return null;
   return wins / used;

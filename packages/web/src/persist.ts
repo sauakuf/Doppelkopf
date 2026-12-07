@@ -94,7 +94,10 @@ export const saveTable = (t: Table) => write(TABLE_KEY, serializeTable(t));
 export const loadArchive = (): ArchivedRound[] => read<ArchivedRound[]>(ARCHIVE_KEY) ?? [];
 
 /** Statistik aller abgeschlossenen Runden (je Spielername zusammengefasst). */
-export const loadStats = (): PlayerStats[] => read<PlayerStats[]>(STATS_KEY) ?? [];
+export function loadStats(): PlayerStats[] {
+  const raw = read<unknown>(STATS_KEY);
+  return Array.isArray(raw) ? (raw as PlayerStats[]).filter((p) => p && typeof p.name === 'string' && p.modes && typeof p.modes === 'object') : [];
+}
 
 export function archiveRound(s: SessionState): void {
   write(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
