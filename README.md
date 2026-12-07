@@ -56,11 +56,19 @@ Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien
 `GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel` und `schwer`.
 Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
 (wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
-Karte schnell zu Ende (12 bzw. 40 Stichproben). Schwer spielt zusätzlich Soli (Schwelle per Simulation
-abgestimmt), Hochzeit, Armut, Pflichtsolo und sagt sichere Absagen an.
-Messung mit `npx vite-node scripts/bot-arena.ts A B Spiele` (Duplikat: jedes Blatt zweimal mit getauschten Plätzen),
-Punkte je Spieler und Spiel: leicht +0,59 gegen random, random+ +0,21 gegen random, mittel +0,23 gegen leicht
-(+5 Augen), schwer +0,59 gegen mittel und +0,62 gegen leicht (+15 Augen).
+Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
+Sonderpunkte (Fuchs, Karlchen, Doppelkopf; `BOT_TUNING.special` Augen je Punkt). In den Probespielen schmiert
+niemand in unsichere Stiche, Fuchs und Karlchen werden geschont, der Solist zieht mit dem höchsten Trumpf.
+Schwer meldet ein Solo nach geschätzter Gewinnchance (`soloEstimate`: übrige Karten 30-mal verteilen und
+durchspielen, kalibriert mit `scripts/solo-calib.ts`): Lustsolo ab 60 %, mit einer auch im Normalspiel starken
+Hand erst ab 72 %, offenes Pflichtsolo ab 45 %, in den letzten 8 Spielen ab 32 %. Dazu Hochzeit, Armut und
+sichere Absagen. Re/Kontra nach tills Faustregel: mindestens 7 Trümpfe, Dulle oder Pik Dame (bzw. zweite
+Kreuz Dame oder Schwein) und Asse in zwei Fehlfarben.
+Messung mit `npx vite-node scripts/bot-arena.ts A B Spiele` (Duplikat: jedes Blatt zweimal mit getauschten Plätzen;
+`TUNE_A`/`TUNE_B` für getrennte Stellschrauben), Punkte je Spieler und Spiel: leicht +0,59 gegen random,
+random+ +0,21 gegen random, mittel +0,23 gegen leicht (+5 Augen), schwer +0,59 gegen mittel (+15 Augen).
+Soli von schwer: 7 % der Spiele, davon 74 % gewonnen (vorher 3 %, kaum gewonnen). Sonderpunkte, Fuchs-Schonung
+und tills Ansageregel ändern die Spielstärke messbar nicht (je ±0,05 Punkte, im Rauschen).
 
 `randomBotAction` (bot.ts) spielt zufällig, aber regelkonform, für Tests und als Platzhalter-Computergegner.
 

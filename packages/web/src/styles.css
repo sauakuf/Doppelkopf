@@ -410,3 +410,28 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .rules .errors { color: #a8261b; font-weight: 600; margin: 8px 0; padding-left: 20px; }
 .rules-summary { margin: 4px 0 0; padding-left: 18px; }
 .rules-summary li { margin: 2px 0; }
+
+/* Begleitfiguren im Tutorial */
+.companions { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 14px 0; }
+.companion { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 10px 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.45); border: 2px solid transparent; cursor: pointer; font: inherit; color: inherit; }
+.companion:hover, .companion:focus-visible { border-color: var(--accent, #8a5f1c); background: rgba(255, 255, 255, 0.7); }
+.companion.chosen { border-color: var(--accent, #8a5f1c); }
+.companion .avatar { width: 120px; height: 120px; background: linear-gradient(#f3e9d6, #e9dcc3); border-radius: 50%; }
+.companion b { font-size: 17px; }
+.companion-foot { align-items: center; gap: 12px; flex-wrap: wrap; }
+.lesson-page.with-companion { display: grid; grid-template-columns: 130px 1fr; gap: 18px; align-items: start; }
+.companion-side { position: sticky; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.companion-side .avatar { width: 130px; height: 130px; background: linear-gradient(#f3e9d6, #e9dcc3); border-radius: 50%; }
+.lesson-main { min-width: 0; }
+.hello { font-style: italic; margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--accent, #8a5f1c); background: rgba(138, 95, 28, 0.07); border-radius: 0 8px 8px 0; }
+.says { display: flex; gap: 10px; align-items: flex-start; }
+.says p { margin-top: 0; }
+.avatar.mini { flex: 0 0 auto; width: 54px; height: 54px; background: linear-gradient(#f3e9d6, #e9dcc3); border-radius: 50%; }
+button.read { font-size: 14px; }
+@media (max-width: 640px) {
+  .lesson-page.with-companion { grid-template-columns: 1fr; }
+  .companion-side { position: static; flex-direction: row; }
+  .companion-side .avatar { width: 64px; height: 64px; }
+  .companions { grid-template-columns: repeat(2, 1fr); }
+  .companion .avatar { width: 90px; height: 90px; }
+}

@@ -185,6 +185,8 @@ export interface GameConfig {
   forcedSoloist: Seat | null;
   /** Sitze, die nicht bedienen müssen (Computerstufe „random+“). Fehlt = alle müssen bedienen. */
   revokeAllowed?: [boolean, boolean, boolean, boolean];
+  /** Wie viele Spiele der Runde nach diesem noch regulär folgen (für die Computergegner; fehlt = unbekannt). */
+  dealsLeft?: number;
 }
 
 export type GameAction =

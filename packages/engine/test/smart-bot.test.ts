@@ -12,6 +12,10 @@ import {
   dealHands,
   defaultConfig,
   legalPlays,
+  soloEstimate,
+  createSession,
+  nextGame,
+  resolveTableSettings,
 } from '../src/index.js';
 import { handsWith } from './helpers.js';
 
@@ -83,5 +87,36 @@ describe('botAction (Stärkestufen)', () => {
       return a;
     };
     expect(pick('kreuz-D-2 pik-D-1 pik-D-2')).toEqual(pick('herz-A-1 herz-A-2 pik-A-2'));
+  });
+});
+
+describe('tills Strategien (schwer)', () => {
+  const gesundAll = (s: GameState) => {
+    while (s.phase === 'reservations') s = applyAction(s, { type: 'declare', seat: s.turn!, reservation: { type: 'gesund' } });
+    return s;
+  };
+
+  it('Solo-Schätzung: klare Hand fast sicher, schwache Hand chancenlos', () => {
+    const strong = createGame(defaultConfig(3), handsWith({ 0: 'herz-10-1 herz-10-2 kreuz-D-1 kreuz-D-2 pik-D-1 pik-D-2 herz-D-1 herz-D-2 kreuz-A-1 kreuz-A-2 pik-A-1 pik-A-2' }));
+    const weak = createGame(defaultConfig(3), handsWith({ 0: 'karo-9-1 karo-9-2 herz-9-1 herz-9-2 kreuz-9-1 kreuz-9-2 pik-9-1 pik-9-2 herz-K-1 pik-K-1 kreuz-K-1 karo-K-1' }));
+    expect(soloEstimate(strong, 0, 'damen', 30, createRng(1)).win).toBeGreaterThan(0.9);
+    expect(soloEstimate(weak, 0, 'karo', 30, createRng(1)).win).toBeLessThan(0.1);
+    // Mit der klaren Hand meldet schwer ein Solo, mit der schwachen nicht.
+    const a = botAction(strong, 0, 'schwer', createRng(2));
+    expect(a?.type === 'declare' && a.reservation.type).toBe('solo');
+  });
+
+  it('Re-Ansage nach Faustregel: 7 Trümpfe, Dulle, Asse in zwei Fehlfarben', () => {
+    const yes = gesundAll(createGame(defaultConfig(3), handsWith({ 0: 'kreuz-D-1 herz-10-1 karo-D-1 herz-B-1 karo-B-1 karo-10-1 karo-K-1 kreuz-A-1 pik-A-1 pik-9-1 herz-9-1 kreuz-9-1' })));
+    const a = botAction(yes, 0, 'schwer', createRng(3));
+    expect(a).toEqual({ type: 'announce', seat: 0, level: 're-kontra' });
+    // Nur eine Fehlfarbe mit Ass: keine Ansage.
+    const no = gesundAll(createGame(defaultConfig(3), handsWith({ 0: 'kreuz-D-1 herz-10-1 karo-D-1 herz-B-1 karo-B-1 karo-10-1 karo-K-1 kreuz-A-1 kreuz-9-1 pik-9-1 herz-9-1 kreuz-K-1' })));
+    expect(botAction(no, 0, 'schwer', createRng(3))?.type).toBe('play');
+  });
+
+  it('die Spielrunde sagt den Computern, wie viele Spiele noch kommen', () => {
+    const session = createSession(['Du'], resolveTableSettings({ playerCount: 1, rounds: 4 }));
+    expect(nextGame(session)!.config.dealsLeft).toBe(15);
   });
 });

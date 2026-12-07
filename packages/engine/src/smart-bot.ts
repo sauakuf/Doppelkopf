@@ -2,7 +2,7 @@ import { type Card, cardId, eyes } from './cards.js';
 import { legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { simpleBotAction } from './simple-bot.js';
-import { pimcChoose } from './pimc.js';
+import { pimcChoose, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 
 /** Spielstärke der Computergegner. */
@@ -25,7 +25,7 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
   switch (state.phase) {
     case 'reservations':
       if (state.turn !== seat) return null;
-      return { type: 'declare', seat, reservation: level === 'schwer' ? chooseReservation(state, seat) : basicReservation(state, seat) };
+      return { type: 'declare', seat, reservation: level === 'schwer' ? chooseReservation(state, seat, rng) : basicReservation(state, seat) };
     case 'armut-angebot': {
       if (state.turn !== seat) return null;
       const hand = state.hands[seat]!;
@@ -80,7 +80,7 @@ function lookahead(state: GameState, seat: Seat, rng: () => number, samples: num
   // Gleiche Karten (zwei Exemplare) nur einmal bewerten.
   const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
   if (faces.length === 1) return faces[0]!;
-  return pimcChoose(state, seat, faces, samples, rng);
+  return pimcChoose(state, seat, faces, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful });
 }
 
 // ---------------------------------------------------------------------------
@@ -113,11 +113,14 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel): Game
   const opponentsAnnounced = state.announcements.some((a) => a.party !== party);
 
   if (own.length === 0 && legal.includes('re-kontra') && state.tricks.length === 0) {
-    const strong = soloist
-      ? trumps >= 8 && high >= 3
-      : party === 're'
-        ? trumps >= 7 && high >= 2 && trumps + aces >= 8
-        : trumps >= 7 && high >= 3;
+    // Faustregel (till): mindestens 7 Trümpfe, Dulle oder eine weitere hohe Dame (Pik Dame,
+    // zweite Kreuz Dame) bzw. ein Schwein, und Asse in zwei Fehlfarben. Gilt für Re wie Kontra.
+    const hand = state.hands[seat]!;
+    const scheme = trumpScheme(state);
+    const has = (suit: string, rank: string) => hand.filter((c) => c.suit === suit && c.rank === rank && isTrump(c, scheme)).length;
+    const extraHigh = has('herz', '10') > 0 || has('pik', 'D') > 0 || has('kreuz', 'D') >= (party === 're' ? 2 : 1) || state.schweine.some((x) => x.holder === seat);
+    const aceSuits = new Set(hand.filter((c) => c.rank === 'A' && !isTrump(c, scheme)).map((c) => c.suit)).size;
+    const strong = soloist ? trumps >= 8 && high >= 3 : BOT_TUNING.annRule === 'till' ? trumps >= 7 && extraHigh && aceSuits >= 2 : party === 're' ? trumps >= 7 && high >= 2 && trumps + aces >= 8 : trumps >= 7 && high >= 3;
     const reply = opponentsAnnounced && trumps >= 6 && high >= 2;
     if (strong || reply) return { type: 'announce', seat, level: 're-kontra' };
   }
@@ -189,17 +192,51 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 40, mittelSamples: 12, solo: 9.6, pflichtSolo: 8.5, announce: true };
+export const BOT_TUNING = { samples: 40, mittelSamples: 12, pflichtSolo: 8.5, announce: true, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+  /** Solo (schwer): so viele Solo-Arten genau schätzen, ab diesem Faustwert, mit so vielen Verteilungen. */
+  soloKinds: 3, soloPrefilter: 6, soloSamples: 30,
+  /** Nötige Gewinnchance: Lustsolo, Lustsolo bei auch im Normalspiel starker Hand, Pflichtsolo, Pflichtsolo kurz vor Schluss. */
+  soloWin: 0.6, soloWinStrongNormal: 0.72, pflichtWin: 0.45, pflichtWinLate: 0.32, pflichtSoon: 8,
+};
 
-function chooseReservation(state: GameState, seat: Seat): Reservation {
+/**
+ * Schwer: Solo nach geschätzter Gewinnchance (`soloEstimate`: übrige Karten vielfach verteilen
+ * und durchspielen). Wie till abwägt: Mit einer Hand, die auch im Normalspiel klar gewinnt, lieber
+ * gesund und Re ansagen; ein offenes Pflichtsolo eher spielen, je weniger Spiele noch kommen.
+ */
+function chooseReservation(state: GameState, seat: Seat, rng: () => number): Reservation {
   const options = legalReservations(state, seat);
   const has = (t: Reservation['type']) => options.find((r) => r.type === t);
-  const solo = bestSolo(state, seat, options);
+  const hand = state.hands[seat]!;
+  const soli = options.filter((r): r is Extract<Reservation, { type: 'solo' }> => r.type === 'solo');
   const owes = state.config.rules.pflichtsolo && state.config.owesPflichtsolo[seat];
-  const threshold = owes ? BOT_TUNING.pflichtSolo : BOT_TUNING.solo;
-  if (!has('gesund')) return solo?.r ?? options[0]!; // Vorführung: ein Solo muss her.
-  if (solo && solo.v >= threshold) return solo.r;
+  if (!has('gesund')) return bestSolo(state, seat, options)?.r ?? options[0]!; // Vorführung: ein Solo muss her.
+  // Vorauswahl nach Faustwert, dann genau schätzen.
+  const ranked = soli.map((r) => ({ r, v: soloValue(hand, r.kind) })).sort((a, b) => b.v - a.v).slice(0, BOT_TUNING.soloKinds);
+  let best: { r: Reservation; win: number } | null = null;
+  if (ranked.length && ranked[0]!.v >= BOT_TUNING.soloPrefilter) {
+    for (const { r } of ranked) {
+      const { win } = soloEstimate(state, seat, r.kind, BOT_TUNING.soloSamples, rng);
+      if (!best || win > best.win) best = { r, win };
+    }
+  }
+  let need = BOT_TUNING.soloWin;
+  if (owes) {
+    const left = state.config.dealsLeft;
+    need = left !== undefined && left < BOT_TUNING.pflichtSoon ? BOT_TUNING.pflichtWinLate : BOT_TUNING.pflichtWin;
+  } else if (normalGameStrong(state, seat)) need = BOT_TUNING.soloWinStrongNormal;
+  if (best && best.win >= need) return best.r;
   if (has('hochzeit')) return has('hochzeit')!;
   if (has('armut')) return has('armut')!;
   return has('gesund')!;
+}
+
+/** Würde diese Hand im Normalspiel Re/Kontra ansagen (tills Faustregel)? */
+function normalGameStrong(state: GameState, seat: Seat): boolean {
+  const hand = state.hands[seat]!;
+  const trumps = hand.filter((c) => isTrump(c, 'karo'));
+  const count = (suit: string, rank: string) => hand.filter((c) => c.suit === suit && c.rank === rank).length;
+  const extraHigh = count('herz', '10') > 0 || count('pik', 'D') > 0 || count('kreuz', 'D') >= 2;
+  const aceSuits = new Set(hand.filter((c) => c.rank === 'A' && c.suit !== 'karo').map((c) => c.suit)).size;
+  return trumps.length >= 7 && extraHigh && aceSuits >= 2;
 }

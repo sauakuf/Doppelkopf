@@ -12,6 +12,8 @@ import { RulesEditor } from '../src/components/RulesEditor';
 import { Final, Result } from '../src/components/Results';
 import { Scores } from '../src/components/Scores';
 import { PRESETS } from '../src/rules';
+import { Tutorial } from '../src/components/Tutorial';
+import { COMPANIONS, loadCompanion, saveCompanion } from '../src/companions';
 
 /** Rauchtests: jede Ansicht lässt sich in typischen Zuständen ohne Fehler aufbauen. */
 class MemoryStorage {
@@ -70,5 +72,21 @@ describe('Oberfläche baut sich auf', () => {
 
   it('Einstellungen', () => {
     expect(html(<Settings prefs={DEFAULT_PREFS} update={() => {}} onClose={() => {}} />)).toContain('Fertig');
+  });
+
+  it('Tutorial: erst alle Figuren zur Auswahl, danach begleitet die gewählte Figur', () => {
+    const tut = () => html(<Tutorial prefs={DEFAULT_PREFS} paused={false} tools={null} onExit={() => {}} />);
+    const pick = tut();
+    expect(pick).toContain('Wer soll dich begleiten?');
+    for (const c of COMPANIONS) expect(pick).toContain(c.name);
+    expect(pick).toContain('Ohne Begleiter');
+    saveCompanion({ id: 'rosi', autoRead: false });
+    expect(loadCompanion()).toEqual({ id: 'rosi', autoRead: false });
+    const lesson = tut();
+    expect(lesson).not.toContain('Wer soll dich begleiten?');
+    expect(lesson).toContain('Wirtin Rosi');
+    expect(lesson).toContain('Schätzchen');
+    saveCompanion({ id: 'gibtsnicht', autoRead: true });
+    expect(loadCompanion()).toEqual({ id: null, autoRead: true });
   });
 });

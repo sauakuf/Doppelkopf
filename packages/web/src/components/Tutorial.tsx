@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Card, parseCardId } from '@doppelkopf/engine';
 import { type Prefs } from '../prefs';
 import { actorOf, useTable } from '../useTable';
@@ -6,6 +6,52 @@ import { cardSrc, nameOf } from '../table-info';
 import { hintFor, tutorialTable } from '../tutorial';
 import { GameScreen } from './GameScreen';
 import { Dialog } from './Dialog';
+import { COMPANIONS, type Companion, type CompanionChoice, canSpeak, companionById, loadCompanion, saveCompanion, speak, stopSpeaking } from '../companions';
+
+/** Zeichnung einer Begleitfigur. Die SVG-Inhalte sind feste Daten aus companions.ts. */
+export function Avatar({ c, className }: { c: Companion; className?: string }) {
+  return <svg className={`avatar ${className ?? ''}`} viewBox="0 0 220 220" role="img" aria-label={c.name} dangerouslySetInnerHTML={{ __html: c.svg }} />;
+}
+
+/** Vorlesen-Knopf; liest den Text mit der Stimme der Figur. */
+function ReadButton({ text, c }: { text: () => string; c: Companion | null }) {
+  if (!canSpeak()) return null;
+  return (
+    <button type="button" className="read" onClick={() => speak(text(), c)} title="Vorlesen">
+      🔊 Vorlesen
+    </button>
+  );
+}
+
+/** Auswahl der Begleitfigur beim Start des Tutorials. */
+function CompanionPicker({ choice, onPick }: { choice: CompanionChoice | null; onPick: (c: CompanionChoice) => void }) {
+  const autoRead = choice?.autoRead ?? false;
+  const [auto, setAuto] = useState(autoRead);
+  return (
+    <>
+      <h2>Wer soll dich begleiten?</h2>
+      <p>Such dir eine Figur aus. Sie erklärt dir die Lektionen und gibt dir in den Übungsspielen Tipps. Du kannst sie jederzeit wechseln, indem du hierher zurückgehst.</p>
+      <div className="companions">
+        {COMPANIONS.map((c) => (
+          <button key={c.id} className={`companion ${choice?.id === c.id ? 'chosen' : ''}`} onClick={() => onPick({ id: c.id, autoRead: auto })}>
+            <Avatar c={c} />
+            <b>{c.name}</b>
+            <span className="small">{c.tagline}</span>
+          </button>
+        ))}
+      </div>
+      <div className="row end companion-foot">
+        {canSpeak() && (
+          <label className="check">
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+            Texte automatisch vorlesen
+          </label>
+        )}
+        <button onClick={() => onPick({ id: null, autoRead: false })}>Ohne Begleiter</button>
+      </div>
+    </>
+  );
+}
 
 const OFFER_KEY = 'doppelkopf.tutorialOffered';
 
@@ -289,9 +335,10 @@ function ExampleViewer({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Step = { kind: 'lesson'; lesson: Lesson } | { kind: 'game'; stage: 1 | 2 } | { kind: 'example' } | { kind: 'done' };
+type Step = { kind: 'pick' } | { kind: 'lesson'; lesson: Lesson } | { kind: 'game'; stage: 1 | 2 } | { kind: 'example' } | { kind: 'done' };
 
 const STEPS: Step[] = [
+  { kind: 'pick' },
   ...LESSONS_BASICS.map((lesson) => ({ kind: 'lesson', lesson }) as Step),
   { kind: 'game', stage: 1 },
   ...LESSONS_SPECIALS.map((lesson) => ({ kind: 'lesson', lesson }) as Step),
@@ -301,7 +348,7 @@ const STEPS: Step[] = [
 ];
 
 /** Ein Übungsspiel: fester Tisch, wird nicht gespeichert, mit Tipps. */
-function TutorialGame({ stage, prefs, paused, tools, onDone }: { stage: 1 | 2; prefs: Prefs; paused: boolean; tools: ReactNode; onDone: () => void }) {
+function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead }: { stage: 1 | 2; prefs: Prefs; paused: boolean; tools: ReactNode; onDone: () => void; companion: Companion | null; autoRead: boolean }) {
   const [open, setOpen] = useState(stage === 1);
   const [showTips, setShowTips] = useState(true);
   // Nach jedem Stich warten die Computer, bis du die Erklärung gelesen hast.
@@ -323,6 +370,10 @@ function TutorialGame({ stage, prefs, paused, tools, onDone }: { stage: 1 | 2; p
         ? `Du hast eine Kreuz Dame, also bist du Re. ${nameOf(table, 2)} hat die andere Kreuz Dame: Ihr spielt zusammen. Bei offenen Karten siehst du das. `
         : 'Jetzt mit Sonderpunkten. Die Karten der anderen sind verdeckt, du kannst sie aber aufdecken. Ansagen sind erlaubt. '
       : '';
+  const tipText = showTips ? intro + hint.text : '';
+  useEffect(() => {
+    if (autoRead && tipText) speak(tipText, companion);
+  }, [autoRead, tipText, companion]);
   return (
     <GameScreen
       ctl={ctl}
@@ -349,14 +400,18 @@ function TutorialGame({ stage, prefs, paused, tools, onDone }: { stage: 1 | 2; p
         hint:
           showTips && (intro || hint.text) ? (
             <>
-              <p>{intro + hint.text}</p>
-              {mustRead && (
-                <div className="row end">
+              <div className={companion ? 'says' : ''}>
+                {companion && <Avatar c={companion} className="mini" />}
+                <p>{intro + hint.text}</p>
+              </div>
+              <div className="row end">
+                <ReadButton text={() => intro + hint.text} c={companion} />
+                {mustRead && (
                   <button className="primary" autoFocus onClick={() => setReadTricks(g.tricks.length)}>
                     Weiter
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </>
           ) : null,
         suggest: showTips ? hint.suggest : null,
@@ -369,8 +424,19 @@ function TutorialGame({ stage, prefs, paused, tools, onDone }: { stage: 1 | 2; p
 
 /** Das Tutorial: Lektionen, zwei Übungsspiele und ein Lehrbeispiel. */
 export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; paused: boolean; tools: ReactNode; onExit: () => void }) {
-  const [index, setIndex] = useState(0);
+  const [choice, setChoice] = useState<CompanionChoice | null>(loadCompanion);
+  // Wer schon gewählt hat, startet direkt mit der ersten Lektion.
+  const [index, setIndex] = useState(() => (loadCompanion() ? 1 : 0));
   const step = STEPS[index]!;
+  const companion = companionById(choice?.id ?? null);
+  const autoRead = !!choice?.autoRead;
+  const pageRef = useRef<HTMLDivElement>(null);
+  const pageText = () => pageRef.current?.innerText ?? '';
+  useEffect(() => {
+    stopSpeaking();
+    if (autoRead && (step.kind === 'lesson' || step.kind === 'done')) speak(pageText(), companion);
+    return stopSpeaking;
+  }, [index, autoRead, companion, step.kind]);
   const next = () => setIndex((i) => Math.min(i + 1, STEPS.length - 1));
   const back = () => setIndex((i) => Math.max(i - 1, 0));
   const exit = <button onClick={onExit}>Tutorial beenden</button>;
@@ -383,6 +449,8 @@ export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; pause
         prefs={prefs}
         paused={paused}
         onDone={next}
+        companion={companion}
+        autoRead={autoRead}
         tools={
           <>
             {tools}
@@ -410,13 +478,36 @@ export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; pause
         <div className="progress" aria-hidden="true">
           <i style={{ width: `${((index + 1) / STEPS.length) * 100}%` }} />
         </div>
-        <article className="lesson-page">
+        <article className={`lesson-page ${companion && step.kind !== 'pick' ? 'with-companion' : ''}`}>
+          {companion && step.kind !== 'pick' && (
+            <aside className="companion-side">
+              <Avatar c={companion} />
+              <span className="small">{companion.name}</span>
+            </aside>
+          )}
+          <div className="lesson-main">
+          {step.kind === 'pick' && (
+            <CompanionPicker
+              choice={choice}
+              onPick={(c) => {
+                saveCompanion(c);
+                setChoice(c);
+                const fig = companionById(c.id);
+                if (fig && c.autoRead) speak(fig.hello, fig);
+                next();
+              }}
+            />
+          )}
           {step.kind === 'lesson' && (
             <>
-              <h2>{step.lesson.title}</h2>
-              {step.lesson.body}
+              <div ref={pageRef}>
+                {index === 1 && companion && <p className="hello">„{companion.hello}“</p>}
+                <h2>{step.lesson.title}</h2>
+                {step.lesson.body}
+              </div>
               <div className="row end">
-                <button disabled={index === 0} onClick={back}>
+                <ReadButton text={pageText} c={companion} />
+                <button onClick={back}>
                   Zurück
                 </button>
                 <button className="primary" autoFocus onClick={next}>
@@ -432,7 +523,7 @@ export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; pause
             </>
           )}
           {step.kind === 'done' && (
-            <>
+            <div ref={pageRef}>
               <h2>Geschafft!</h2>
               <p>Du kennst jetzt die Grundregeln, die Trümpfe und die wichtigsten Sonderpunkte. Im richtigen Spiel kommen noch Vorbehalte dazu:</p>
               <ul>
@@ -448,13 +539,15 @@ export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; pause
               </ul>
               <p>Tipps findest du dort keine mehr. Viel Spaß!</p>
               <div className="row end">
+                <ReadButton text={pageText} c={companion} />
                 <button onClick={() => setIndex(0)}>Noch einmal von vorn</button>
                 <button className="primary" autoFocus onClick={onExit}>
                   Zum richtigen Spiel
                 </button>
               </div>
-            </>
+            </div>
           )}
+          </div>
         </article>
       </main>
     </div>
