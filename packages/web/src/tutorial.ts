@@ -7,6 +7,7 @@ import {
   DEFAULT_RULES,
   cardId,
   cardLabel,
+  createDeck,
   createGame,
   createSession,
   currentWinningPlayIndex,
@@ -18,6 +19,7 @@ import {
   legalPlays,
   nextGame,
   resolveTableSettings,
+  sameCard,
   simpleBotAction,
 } from '@doppelkopf/engine';
 import type { Table } from './useTable';
@@ -126,6 +128,26 @@ function leadAdvice(g: GameState, hand: readonly Card[]): { card: Card; why: str
   return null;
 }
 
+/**
+ * Steht der Stich schon fest? Nur aus Tischwissen von `viewer`: Keine Karte, die er nicht kennt
+ * (nicht in seiner Hand, noch nicht gespielt), könnte die aktuell führende Karte noch schlagen.
+ * Wer nach ihm sitzt und nur Partner ist, zählt nicht.
+ */
+function trickIsDecided(g: GameState, viewer: Seat, plays: { seat: Seat; card: Card }[]): boolean {
+  const played = new Set(plays.map((p) => p.seat));
+  const after = ([0, 1, 2, 3] as Seat[]).filter((s) => !played.has(s));
+  const mine = g.parties[viewer];
+  if (after.every((s) => mine !== null && knownParty(g, viewer, s) === mine)) return true;
+  const seen = [...g.hands[viewer]!, ...g.tricks.flatMap((t) => t.plays.map((p) => p.card)), ...plays.map((p) => p.card)];
+  const unseen = createDeck(g.config.rules.withNines).filter((c) => !seen.some((x) => sameCard(x, c)));
+  const trick = g.currentTrick!;
+  const lead = currentWinningPlayIndex({ ...g, currentTrick: { ...trick, plays } })!;
+  return unseen.every((c) => {
+    const probe = { ...g, currentTrick: { ...trick, plays: [...plays, { seat: after[0]!, card: c }] } };
+    return currentWinningPlayIndex(probe) === lead;
+  });
+}
+
 export interface Hint {
   text: string;
   /** Vorgeschlagene Karte (ID), wenn der Mensch am Zug ist. */
@@ -169,13 +191,18 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
     const leader = trick.plays.length ? trick.plays[currentWinningPlayIndex(g)!]!.seat : null;
     const partnerAhead = leader !== null && knownParty(g, human, leader) === g.parties[human] && g.parties[human] !== null;
     const safe = partnerAhead && partnerIsSafe(g, human, leader!);
+    const withMine = [...trick.plays, { seat: human, card }];
+    const decided = trickIsDecided(g, human, withMine);
     let why = '';
     if (trick.plays.length === 0) why = '';
-    else if (safe && !wins) why = ' Dein Partner liegt sicher vorn: Gib ruhig viele Punkte dazu (das heißt „schmieren“).';
+    else if (safe && !wins)
+      why = decided
+        ? ' Dein Partner liegt sicher vorn: Gib ruhig viele Punkte dazu (das heißt „schmieren“).'
+        : ' Dein Partner liegt vorn und gewinnt den Stich sehr wahrscheinlich: Gib ruhig Punkte dazu (das heißt „schmieren“).';
     else if (partnerAhead && wins)
-      why = ` Dein Partner liegt zwar vorn, aber nach dir kann ${trick.plays.length === 2 ? 'noch ein Gegner' : 'noch jemand'} mit Trumpf stechen. ${card.rank === 'D' || (card.suit === 'herz' && card.rank === '10') ? `Mit ${cardLabel(card)} holst du den Stich sicher für euch.` : `Mit ${cardLabel(card)} gehst du selbst in Führung, das ist besser als nichts.`}`;
+      why = ` Dein Partner liegt zwar vorn, aber nach dir kann ${trick.plays.length === 2 ? 'noch ein Gegner' : 'noch jemand'} mit Trumpf stechen. ${decided ? `Mit ${cardLabel(card)} holst du den Stich sicher für euch.` : `Mit ${cardLabel(card)} gehst du selbst in Führung, das ist besser als nichts.`}`;
     else if (partnerAhead) why = ' Dein Partner liegt vorn, kann aber noch überstochen werden. Gib deshalb lieber wenige Punkte dazu.';
-    else if (wins) why = ' Damit holst du den Stich.';
+    else if (wins) why = decided ? ' Damit holst du den Stich.' : ' Damit gehst du in Führung. Ob es reicht, entscheiden die Spieler nach dir.';
     else why = ' Den Stich bekommst du nicht, also gib möglichst wenige Punkte ab.';
     parts.push(`Vorschlag: ${cardLabel(card)}.${why}`);
   }

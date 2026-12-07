@@ -60,18 +60,26 @@ Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Errei
 Sonderpunkte (Fuchs, Karlchen, Doppelkopf; `BOT_TUNING.special` Augen je Punkt). In den Probespielen holt der
 Ausspieler zuerst sichere Stiche ab (Fehl vor Trumpf), der Solist zieht mit dem höchsten Trumpf und hebt Trümpfe
 zum Stechen auf, niemand schmiert in unsichere Stiche, Fuchs und Karlchen werden geschont.
-Schwer meldet ein Solo nach geschätzter Gewinnchance (`soloEstimate`: übrige Karten verteilen und mit offenen
-Karten durchspielen; alle erlaubten Soli grob mit 8, die besten zwei mit 30 Verteilungen; kalibriert mit
-`scripts/solo-calib.ts`): Lustsolo ab 75 %, mit einer auch im Normalspiel starken Hand ab 85 %, offenes
-Pflichtsolo ab 50 %, in den letzten 8 Spielen ab 35 %. Dauer etwa 30 ms. Dazu Hochzeit, Armut und sichere
+Schwer meldet ein Solo nach erwarteten Spielpunkten (`gameEstimate`: übrige Karten verteilen und mit offenen
+Karten durchspielen, Punkte mit unter 90/60/30 und gegen die Alten, im Solo dreifach). Alle erlaubten Soli
+werden grob mit 8 Verteilungen geprüft, die besten zwei und das gesunde Spiel mit 30. Lustsolo nur mit mindestens
+1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4.
+Gegner sagen gegen ein Solo Kontra mit zwei der vier höchsten Trümpfe und mindestens vier Trümpfen.
+`scripts/hand-ev.ts` spielt eine feste Hand viele Male gesund und als Solo (alle schwer, andere dürfen selbst
+melden) und liefert Punkte je Spiel für Mittelwert und Median. Dazu Hochzeit, Armut und sichere
 Absagen. Re/Kontra nach tills Faustregel: mindestens 7 Trümpfe, Dulle oder Pik Dame (bzw. zweite Kreuz Dame
 oder Schwein) und Asse in zwei Fehlfarben.
 Messung mit `npx vite-node scripts/bot-arena.ts A B Spiele` (Duplikat: jedes Blatt zweimal mit getauschten Plätzen;
 `TUNE_A`/`TUNE_B` für getrennte Stellschrauben), Punkte je Spieler und Spiel: leicht +0,59 gegen random,
 random+ +0,21 gegen random, mittel +0,23 gegen leicht, schwer +0,5 gegen mittel (mittel nutzt dieselben
 verbesserten Probespiele). Die neue Ausspielweise bringt +0,07 gegenüber der alten. Soli von schwer: etwa 8 %
-der Spiele, davon rund 74 % gewonnen. tills Beispielhände (Dezember 2026): D wird als Bubensolo gespielt
-(Schätzung 85 %), bei B und C findet er ein Kreuz-Solo mit zehn Trümpfen (70 %+), bei A ein reines Pik-Solo.
+der Spiele, davon rund 74 % gewonnen. tills Beispielhände (Dezember 2026, Punkte Solo minus gesund): A reines Pik-Solo +3,2,
+B Kreuz-Solo +5,4, C Kreuz-Solo +0,3 (gleichauf; Pik −4,6, Karo −2,3), D Bubensolo +4,8.
+
+Tutorial-Prüfung (`packages/web/test/tutorial-tree.test.ts`): Die Computer im Tutorial spielen deterministisch.
+Alle Wege mit bis zu zwei Abweichungen vom Tipp werden nachgespielt; jede Aussage wie „Damit holst du den Stich“
+oder „Partner liegt sicher vorn“ muss stimmen, und jeder Tipp darf höchstens 10 Punkte schlechter sein als die
+beste Karte bei Kenntnis aller Hände.
 
 `randomBotAction` (bot.ts) spielt zufällig, aber regelkonform, für Tests und als Platzhalter-Computergegner.
 

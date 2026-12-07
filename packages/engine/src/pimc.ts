@@ -287,10 +287,20 @@ function policy(
  * Ergebnis: Gewinnanteil (0–1) und durchschnittliche Augen des Solisten.
  */
 export function soloEstimate(state: GameState, seat: Seat, kind: SoloKind, samples: number, rng: () => number): { win: number; eyes: number } {
+  const r = gameEstimate(state, seat, kind, samples, rng);
+  return { win: r.win, eyes: r.eyes };
+}
+
+/**
+ * Wie `soloEstimate`, aber auch für ein gesundes Spiel (`'gesund'`), und mit geschätzten Spielpunkten
+ * für `seat` (ohne Ansagen und Sonderpunkte): Grundpunkt, unter 90/60/30, gegen die Alten; im Solo dreifach.
+ */
+export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund', samples: number, rng: () => number): { win: number; eyes: number; pts: number } {
   const mine = state.hands[seat]!;
   const unseen = createDeck(state.config.rules.withNines).filter((c) => !mine.some((m) => sameCard(m, c)));
   let wins = 0;
   let eyesSum = 0;
+  let ptsSum = 0;
   let used = 0;
   for (let i = 0; i < samples; i++) {
     const pool = shuffle(unseen.slice(), rng);
@@ -299,21 +309,32 @@ export function soloEstimate(state: GameState, seat: Seat, kind: SoloKind, sampl
     try {
       while (g.phase === 'reservations') {
         const t = g.turn!;
-        const r = t === seat ? ({ type: 'solo', kind } as const) : (legalReservations(g, t).find((x) => x.type === 'gesund') ?? null);
+        const r = t === seat && choice !== 'gesund' ? ({ type: 'solo', kind: choice } as const) : (legalReservations(g, t).find((x) => x.type === 'gesund') ?? null);
         if (!r) throw new Error('kein gesund');
         g = applyAction(g, { type: 'declare', seat: t, reservation: r });
       }
     } catch {
       continue;
     }
-    if (g.contract?.type !== 'solo' || g.contract.soloist !== seat || g.phase !== 'playing') continue;
+    if (g.phase !== 'playing' || !g.contract) continue;
+    if (choice !== 'gesund' && (g.contract.type !== 'solo' || g.contract.soloist !== seat)) continue;
+    const parties = SEATS.map((s) => g.parties[s] ?? 'kontra') as Party[];
     const ctx = context(g, seat, { special: 0, careful: true });
-    const r = playoutRaw(g, ctx, g.hands.map((h) => h.slice()), g.parties as Party[], seat, null);
+    const r = playoutRaw(g, ctx, g.hands.map((h) => h.slice()), parties, seat, null);
+    const my = parties[seat]!;
+    const won = r.eyes >= (my === 're' ? 121 : 120);
+    const loserEyes = won ? 240 - r.eyes : r.eyes;
+    const solo = isSoloScoring(g.contract);
+    let base = 1 + (loserEyes < 90 ? 1 : 0) + (loserEyes < 60 ? 1 : 0) + (loserEyes < 30 ? 1 : 0);
+    if (!solo && ((won && my === 'kontra') || (!won && my === 're'))) base += 1; // gegen die Alten
+    const alone = parties.filter((p) => p === my).length === 1;
+    const pts = (won ? 1 : -1) * base * (solo && alone ? 3 : 1);
     used++;
     eyesSum += r.eyes;
-    if (r.eyes >= 121) wins++;
+    ptsSum += pts;
+    if (won) wins++;
   }
-  return used ? { win: wins / used, eyes: eyesSum / used } : { win: 0, eyes: 0 };
+  return used ? { win: wins / used, eyes: eyesSum / used, pts: ptsSum / used } : { win: 0, eyes: 0, pts: 0 };
 }
 
 /** Nur für Auswertungen: spielt ein Spiel mit offenen Karten zu Ende; Augen der Partei von `seat`. */
