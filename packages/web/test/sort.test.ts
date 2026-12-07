@@ -18,6 +18,10 @@ describe('Standardsortierung', () => {
     ]);
   });
 
+  it('Herz: Ass vor König vor Neun', () => {
+    expect(ids(sortByOrder(cards('herz-K-1 herz-9-1 herz-A-1'), DEFAULT_NORMAL_ORDER, []))).toBe('herz-A-1 herz-K-1 herz-9-1');
+  });
+
   it('sortiert eine Hand, Exemplare in fester Reihenfolge', () => {
     const hand = cards('pik-9-1 karo-9-1 herz-10-2 kreuz-D-1 herz-10-1 karo-A-1 kreuz-A-1');
     expect(ids(sortByOrder(hand, DEFAULT_NORMAL_ORDER, []))).toBe('herz-10-1 herz-10-2 kreuz-D-1 karo-A-1 karo-9-1 kreuz-A-1 pik-9-1');

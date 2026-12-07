@@ -111,9 +111,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
     () => (g.contract?.type === 'solo' ? sortHand(g.hands[h]!, scheme, g.schweine) : sortByOrder(g.hands[h]!, prefs.normalOrder, g.schweine)),
     [g, h, scheme, prefs.normalOrder],
   );
-  // Von Hand umsortiert (per Ziehen): gilt bis zum nächsten Geben.
-  const gameKey = gameKeyOf(table);
-  const [manual, setManual] = useState<{ key: number; ids: string[] } | null>(null);
+  // Von Hand umsortiert (per Ziehen): gilt bis zum nächsten Geben oder bis ein Solo die Trümpfe ändert.
+  const gameKey = `${gameKeyOf(table)}|${g.contract?.type === 'solo' ? scheme : 'normal'}`;
+  const [manual, setManual] = useState<{ key: string; ids: string[] } | null>(null);
   const hand = useMemo(() => {
     if (!manual || manual.key !== gameKey) return sorted;
     const byId = new Map(sorted.map((c) => [cardId(c), c]));
