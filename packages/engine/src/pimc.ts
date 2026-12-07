@@ -350,3 +350,23 @@ export function soloGroup(kind: SoloKind): SoloGroup {
   if (['damen', 'buben', 'buben-damen', 'koehler', 'asse', 'zehnen', 'koenige', 'neunen'].includes(kind)) return 'kurz';
   return 'farbe';
 }
+
+/**
+ * Aus Sicht von `seat` im laufenden Spiel: Wie oft erreicht die eigene Partei ihr Ziel? Die unbekannten
+ * Karten werden passend zum Tischwissen verteilt und mit offenen Karten zu Ende gespielt.
+ */
+export function partyWinChance(state: GameState, seat: Seat, samples: number, rng: () => number, accept?: (deal: readonly (readonly Card[])[]) => boolean, maxTries = samples * 3): number | null {
+  const ctx = context(state, seat, { special: 0, careful: true });
+  let wins = 0;
+  let used = 0;
+  for (let i = 0; i < maxTries && used < samples; i++) {
+    const deal = sampleHands(state, seat, ctx, rng);
+    if (!deal || (accept && !accept(deal))) continue;
+    const parties = partiesFor(state, deal);
+    const r = playoutRaw(state, ctx, deal, parties, seat, null);
+    used++;
+    if (r.eyes >= (parties[seat] === 're' ? 121 : 120)) wins++;
+  }
+  if (used < Math.min(samples, 8)) return null;
+  return wins / used;
+}

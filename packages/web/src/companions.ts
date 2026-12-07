@@ -1,3 +1,8 @@
+import { DIALECT_COMPANIONS } from './companions-dialect';
+
+/** Stellen im Tutorial, an denen eine Dialekt-Figur einen eigenen Spruch hat. */
+export type AsideKey = 'blatt' | 'punkte' | 'truempfe' | 'fehl' | 'stich' | 'partner' | 'abrechnung' | 'sonder' | 'spiel1' | 'spiel2' | 'fertig';
+
 /** Begleitfiguren für das Tutorial. Zeichnungen als SVG (viewBox 0 0 220 220). */
 export interface Companion {
   id: string;
@@ -9,9 +14,13 @@ export interface Companion {
   /** Vorlesestimme: Tonhöhe und Tempo für die Sprachausgabe des Geräts. */
   voice: { pitch: number; rate: number };
   svg: string;
+  /** Mundart der Figur (nur Dialekt-Figuren). */
+  dialect?: string;
+  /** Sprüche in Mundart zu den Lektionen und Übungsspielen. */
+  asides?: Partial<Record<AsideKey, string>>;
 }
 
-export const COMPANIONS: readonly Companion[] = [
+const STANDARD_COMPANIONS: readonly Companion[] = [
   {
     id: 'reineke',
     name: 'Reineke, der Fuchs',
@@ -167,6 +176,9 @@ export const COMPANIONS: readonly Companion[] = [
       <circle cx="88" cy="104" r="5" fill="#e9a28a" opacity=".5"/><circle cx="132" cy="104" r="5" fill="#e9a28a" opacity=".5"/>`,
   },
 ];
+
+/** Alle Figuren: erst die hochdeutschen, dann die mit Dialekt. */
+export const COMPANIONS: readonly Companion[] = [...STANDARD_COMPANIONS, ...DIALECT_COMPANIONS];
 
 const KEY = 'doppelkopf.companion.v1';
 

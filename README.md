@@ -64,7 +64,11 @@ Schwer meldet ein Solo nach erwarteten Spielpunkten (`gameEstimate`: übrige Kar
 Karten durchspielen, Punkte mit unter 90/60/30 und gegen die Alten, im Solo dreifach). Alle erlaubten Soli
 werden grob mit 8 Verteilungen geprüft, die besten zwei und das gesunde Spiel mit 30. Lustsolo nur mit mindestens
 1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4.
-Gegner sagen gegen ein Solo Kontra mit drei der vier höchsten Trümpfe und mindestens fünf Trümpfen.
+Gegen ein Solo warten die Gegner mit Kontra bis zum letzten erlaubten Moment (früher nur als Zeichen, dass sie den
+ersten Stich holen) und sagen an, wenn ihre Probespiele zu mindestens 75 % einen Sieg ergeben. Dabei zählen nur
+Verteilungen, in denen der Solist ein Blatt hat, das das Solo hergibt (`soloDefenseChance`, `soloValue` ab 8).
+Geeicht mit `scripts/kontra-calib.ts` an echten Spielausgängen: ohne diese Bedingung lag die Schätzung fast immer
+über 95 %, obwohl die Gegner nur zwei Drittel gewannen; mit ihr gewinnen sie bei 75 % und mehr in rund 80 % der Fälle.
 `scripts/hand-ev.ts` spielt eine feste Hand viele Male gesund und als Solo (alle schwer, andere dürfen selbst
 melden) und liefert Punkte je Spiel für Mittelwert und Median. Dazu Hochzeit, Armut und sichere
 Absagen. Re/Kontra nach tills Faustregel: mindestens 7 Trümpfe, Dulle oder Pik Dame (bzw. zweite Kreuz Dame
@@ -111,6 +115,10 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
   Trümpfen, Stich und Parteien; Übungsspiel 1 mit festem Blatt, offenen Karten und Tipps (Vorschlag
   leuchtet); Sonderregeln und ein Lehrbeispiel zu Fuchs und Karlchen; Übungsspiel 2 mit Sonderpunkten
   und Warnungen. Wird beim ersten Besuch angeboten, später über „Tutorial“ in der Kopfleiste.
+- `src/companions.ts`, `src/companions-dialect.ts` – Begleitfiguren fürs Tutorial (SVG, Stimme fürs Vorlesen):
+  sechs hochdeutsche und hinter dem Knopf „Figuren mit Dialekt“ sieben mit Mundart (Kölsch, Plattdeutsch,
+  Ruhrpott, Bairisch, Berlinerisch, Sächsisch, Schwäbisch). Die Regeln bleiben Hochdeutsch, die Dialekt-Figuren
+  kommentieren jede Lektion und jedes Übungsspiel mit einem eigenen Spruch.
 - `src/labels.ts` – deutsche Bezeichnungen für Spielarten, Ansagen und Wertungspunkte
 - `public/cards/` – Kartenbilder als WebP (aus den PNGs im Projektordner, Dateiname = Karten-ID,
   z. B. `kreuz-D-1.webp`; Rückseite `back.webp` aus „LO TR 1.png“)

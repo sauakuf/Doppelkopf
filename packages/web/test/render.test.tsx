@@ -78,7 +78,12 @@ describe('Oberfläche baut sich auf', () => {
     const tut = () => html(<Tutorial prefs={DEFAULT_PREFS} paused={false} tools={null} onExit={() => {}} />);
     const pick = tut();
     expect(pick).toContain('Wer soll dich begleiten?');
-    for (const c of COMPANIONS) expect(pick).toContain(c.name);
+    // Erst die hochdeutschen Figuren, die mit Dialekt hinter einem eigenen Knopf.
+    for (const c of COMPANIONS) {
+      if (c.dialect) expect(pick).not.toContain(c.name);
+      else expect(pick).toContain(c.name);
+    }
+    expect(pick).toContain('Figuren mit Dialekt');
     expect(pick).toContain('Ohne Begleiter');
     saveCompanion({ id: 'rosi', autoRead: false });
     expect(loadCompanion()).toEqual({ id: 'rosi', autoRead: false });
@@ -86,7 +91,16 @@ describe('Oberfläche baut sich auf', () => {
     expect(lesson).not.toContain('Wer soll dich begleiten?');
     expect(lesson).toContain('Wirtin Rosi');
     expect(lesson).toContain('Schätzchen');
+    saveCompanion({ id: 'marie', autoRead: false });
+    expect(tut()).toContain('Jeckche');
     saveCompanion({ id: 'gibtsnicht', autoRead: true });
     expect(loadCompanion()).toEqual({ id: null, autoRead: true });
+  });
+  it('jede Dialekt-Figur hat zu jeder Lektion und jedem Übungsspiel einen Spruch', () => {
+    const keys = ['blatt', 'punkte', 'truempfe', 'fehl', 'stich', 'partner', 'abrechnung', 'sonder', 'spiel1', 'spiel2', 'fertig'] as const;
+    const dialects = COMPANIONS.filter((c) => c.dialect);
+    expect(dialects.map((c) => c.dialect)).toEqual(['Kölsch', 'Plattdeutsch', 'Ruhrpott', 'Bairisch', 'Berlinerisch', 'Sächsisch', 'Schwäbisch']);
+    expect(new Set(COMPANIONS.map((c) => c.id)).size).toBe(COMPANIONS.length);
+    for (const c of dialects) for (const k of keys) expect(c.asides?.[k], `${c.id}.${k}`).toBeTruthy();
   });
 });

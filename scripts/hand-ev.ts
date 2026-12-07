@@ -6,9 +6,10 @@
  * Aufruf: npx vite-node scripts/hand-ev.ts "<karten>" gesund,kreuz,buben [Spiele] [Start]
  * Ausgabe: je Spiel eine JSON-Zeile {v, i, pts, c}.
  */
-import { DEFAULT_RULES, type Card, type Reservation, type Seat, type SoloKind, applyAction, botAction, cardId, createDeck, createGame, createRng, defaultConfig, parseCardId } from '../packages/engine/src/index.ts';
+import { BOT_TUNING, DEFAULT_RULES, type Card, type Reservation, type Seat, type SoloKind, applyAction, botAction, cardId, createDeck, createGame, createRng, defaultConfig, parseCardId } from '../packages/engine/src/index.ts';
 
 const [ids, variants, n = '1000', start = '0'] = process.argv.slice(2);
+if (process.env.TUNE) Object.assign(BOT_TUNING, JSON.parse(process.env.TUNE));
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
 const mine = ids!.split(' ').map(parseCardId);
 const rest = createDeck().filter((c) => !mine.some((m) => cardId(m) === cardId(c)));

@@ -10,4 +10,4 @@ export * from './settings.js';
 export * from './bot.js';
 export * from './simple-bot.js';
 export * from './smart-bot.js';
-export { soloEstimate, gameEstimate, openPlayoutEyes, soloGroup, type SoloGroup, type PimcOptions } from './pimc.js';
+export { soloEstimate, gameEstimate, partyWinChance, openPlayoutEyes, soloGroup, type SoloGroup, type PimcOptions } from './pimc.js';

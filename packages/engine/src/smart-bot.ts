@@ -1,8 +1,8 @@
 import { type Card, cardId, eyes } from './cards.js';
-import { legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
+import { applyAction, checkAnnouncement, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { simpleBotAction } from './simple-bot.js';
-import { gameEstimate, pimcChoose, soloEstimate } from './pimc.js';
+import { gameEstimate, partyWinChance, pimcChoose, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 
 /** Spielstärke der Computergegner. */
@@ -35,7 +35,7 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
     }
     case 'playing': {
       if (state.turn !== seat) return null;
-      const ann = chooseAnnouncement(state, seat, level);
+      const ann = chooseAnnouncement(state, seat, level, rng);
       if (ann) return ann;
       const samples = level === 'schwer' ? BOT_TUNING.samples : BOT_TUNING.mittelSamples;
       return { type: 'play', seat, card: cardId(lookahead(state, seat, rng, samples)) };
@@ -100,7 +100,38 @@ function partyEyes(state: GameState, party: Party): number {
   return state.tricks.filter((t) => state.parties[t.winner] === party).reduce((a, t) => a + t.eyes, 0);
 }
 
-function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel): GameAction | null {
+/**
+ * Gewinnchance der Gegenpartei gegen ein Solo aus Sicht von `seat`. Probeverteilungen zählen nur, wenn
+ * die Hand des Solisten (samt schon gespielter Karten) das angesagte Solo auch hergibt: Wer ein Solo
+ * spielt, hat meist ein starkes Blatt, und das weiß der Tisch.
+ */
+export function soloDefenseChance(state: GameState, seat: Seat, rng: () => number): number | null {
+  const c = state.contract;
+  if (c?.type !== 'solo') return null;
+  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])].filter((p) => p.seat === c.soloist).map((p) => p.card);
+  const accept = (deal: readonly (readonly Card[])[]) => soloValue([...deal[c.soloist]!, ...played], c.kind) >= BOT_TUNING.soloKontraMinValue;
+  // Passt kaum eine Verteilung zu einem starken Solo (etwa weil man selbst die höchsten Trümpfe hält),
+  // ist der Solist schwach oder muss ein Pflichtsolo spielen: dann ohne diese Bedingung schätzen.
+  return partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng, accept, BOT_TUNING.soloKontraSamples * 60) ?? partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
+}
+
+/** Darf der Spieler Re/Kontra auch noch geben, nachdem er seine nächste Karte gelegt hat? */
+function kontraLegalAfterNextCard(state: GameState, seat: Seat): boolean {
+  const probe: GameState = { ...state, hands: state.hands.map((h, i) => (i === seat ? h.slice(1) : h)) };
+  return checkAnnouncement(probe, seat, 're-kontra') === null;
+}
+
+/** Sitzt der Spieler im laufenden Stich hinten und kann ihn sicher für sich holen? */
+function winsCurrentTrick(state: GameState, seat: Seat): boolean {
+  const trick = state.currentTrick;
+  if (!trick || trick.plays.length !== 3) return false;
+  return legalPlays(state).some((card) => {
+    const after = applyAction(state, { type: 'play', seat, card: cardId(card) });
+    return after.tricks[after.tricks.length - 1]?.winner === seat;
+  });
+}
+
+function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: () => number): GameAction | null {
   const party = state.parties[seat];
   if (!party) return null;
   const legal = legalAnnouncements(state, seat);
@@ -109,16 +140,17 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel): Game
   const soloist = state.contract?.type === 'solo' && state.contract.soloist === seat;
   const defenders = state.contract?.type === 'solo' && !soloist;
   if (defenders) {
-    // Gegen ein Solo: Kontra vor dem ersten Stich nur, wer selbst sehr gute Trümpfe hat (drei der vier
-    // höchsten und mindestens fünf Trümpfe; hat der Solist schon Re gesagt, mindestens sechs).
-    // Lockerer war schlecht: Soli mit vielen Trümpfen gewannen trotz Kontra in 80 % der Fälle.
-    if (!BOT_TUNING.soloKontra || own.length > 0 || !legal.includes('re-kontra') || state.tricks.length > 0) return null;
-    const scheme = trumpScheme(state);
-    const hand = state.hands[seat]!;
-    const tr = hand.filter((c) => isTrump(c, scheme));
-    const top = tr.filter((c) => trumpIndex(c, scheme) < 4).length;
-    const reAnnounced = state.announcements.some((a) => a.party !== party);
-    return top >= 3 && tr.length >= (reAnnounced ? 6 : 5) ? { type: 'announce', seat, level: 're-kontra' } : null;
+    // Gegen ein Solo (till): so lange wie möglich warten und Kontra erst im letzten erlaubten Moment
+    // geben, wenn man dann schon mehr über die Verteilung weiß. Früher nur als Zeichen, dass man den
+    // ersten Stich bekommt. Ob es sich lohnt, entscheiden Probespiele aus der eigenen Hand heraus
+    // (übrige Karten passend verteilt). Das passt sich der Solo-Art an: gegen ein reines Farbsolo
+    // reichen andere Karten als gegen ein Buben- oder Damensolo.
+    if (!BOT_TUNING.soloKontra || own.length > 0 || !legal.includes('re-kontra') || level !== 'schwer') return null;
+    const last = !kontraLegalAfterNextCard(state, seat);
+    const signal = state.tricks.length === 0 && winsCurrentTrick(state, seat);
+    if (!last && !signal) return null;
+    const chance = soloDefenseChance(state, seat, rng);
+    return chance !== null && chance >= BOT_TUNING.soloKontraWin ? { type: 'announce', seat, level: 're-kontra' } : null;
   }
   const { trumps, high, aces } = handStrength(state, seat);
   const opponentsAnnounced = state.announcements.some((a) => a.party !== party);
@@ -203,7 +235,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 40, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 40, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */

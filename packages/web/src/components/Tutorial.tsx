@@ -6,7 +6,7 @@ import { cardSrc, nameOf } from '../table-info';
 import { hintFor, tutorialTable } from '../tutorial';
 import { GameScreen } from './GameScreen';
 import { Dialog } from './Dialog';
-import { COMPANIONS, type Companion, type CompanionChoice, canSpeak, companionById, loadCompanion, saveCompanion, speak, stopSpeaking } from '../companions';
+import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, canSpeak, companionById, loadCompanion, saveCompanion, speak, stopSpeaking } from '../companions';
 
 /** Zeichnung einer Begleitfigur. Die SVG-Inhalte sind feste Daten aus companions.ts. */
 export function Avatar({ c, className }: { c: Companion; className?: string }) {
@@ -27,15 +27,24 @@ function ReadButton({ text, c }: { text: () => string; c: Companion | null }) {
 function CompanionPicker({ choice, onPick }: { choice: CompanionChoice | null; onPick: (c: CompanionChoice) => void }) {
   const autoRead = choice?.autoRead ?? false;
   const [auto, setAuto] = useState(autoRead);
+  // Die Dialekt-Figuren stehen auf einer eigenen Seite der Auswahl, damit es übersichtlich bleibt.
+  const [dialects, setDialects] = useState(() => !!companionById(choice?.id ?? null)?.dialect);
+  const shown = COMPANIONS.filter((c) => !!c.dialect === dialects);
   return (
     <>
-      <h2>Wer soll dich begleiten?</h2>
-      <p>Such dir eine Figur aus. Sie erklärt dir die Lektionen und gibt dir in den Übungsspielen Tipps. Du kannst sie jederzeit wechseln, indem du hierher zurückgehst.</p>
+      <h2>{dialects ? 'Wer soll dich begleiten? Mit Mundart' : 'Wer soll dich begleiten?'}</h2>
+      <p>
+        {dialects
+          ? 'Diese Figuren sprechen Dialekt. Die Regeln stehen weiter auf Hochdeutsch da, dazu gibt es auf jeder Seite einen Spruch in Mundart.'
+          : 'Such dir eine Figur aus. Sie erklärt dir die Lektionen und gibt dir in den Übungsspielen Tipps.'}{' '}
+        Du kannst sie jederzeit wechseln, indem du hierher zurückgehst.
+      </p>
       <div className="companions">
-        {COMPANIONS.map((c) => (
+        {shown.map((c) => (
           <button key={c.id} className={`companion ${choice?.id === c.id ? 'chosen' : ''}`} onClick={() => onPick({ id: c.id, autoRead: auto })}>
             <Avatar c={c} />
             <b>{c.name}</b>
+            {c.dialect && <span className="dialect">{c.dialect}</span>}
             <span className="small">{c.tagline}</span>
           </button>
         ))}
@@ -47,6 +56,7 @@ function CompanionPicker({ choice, onPick }: { choice: CompanionChoice | null; o
             Texte automatisch vorlesen
           </label>
         )}
+        <button onClick={() => setDialects((d) => !d)}>{dialects ? 'Hochdeutsche Figuren' : 'Figuren mit Dialekt'}</button>
         <button onClick={() => onPick({ id: null, autoRead: false })}>Ohne Begleiter</button>
       </div>
     </>
@@ -106,6 +116,8 @@ const TRUMPS = ['herz-10-1', 'kreuz-D-1', 'pik-D-1', 'herz-D-1', 'karo-D-1', 'kr
 
 interface Lesson {
   title: string;
+  /** Spruch der Dialekt-Figur zu dieser Seite. */
+  aside?: AsideKey;
   body: ReactNode;
 }
 
@@ -121,6 +133,7 @@ const LESSONS_BASICS: Lesson[] = [
   },
   {
     title: 'Das Blatt',
+    aside: 'blatt',
     body: (
       <>
         <p>
@@ -134,6 +147,7 @@ const LESSONS_BASICS: Lesson[] = [
   },
   {
     title: 'Punkte: was die Karten wert sind',
+    aside: 'punkte',
     body: (
       <>
         <Cards ids={['pik-A-1', 'pik-10-1', 'pik-K-1', 'pik-D-1', 'pik-B-1', 'pik-9-1']} labels={['11 Punkte', '10 Punkte', '4 Punkte', '3 Punkte', '2 Punkte', '0 Punkte']} />
@@ -148,6 +162,7 @@ const LESSONS_BASICS: Lesson[] = [
   },
   {
     title: 'Trümpfe: die stärksten Karten',
+    aside: 'truempfe',
     body: (
       <>
         <p>Diese 13 Karten (jeweils doppelt, also 26) sind <b>Trumpf</b>. Ein Trumpf schlägt jede andere Karte. Untereinander gilt diese Reihenfolge, links ist am höchsten:</p>
@@ -166,6 +181,7 @@ const LESSONS_BASICS: Lesson[] = [
   },
   {
     title: 'Fehlfarben',
+    aside: 'fehl',
     body: (
       <>
         <p>Alle anderen Karten heißen <b>Fehlfarben</b>. Innerhalb einer Farbe gilt: Ass vor 10 vor König vor Neun.</p>
@@ -182,6 +198,7 @@ const LESSONS_BASICS: Lesson[] = [
   },
   {
     title: 'Ein Stich',
+    aside: 'stich',
     body: (
       <>
         <p>Wer aufspielt, legt die erste Karte. Dann folgen die anderen im Uhrzeigersinn. In der App ist das von dir aus nach links.</p>
@@ -200,6 +217,7 @@ const LESSONS_BASICS: Lesson[] = [
   },
   {
     title: 'Wer spielt mit wem?',
+    aside: 'partner',
     body: (
       <>
         <Cards ids={['kreuz-D-1', 'kreuz-D-2']} labels={['Kreuz Dame', 'Kreuz Dame']} />
@@ -219,6 +237,7 @@ const LESSONS_BASICS: Lesson[] = [
 const LESSONS_SPECIALS: Lesson[] = [
   {
     title: 'Abrechnung und Ansagen',
+    aside: 'abrechnung',
     body: (
       <>
         <p>
@@ -235,6 +254,7 @@ const LESSONS_SPECIALS: Lesson[] = [
   },
   {
     title: 'Sonderpunkte',
+    aside: 'sonder',
     body: (
       <>
         <Cards ids={['karo-A-1', 'kreuz-B-1']} labels={['Fuchs', 'Karlchen']} />
@@ -364,12 +384,15 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
     if (g.phase === 'reservations' && actorOf(g) === table.human) act({ type: 'declare', seat: table.human, reservation: { type: 'gesund' } });
   }, [g, table.human, act]);
   const hint = hintFor(g, table.human, (s) => nameOf(table, s), stage);
+  const start = g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0;
+  const cheer = start ? companion?.asides?.[stage === 1 ? 'spiel1' : 'spiel2'] : undefined;
   const intro =
-    g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0
+    (cheer ? `${cheer} ` : '') +
+    (start
       ? stage === 1
         ? `Du hast eine Kreuz Dame, also bist du Re. ${nameOf(table, 2)} hat die andere Kreuz Dame: Ihr spielt zusammen. Bei offenen Karten siehst du das. `
         : 'Jetzt mit Sonderpunkten. Die Karten der anderen sind verdeckt, du kannst sie aber aufdecken. Ansagen sind erlaubt. '
-      : '';
+      : '');
   const tipText = showTips ? intro + hint.text : '';
   useEffect(() => {
     if (autoRead && tipText) speak(tipText, companion);
@@ -503,6 +526,7 @@ export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; pause
               <div ref={pageRef}>
                 {index === 1 && companion && <p className="hello">„{companion.hello}“</p>}
                 <h2>{step.lesson.title}</h2>
+                {step.lesson.aside && companion?.asides?.[step.lesson.aside] && <p className="hello">„{companion.asides[step.lesson.aside]}“</p>}
                 {step.lesson.body}
               </div>
               <div className="row end">
@@ -525,6 +549,7 @@ export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; pause
           {step.kind === 'done' && (
             <div ref={pageRef}>
               <h2>Geschafft!</h2>
+              {companion?.asides?.fertig && <p className="hello">„{companion.asides.fertig}“</p>}
               <p>Du kennst jetzt die Grundregeln, die Trümpfe und die wichtigsten Sonderpunkte. Im richtigen Spiel kommen noch Vorbehalte dazu:</p>
               <ul>
                 <li>

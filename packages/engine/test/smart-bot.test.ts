@@ -12,7 +12,9 @@ import {
   dealHands,
   defaultConfig,
   legalPlays,
+  cardId,
   soloEstimate,
+  partyWinChance,
   createSession,
   nextGame,
   resolveTableSettings,
@@ -124,6 +126,27 @@ describe('tills Strategien (schwer)', () => {
     // Nur eine Fehlfarbe mit Ass: keine Ansage.
     const no = gesundAll(createGame(defaultConfig(3), handsWith({ 0: 'kreuz-D-1 herz-10-1 karo-D-1 herz-B-1 karo-B-1 karo-10-1 karo-K-1 kreuz-A-1 kreuz-9-1 pik-9-1 herz-9-1 kreuz-K-1' })));
     expect(botAction(no, 0, 'schwer', createRng(3))?.type).toBe('play');
+  });
+
+  it('Kontra gegen ein Solo nach Probespielen: früh nur als Stich-Signal, sonst so spät wie möglich', () => {
+    const start = (lead: string) => {
+      let s = createGame(defaultConfig(3), handsWith({
+      1: 'kreuz-B-2 pik-B-2 herz-B-1 herz-B-2 karo-B-1 karo-B-2 herz-10-1 herz-10-2 kreuz-9-1 pik-9-1 karo-9-1 herz-9-1',
+      0: 'kreuz-B-1 pik-B-1 kreuz-A-1 kreuz-A-2 pik-A-1 pik-A-2 herz-A-1 herz-A-2 karo-A-1 karo-A-2 kreuz-10-1 pik-10-1',
+    }));
+      while (s.phase === 'reservations') s = applyAction(s, { type: 'declare', seat: s.turn!, reservation: s.turn === 1 ? { type: 'solo', kind: 'buben' } : { type: 'gesund' } });
+      // Der Solist kommt raus (Lustsolo), Sitz 0 sitzt im ersten Stich hinten.
+      expect(s.turn).toBe(1);
+      s = applyAction(s, { type: 'play', seat: 1, card: lead });
+      while (s.turn !== 0) s = applyAction(s, { type: 'play', seat: s.turn!, card: cardId(legalPlays(s)[0]!) });
+      return s;
+    };
+    // Sitz 0 holt den ersten Stich mit dem Kreuz Ass: Kontra als Signal.
+    const signal = start('kreuz-9-1');
+    expect(partyWinChance(signal, 0, 30, createRng(4))).toBeGreaterThan(0.75);
+    expect(botAction(signal, 0, 'schwer', createRng(4))).toEqual({ type: 'announce', seat: 0, level: 're-kontra' });
+    // Der Solist führt mit dem Kreuz Buben, den Stich bekommt Sitz 0 nicht: noch warten.
+    expect(botAction(start('kreuz-B-2'), 0, 'schwer', createRng(4))?.type).toBe('play');
   });
 
   it('die Spielrunde sagt den Computern, wie viele Spiele noch kommen', () => {
