@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Card,
   SEATS,
@@ -49,15 +49,17 @@ interface GameScreenProps {
   prefs: Prefs;
   /** Von außen pausiert, z. B. weil die Einstellungen offen sind. */
   paused: boolean;
-  /** Zusätzliche Knöpfe in der Kopfzeile. */
+  /** Zusätzliche Knöpfe, die in der Kopfzeile sichtbar bleiben. */
   tools: ReactNode;
+  /** Einträge für das Menü hinter dem Zahnrad (Einstellungen, Neue Runde …). */
+  menu?: ReactNode;
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
   tutorial?: TutorialTableOptions;
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound, tutorial }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNewRound, tutorial }: GameScreenProps) {
   const { table, act, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest } = ctl;
   const [reportOpen, setReportOpen] = useState(false);
   const paused = outerPaused || reportOpen;
@@ -166,20 +168,23 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
           {g.schweine.length > 0 && <span>Schweine: {g.schweine.map((s) => `${name(s.holder)} (Karo ${s.rank === 'A' ? 'Ass' : s.rank === 'K' ? 'König' : s.rank})`).join(', ')}</span>}
         </div>
         <div className="tools">
-          <label>
-            <span className="lbl">Tempo </span>
-            <select value={speed} onChange={(e) => setSpeed(e.target.value as Speed)}>
-              <option value="langsam">langsam</option>
-              <option value="normal">normal</option>
-              <option value="schnell">schnell</option>
-            </select>
-          </label>
           {tools}
-          {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
-            <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={toggleQuitRequest}>
-              {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
-            </button>
-          )}
+          <GearMenu>
+            <label className="field">
+              Tempo
+              <select value={speed} onChange={(e) => setSpeed(e.target.value as Speed)}>
+                <option value="langsam">langsam</option>
+                <option value="normal">normal</option>
+                <option value="schnell">schnell</option>
+              </select>
+            </label>
+            {menu}
+            {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
+              <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={toggleQuitRequest}>
+                {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+              </button>
+            )}
+          </GearMenu>
         </div>
       </header>
 
@@ -294,5 +299,32 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
       {table.session.finished && <Final table={table} onRestart={onNewRound} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
     </div>
+  );
+}
+
+/** Zahnrad in der Kopfzeile: Einstellungen und seltene Aktionen, damit der Tisch Platz hat. */
+export function GearMenu({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: Event) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  return (
+    <details className="gear" ref={ref}>
+      <summary aria-label="Menü" title="Menü">
+        ⚙
+      </summary>
+      <div
+        className="gear-pop"
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('button') && ref.current) ref.current.open = false;
+        }}
+      >
+        {children}
+      </div>
+    </details>
   );
 }

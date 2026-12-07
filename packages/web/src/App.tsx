@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { newTable, useTable } from './useTable';
 import { usePrefs } from './prefs';
 import { PrefsCtx } from './prefs-context';
-import { loadTable } from './persist';
+import { loadArchive, loadTable } from './persist';
 import { GameScreen } from './components/GameScreen';
 import { Settings } from './components/Settings';
 import { Setup } from './components/Setup';
@@ -23,15 +23,16 @@ export default function App() {
     paused: dialogs || inTutorial,
   });
 
-  const tools = (
+  // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
+  // danach wandert es mit den übrigen Einträgen hinter das Zahnrad.
+  const [early] = useState(() => loadArchive().length === 0);
+  const tutorialBtn = <button onClick={() => setInTutorial(true)}>Tutorial</button>;
+  const tools = <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>;
+  const menu = (
     <>
       <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
-      {!inTutorial && <button onClick={() => setInTutorial(true)}>Tutorial</button>}
-      {!inTutorial && (
-        <button className="ghost" onClick={() => setSetupOpen(true)}>
-          Neue Runde
-        </button>
-      )}
+      {!early && tutorialBtn}
+      <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
     </>
   );
 
@@ -40,7 +41,7 @@ export default function App() {
       {inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={tools} onExit={() => setInTutorial(false)} />
       ) : (
-        <GameScreen ctl={ctl} prefs={prefs} paused={dialogs} tools={tools} onNewRound={() => setSetupOpen(true)} />
+        <GameScreen ctl={ctl} prefs={prefs} paused={dialogs} tools={early ? tutorialBtn : null} menu={menu} onNewRound={() => setSetupOpen(true)} />
       )}
       {offerOpen && (
         <TutorialOffer

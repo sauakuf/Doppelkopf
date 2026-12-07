@@ -122,7 +122,9 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
   (Punkte der Partner, wenn der Spieler für seine Partei als Erster angesagt hat). Filter nach Spielart: Normalspiel,
   Hochzeit, Solo selbst/als Gegner, Armut selbst/angenommen/als Gegner. „Diese Runde“ oder „Alle Runden“ (beim
   Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
-- Einstellung „Tisch“: Standard oder Kompakt (Gegnerkarten waagrecht und klein, kleinerer Stich, mehr Platz für die Hand).
+- Kopfleiste im Spiel: Tempo, Einstellungen, Neue Runde und „Ich möchte aufhören“ liegen hinter dem Zahnrad;
+  „Tutorial“ bleibt sichtbar, bis die erste Runde zu Ende gespielt ist.
+- Einstellung „Tisch“: Standard oder Kompakt (Gegnerkarten klein und eng gestapelt, kleinerer Stich, mehr Platz für die Hand).
 - `src/companions.ts`, `src/companions-dialect.ts` – Begleitfiguren fürs Tutorial (SVG, Stimme fürs Vorlesen):
   sechs hochdeutsche und hinter dem Knopf „Figuren mit Dialekt“ sieben mit Mundart (Kölsch, Plattdeutsch,
   Ruhrpott, Bairisch, Berlinerisch, Sächsisch, Schwäbisch). Die Regeln bleiben Hochdeutsch, die Dialekt-Figuren

@@ -413,9 +413,9 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
             <input type="checkbox" checked={showTips} onChange={(e) => setShowTips(e.target.checked)} />
             Tipps
           </label>
-          {tools}
         </>
       }
+      menu={tools}
       tutorial={{
         title: `Tutorial: Übungsspiel ${stage}`,
         openCards: open,

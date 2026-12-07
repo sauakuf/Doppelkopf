@@ -94,7 +94,7 @@ export interface Prefs {
 export type TableLayout = 'standard' | 'kompakt';
 export const TABLE_LAYOUTS: readonly { id: TableLayout; name: string; text: string }[] = [
   { id: 'standard', name: 'Standard', text: 'Karten der Nachbarn senkrecht, großer Stich' },
-  { id: 'kompakt', name: 'Kompakt', text: 'Alle Gegnerkarten waagrecht und klein, mehr Platz für deine Hand' },
+  { id: 'kompakt', name: 'Kompakt', text: 'Gegnerkarten klein und eng, mehr Platz für deine Hand' },
 ];
 
 export type HandLayout = 'reihe' | 'gross' | 'zwei';

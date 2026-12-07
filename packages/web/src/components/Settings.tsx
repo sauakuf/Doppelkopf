@@ -243,8 +243,8 @@ function DemoTable({ layout }: { layout: TableLayout }) {
     <svg className="demotable" viewBox="0 0 120 80" aria-hidden="true">
       <rect width="120" height="80" rx="4" fill="rgba(0,0,0,.06)" />
       {row(k ? 48 : 44, 4, 12, k ? 2 : 2.6, 6, 9, 't')}
-      {k ? row(6, 30, 12, 2, 6, 9, 'l') : col(8, 16, 12, 2.6, 9, 6, 'l')}
-      {k ? row(84, 30, 12, 2, 6, 9, 'r') : col(103, 16, 12, 2.6, 9, 6, 'r')}
+      {k ? col(10, 22, 12, 1.6, 8, 5, 'l') : col(8, 16, 12, 2.6, 9, 6, 'l')}
+      {k ? col(102, 22, 12, 1.6, 8, 5, 'r') : col(103, 16, 12, 2.6, 9, 6, 'r')}
       <rect x={k ? 54 : 52} y={k ? 30 : 26} width={k ? 6 : 8} height={k ? 9 : 12} rx="1" fill="#fff" stroke="#999" strokeWidth=".5" />
       <rect x={k ? 61 : 61} y={k ? 31 : 28} width={k ? 6 : 8} height={k ? 9 : 12} rx="1" fill="#fff" stroke="#999" strokeWidth=".5" />
       {Array.from({ length: k ? 6 : 12 }, (_, i) => (

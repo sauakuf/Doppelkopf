@@ -450,8 +450,8 @@ button.read { font-size: 14px; }
 
 /* Kompakter Tisch (Einstellung „Tisch: Kompakt“) */
 .demotable { width: 100%; max-width: 180px; height: auto; }
-.compact .opp.left .backs, .compact .opp.right .backs { flex-direction: row; align-items: flex-start; padding: 0 0 0 calc(var(--cw) * 0.22); }
-.compact .opp.left .backs img, .compact .opp.right .backs img { transform: none; width: calc(var(--cw) * 0.36); margin: 0 0 0 calc(var(--cw) * -0.26); }
+.compact .opp.left .backs, .compact .opp.right .backs { padding-top: calc(var(--cw) * 0.4); }
+.compact .opp.left .backs img, .compact .opp.right .backs img { width: calc(var(--cw) * 0.34); margin-top: calc(var(--cw) * -0.4); }
 .compact .opp.top .backs img { width: calc(var(--cw) * 0.36); margin-left: calc(var(--cw) * -0.26); }
 .compact .opp { gap: 3px; }
 .compact .trick { transform: scale(0.82); margin: -4% 0; }
@@ -462,6 +462,15 @@ button.read { font-size: 14px; }
 }
 .dialog:has(.stats) { width: min(820px, 100%); }
 @media (max-width: 600px) {
-  .compact .opp.left .backs img, .compact .opp.right .backs img { width: calc(var(--cw) * 0.3); margin-left: calc(var(--cw) * -0.245); }
-  .compact .opp.left .backs, .compact .opp.right .backs { padding-left: calc(var(--cw) * 0.245); }
+  .compact .opp.left .backs img, .compact .opp.right .backs img { width: calc(var(--cw) * 0.3); margin-top: calc(var(--cw) * -0.36); }
+  .compact .opp.left .backs, .compact .opp.right .backs { padding-top: calc(var(--cw) * 0.36); }
 }
+
+/* Zahnrad-Menü in der Kopfzeile */
+.gear { position: relative; }
+.gear > summary { list-style: none; cursor: pointer; font-size: 22px; line-height: 1; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink, inherit); }
+.gear > summary::-webkit-details-marker { display: none; }
+.gear[open] > summary { background: var(--panel-soft); }
+.gear-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; padding: 12px; border-radius: 12px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); }
+.gear-pop button { width: 100%; text-align: left; }
+.gear-pop .field { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; }

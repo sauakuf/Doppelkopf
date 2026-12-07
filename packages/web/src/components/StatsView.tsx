@@ -52,9 +52,9 @@ export function StatsView({ stats }: { stats: readonly PlayerStats[] }) {
                 <th className="num">Siege</th>
                 <th className="num">Punkte</th>
                 <th className="num" title="Spiele mit eigener Ansage (Re/Kontra oder Absage)">Ansagen</th>
-                <th className="num" title="Davon verloren">schief</th>
+                <th className="num" title="Davon verloren">falsch</th>
                 <th className="num" title="Spiele mit eigener Absage (keine 90 und mehr)">Absagen</th>
-                <th className="num" title="Davon verloren">schief</th>
+                <th className="num" title="Davon verloren">falsch</th>
                 <th className="num" title="Punkte, die die Partner gewonnen haben, wenn dieser Spieler zuerst angesagt hat">Mitgezogen</th>
                 <th className="num" title="Punkte, die die Partner verloren haben, wenn dieser Spieler zuerst angesagt hat">Runtergezogen</th>
               </tr>
@@ -79,7 +79,7 @@ export function StatsView({ stats }: { stats: readonly PlayerStats[] }) {
         </div>
       )}
       <p className="small">
-        <b>Schief:</b> Anteil der Spiele mit eigener Ansage, die verloren gingen. <b>Mitgezogen</b> und <b>Runtergezogen:</b> Punkte, die die Partner gewonnen bzw. verloren
+        <b>Falsch:</b> Anteil der eigenen Ansagen bzw. Absagen, nach denen das Spiel verloren ging. <b>Mitgezogen</b> und <b>Runtergezogen:</b> Punkte, die die Partner gewonnen bzw. verloren
         haben, wenn dieser Spieler für seine Partei als Erster angesagt hat. Hervorgehoben ist jeweils der Spitzenwert.
       </p>
     </div>
