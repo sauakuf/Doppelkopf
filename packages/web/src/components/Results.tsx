@@ -25,10 +25,12 @@ export interface ResultViewProps {
   onClose: () => void;
   /** Escape schließt den Dialog (nur beim reinen Ansehen). */
   escapable?: boolean;
+  /** Weitere Knöpfe links neben dem Hauptknopf. */
+  extra?: React.ReactNode;
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-export function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable }: ResultViewProps) {
+export function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra }: ResultViewProps) {
   const mine = r.scores[human]!;
   const none = r.scoring === 'kein-spiel';
   const title = none ? 'Kein Spiel' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
@@ -111,6 +113,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
                         const lead = tr.plays[0]!.seat === s;
                         return (
                           <td key={s} className={lead ? 'lead' : ''}>
+                            {lead && <span className="raus">raus</span>}
                             <img
                               src={cardSrc(pl.card)}
                               alt={`${name(s)}: ${cardLabel(pl.card)}${lead ? ' (aufgespielt)' : ''}${s === tr.winner ? ' (gewinnt)' : ''}`}
@@ -129,13 +132,14 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
                   ))}
                 </tbody>
               </table>
-              <p className="small legend">▸ spielt auf · Rahmen: gewinnt den Stich</p>
+              <p className="small legend"><span className="raus inline">raus</span> kam raus (spielte auf) · grüner Rahmen: gewinnt den Stich</p>
             </details>
           )}
         </>
       )}
       {note && <p className="small">{note}</p>}
       <div className="row end">
+        {extra}
         <button className="primary" autoFocus onClick={onClose}>
           {button}
         </button>
@@ -144,7 +148,8 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
   );
 }
 
-export function Result({ table, onNext, button }: { table: Table; onNext: () => void; button?: string }) {
+export function Result({ table, onNext, button, onToggleQuit }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void }) {
+  const wantsQuit = table.session.quitRequested?.[0] ?? false;
   const g = table.game;
   const info = button ? { next: null } : dealInfo(table);
   return (
@@ -157,6 +162,13 @@ export function Result({ table, onNext, button }: { table: Table; onNext: () => 
       note={info.next ? `Nächstes Spiel: ${info.next}` : null}
       button={button ?? 'Nächstes Spiel'}
       onClose={onNext}
+      extra={
+        onToggleQuit && table.session.endAfterDeals == null ? (
+          <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onToggleQuit}>
+            {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+          </button>
+        ) : null
+      }
     />
   );
 }

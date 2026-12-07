@@ -303,7 +303,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </button>
       )}
       {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
-        <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel} />
+        <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel} onToggleQuit={tutorial ? undefined : toggleQuitRequest} />
       )}
       {table.pendingVote && !table.session.finished && (
         <QuitVote
