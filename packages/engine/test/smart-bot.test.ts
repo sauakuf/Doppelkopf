@@ -18,7 +18,7 @@ import { handsWith } from './helpers.js';
 function actorOf(s: GameState): Seat {
   const c = s.contract;
   if (s.phase === 'armut-geben' && c?.type === 'armut') return c.poor;
-  if (s.phase === 'armut-rueckgabe' && c?.type === 'armut') return c.partner;
+  if (s.phase === 'armut-rueckgabe' && c?.type === 'armut') return c.partner!;
   return s.turn!;
 }
 

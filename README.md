@@ -110,6 +110,7 @@ npm run build -w @doppelkopf/web   # Build nach packages/web/dist
 npm install
 npm test          # Vitest
 npm run typecheck
+npm run coverage  # Testabdeckung (Spiellogik ~99 %, Oberfläche ~77 % der Anweisungen)
 ```
 
 ## Nächste Schritte

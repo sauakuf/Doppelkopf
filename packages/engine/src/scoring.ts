@@ -1,6 +1,6 @@
 import { sumEyes } from './cards.js';
 import { isKaroAss, isKreuzBube } from './rules.js';
-import type { GameResult, GameState, Party, Play, ScoreItem, SpecialKey } from './types.js';
+import type { Contract, GameResult, GameState, Party, Play, ScoreItem, SpecialKey } from './types.js';
 import { levelIndex, otherParty } from './types.js';
 
 /** Augen, die eine Partei gegen eine gegnerische Absage der Stufe 1–4 mindestens braucht (TSR 7.1). */
@@ -90,14 +90,20 @@ export function noGameResult(): GameResult {
   };
 }
 
+/** true, wenn das Spiel wie ein Solo abgerechnet wird. */
+export function isSoloScoring(contract: Contract): boolean {
+  return (
+    contract.type === 'solo' ||
+    contract.type === 'stille-hochzeit' ||
+    (contract.type === 'hochzeit' && contract.clarifiedAtTrick !== null && contract.partner === null)
+  );
+}
+
 /** Rechnet ein beendetes Spiel nach TSR 7 ab (Plus-Minus-Wertung). */
 export function scoreGame(state: GameState): GameResult {
   const contract = state.contract!;
   const parties = state.parties.map((p) => p ?? 'kontra') as [Party, Party, Party, Party];
-  const solo =
-    contract.type === 'solo' ||
-    contract.type === 'stille-hochzeit' ||
-    (contract.type === 'hochzeit' && contract.partner === null);
+  const solo = isSoloScoring(contract);
 
   const stats = (party: Party): PartyStats => {
     const won = state.tricks.filter((t) => parties[t.winner] === party);

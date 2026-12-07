@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
+import { actorOf, advance, newTable } from '../src/useTable';
+import { archiveRound, loadArchive, loadTable, saveTable } from '../src/persist';
+import { dealInfo, leadSeatOf, nameOf, posOf } from '../src/table-info';
+import { PRESETS } from '../src/rules';
+
+/** Einfacher Ersatz für localStorage im Testlauf (Node). */
+class MemoryStorage {
+  data = new Map<string, string>();
+  full = false;
+  getItem(k: string) {
+    return this.data.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    if (this.full) throw new Error('QuotaExceededError');
+    this.data.set(k, v);
+  }
+  removeItem(k: string) {
+    this.data.delete(k);
+  }
+  clear() {
+    this.data.clear();
+  }
+}
+
+let store: MemoryStorage;
+beforeEach(() => {
+  store = new MemoryStorage();
+  (globalThis as { localStorage?: unknown }).localStorage = store;
+});
+afterEach(() => {
+  delete (globalThis as { localStorage?: unknown }).localStorage;
+});
+
+function finishGame(t: ReturnType<typeof newTable>) {
+  let g = t.game;
+  while (g.phase !== 'finished') g = applyAction(g, simpleBotAction(g, actorOf(g) as Seat)!);
+  return { ...t, game: g };
+}
+
+describe('Speichern im Browser', () => {
+  it('speichert und lädt den Tisch samt gewählter Regeln', () => {
+    const rules = { ...PRESETS[2]!.rules };
+    let t = newTable('Du', 4, 8, { rules, levels: ['schwer', 'leicht', 'random'] });
+    t = advance(finishGame(t), 9);
+    saveTable(t);
+    const back = loadTable()!;
+    expect(back.session.settings.rules).toEqual(rules);
+    expect(back.session.players.map((p) => p.level)).toEqual([undefined, 'schwer', 'leicht', 'random']);
+    expect(back.game.initialHands).toEqual(t.game.initialHands);
+    expect(back.session.games).toHaveLength(1);
+  });
+
+  it('kaputter oder fremder Spielstand: neu anfangen statt abstürzen', () => {
+    expect(loadTable()).toBeNull();
+    store.setItem('doppelkopf.table.v1', '{kein json');
+    expect(loadTable()).toBeNull();
+    store.setItem('doppelkopf.table.v1', JSON.stringify({ version: 2 }));
+    expect(loadTable()).toBeNull();
+    // Aktionsliste passt nicht zum Blatt
+    const t = newTable('Du', 4, 1);
+    saveTable(t);
+    const saved = JSON.parse(store.getItem('doppelkopf.table.v1')!);
+    saved.actions = [{ type: 'play', seat: 0, card: 'kreuz-A-1' }];
+    store.setItem('doppelkopf.table.v1', JSON.stringify(saved));
+    expect(loadTable()).toBeNull();
+  });
+
+  it('voller Speicher: Spiel läuft ohne Speichern weiter', () => {
+    store.full = true;
+    expect(() => saveTable(newTable('Du', 4, 2))).not.toThrow();
+    expect(loadTable()).toBeNull();
+  });
+
+  it('Archiv: neueste Runde zuerst, höchstens 30 Einträge', () => {
+    const t = advance(finishGame(newTable('Du', 4, 3)), 4);
+    for (let i = 0; i < 32; i++) archiveRound({ ...t.session, endedEarly: i === 31 });
+    const a = loadArchive();
+    expect(a).toHaveLength(30);
+    expect(a[0]!.endedEarly).toBe(true);
+    expect(a[0]!.games).toBe(1);
+    expect(a[0]!.players[0]!.name).toBe('Du');
+  });
+});
+
+describe('Tischanzeige', () => {
+  it('Geber und Aufspieler, auch für das nächste Spiel', () => {
+    const t = newTable('Du', 4, 0);
+    const info = dealInfo(t);
+    expect(info.now).toMatch(/gibs?t, .* raus\.$/);
+    expect(info.next).toMatch(/raus\.$/);
+    expect(leadSeatOf(t.game)).toBe(0);
+    const done = finishGame(t);
+    expect(dealInfo(done).next).toMatch(/raus\.$/);
+  });
+
+  it('Positionen und Namen aus Sicht des Menschen', () => {
+    const t = newTable('Du', 4, 5);
+    expect(posOf(t.human, t.human)).toBe(0);
+    expect(nameOf(t, t.human)).toBe('Du');
+    const left = ((t.human + 1) % 4) as Seat;
+    expect(posOf(left, t.human)).toBe(1);
+    expect(nameOf(t, left)).toMatch(/^Computer/);
+  });
+});

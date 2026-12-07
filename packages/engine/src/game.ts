@@ -441,15 +441,6 @@ function clarifyHochzeit(s: GameState, winner: Seat): void {
   }
 }
 
-/** true, wenn das Spiel wie ein Solo abgerechnet wird. */
-export function isSoloScoring(contract: Contract): boolean {
-  return (
-    contract.type === 'solo' ||
-    contract.type === 'stille-hochzeit' ||
-    (contract.type === 'hochzeit' && contract.clarifiedAtTrick !== null && contract.partner === null)
-  );
-}
-
 // ---------------------------------------------------------------------------
 // An- und Absagen (TSR 6)
 // ---------------------------------------------------------------------------
