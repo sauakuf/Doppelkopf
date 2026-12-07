@@ -46,6 +46,11 @@ interface Ctx {
   scheme: TrumpScheme;
   unseen: Card[];
   voids: Set<string>[];
+  /**
+   * Im Solo: stärkster Trumpf (Index in der Trumpfreihe), den ein Gegner noch haben kann. Wer einen
+   * Trumpfstich des Solisten nur unterbedient hat, hatte nichts Höheres (Tischwissen wie am echten Tisch).
+   */
+  trumpCap: (number | null)[];
   /** Wer offen als Re (bzw. Kontra) bekannt ist – aus Sicht des Spielers. */
   known: (Party | null)[];
   /** Kreuz Damen, die schon gespielt sind (je Sitz). */
@@ -76,7 +81,24 @@ function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
     for (const p of plays.slice(1)) if (playSuit(p.card, scheme) !== led) voids[p.seat]!.add(led);
   }
   const kdPlayed = SEATS.map((s) => played.filter((p) => p.seat === s && isKreuzDame(p.card)).length);
+  const trumpCap: (number | null)[] = SEATS.map(() => null);
+  const c = state.contract;
+  if (c?.type === 'solo' && state.schweine.length === 0) {
+    for (const plays of tricks) {
+      for (let i = 1; i < plays.length; i++) {
+        const p = plays[i]!;
+        if (p.seat === c.soloist) continue;
+        const before = plays.slice(0, i);
+        const win = before[trickWinnerIndex(before.map((x) => x.card), scheme)];
+        if (!win || win.seat !== c.soloist || !isTrump(win.card, scheme) || !isTrump(p.card, scheme)) continue;
+        const wi = trumpIndex(win.card, scheme);
+        if (trumpIndex(p.card, scheme) <= wi) continue;
+        trumpCap[p.seat] = Math.max(trumpCap[p.seat] ?? -1, wi);
+      }
+    }
+  }
   return {
+    trumpCap,
     scheme,
     unseen,
     voids,
@@ -105,6 +127,8 @@ function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number):
   const normal = !state.contract || state.contract.type === 'normal';
   const allowed = (s: Seat, c: Card) => {
     if (ctx.voids[s]!.has(playSuit(c, ctx.scheme))) return false;
+    const cap = ctx.trumpCap[s];
+    if (cap != null && isTrump(c, ctx.scheme) && trumpIndex(c, ctx.scheme) < cap) return false;
     if (normal && isKreuzDame(c) && ctx.known[s] === 'kontra') return false;
     return true;
   };
@@ -120,7 +144,7 @@ function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number):
     }
   }
   // Eingeschränkte Spieler zuerst bedienen.
-  const order = SEATS.filter((s) => s !== seat).sort((a, b) => ctx.voids[b]!.size - ctx.voids[a]!.size);
+  const order = SEATS.filter((s) => s !== seat).sort((a, b) => ctx.voids[b]!.size + (ctx.trumpCap[b] != null ? 1 : 0) - ctx.voids[a]!.size - (ctx.trumpCap[a] != null ? 1 : 0));
   for (const s of order) {
     for (let i = 0; i < pool.length && need[s]! > 0; ) {
       if (allowed(s, pool[i]!)) {

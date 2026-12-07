@@ -109,10 +109,19 @@ export function soloDefenseChance(state: GameState, seat: Seat, rng: () => numbe
   const c = state.contract;
   if (c?.type !== 'solo') return null;
   const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])].filter((p) => p.seat === c.soloist).map((p) => p.card);
-  const accept = (deal: readonly (readonly Card[])[]) => soloValue([...deal[c.soloist]!, ...played], c.kind) >= BOT_TUNING.soloKontraMinValue;
-  // Passt kaum eine Verteilung zu einem starken Solo (etwa weil man selbst die höchsten Trümpfe hält),
-  // ist der Solist schwach oder muss ein Pflichtsolo spielen: dann ohne diese Bedingung schätzen.
-  return partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng, accept, BOT_TUNING.soloKontraSamples * 60) ?? partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
+  // Ein Pflichtsolo im letzten Viertel der Runde (oder eine Vorführung) wird oft mit mäßigem Blatt
+  // gespielt: dann gibt es keinen Grund, ein starkes Blatt anzunehmen.
+  const { dealsLeft, totalDeals } = state.config;
+  const forced = c.vorgefuehrt || (c.pflicht && dealsLeft !== undefined && totalDeals !== undefined && dealsLeft < totalDeals * BOT_TUNING.pflichtLateShare);
+  if (forced) return partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
+  // Bedingung: Die Hand des Solisten gibt das Solo her. Passt kaum eine Verteilung dazu (etwa weil man
+  // selbst die höchsten Trümpfe hält), wird die Bedingung schrittweise gelockert.
+  const full = (deal: readonly (readonly Card[])[]) => [...deal[c.soloist]!, ...played];
+  for (const min of [BOT_TUNING.soloKontraMinValue, BOT_TUNING.soloKontraMinValue - 1.5, BOT_TUNING.soloKontraMinValue - 3]) {
+    const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng, (deal) => soloValue(full(deal), c.kind) >= min, BOT_TUNING.soloKontraSamples * 40);
+    if (chance !== null) return chance;
+  }
+  return partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
 }
 
 /** Darf der Spieler Re/Kontra auch noch geben, nachdem er seine nächste Karte gelegt hat? */
@@ -235,7 +244,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 40, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 40, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */

@@ -65,10 +65,12 @@ Karten durchspielen, Punkte mit unter 90/60/30 und gegen die Alten, im Solo drei
 werden grob mit 8 Verteilungen geprüft, die besten zwei und das gesunde Spiel mit 30. Lustsolo nur mit mindestens
 1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4.
 Gegen ein Solo warten die Gegner mit Kontra bis zum letzten erlaubten Moment (früher nur als Zeichen, dass sie den
-ersten Stich holen) und sagen an, wenn ihre Probespiele zu mindestens 75 % einen Sieg ergeben. Dabei zählen nur
-Verteilungen, in denen der Solist ein Blatt hat, das das Solo hergibt (`soloDefenseChance`, `soloValue` ab 8).
-Geeicht mit `scripts/kontra-calib.ts` an echten Spielausgängen: ohne diese Bedingung lag die Schätzung fast immer
-über 95 %, obwohl die Gegner nur zwei Drittel gewannen; mit ihr gewinnen sie bei 75 % und mehr in rund 80 % der Fälle.
+ersten Stich holen) und sagen an, wenn ihre Probespiele zu mindestens 75 % einen Sieg ergeben (`soloDefenseChance`).
+Dabei zählen nur Verteilungen, in denen der Solist ein Blatt hat, das das Solo hergibt (`soloValue` ab 8, schrittweise
+gelockert, wenn kaum eine Verteilung passt). Wer einen Trumpf des Solisten nur unterbedient, hat nichts Höheres.
+Bei einem Pflichtsolo im letzten Viertel der Runde und bei einer Vorführung wird kein starkes Blatt unterstellt.
+Geeicht mit `scripts/kontra-calib.ts` an echten Spielausgängen: Bei einer Schätzung ab 75 % gewinnen die Gegner in
+rund 80 % der Fälle (ohne die Bedingung lag die Schätzung fast immer über 95 %, gewonnen wurden zwei Drittel).
 `scripts/hand-ev.ts` spielt eine feste Hand viele Male gesund und als Solo (alle schwer, andere dürfen selbst
 melden) und liefert Punkte je Spiel für Mittelwert und Median. Dazu Hochzeit, Armut und sichere
 Absagen. Re/Kontra nach tills Faustregel: mindestens 7 Trümpfe, Dulle oder Pik Dame (bzw. zweite Kreuz Dame

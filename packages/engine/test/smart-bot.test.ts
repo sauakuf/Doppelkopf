@@ -15,6 +15,7 @@ import {
   cardId,
   soloEstimate,
   partyWinChance,
+  soloDefenseChance,
   createSession,
   nextGame,
   resolveTableSettings,
@@ -149,8 +150,32 @@ describe('tills Strategien (schwer)', () => {
     expect(botAction(start('kreuz-B-2'), 0, 'schwer', createRng(4))?.type).toBe('play');
   });
 
+  it('Kontra gegen ein Solo: wer einen Trumpf des Solisten nur unterbedient, hat nichts Höheres', () => {
+    // Der Solist spielt Herz Buben aus, keiner geht drüber: Er hat also die Kreuz und Pik Buben. Kein Kontra.
+    let s = createGame(defaultConfig(3), handsWith({
+      1: 'kreuz-B-1 kreuz-B-2 pik-B-1 pik-B-2 herz-B-1 kreuz-A-1 kreuz-10-1 pik-A-1 herz-A-1 herz-K-1 karo-A-1 karo-10-1',
+      0: 'herz-B-2 kreuz-A-2 kreuz-K-1 kreuz-9-1 pik-A-2 pik-10-1 pik-K-1 herz-A-2 herz-10-1 herz-9-1 karo-A-2 karo-K-1',
+      2: 'karo-B-1 kreuz-10-2 kreuz-K-2 kreuz-D-1 pik-10-2 pik-K-2 pik-D-1 pik-9-1 herz-10-2 herz-K-2 herz-D-1 karo-9-1',
+    }));
+    while (s.phase === 'reservations') s = applyAction(s, { type: 'declare', seat: s.turn!, reservation: s.turn === 1 ? { type: 'solo', kind: 'buben' } : { type: 'gesund' } });
+    const play = (card: string) => (s = applyAction(s, { type: 'play', seat: s.turn!, card }));
+    for (const c of ['herz-B-1', 'karo-B-1', 'karo-B-2', 'herz-B-2', 'kreuz-A-1']) play(c);
+    while (s.turn !== 0) play(cardId(legalPlays(s)[0]!));
+    // Letzte Gelegenheit für Kontra: Sitz 0 hat noch 11 Karten.
+    expect(s.hands[0]!.length).toBe(11);
+    expect(soloDefenseChance(s, 0, createRng(1))!).toBeLessThan(0.75);
+    expect(botAction(s, 0, 'schwer', createRng(1))?.type).toBe('play');
+  });
+
+  it('Pflichtsolo im letzten Viertel der Runde: kein starkes Blatt beim Solisten unterstellt', () => {
+    const base = createGame({ ...defaultConfig(3), dealsLeft: 2, totalDeals: 16 }, handsWith({ 0: 'kreuz-B-1 pik-B-1 kreuz-A-1 kreuz-A-2 pik-A-1 pik-A-2 herz-A-1 herz-A-2 karo-A-1 karo-A-2 kreuz-10-1 pik-10-1' }));
+    const s = { ...base, phase: 'playing' as const, turn: 0 as Seat, parties: ['kontra', 're', 'kontra', 'kontra'] as GameState['parties'], contract: { type: 'solo' as const, soloist: 1 as Seat, kind: 'buben' as const, pflicht: true, vorgefuehrt: false } };
+    expect(soloDefenseChance(s, 0, createRng(5))).toBe(partyWinChance(s, 0, 30, createRng(5)));
+  });
+
   it('die Spielrunde sagt den Computern, wie viele Spiele noch kommen', () => {
     const session = createSession(['Du'], resolveTableSettings({ playerCount: 1, rounds: 4 }));
     expect(nextGame(session)!.config.dealsLeft).toBe(15);
+    expect(nextGame(session)!.config.totalDeals).toBe(16);
   });
 });

@@ -101,6 +101,7 @@ function configFor(s: SessionState, dealer: number, forcedPlayer: number | null)
       owesPflichtsolo: seatPlayers.map((p) => s.owesPflichtsolo[p]!) as GameConfig['owesPflichtsolo'],
       forcedSoloist: forcedSeat >= 0 ? (forcedSeat as Seat) : null,
       dealsLeft: Math.max(0, totalDeals(s) - s.dealsDone - 1),
+      totalDeals: totalDeals(s),
     },
   };
 }

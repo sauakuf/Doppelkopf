@@ -187,6 +187,8 @@ export interface GameConfig {
   revokeAllowed?: [boolean, boolean, boolean, boolean];
   /** Wie viele Spiele der Runde nach diesem noch regulär folgen (für die Computergegner; fehlt = unbekannt). */
   dealsLeft?: number;
+  /** Spiele der ganzen Runde (ohne Zusatzspiele), falls in einer Spielrunde gespielt wird. */
+  totalDeals?: number;
 }
 
 export type GameAction =
