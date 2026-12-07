@@ -8,6 +8,9 @@ import {
   legalAnnouncements,
   legalPlays,
   sortHand,
+  humanCount,
+  BOT_LEVELS,
+  type BotLevel,
   totalDeals,
   trumpScheme,
 } from '@doppelkopf/engine';
@@ -24,7 +27,8 @@ import { Reservations } from './Reservations';
 import { Final, LastReport, Result } from './Results';
 import { Scores } from './Scores';
 import { Opponent, SeatInfo } from './Seats';
-import { QuitVote } from './QuitVote';
+import { QuitAlone, QuitVote } from './QuitVote';
+import { LEVEL_LABEL } from './Setup';
 import { Trick } from './TrickArea';
 
 /** Besonderheiten am Tisch während des Tutorials. */
@@ -60,7 +64,11 @@ interface GameScreenProps {
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
 export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNewRound, tutorial }: GameScreenProps) {
-  const { table, act, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest } = ctl;
+  const { table, act, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
+  // Allein mit Computern gibt es keine Abstimmung: Der Mensch entscheidet sofort.
+  const alone = humanCount(table.session) === 1;
+  const [quitAsk, setQuitAsk] = useState(false);
+  const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
   const [reportOpen, setReportOpen] = useState(false);
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
@@ -189,9 +197,28 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 <option value="schnell">schnell</option>
               </select>
             </label>
+            {!tutorial && (
+              <fieldset className="levels">
+                <legend>Spielstärke der Computer</legend>
+                {table.session.players.map((p, i) =>
+                  p.computer ? (
+                    <label key={i} className="field">
+                      {p.name}
+                      <select value={p.level ?? 'mittel'} onChange={(e) => changeLevel(i, e.target.value as BotLevel)}>
+                        {BOT_LEVELS.map((b) => (
+                          <option key={b} value={b}>
+                            {LEVEL_LABEL[b]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null,
+                )}
+              </fieldset>
+            )}
             {menu}
             {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
-              <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={toggleQuitRequest}>
+              <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
                 {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
               </button>
             )}
@@ -303,7 +330,17 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </button>
       )}
       {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
-        <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel} onToggleQuit={tutorial ? undefined : toggleQuitRequest} />
+        <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel} onToggleQuit={tutorial ? undefined : onQuit} />
+      )}
+      {quitAsk && !table.session.finished && table.session.endAfterDeals == null && (
+        <QuitAlone
+          table={table}
+          onChoose={(c) => {
+            setQuitAsk(false);
+            quitNow(c);
+          }}
+          onCancel={() => setQuitAsk(false)}
+        />
       )}
       {table.pendingVote && !table.session.finished && (
         <QuitVote

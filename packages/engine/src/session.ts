@@ -183,11 +183,23 @@ export function quitVoteDue(s: SessionState): boolean {
  * entweder sofort beendet ist oder nach der passenden Zahl Gaben endet.
  */
 export function resolveQuitVote(s: SessionState, votes: readonly QuitChoice[]): SessionState {
-  const choice = quitVoteOutcome(votes);
+  return endEarly(s, quitVoteOutcome(votes), false);
+}
+
+/** Wie viele Teilnehmer Menschen sind. Computer stimmen beim Aufhören nicht mit. */
+export const humanCount = (s: SessionState): number => s.players.filter((p) => !p.computer).length;
+
+/**
+ * Legt das vorzeitige Ende fest, ohne Abstimmung: wenn nur ein Mensch am Tisch sitzt,
+ * entscheidet er allein. `gameOpen`: Das laufende (oder gerade beendete, noch nicht
+ * verbuchte) Spiel wird noch zu Ende gespielt und gezählt.
+ */
+export function endEarly(s: SessionState, choice: QuitChoice, gameOpen: boolean): SessionState {
   const n = s.players.length;
-  const endAfterDeals = choice === 'sofort' ? s.dealsDone : Math.ceil(s.dealsDone / n) * n;
+  const pending = gameOpen ? 1 : 0;
+  const endAfterDeals = choice === 'sofort' ? s.dealsDone : Math.ceil((s.dealsDone + pending) / n) * n;
   let out: SessionState = { ...s, endAfterDeals, quitRequested: s.players.map(() => false), endedEarly: true };
-  if (nextGame(out) === null) out = finishSession(out);
+  if (!gameOpen && nextGame(out) === null) out = finishSession(out);
   return out;
 }
 

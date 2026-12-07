@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type GameState, type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
-import { type Table, actorOf, advance, newTable, resolveVote, toggleQuit, withdrawVote } from '../src/useTable';
+import { type Table, actorOf, advance, newTable, quitAlone, resolveVote, setBotLevel, toggleQuit, withdrawVote } from '../src/useTable';
 import { archiveEntry, restoreTable, serializeTable } from '../src/persist';
 import { REMINDER_SOUNDS } from '../src/notify';
 import { sanitizePrefs } from '../src/prefs';
@@ -41,7 +41,42 @@ describe('Spielstand speichern', () => {
   });
 });
 
+describe('Spielstärke in der laufenden Runde', () => {
+  it('ändert nur Computer', () => {
+    const t = newTable('Du', 4, 26);
+    expect(setBotLevel(t, 0, 'schwer')).toBe(t);
+    const u = setBotLevel(t, 2, 'schwer');
+    expect(u.session.players[2]!.level).toBe('schwer');
+    expect(u.session.players[1]!.level).toBe(t.session.players[1]!.level);
+  });
+});
+
 describe('Aufhören an der Oberfläche', () => {
+  it('allein mit Computern: nach dem Spiel sofort Schluss, ohne Abstimmung', () => {
+    const t = quitAlone(playOut(newTable('Du', 4, 23)), 'sofort');
+    expect(t.pendingVote).toBeFalsy();
+    expect(t.session.finished).toBe(true);
+    expect(t.session.games).toHaveLength(1);
+  });
+
+  it('allein mit Computern: mitten im Spiel endet die Runde nach diesem Spiel', () => {
+    let t = newTable('Du', 4, 24);
+    t = quitAlone(t, 'sofort');
+    expect(t.session.finished).toBe(false);
+    t = advance(playOut(t), 1);
+    expect(t.pendingVote).toBeFalsy();
+    expect(t.session.finished).toBe(true);
+    expect(t.session.games).toHaveLength(1);
+  });
+
+  it('allein mit Computern: volle Runden zählen das laufende Spiel mit', () => {
+    let t = quitAlone(newTable('Du', 4, 25), 'volle-runden');
+    expect(t.session.endAfterDeals).toBe(4);
+    for (let i = 0; i < 20 && !t.session.finished; i++) t = advance(playOut(t), 30 + i);
+    expect(t.session.finished).toBe(true);
+    expect(t.session.dealsDone).toBe(4);
+  });
+
   it('ohne Wunsch keine Abstimmung, mit Wunsch vor dem Geben', () => {
     let t = playOut(newTable('Du', 4, 21));
     expect(advance(t, 1).pendingVote).toBeFalsy();

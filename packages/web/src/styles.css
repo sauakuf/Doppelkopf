@@ -301,10 +301,9 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .alltricks .who { text-align: left; white-space: nowrap; padding-left: 4px; }
 .alltricks img { width: 40px; display: block; margin: 0 auto; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
 .alltricks img.win { outline: 3px solid #1d5537; outline-offset: 1px; }
-.alltricks td.lead img { box-shadow: 0 0 0 3px #b8432c; }
-.raus { position: absolute; left: 50%; top: 50%; margin-top: -8px; transform: translateX(-50%); z-index: 1; background: #b8432c; color: #fff; font-size: 11px; box-shadow: 0 1px 3px rgba(0,0,0,.4); font-weight: 700; line-height: 1; padding: 2px 5px; border-radius: 999px; letter-spacing: 0.02em; }
+.raus { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); z-index: 1; background: #b8432c; color: #fff; font-size: 11px; box-shadow: 0 1px 3px rgba(0,0,0,.4); font-weight: 700; line-height: 1; padding: 2px 5px; border-radius: 999px; letter-spacing: 0.02em; }
 .raus.inline { position: static; transform: none; display: inline-block; vertical-align: middle; }
-.alltricks tbody tr td { padding-top: 2px; }
+.alltricks tbody tr td { padding-top: 2px; padding-bottom: 6px; }
 .legend { margin: 0 0 6px; }
 .me.nudge .seatinfo { animation: nudge 1.2s ease-in-out 3; border-color: var(--accent); }
 @keyframes nudge { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent); } }
@@ -483,6 +482,9 @@ button.read { font-size: 14px; }
 .gear-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; padding: 12px; border-radius: 12px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); }
 .gear-pop button { width: 100%; text-align: left; }
 .gear-pop .field { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; }
+.gear-pop .levels { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px 8px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.gear-pop .levels .field { white-space: nowrap; }
+.gear-pop .levels legend { font-size: 13px; color: #6a5f48; padding: 0 4px; }
 
 /* Smartphone / installierte App */
 html { -webkit-text-size-adjust: 100%; }

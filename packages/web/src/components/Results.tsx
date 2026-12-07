@@ -90,7 +90,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
           {tricks && tricks.length > 0 && (
             <details>
               <summary>Alle Stiche ansehen</summary>
-              {/* Eine Spalte je Spieler (ab dir im Uhrzeigersinn); markiert: wer aufgespielt hat (▸) und wer den Stich bekam (Rahmen). */}
+              {/* Eine Spalte je Spieler (ab dir im Uhrzeigersinn); markiert: wer aufgespielt hat (Schild „raus“) und wer den Stich bekam (grüner Rahmen). */}
               <table className="alltricks">
                 <thead>
                   <tr>
@@ -160,7 +160,7 @@ export function Result({ table, onNext, button, onToggleQuit }: { table: Table; 
       human={table.human}
       tricks={g.tricks}
       note={info.next ? `Nächstes Spiel: ${info.next}` : null}
-      button={button ?? 'Nächstes Spiel'}
+      button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
       onClose={onNext}
       extra={
         onToggleQuit && table.session.endAfterDeals == null ? (

@@ -12,6 +12,7 @@ import {
   nextGame,
   recordGame,
   type QuitChoice,
+  endEarly,
   quitVoteDue,
   resolveQuitVote,
   resolveTableSettings,
@@ -112,6 +113,26 @@ export function withdrawVote(t: Table, seed = randomSeed()): Table {
   return startGame(session, seed) ?? { ...t, session, pendingVote: false };
 }
 
+/**
+ * Der Mensch sitzt allein mit Computern am Tisch und entscheidet selbst, wie die Runde endet.
+ * Das laufende Spiel wird noch zu Ende gespielt. Ist es schon beendet und soll sofort Schluss
+ * sein, wird es verbucht und die Runde abgeschlossen.
+ */
+export function quitAlone(t: Table, choice: QuitChoice): Table {
+  if (t.session.finished || t.pendingVote) return t;
+  const session = endEarly(t.session, choice, true);
+  const out = { ...t, session };
+  return t.game.phase === 'finished' && nextGame(recordGame(session, t.game, t.next)) === null ? advance(out) : out;
+}
+
+/** Spielstärke eines Computers in der laufenden Runde ändern; gilt ab dem nächsten Zug. */
+export function setBotLevel(t: Table, player: number, level: BotLevel): Table {
+  const p = t.session.players[player];
+  if (!p?.computer || p.level === level) return t;
+  const players = t.session.players.map((q, i) => (i === player ? { ...q, level } : q));
+  return { ...t, session: { ...t.session, players } };
+}
+
 /** Der Mensch (Teilnehmer 0) möchte aufhören oder nimmt den Wunsch zurück. */
 export const toggleQuit = (t: Table): Table => ({
   ...t,
@@ -209,10 +230,12 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const vote = useCallback((choice: QuitChoice) => setTable((t) => resolveVote(t, [choice])), []);
   const withdraw = useCallback(() => setTable((t) => withdrawVote(t)), []);
   const toggleQuitRequest = useCallback(() => setTable(toggleQuit), []);
+  const changeLevel = useCallback((player: number, level: BotLevel) => setTable((t) => setBotLevel(t, player, level)), []);
+  const quitNow = useCallback((choice: QuitChoice) => setTable((t) => quitAlone(t, choice)), []);
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
 
-  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, replace };
+  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace };
 }
 
 export type TableControl = ReturnType<typeof useTable>;
