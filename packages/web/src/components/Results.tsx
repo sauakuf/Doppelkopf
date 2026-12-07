@@ -5,7 +5,6 @@ import {
   type Party,
   type Trick as TrickData,
   SEATS,
-  cardId,
   cardLabel,
   replayReport,
 } from '@doppelkopf/engine';
@@ -37,6 +36,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
   const sum = (p: Party) => r.items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
   const value = Math.abs(r.reValue);
   const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
+  const order = [0, 1, 2, 3].map((i) => ((human + i) % 4) as 0 | 1 | 2 | 3);
   return (
     <Dialog title={title} wide onClose={escapable ? onClose : undefined}>
       {none ? (
@@ -88,25 +88,48 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
           {tricks && tricks.length > 0 && (
             <details>
               <summary>Alle Stiche ansehen</summary>
-              <ol className="alltricks">
-                {tricks.map((tr, i) => (
-                  <li key={i}>
-                    <span className="tn">{i + 1}</span>
-                    {tr.plays.map((pl) => (
-                      <img
-                        key={cardId(pl.card)}
-                        src={cardSrc(pl.card)}
-                        alt={`${name(pl.seat)}: ${cardLabel(pl.card)}`}
-                        title={name(pl.seat)}
-                        className={pl.seat === tr.winner ? 'win' : ''}
-                      />
+              {/* Eine Spalte je Spieler (ab dir im Uhrzeigersinn); markiert: wer aufgespielt hat (▸) und wer den Stich bekam (Rahmen). */}
+              <table className="alltricks">
+                <thead>
+                  <tr>
+                    <th className="tn">Stich</th>
+                    {order.map((s) => (
+                      <th key={s} className={s === human ? 'me' : ''}>
+                        {name(s)}
+                      </th>
                     ))}
-                    <span className="small">
-                      {name(tr.winner)} · {tr.eyes} Punkte
-                    </span>
-                  </li>
-                ))}
-              </ol>
+                    <th className="who">Bekommt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tricks.map((tr, i) => (
+                    <tr key={i}>
+                      <td className="tn">{i + 1}</td>
+                      {order.map((s) => {
+                        const pl = tr.plays.find((p) => p.seat === s);
+                        if (!pl) return <td key={s} />;
+                        const lead = tr.plays[0]!.seat === s;
+                        return (
+                          <td key={s} className={lead ? 'lead' : ''}>
+                            <img
+                              src={cardSrc(pl.card)}
+                              alt={`${name(s)}: ${cardLabel(pl.card)}${lead ? ' (aufgespielt)' : ''}${s === tr.winner ? ' (gewinnt)' : ''}`}
+                              title={`${name(s)}${lead ? ', spielt auf' : ''}`}
+                              className={s === tr.winner ? 'win' : ''}
+                            />
+                          </td>
+                        );
+                      })}
+                      <td className="who small">
+                        {name(tr.winner)}
+                        <br />
+                        {tr.eyes} Punkte
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="small legend">▸ spielt auf · Rahmen: gewinnt den Stich</p>
             </details>
           )}
         </>

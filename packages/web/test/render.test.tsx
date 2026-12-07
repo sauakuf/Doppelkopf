@@ -58,7 +58,19 @@ describe('Oberfläche baut sich auf', () => {
 
   it('Abrechnung, Rundenende und Seitenleiste', () => {
     const t = finished(newTable('Du', 4, 13));
-    expect(html(<Result table={t} onNext={() => {}} />)).toMatch(/Re|Kontra/);
+    const res = html(<Result table={t} onNext={() => {}} />);
+    expect(res).toMatch(/Re|Kontra/);
+    let seed = 1;
+    let p = finished(newTable('Du', 4, seed));
+    while (p.game.tricks.length === 0) p = finished(newTable('Du', 4, ++seed));
+    const played = html(<Result table={p} onNext={() => {}} />);
+    // Alle Stiche: eine Spalte je Spieler, du zuerst; je Stich genau eine aufgespielte Karte.
+    const start = played.indexOf('<table class="alltricks">');
+    const head = played.slice(start, played.indexOf('</thead>', start));
+    expect(head).toMatch(/<th class="tn">Stich<\/th><th class="me">Du<\/th>/);
+    expect(head.match(/<th class/g)?.length).toBe(6);
+    expect(played.match(/<td class="lead">/g)?.length).toBe(p.game.tricks.length);
+    expect(played.match(/class="win"/g)?.length).toBe(p.game.tricks.length);
     expect(html(<Final table={{ ...t, session: { ...t.session, finished: true } }} onRestart={() => {}} />)).toContain('Du');
     expect(html(<Scores table={t} myParty="re" />)).toContain('Regeln dieser Runde (Hausregeln)');
   });

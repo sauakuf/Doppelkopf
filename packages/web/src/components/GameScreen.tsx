@@ -62,6 +62,17 @@ interface GameScreenProps {
 export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNewRound, tutorial }: GameScreenProps) {
   const { table, act, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest } = ctl;
   const [reportOpen, setReportOpen] = useState(false);
+  // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
+  const finished = table.game.phase === 'finished';
+  const [resultShown, setResultShown] = useState(finished);
+  useEffect(() => {
+    if (!finished) {
+      setResultShown(false);
+      return;
+    }
+    const t = setTimeout(() => setResultShown(true), prefs.reportDelaySec * 1000);
+    return () => clearTimeout(t);
+  }, [finished, prefs.reportDelaySec, table.session.games.length]);
   const paused = outerPaused || reportOpen;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -286,7 +297,12 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </div>
       </main>
 
-      {g.phase === 'finished' && !table.session.finished && !table.pendingVote && (
+      {g.phase === 'finished' && !resultShown && !table.pendingVote && (
+        <button className="primary show-result" onClick={() => setResultShown(true)}>
+          Abrechnung zeigen
+        </button>
+      )}
+      {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
         <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel} />
       )}
       {table.pendingVote && !table.session.finished && (
@@ -296,7 +312,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           onWithdraw={withdraw}
         />
       )}
-      {table.session.finished && <Final table={table} onRestart={onNewRound} />}
+      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
     </div>
   );

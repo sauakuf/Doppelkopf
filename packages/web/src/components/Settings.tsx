@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
-import { type Prefs, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout, TABLE_LAYOUTS, type TableLayout } from '../prefs';
+import { type Prefs, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout, TABLE_LAYOUTS, type TableLayout } from '../prefs';
 import { REMINDER_SOUNDS, playAnnounceSound, playReminderSound } from '../notify';
 import { DEFAULT_NORMAL_ORDER } from '../sort';
 import { useDragReorder } from '../drag';
@@ -64,6 +64,17 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
           </button>
         ))}
       </div>
+      <h3 className="sub">Nach dem letzten Stich</h3>
+      <label className="field">
+        Abrechnung öffnen nach
+        <select value={prefs.reportDelaySec} onChange={(e) => update({ reportDelaySec: Number(e.target.value) })}>
+          {REPORT_DELAYS.map((s) => (
+            <option key={s} value={s}>
+              {s} Sekunde{s === 1 ? '' : 'n'}
+            </option>
+          ))}
+        </select>
+      </label>
       <h3 className="sub">Nach einer Ansage</h3>
       <label className="field">
         Karten sperren für

@@ -73,6 +73,8 @@ export interface Prefs {
   announceMode: 'klappe' | 'zeile';
   /** Sekunden (0–5), die nach einer An- oder Absage keine Karte gelegt werden kann. */
   blockSeconds: number;
+  /** Sekunden (1–30) zwischen der letzten Karte eines Spiels und dem Öffnen der Abrechnung. */
+  reportDelaySec: number;
   /** Große Einblendung bei An- und Absagen. */
   notifyVisual: boolean;
   /** Ton bei An- und Absagen. */
@@ -104,7 +106,10 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
   { id: 'reihe', name: 'Klein', text: 'Eine Reihe, wenig Überlappung' },
 ];
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard' };
+/** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
+export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
+
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard' };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -129,6 +134,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     animate: bool('animate'),
     announceMode: pick(r.announceMode, ['klappe', 'zeile'] as const, d.announceMode),
     blockSeconds: pick(r.blockSeconds, [0, 1, 2, 3, 4, 5], d.blockSeconds),
+    reportDelaySec: pick(r.reportDelaySec, REPORT_DELAYS, d.reportDelaySec),
     notifyVisual: bool('notifyVisual'),
     notifySound: bool('notifySound'),
     normalOrder: normalizeOrder(Array.isArray(r.normalOrder) ? (r.normalOrder as string[]) : undefined),
