@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
-import { type Prefs, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout } from '../prefs';
+import { type Prefs, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout, TABLE_LAYOUTS, type TableLayout } from '../prefs';
 import { REMINDER_SOUNDS, playAnnounceSound, playReminderSound } from '../notify';
 import { DEFAULT_NORMAL_ORDER } from '../sort';
 import { useDragReorder } from '../drag';
@@ -23,6 +23,16 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
           <button key={th.id} aria-pressed={prefs.theme === th.id} onClick={() => update({ theme: th.id })}>
             <i style={{ background: th.bg }} />
             {th.name}
+          </button>
+        ))}
+      </div>
+      <h3 className="sub">Tisch</h3>
+      <div className="choices">
+        {TABLE_LAYOUTS.map((l) => (
+          <button key={l.id} className="choice" aria-pressed={prefs.tableLayout === l.id} onClick={() => update({ tableLayout: l.id })}>
+            <DemoTable layout={l.id} />
+            <b>{l.name}</b>
+            <span className="small">{l.text}</span>
           </button>
         ))}
       </div>
@@ -223,6 +233,28 @@ export const parseFace = (f: string) => {
 };
 
 /** Kleine Vorschau der Handkarten-Darstellung. */
+/** Skizze des Tisches für die Auswahl. */
+function DemoTable({ layout }: { layout: TableLayout }) {
+  const k = layout === 'kompakt';
+  const back = (x: number, y: number, w: number, h: number, key: string) => <rect key={key} x={x} y={y} width={w} height={h} rx="1" fill="#6b4a2a" stroke="#f4ebdc" strokeWidth="0.6" />;
+  const row = (x0: number, y: number, n: number, step: number, w: number, h: number, id: string) => Array.from({ length: n }, (_, i) => back(x0 + i * step, y, w, h, `${id}${i}`));
+  const col = (x: number, y0: number, n: number, step: number, w: number, h: number, id: string) => Array.from({ length: n }, (_, i) => back(x, y0 + i * step, w, h, `${id}${i}`));
+  return (
+    <svg className="demotable" viewBox="0 0 120 80" aria-hidden="true">
+      <rect width="120" height="80" rx="4" fill="rgba(0,0,0,.06)" />
+      {row(k ? 48 : 44, 4, 12, k ? 2 : 2.6, 6, 9, 't')}
+      {k ? row(6, 30, 12, 2, 6, 9, 'l') : col(8, 16, 12, 2.6, 9, 6, 'l')}
+      {k ? row(84, 30, 12, 2, 6, 9, 'r') : col(103, 16, 12, 2.6, 9, 6, 'r')}
+      <rect x={k ? 54 : 52} y={k ? 30 : 26} width={k ? 6 : 8} height={k ? 9 : 12} rx="1" fill="#fff" stroke="#999" strokeWidth=".5" />
+      <rect x={k ? 61 : 61} y={k ? 31 : 28} width={k ? 6 : 8} height={k ? 9 : 12} rx="1" fill="#fff" stroke="#999" strokeWidth=".5" />
+      {Array.from({ length: k ? 6 : 12 }, (_, i) => (
+        <rect key={`h${i}`} x={k ? 30 + i * 10 : 24 + i * 6} y={k ? 50 : 58} width={k ? 9 : 8} height={k ? 13 : 12} rx="1" fill="#fff" stroke="#999" strokeWidth=".5" />
+      ))}
+      {k && Array.from({ length: 6 }, (_, i) => <rect key={`g${i}`} x={30 + i * 10} y={65} width={9} height={13} rx="1" fill="#fff" stroke="#999" strokeWidth=".5" />)}
+    </svg>
+  );
+}
+
 function DemoHand({ layout }: { layout: HandLayout }) {
   const n = layout === 'zwei' ? [6, 6] : [12];
   const w = layout === 'reihe' ? 14 : layout === 'gross' ? 20 : 15;

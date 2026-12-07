@@ -87,7 +87,15 @@ export interface Prefs {
   reminderSound: string;
   /** Handkarten: eine Reihe wie bisher, groß mit stärkerer Überlappung, oder zwei Reihen. */
   handLayout: HandLayout;
+  /** Tisch: Standard oder kompakt (Gegnerkarten waagrecht, kleinerer Stich, mehr Platz für die eigene Hand). */
+  tableLayout: TableLayout;
 }
+
+export type TableLayout = 'standard' | 'kompakt';
+export const TABLE_LAYOUTS: readonly { id: TableLayout; name: string; text: string }[] = [
+  { id: 'standard', name: 'Standard', text: 'Karten der Nachbarn senkrecht, großer Stich' },
+  { id: 'kompakt', name: 'Kompakt', text: 'Alle Gegnerkarten waagrecht und klein, mehr Platz für deine Hand' },
+];
 
 export type HandLayout = 'reihe' | 'gross' | 'zwei';
 export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string }[] = [
@@ -96,7 +104,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
   { id: 'reihe', name: 'Klein', text: 'Eine Reihe, wenig Überlappung' },
 ];
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross' };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard' };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -128,6 +136,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     remindPlaySec: pick(r.remindPlaySec, REMIND_STEPS, d.remindPlaySec),
     reminderSound: pick(r.reminderSound, REMINDER_SOUNDS.map((x) => x.id), d.reminderSound),
     handLayout: pick(r.handLayout, HAND_LAYOUTS.map((x) => x.id), d.handLayout),
+    tableLayout: pick(r.tableLayout, TABLE_LAYOUTS.map((x) => x.id), d.tableLayout),
   };
 }
 

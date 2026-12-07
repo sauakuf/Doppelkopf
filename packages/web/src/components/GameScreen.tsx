@@ -153,7 +153,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, onNewRound,
 
   return (
 
-    <div className="app">
+    <div className={`app ${prefs.tableLayout === "kompakt" ? "compact" : ""}`}>
       <header className="bar">
         <h1>Doppelkopf</h1>
         <div className="info">

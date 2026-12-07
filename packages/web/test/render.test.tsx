@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
+import { type PlayerStats, type Seat, STAT_MODES, applyAction, emptyModeStats, simpleBotAction } from '@doppelkopf/engine';
 import App from '../src/App';
 import { actorOf, newTable, type Table } from '../src/useTable';
 import { saveTable } from '../src/persist';
@@ -13,6 +13,7 @@ import { Final, Result } from '../src/components/Results';
 import { Scores } from '../src/components/Scores';
 import { PRESETS } from '../src/rules';
 import { Tutorial } from '../src/components/Tutorial';
+import { StatsView } from '../src/components/StatsView';
 import { COMPANIONS, loadCompanion, saveCompanion } from '../src/companions';
 
 /** Rauchtests: jede Ansicht lässt sich in typischen Zuständen ohne Fehler aufbauen. */
@@ -102,5 +103,15 @@ describe('Oberfläche baut sich auf', () => {
     expect(dialects.map((c) => c.dialect)).toEqual(['Kölsch', 'Plattdeutsch', 'Ruhrpott', 'Bairisch', 'Berlinerisch', 'Sächsisch', 'Schwäbisch']);
     expect(new Set(COMPANIONS.map((c) => c.id)).size).toBe(COMPANIONS.length);
     for (const c of dialects) for (const k of keys) expect(c.asides?.[k], `${c.id}.${k}`).toBeTruthy();
+  });
+  it('Statistik: Tabelle je Spieler mit Ansagen, Mitziehen und Runterziehen', () => {
+    const t = (o: Partial<ReturnType<typeof emptyModeStats>>) => ({ ...emptyModeStats(), ...o });
+    const modes = (normal: ReturnType<typeof emptyModeStats>) => Object.fromEntries(STAT_MODES.map((m) => [m, m === 'normal' ? normal : emptyModeStats()])) as PlayerStats['modes'];
+    const out = html(<StatsView stats={[{ name: 'Du', modes: modes(t({ games: 4, wins: 3, points: 5, announced: 2, announcedLost: 1, lead: 2, leadWon: 1, pulledUp: 3, pulledDown: 2 })) }, { name: 'Anna', modes: modes(t({ games: 4 })) }]} />);
+    expect(out).toContain('Mitgezogen');
+    expect(out).toContain('2 (50 %)');
+    expect(out).toContain('+3');
+    expect(out).toContain('−2');
+    expect(out).toContain('Armut, angenommen');
   });
 });

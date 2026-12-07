@@ -1,4 +1,4 @@
-import { type GameAction, type NextGame, type Seat, type SessionState, applyActions, cardId, createGame, parseCardId } from '@doppelkopf/engine';
+import { type GameAction, type NextGame, type PlayerStats, type Seat, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, sessionStats } from '@doppelkopf/engine';
 import type { Table } from './useTable';
 
 /**
@@ -28,6 +28,7 @@ export interface ArchivedRound {
 const TABLE_KEY = 'doppelkopf.table.v1';
 const ARCHIVE_KEY = 'doppelkopf.rounds.v1';
 const ARCHIVE_MAX = 30;
+const STATS_KEY = 'doppelkopf.stats.v1';
 
 export function serializeTable(t: Table, now = new Date()): SavedTable {
   return {
@@ -92,6 +93,10 @@ export const saveTable = (t: Table) => write(TABLE_KEY, serializeTable(t));
 
 export const loadArchive = (): ArchivedRound[] => read<ArchivedRound[]>(ARCHIVE_KEY) ?? [];
 
+/** Statistik aller abgeschlossenen Runden (je Spielername zusammengefasst). */
+export const loadStats = (): PlayerStats[] => read<PlayerStats[]>(STATS_KEY) ?? [];
+
 export function archiveRound(s: SessionState): void {
   write(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
+  write(STATS_KEY, mergeStats(loadStats(), sessionStats(s)));
 }

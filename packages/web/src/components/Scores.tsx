@@ -1,5 +1,8 @@
-import { useContext } from "react";
-import { type Party, SEATS, knownParty } from "@doppelkopf/engine";
+import { useContext, useState } from "react";
+import { type Party, SEATS, knownParty, mergeStats, sessionStats } from "@doppelkopf/engine";
+import { Dialog } from "./Dialog";
+import { StatsView } from "./StatsView";
+import { loadStats } from "../persist";
 import { type Table } from "../useTable";
 import { PrefsCtx } from "../prefs-context";
 import { partyLabel } from "../labels";
@@ -19,6 +22,7 @@ export function Scores({
   children?: React.ReactNode;
 }) {
   const prefs = useContext(PrefsCtx);
+  const [stats, setStats] = useState<null | "runde" | "alle">(null);
   const info = dealInfo(table);
   const g = table.game;
   const h = table.human;
@@ -144,6 +148,30 @@ export function Scores({
                   })}
               </ol>
             </details>
+          )}
+          <button className="link" onClick={() => setStats("runde")}>
+            Statistik
+          </button>
+          {stats && (
+            <Dialog title="Statistik" wide onClose={() => setStats(null)}>
+              <div className="row tabs">
+                <button className={stats === "runde" ? "primary" : ""} onClick={() => setStats("runde")}>
+                  Diese Runde
+                </button>
+                <button className={stats === "alle" ? "primary" : ""} onClick={() => setStats("alle")}>
+                  Alle Runden
+                </button>
+              </div>
+              <StatsView
+                key={stats}
+                stats={stats === "runde" ? sessionStats(s) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s))}
+              />
+              <div className="row end">
+                <button className="primary" onClick={() => setStats(null)}>
+                  Schließen
+                </button>
+              </div>
+            </Dialog>
           )}
           <details>
             <summary>Regeln dieser Runde{presetName ? ` (${presetName})` : ''}</summary>
