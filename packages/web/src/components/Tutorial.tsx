@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type Card, parseCardId } from '@doppelkopf/engine';
+import { type Card, cardLabel, parseCardId } from '@doppelkopf/engine';
+import { PUZZLES, face } from '../puzzles';
 import { type Prefs } from '../prefs';
 import { actorOf, useTable } from '../useTable';
 import { cardSrc, nameOf } from '../table-info';
@@ -355,7 +356,88 @@ function ExampleViewer({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Step = { kind: 'pick' } | { kind: 'lesson'; lesson: Lesson } | { kind: 'game'; stage: 1 | 2 } | { kind: 'example' } | { kind: 'done' };
+
+/** Übungsaufgaben: Lage ansehen, Karte antippen, Erklärung lesen. */
+function PuzzleViewer({ onDone, doneLabel }: { onDone: () => void; doneLabel: string }) {
+  const [i, setI] = useState(0);
+  const [pick, setPick] = useState<string | null>(null);
+  const [score, setScore] = useState(0);
+  const p = PUZZLES[i]!;
+  const verdict = pick == null ? null : p.best.includes(face(pick)) ? 'best' : p.ok?.includes(face(pick)) ? 'ok' : 'wrong';
+  const choose = (id: string) => {
+    if (pick) return;
+    setPick(id);
+    if (p.best.includes(face(id))) setScore((x) => x + 1);
+  };
+  const go = () => {
+    setPick(null);
+    setI(i + 1);
+  };
+  return (
+    <>
+      <h3 className="sub">
+        Aufgabe {i + 1}/{PUZZLES.length}: {p.title}
+      </h3>
+      <p>{p.situation}</p>
+      {p.trick.length > 0 && (
+        <div className="lesson-cards">
+          {p.trick.map(([who, id], k) => (
+            <figure key={k}>
+              <img src={cardSrc(parseCardId(id))} alt={cardLabel(parseCardId(id))} />
+              <figcaption>{who}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      <p className="small">{pick ? 'Deine Wahl:' : 'Welche Karte legst du? Tipp sie an.'}</p>
+      <div className="lesson-cards puzzle-hand">
+        {p.hand.map((id) => {
+          const f = face(id);
+          const mark = pick == null ? '' : p.best.includes(f) ? 'best' : p.ok?.includes(f) ? 'ok' : id === pick ? 'wrong' : 'dim';
+          return (
+            <button key={id} className={`puzzle-card ${mark} ${id === pick ? 'picked' : ''}`} onClick={() => choose(id)} aria-label={cardLabel(parseCardId(id))} disabled={!!pick}>
+              <img src={cardSrc(parseCardId(id))} alt="" />
+            </button>
+          );
+        })}
+      </div>
+      {verdict && (
+        <div className={`puzzle-verdict ${verdict}`} role="status">
+          <b>{verdict === 'best' ? 'Richtig!' : verdict === 'ok' ? 'Vertretbar, aber es geht besser.' : 'Nicht ganz.'}</b> {p.explain}
+        </div>
+      )}
+      <div className="row end">
+        {pick && i < PUZZLES.length - 1 && (
+          <button className="primary" autoFocus onClick={go}>
+            Nächste Aufgabe
+          </button>
+        )}
+        {pick && i === PUZZLES.length - 1 && (
+          <>
+            <span className="small">
+              {score} von {PUZZLES.length} richtig
+            </span>
+            <button
+              onClick={() => {
+                setI(0);
+                setPick(null);
+                setScore(0);
+              }}
+            >
+              Noch einmal
+            </button>
+            <button className="primary" autoFocus onClick={onDone}>
+              {doneLabel}
+            </button>
+          </>
+        )}
+        {!pick && <button onClick={onDone}>Überspringen</button>}
+      </div>
+    </>
+  );
+}
+
+type Step = { kind: 'pick' } | { kind: 'lesson'; lesson: Lesson } | { kind: 'game'; stage: 1 | 2 } | { kind: 'example' } | { kind: 'puzzles' } | { kind: 'done' };
 
 const STEPS: Step[] = [
   { kind: 'pick' },
@@ -364,6 +446,7 @@ const STEPS: Step[] = [
   ...LESSONS_SPECIALS.map((lesson) => ({ kind: 'lesson', lesson }) as Step),
   { kind: 'example' },
   { kind: 'game', stage: 2 },
+  { kind: 'puzzles' },
   { kind: 'done' },
 ];
 
@@ -446,10 +529,12 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
 }
 
 /** Das Tutorial: Lektionen, zwei Übungsspiele und ein Lehrbeispiel. */
-export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; paused: boolean; tools: ReactNode; onExit: () => void }) {
+const PUZZLE_STEP = STEPS.findIndex((s) => s.kind === 'puzzles');
+
+export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs; paused: boolean; tools: ReactNode; onExit: () => void; start?: 'puzzles' }) {
   const [choice, setChoice] = useState<CompanionChoice | null>(loadCompanion);
-  // Wer schon gewählt hat, startet direkt mit der ersten Lektion.
-  const [index, setIndex] = useState(() => (loadCompanion() ? 1 : 0));
+  // Wer schon gewählt hat, startet direkt mit der ersten Lektion (oder gleich bei den Übungsaufgaben).
+  const [index, setIndex] = useState(() => (start === 'puzzles' ? PUZZLE_STEP : loadCompanion() ? 1 : 0));
   const step = STEPS[index]!;
   const companion = companionById(choice?.id ?? null);
   const autoRead = !!choice?.autoRead;
@@ -546,6 +631,12 @@ export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; pause
               <ExampleViewer onDone={next} />
             </>
           )}
+          {step.kind === 'puzzles' && (
+            <>
+              <h2>Übungsaufgaben</h2>
+              <PuzzleViewer onDone={start === 'puzzles' ? onExit : next} doneLabel={start === 'puzzles' ? 'Zurück zum Spiel' : 'Weiter'} />
+            </>
+          )}
           {step.kind === 'done' && (
             <div ref={pageRef}>
               <h2>Geschafft!</h2>
@@ -566,6 +657,7 @@ export function Tutorial({ prefs, paused, tools, onExit }: { prefs: Prefs; pause
               <div className="row end">
                 <ReadButton text={pageText} c={companion} />
                 <button onClick={() => setIndex(0)}>Noch einmal von vorn</button>
+                <button onClick={() => setIndex(PUZZLE_STEP)}>Übungsaufgaben</button>
                 <button className="primary" autoFocus onClick={onExit}>
                   Zum richtigen Spiel
                 </button>

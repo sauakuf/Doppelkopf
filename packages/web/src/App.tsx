@@ -21,13 +21,13 @@ export default function App() {
   const [saved] = useState(loadTable);
   // Ohne gespeicherten Spielstand und beim ersten Besuch das Tutorial anbieten.
   const [offerOpen, setOfferOpen] = useState(() => !saved && !tutorialOffered());
-  const [inTutorial, setInTutorial] = useState(false);
+  const [inTutorial, setInTutorial] = useState<false | true | 'puzzles'>(false);
   const [importOpen, setImportOpen] = useState(false);
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
   const dialogs = setupOpen || settingsOpen || offerOpen || importOpen;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
-    paused: dialogs || inTutorial,
+    paused: dialogs || !!inTutorial,
   });
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
@@ -50,13 +50,14 @@ export default function App() {
       {!early && tutorialBtn}
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
       <button onClick={() => setImportOpen(true)}>Spiel einfügen</button>
+      <button onClick={() => setInTutorial('puzzles')}>Übungsaufgaben</button>
     </>
   );
 
   return (
     <PrefsCtx.Provider value={prefs}>
       {inTutorial ? (
-        <Tutorial prefs={prefs} paused={dialogs} tools={tools} onExit={() => setInTutorial(false)} />
+        <Tutorial prefs={prefs} paused={dialogs} tools={tools} onExit={() => setInTutorial(false)} start={inTutorial === 'puzzles' ? 'puzzles' : undefined} />
       ) : (
         <GameScreen ctl={ctl} prefs={prefs} paused={dialogs} tools={early ? tutorialBtn : null} menu={menu} onNewRound={() => setSetupOpen(true)} />
       )}

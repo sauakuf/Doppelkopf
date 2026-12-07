@@ -535,3 +535,16 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .share-error { color: #a8261b; }
 .demo-cards { display: flex; justify-content: center; gap: 4px; margin-bottom: 6px; }
 .demo-cards img { width: 36px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.puzzle-hand { flex-wrap: wrap; }
+.puzzle-card { padding: 0; border: 0; background: none; border-radius: 6px; cursor: pointer; transition: transform 0.15s; }
+.puzzle-card img { width: 64px; display: block; border-radius: 4px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
+.puzzle-card:not(:disabled):hover { transform: translateY(-6px); }
+.puzzle-card:disabled { cursor: default; opacity: 1; filter: none; }
+.puzzle-card.best img { outline: 3px solid #1d5537; outline-offset: 1px; }
+.puzzle-card.ok img { outline: 3px dashed #8a6d1a; outline-offset: 1px; }
+.puzzle-card.wrong img { outline: 3px solid #a8261b; outline-offset: 1px; }
+.puzzle-card.dim img { opacity: 0.55; }
+.puzzle-card.picked { transform: translateY(-8px); }
+.puzzle-verdict { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #eef3ea; border-left: 4px solid #1d5537; }
+.puzzle-verdict.ok { background: #f7f0dc; border-color: #8a6d1a; }
+.puzzle-verdict.wrong { background: #f6e4e0; border-color: #a8261b; }
