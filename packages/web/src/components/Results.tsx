@@ -238,6 +238,8 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
       <div className="row end">
         <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
         <button onClick={() => void shareFile(`doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`, roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>
+      </div>
+      <div className="row end">
         <button onClick={() => setStats(true)}>Statistik</button>
         <button className="primary" onClick={onRestart}>
           Neue Runde
