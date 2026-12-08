@@ -13,6 +13,8 @@ export interface ClientStatus {
   ready: number[];
   votes: number[];
   online: boolean[];
+  /** Der Tisch läuft auf dem Server (niemand sieht fremde Karten). */
+  secret?: boolean;
   /** Verbindung beendet, mit Grund. */
   closed: string | null;
 }
@@ -31,7 +33,7 @@ export function useClientConnection(link: Link): ClientStatus {
       } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names }));
       else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0);
-        if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online }));
+        if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret }));
       } else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
     });
     link.onClose(() => setS((x) => ({ ...x, closed: x.closed ?? 'Die Verbindung zum Gastgeber ist abgebrochen.' })));

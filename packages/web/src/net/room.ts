@@ -1,4 +1,4 @@
-import type { GameAction, QuitChoice } from '@doppelkopf/engine';
+import type { BotLevel, GameAction, QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { ToClient, ToHost } from './protocol';
@@ -18,6 +18,8 @@ export interface RoomHandlers {
   withdraw(player: number): void;
   /** Verbindung eines Mitspielers ist weg (false) oder wieder da (true). */
   presence(player: number, online: boolean): void;
+  /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
+  start?(player: number, rounds: number, level: BotLevel): void;
 }
 
 const MAX_GUESTS = 3;
@@ -33,11 +35,24 @@ export class HostRoom {
   /** Letzter Stand je Teilnehmer, für Rückkehrer. */
   private last = new Map<number, ToClient>();
 
+  /**
+   * `remoteHost`: Der Tisch läuft auf dem Server; auch Teilnehmer 0 (wer den Tisch eröffnet hat) ist
+   * nur verbunden und bekommt wie alle anderen nur seine eigene Sicht.
+   */
+  readonly remoteHost: boolean;
+
   constructor(
     hostName: string,
     private handlers: RoomHandlers,
+    opts: { remoteHost?: boolean } = {},
   ) {
-    this.players = [{ name: hostName, token: 'host', link: null }];
+    this.remoteHost = !!opts.remoteHost;
+    this.players = this.remoteHost ? [] : [{ name: hostName, token: 'host', link: null }];
+  }
+
+  /** Erster Platz, der über eine Verbindung besetzt werden kann. */
+  private get firstRemote() {
+    return this.remoteHost ? 0 : 1;
   }
 
   setHandlers(h: RoomHandlers) {
@@ -51,7 +66,7 @@ export class HostRoom {
   attach(link: Link): void {
     let greeted = false;
     // Der Platz wird jedes Mal neu nachgeschlagen: In der Wartephase rücken die Plätze nach.
-    const me = () => this.players.findIndex((p, i) => i > 0 && p.link === link);
+    const me = () => this.players.findIndex((p, i) => i >= this.firstRemote && p.link === link);
     link.onMessage((raw) => {
       const m = raw as ToHost;
       if (!m || typeof m !== 'object') return;
@@ -74,6 +89,9 @@ export class HostRoom {
           return this.handlers.vote(player, m.choice === 'sofort' ? 'sofort' : 'volle-runden');
         case 'withdraw':
           return this.handlers.withdraw(player);
+        case 'start':
+          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level);
+          return;
       }
     });
     link.onClose(() => {
@@ -82,7 +100,7 @@ export class HostRoom {
       if (!this.started) {
         // In der Wartephase einfach austragen; die anderen rücken nach.
         this.players.splice(player, 1);
-        this.players.forEach((p, i) => i > 0 && p.link?.send({ t: 'welcome', player: i } satisfies ToClient));
+        this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i } satisfies ToClient));
         this.sendLobby();
       } else {
         this.players[player]!.link = null;
@@ -92,8 +110,8 @@ export class HostRoom {
   }
 
   private join(link: Link, name: string, token: string): void {
-    const known = token ? this.players.findIndex((p, i) => i > 0 && p.token === token) : -1;
-    if (known > 0) {
+    const known = token ? this.players.findIndex((p, i) => i >= this.firstRemote && p.token === token) : -1;
+    if (known >= 0) {
       const p = this.players[known]!;
       p.link?.close();
       p.link = link;
@@ -138,10 +156,10 @@ export class HostRoom {
    * Wird auch für spätere Rückkehrer gemerkt.
    */
   sendState(viewOf: (player: number) => TableView, ready: number[], votes: number[]) {
-    const online = this.players.map((p, i) => i === 0 || !!p.link);
+    const online = this.players.map((p, i) => (i === 0 && !this.remoteHost) || !!p.link);
     this.players.forEach((p, i) => {
-      if (i === 0) return;
-      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online };
+      if (i < this.firstRemote) return;
+      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, ...(this.remoteHost ? { secret: true } : {}) };
       this.last.set(i, msg);
       p.link?.send(msg);
     });

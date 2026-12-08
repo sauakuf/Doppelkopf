@@ -17,6 +17,8 @@ interface OnlineChoice {
   way: Way;
   serverUrl: string;
   token: string;
+  /** Über den Server: der Server spielt, niemand (auch nicht der Gastgeber) kann fremde Karten sehen. */
+  secret: boolean;
 }
 export function loadOnline(): OnlineChoice {
   let r: Partial<OnlineChoice> = {};
@@ -30,6 +32,7 @@ export function loadOnline(): OnlineChoice {
     way: r.way === 'server' ? 'server' : 'p2p',
     serverUrl: typeof r.serverUrl === 'string' ? r.serverUrl : '',
     token: typeof r.token === 'string' && r.token ? r.token : Math.random().toString(36).slice(2) + Date.now().toString(36),
+    secret: r.secret === true,
   };
 }
 function saveOnline(c: OnlineChoice) {
@@ -50,7 +53,7 @@ function testPeerServer(): NetConfig['peerServer'] {
 
 export type OnlineSession =
   | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig }
-  | { kind: 'client'; link: Link; code: string; cfg: NetConfig };
+  | { kind: 'client'; link: Link; code: string; cfg: NetConfig; secret?: boolean };
 
 /** Einstieg: Name, Weg, Tisch eröffnen oder mit Code beitreten. */
 export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string }) {
@@ -93,6 +96,12 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
     for (let attempt = 0; attempt < 3; attempt++) {
       const roomCode = newRoomCode();
       try {
+        if (c.way === 'server' && c.secret) {
+          const link = await joinHost(cfg, roomCode, true);
+          link.send({ t: 'hello', name, token: c.token });
+          onReady({ kind: 'client', link, code: roomCode, cfg, secret: true });
+          return;
+        }
         const endpoint = await openHost(cfg, roomCode);
         const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
         endpoint.onLink((l) => room.attach(l));
@@ -150,6 +159,21 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
           <input value={c.serverUrl} onChange={(e) => update({ serverUrl: e.target.value })} placeholder="https://doppelkopf.….workers.dev" inputMode="url" />
         </label>
       )}
+      {c.way === 'server' && (
+        <>
+          <h3 className="sub">Wer mischt und rechnet? (beim Eröffnen)</h3>
+          <div className="choices">
+            <button className="choice" aria-pressed={!c.secret} onClick={() => update({ secret: false })}>
+              <b>Dein Gerät</b>
+              <span className="small">Wie bisher. Mitspieler sehen nur ihre Karten, dein Gerät kennt technisch alle.</span>
+            </button>
+            <button className="choice" aria-pressed={c.secret} onClick={() => update({ secret: true })}>
+              <b>Der Server (geheim)</b>
+              <span className="small">Niemand kann fremde Karten auslesen, auch du nicht. Die Computer rechnet der Server.</span>
+            </button>
+          </div>
+        </>
+      )}
       <h3 className="sub">Tisch</h3>
       <div className="row">
         <button className="primary" disabled={!name || !!busy || serverMissing} onClick={() => void host()}>
@@ -173,7 +197,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}
       <p className="small">
-        Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code. Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
+        {c.way === 'server' && c.secret ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
         wird vertreten, bis er wieder da ist.
       </p>
       <div className="row end">
@@ -345,10 +369,11 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
       </div>
     );
   if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
+  if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} onLeave={leave} />;
   return (
     <div className="app">
       <Dialog title={`Tisch ${s.code}`}>
-        <p>Du bist verbunden. Der Gastgeber startet das Spiel.</p>
+        <p>Du bist verbunden. {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">
           {st.lobby.map((n, i) => (
@@ -382,15 +407,20 @@ function ClientGame({
   onLeave: () => void;
 }) {
   const ctl = useClientControl(s.link, st);
-  const hostGone = st.online.length > 0 && !st.online[0];
-  const offline = useMemo(() => st.table.session.players.filter((_, i) => i > 0 && st.online[i] === false).map((p) => p.name), [st]);
+  // Am Server-Tisch ist auch Teilnehmer 0 nur ein Mitspieler; sonst ist er der Gastgeber.
+  const secret = s.secret || st.secret;
+  const hostGone = !secret && st.online.length > 0 && !st.online[0];
+  const offline = useMemo(
+    () => st.table.session.players.filter((_, i) => i !== st.player && (secret || i > 0) && st.online[i] === false).map((p) => p.name),
+    [st, secret],
+  );
   return (
     <>
       <GameScreen
         ctl={ctl}
         prefs={prefs}
         paused={paused}
-        tools={<span className="online-chip">Online · {s.code}</span>}
+        tools={<span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>}
         menu={
           <>
             {menu}
@@ -405,5 +435,76 @@ function ClientGame({
         </div>
       )}
     </>
+  );
+}
+
+/** Server-Tisch: Wer eröffnet hat, wartet hier auf die anderen und startet. */
+function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; onLeave: () => void }) {
+  const [rounds, setRounds] = useState(4);
+  const [level, setLevel] = useState<BotLevel>('mittel');
+  const share = async () => {
+    const text = inviteText(s.code, s.cfg);
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
+      else await navigator.clipboard.writeText(text);
+    } catch {
+      // abgebrochen
+    }
+  };
+  return (
+    <div className="app">
+      <Dialog title="Dein Tisch ist offen (geheim)">
+        <p>Gib deinen Mitspielern diesen Code:</p>
+        <p className="room-code" aria-label="Spielcode">
+          {s.code}
+        </p>
+        <div className="row">
+          <button onClick={() => void share()}>Einladung teilen</button>
+        </div>
+        <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
+        <h3 className="sub">Am Tisch</h3>
+        <ol className="lobby">
+          {names.map((n, i) => (
+            <li key={n + i}>
+              {n}
+              {i === 0 ? ' (du)' : ''}
+            </li>
+          ))}
+          {Array.from({ length: Math.max(0, 4 - names.length) }, (_, i) => (
+            <li key={'c' + i} className="small">
+              frei: Computer
+            </li>
+          ))}
+        </ol>
+        <label className="field">
+          Runden
+          <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
+            {[1, 2, 3, 4, 5, 6, 8, 10].map((r) => (
+              <option key={r} value={r}>
+                {r} ({r * 4} Spiele)
+              </option>
+            ))}
+          </select>
+        </label>
+        {names.length < 4 && (
+          <label className="field">
+            Computer
+            <select value={level} onChange={(e) => setLevel(e.target.value as BotLevel)}>
+              {BOT_LEVELS.filter((b) => b === 'leicht' || b === 'mittel' || b === 'schwer').map((b) => (
+                <option key={b} value={b}>
+                  {LEVEL_LABEL[b]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="row end">
+          <button onClick={onLeave}>Tisch schließen</button>
+          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds, level })}>
+            Spiel starten
+          </button>
+        </div>
+      </Dialog>
+    </div>
   );
 }

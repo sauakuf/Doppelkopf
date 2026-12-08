@@ -148,8 +148,11 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
   return { onLink: (cb) => links.push(cb), onError: (cb) => errors.push(cb), close: () => ws.close() };
 }
 
-/** Einem Tisch beitreten. */
-export async function joinHost(cfg: NetConfig, code: string): Promise<Link> {
+/**
+ * Einem Tisch beitreten. Mit `secret` eröffnet man einen Server-Tisch: Der Server spielt, und man
+ * sitzt selbst als Mitspieler daran (sieht also auch nur die eigenen Karten).
+ */
+export async function joinHost(cfg: NetConfig, code: string, secret = false): Promise<Link> {
   if (cfg.way === 'p2p') {
     const { Peer } = await import('peerjs');
     const peer = new Peer(peerOptions(cfg));
@@ -171,7 +174,7 @@ export async function joinHost(cfg: NetConfig, code: string): Promise<Link> {
     });
     return wrapPeer(conn, () => peer.destroy());
   }
-  const ws = await openSocket(`${serverBase(cfg)}/room/${code}?role=client`);
+  const ws = await openSocket(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}`);
   const msg: ((m: unknown) => void)[] = [];
   const close: (() => void)[] = [];
   // Erst die Antwort des Servers abwarten: Gibt es den Tisch?

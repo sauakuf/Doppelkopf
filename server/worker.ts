@@ -7,7 +7,13 @@
  * WebSocket-Adresse: /room/<CODE>?role=host | client
  * - Gastgeber erhält {type:'join'|'leave', id} und {type:'msg', id, data}; schickt {to, data} oder {kick}.
  * - Mitspieler erhält zuerst {type:'ok'} (oder {type:'error', text}), dann {data}; schickt {data}.
+ *
+ * Server-Tisch (role=secret): Hier spielt der Server selbst. Er mischt, verteilt, rechnet die Computer
+ * und schickt jedem nur seine eigene Sicht; auch wer den Tisch eröffnet, ist ein normaler Mitspieler.
+ * Wer danach mit role=client kommt, sitzt am selben Tisch.
  */
+import { SecretTable } from '../packages/web/src/net/secret-table';
+
 export interface Env {
   ROOMS: DurableObjectNamespace;
 }
@@ -29,6 +35,7 @@ export class Room {
   private host: WebSocket | null = null;
   private clients = new Map<string, WebSocket>();
   private next = 1;
+  private secret: SecretTable | null = null;
 
   constructor(_state: DurableObjectState, _env: Env) {}
 
@@ -37,9 +44,41 @@ export class Room {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     server.accept();
-    if (role === 'host') this.acceptHost(server);
+    if (role === 'secret') this.acceptSecret(server, true);
+    else if (this.secret) this.acceptSecret(server, false);
+    else if (role === 'host') this.acceptHost(server);
     else this.acceptClient(server);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private acceptSecret(ws: WebSocket, create: boolean) {
+    // Verwaiste Server-Tische (seit 30 Minuten niemand verbunden) räumen.
+    if (this.secret?.empty && Date.now() - this.secret.lastSeen > 30 * 60_000) {
+      this.secret.stop();
+      this.secret = null;
+    }
+    if (create && (this.host || this.secret)) {
+      ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
+      ws.close(1008, 'vergeben');
+      return;
+    }
+    if (!this.secret) {
+      if (!create) {
+        ws.send(JSON.stringify({ type: 'error', text: 'Unter diesem Code ist kein Tisch offen.' }));
+        ws.close(1008, 'kein Tisch');
+        return;
+      }
+      this.secret = new SecretTable({ set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() });
+    }
+    this.secret.connect({
+      send: (t) => ws.send(t),
+      close: () => ws.close(1000, 'raus'),
+      onMessage: (cb) => ws.addEventListener('message', (e) => cb(String(e.data))),
+      onClose: (cb) => {
+        ws.addEventListener('close', cb);
+        ws.addEventListener('error', cb);
+      },
+    });
   }
 
   private acceptHost(ws: WebSocket) {

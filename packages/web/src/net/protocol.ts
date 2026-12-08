@@ -1,4 +1,4 @@
-import type { GameAction, QuitChoice } from '@doppelkopf/engine';
+import type { BotLevel, GameAction, QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 
 /** Nachrichten vom Mitspieler an den Gastgeber. */
@@ -8,13 +8,15 @@ export type ToHost =
   | { t: 'ready'; game: number }
   | { t: 'quit'; wanted: boolean }
   | { t: 'vote'; choice: QuitChoice }
-  | { t: 'withdraw' };
+  | { t: 'withdraw' }
+  /** Nur am Server-Tisch, von Teilnehmer 0. */
+  | { t: 'start'; rounds: number; level: BotLevel };
 
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
 export type ToClient =
   | { t: 'welcome'; player: number }
   | { t: 'lobby'; names: string[] }
-  | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[] }
+  | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean }
   | { t: 'error'; text: string }
   | { t: 'bye'; text: string };
 
