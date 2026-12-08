@@ -156,7 +156,7 @@ export const DEFAULT_RULES: RuleSet = {
   hochzeit: true,
   armut3: true,
   armutFill: false,
-  armutShowTrumpBack: false,
+  armutShowTrumpBack: true,
   armut4: true,
   schmeissenVolle: true,
   schmeissenNeunen: true,
