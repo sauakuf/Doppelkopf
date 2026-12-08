@@ -594,6 +594,8 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 
 /* Vorbehalt: Hauptknöpfe in einer Zeile (bis 3) oder 2×2; Solo und Hochzeit klappen ein Fenster auf. */
 .res-panel { position: relative; }
+.res-row { display: grid; gap: 1px; }
+.res-row.small-row button { min-height: 42px; font-size: 15px; }
 .res-choice { display: grid; gap: 1px; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line); }
 .res-choice button { min-height: 52px; font-weight: 700; border: 0; border-radius: 0; background: linear-gradient(var(--btn), var(--btn)), linear-gradient(var(--panel), var(--panel)), var(--page); }
 .res-choice button:hover { background: linear-gradient(var(--btn-hover), var(--btn-hover)), linear-gradient(var(--panel), var(--panel)), var(--page); }

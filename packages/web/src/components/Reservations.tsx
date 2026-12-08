@@ -48,7 +48,8 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
   if (soli.length) buttons.push({ key: 'solo', label: owes ? 'Solo (Pflicht)' : 'Solo', act: () => setPop(pop === 'solo' ? null : 'solo'), open: pop === 'solo' });
   for (const r of others) buttons.push({ key: r.type, label: reservationLabel(r), act: () => onPick(r) });
   if (hochzeit) buttons.push({ key: 'hochzeit', label: 'Hochzeit', act: () => setPop(pop === 'hochzeit' ? null : 'hochzeit'), open: pop === 'hochzeit' });
-  const cols = buttons.length <= 3 ? buttons.length : 2;
+  // Bis zu drei Knöpfe in einer Zeile; sonst oben Gesund und Solo groß, darunter die übrigen kleiner.
+  const rows = buttons.length <= 3 ? [buttons] : [buttons.slice(0, 2), buttons.slice(2)];
 
   return (
     <div className="panel res-panel" role="dialog" aria-label="Vorbehalt">
@@ -65,11 +66,15 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
         </p>
       )}
       {!forced && (
-        <div className="res-choice" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {buttons.map((b) => (
-            <button key={b.key} onClick={b.act} aria-expanded={b.open === undefined ? undefined : b.open} className={b.open ? 'on' : undefined}>
-              {b.label}
-            </button>
+        <div className="res-choice">
+          {rows.map((row, i) => (
+            <div key={i} className={i > 0 ? 'res-row small-row' : 'res-row'} style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+              {row.map((b) => (
+                <button key={b.key} onClick={b.act} aria-expanded={b.open === undefined ? undefined : b.open} className={b.open ? 'on' : undefined}>
+                  {b.label}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       )}
