@@ -103,6 +103,24 @@ function lookahead(state: GameState, seat: Seat, rng: () => number, samples: num
 }
 
 /** Gewinnt `seat` mit `card` den laufenden Stich (Stand jetzt)? */
+/** Karten, die der Spieler weder in der Hand hat noch gespielt gesehen hat. */
+function unseenCards(state: GameState, seat: Seat): Card[] {
+  const seen = new Map<string, number>();
+  for (const c of [...state.hands[seat]!, ...state.tricks.flatMap((t) => t.plays.map((p) => p.card)), ...(state.currentTrick?.plays.map((p) => p.card) ?? [])]) {
+    const k = `${c.suit}-${c.rank}`;
+    seen.set(k, (seen.get(k) ?? 0) + 1);
+  }
+  return createDeck(state.config.rules.withNines).filter((c) => {
+    const k = `${c.suit}-${c.rank}`;
+    const n = seen.get(k) ?? 0;
+    if (n > 0) {
+      seen.set(k, n - 1);
+      return false;
+    }
+    return true;
+  });
+}
+
 function takesTrick(state: GameState, seat: Seat, card: Card): boolean {
   const trick = state.currentTrick!;
   const probe = { ...state, currentTrick: { ...trick, plays: [...trick.plays, { seat, card }] } };
@@ -161,7 +179,10 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     //    Ausnahme: Als Letzter mit einer Fehlkarte (etwa einem Ass) drüber ist kein Verlust, nur Augen mehr.
     if (partnerHas && allFriendsAfter) keep((x) => !takesTrick(state, seat, x) || (BOT_TUNING.soloSmear && solo && after.length === 0 && !trumpLike(x)));
     // 2. Fuchs nur in sichere Stiche.
-    const fuchsSafe = allFriendsAfter && (partnerHas || pool.some((x) => isFuchs(x) && takesTrick(state, seat, x)));
+    //    Sicher heißt: nur noch Freunde dahinter, oder der Partner liegt mit einer Karte vorn, die keine
+    //    noch unbekannte Karte mehr schlagen kann (etwa die letzte Kreuz Dame nach beiden Dullen).
+    const partnerUnbeatable = BOT_TUNING.partnerSafe && partnerHas && !allFriendsAfter && unseenCards(state, seat).every((x) => after.every((s) => friend(s) || !takesTrick(state, s, x)));
+    const fuchsSafe = (allFriendsAfter || partnerUnbeatable) && (partnerHas || pool.some((x) => isFuchs(x) && takesTrick(state, seat, x)));
     if (!fuchsSafe) keep((x) => !isFuchs(x));
     // 2b. Im vorletzten Stich den Fuchs lieber jetzt in den sicheren Stich als ihn im letzten zu
     //     verlieren. Behalten nur, wenn beide Dullen weg sind und der Re-Partner die zweite Kreuz Dame
@@ -444,7 +465,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, partnerSafe: true, ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */
