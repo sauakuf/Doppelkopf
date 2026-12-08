@@ -102,6 +102,8 @@ export function sanitizeRules(raw: unknown): RuleSet {
       Number.isInteger(r.pflichtsoloPenaltyPerRound) && r.pflichtsoloPenaltyPerRound! >= 0 && r.pflichtsoloPenaltyPerRound! <= 10
         ? r.pflichtsoloPenaltyPerRound!
         : base.pflichtsoloPenaltyPerRound,
+    showLiveEyes: bool(r.showLiveEyes, base.showLiveEyes),
+    showTrickCount: bool(r.showTrickCount, base.showTrickCount),
   };
   for (const k of SOLO_KINDS) out.soli[k] = bool(r.soli?.[k], base.soli[k]);
   for (const k of Object.keys(base.specials) as SpecialKey[]) {
@@ -153,5 +155,6 @@ export function rulesSummary(r: RuleSet): string[] {
     `Vorbehalte: ${[r.hochzeit && 'Hochzeit', (r.armut3 || r.armut4) && 'Armut', schmeissen.length && `Schmeißen (${schmeissen.join(', ')})`].filter(Boolean).join(', ') || 'keine'}`,
     soli.length ? `Soli: ${soli.map((k: SoloKind) => SOLO_LABEL[k]).join(', ')}` : 'Keine Soli',
     `Pflichtsolo: ${r.pflichtsolo ? PFLICHT_LABEL[r.pflichtsoloMode] : 'aus'}`,
+    `Anzeige: ${[r.showTrickCount !== false && 'Stichzahl', r.showLiveEyes && 'gesammelte Punkte'].filter(Boolean).join(', ') || 'nur der Stich'}`,
   ];
 }

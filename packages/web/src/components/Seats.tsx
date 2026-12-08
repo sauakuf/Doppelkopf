@@ -1,8 +1,6 @@
-import { useContext } from 'react';
 import { type GameState, type Seat, cardId, cardLabel, knownParty, sortHand } from '@doppelkopf/engine';
 import { LEVEL_LABEL } from './Setup';
 import { type Table, levelOf } from '../useTable';
-import { PrefsCtx } from '../prefs-context';
 import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
 
 const FINDING_SHORT = { erster: 'erster Stich', fehl: 'Fehlstich', trumpf: 'Trumpfstich' } as const;
@@ -46,7 +44,8 @@ export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: 
 export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; active: boolean }) {
   const g = table.game;
   const won = g.tricks.filter((t) => t.winner === seat);
-  const prefs = useContext(PrefsCtx);
+  const showTricks = g.config.rules.showTrickCount !== false;
+  const showEyes = g.config.rules.showLiveEyes === true;
   return (
     <div className={`seatinfo ${active ? 'active' : ''}`}>
       <strong>{nameOf(table, seat)}</strong>
@@ -54,11 +53,11 @@ export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; ac
         <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
       )}
       {g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
-      {(prefs.showTricks || (prefs.showEyes && seat === table.human && won.length > 0)) && (
+      {(showTricks || (showEyes && seat === table.human && won.length > 0)) && (
         <span className="tricks">
-          {prefs.showTricks && `${won.length} ${won.length === 1 ? 'Stich' : 'Stiche'}`}
-          {prefs.showTricks && prefs.showEyes && seat === table.human && won.length > 0 && ' · '}
-          {prefs.showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Punkte`}
+          {showTricks && `${won.length} ${won.length === 1 ? 'Stich' : 'Stiche'}`}
+          {showTricks && showEyes && seat === table.human && won.length > 0 && ' · '}
+          {showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Punkte`}
         </span>
       )}
       <Badges g={g} seat={seat} viewer={table.human} />

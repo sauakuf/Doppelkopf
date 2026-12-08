@@ -53,7 +53,7 @@ export function Scores({
   }));
   return (
     <aside className="scores">
-      {prefs.showEyes && g.phase !== "reservations" && myParty && (
+      {g.config.rules.showLiveEyes === true && g.phase !== "reservations" && myParty && (
         <div className="eyes">
           <h2>Dieses Spiel</h2>
           <p>

@@ -116,6 +116,10 @@ export interface RuleSet {
    * (bei Modus "strafpunkte"). Die anderen bekommen die Punkte anteilig gutgeschrieben.
    */
   pflichtsoloPenaltyPerRound: number;
+  /** Anzeige am Tisch: bereits gesammelte Kartenpunkte im laufenden Spiel. */
+  showLiveEyes: boolean;
+  /** Anzeige am Tisch: Anzahl der gewonnenen Stiche je Spieler. */
+  showTrickCount: boolean;
 }
 
 const soli = (on: readonly SoloKind[]): Record<SoloKind, boolean> =>
@@ -152,6 +156,8 @@ export const DEFAULT_RULES: RuleSet = {
   pflichtsolo: true,
   pflichtsoloMode: 'strafpunkte',
   pflichtsoloPenaltyPerRound: 1,
+  showLiveEyes: false,
+  showTrickCount: true,
 };
 
 /** Reine DDV-Turnierregeln. */

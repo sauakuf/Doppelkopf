@@ -150,6 +150,12 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
         </fieldset>
 
         <fieldset>
+          <legend>Anzeige am Tisch</legend>
+          {check('showTrickCount', 'Anzahl der gewonnenen Stiche anzeigen')}
+          {check('showLiveEyes', 'Gesammelte Punkte im laufenden Spiel anzeigen', false, '(sonst erst in der Abrechnung)')}
+        </fieldset>
+
+        <fieldset>
           <legend>Erlaubte Soli</legend>
           <div className="soli-grid">
             {SOLO_KINDS.map((k) => {
