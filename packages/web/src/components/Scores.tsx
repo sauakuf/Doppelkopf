@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { type Party, SEATS, knownParty, mergeStats, sessionStats } from "@doppelkopf/engine";
+import { type Party, SEATS, type SessionState, knownParty, mergeStats, sessionStats } from "@doppelkopf/engine";
 import { Dialog } from "./Dialog";
 import { StatsView } from "./StatsView";
 import { loadStats } from "../persist";
@@ -152,27 +152,7 @@ export function Scores({
           <button className="link" onClick={() => setStats("runde")}>
             Statistik
           </button>
-          {stats && (
-            <Dialog title="Statistik" wide onClose={() => setStats(null)}>
-              <div className="row tabs">
-                <button className={stats === "runde" ? "primary" : ""} onClick={() => setStats("runde")}>
-                  Diese Runde
-                </button>
-                <button className={stats === "alle" ? "primary" : ""} onClick={() => setStats("alle")}>
-                  Alle Runden
-                </button>
-              </div>
-              <StatsView
-                key={stats}
-                stats={stats === "runde" ? sessionStats(s) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s))}
-              />
-              <div className="row end">
-                <button className="primary" onClick={() => setStats(null)}>
-                  Schließen
-                </button>
-              </div>
-            </Dialog>
-          )}
+          {stats && <StatsDialog s={s} initial={stats} onClose={() => setStats(null)} />}
           <details>
             <summary>Regeln dieser Runde{presetName ? ` (${presetName})` : ''}</summary>
             <ul className="small rules-summary">
@@ -184,5 +164,28 @@ export function Scores({
         </>
       )}
     </aside>
+  );
+}
+
+/** Statistik: diese Runde oder alle Runden (auch am Rundenende aufrufbar). */
+export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState; initial?: "runde" | "alle"; onClose: () => void }) {
+  const [tab, setTab] = useState<"runde" | "alle">(initial);
+  return (
+    <Dialog title="Statistik" wide onClose={onClose}>
+      <div className="row tabs">
+        <button className={tab === "runde" ? "primary" : ""} onClick={() => setTab("runde")}>
+          Diese Runde
+        </button>
+        <button className={tab === "alle" ? "primary" : ""} onClick={() => setTab("alle")}>
+          Alle Runden
+        </button>
+      </div>
+      <StatsView key={tab} stats={tab === "runde" ? sessionStats(s) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s))} />
+      <div className="row end">
+        <button className="primary" onClick={onClose}>
+          Schließen
+        </button>
+      </div>
+    </Dialog>
   );
 }

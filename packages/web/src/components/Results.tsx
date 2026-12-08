@@ -14,6 +14,7 @@ import { itemLabel, partyLabel } from '../labels';
 import { cardSrc, contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
 import { Replay } from './Replay';
+import { StatsDialog } from './Scores';
 import { ShareButton, TextShareButton, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
@@ -219,9 +220,11 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
 }
 
 export function Final({ table, onRestart }: { table: Table; onRestart: () => void }) {
+  const [stats, setStats] = useState(false);
   const s = table.session;
   const rows = s.players.map((p, i) => ({ name: i === myPlayer(table) ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
   return (
+    <>
     <Dialog title="Rundenende">
       {s.endedEarly && <p className="small">Vorzeitig beendet nach {s.games.length} {s.games.length === 1 ? 'Spiel' : 'Spielen'}.</p>}
       <ol className="final">
@@ -235,10 +238,13 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
       <div className="row end">
         <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
         <button onClick={() => void shareFile(`doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`, roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>
+        <button onClick={() => setStats(true)}>Statistik</button>
         <button className="primary" onClick={onRestart}>
           Neue Runde
         </button>
       </div>
     </Dialog>
+    {stats && <StatsDialog s={table.session} onClose={() => setStats(false)} />}
+    </>
   );
 }
