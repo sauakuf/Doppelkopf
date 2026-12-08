@@ -28,4 +28,13 @@ describe('Fälle aus Tills Spielen', () => {
       expect((a as { card: string }).card.startsWith('herz-10')).toBe(false);
     }
   });
+
+  it('Stich 11: die Dulle jetzt legen, weil im letzten Stich die erste Dulle gewinnt', async () => {
+    const s = await before('till-dulle-vorletzter.txt', 42); // Computer 2 ist an der Reihe
+    expect(s.turn).toBe(3);
+    for (let r = 0; r < 3; r++) {
+      const a = botAction(s, 3, 'schwer', createRng(20 + r));
+      expect((a as { card: string }).card.startsWith('herz-10')).toBe(true);
+    }
+  });
 });

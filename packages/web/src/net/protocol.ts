@@ -1,5 +1,5 @@
 import type { GameAction, QuitChoice } from '@doppelkopf/engine';
-import type { SavedTable } from '../persist';
+import type { TableView } from './redact';
 
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =
@@ -14,7 +14,7 @@ export type ToHost =
 export type ToClient =
   | { t: 'welcome'; player: number }
   | { t: 'lobby'; names: string[] }
-  | { t: 'state'; table: SavedTable; ready: number[]; votes: number[]; online: boolean[] }
+  | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[] }
   | { t: 'error'; text: string }
   | { t: 'bye'; text: string };
 

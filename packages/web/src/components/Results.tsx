@@ -134,7 +134,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
                   ))}
                 </tbody>
               </table>
-              <p className="small legend"><span className="raus inline">raus</span> kam raus (spielte auf) · grüner Rahmen: gewinnt den Stich</p>
+              <p className="small legend"><span className="raus inline">raus</span> kam raus (spielte auf) · <span className="winbox">grüner Rahmen</span>: gewinnt den Stich</p>
             </details>
           )}
         </>

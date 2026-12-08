@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
 import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf } from '../useTable';
-import { type SavedTable, restoreTable } from '../persist';
+import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { ToClient, ToHost } from './protocol';
 
@@ -39,13 +39,9 @@ export function useClientConnection(link: Link): ClientStatus {
   return s;
 }
 
-function toTable(saved: SavedTable, me: number): Table | null {
-  try {
-    const t = restoreTable(saved);
-    return { ...t, human: t.next.seatPlayers.indexOf(me) as Seat };
-  } catch {
-    return null;
-  }
+function toTable(view: TableView, me: number): Table | null {
+  if (!view?.game || !view.next) return null;
+  return { ...view, human: view.next.seatPlayers.indexOf(me) as Seat };
 }
 
 /** Steuerung wie bei einem lokalen Tisch, nur dass alles an den Gastgeber geht. */

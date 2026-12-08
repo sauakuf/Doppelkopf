@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
-import { serializeTable } from '../persist';
+import { viewFor } from './redact';
 import type { HostRoom } from './room';
 
 /** Menschen am Tisch, die gerade verbunden sind (Teilnehmer-Nummern). */
@@ -70,7 +70,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
 
   // Stand an alle schicken.
   useEffect(() => {
-    room.sendState(serializeTable(table), ready, Object.keys(votes).map(Number));
+    room.sendState((p) => viewFor(table, p), ready, Object.keys(votes).map(Number));
   }, [table, ready, votes]);
 
   const names = (ps: number[]) => ps.map((p) => table.session.players[p]!.name).join(', ');

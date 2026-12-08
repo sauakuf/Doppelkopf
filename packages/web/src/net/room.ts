@@ -1,5 +1,5 @@
 import type { GameAction, QuitChoice } from '@doppelkopf/engine';
-import type { SavedTable } from '../persist';
+import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { ToClient, ToHost } from './protocol';
 
@@ -30,7 +30,8 @@ const MAX_GUESTS = 3;
 export class HostRoom {
   players: RoomPlayer[];
   started = false;
-  private last: ToClient | null = null;
+  /** Letzter Stand je Teilnehmer, für Rückkehrer. */
+  private last = new Map<number, ToClient>();
 
   constructor(
     hostName: string,
@@ -99,7 +100,8 @@ export class HostRoom {
       link.send({ t: 'welcome', player: known } satisfies ToClient);
       if (this.started) {
         this.handlers.presence(known, true);
-        if (this.last) link.send(this.last);
+        const last = this.last.get(known);
+        if (last) link.send(last);
       } else this.sendLobby();
       return;
     }
@@ -131,11 +133,18 @@ export class HostRoom {
     for (const p of this.players) p.link?.send(msg);
   }
 
-  /** Spielstand an alle; wird auch für spätere Rückkehrer gemerkt. */
-  sendState(table: SavedTable, ready: number[], votes: number[]) {
+  /**
+   * Spielstand an alle, jeder sieht nur, was er am Tisch sehen darf (eigene Karten, gespielte Karten).
+   * Wird auch für spätere Rückkehrer gemerkt.
+   */
+  sendState(viewOf: (player: number) => TableView, ready: number[], votes: number[]) {
     const online = this.players.map((p, i) => i === 0 || !!p.link);
-    this.last = { t: 'state', table, ready, votes, online };
-    this.broadcast(this.last);
+    this.players.forEach((p, i) => {
+      if (i === 0) return;
+      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online };
+      this.last.set(i, msg);
+      p.link?.send(msg);
+    });
   }
 
   kickAll(text: string) {

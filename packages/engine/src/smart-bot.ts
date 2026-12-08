@@ -143,7 +143,10 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
   const lastTrick = state.hands[seat]!.length === 1;
   const secondBeats = state.config.rules.secondDulleBeatsFirst && !(lastTrick && state.config.rules.dulleExceptLastTrick);
   const dullenSeen = state.hands[seat]!.filter(isDulle).length + [...state.tricks.flatMap((t) => t.plays), ...plays].filter((p) => isDulle(p.card)).length;
-  if (secondBeats && dullenSeen < 2 && !allFriendsAfter) keep((x) => !isDulle(x));
+  // Ausnahme im vorletzten Stich, wenn im letzten die erste Dulle gewinnt: Wer sie bis zum Schluss hält,
+  // verliert sie dort an jede früher gelegte. Dann entscheiden die Probespiele (till).
+  const penultimateRisk = BOT_TUNING.dulleLate && state.hands[seat]!.length === 2 && state.config.rules.dulleExceptLastTrick;
+  if (secondBeats && dullenSeen < 2 && !allFriendsAfter && !penultimateRisk) keep((x) => !isDulle(x));
 
   if (plays.length > 0) {
     const w = plays[currentWinningPlayIndex(state)!]!.seat;
@@ -410,7 +413,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */
