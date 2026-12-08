@@ -43,9 +43,24 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
   const player = table.next?.seatPlayers?.[h] ?? h;
   const showChance = (g.config.rules.winChancePlayers ?? []).includes(player);
 
-  const buttons: { key: string; label: string; act: () => void; open?: boolean }[] = [];
+  // Gewinnchancen einmal beim Öffnen des Vorbehalts rechnen; der Solo-Knopf zeigt die beste.
+  const [chances, setChances] = useState<Chances | null>(null);
+  useEffect(() => {
+    if (!showChance || soli.length === 0) return;
+    let live = true;
+    const kinds: ChoiceKind[] = [...(gesund ? (['gesund'] as const) : []), ...soli.map((r) => r.kind)];
+    void computeChances(g, h, kinds).then((c) => live && setChances(c));
+    return () => {
+      live = false;
+    };
+    // Die Karten ändern sich in dieser Phase nicht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showChance]);
+  const bestSolo = chances ? Math.max(...soli.map((r) => chances[r.kind] ?? 0)) : null;
+
+  const buttons: { key: string; label: string; act: () => void; open?: boolean; chance?: string | null }[] = [];
   if (gesund) buttons.push({ key: 'gesund', label: 'Gesund', act: () => onPick(gesund) });
-  if (soli.length) buttons.push({ key: 'solo', label: owes ? 'Solo (Pflicht)' : 'Solo', act: () => setPop(pop === 'solo' ? null : 'solo'), open: pop === 'solo' });
+  if (soli.length) buttons.push({ key: 'solo', label: owes ? 'Solo (Pflicht)' : 'Solo', act: () => setPop(pop === 'solo' ? null : 'solo'), open: pop === 'solo', chance: showChance ? (bestSolo === null ? '…' : pct(bestSolo)) : undefined });
   for (const r of others) buttons.push({ key: r.type, label: reservationLabel(r), act: () => onPick(r) });
   if (hochzeit) buttons.push({ key: 'hochzeit', label: 'Hochzeit', act: () => setPop(pop === 'hochzeit' ? null : 'hochzeit'), open: pop === 'hochzeit' });
   // Bis zu drei Knöpfe in einer Zeile; sonst oben Gesund und Solo groß, darunter die übrigen kleiner.
@@ -72,6 +87,7 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
               {row.map((b) => (
                 <button key={b.key} onClick={b.act} aria-expanded={b.open === undefined ? undefined : b.open} className={b.open ? 'on' : undefined}>
                   {b.label}
+                  {b.chance !== undefined && <span className="chance">{b.chance}</span>}
                 </button>
               ))}
             </div>
@@ -80,7 +96,7 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
       )}
       {pop === 'solo' && (
         <SoloPop
-          table={table}
+          chances={chances}
           soli={soli.map((r) => r.kind)}
           showChance={showChance}
           onPick={(kind) => onPick({ type: 'solo', kind })}
@@ -120,14 +136,14 @@ function Close({ onClose }: { onClose: () => void }) {
 }
 
 function SoloPop({
-  table,
+  chances,
   soli,
   showChance,
   onPick,
   onGesund,
   onClose,
 }: {
-  table: Table;
+  chances: Chances | null;
   soli: SoloKind[];
   showChance: boolean;
   onPick: (k: SoloKind) => void;
@@ -137,19 +153,7 @@ function SoloPop({
   const tiles = TILES.filter((t) => soli.includes(t.kind));
   const more = soli.filter((k) => !TILES.some((t) => t.kind === k));
   const [showMore, setShowMore] = useState(false);
-  const [chances, setChances] = useState<Chances | null>(null);
   const [picked, setPicked] = useState<SoloKind | null>(null);
-  useEffect(() => {
-    if (!showChance) return;
-    let live = true;
-    const kinds: ChoiceKind[] = [...(onGesund ? (['gesund'] as const) : []), ...soli];
-    void computeChances(table.game, table.human, kinds).then((c) => live && setChances(c));
-    return () => {
-      live = false;
-    };
-    // Einmal beim Öffnen rechnen; die Karten ändern sich in dieser Phase nicht.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showChance]);
   const best = chances ? soli.reduce<SoloKind | null>((b, k) => (b === null || (chances[k] ?? 0) > (chances[b] ?? 0) ? k : b), null) : null;
   const chip = (k: SoloKind) =>
     showChance && <span className="chance">{chances ? pct(chances[k]) : '…'}</span>;

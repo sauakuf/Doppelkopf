@@ -31,8 +31,9 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
       if (state.turn !== seat) return null;
       const hand = state.hands[seat]!;
       const trumps = hand.filter((c) => isTrump(c, 'karo'));
-      const high = trumps.filter((c) => trumpIndex(c, 'karo') <= 4).length;
-      return { type: 'armut-answer', seat, accept: trumps.length >= 7 || (trumps.length >= 6 && high >= 2) };
+      // Simulation über 200 Armut-Blätter (scripts/armut-stats.ts): mit 6 Trümpfen kostet Annehmen
+      // im Schnitt fast einen Punkt mehr als Ablehnen, ab 7 lohnt es sich deutlich.
+      return { type: 'armut-answer', seat, accept: trumps.length >= 7 };
     }
     case 'armut-rueckgabe': {
       const c = state.contract;

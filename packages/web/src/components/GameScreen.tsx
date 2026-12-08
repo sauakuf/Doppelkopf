@@ -141,6 +141,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   // Armut (till): Die Trümpfe gehen automatisch weiter. Nur wenn es weniger sind als abzugeben,
   // wählt man die übrigen Karten selbst.
   // Nur wer mitnimmt, wählt Karten aus. Fehlen Trümpfe zum Auffüllen, gehen die kleinsten Fehlkarten mit.
+  // Armut: die zurückgegebenen Karten eingerahmt lassen, bis der Arme seine erste Karte legt.
+  const returned = useMemo(() => {
+    const c = g.contract;
+    if (c?.type !== 'armut' || c.poor !== h) return new Set<string>();
+    const played = g.tricks.some((t) => t.plays.some((p) => p.seat === h)) || (g.currentTrick?.plays.some((p) => p.seat === h) ?? false);
+    if (played) return new Set<string>();
+    const ret = [...g.actions].reverse().find((a) => a.type === 'armut-return');
+    return new Set<string>(ret && ret.type === 'armut-return' ? ret.cards : []);
+  }, [g, h]);
   const autoGive = actor === h && g.phase === 'armut-geben';
   // Ohne Trümpfe gibt es nichts zurückzugeben.
   const autoReturn = actor === h && g.phase === 'armut-rueckgabe' && selecting === 0;
@@ -318,6 +327,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 <div key={r} className={`hand ${prefs.handLayout}`} style={{ ['--n' as string]: row.length }}>
               {row.map((c) => {
                 const id = cardId(c);
+                const back = returned.has(id);
                 const playable = legal.has(id);
                 const picked = selecting > 0 && sel.includes(id);
                 const dim = actor === h && g.phase === 'playing' && !playable;
@@ -325,11 +335,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 return (
                   <button
                     key={id}
-                    className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''}`}
+                    className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${back ? 'returned' : ''}`}
                     {...drag.handlers(id)}
                     onClick={() => onCard(c)}
                     aria-disabled={!(playable || selecting > 0)}
-                    aria-label={cardLabel(c)}
+                    aria-label={back ? `${cardLabel(c)} (aus der Armut zurück)` : cardLabel(c)}
                   >
                     <img src={cardSrc(c)} alt="" draggable={false} />
                   </button>

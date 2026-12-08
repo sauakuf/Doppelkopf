@@ -623,3 +623,5 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .lobby-player { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .lobby-player .check { min-height: 32px; gap: 6px; }
 .dialog input[type='checkbox'], .dialog input[type='radio'] { color-scheme: light; }
+.card.returned img { outline: 4px solid #2f9e44; outline-offset: -4px; transform: translateY(-10px); }
+.res-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
