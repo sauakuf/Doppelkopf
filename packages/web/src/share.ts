@@ -12,6 +12,7 @@ import {
   resolveTableSettings,
 } from '@doppelkopf/engine';
 import type { Table } from './useTable';
+import { contractLabel, partyLabel } from './labels';
 
 /**
  * Ein geteiltes Spiel: Ausgangsblatt, Regeln und alle Aktionen bis zum Teilen. Genug, um das Spiel
@@ -112,4 +113,34 @@ export function tableFromShared(g: SharedGame, mode: 'start' | 'here'): Table {
   const start = createGame(g.config, g.hands.map((h) => h.map(parseCardId)));
   const game = mode === 'here' ? applyActions(start, g.actions) : start;
   return { session, next: { config: g.config, seatPlayers }, game, human: g.human };
+}
+
+/**
+ * Kurze Beschreibung für Menschen, die über dem Code steht: Spielart, Stand oder Ergebnis, wer was
+ * hatte. Der Code darunter bleibt unverändert; beim Einfügen wird er im Text gesucht.
+ */
+export function describeShared(g: SharedGame): string {
+  const s = applyActions(createGame(g.config, g.hands.map((h) => h.map(parseCardId))), g.actions);
+  const name = (seat: number) => (seat === g.human ? 'ich' : (g.names[seat] ?? `Platz ${seat + 1}`));
+  const lines: string[] = [];
+  // In der Spielart steht der Teilende im Dativ („Hochzeit von mir“, „… mit mir“).
+  const dative = (seat: number) => (seat === g.human ? 'mir' : name(seat));
+  const contract = !s.contract ? 'Vorbehalte noch offen' : s.contract.type === 'geschmissen' ? 'Es wurde geschmissen' : contractLabel(s.contract, dative);
+  if (s.phase === 'finished' && s.result) {
+    const r = s.result;
+    const re = s.tricks.filter((t) => r.parties[t.winner] === 're').reduce((a, t) => a + t.eyes, 0);
+    const who = (p: 're' | 'kontra') => ([0, 1, 2, 3] as const).filter((x) => r.parties[x] === p).map(name).join(' und ');
+    lines.push(`Doppelkopf: ${contract}.`);
+    lines.push(
+      r.scoring === 'kein-spiel'
+        ? 'Kein Spiel, es wurde neu gegeben.'
+        : `${r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keiner gewinnt'}: Re (${who('re')}) ${re} Augen, Kontra (${who('kontra')}) ${240 - re} Augen.`,
+    );
+  } else {
+    lines.push(`Doppelkopf: ${contract}, Stand nach ${s.tricks.length} ${s.tricks.length === 1 ? 'Stich' : 'Stichen'}.`);
+  }
+  const bots = ([0, 1, 2, 3] as const).filter((x) => g.levels[x]).map((x) => `${name(x)} (${g.levels[x]})`);
+  if (bots.length) lines.push(`Computer: ${bots.join(', ')}.`);
+  lines.push('Zum Nachspielen in der App: Zahnrad → „Spiel einfügen“ und diese Nachricht einfügen.');
+  return lines.join('\n');
 }

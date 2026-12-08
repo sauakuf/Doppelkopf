@@ -46,3 +46,17 @@ describe('Spiel teilen', () => {
     await expect(decodeShared('DOKO1:abc')).rejects.toThrow();
   });
 });
+
+describe('Teilen: Text für Menschen', () => {
+  it('beschreibt Spielart, Ergebnis und Computer, der Code bleibt einfügbar', async () => {
+    const { describeShared } = await import('../src/share');
+    const t = playSteps(newTable('Du', 4, 79, { levels: ['schwer', 'mittel', 'leicht'] }), 1000);
+    const g = sharedFromTable(t);
+    const text = describeShared(g);
+    expect(text).toMatch(/^Doppelkopf: /);
+    expect(text).toMatch(/Augen/);
+    expect(text).toContain('Computer 1 (schwer)');
+    const back = await decodeShared(`${text}\n\n${await encodeShared(g)}`);
+    expect(back.actions).toEqual(g.actions);
+  });
+});

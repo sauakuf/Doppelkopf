@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type SharedGame, decodeShared, encodeShared } from '../share';
+import { type SharedGame, decodeShared, describeShared, encodeShared } from '../share';
 import { Dialog } from './Dialog';
 
 /**
@@ -15,8 +15,15 @@ export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => Shar
     return () => window.clearTimeout(id);
   }, [state]);
   const share = async () => {
-    const code = await encodeShared(game());
-    const text = `Doppelkopf-Spiel zum Nachspielen (im Spiel: Zahnrad → „Spiel einfügen“):\n${code}`;
+    const g = game();
+    const code = await encodeShared(g);
+    let intro = 'Doppelkopf-Spiel zum Nachspielen (Zahnrad → „Spiel einfügen“).';
+    try {
+      intro = describeShared(g);
+    } catch {
+      // Beschreibung ist nur Beiwerk
+    }
+    const text = `${intro}\n\n${code}`;
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
         await navigator.share({ title: 'Doppelkopf-Spiel', text });
@@ -74,7 +81,7 @@ export function ImportGame({ onLoad, onClose }: { onLoad: (g: SharedGame, mode: 
   const total = game ? game.hands.reduce((n, h) => n + h.length, 0) : 0;
   return (
     <Dialog title="Spiel einfügen" onClose={onClose}>
-      <p>Füge den Spielcode ein, den du bekommen hast. Die laufende Runde wird dabei beendet.</p>
+      <p>Füge die geteilte Nachricht ein (oder nur den Code, der mit „DOKO1:“ beginnt). Die laufende Runde wird dabei beendet.</p>
       <textarea className="code" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="DOKO1:…" aria-label="Spielcode" />
       {error && <p className="small share-error">{error}</p>}
       {game && (

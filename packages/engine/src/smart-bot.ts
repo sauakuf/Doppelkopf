@@ -102,6 +102,8 @@ function takesTrick(state: GameState, seat: Seat, card: Card): boolean {
  * - Wer eine Fehlfarbe absticht, während hinter ihm noch ein Gegner sitzt, nimmt mindestens den
  *   Karo Buben, solange der Fuchs noch unterwegs ist, damit der Hintermann ihn nicht durchbringt.
  * - Ausspielen im Normalspiel: ein Fehl-Ass, dessen Farbe noch nicht lief, kommt vor Trumpf.
+ * - Die Dulle bleibt auf der Hand, solange die zweite (die sie schlägt) noch unterwegs ist und ein
+ *   Gegner dahinter sitzt.
  */
 export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] {
   const c = state.contract;
@@ -123,6 +125,14 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     const next = pool.filter(f);
     if (next.length) pool = next;
   };
+
+  // 0. Die Dulle nicht vorlegen, solange die zweite noch unterwegs ist und dahinter ein Gegner (oder
+  //    Unbekannter) sitzt: Mit „zweite Dulle sticht die erste“ fängt er sie samt Stich.
+  const isDulle = (x: Card) => x.suit === 'herz' && x.rank === '10' && isTrump(x, scheme) && !promoted(x);
+  const lastTrick = state.hands[seat]!.length === 1;
+  const secondBeats = state.config.rules.secondDulleBeatsFirst && !(lastTrick && state.config.rules.dulleExceptLastTrick);
+  const dullenSeen = state.hands[seat]!.filter(isDulle).length + [...state.tricks.flatMap((t) => t.plays), ...plays].filter((p) => isDulle(p.card)).length;
+  if (secondBeats && dullenSeen < 2 && !allFriendsAfter) keep((x) => !isDulle(x));
 
   if (plays.length > 0) {
     const w = plays[currentWinningPlayIndex(state)!]!.seat;
