@@ -55,7 +55,8 @@ export const PRESETS: readonly RulePreset[] = [
 
 /** Welche Vorlage passt genau zu diesen Regeln? */
 export function presetOf(rules: RuleSet): string | null {
-  const key = JSON.stringify(normalize(rules));
+  // Wem die Gewinnchance gezeigt wird, gehört nicht zur Vorlage.
+  const key = JSON.stringify(normalize({ ...rules, winChancePlayers: [] }));
   return PRESETS.find((p) => JSON.stringify(normalize(p.rules)) === key)?.id ?? null;
 }
 
@@ -105,6 +106,7 @@ export function sanitizeRules(raw: unknown): RuleSet {
         : base.pflichtsoloPenaltyPerRound,
     showLiveEyes: bool(r.showLiveEyes, base.showLiveEyes),
     showTrickCount: bool(r.showTrickCount, base.showTrickCount),
+    winChancePlayers: Array.isArray(r.winChancePlayers) ? [...new Set(r.winChancePlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < 4))].sort() : [],
   };
   for (const k of SOLO_KINDS) out.soli[k] = bool(r.soli?.[k], base.soli[k]);
   for (const k of Object.keys(base.specials) as SpecialKey[]) {

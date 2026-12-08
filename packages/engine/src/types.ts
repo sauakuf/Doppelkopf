@@ -122,6 +122,8 @@ export interface RuleSet {
   showLiveEyes: boolean;
   /** Anzeige am Tisch: Anzahl der gewonnenen Stiche je Spieler. */
   showTrickCount: boolean;
+  /** Spieler (Nummer in der Runde, 0 = Gastgeber), denen bei der Solowahl die geschätzte Gewinnchance je Solo gezeigt wird. */
+  winChancePlayers: number[];
 }
 
 const soli = (on: readonly SoloKind[]): Record<SoloKind, boolean> =>
@@ -161,6 +163,7 @@ export const DEFAULT_RULES: RuleSet = {
   pflichtsoloPenaltyPerRound: 1,
   showLiveEyes: false,
   showTrickCount: true,
+  winChancePlayers: [],
 };
 
 /** Reine DDV-Turnierregeln. */

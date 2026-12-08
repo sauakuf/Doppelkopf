@@ -5,6 +5,7 @@ import { GameScreen } from './GameScreen';
 import { LEVEL_LABEL } from './Setup';
 import type { Prefs } from '../prefs';
 import { type Table, newOnlineTable } from '../useTable';
+import { onlineRules } from '../table-logic';
 import { HostRoom } from '../net/room';
 import { type HostEndpoint, type Link, type NetConfig, type Way, joinHost, openHost } from '../net/transport';
 import { newRoomCode, normalizeCode } from '../net/protocol';
@@ -221,6 +222,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
   const [table, setTable] = useState<Table | null>(null);
   const [rounds, setRounds] = useState(4);
   const [level, setLevel] = useState<BotLevel>('mittel');
+  const [winChance, setWinChance] = useState<number[]>([]);
   const [netError, setNetError] = useState<string | null>(null);
   useEffect(() => {
     s.room.setHandlers({ lobby: setNames, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
@@ -235,7 +237,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
     return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
   const start = () => {
     s.room.started = true;
-    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level] }));
+    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], rules: onlineRules(winChance) }));
   };
   const share = async () => {
     const text = inviteText(s.code, s.cfg);
@@ -259,9 +261,15 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">
           {names.map((n, i) => (
-            <li key={n + i}>
-              {n}
-              {i === 0 ? ' (du)' : ''}
+            <li key={n + i} className="lobby-player">
+              <span>
+                {n}
+                {i === 0 ? ' (du)' : ''}
+              </span>
+              <label className="check small">
+                <input type="checkbox" checked={winChance.includes(i)} onChange={(e) => setWinChance(e.target.checked ? [...winChance, i] : winChance.filter((x) => x !== i))} />
+                Gewinnchance
+              </label>
             </li>
           ))}
           {Array.from({ length: 4 - names.length }, (_, i) => (
@@ -270,6 +278,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
             </li>
           ))}
         </ol>
+        <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind.</p>
         <label className="field">
           Runden
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
@@ -442,6 +451,7 @@ function ClientGame({
 function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; onLeave: () => void }) {
   const [rounds, setRounds] = useState(4);
   const [level, setLevel] = useState<BotLevel>('mittel');
+  const [winChance, setWinChance] = useState<number[]>([]);
   const share = async () => {
     const text = inviteText(s.code, s.cfg);
     try {
@@ -465,9 +475,15 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">
           {names.map((n, i) => (
-            <li key={n + i}>
-              {n}
-              {i === 0 ? ' (du)' : ''}
+            <li key={n + i} className="lobby-player">
+              <span>
+                {n}
+                {i === 0 ? ' (du)' : ''}
+              </span>
+              <label className="check small">
+                <input type="checkbox" checked={winChance.includes(i)} onChange={(e) => setWinChance(e.target.checked ? [...winChance, i] : winChance.filter((x) => x !== i))} />
+                Gewinnchance
+              </label>
             </li>
           ))}
           {Array.from({ length: Math.max(0, 4 - names.length) }, (_, i) => (
@@ -476,6 +492,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
             </li>
           ))}
         </ol>
+        <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind.</p>
         <label className="field">
           Runden
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
@@ -500,7 +517,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
         )}
         <div className="row end">
           <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds, level })}>
+          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds, level, winChance })}>
             Spiel starten
           </button>
         </div>

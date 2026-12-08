@@ -90,6 +90,11 @@ export function newTable(name: string, rounds: number, seed = randomSeed(), opts
 }
 
 /** Online-Tisch: Gastgeber (Index 0) und Mitspieler, freie Plätze bekommen Computer. */
+/** Regeln am Online-Tisch: die Standardvorlage, dazu wem die Gewinnchance gezeigt wird. */
+export function onlineRules(winChance: number[] = []): RuleSet {
+  return { ...PRESETS[0]!.rules, winChancePlayers: [...new Set(winChance)].sort() };
+}
+
 export function newOnlineTable(names: string[], rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: names.length, rounds, rules });

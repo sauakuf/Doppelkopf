@@ -14,7 +14,7 @@ import { itemLabel, partyLabel } from '../labels';
 import { cardSrc, contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
 import { Replay } from './Replay';
-import { ShareButton, TextShareButton, downloadText } from './Share';
+import { ShareButton, TextShareButton, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
 
@@ -234,7 +234,7 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
       </ol>
       <div className="row end">
         <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
-        <button onClick={() => downloadText(`doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`, roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV)</button>
+        <button onClick={() => void shareFile(`doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`, roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>
         <button className="primary" onClick={onRestart}>
           Neue Runde
         </button>

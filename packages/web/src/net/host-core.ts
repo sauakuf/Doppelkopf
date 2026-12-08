@@ -1,5 +1,5 @@
 import { type BotLevel, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, advance, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, resolveVote, withdrawVote } from '../table-logic';
+import { type Table, actorOf, advance, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withdrawVote } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
 
@@ -70,11 +70,11 @@ export class HostCore {
   }
 
   /** Startet einen Server-Tisch mit den Teilnehmern des Raums. */
-  static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number): HostCore {
+  static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number, winChance: number[] = []): HostCore {
     room.started = true;
     const lv: BotLevel = (['leicht', 'mittel', 'schwer'] as BotLevel[]).includes(level) ? level : 'mittel';
     const r = Math.max(1, Math.min(10, Math.round(rounds) || 4));
-    return new HostCore(room, newOnlineTable(room.names(), r, seed, { levels: [lv, lv, lv] }), clock);
+    return new HostCore(room, newOnlineTable(room.names(), r, seed, { levels: [lv, lv, lv], rules: onlineRules(winChance) }), clock);
   }
 
   stop() {

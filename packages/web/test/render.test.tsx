@@ -141,8 +141,9 @@ describe('Hochzeit-Findung', () => {
     let g = t!.game;
     while (actorOf(g) !== t!.human) g = applyAction(g, simpleBotAction(g, actorOf(g) as Seat)!);
     const out = html(<Reservations table={{ ...t!, game: g }} onPick={() => {}} />);
-    expect(out).toContain('einen Fehlstich');
-    expect(out).toContain('einen Trumpfstich');
+    // Die Findung steht im Fenster hinter dem Knopf „Hochzeit“.
+    expect(out).toContain('>Hochzeit</button>');
+    expect(out).toContain('>Gesund</button>');
     const name = (s: number) => `S${s}`;
     expect(contractNews({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: null, partner: null, finding: 'fehl' }, name)).toContain('ersten Fehlstich');
     expect(contractNews({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 2, partner: 3, finding: 'fehl' }, name)).toBe('S3 heiratet S1!');

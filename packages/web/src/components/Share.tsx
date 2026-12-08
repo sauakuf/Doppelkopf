@@ -101,6 +101,28 @@ export function TextShareButton({ text, label, title }: { text: () => string; la
   );
 }
 
+/**
+ * Datei weitergeben: auf Handys über das Teilen-Menü (Mail, Messenger, Dateien), sonst als Download.
+ * Gibt false zurück, wenn beides nicht ging.
+ */
+export async function shareFile(filename: string, text: string, type = 'text/csv'): Promise<boolean> {
+  try {
+    const file = new File(['\ufeff' + text], filename, { type });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+      return true;
+    }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return true;
+  }
+  try {
+    downloadText(filename, text, `${type};charset=utf-8`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Lädt einen Text als Datei herunter. */
 export function downloadText(filename: string, text: string, type = 'text/csv;charset=utf-8') {
   const url = URL.createObjectURL(new Blob(['\ufeff' + text], { type }));

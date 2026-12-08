@@ -2,6 +2,9 @@ import type { SessionState } from '@doppelkopf/engine';
 import { contractLabel } from './labels';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+/** „Ich hat geschmissen“, „mit Ich“ → richtiges Deutsch, wenn der eigene Name „Ich“ ist. */
+const ich = (t: string, myName: string) =>
+  myName !== 'Ich' ? t : t.replace(/\bIch hat\b/g, 'Ich habe').replace(/\bmit Ich\b/g, 'mit mir').replace(/\bvon Ich\b/g, 'von mir');
 const fmt = (n: number) => signed(Math.round(n * 100) / 100).replace('.', ',');
 
 /** Gesamtbericht einer Runde als Text: Endstand, dann jedes Spiel mit Ergebnis und Zwischenstand. */
@@ -22,7 +25,7 @@ export function roundReportText(s: SessionState, myName = 'Du', me = 0, now = ne
   s.games.forEach((g, i) => {
     const r = g.report.result;
     const seatName = (seat: number) => name(g.seatPlayers[seat]!);
-    const what = contractLabel(g.report.contract, seatName);
+    const what = ich(contractLabel(g.report.contract, seatName), myName);
     const outcome =
       r.scoring === 'kein-spiel'
         ? 'kein Spiel'
@@ -53,7 +56,7 @@ export function roundReportCsv(s: SessionState, myName = 'Du', me = 0): string {
   const running = s.players.map(() => 0);
   s.games.forEach((g, i) => {
     const r = g.report.result;
-    const what = contractLabel(g.report.contract, (seat) => name(g.seatPlayers[seat]!));
+    const what = ich(contractLabel(g.report.contract, (seat) => name(g.seatPlayers[seat]!)), myName);
     const per = s.players.map(() => 0);
     g.seatPlayers.forEach((p, seat) => {
       per[p] = r.scores[seat]!;

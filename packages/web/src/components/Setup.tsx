@@ -94,6 +94,17 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
         </ul>
         <h3 className="sub">Regeln</h3>
         <RulesEditor rules={choice.rules} onChange={(rules) => setChoice({ ...choice, rules })} />
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={(choice.rules.winChancePlayers ?? []).includes(0)}
+            onChange={(e) => setChoice({ ...choice, rules: { ...choice.rules, winChancePlayers: e.target.checked ? [0] : [] } })}
+          />
+          <span>
+            Bei der Solowahl meine Gewinnchance zeigen
+            <span className="small"> (geschätzt nur aus den eigenen Karten)</span>
+          </span>
+        </label>
         <p className="small">Die laufende Runde wird dabei beendet. Gespeichert wird automatisch.</p>
         {archive.length > 0 && (
           <details>

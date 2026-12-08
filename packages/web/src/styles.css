@@ -591,3 +591,28 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .rp-trick img.win { outline: 3px solid #1d5537; outline-offset: 1px; z-index: 1; }
 .replay-controls { justify-content: center; gap: 6px; }
 @media (max-width: 600px) { .rp-hand img { width: 32px; margin-right: -9px; } .rp-trick img { width: 44px; } .replay-table { grid-template-columns: 1fr minmax(120px, 1fr) 1fr; } }
+
+/* Vorbehalt: Hauptknöpfe in einer Zeile (bis 3) oder 2×2; Solo und Hochzeit klappen ein Fenster auf. */
+.res-panel { position: relative; }
+.res-choice { display: grid; gap: 1px; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line); }
+.res-choice button { min-height: 52px; font-weight: 700; border: 0; border-radius: 0; background: linear-gradient(var(--btn), var(--btn)), linear-gradient(var(--panel), var(--panel)), var(--page); }
+.res-choice button:hover { background: linear-gradient(var(--btn-hover), var(--btn-hover)), linear-gradient(var(--panel), var(--panel)), var(--page); }
+.res-choice button.on { background: var(--accent); color: var(--on-accent); }
+.res-pop { position: absolute; z-index: 30; left: -6px; right: -6px; top: -6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(var(--panel), var(--panel)), var(--page); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); max-height: calc(100dvh - 24px); overflow: auto; }
+.res-pop h2 { padding-right: 40px; }
+.res-close { position: absolute; top: 8px; right: 8px; min-height: 36px; min-width: 36px; padding: 0; font-size: 16px; }
+.solo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.solo-grid button { min-height: 64px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700; line-height: 1.1; hyphens: manual; }
+.solo-grid i { font-style: normal; font-size: 22px; line-height: 1; height: 22px; font-family: 'DejaVu Sans', 'Segoe UI Symbol', 'Arial Unicode MS', sans-serif; font-variant-emoji: text; }
+.solo-grid i.red { color: var(--bad); }
+.solo-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.solo-more button { min-height: 44px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700; font-size: 14px; line-height: 1.1; }
+.res-pop button.on { outline: 3px solid var(--accent); outline-offset: -3px; }
+.res-pop button.best:not(.on) { box-shadow: inset 0 0 0 2px var(--good); }
+.chance { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--ink); color: var(--on-ink); }
+.solo-go { width: 100%; min-height: 50px; margin-top: 10px; font-weight: 700; }
+.solo-back { margin-top: 10px; }
+.res-grid1 { display: grid; gap: 6px; margin-top: 8px; }
+.res-grid1 button { min-height: 46px; font-weight: 700; }
+.lobby-player { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lobby-player .check { min-height: 32px; gap: 6px; }
