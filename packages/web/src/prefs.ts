@@ -105,10 +105,11 @@ export const TABLE_LAYOUTS: readonly { id: TableLayout; name: string; text: stri
   { id: 'kompakt', name: 'Kompakt', text: 'Gegnerkarten klein und eng, mehr Platz für deine Hand' },
 ];
 
-export type HandLayout = 'reihe' | 'gross' | 'zwei';
+export type HandLayout = 'reihe' | 'gross' | 'zwei' | 'versetzt';
 export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string }[] = [
   { id: 'gross', name: 'Groß', text: 'Größere Karten, die nicht spielbaren rücken eng zusammen' },
   { id: 'zwei', name: 'Zwei Reihen', text: 'Je 6 Karten, ohne Überlappung' },
+  { id: 'versetzt', name: 'Zwei Reihen, überlappend', text: 'Je 6 Karten, die untere Reihe deckt die obere zur Hälfte' },
   { id: 'reihe', name: 'Klein', text: 'Eine Reihe, wenig Überlappung' },
 ];
 

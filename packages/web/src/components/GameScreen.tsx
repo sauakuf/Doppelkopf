@@ -141,6 +141,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   // Armut (till): Die Trümpfe gehen automatisch weiter. Nur wenn es weniger sind als abzugeben,
   // wählt man die übrigen Karten selbst.
   // Nur wer mitnimmt, wählt Karten aus. Fehlen Trümpfe zum Auffüllen, gehen die kleinsten Fehlkarten mit.
+  // „Überlappend“ ist „Zwei Reihen“ mit hochgezogener unterer Reihe: gleiche Regeln, eine Klasse mehr.
+  const twoRows = prefs.handLayout === 'zwei' || prefs.handLayout === 'versetzt';
+  const layoutClass = prefs.handLayout === 'versetzt' ? 'zwei versetzt' : prefs.handLayout;
   // Armut: die zurückgegebenen Karten eingerahmt lassen, bis der Arme seine erste Karte legt.
   const returned = useMemo(() => {
     const c = g.contract;
@@ -313,7 +316,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               </div>
             )}
             {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
-            <div className={`handrow ${prefs.handLayout}`}>
+            <div className={`handrow ${layoutClass}`}>
               {announcements.length > 0 && myParty && (
                 <AnnounceBar
                   mode={prefs.announceMode}
@@ -322,9 +325,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                   onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
                 />
               )}
-            <div className={`hands ${prefs.handLayout}`}>
-              {(prefs.handLayout === 'zwei' && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
-                <div key={r} className={`hand ${prefs.handLayout}`} style={{ ['--n' as string]: row.length }}>
+            <div className={`hands ${layoutClass}`}>
+              {(twoRows && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
+                <div key={r} className={`hand ${layoutClass}`} style={{ ['--n' as string]: row.length }}>
               {row.map((c) => {
                 const id = cardId(c);
                 const back = returned.has(id);
