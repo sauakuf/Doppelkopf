@@ -131,6 +131,7 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
   const friend = (s: Seat) => mine !== null && knownParty(state, seat, s) === mine;
   const allFriendsAfter = after.every(friend);
   let pool = faces;
+  const playSuitOf = (x: Card) => (trumpLike(x) ? 'trumpf' : x.suit);
   const keep = (f: (x: Card) => boolean) => {
     const next = pool.filter(f);
     if (next.length) pool = next;
@@ -176,6 +177,21 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
         const low = winners.reduce((a, b) => (power(state, b, scheme) < power(state, a, scheme) ? b : a));
         keep((x) => !winners.includes(x) || x === low || eyes(x) >= 10);
       }
+    }
+    // 2g. Nicht bedienen können und der Stich geht an einen Gegner: keine Zehn oder kein Ass abwerfen,
+    //     solange dahinter kein bekannter Partner sitzt, der ihn noch holen kann (lieber Kleines abwerfen).
+    {
+      const led = plays[0]!.card;
+      const following = pool.some((x) => playSuitOf(x) === playSuitOf(led));
+      const friendAfter = after.some(friend);
+      if (BOT_TUNING.noSmear && !following && !partnerHas && !friendAfter) keep((x) => takesTrick(state, seat, x) || eyes(x) < 10);
+    }
+    // 2f. Läuft eine Fehlfarbe mit dem Ass, das eigene zweite Ass nicht dazulegen, wenn man noch eine
+    //     andere Karte der Farbe hat (till): Es ist danach die höchste Karte und holt den nächsten Stich.
+    {
+      const led = plays[0]!.card;
+      const isLedAce = (x: Card) => !trumpLike(x) && x.suit === led.suit && x.rank === 'A';
+      if (BOT_TUNING.aceKeep && !trumpLike(led) && plays.some((p) => isLedAce(p.card)) && pool.some(isLedAce) && pool.some((x) => !trumpLike(x) && x.suit === led.suit && x.rank !== 'A')) keep((x) => !isLedAce(x));
     }
     // 2e. Eine Fehlfarbe mit einem kleinen Karo abstechen: dann mit der Karo 10 statt Karo 9 oder König.
     //     Die Zehn ist nicht leichter zu überstechen, bringt aber 10 Augen mehr (till; Probespiele: deutlich besser).
@@ -384,7 +400,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */

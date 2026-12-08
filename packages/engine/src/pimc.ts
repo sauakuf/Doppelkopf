@@ -46,8 +46,15 @@ export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], sam
     });
   }
   if (used === 0) return candidates[0]!;
+  // Bei Gleichstand die billigere Karte (weniger Augen, dann schwächer): Eine Dulle wirft man nicht
+  // in einen verlorenen Stich, wenn ein Bube dieselbe Wirkung hat.
+  const sc = trumpScheme(state);
+  const weight = (c: Card) => eyes(c) * 100 + (isTrump(c, sc) ? 50 - trumpIndex(c, sc) : 0);
   let best = 0;
-  for (let i = 1; i < candidates.length; i++) if (totals[i]! > totals[best]!) best = i;
+  for (let i = 1; i < candidates.length; i++) {
+    const d = totals[i]! - totals[best]!;
+    if (d > 1e-6 || (Math.abs(d) <= 1e-6 && weight(candidates[i]!) < weight(candidates[best]!))) best = i;
+  }
   return candidates[best]!;
 }
 
