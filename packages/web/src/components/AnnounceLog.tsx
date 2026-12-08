@@ -1,6 +1,6 @@
 import { type Table } from '../useTable';
 import { announcementLabel } from '../labels';
-import { nameOf } from '../table-info';
+import { contractLabel, nameOf } from '../table-info';
 
 /** Oben links: wer in diesem Spiel was an- oder abgesagt hat. */
 export function AnnounceLog({ table }: { table: Table }) {
@@ -8,6 +8,9 @@ export function AnnounceLog({ table }: { table: Table }) {
   return (
     <section className="log" aria-label="Ansagen in diesem Spiel">
       <h2>Ansagen</h2>
+      {g.contract && g.contract.type !== 'normal' && g.contract.type !== 'stille-hochzeit' && (
+        <p className="kind">{contractLabel(g.contract, (s) => nameOf(table, s))}</p>
+      )}
       {g.announcements.length === 0 ? (
         <p className="small">Noch keine</p>
       ) : (

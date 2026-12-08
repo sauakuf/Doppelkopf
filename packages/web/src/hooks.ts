@@ -113,7 +113,8 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
   const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
   useEffect(() => {
     if (!banner) return;
-    const id = window.setTimeout(() => setBanner(null), hideAfter);
+    // Vorbehalte (Hochzeit, Solo, Armut) bleiben 3 Sekunden länger stehen: Da gibt es mehr zu lesen.
+    const id = window.setTimeout(() => setBanner(null), hideAfter + (banner.party === 'info' ? 3000 : 0));
     return () => window.clearTimeout(id);
   }, [banner, hideAfter]);
   return banner;

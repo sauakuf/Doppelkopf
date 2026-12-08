@@ -559,4 +559,7 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .hochzeit { margin-top: 12px; }
 .hochzeit .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .hochzeit button { flex: 1 1 140px; min-height: 46px; font-weight: 700; }
-.banner.info { background: #3f5b46; }
+.banner.info { background: #3f5b46; --fs: 22px; max-width: min(78%, 420px); padding: 12px 20px; line-height: 1.2; }
+.badge.role { background: var(--accent); color: #221d14; }
+.log .kind { margin: 0 0 4px; font-weight: 700; }
+.log h2 { margin-right: 6px; }

@@ -188,6 +188,8 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
   const [blockUntil, setBlockUntil] = useState(0);
+  // Kurz anhalten, z. B. solange der Mensch den letzten Stich ansieht.
+  const [hold, setHold] = useState(false);
   const tracker = useRef(announcementTracker());
   const key = gameKeyOf(table);
   const annCount = table.game.announcements.length;
@@ -232,7 +234,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   useEffect(() => {
     const g = table.game;
     const actor = actorOf(g);
-    if (paused || actor === null || actor === table.human || !isComputerSeat(table, actor)) return;
+    if (paused || hold || actor === null || actor === table.human || !isComputerSeat(table, actor)) return;
     // Rechnen (im Hintergrund) und Wartezeit laufen gleichzeitig; gezogen wird, wenn beides fertig ist.
     let cancelled = false;
     const cleanups: (() => void)[] = [];
@@ -247,7 +249,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
       cancelled = true;
       cleanups.forEach((f) => f());
     };
-  }, [table, speed, act, blockUntil, paused]);
+  }, [table, speed, act, blockUntil, paused, hold]);
 
   // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
   useEffect(() => {
@@ -270,7 +272,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
 
-  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update };
+  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update };
 }
 
 export type TableControl = ReturnType<typeof useTable> & {

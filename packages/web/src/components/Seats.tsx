@@ -3,7 +3,20 @@ import { type GameState, type Seat, cardId, cardLabel, knownParty, sortHand } fr
 import { LEVEL_LABEL } from './Setup';
 import { type Table, levelOf } from '../useTable';
 import { PrefsCtx } from '../prefs-context';
-import { announcementLabel, partyLabel } from '../labels';
+import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
+
+const FINDING_SHORT = { erster: 'erster Stich', fehl: 'Fehlstich', trumpf: 'Trumpfstich' } as const;
+
+/** Was dieser Spieler im laufenden Spiel Besonderes ist (Hochzeit, Solo, Armut). */
+export function roleLabel(g: GameState, seat: Seat): string | null {
+  const c = g.contract;
+  if (!c) return null;
+  if (c.type === 'hochzeit' && c.hochzeiter === seat) return c.clarifiedAtTrick !== null && c.partner === null ? 'Hochzeit (allein)' : `Hochzeit · ${FINDING_SHORT[c.finding ?? 'erster']}`;
+  if (c.type === 'solo' && c.soloist === seat) return SOLO_LABEL[c.kind];
+  if (c.type === 'armut' && c.poor === seat) return 'Armut';
+  if (c.type === 'armut' && c.partner === seat) return 'nimmt die Armut';
+  return null;
+}
 import { BACK, POS, cardSrc, leadSeatOf, nameOf, posOf } from '../table-info';
 
 export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat }) {
@@ -12,8 +25,10 @@ export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: 
   const res = g.phase === 'reservations' ? g.reservations[seat] : null;
   const leadSeat = leadSeatOf(g);
   const beforeFirstCard = g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0 && g.phase !== 'finished';
+  const role = roleLabel(g, seat);
   return (
     <span className="badges">
+      {role && <span className="badge role">{role}</span>}
       {party && g.phase !== 'reservations' && !anns.some((a) => a.level === 're-kontra') && <span className={`badge ${party}`}>{partyLabel(party)}</span>}
       {anns.map((a, i) => (
         <span key={i} className="badge said">

@@ -3,13 +3,18 @@ import { cardId, cardLabel, currentWinningPlayIndex, tricksPerGame } from '@dopp
 import { type Table, actorOf } from '../useTable';
 import { POS, cardSrc, nameOf, posOf } from '../table-info';
 
-export function Trick({ table, highlight, children, extra }: { table: Table; highlight: boolean; children?: React.ReactNode; extra?: React.ReactNode }) {
+export function Trick({ table, highlight, children, extra, onPeek }: { table: Table; highlight: boolean; children?: React.ReactNode; extra?: React.ReactNode; onPeek?: (on: boolean) => void }) {
   const g = table.game;
   const current = g.currentTrick?.plays ?? [];
   const last = g.tricks[g.tricks.length - 1];
   const [peek, setPeek] = useState(false);
   // Beim nächsten Stich wieder den laufenden zeigen.
   useEffect(() => setPeek(false), [g.tricks.length]);
+  // Solange der letzte Stich offen liegt, warten die Computer.
+  useEffect(() => {
+    onPeek?.(peek);
+    return () => onPeek?.(false);
+  }, [peek, onPeek]);
   const autoLast = current.length === 0 && !!last;
   const showingLast = !!last && (autoLast || peek);
   const plays = showingLast ? last!.plays : current;
