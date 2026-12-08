@@ -410,7 +410,9 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .rules .rule-details > summary { cursor: pointer; font-weight: 700; }
 .rules fieldset { border: 1px solid rgba(34, 29, 20, 0.25); border-radius: 8px; padding: 6px 12px 10px; margin: 10px 0; }
 .rules legend { font-weight: 700; padding: 0 4px; }
-.rules fieldset .field { margin: 6px 0; }
+.rules fieldset .field { margin: 6px 0; flex-wrap: wrap; row-gap: 4px; }
+.rules fieldset .field > span { flex: 1 1 11em; }
+.rules fieldset .field > select { flex: 0 0 auto; max-width: 100%; margin-left: auto; }
 .rules .field.indent { padding-left: 18px; }
 .rules .check { display: flex; align-items: baseline; gap: 8px; margin: 6px 0; }
 .rules .check.off { opacity: 0.5; }
