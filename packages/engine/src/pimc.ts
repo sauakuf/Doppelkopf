@@ -25,6 +25,8 @@ export interface PimcOptions {
    * widersprechen, werden nur mit Wahrscheinlichkeit 1 − signals behalten.
    */
   signals?: number;
+  /** Die letzten drei Stiche je Stichprobe genau durchrechnen (Minimax mit offenen Karten). */
+  exact?: boolean;
 }
 
 export const DEFAULT_PIMC: PimcOptions = { special: 10, careful: true };
@@ -136,14 +138,24 @@ function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number):
   const need = state.hands.map((h, s) => (s === seat ? 0 : h.length));
   const hands: Card[][] = SEATS.map((s) => (s === seat ? state.hands[seat]!.slice() : []));
   const normal = !state.contract || state.contract.type === 'normal';
+  const bride = state.contract?.type === 'hochzeit' ? null : (SEATS.find((s) => state.reservations[s]?.type === 'hochzeit') ?? null);
   const allowed = (s: Seat, c: Card) => {
     if (ctx.voids[s]!.has(playSuit(c, ctx.scheme))) return false;
     const cap = ctx.trumpCap[s];
     if (cap != null && isTrump(c, ctx.scheme) && trumpIndex(c, ctx.scheme) < cap) return false;
     if (normal && isKreuzDame(c) && ctx.known[s] === 'kontra') return false;
+    if (isKreuzDame(c) && bride !== null && s !== bride) return false;
     return true;
   };
   const pool = shuffle(ctx.unseen.slice(), rng);
+  // Eine Hochzeit, die ein höherer Vorbehalt (Armut, Solo) verdrängt hat, verrät trotzdem: Dieser
+  // Spieler hat beide Kreuz Damen.
+  if (bride !== null && bride !== seat) {
+    for (let i = pool.findIndex(isKreuzDame); i >= 0; i = pool.findIndex(isKreuzDame)) {
+      hands[bride]!.push(pool.splice(i, 1)[0]!);
+      need[bride]!--;
+    }
+  }
   // Wer offen Re ist, aber noch keine Kreuz Dame gespielt hat, bekommt zuerst eine.
   if (normal) {
     for (const s of SEATS) {
@@ -211,9 +223,79 @@ function partiesFor(state: GameState, hands: Card[][]): Party[] {
 
 /** Schnelles Ausspielen bis zum Ende mit offenen Karten; Ergebnis aus Sicht von `seat`. */
 function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null): number {
-  const r = playoutRaw(state, ctx, deal, parties, seat, first);
   const goal = goalEyes(state, parties[seat]!);
-  return r.eyes + (r.eyes >= goal ? 40 : 0) + (r.eyes >= goal + 30 ? 10 : 0) + r.specials * ctx.opts.special;
+  const value = (r: { eyes: number; specials: number }) => r.eyes + (r.eyes >= goal ? 40 : 0) + (r.eyes >= goal + 30 ? 10 : 0) + r.specials * ctx.opts.special;
+  // Die letzten drei Stiche mit offenen Karten genau durchrechnen (bestes Spiel aller): Da entscheiden
+  // sich Fuchs und Karlchen, und die schnelle Spielregel übersieht solche Feinheiten.
+  if (ctx.opts.exact && Math.max(...deal.map((h) => h.length)) <= EXACT_TRICKS) return exactEndgame(state, ctx, deal, parties, seat, first, value);
+  return value(playoutRaw(state, ctx, deal, parties, seat, first));
+}
+
+const EXACT_TRICKS = 3;
+
+/** Wertet einen fertigen Stich aus: Gewinner, Augen und Sonderpunkte (aus Sicht von `myParty`). */
+function scoreTrick(plays: { seat: Seat; card: Card }[], ctx: Ctx, parties: Party[], myParty: Party, trickNo: number, promoted: GameState['schweine']) {
+  const opts = { secondDulleBeatsFirst: ctx.secondDulle && !(ctx.dulleExceptLast && trickNo === ctx.totalTricks), promoted };
+  const w = plays[trickWinnerIndex(plays.map((p) => p.card), ctx.scheme, opts)]!.seat;
+  const e = plays.reduce((a, p) => a + eyes(p.card), 0);
+  const sign = parties[w] === myParty ? 1 : -1;
+  const sp = ctx.sp;
+  const last = trickNo === ctx.totalTricks;
+  const winCard = plays.find((p) => p.seat === w)!.card;
+  let specials = 0;
+  if (sp.doppelkopf && e >= 40) specials += sign;
+  for (const p of plays) {
+    if (parties[p.seat] === parties[w]) continue;
+    if (sp.fuchs && isKaroAss(p.card)) specials += sign;
+    if (last && sp.karlchenGefangen && isKreuzBube(p.card)) specials += sign;
+  }
+  if (last && sp.karlchen && isKreuzBube(winCard)) specials += sign;
+  if (last && sp.fuchsAmSchwanz && isKaroAss(winCard)) specials += sign;
+  return { w, mine: parties[w] === myParty ? e : 0, specials };
+}
+
+/** Minimax über die restlichen Stiche einer Stichprobe (offene Karten); Wert aus Sicht von `seat`. */
+function exactEndgame(
+  state: GameState,
+  ctx: Ctx,
+  deal: Card[][],
+  parties: Party[],
+  seat: Seat,
+  first: Card | null,
+  value: (r: { eyes: number; specials: number }) => number,
+): number {
+  const myParty = parties[seat]!;
+  let base = 0;
+  for (const t of state.tricks) if (parties[t.winner] === myParty) base += t.eyes;
+  const hands = deal.map((h) => h.slice());
+  const promoted = state.schweine;
+  const go = (plays: { seat: Seat; card: Card }[], turn: Seat, trickNo: number, mine: number, specials: number, forced: Card | null): number => {
+    const hand = hands[turn]!;
+    if (hand.length === 0) return value({ eyes: mine, specials });
+    let options: Card[];
+    if (forced) options = [forced];
+    else {
+      const legal = legalCards(hand, plays.map((p) => p.card), ctx.scheme);
+      options = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
+    }
+    const maximize = parties[turn] === myParty;
+    let best = maximize ? -Infinity : Infinity;
+    for (const card of options) {
+      const idx = hand.findIndex((c) => sameCard(c, card));
+      hand.splice(idx, 1);
+      const next = [...plays, { seat: turn, card }];
+      let v: number;
+      if (next.length === 4) {
+        const t = scoreTrick(next, ctx, parties, myParty, trickNo, promoted);
+        v = go([], t.w, trickNo + 1, mine + t.mine, specials + t.specials, null);
+      } else v = go(next, nextSeat(turn), trickNo, mine, specials, null);
+      hand.splice(idx, 0, card);
+      best = maximize ? Math.max(best, v) : Math.min(best, v);
+    }
+    return best;
+  };
+  const plays = (state.currentTrick?.plays ?? []).map((p) => ({ seat: p.seat, card: p.card }));
+  return go(plays, first ? seat : state.turn!, state.tricks.length + 1, base, 0, first);
 }
 
 /** Spielt mit offenen Karten zu Ende; Augen der Partei von `seat` und Saldo der Sonderpunkte ab jetzt. */

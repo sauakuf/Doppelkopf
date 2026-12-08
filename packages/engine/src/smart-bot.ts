@@ -83,7 +83,7 @@ function lookahead(state: GameState, seat: Seat, rng: () => number, samples: num
   if (faces.length === 1) return faces[0]!;
   const pool = BOT_TUNING.tableRules ? tableRules(state, seat, faces) : faces;
   if (pool.length === 1) return pool[0]!;
-  return pimcChoose(state, seat, pool, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals });
+  return pimcChoose(state, seat, pool, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame });
 }
 
 /** Gewinnt `seat` mit `card` den laufenden Stich (Stand jetzt)? */
@@ -145,7 +145,7 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     // 2b. Im vorletzten Stich den Fuchs lieber jetzt in den sicheren Stich als ihn im letzten zu
     //     verlieren. Behalten nur, wenn beide Dullen weg sind und der Re-Partner die zweite Kreuz Dame
     //     noch hat (dann gehört der höchste Trumpf sicher uns).
-    if (fuchsSafe && state.hands[seat]!.length === 2 && pool.some(isFuchs)) {
+    if (BOT_TUNING.endgame && fuchsSafe && state.hands[seat]!.length === 2 && pool.some(isFuchs)) {
       const isKreuzDame = (x: Card) => x.suit === 'kreuz' && x.rank === 'D';
       const allPlays = [...state.tricks.flatMap((t) => t.plays), ...plays];
       const partnerHoldsTop =
@@ -155,6 +155,9 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
         !allPlays.some((p) => isKreuzDame(p.card));
       if (!partnerHoldsTop) keep(isFuchs);
     }
+    // 2c. Als Letzter in einen Stich, der an die Gegner geht: nichts Wertvolles abwerfen (lieber
+    //     selbst stechen oder eine kleine Karte geben).
+    if (BOT_TUNING.endgame && after.length === 0 && !partnerHas) keep((x) => takesTrick(state, seat, x) || eyes(x) < 10);
     // 3. Abstechen hoch genug, solange der Fuchs noch unterwegs ist.
     const led = plays[0]!.card;
     const fuchsOut =
@@ -166,7 +169,11 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
       if (pool.some(low) && pool.some((x) => trumpLike(x) && !low(x) && !isFuchs(x) && takesTrick(state, seat, x))) keep((x) => !low(x));
     }
   } else {
-    if (pool.some(isFuchs) && state.hands[seat]!.length > 1) keep((x) => !isFuchs(x));
+    // Fuchs nicht ausspielen. In den letzten zwei Stichen rechnen die Probespiele genau (Karlchen!),
+    // da darf es sein.
+    if (pool.some(isFuchs) && state.hands[seat]!.length > (BOT_TUNING.endgame ? 2 : 1)) keep((x) => !isFuchs(x));
+    // 3b. Keine Trumpf-Zehn (Karo 10 im Normalspiel) ausspielen: Sie gewinnt selten und verschenkt Augen.
+    if (BOT_TUNING.endgame && !solo && state.hands[seat]!.length > 2) keep((x) => !(trumpLike(x) && !isDulle(x) && !isFuchs(x) && eyes(x) >= 10));
     // 4. Erst die Fehl-Asse, deren Farbe noch nicht lief (Herz nur, wenn keiner Herz-frei ist).
     if (!solo) {
       const ran = (suit: string) => state.tricks.some((t) => !trumpLike(t.plays[0]!.card) && t.plays[0]!.card.suit === suit);
@@ -254,18 +261,27 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     const chance = soloDefenseChance(state, seat, rng);
     return chance !== null && chance >= BOT_TUNING.soloKontraWin ? { type: 'announce', seat, level: 're-kontra' } : null;
   }
+  // Gegen eine Armut sitzt beim Mitnehmer ein Haufen Trümpfe: Kontra nur, wenn Probespiele aus der
+  // eigenen Hand heraus sehr oft gewinnen (wie gegen ein Solo).
+  if (state.contract?.type === 'armut' && party === 'kontra') {
+    if (own.length > 0 || !legal.includes('re-kontra') || level !== 'schwer') return null;
+    if (state.tricks.length > 0 && kontraLegalAfterNextCard(state, seat)) return null;
+    const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
+    return chance !== null && chance >= BOT_TUNING.soloKontraWin ? { type: 'announce', seat, level: 're-kontra' } : null;
+  }
   const { trumps, high, aces } = handStrength(state, seat);
   const opponentsAnnounced = state.announcements.some((a) => a.party !== party);
 
   if (own.length === 0 && legal.includes('re-kontra') && state.tricks.length === 0) {
     // Faustregel (till): mindestens 7 Trümpfe, Dulle oder eine weitere hohe Dame (Pik Dame,
-    // zweite Kreuz Dame) bzw. ein Schwein, und Asse in zwei Fehlfarben. Gilt für Re wie Kontra.
+    // zweite Kreuz Dame) bzw. ein Schwein, und Asse in zwei Fehlfarben. Mit 8 Trümpfen reicht die hohe
+    // Karte auch ohne Asse (Simulation von tills Spiel: mit Ansage im Schnitt +0,6 bis +0,8 Punkte). Gilt für Re wie Kontra.
     const hand = state.hands[seat]!;
     const scheme = trumpScheme(state);
     const has = (suit: string, rank: string) => hand.filter((c) => c.suit === suit && c.rank === rank && isTrump(c, scheme)).length;
     const extraHigh = has('herz', '10') > 0 || has('pik', 'D') > 0 || has('kreuz', 'D') >= (party === 're' ? 2 : 1) || state.schweine.some((x) => x.holder === seat);
     const aceSuits = new Set(hand.filter((c) => c.rank === 'A' && !isTrump(c, scheme)).map((c) => c.suit)).size;
-    const strong = soloist ? trumps >= 8 && high >= 3 : BOT_TUNING.annRule === 'till' ? trumps >= 7 && extraHigh && aceSuits >= 2 : party === 're' ? trumps >= 7 && high >= 2 && trumps + aces >= 8 : trumps >= 7 && high >= 3;
+    const strong = soloist ? trumps >= 8 && high >= 3 : BOT_TUNING.annRule === 'till' ? extraHigh && ((trumps >= 7 && aceSuits >= 2) || trumps >= 8) : party === 're' ? trumps >= 7 && high >= 2 && trumps + aces >= 8 : trumps >= 7 && high >= 3;
     const reply = opponentsAnnounced && trumps >= 6 && high >= 2;
     if (strong || reply) return { type: 'announce', seat, level: 're-kontra' };
   }
@@ -337,7 +353,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */
