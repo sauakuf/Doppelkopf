@@ -533,3 +533,8 @@ export function partyWinChance(state: GameState, seat: Seat, samples: number, rn
   if (used < Math.min(samples, 8)) return null;
   return wins / used;
 }
+
+/** Für Analysen: eine zum Tischwissen von `seat` passende Verteilung der unbekannten Karten. */
+export function sampleDeal(state: GameState, seat: Seat, rng: () => number): Card[][] | null {
+  return sampleHands(state, seat, context(state, seat, DEFAULT_PIMC), rng);
+}
