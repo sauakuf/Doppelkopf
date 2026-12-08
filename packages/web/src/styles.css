@@ -618,3 +618,4 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .res-grid1 button { min-height: 46px; font-weight: 700; }
 .lobby-player { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .lobby-player .check { min-height: 32px; gap: 6px; }
+.dialog input[type='checkbox'], .dialog input[type='radio'] { color-scheme: light; }
