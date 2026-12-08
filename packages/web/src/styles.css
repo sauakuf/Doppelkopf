@@ -566,3 +566,4 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .banner.pig { background: #c25b7a; --fs: 30px; max-width: min(86%, 480px); }
 .log .nr { color: var(--muted); margin-right: 4px; font-variant-numeric: tabular-nums; }
 .badge .order { font-weight: 400; opacity: 0.8; }
+@media (max-width: 600px) { .log { flex-wrap: wrap; } .log h2, .log .kind { flex-basis: 100%; } }

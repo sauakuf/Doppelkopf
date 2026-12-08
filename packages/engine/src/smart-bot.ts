@@ -177,6 +177,14 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
         keep((x) => !winners.includes(x) || x === low || eyes(x) >= 10);
       }
     }
+    // 2e. Eine Fehlfarbe mit einem kleinen Karo abstechen: dann mit der Karo 10 statt Karo 9 oder König.
+    //     Die Zehn ist nicht leichter zu überstechen, bringt aber 10 Augen mehr (till; Probespiele: deutlich besser).
+    if (BOT_TUNING.endgame && !solo && !trumpLike(plays[0]!.card)) {
+      const jackIdx = trumpIndex({ suit: 'karo', rank: 'B', copy: 1 }, scheme);
+      const lowKaro = (x: Card) => x.suit === 'karo' && isTrump(x, scheme) && !promoted(x) && !isFuchs(x) && trumpIndex(x, scheme) > jackIdx && takesTrick(state, seat, x);
+      const lows = pool.filter(lowKaro);
+      if (lows.some((x) => x.rank === '10') && lows.some((x) => x.rank !== '10')) keep((x) => !lowKaro(x) || x.rank === '10');
+    }
     // 3. Abstechen hoch genug, solange der Fuchs noch unterwegs ist.
     const led = plays[0]!.card;
     const fuchsOut =
