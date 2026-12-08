@@ -141,12 +141,14 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   // Armut (till): Die Trümpfe gehen automatisch weiter. Nur wenn es weniger sind als abzugeben,
   // wählt man die übrigen Karten selbst.
   // Nur wer mitnimmt, wählt Karten aus. Fehlen Trümpfe zum Auffüllen, gehen die kleinsten Fehlkarten mit.
-  const autoGive = g.phase === 'armut-geben' && selecting > 0;
+  const autoGive = actor === h && g.phase === 'armut-geben';
+  // Ohne Trümpfe gibt es nichts zurückzugeben.
+  const autoReturn = actor === h && g.phase === 'armut-rueckgabe' && selecting === 0;
   useEffect(() => {
-    if (!autoGive) return;
-    const a = simpleBotAction(g, h);
-    if (a?.type === 'armut-give') act(a);
-  }, [autoGive]);
+    if (!autoGive && !autoReturn) return;
+    const a = autoGive ? simpleBotAction(g, h) : { type: 'armut-return' as const, seat: h, cards: [] };
+    if (a?.type === 'armut-give' || a?.type === 'armut-return') act(a);
+  }, [autoGive, autoReturn]);
 
   const blocked = g.phase === 'playing' && now < blockUntil;
   const blockLeft = Math.ceil((blockUntil - now) / 1000);
@@ -183,8 +185,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         <div className="panel" role="dialog" aria-label="Armut mitnehmen?">
           <h2>Armut mitnehmen?</h2>
           <p>
-            {name(g.contract.poor)} hat Armut und gibt {g.contract.cardCount} Karten ab. Wer mitnimmt, spielt mit {name(g.contract.poor)} als Re und
-            gibt {g.contract.cardCount} Karten zurück.
+            {name(g.contract.poor)} hat Armut und gibt {g.contract.cardCount} {g.contract.cardCount === 1 ? 'Karte' : 'Karten'} ab. Wer mitnimmt, spielt mit {name(g.contract.poor)} als Re und
+            gibt {g.contract.cardCount} {g.contract.cardCount === 1 ? 'Karte' : 'Karten'} zurück.
           </p>
           <div className="row">
             <button className="primary" onClick={() => act({ type: 'armut-answer', seat: h, accept: true })}>

@@ -139,7 +139,7 @@ const HERZ_BUBE_INDEX = 7;
 /** Anzahl abzugebender Karten, wenn der Spieler Armut anmelden darf, sonst null. */
 export function armutCardCount(hand: readonly Card[], rules: RuleSet): number | null {
   const trumps = hand.filter((c) => isTrump(c, 'karo'));
-  if (rules.armut3 && trumps.length <= 3) return 3;
+  if (rules.armut3 && trumps.length <= 3) return rules.armutFill ? 3 : trumps.length;
   // Armut mit 4 (till): mindestens ein Trumpf ist Karo Ass oder niedriger, und keine Schweine auf der Hand.
   const pigs = rules.maxSchwein !== null && hand.filter(isKaroAss).length === 2;
   if (rules.armut4 && trumps.length === 4 && !pigs && trumps.some((c) => trumpIndex(c, 'karo') >= KARO_ASS_INDEX)) return 4;

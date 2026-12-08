@@ -91,6 +91,7 @@ export function sanitizeRules(raw: unknown): RuleSet {
     hochzeit: bool(r.hochzeit, base.hochzeit),
     armut3: bool(r.armut3, base.armut3),
     armut4: bool(r.armut4, base.armut4),
+    armutFill: bool(r.armutFill, base.armutFill),
     schmeissenVolle: bool(r.schmeissenVolle, base.schmeissenVolle),
     schmeissenNeunen: bool(r.schmeissenNeunen, base.schmeissenNeunen),
     schmeissenNichtsUeberHerzBube: bool(r.schmeissenNichtsUeberHerzBube, base.schmeissenNichtsUeberHerzBube),

@@ -145,8 +145,18 @@ describe('Armut', () => {
   const poor3 = 'kreuz-A-1 kreuz-A-2 kreuz-10-1 kreuz-10-2 kreuz-K-1 kreuz-K-2 pik-A-1 pik-A-2 pik-9-1 karo-9-1 karo-9-2 pik-K-1';
   const poor4 = 'karo-A-1 karo-10-1 karo-K-1 karo-9-1 kreuz-A-1 kreuz-K-1 kreuz-9-1 pik-A-1 pik-K-1 pik-9-1 herz-A-1 herz-K-1';
 
+  it('Armut ohne Auffüllen (till): nur die Trümpfe gehen weiter, genauso viele kommen zurück', () => {
+    let s = declareAll(createGame(cfg(), handsWith({ 1: poor3 })), { 1: { type: 'armut' } });
+    expect(s.contract).toMatchObject({ type: 'armut', cardCount: 2 });
+    expect(() => act(s, { type: 'armut-give', seat: 1, cards: ['karo-9-1', 'karo-9-2', 'pik-K-1'] })).toThrow(/genau 2/);
+    s = act(s, { type: 'armut-give', seat: 1, cards: ['karo-9-1', 'karo-9-2'] });
+    s = act(s, { type: 'armut-answer', seat: 2, accept: true });
+    s = act(s, { type: 'armut-return', seat: 2, cards: s.hands[2]!.slice(0, 2).map((c) => `${c.suit}-${c.rank}-${c.copy}`) });
+    expect(s.hands.map((h) => h.length)).toEqual([12, 12, 12, 12]);
+  });
+
   it('Armut mit 3: Trümpfe abgeben, Mitnehmen, Zurückgeben, Re = Arme + Partner', () => {
-    let s = createGame(cfg(), handsWith({ 1: poor3 }));
+    let s = createGame(cfg({ armutFill: true }), handsWith({ 1: poor3 }));
     expect(types(legalReservations(s, 1))).toContain('armut');
     s = declareAll(s, { 1: { type: 'armut' } });
     expect(s.phase).toBe('armut-geben');
@@ -191,7 +201,7 @@ describe('Armut', () => {
   });
 
   it('Nimmt niemand mit, wird neu gegeben', () => {
-    let s = declareAll(createGame(cfg(), handsWith({ 1: poor3 })), { 1: { type: 'armut' } });
+    let s = declareAll(createGame(cfg({ armutFill: true }), handsWith({ 1: poor3 })), { 1: { type: 'armut' } });
     s = act(s, { type: 'armut-give', seat: 1, cards: ['karo-9-1', 'karo-9-2', 'pik-K-1'] });
     for (const seat of [2, 3, 0] as const) s = act(s, { type: 'armut-answer', seat, accept: false });
     expect(s.phase).toBe('finished');
