@@ -548,3 +548,9 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .puzzle-verdict { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #eef3ea; border-left: 4px solid #1d5537; }
 .puzzle-verdict.ok { background: #f7f0dc; border-color: #8a6d1a; }
 .puzzle-verdict.wrong { background: #f6e4e0; border-color: #a8261b; }
+.room-code { font: 700 40px/1.1 ui-monospace, monospace; letter-spacing: 0.15em; text-align: center; margin: 8px 0 14px; color: var(--paper-ink); }
+.code-input { font: 600 20px ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; width: 9ch; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.lobby { margin: 4px 0 12px; padding-left: 22px; }
+.lobby li { margin: 4px 0; }
+.online-chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: #1d5537; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.net-note { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: #7d5a18; color: #fff; padding: 8px 14px; border-radius: 10px; z-index: 60; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }

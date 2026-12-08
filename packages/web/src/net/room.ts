@@ -1,0 +1,145 @@
+import type { GameAction, QuitChoice } from '@doppelkopf/engine';
+import type { SavedTable } from '../persist';
+import type { Link } from './transport';
+import type { ToClient, ToHost } from './protocol';
+
+export interface RoomPlayer {
+  name: string;
+  token: string;
+  link: Link | null;
+}
+
+export interface RoomHandlers {
+  lobby(names: string[]): void;
+  act(player: number, action: GameAction): void;
+  ready(player: number, game: number): void;
+  quit(player: number, wanted: boolean): void;
+  vote(player: number, choice: QuitChoice): void;
+  withdraw(player: number): void;
+  /** Verbindung eines Mitspielers ist weg (false) oder wieder da (true). */
+  presence(player: number, online: boolean): void;
+}
+
+const MAX_GUESTS = 3;
+
+/**
+ * Der Raum des Gastgebers: wer am Tisch sitzt (Index 0 ist der Gastgeber), wer verbunden ist, und
+ * das Weiterreichen der Nachrichten. Nach dem Start kommt nur noch zurück, wer schon mitspielt
+ * (erkannt an seinem Kennzeichen), etwa nach einem Verbindungsabbruch.
+ */
+export class HostRoom {
+  players: RoomPlayer[];
+  started = false;
+  private last: ToClient | null = null;
+
+  constructor(
+    hostName: string,
+    private handlers: RoomHandlers,
+  ) {
+    this.players = [{ name: hostName, token: 'host', link: null }];
+  }
+
+  setHandlers(h: RoomHandlers) {
+    this.handlers = h;
+  }
+
+  names(): string[] {
+    return this.players.map((p) => p.name);
+  }
+
+  attach(link: Link): void {
+    let greeted = false;
+    // Der Platz wird jedes Mal neu nachgeschlagen: In der Wartephase rücken die Plätze nach.
+    const me = () => this.players.findIndex((p, i) => i > 0 && p.link === link);
+    link.onMessage((raw) => {
+      const m = raw as ToHost;
+      if (!m || typeof m !== 'object') return;
+      if (!greeted) {
+        if (m.t !== 'hello') return;
+        greeted = true;
+        this.join(link, String(m.name ?? '').slice(0, 20).trim() || 'Gast', String(m.token ?? ''));
+        return;
+      }
+      const player = me();
+      if (player < 0) return;
+      switch (m.t) {
+        case 'act':
+          return this.handlers.act(player, m.action);
+        case 'ready':
+          return this.handlers.ready(player, m.game);
+        case 'quit':
+          return this.handlers.quit(player, !!m.wanted);
+        case 'vote':
+          return this.handlers.vote(player, m.choice === 'sofort' ? 'sofort' : 'volle-runden');
+        case 'withdraw':
+          return this.handlers.withdraw(player);
+      }
+    });
+    link.onClose(() => {
+      const player = me();
+      if (player < 0) return;
+      if (!this.started) {
+        // In der Wartephase einfach austragen; die anderen rücken nach.
+        this.players.splice(player, 1);
+        this.players.forEach((p, i) => i > 0 && p.link?.send({ t: 'welcome', player: i } satisfies ToClient));
+        this.sendLobby();
+      } else {
+        this.players[player]!.link = null;
+        this.handlers.presence(player, false);
+      }
+    });
+  }
+
+  private join(link: Link, name: string, token: string): void {
+    const known = token ? this.players.findIndex((p, i) => i > 0 && p.token === token) : -1;
+    if (known > 0) {
+      const p = this.players[known]!;
+      p.link?.close();
+      p.link = link;
+      link.send({ t: 'welcome', player: known } satisfies ToClient);
+      if (this.started) {
+        this.handlers.presence(known, true);
+        if (this.last) link.send(this.last);
+      } else this.sendLobby();
+      return;
+    }
+    if (this.started) {
+      link.send({ t: 'bye', text: 'Das Spiel läuft schon.' } satisfies ToClient);
+      link.close();
+      return;
+    }
+    if (this.players.length > MAX_GUESTS) {
+      link.send({ t: 'bye', text: 'Der Tisch ist voll.' } satisfies ToClient);
+      link.close();
+      return;
+    }
+    const taken = new Set(this.players.map((p) => p.name));
+    let unique = name;
+    for (let i = 2; taken.has(unique); i++) unique = `${name} ${i}`;
+    this.players.push({ name: unique, token, link });
+    link.send({ t: 'welcome', player: this.players.length - 1 } satisfies ToClient);
+    this.sendLobby();
+  }
+
+  private sendLobby() {
+    const msg: ToClient = { t: 'lobby', names: this.names() };
+    this.broadcast(msg);
+    this.handlers.lobby(this.names());
+  }
+
+  broadcast(msg: ToClient) {
+    for (const p of this.players) p.link?.send(msg);
+  }
+
+  /** Spielstand an alle; wird auch für spätere Rückkehrer gemerkt. */
+  sendState(table: SavedTable, ready: number[], votes: number[]) {
+    const online = this.players.map((p, i) => i === 0 || !!p.link);
+    this.last = { t: 'state', table, ready, votes, online };
+    this.broadcast(this.last);
+  }
+
+  kickAll(text: string) {
+    this.broadcast({ t: 'bye', text });
+    for (const p of this.players) p.link?.close();
+  }
+}

@@ -1,0 +1,409 @@
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
+import { Dialog } from './Dialog';
+import { GameScreen } from './GameScreen';
+import { LEVEL_LABEL } from './Setup';
+import type { Prefs } from '../prefs';
+import { type Table, newOnlineTable } from '../useTable';
+import { HostRoom } from '../net/room';
+import { type HostEndpoint, type Link, type NetConfig, type Way, joinHost, openHost } from '../net/transport';
+import { newRoomCode, normalizeCode } from '../net/protocol';
+import { useHostGame } from '../net/useHostGame';
+import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
+
+const KEY = 'doppelkopf.online.v1';
+interface OnlineChoice {
+  name: string;
+  way: Way;
+  serverUrl: string;
+  token: string;
+}
+export function loadOnline(): OnlineChoice {
+  let r: Partial<OnlineChoice> = {};
+  try {
+    r = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<OnlineChoice>;
+  } catch {
+    r = {};
+  }
+  return {
+    name: typeof r.name === 'string' ? r.name : '',
+    way: r.way === 'server' ? 'server' : 'p2p',
+    serverUrl: typeof r.serverUrl === 'string' ? r.serverUrl : '',
+    token: typeof r.token === 'string' && r.token ? r.token : Math.random().toString(36).slice(2) + Date.now().toString(36),
+  };
+}
+function saveOnline(c: OnlineChoice) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(c));
+  } catch {
+    // egal
+  }
+}
+
+/** Testhilfe: eigener PeerJS-Vermittler über ?peer=host:port */
+function testPeerServer(): NetConfig['peerServer'] {
+  const m = /[?&]peer=([^&#]+)/.exec(location.search);
+  if (!m) return undefined;
+  const [host, port] = decodeURIComponent(m[1]!).split(':');
+  return { host: host!, port: Number(port || 9000), path: '/', secure: false };
+}
+
+export type OnlineSession =
+  | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig }
+  | { kind: 'client'; link: Link; code: string; cfg: NetConfig };
+
+/** Einstieg: Name, Weg, Tisch eröffnen oder mit Code beitreten. */
+export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string }) {
+  const [c, setC] = useState(loadOnline);
+  const [code, setCode] = useState(initialCode ?? '');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const update = (x: Partial<OnlineChoice>) => {
+    const n = { ...c, ...x };
+    setC(n);
+    saveOnline(n);
+  };
+  // Kommt die App von unserem eigenen Server, ist der gleich als Adresse eingetragen.
+  useEffect(() => {
+    if (c.serverUrl || !/^https?:$/.test(location.protocol)) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 3000);
+    fetch(new URL('./server-info', location.href), { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { doppelkopf?: number } | null) => {
+        if (j?.doppelkopf) update({ serverUrl: new URL('.', location.href).origin, way: 'server' });
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(t));
+    return () => ctrl.abort();
+  }, []);
+  const embedded = (() => {
+    try {
+      return window.self !== window.top;
+    } catch {
+      return true;
+    }
+  })();
+  const cfg: NetConfig = { way: c.way, serverUrl: c.serverUrl, peerServer: testPeerServer() };
+  const name = c.name.trim();
+
+  const host = async () => {
+    setError(null);
+    setBusy('Tisch wird eröffnet …');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const roomCode = newRoomCode();
+      try {
+        const endpoint = await openHost(cfg, roomCode);
+        const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
+        endpoint.onLink((l) => room.attach(l));
+        onReady({ kind: 'host', room, endpoint, code: roomCode, cfg });
+        return;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (!msg.includes('vergeben') || attempt === 2) {
+          setError(msg);
+          break;
+        }
+      }
+    }
+    setBusy(null);
+  };
+  const join = async () => {
+    setError(null);
+    setBusy('Verbinde …');
+    try {
+      const roomCode = normalizeCode(code);
+      const link = await joinHost(cfg, roomCode);
+      link.send({ t: 'hello', name, token: c.token });
+      onReady({ kind: 'client', link, code: roomCode, cfg });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(null);
+    }
+  };
+  const serverMissing = c.way === 'server' && !c.serverUrl.trim();
+  return (
+    <Dialog title="Online spielen" onClose={busy ? undefined : onClose}>
+      {embedded && (
+        <p className="small share-error">
+          In der Vorschau auf claude.ai sind Verbindungen nach außen gesperrt. Online-Spielen klappt in der App oder unter der eigenen Webadresse.
+        </p>
+      )}
+      <label className="field">
+        Dein Name
+        <input value={c.name} maxLength={20} onChange={(e) => update({ name: e.target.value })} placeholder="z. B. Till" />
+      </label>
+      <h3 className="sub">Verbindung</h3>
+      <div className="choices">
+        <button className="choice" aria-pressed={c.way === 'p2p'} onClick={() => update({ way: 'p2p' })}>
+          <b>Direkt von Gerät zu Gerät</b>
+          <span className="small">Ohne eigenen Server. Klappt in manchen Netzen nicht (z. B. Firmen-WLAN, manche Mobilfunknetze).</span>
+        </button>
+        <button className="choice" aria-pressed={c.way === 'server'} onClick={() => update({ way: 'server' })}>
+          <b>Über eigenen Server</b>
+          <span className="small">Zuverlässiger. Alle am Tisch brauchen dieselbe Serveradresse.</span>
+        </button>
+      </div>
+      {c.way === 'server' && (
+        <label className="field">
+          Serveradresse
+          <input value={c.serverUrl} onChange={(e) => update({ serverUrl: e.target.value })} placeholder="https://doppelkopf.….workers.dev" inputMode="url" />
+        </label>
+      )}
+      <h3 className="sub">Tisch</h3>
+      <div className="row">
+        <button className="primary" disabled={!name || !!busy || serverMissing} onClick={() => void host()}>
+          Tisch eröffnen
+        </button>
+      </div>
+      <div className="row">
+        <input
+          className="code-input"
+          value={code}
+          onChange={(e) => setCode(normalizeCode(e.target.value))}
+          placeholder="Code"
+          aria-label="Spielcode"
+          autoCapitalize="characters"
+        />
+        <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join()}>
+          Beitreten
+        </button>
+      </div>
+      {!name && <p className="small">Gib zuerst deinen Namen ein.</p>}
+      {busy && <p className="small">{busy}</p>}
+      {error && <p className="small share-error">{error}</p>}
+      <p className="small">
+        Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code. Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
+        wird vertreten, bis er wieder da ist.
+      </p>
+      <div className="row end">
+        <button onClick={onClose} disabled={!!busy}>
+          Abbrechen
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function inviteText(code: string, cfg: NetConfig) {
+  return cfg.way === 'server'
+    ? `Komm an meinen Doppelkopf-Tisch! Zahnrad → „Online spielen“ → „Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → Code ${code}`
+    : `Komm an meinen Doppelkopf-Tisch! Zahnrad → „Online spielen“ → Code ${code}`;
+}
+
+/** Gastgeber: Warteraum, dann das Spiel. */
+export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
+  const [names, setNames] = useState<string[]>(s.room.names());
+  const [table, setTable] = useState<Table | null>(null);
+  const [rounds, setRounds] = useState(4);
+  const [level, setLevel] = useState<BotLevel>('mittel');
+  const [netError, setNetError] = useState<string | null>(null);
+  useEffect(() => {
+    s.room.setHandlers({ lobby: setNames, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
+    s.endpoint.onError(setNetError);
+  }, [s]);
+  const leave = () => {
+    s.room.kickAll('Der Gastgeber hat den Tisch geschlossen.');
+    s.endpoint.close();
+    onLeave();
+  };
+  if (table)
+    return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
+  const start = () => {
+    s.room.started = true;
+    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level] }));
+  };
+  const share = async () => {
+    const text = inviteText(s.code, s.cfg);
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
+      else await navigator.clipboard.writeText(text);
+    } catch {
+      // abgebrochen
+    }
+  };
+  return (
+    <div className="app">
+      <Dialog title="Dein Tisch ist offen">
+        <p>Gib deinen Mitspielern diesen Code:</p>
+        <p className="room-code" aria-label="Spielcode">
+          {s.code}
+        </p>
+        <div className="row">
+          <button onClick={() => void share()}>Einladung teilen</button>
+        </div>
+        <h3 className="sub">Am Tisch</h3>
+        <ol className="lobby">
+          {names.map((n, i) => (
+            <li key={n + i}>
+              {n}
+              {i === 0 ? ' (du)' : ''}
+            </li>
+          ))}
+          {Array.from({ length: 4 - names.length }, (_, i) => (
+            <li key={'c' + i} className="small">
+              frei: Computer
+            </li>
+          ))}
+        </ol>
+        <label className="field">
+          Runden
+          <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
+            {[1, 2, 3, 4, 5, 6, 8, 10].map((r) => (
+              <option key={r} value={r}>
+                {r} ({r * 4} Spiele)
+              </option>
+            ))}
+          </select>
+        </label>
+        {names.length < 4 && (
+          <label className="field">
+            Computer
+            <select value={level} onChange={(e) => setLevel(e.target.value as BotLevel)}>
+              {BOT_LEVELS.map((b) => (
+                <option key={b} value={b}>
+                  {LEVEL_LABEL[b]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {netError && <p className="small share-error">{netError}</p>}
+        <div className="row end">
+          <button onClick={leave}>Tisch schließen</button>
+          <button className="primary" disabled={names.length < 2} onClick={start}>
+            Spiel starten
+          </button>
+        </div>
+        {names.length < 2 && <p className="small">Sobald jemand beigetreten ist, kannst du starten.</p>}
+      </Dialog>
+    </div>
+  );
+}
+
+function HostGame({
+  s,
+  table,
+  prefs,
+  paused,
+  menu,
+  onLeave,
+  netError,
+}: {
+  s: Extract<OnlineSession, { kind: 'host' }>;
+  table: Table;
+  prefs: Prefs;
+  paused: boolean;
+  menu: ReactNode;
+  onLeave: () => void;
+  netError: string | null;
+}) {
+  const ctl = useHostGame(s.room, () => table, { blockMs: prefs.blockSeconds * 1000, paused });
+  const offline = ctl.table.session.players.filter((p, i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link).map((p) => p.name);
+  return (
+    <>
+      <GameScreen
+        ctl={ctl}
+        prefs={prefs}
+        paused={paused}
+        tools={<span className="online-chip">Online · {s.code}</span>}
+        menu={
+          <>
+            {menu}
+            <button onClick={onLeave}>Online-Tisch schließen</button>
+          </>
+        }
+        onNewRound={onLeave}
+      />
+      {(offline.length > 0 || netError) && (
+        <div className="net-note" role="status">
+          {netError ?? `${offline.join(', ')} ist nicht verbunden, ein Computer spielt solange.`}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Mitspieler: warten, dann das Spiel. */
+export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
+  const st = useClientConnection(s.link);
+  const leave = () => {
+    s.link.close();
+    onLeave();
+  };
+  if (st.closed)
+    return (
+      <div className="app">
+        <Dialog title="Online-Spiel beendet">
+          <p>{st.closed}</p>
+          <div className="row end">
+            <button className="primary" onClick={onLeave}>
+              Zurück
+            </button>
+          </div>
+        </Dialog>
+      </div>
+    );
+  if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
+  return (
+    <div className="app">
+      <Dialog title={`Tisch ${s.code}`}>
+        <p>Du bist verbunden. Der Gastgeber startet das Spiel.</p>
+        <h3 className="sub">Am Tisch</h3>
+        <ol className="lobby">
+          {st.lobby.map((n, i) => (
+            <li key={n + i}>
+              {n}
+              {i === st.player ? ' (du)' : i === 0 ? ' (Gastgeber)' : ''}
+            </li>
+          ))}
+        </ol>
+        <div className="row end">
+          <button onClick={leave}>Verlassen</button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+function ClientGame({
+  s,
+  st,
+  prefs,
+  paused,
+  menu,
+  onLeave,
+}: {
+  s: Extract<OnlineSession, { kind: 'client' }>;
+  st: ClientStatus & { table: Table; player: number };
+  prefs: Prefs;
+  paused: boolean;
+  menu: ReactNode;
+  onLeave: () => void;
+}) {
+  const ctl = useClientControl(s.link, st);
+  const hostGone = st.online.length > 0 && !st.online[0];
+  const offline = useMemo(() => st.table.session.players.filter((_, i) => i > 0 && st.online[i] === false).map((p) => p.name), [st]);
+  return (
+    <>
+      <GameScreen
+        ctl={ctl}
+        prefs={prefs}
+        paused={paused}
+        tools={<span className="online-chip">Online · {s.code}</span>}
+        menu={
+          <>
+            {menu}
+            <button onClick={onLeave}>Online-Tisch verlassen</button>
+          </>
+        }
+        onNewRound={onLeave}
+      />
+      {(offline.length > 0 || hostGone) && (
+        <div className="net-note" role="status">
+          {offline.join(', ')} ist nicht verbunden, ein Computer spielt solange.
+        </div>
+      )}
+    </>
+  );
+}

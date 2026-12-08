@@ -76,6 +76,11 @@ export interface RoundOptions {
   rules?: RuleSet;
 }
 
+/** Sitzt auf diesem Spielsitz ein Computer? (Online: Menschen auf anderen Geräten ziehen selbst.) */
+export function isComputerSeat(t: Table, seat: Seat): boolean {
+  return t.session.players[t.next.seatPlayers[seat]!]?.computer ?? true;
+}
+
 /** Stärke des Computers auf Spielsitz `seat` (alte Spielstände ohne Angabe: leicht). */
 export function levelOf(t: Table, seat: Seat): BotLevel {
   return t.session.players[t.next.seatPlayers[seat]!]?.level ?? 'leicht';
@@ -85,6 +90,14 @@ export function newTable(name: string, rounds: number, seed = randomSeed(), opts
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: 1, rounds, rules });
   const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels });
+  return startGame(session, seed)!;
+}
+
+/** Online-Tisch: Gastgeber (Index 0) und Mitspieler, freie Plätze bekommen Computer. */
+export function newOnlineTable(names: string[], rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
+  const rules = opts.rules ?? PRESETS[0]!.rules;
+  const settings = resolveTableSettings({ playerCount: names.length, rounds, rules });
+  const session = createSession(names, settings, { firstDealer: seed % 4, levels: opts.levels });
   return startGame(session, seed)!;
 }
 
@@ -195,6 +208,19 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     });
   }, []);
 
+  /** Zug eines Mitspielers (online): ungültige Züge werden still verworfen. */
+  const actRemote = useCallback((action: GameAction) => {
+    setTable((t) => {
+      try {
+        return { ...t, game: applyAction(t.game, action) };
+      } catch {
+        return t;
+      }
+    });
+  }, []);
+  /** Tisch gezielt ändern (online: Wünsche, Stimmen, wer verbunden ist). */
+  const update = useCallback((f: (t: Table) => Table) => setTable(f), []);
+
   // Fehlermeldungen nach ein paar Sekunden ausblenden.
   useEffect(() => {
     if (!error) return;
@@ -206,7 +232,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   useEffect(() => {
     const g = table.game;
     const actor = actorOf(g);
-    if (paused || actor === null || actor === table.human) return;
+    if (paused || actor === null || actor === table.human || !isComputerSeat(table, actor)) return;
     // Rechnen (im Hintergrund) und Wartezeit laufen gleichzeitig; gezogen wird, wenn beides fertig ist.
     let cancelled = false;
     const cleanups: (() => void)[] = [];
@@ -244,7 +270,14 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
 
-  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace };
+  return { table, act, error, setError, speed, setSpeed, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update };
 }
 
-export type TableControl = ReturnType<typeof useTable>;
+export type TableControl = ReturnType<typeof useTable> & {
+  /** Online: Text des Knopfs nach dem Spiel, solange auf andere gewartet wird. */
+  nextLabel?: string;
+  /** Online: Hinweis in der Abstimmung, wenn die eigene Stimme schon abgegeben ist. */
+  voteWaiting?: string;
+  /** Online als Mitspieler: Einstellungen des Tisches sind Sache des Gastgebers. */
+  remote?: boolean;
+};

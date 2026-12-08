@@ -18,7 +18,7 @@ import { type Speed, type TableControl, actorOf, gameKeyOf } from '../useTable';
 import { type Prefs } from '../prefs';
 import { sortByOrder } from '../sort';
 import { useDragReorder } from '../drag';
-import { cardSrc, contractLabel, nameOf } from '../table-info';
+import { cardSrc, contractLabel, myPlayer, nameOf } from '../table-info';
 import { useAnnounceBanner, useReminder, useVibration } from '../hooks';
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
@@ -161,7 +161,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   // Gezählt werden Gaben: nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
-  const wantsQuit = table.session.quitRequested?.[0] ?? false;
+  const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
 
   // Erster Tipp eines Übungsspiels: in der Tischmitte, dort ist noch Platz.
   const hintInMiddle = !!tutorial?.hint && g.phase === 'playing' && g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0;
@@ -211,7 +211,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 <option value="schnell">schnell</option>
               </select>
             </label>
-            {!tutorial && (
+            {!tutorial && !ctl.remote && (
               <fieldset className="levels">
                 <legend>Spielstärke der Computer</legend>
                 {table.session.players.map((p, i) =>
@@ -345,7 +345,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </button>
       )}
       {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
-        <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel} onToggleQuit={tutorial ? undefined : onQuit} />
+        <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel ?? ctl.nextLabel} onToggleQuit={tutorial ? undefined : onQuit} />
       )}
       {quitAsk && !table.session.finished && table.session.endAfterDeals == null && (
         <QuitAlone
@@ -360,6 +360,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
       {table.pendingVote && !table.session.finished && (
         <QuitVote
           table={table}
+          waiting={ctl.voteWaiting}
           onVote={vote}
           onWithdraw={withdraw}
         />

@@ -1,0 +1,91 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
+import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
+import { serializeTable } from '../persist';
+import type { HostRoom } from './room';
+
+/** Menschen am Tisch, die gerade verbunden sind (Teilnehmer-Nummern). */
+const humansOf = (t: Table) => t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
+
+/**
+ * Online als Gastgeber: Die Partie läuft hier. Züge der Mitspieler kommen über den Raum, der Stand
+ * geht nach jeder Änderung an alle. Weiter geht es, wenn alle Menschen „Nächstes Spiel“ gedrückt
+ * haben; abgestimmt wird über das Aufhören, wenn alle ihre Stimme abgegeben haben. Wer die Verbindung
+ * verliert, wird bis zur Rückkehr von einem Computer vertreten.
+ */
+export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockMs: number; paused: boolean }): TableControl {
+  const ctl = useTable(initial, { ...opts, persist: false });
+  const { table } = ctl;
+  const ref = useRef(table);
+  ref.current = table;
+  const gameKey = table.session.games.length;
+  const [ready, setReady] = useState<number[]>([]);
+  const [votes, setVotes] = useState<Record<number, QuitChoice>>({});
+  useEffect(() => setReady([]), [gameKey]);
+  useEffect(() => {
+    if (!table.pendingVote) setVotes({});
+  }, [table.pendingVote]);
+
+  useEffect(() => {
+    room.setHandlers({
+      lobby: () => {},
+      act: (p, action) => {
+        const t = ref.current;
+        if (action.seat !== t.next.seatPlayers.indexOf(p)) return;
+        ctl.actRemote(action);
+      },
+      ready: (p, game) => {
+        if (game === ref.current.session.games.length) setReady((r) => (r.includes(p) ? r : [...r, p]));
+      },
+      quit: (p, wanted) => ctl.update((t) => ({ ...t, session: setQuitRequest(t.session, p, wanted) })),
+      vote: (p, choice) => setVotes((v) => ({ ...v, [p]: choice })),
+      withdraw: (p) => withdraw(p),
+      presence: (p, online) =>
+        ctl.update((t) => ({
+          ...t,
+          session: { ...t.session, players: t.session.players.map((q, i) => (i === p ? { ...q, computer: !online, level: online ? undefined : 'mittel' } : q)) },
+        })),
+    });
+  });
+
+  function withdraw(p: number) {
+    ctl.update((t) => {
+      const quitRequested = t.session.players.map((_, i) => (i === p ? false : (t.session.quitRequested?.[i] ?? false)));
+      const next = { ...t, session: { ...t.session, quitRequested } };
+      return t.pendingVote && !quitRequested.some(Boolean) ? withdrawVote(next) : next;
+    });
+  }
+
+  // Alle bereit: nächstes Spiel geben.
+  const humans = humansOf(table);
+  const allReady = table.game.phase === 'finished' && !table.pendingVote && humans.every((h) => ready.includes(h));
+  useEffect(() => {
+    if (allReady) ctl.continueSession();
+  }, [allReady]);
+  // Alle haben abgestimmt: auswerten.
+  const allVoted = !!table.pendingVote && humans.every((h) => votes[h]);
+  useEffect(() => {
+    if (allVoted) ctl.update((t) => resolveVote(t, humansOf(t).map((h) => votes[h]!)));
+  }, [allVoted]);
+
+  // Stand an alle schicken.
+  useEffect(() => {
+    room.sendState(serializeTable(table), ready, Object.keys(votes).map(Number));
+  }, [table, ready, votes]);
+
+  const names = (ps: number[]) => ps.map((p) => table.session.players[p]!.name).join(', ');
+  const waitingFor = humans.filter((h) => !ready.includes(h));
+  const myQuit = table.session.quitRequested?.[0] ?? false;
+  return useMemo(
+    () => ({
+      ...ctl,
+      continueSession: () => setReady((r) => (r.includes(0) ? r : [...r, 0])),
+      vote: (choice: QuitChoice) => setVotes((v) => ({ ...v, 0: choice })),
+      withdraw: () => withdraw(0),
+      toggleQuitRequest: () => ctl.update((t) => ({ ...t, session: setQuitRequest(t.session, 0, !myQuit) })),
+      nextLabel: ready.includes(0) && waitingFor.length ? `Warte auf ${names(waitingFor)}` : undefined,
+      voteWaiting: votes[0] ? `Deine Stimme ist abgegeben. Warte auf ${names(humans.filter((h) => !votes[h]))}.` : undefined,
+    }),
+    [ctl, ready, votes, myQuit, table],
+  );
+}

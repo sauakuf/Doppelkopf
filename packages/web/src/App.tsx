@@ -10,6 +10,7 @@ import { GameScreen } from './components/GameScreen';
 import { Settings } from './components/Settings';
 import { Setup } from './components/Setup';
 import { ImportGame } from './components/Share';
+import { type OnlineSession, OnlineClient, OnlineHost, OnlineStart } from './components/Online';
 import { tableFromShared } from './share';
 import { Tutorial, TutorialOffer, tutorialOffered } from './components/Tutorial';
 
@@ -23,11 +24,13 @@ export default function App() {
   const [offerOpen, setOfferOpen] = useState(() => !saved && !tutorialOffered());
   const [inTutorial, setInTutorial] = useState<false | true | 'puzzles'>(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [onlineOpen, setOnlineOpen] = useState(false);
+  const [online, setOnline] = useState<OnlineSession | null>(null);
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || settingsOpen || offerOpen || importOpen;
+  const dialogs = setupOpen || settingsOpen || offerOpen || importOpen || onlineOpen;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
-    paused: dialogs || !!inTutorial,
+    paused: dialogs || !!inTutorial || !!online,
   });
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
@@ -49,14 +52,21 @@ export default function App() {
       <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
       {!early && tutorialBtn}
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
+      <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
       <button onClick={() => setImportOpen(true)}>Spiel einfügen</button>
       <button onClick={() => setInTutorial('puzzles')}>Übungsaufgaben</button>
     </>
   );
 
+  const onlineMenu = <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>;
+
   return (
     <PrefsCtx.Provider value={prefs}>
-      {inTutorial ? (
+      {online?.kind === 'host' ? (
+        <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={onlineMenu} onLeave={() => setOnline(null)} />
+      ) : online?.kind === 'client' ? (
+        <OnlineClient s={online} prefs={prefs} paused={dialogs} menu={onlineMenu} onLeave={() => setOnline(null)} />
+      ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={tools} onExit={() => setInTutorial(false)} start={inTutorial === 'puzzles' ? 'puzzles' : undefined} />
       ) : (
         <GameScreen ctl={ctl} prefs={prefs} paused={dialogs} tools={early ? tutorialBtn : null} menu={menu} onNewRound={() => setSetupOpen(true)} />
@@ -80,6 +90,15 @@ export default function App() {
             </button>
           </div>
         </Dialog>
+      )}
+      {onlineOpen && (
+        <OnlineStart
+          onClose={() => setOnlineOpen(false)}
+          onReady={(o) => {
+            setOnline(o);
+            setOnlineOpen(false);
+          }}
+        />
       )}
       {importOpen && (
         <ImportGame

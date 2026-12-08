@@ -24,7 +24,9 @@ export const posOf = (seat: Seat, human: Seat) => (seat - human + 4) % 4;
 export const POS = ['bottom', 'left', 'top', 'right'] as const;
 
 /** Name eines Tischspielers (Index in `players`); der Mensch ist immer Index 0. */
-export const playerName = (t: Table, p: number) => (p === 0 ? 'Du' : t.session.players[p]!.name);
+/** Teilnehmer-Nummer dessen, der an diesem Gerät spielt (lokal immer 0, online der eigene Platz). */
+export const myPlayer = (t: Table): number => t.next.seatPlayers[t.human]!;
+export const playerName = (t: Table, p: number) => (p === myPlayer(t) ? 'Du' : t.session.players[p]!.name);
 
 export const verb = (who: string, du: string, er: string) => `${who} ${who === 'Du' ? du : er}`;
 

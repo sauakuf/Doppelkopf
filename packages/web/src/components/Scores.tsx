@@ -6,7 +6,7 @@ import { loadStats } from "../persist";
 import { type Table } from "../useTable";
 import { PrefsCtx } from "../prefs-context";
 import { partyLabel } from "../labels";
-import { contractLabel, dealInfo, nameOf } from "../table-info";
+import { contractLabel, dealInfo, myPlayer, nameOf } from "../table-info";
 import { PRESETS, presetOf, rulesSummary } from "../rules";
 
 /** Seitenleiste: dieses Spiel, Punktestand, Geber. Im Tutorial (`tutorial`) nur „Dieses Spiel“ und darunter `children` (die Tipps). */
@@ -46,7 +46,7 @@ export function Scores({
       ).length,
   );
   const order = s.players.map((p, i) => ({
-    name: i === 0 ? "Du" : p.name,
+    name: i === myPlayer(table) ? "Du" : p.name,
     total: s.totals[i]!,
     me: i === 0,
     soli: soli[i]!,
@@ -127,7 +127,7 @@ export function Scores({
                   .slice()
                   .reverse()
                   .map((sg, i) => {
-                    const seat = sg.seatPlayers.indexOf(0);
+                    const seat = sg.seatPlayers.indexOf(myPlayer(table));
                     const pts = sg.report.result.scores[seat]!;
                     return (
                       <li key={i} value={s.games.length - i}>

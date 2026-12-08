@@ -1,0 +1,94 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
+import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf } from '../useTable';
+import { type SavedTable, restoreTable } from '../persist';
+import type { Link } from './transport';
+import type { ToClient, ToHost } from './protocol';
+
+export interface ClientStatus {
+  /** Eigene Teilnehmer-Nummer, sobald der Gastgeber uns aufgenommen hat. */
+  player: number | null;
+  lobby: string[];
+  table: Table | null;
+  ready: number[];
+  votes: number[];
+  online: boolean[];
+  /** Verbindung beendet, mit Grund. */
+  closed: string | null;
+}
+
+/** Online als Mitspieler: Stand vom Gastgeber anzeigen, eigene Züge hinschicken. */
+export function useClientConnection(link: Link): ClientStatus {
+  const [s, setS] = useState<ClientStatus>({ player: null, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
+  const player = useRef<number | null>(null);
+  useEffect(() => {
+    link.onMessage((raw) => {
+      const m = raw as ToClient;
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'welcome') {
+        player.current = m.player;
+        setS((x) => ({ ...x, player: m.player }));
+      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names }));
+      else if (m.t === 'state') {
+        const t = toTable(m.table, player.current ?? 0);
+        if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online }));
+      } else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
+    });
+    link.onClose(() => setS((x) => ({ ...x, closed: x.closed ?? 'Die Verbindung zum Gastgeber ist abgebrochen.' })));
+  }, [link]);
+  return s;
+}
+
+function toTable(saved: SavedTable, me: number): Table | null {
+  try {
+    const t = restoreTable(saved);
+    return { ...t, human: t.next.seatPlayers.indexOf(me) as Seat };
+  } catch {
+    return null;
+  }
+}
+
+/** Steuerung wie bei einem lokalen Tisch, nur dass alles an den Gastgeber geht. */
+export function useClientControl(link: Link, st: ClientStatus & { table: Table; player: number }): TableControl {
+  const { table, player } = st;
+  const send = (m: ToHost) => link.send(m);
+  const [speed, setSpeed] = useState<Speed>('normal');
+  const [error, setError] = useState<string | null>(null);
+  const [blockUntil, setBlockUntil] = useState(0);
+  const tracker = useRef(announcementTracker());
+  const key = gameKeyOf(table);
+  const annCount = table.game.announcements.length;
+  useEffect(() => {
+    if (tracker.current(key, annCount)) setBlockUntil(Date.now() + 2000);
+  }, [key, annCount]);
+  const noop = () => {};
+  const humans = table.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
+  const name = (ps: number[]) => ps.map((p) => table.session.players[p]!.name).join(', ');
+  const waitingFor = humans.filter((h) => !st.ready.includes(h));
+  return useMemo(
+    () =>
+      ({
+        table,
+        act: (action: GameAction) => send({ t: 'act', action }),
+        error,
+        setError,
+        speed,
+        setSpeed,
+        continueSession: () => send({ t: 'ready', game: table.session.games.length }),
+        restart: noop,
+        blockUntil,
+        vote: (choice: QuitChoice) => send({ t: 'vote', choice }),
+        withdraw: () => send({ t: 'withdraw' }),
+        toggleQuitRequest: () => send({ t: 'quit', wanted: !(table.session.quitRequested?.[player] ?? false) }),
+        quitNow: noop,
+        changeLevel: noop,
+        replace: noop,
+        actRemote: noop,
+        update: noop,
+        nextLabel: st.ready.includes(player) && waitingFor.length ? `Warte auf ${name(waitingFor)}` : undefined,
+        voteWaiting: st.votes.includes(player) ? `Deine Stimme ist abgegeben. Warte auf ${name(humans.filter((h) => !st.votes.includes(h)))}.` : undefined,
+        remote: true,
+      }) as TableControl,
+    [table, st.ready, st.votes, error, speed, blockUntil, player],
+  );
+}

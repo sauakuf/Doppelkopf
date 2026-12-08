@@ -30,7 +30,9 @@ export function useReminder(table: Table, prefs: Prefs, paused = false): boolean
 /** Kurz vibrieren, wo das Gerät es kann (Android; iPhones haben keine Vibration für Webseiten). */
 export function buzz(pattern: number | number[]): void {
   try {
-    navigator.vibrate?.(pattern);
+    // Erst nach einer Berührung erlaubt; vorher würde der Browser nur warnen.
+    const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true;
+    if (active) navigator.vibrate?.(pattern);
   } catch {
     // ohne Vibration weiter
   }

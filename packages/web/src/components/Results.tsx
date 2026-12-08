@@ -10,7 +10,7 @@ import {
 } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
-import { cardSrc, contractLabel, dealInfo, nameOf, playerName } from '../table-info';
+import { cardSrc, contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
 import { ShareButton } from './Share';
 import { sharedFromLastGame, sharedFromTable } from '../share';
@@ -151,7 +151,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
 }
 
 export function Result({ table, onNext, button, onToggleQuit }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void }) {
-  const wantsQuit = table.session.quitRequested?.[0] ?? false;
+  const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
   const info = button ? { next: null } : dealInfo(table);
   return (
@@ -194,7 +194,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
       result={sg.report.result}
       contract={sg.report.contract}
       name={(s) => playerName(table, sg.seatPlayers[s]!)}
-      human={sg.seatPlayers.indexOf(0)}
+      human={sg.seatPlayers.indexOf(myPlayer(table))}
       tricks={tricks}
       button="Schließen"
       onClose={onClose}
@@ -206,7 +206,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
 
 export function Final({ table, onRestart }: { table: Table; onRestart: () => void }) {
   const s = table.session;
-  const rows = s.players.map((p, i) => ({ name: i === 0 ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
+  const rows = s.players.map((p, i) => ({ name: i === myPlayer(table) ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
   return (
     <Dialog title="Rundenende">
       {s.endedEarly && <p className="small">Vorzeitig beendet nach {s.games.length} {s.games.length === 1 ? 'Spiel' : 'Spielen'}.</p>}
