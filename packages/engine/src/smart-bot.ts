@@ -36,14 +36,24 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
     }
     case 'playing': {
       if (state.turn !== seat) return null;
-      const ann = chooseAnnouncement(state, seat, level, rng);
+      // Nur Tischwissen: fremde Schweine zählen erst, wenn sie gelegt wurden.
+      const view = visibleSchweine(state, seat);
+      const ann = chooseAnnouncement(view, seat, level, rng);
       if (ann) return ann;
       const samples = level === 'schwer' ? BOT_TUNING.samples : BOT_TUNING.mittelSamples;
-      return { type: 'play', seat, card: cardId(lookahead(state, seat, rng, samples)) };
+      return { type: 'play', seat, card: cardId(lookahead(view, seat, rng, samples)) };
     }
     default:
       return simpleBotAction(state, seat);
   }
+}
+
+/** Spielstand aus Sicht von `seat`: Schweine anderer erst, wenn ihr Halter eine solche Karte gelegt hat. */
+function visibleSchweine(state: GameState, seat: Seat): GameState {
+  if (state.schweine.length === 0) return state;
+  const plays = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
+  const seen = state.schweine.filter((p) => p.holder === seat || plays.some((x) => x.seat === p.holder && x.card.suit === p.suit && x.card.rank === p.rank));
+  return seen.length === state.schweine.length ? state : { ...state, schweine: seen };
 }
 
 /**

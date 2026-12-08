@@ -148,7 +148,10 @@ describe('Hochzeit-Findung', () => {
     expect(contractNews({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 2, partner: 3, finding: 'fehl' }, name)).toBe('S3 heiratet S1!');
     expect(contractNews({ type: 'normal' }, name)).toBeNull();
     const { schweineNews } = await import('../src/hooks');
-    const pg = { ...t!.game, schweine: [{ suit: 'karo', rank: 'A', level: 'schwein', holder: 2 }] } as never;
-    expect(schweineNews(pg, name)).toBe('S2: Schweine! (Karo Ass)');
+    const pig = { suit: 'karo', rank: 'A', level: 'schwein', holder: 2 };
+    const pg = { ...t!.game, schweine: [pig], tricks: [] } as never;
+    expect(schweineNews(pg, name)).toBeNull();
+    const played = { ...t!.game, schweine: [pig], tricks: [], currentTrick: { leader: 2, plays: [{ seat: 2, card: { suit: 'karo', rank: 'A', copy: 1 } }] } } as never;
+    expect(schweineNews(played, name)).toBe('S2: Schweine! (Karo Ass)');
   });
 });

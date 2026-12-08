@@ -19,7 +19,7 @@ import { type Prefs } from '../prefs';
 import { sortByOrder } from '../sort';
 import { useDragReorder } from '../drag';
 import { cardSrc, myPlayer, nameOf } from '../table-info';
-import { useAnnounceBanner, useReminder, useVibration } from '../hooks';
+import { revealedSchweine, useAnnounceBanner, useReminder, useVibration } from '../hooks';
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat } from './Chat';
@@ -197,7 +197,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               ? `Runde beendet nach ${table.session.games.length} ${table.session.games.length === 1 ? 'Spiel' : 'Spielen'}`
               : `Spiel ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
           </span>}
-          {g.schweine.length > 0 && <span>Schweine: {g.schweine.map((s) => `${name(s.holder)} (Karo ${s.rank === 'A' ? 'Ass' : s.rank === 'K' ? 'König' : s.rank})`).join(', ')}</span>}
+          {revealedSchweine(g).length > 0 && <span>Schweine: {revealedSchweine(g).map((s) => `${name(s.holder)} (Karo ${s.rank === 'A' ? 'Ass' : s.rank === 'K' ? 'König' : s.rank})`).join(', ')}</span>}
         </div>
         <div className="tools">
           {tools}

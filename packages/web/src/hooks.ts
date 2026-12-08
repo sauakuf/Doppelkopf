@@ -67,10 +67,17 @@ export interface Banner {
 const PIG_LABEL = { schwein: 'Schweine', superschwein: 'Superschweine', hyperschwein: 'Hyperschweine', wildsau: 'Wildsau' } as const;
 const RANK_LABEL: Record<string, string> = { A: 'Ass', '10': '10', K: 'König', D: 'Dame', B: 'Bube', '9': '9' };
 
+/** Schweine gelten erst als angesagt, wenn ihr Halter die erste solche Karte legt. */
+export function revealedSchweine(g: GameState): GameState['schweine'] {
+  const plays = [...g.tricks.flatMap((t) => t.plays), ...(g.currentTrick?.plays ?? [])];
+  return g.schweine.filter((p) => plays.some((x) => x.seat === p.holder && x.card.suit === p.suit && x.card.rank === p.rank));
+}
+
 /** Text für die Einblendung der Schweine, z. B. „Computer 2: Schweine! (Karo Ass)“. */
 export function schweineNews(g: GameState, name: (seat: number) => string): string | null {
-  if (g.schweine.length === 0) return null;
-  return g.schweine.map((p) => `${name(p.holder)}: ${PIG_LABEL[p.level]}! (${p.suit === 'karo' ? 'Karo' : p.suit} ${RANK_LABEL[p.rank] ?? p.rank})`).join(' · ');
+  const shown = revealedSchweine(g);
+  if (shown.length === 0) return null;
+  return shown.map((p) => `${name(p.holder)}: ${PIG_LABEL[p.level]}! (${p.suit === 'karo' ? 'Karo' : p.suit} ${RANK_LABEL[p.rank] ?? p.rank})`).join(' · ');
 }
 
 /** Text für die große Einblendung, wenn ein Vorbehalt feststeht oder eine Hochzeit geklärt ist. */
