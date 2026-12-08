@@ -142,6 +142,19 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     // 2. Fuchs nur in sichere Stiche.
     const fuchsSafe = allFriendsAfter && (partnerHas || pool.some((x) => isFuchs(x) && takesTrick(state, seat, x)));
     if (!fuchsSafe) keep((x) => !isFuchs(x));
+    // 2b. Im vorletzten Stich den Fuchs lieber jetzt in den sicheren Stich als ihn im letzten zu
+    //     verlieren. Behalten nur, wenn beide Dullen weg sind und der Re-Partner die zweite Kreuz Dame
+    //     noch hat (dann gehört der höchste Trumpf sicher uns).
+    if (fuchsSafe && state.hands[seat]!.length === 2 && pool.some(isFuchs)) {
+      const isKreuzDame = (x: Card) => x.suit === 'kreuz' && x.rank === 'D';
+      const allPlays = [...state.tricks.flatMap((t) => t.plays), ...plays];
+      const partnerHoldsTop =
+        mine === 're' &&
+        allPlays.filter((p) => isDulle(p.card)).length >= 2 &&
+        state.hands[seat]!.filter(isKreuzDame).length === 1 &&
+        !allPlays.some((p) => isKreuzDame(p.card));
+      if (!partnerHoldsTop) keep(isFuchs);
+    }
     // 3. Abstechen hoch genug, solange der Fuchs noch unterwegs ist.
     const led = plays[0]!.card;
     const fuchsOut =

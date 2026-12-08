@@ -66,6 +66,24 @@ describe('Faustregeln vor dem Durchrechnen (schwer)', () => {
     expect(choices(s, 2)).not.toContain('karo-A');
   });
 
+  it('wirft den Fuchs im vorletzten Stich in den sicheren Partnerstich, statt ihn zu behalten', () => {
+    const s = structuredClone(start());
+    const C = (id: string) => cards(id);
+    // Nachgestellt: zwei Karten je Hand, eine Dulle ist noch unterwegs.
+    s.hands = [C('kreuz-K-1'), C('pik-K-1'), C('karo-A-1 pik-D-1'), C('pik-9-1')];
+    s.tricks = [{ leader: 1, plays: [{ seat: 1, card: C('herz-10-1')[0]! }], winner: 1, eyes: 10 }] as GameState['tricks'];
+    s.currentTrick = {
+      leader: 3,
+      plays: [
+        { seat: 3, card: C('herz-9-1')[0]! },
+        { seat: 0, card: C('kreuz-D-1')[0]! },
+        { seat: 1, card: C('herz-9-2')[0]! },
+      ],
+    } as GameState['currentTrick'];
+    s.turn = 2;
+    expect(choices(s, 2)).toEqual(['karo-A']);
+  });
+
   it('spielt ein Fehl-Ass aus, dessen Farbe noch nicht lief, statt Trumpf', () => {
     const s = start();
     expect(choices(s, 0).sort()).toEqual(['herz-A', 'kreuz-A']);
