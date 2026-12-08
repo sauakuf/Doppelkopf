@@ -13,6 +13,7 @@ import {
   type BotLevel,
   totalDeals,
   trumpScheme,
+  simpleBotAction,
 } from '@doppelkopf/engine';
 import { type Speed, type TableControl, actorOf, gameKeyOf } from '../useTable';
 import { type Prefs } from '../prefs';
@@ -136,6 +137,16 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   const sel = selecting && g.phase === 'armut-geben' && selected.length === 0
     ? hand.filter((c) => isTrump(c, 'karo')).map(cardId)
     : selected;
+
+  // Armut (till): Die Trümpfe gehen automatisch weiter. Nur wenn es weniger sind als abzugeben,
+  // wählt man die übrigen Karten selbst.
+  // Nur wer mitnimmt, wählt Karten aus. Fehlen Trümpfe zum Auffüllen, gehen die kleinsten Fehlkarten mit.
+  const autoGive = g.phase === 'armut-geben' && selecting > 0;
+  useEffect(() => {
+    if (!autoGive) return;
+    const a = simpleBotAction(g, h);
+    if (a?.type === 'armut-give') act(a);
+  }, [autoGive]);
 
   const blocked = g.phase === 'playing' && now < blockUntil;
   const blockLeft = Math.ceil((blockUntil - now) / 1000);
@@ -273,12 +284,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           {tutorial?.hint && !hintInMiddle && <div className="hint inline">{tutorial.hint}</div>}
           <div className={`me ${nudge ? 'nudge' : ''}`}>
             <SeatInfo table={table} seat={h} active={actor === h} />
-            {selecting > 0 && (
+            {selecting > 0 && !autoGive && (
               <div className="selectbar">
                 <span>
-                  {g.phase === 'armut-geben'
-                    ? `Armut: Wähle ${selecting} Karten zum Abgeben, alle Trümpfe müssen dabei sein.`
-                    : `Gib ${selecting} Karten an ${name(g.contract?.type === 'armut' ? g.contract.poor : 0)} zurück${g.contract?.type === 'armut' && g.contract.cardCount === 4 ? ', mindestens einen Trumpf' : ''}.`}
+                  {`Gib ${selecting} Karten an ${name(g.contract?.type === 'armut' ? g.contract.poor : 0)} zurück${g.contract?.type === 'armut' && g.contract.cardCount === 4 ? ', mindestens einen Trumpf' : ''}.`}
                 </span>
                 <button
                   className="primary"
