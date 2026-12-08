@@ -158,6 +158,15 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     // 2c. Als Letzter in einen Stich, der an die Gegner geht: nichts Wertvolles abwerfen (lieber
     //     selbst stechen oder eine kleine Karte geben).
     if (BOT_TUNING.endgame && after.length === 0 && !partnerHas) keep((x) => takesTrick(state, seat, x) || eyes(x) < 10);
+    // 2d. Als Letzter den Stich mit der kleinsten Karte nehmen, die reicht (eine hohe bleibt für später).
+    //     Ausnahme: Karten mit 10 oder mehr Augen (Fuchs, Karo 10), die so sicher heimkommen.
+    if (BOT_TUNING.endgame && after.length === 0) {
+      const winners = pool.filter((x) => takesTrick(state, seat, x));
+      if (winners.length > 1) {
+        const low = winners.reduce((a, b) => (power(state, b, scheme) < power(state, a, scheme) ? b : a));
+        keep((x) => !winners.includes(x) || x === low || eyes(x) >= 10);
+      }
+    }
     // 3. Abstechen hoch genug, solange der Fuchs noch unterwegs ist.
     const led = plays[0]!.card;
     const fuchsOut =
