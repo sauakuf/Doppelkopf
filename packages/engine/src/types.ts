@@ -100,7 +100,7 @@ export interface RuleSet {
   hochzeit: boolean;
   /** Armut mit höchstens 3 Trümpfen. */
   armut3: boolean;
-  /** Armut mit genau 4 Trümpfen, keiner höher als Karo Ass. */
+  /** Armut mit genau 4 Trümpfen, mindestens einer davon Karo Ass oder niedriger, ohne Schweine. Alle 4 gehen an den Partner, mindestens ein Trumpf kommt zurück. */
   armut4: boolean;
   /** Schmeißen bei mindestens 7 Vollen (Asse und Zehnen). */
   schmeissenVolle: boolean;

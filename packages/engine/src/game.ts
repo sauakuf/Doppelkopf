@@ -1,6 +1,6 @@
 import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
 import { createRng, shuffle } from './random.js';
-import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex } from './rules.js';
+import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex, isKaroAss } from './rules.js';
 import { noGameResult, scoreGame } from './scoring.js';
 import {
   type AnnouncementLevel,
@@ -140,7 +140,9 @@ const HERZ_BUBE_INDEX = 7;
 export function armutCardCount(hand: readonly Card[], rules: RuleSet): number | null {
   const trumps = hand.filter((c) => isTrump(c, 'karo'));
   if (rules.armut3 && trumps.length <= 3) return 3;
-  if (rules.armut4 && trumps.length === 4 && trumps.every((c) => trumpIndex(c, 'karo') >= KARO_ASS_INDEX)) return 4;
+  // Armut mit 4 (till): mindestens ein Trumpf ist Karo Ass oder niedriger, und keine Schweine auf der Hand.
+  const pigs = rules.maxSchwein !== null && hand.filter(isKaroAss).length === 2;
+  if (rules.armut4 && trumps.length === 4 && !pigs && trumps.some((c) => trumpIndex(c, 'karo') >= KARO_ASS_INDEX)) return 4;
   return null;
 }
 
@@ -313,9 +315,9 @@ function armutAnswer(s: GameState, seat: Seat, accept: boolean): void {
 function armutReturn(s: GameState, seat: Seat, ids: readonly CardId[]): void {
   const c = s.contract;
   if (s.phase !== 'armut-rueckgabe' || c?.type !== 'armut' || seat !== c.partner) return fail('Jetzt wird nichts zurückgegeben');
-  // Bei Armut mit 4 müssen 4 Trümpfe zurückgegeben werden.
-  if (c.cardCount === 4 && !ids.every((id) => isTrump(parseCardId(id), 'karo'))) {
-    fail('Bei Armut mit 4 müssen 4 Trümpfe zurückgegeben werden');
+  // Bei Armut mit 4 muss mindestens ein Trumpf zurück.
+  if (c.cardCount === 4 && !ids.some((id) => isTrump(parseCardId(id), 'karo'))) {
+    fail('Bei Armut mit 4 muss mindestens ein Trumpf zurückgegeben werden');
   }
   const back = takeCards(s, seat, ids, c.cardCount);
   s.hands[c.poor]!.push(...back);

@@ -158,11 +158,15 @@ export function simpleBotAction(state: GameState, seat: Seat): GameAction | null
     case 'armut-rueckgabe': {
       if (c?.type !== 'armut' || c.partner !== seat) return null;
       const hand = state.hands[seat]!;
-      const pool = c.cardCount === 4 ? hand.filter((x) => isTrump(x, 'karo')) : hand;
-      const back = pool
+      const sorted = hand
         .slice()
-        .sort((a, b) => Number(isTrump(a, 'karo')) - Number(isTrump(b, 'karo')) || eyes(a) - eyes(b) || power(state, a) - power(state, b))
-        .slice(0, c.cardCount);
+        .sort((a, b) => Number(isTrump(a, 'karo')) - Number(isTrump(b, 'karo')) || eyes(a) - eyes(b) || power(state, a) - power(state, b));
+      let back = sorted.slice(0, c.cardCount);
+      // Bei Armut mit 4 muss mindestens ein Trumpf zurück: den kleinsten.
+      if (c.cardCount === 4 && !back.some((x) => isTrump(x, 'karo'))) {
+        const low = hand.filter((x) => isTrump(x, 'karo')).sort((a, b) => power(state, a) - power(state, b))[0]!;
+        back = [...back.slice(0, 3), low];
+      }
       return { type: 'armut-return', seat, cards: back.map(cardId) };
     }
     case 'playing': {

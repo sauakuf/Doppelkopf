@@ -273,7 +273,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 <span>
                   {g.phase === 'armut-geben'
                     ? `Armut: Wähle ${selecting} Karten zum Abgeben, alle Trümpfe müssen dabei sein.`
-                    : `Gib ${selecting} ${g.contract?.type === 'armut' && g.contract.cardCount === 4 ? 'Trümpfe' : 'Karten'} an ${name(g.contract?.type === 'armut' ? g.contract.poor : 0)} zurück.`}
+                    : `Gib ${selecting} Karten an ${name(g.contract?.type === 'armut' ? g.contract.poor : 0)} zurück${g.contract?.type === 'armut' && g.contract.cardCount === 4 ? ', mindestens einen Trumpf' : ''}.`}
                 </span>
                 <button
                   className="primary"

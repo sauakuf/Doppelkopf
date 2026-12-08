@@ -172,18 +172,21 @@ describe('Armut', () => {
     expect(done.result!.scores.reduce((a, b) => a + b, 0)).toBe(0);
   });
 
-  it('Armut mit 4 nur ohne Trumpf über Karo Ass', () => {
+  it('Armut mit 4: mindestens ein Trumpf Karo Ass oder niedriger, keine Schweine', () => {
     expect(types(legalReservations(createGame(cfg(), handsWith({ 1: poor4 })), 1))).toContain('armut');
     expect(types(legalReservations(createGame(cfg({ armut4: false }), handsWith({ 1: poor4 })), 1))).not.toContain('armut');
-    const withQueen = poor4.replace('karo-9-1', 'karo-D-1');
-    expect(types(legalReservations(createGame(cfg(), handsWith({ 1: withQueen })), 1))).not.toContain('armut');
+    // Herz Bube, Karo Ass, Karo König, Karo König (till) zählt.
+    expect(types(legalReservations(createGame(cfg(), handsWith({ 1: 'herz-B-1 karo-A-1 karo-K-1 karo-K-2 kreuz-A-1 kreuz-A-2 pik-A-1 pik-A-2 herz-A-1 herz-A-2 kreuz-K-1 pik-K-1' })), 1))).toContain('armut');
+    // Nur hohe Trümpfe zählen nicht.
+    expect(types(legalReservations(createGame(cfg(), handsWith({ 1: 'herz-B-1 herz-B-2 pik-B-1 pik-B-2 kreuz-A-1 kreuz-A-2 pik-A-1 pik-A-2 herz-A-1 herz-A-2 kreuz-K-1 pik-K-1' })), 1))).not.toContain('armut');
     let s = declareAll(createGame(cfg(), handsWith({ 1: poor4, 2: 'kreuz-D-1 kreuz-D-2 pik-D-1 pik-10-1' })), { 1: { type: 'armut' } });
     expect(s.contract).toMatchObject({ type: 'armut', cardCount: 4 });
     s = act(s, { type: 'armut-give', seat: 1, cards: ['karo-A-1', 'karo-10-1', 'karo-K-1', 'karo-9-1'] });
     s = act(s, { type: 'armut-answer', seat: 2, accept: true });
-    // Mit 4 müssen 4 Trümpfe zurück
-    expect(() => act(s, { type: 'armut-return', seat: 2, cards: ['karo-A-1', 'karo-10-1', 'karo-K-1', 'pik-10-1'] })).toThrow(/4 Trümpfe/);
-    s = act(s, { type: 'armut-return', seat: 2, cards: ['karo-A-1', 'karo-10-1', 'karo-K-1', 'pik-D-1'] });
+    // Mit 4 muss mindestens ein Trumpf zurück
+    const hand2 = s.hands[2]!.filter((c) => !isTrump(c, 'karo') && !(c.suit === 'pik' && c.rank === '10')).slice(0, 4).map((c) => `${c.suit}-${c.rank}-${c.copy}`);
+    expect(() => act(s, { type: 'armut-return', seat: 2, cards: hand2 })).toThrow(/mindestens ein Trumpf/);
+    s = act(s, { type: 'armut-return', seat: 2, cards: ['karo-A-1', 'pik-10-1', ...hand2.slice(0, 2)] });
     expect(s.phase).toBe('playing');
   });
 

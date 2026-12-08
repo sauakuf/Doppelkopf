@@ -143,7 +143,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
           <legend>Vorbehalte</legend>
           {check('hochzeit', 'Hochzeit', false, '(beide Kreuz Damen)')}
           {check('armut3', 'Armut mit höchstens 3 Trümpfen')}
-          {check('armut4', 'Armut mit 4 Trümpfen, keiner höher als Karo Ass')}
+          {check('armut4', 'Armut mit 4 Trümpfen', false, '(mindestens einer Karo Ass oder niedriger, keine Schweine; mindestens ein Trumpf kommt zurück)')}
           {check('schmeissenVolle', 'Schmeißen bei 7 Vollen', false, '(Asse und Zehnen)')}
           {check('schmeissenNeunen', 'Schmeißen bei 5 Neunen', !rules.withNines)}
           {check('schmeissenNichtsUeberHerzBube', 'Schmeißen, wenn kein Trumpf höher als Herz Bube')}
