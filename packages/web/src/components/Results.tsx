@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   type Contract,
+  type GameState,
   type GameResult,
   type Party,
   type Trick as TrickData,
@@ -12,7 +13,9 @@ import { type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
 import { cardSrc, contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
-import { ShareButton } from './Share';
+import { Replay } from './Replay';
+import { ShareButton, TextShareButton, downloadText } from './Share';
+import { roundReportCsv, roundReportText } from '../round-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
 
 export interface ResultViewProps {
@@ -29,10 +32,13 @@ export interface ResultViewProps {
   escapable?: boolean;
   /** Weitere Knöpfe links neben dem Hauptknopf. */
   extra?: React.ReactNode;
+  /** Das ganze Spiel, für das Replay mit offenen Karten. */
+  game?: GameState | null;
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-export function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra }: ResultViewProps) {
+export function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
+  const [replay, setReplay] = useState(false);
   const mine = r.scores[human]!;
   const none = r.scoring === 'kein-spiel';
   const title = none ? 'Kein Spiel' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
@@ -41,6 +47,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
   const value = Math.abs(r.reValue);
   const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
   const order = [0, 1, 2, 3].map((i) => ((human + i) % 4) as 0 | 1 | 2 | 3);
+  if (replay && game) return <Replay game={game} name={name} human={human} onClose={() => setReplay(false)} />;
   return (
     <Dialog title={title} wide onClose={escapable ? onClose : undefined}>
       {none ? (
@@ -137,6 +144,11 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
               <p className="small legend"><span className="raus inline">raus</span> kam raus (spielte auf) · <span className="winbox">grüner Rahmen</span>: gewinnt den Stich</p>
             </details>
           )}
+          {game && game.tricks.length > 0 && (
+            <p>
+              <button onClick={() => setReplay(true)}>Replay ansehen</button>
+            </p>
+          )}
         </>
       )}
       {note && <p className="small">{note}</p>}
@@ -161,6 +173,7 @@ export function Result({ table, onNext, button, onToggleQuit }: { table: Table; 
       name={(s) => nameOf(table, s)}
       human={table.human}
       tricks={g.tricks}
+      game={g}
       note={info.next ? `Nächstes Spiel: ${info.next}` : null}
       button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
       onClose={onNext}
@@ -196,6 +209,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
       name={(s) => playerName(table, sg.seatPlayers[s]!)}
       human={sg.seatPlayers.indexOf(myPlayer(table))}
       tricks={tricks}
+      game={game}
       button="Schließen"
       onClose={onClose}
       escapable
@@ -219,6 +233,8 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
         ))}
       </ol>
       <div className="row end">
+        <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
+        <button onClick={() => downloadText(`doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`, roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV)</button>
         <button className="primary" onClick={onRestart}>
           Neue Runde
         </button>

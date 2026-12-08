@@ -20,7 +20,14 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Retu
         <h2>{forced ? 'Vorführung: Wähle dein Pflichtsolo' : 'Gesund oder Vorbehalt?'}</h2>
         {owes && !forced && <p className="small">Du musst in dieser Runde noch ein Pflichtsolo spielen.</p>}
         {before.length > 0 && (
-          <p className="small">{before.map((s) => `${nameOf(table, s)}: ${g.reservations[s]!.type === 'gesund' ? 'gesund' : 'Vorbehalt'}`).join(' · ')}</p>
+          <p className="small">
+            {before.map((s, i) => (
+              <span key={s}>
+                {i > 0 && ' · '}
+                {nameOf(table, s)}: {g.reservations[s]!.type === 'gesund' ? 'gesund' : <b className="vorbehalt">Vorbehalt</b>}
+              </span>
+            ))}
+          </p>
         )}
         <div className="res">
           {plain.map((r) => (
@@ -31,7 +38,7 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Retu
         </div>
         {hochzeit && (
           <div className="hochzeit">
-            <p className="small"><b>Hochzeit</b> ansagen. Partner wird, wer als Erster gewinnt:</p>
+            <p className="small"><b>Hochzeit</b> ansagen. Partner wird, wer zuerst gewinnt:</p>
             <div className="row">
               {HOCHZEIT_FINDINGS.map((f) => (
                 <button key={f} onClick={() => onPick({ type: 'hochzeit', finding: f })}>

@@ -1,0 +1,126 @@
+import { useEffect, useMemo, useState } from 'react';
+import { type GameState, type Play, applyAction, cardId, cardLabel, createGame, sortHand } from '@doppelkopf/engine';
+import { announcementLabel } from '../labels';
+import { cardSrc } from '../table-info';
+
+/** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs. */
+const CARD_MS = 500;
+const TRICK_MS = 2000;
+const POS = ['bottom', 'left', 'top', 'right'] as const;
+
+/** Alle Zwischenstände eines Spiels: Index 0 vor der ersten Karte, danach nach jeder gelegten Karte. */
+export function replaySteps(game: GameState): GameState[] {
+  let s = createGame(game.config, game.initialHands);
+  const steps: GameState[] = [];
+  for (const a of game.actions) {
+    if (a.type === 'play' && steps.length === 0) steps.push(s);
+    s = applyAction(s, a);
+    if (a.type === 'play') steps.push(s);
+  }
+  if (steps.length === 0) steps.push(s);
+  return steps;
+}
+
+/**
+ * Spiel noch einmal ansehen: alle Hände offen, Karte für Karte oder Stich für Stich vor und zurück,
+ * auf Wunsch automatisch. Der Spielbericht ist solange zugeklappt.
+ */
+export function Replay({ game, name, human, onClose }: { game: GameState; name: (seat: number) => string; human: number; onClose: () => void }) {
+  const steps = useMemo(() => replaySteps(game), [game]);
+  const last = steps.length - 1;
+  const [k, setK] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const s = steps[k]!;
+  // Nach der 4. Karte bleibt der fertige Stich liegen, bis die nächste Karte kommt.
+  const trickDone = k > 0 && (s.currentTrick?.plays.length ?? 0) === 0;
+  const shown: Play[] = trickDone ? (s.tricks.at(-1)?.plays ?? []) : (s.currentTrick?.plays ?? []);
+  const winner = trickDone ? s.tricks.at(-1)!.winner : null;
+  const trickNo = trickDone ? s.tricks.length : s.tricks.length + 1;
+
+  useEffect(() => {
+    if (!playing) return;
+    if (k >= last) {
+      setPlaying(false);
+      return;
+    }
+    const id = window.setTimeout(() => setK((x) => Math.min(last, x + 1)), trickDone ? TRICK_MS : CARD_MS);
+    return () => window.clearTimeout(id);
+  }, [playing, k, last, trickDone]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight') step(1);
+      else if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === ' ') setPlaying((p) => !p);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const step = (d: number) => {
+    setPlaying(false);
+    setK((x) => Math.max(0, Math.min(last, x + d)));
+  };
+  // Stichweise: zum Ende des vorigen bzw. nächsten Stichs (Stich n ist nach Karte 4n fertig).
+  const jumpTrick = (d: 1 | -1) => {
+    setPlaying(false);
+    setK((x) => (d > 0 ? Math.min(last, (Math.floor(x / 4) + 1) * 4) : Math.max(0, (Math.ceil(x / 4) - 1) * 4)));
+  };
+  const toggle = () => {
+    if (!playing && k >= last) setK(0);
+    setPlaying((p) => !p);
+  };
+
+  const scheme = s.contract?.type === 'solo' ? s.contract.kind : 'karo';
+  const pos = (seat: number) => POS[(seat - human + 4) % 4]!;
+  return (
+    <div className="scrim">
+      <div className="dialog wide replay" role="dialog" aria-modal="true" aria-label="Replay">
+        <div className="replay-head">
+          <h2>Replay</h2>
+          <span className="small">
+            {k === 0 ? 'Vor der ersten Karte' : `Stich ${trickNo}, Karte ${k} von ${last}`}
+          </span>
+          <button onClick={onClose}>Spielbericht öffnen</button>
+        </div>
+        <div className="replay-table">
+          {[0, 1, 2, 3].map((seat) => (
+            <div key={seat} className={`rp-seat ${pos(seat)}${winner === seat ? ' won' : ''}`}>
+              <b>
+                {name(seat)}
+                {s.parties[seat] && <span className={`dot ${s.parties[seat]}`} title={s.parties[seat]!} />}
+              </b>
+              <span className="small">
+                {s.announcements
+                  .filter((a) => a.seat === seat)
+                  .map((a) => announcementLabel(a.level, a.party))
+                  .join(', ')}
+              </span>
+              <div className="rp-hand" aria-label={`Karten von ${name(seat)}`}>
+                {sortHand(s.hands[seat]!, scheme, s.schweine).map((c) => (
+                  <img key={cardId(c)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="rp-trick" aria-label="Stich">
+            {shown.map((p) => (
+              <img key={cardId(p.card)} className={`${pos(p.seat)}${winner === p.seat ? ' win' : ''}`} src={cardSrc(p.card)} alt={`${name(p.seat)}: ${cardLabel(p.card)}`} />
+            ))}
+          </div>
+        </div>
+        <div className="row replay-controls">
+          <button onClick={() => jumpTrick(-1)} disabled={k === 0} title="Stich zurück" aria-label="Stich zurück">⏮</button>
+          <button onClick={() => step(-1)} disabled={k === 0} title="Karte zurück" aria-label="Karte zurück">◀</button>
+          <button className="primary" onClick={toggle} aria-label={playing ? 'Pause' : 'Abspielen'}>
+            {playing ? '⏸ Pause' : k >= last ? '↺ Von vorn' : '▶ Weiter'}
+          </button>
+          <button onClick={() => step(1)} disabled={k >= last} title="Karte vor" aria-label="Karte vor">▶</button>
+          <button onClick={() => jumpTrick(1)} disabled={k >= last} title="Stich vor" aria-label="Stich vor">⏭</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+

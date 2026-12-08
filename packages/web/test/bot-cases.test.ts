@@ -37,4 +37,20 @@ describe('Fälle aus Tills Spielen', () => {
       expect((a as { card: string }).card.startsWith('herz-10')).toBe(true);
     }
   });
+
+  it('Armut-Rückgabe: frei werden, also möglichst wenige Fehlfarben behalten', async () => {
+    const g = await decodeShared(readFileSync(new URL('./fixtures/till-armut4-rueckgabe.txt', import.meta.url), 'utf8'));
+    let s = createGame(g.config, g.hands.map((h) => h.map(parseCardId)));
+    for (const a of g.actions) {
+      if (s.phase === 'armut-rueckgabe') break;
+      s = applyAction(s, a);
+    }
+    const a = botAction(s, 2, 'schwer', createRng(1));
+    expect(a).toMatchObject({ type: 'armut-return' });
+    const back = (a as { cards: string[] }).cards;
+    // Kreuz König und Kreuz 10 zurück: Kreuz ist danach frei; dazu Herz 9 und der kleinste Trumpf.
+    expect(back.filter((c) => c.startsWith('kreuz')).length).toBe(2);
+    expect(back.filter((c) => c.startsWith('karo-9')).length).toBe(1);
+  });
 });
+

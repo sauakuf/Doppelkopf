@@ -244,7 +244,12 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         <section className="table" aria-label="Spieltisch">
           <AnnounceLog table={table} />
           {banner && prefs.notifyVisual && (
-            <div key={banner.key} className={`banner ${banner.party} i${banner.intensity}`} role="status">
+            <div
+              key={banner.key}
+              // Liegt gerade eine Entscheidung offen (Vorbehalt, Armut), rückt die Einblendung nach oben, damit sie nichts verdeckt.
+              className={`banner ${banner.party} i${banner.intensity}${actor === h && g.phase !== 'playing' && g.phase !== 'finished' ? ' high' : ''}`}
+              role="status"
+            >
               {banner.text}
             </div>
           )}

@@ -138,6 +138,37 @@ function chooseReservation(state: GameState, seat: Seat): Reservation {
  * sagt bei sehr starker Hand Re/Kontra an. Sieht nur, was ein Spieler am Tisch sieht.
  * Liefert die Aktion von `seat`, oder null, wenn dieser Spieler gerade nichts tun muss.
  */
+/**
+ * Rückgabe bei der Armut (till): Fehl möglichst so zurückgeben, dass man selbst in möglichst wenigen
+ * Farben Karten behält (frei werden, um abzustechen). Asse bleiben lieber, sonst die kleinsten Karten.
+ * Bei Armut mit 4 muss mindestens ein Trumpf zurück, dann der kleinste.
+ */
+export function armutReturnVoids(state: GameState, hand: Card[], count: number): Card[] {
+  const trump = (x: Card) => isTrump(x, 'karo');
+  const fehl = hand.filter((x) => !trump(x));
+  const trumps = hand.filter(trump).sort((a, b) => power(state, a) - power(state, b));
+  const needTrumps = Math.max(count === 4 ? 1 : 0, count - fehl.length);
+  const k = count - needTrumps;
+  let best: Card[] = [];
+  let bestScore = Infinity;
+  const pick = (start: number, chosen: Card[]) => {
+    if (chosen.length === k) {
+      const kept = fehl.filter((x) => !chosen.includes(x));
+      const suits = new Set(kept.map((x) => x.suit)).size;
+      const aces = chosen.filter((x) => x.rank === 'A').length;
+      const score = suits * 1000 + aces * 100 + chosen.reduce((a, x) => a + eyes(x), 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = chosen.slice();
+      }
+      return;
+    }
+    for (let i = start; i < fehl.length; i++) pick(i + 1, [...chosen, fehl[i]!]);
+  };
+  pick(0, []);
+  return [...best, ...trumps.slice(0, needTrumps)];
+}
+
 export function simpleBotAction(state: GameState, seat: Seat): GameAction | null {
   const c = state.contract;
   switch (state.phase) {

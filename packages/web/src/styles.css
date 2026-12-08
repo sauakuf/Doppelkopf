@@ -272,6 +272,7 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 
 /* Ansage-Einblendung, Stärke i0–i5 */
 .banner { position: absolute; left: 50%; top: 38%; translate: -50% -50%; z-index: 30; pointer-events: none; white-space: nowrap; --fs: 28px; font: 700 min(var(--fs), 9vw)/1.05 'Alegreya SC', Georgia, serif; color: #fff; padding: 14px 26px; max-width: 94%; white-space: normal; text-align: center; width: max-content; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); animation: pop 0.35s ease-out; }
+.banner.high { top: 4%; translate: -50% 0; }
 .banner.re { background: var(--re); }
 .banner.kontra { background: var(--kontra); }
 .banner.i1 { --fs: 34px; }
@@ -568,3 +569,25 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .log .nr { color: var(--muted); margin-right: 4px; font-variant-numeric: tabular-nums; }
 .badge .order { font-weight: 400; opacity: 0.8; }
 @media (max-width: 600px) { .log { flex-wrap: wrap; } .log h2, .log .kind { flex-basis: 100%; } }
+.when { display: block; padding-left: 1.6em; }
+.vorbehalt { color: #fff; background: var(--kontra); padding: 1px 6px; border-radius: 999px; font-weight: 700; }
+/* Replay: alle Hände offen, Stich in der Mitte. */
+.replay { max-width: 980px; }
+.replay-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.replay-head h2 { margin: 0; }
+.replay-head button { margin-left: auto; }
+.replay-table { display: grid; grid-template: 'top top top' auto 'left trick right' minmax(150px, auto) 'bottom bottom bottom' auto / 1fr minmax(170px, 1fr) 1fr; gap: 8px; margin: 10px 0; }
+.rp-seat { display: flex; flex-direction: column; gap: 2px; align-items: center; padding: 6px; border-radius: 10px; border: 2px solid transparent; }
+.rp-seat.won { border-color: #1d5537; }
+.rp-seat.top { grid-area: top; } .rp-seat.left { grid-area: left; } .rp-seat.right { grid-area: right; } .rp-seat.bottom { grid-area: bottom; }
+.rp-seat .dot { display: inline-block; margin-left: 6px; }
+.rp-hand { display: flex; flex-wrap: wrap; justify-content: center; }
+.rp-hand img { width: 44px; margin: 0 -10px 4px 0; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.rp-seat.left .rp-hand, .rp-seat.right .rp-hand { max-width: 190px; }
+.rp-trick { grid-area: trick; position: relative; min-height: 150px; }
+.rp-trick img { position: absolute; width: 58px; border-radius: 5px; box-shadow: 0 2px 5px rgba(0,0,0,.35); left: 50%; top: 50%; }
+.rp-trick img.bottom { translate: -50% -5%; } .rp-trick img.top { translate: -50% -95%; }
+.rp-trick img.left { translate: -115% -50%; } .rp-trick img.right { translate: 15% -50%; }
+.rp-trick img.win { outline: 3px solid #1d5537; outline-offset: 1px; z-index: 1; }
+.replay-controls { justify-content: center; gap: 6px; }
+@media (max-width: 600px) { .rp-hand img { width: 32px; margin-right: -9px; } .rp-trick img { width: 44px; } .replay-table { grid-template-columns: 1fr minmax(120px, 1fr) 1fr; } }

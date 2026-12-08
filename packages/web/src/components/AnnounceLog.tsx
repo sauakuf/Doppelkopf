@@ -20,8 +20,8 @@ export function AnnounceLog({ table }: { table: Table }) {
               <span className="nr">{i + 1}.</span>
               <span className={`dot ${a.party}`} />
               <b>{nameOf(table, a.seat)}</b> {announcementLabel(a.level, a.party)}
-              <span className="small">
-                {' '}· Stich {a.trickNumber}
+              <span className="small when">
+                Stich {a.trickNumber}
                 {a.cardsInTrick !== undefined && (a.cardsInTrick === 0 ? ', vor der 1. Karte' : `, nach der ${a.cardsInTrick}. Karte`)}
               </span>
             </li>

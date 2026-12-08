@@ -1,7 +1,7 @@
 import { type Card, cardId, createDeck, eyes } from './cards.js';
 import { applyAction, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
-import { knownParty, simpleBotAction } from './simple-bot.js';
+import { armutReturnVoids, knownParty, simpleBotAction } from './simple-bot.js';
 import { gameEstimate, partyWinChance, pimcChoose, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 import { SEATS } from './types.js';
@@ -33,6 +33,11 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
       const trumps = hand.filter((c) => isTrump(c, 'karo'));
       const high = trumps.filter((c) => trumpIndex(c, 'karo') <= 4).length;
       return { type: 'armut-answer', seat, accept: trumps.length >= 7 || (trumps.length >= 6 && high >= 2) };
+    }
+    case 'armut-rueckgabe': {
+      const c = state.contract;
+      if (!BOT_TUNING.armutVoids || c?.type !== 'armut' || c.partner !== seat) return simpleBotAction(state, seat);
+      return { type: 'armut-return', seat, cards: armutReturnVoids(state, state.hands[seat]!, c.cardCount).map(cardId) };
     }
     case 'playing': {
       if (state.turn !== seat) return null;
@@ -152,7 +157,8 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     const w = plays[currentWinningPlayIndex(state)!]!.seat;
     const partnerHas = w !== seat && friend(w);
     // 1. Sicherer Partnerstich: nicht übernehmen.
-    if (partnerHas && allFriendsAfter) keep((x) => !takesTrick(state, seat, x));
+    //    Ausnahme: Als Letzter mit einer Fehlkarte (etwa einem Ass) drüber ist kein Verlust, nur Augen mehr.
+    if (partnerHas && allFriendsAfter) keep((x) => !takesTrick(state, seat, x) || (BOT_TUNING.soloSmear && solo && after.length === 0 && !trumpLike(x)));
     // 2. Fuchs nur in sichere Stiche.
     const fuchsSafe = allFriendsAfter && (partnerHas || pool.some((x) => isFuchs(x) && takesTrick(state, seat, x)));
     if (!fuchsSafe) keep((x) => !isFuchs(x));
@@ -180,6 +186,20 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
         const low = winners.reduce((a, b) => (power(state, b, scheme) < power(state, a, scheme) ? b : a));
         keep((x) => !winners.includes(x) || x === low || eyes(x) >= 10);
       }
+    }
+    // 2h. Als Letzter einen wertvollen Stich, der nicht sicher beim Partner liegt, mit einer billigen
+    //     Karte selbst nehmen statt abzuwerfen (till: „warum sticht 2 nicht ab?“).
+    // Sitzen dahinter nur noch Partner, lohnt es auch bei wenigen Augen: Sie schmieren dann (till, Stich 8).
+    const trickEyes = plays.reduce((a, p) => a + eyes(p.card), 0);
+    if (BOT_TUNING.ruffLast && !partnerHas && ((after.length === 0 && trickEyes >= 15) || (after.length > 0 && allFriendsAfter))) {
+      const cheap = pool.filter((x) => takesTrick(state, seat, x) && eyes(x) < 10 && !isFuchs(x));
+      if (cheap.length) keep((x) => takesTrick(state, seat, x));
+    }
+    // 2i. Gegen ein Solo als Letzter, der Stich gehört sicher einem Mitspieler: so viele Augen wie
+    //     möglich dazugeben (till: Karo Ass schmieren, solange keine Volle im Stich liegt).
+    if (BOT_TUNING.soloSmear && solo && c.soloist !== seat && after.length === 0 && w !== c.soloist) {
+      const best = Math.max(...pool.map(eyes));
+      keep((x) => eyes(x) === best);
     }
     // 2g. Nicht bedienen können und der Stich geht an einen Gegner: keine Zehn oder kein Ass abwerfen,
     //     solange dahinter kein bekannter Partner sitzt, der ihn noch holen kann (lieber Kleines abwerfen).
@@ -228,6 +248,9 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     // Fuchs nicht ausspielen. In den letzten zwei Stichen rechnen die Probespiele genau (Karlchen!),
     // da darf es sein.
     if (pool.some(isFuchs) && state.hands[seat]!.length > (BOT_TUNING.endgame ? 2 : 1)) keep((x) => !isFuchs(x));
+    // 3d. Gegen ein Solo keinen Trumpf ausspielen (till): Das zieht den Mitspielern die Trümpfe und
+    //     gibt dem Solisten das Aufspiel zurück.
+    if (BOT_TUNING.soloNoTrumpLead && solo && c.soloist !== seat) keep((x) => !trumpLike(x));
     // 3b. Keine Trumpf-Zehn (Karo 10 im Normalspiel) ausspielen: Sie gewinnt selten und verschenkt Augen.
     if (BOT_TUNING.endgame && !solo && state.hands[seat]!.length > 2) keep((x) => !(trumpLike(x) && !isDulle(x) && !isFuchs(x) && eyes(x) >= 10));
     // 3c. Trumpf nicht von oben ziehen (till): Solange eine Dulle unterwegs ist, keine hohe Dame
@@ -342,8 +365,15 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     const extraHigh = has('herz', '10') > 0 || has('pik', 'D') > 0 || has('kreuz', 'D') >= (party === 're' ? 2 : 1) || state.schweine.some((x) => x.holder === seat);
     const aceSuits = new Set(hand.filter((c) => c.rank === 'A' && !isTrump(c, scheme)).map((c) => c.suit)).size;
     const strong = soloist ? trumps >= 8 && high >= 3 : BOT_TUNING.annRule === 'till' ? extraHigh && ((trumps >= 7 && aceSuits >= 2) || trumps >= 8) : party === 're' ? trumps >= 7 && high >= 2 && trumps + aces >= 8 : trumps >= 7 && high >= 3;
-    const reply = opponentsAnnounced && trumps >= 6 && high >= 2;
-    if (strong || reply) return { type: 'announce', seat, level: 're-kontra' };
+    if (strong) return { type: 'announce', seat, level: 're-kontra' };
+    // Erwiderung auf eine Ansage der Gegner: verdoppelt den Einsatz, lohnt also nur mit guten Aussichten.
+    // „Schwer“ rechnet die Gewinnchance aus Probespielen aus (till: 6 Trümpfe mit Dulle und Kreuz Dame,
+    // aber ohne Aufspiel und ohne Fehl-Lücke waren zu wenig; Simulation: −0,9 Punkte durch die Erwiderung).
+    if (opponentsAnnounced && trumps >= 6 && high >= 2) {
+      if (!BOT_TUNING.replyChance || level !== 'schwer') return { type: 'announce', seat, level: 're-kontra' };
+      const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
+      if (chance !== null && chance >= BOT_TUNING.replyWin) return { type: 'announce', seat, level: 're-kontra' };
+    }
   }
   if (level !== 'schwer') return null;
   // Absage nur, wenn sie schon sicher ist: die Gegner können rechnerisch nicht mehr genug bekommen.
@@ -413,7 +443,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */

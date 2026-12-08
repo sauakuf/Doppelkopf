@@ -57,6 +57,62 @@ export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => Shar
   );
 }
 
+/** Knopf, der einen fertigen Text teilt (Handy) oder kopiert; sonst zum Markieren anzeigt. */
+export function TextShareButton({ text, label, title }: { text: () => string; label: string; title: string }) {
+  const [copied, setCopied] = useState(false);
+  const [fallback, setFallback] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 2500);
+    return () => window.clearTimeout(id);
+  }, [copied]);
+  const share = async () => {
+    const t = text();
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        await navigator.share({ title, text: t });
+        return;
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(t);
+      setCopied(true);
+    } catch {
+      setFallback(t);
+    }
+  };
+  return (
+    <>
+      <button onClick={() => void share()}>{copied ? 'Kopiert' : label}</button>
+      {fallback && (
+        <Dialog title={title} onClose={() => setFallback(null)}>
+          <p>Markiere den Text und kopiere ihn:</p>
+          <textarea className="code" readOnly rows={10} value={fallback} onFocus={(e) => e.currentTarget.select()} />
+          <div className="row end">
+            <button className="primary" onClick={() => setFallback(null)}>
+              Fertig
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** Lädt einen Text als Datei herunter. */
+export function downloadText(filename: string, text: string, type = 'text/csv;charset=utf-8') {
+  const url = URL.createObjectURL(new Blob(['\ufeff' + text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Geteiltes Spiel einfügen: von vorn mit denselben Karten oder ab der geteilten Stelle. */
 export function ImportGame({ onLoad, onClose }: { onLoad: (g: SharedGame, mode: 'start' | 'here') => void; onClose: () => void }) {
   const [text, setText] = useState('');
