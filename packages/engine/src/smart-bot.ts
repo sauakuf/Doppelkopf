@@ -1,4 +1,4 @@
-import { type Card, cardId, eyes } from './cards.js';
+import { type Card, cardId, createDeck, eyes } from './cards.js';
 import { applyAction, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { knownParty, simpleBotAction } from './simple-bot.js';
@@ -191,7 +191,17 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     {
       const led = plays[0]!.card;
       const isLedAce = (x: Card) => !trumpLike(x) && x.suit === led.suit && x.rank === 'A';
-      if (BOT_TUNING.aceKeep && !trumpLike(led) && plays.some((p) => isLedAce(p.card)) && pool.some(isLedAce) && pool.some((x) => !trumpLike(x) && x.suit === led.suit && x.rank !== 'A')) keep((x) => !isLedAce(x));
+      // Nur, wenn die Farbe beim nächsten Mal voraussichtlich noch läuft: Kein Gegner hat schon gezeigt,
+      // dass er sie nicht mehr hat, und es sind noch genug Karten der Farbe unterwegs. Sonst wird das Ass
+      // später abgestochen und ist jetzt besser aufgehoben (till).
+      const suitOf = (x: Card) => !trumpLike(x) && x.suit === led.suit;
+      const allTricks = [...state.tricks.map((t) => t.plays), plays];
+      const voidIn = (s: Seat) => allTricks.some((ps) => ps.length > 0 && suitOf(ps[0]!.card) && ps.slice(1).some((p) => p.seat === s && !suitOf(p.card)));
+      const opponents = SEATS.filter((s) => s !== seat && !friend(s));
+      const seenSuit = state.hands[seat]!.filter(suitOf).length + allTricks.flat().filter((p) => suitOf(p.card)).length;
+      const totalSuit = createDeck(state.config.rules.withNines).filter(suitOf).length;
+      const stands = opponents.every((s) => !voidIn(s)) && totalSuit - seenSuit >= opponents.length;
+      if (BOT_TUNING.aceKeep && stands && !trumpLike(led) && plays.some((p) => isLedAce(p.card)) && pool.some(isLedAce) && pool.some((x) => !trumpLike(x) && x.suit === led.suit && x.rank !== 'A')) keep((x) => !isLedAce(x));
     }
     // 2e. Eine Fehlfarbe mit einem kleinen Karo abstechen: dann mit der Karo 10 statt Karo 9 oder König.
     //     Die Zehn ist nicht leichter zu überstechen, bringt aber 10 Augen mehr (till; Probespiele: deutlich besser).
