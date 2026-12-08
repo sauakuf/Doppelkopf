@@ -230,8 +230,10 @@ function partiesFor(state: GameState, hands: Card[][]): Party[] {
 
 /** Schnelles Ausspielen bis zum Ende mit offenen Karten; Ergebnis aus Sicht von `seat`. */
 function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null): number {
-  const goal = goalEyes(state, parties[seat]!);
-  const value = (r: { eyes: number; specials: number }) => r.eyes + (r.eyes >= goal ? 40 : 0) + (r.eyes >= goal + 30 ? 10 : 0) + r.specials * ctx.opts.special;
+  const value = (r: { eyes: number; specials: number; party?: Party }) => {
+    const goal = goalEyes(state, r.party ?? parties[seat]!);
+    return r.eyes + (r.eyes >= goal ? 40 : 0) + (r.eyes >= goal + 30 ? 10 : 0) + r.specials * ctx.opts.special;
+  };
   // Die letzten drei Stiche mit offenen Karten genau durchrechnen (bestes Spiel aller): Da entscheiden
   // sich Fuchs und Karlchen, und die schnelle Spielregel übersieht solche Feinheiten.
   if (ctx.opts.exact && Math.max(...deal.map((h) => h.length)) <= EXACT_TRICKS) return exactEndgame(state, ctx, deal, parties, seat, first, value);
@@ -306,14 +308,14 @@ function exactEndgame(
 }
 
 /** Spielt mit offenen Karten zu Ende; Augen der Partei von `seat` und Saldo der Sonderpunkte ab jetzt. */
-function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null): { eyes: number; specials: number } {
+function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[], seat: Seat, first: Card | null): { eyes: number; specials: number; party: Party } {
   const hands = deal.map((h) => h.slice());
   const promoted = state.schweine;
-  const myParty = parties[seat]!;
-  let mineEyes = 0;
-  // Sonderpunkte ab jetzt (frühere stehen fest und ändern die Wahl nicht): + für uns, − für die Gegner.
-  let specials = 0;
-  for (const t of state.tricks) if (parties[t.winner] === myParty) mineEyes += t.eyes;
+  // Offene Hochzeit: Wer den ersten passenden Stich macht, wird in der Probe Partner (bis Stich 3).
+  let parties = parties0;
+  const c = state.contract;
+  const pending = c?.type === 'hochzeit' && c.clarifiedAtTrick === null ? c : null;
+  const done: { plays: { seat: Seat; card: Card }[]; trickNo: number }[] = [];
   let plays: { seat: Seat; card: Card }[] = (state.currentTrick?.plays ?? []).map((p) => ({ seat: p.seat, card: p.card }));
   let turn: Seat = first ? seat : state.turn!;
   let trickNo = state.tricks.length + 1;
@@ -340,26 +342,28 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[]
     plays.push({ seat: turn, card });
     if (plays.length === 4) {
       const w = plays[trickWinnerIndex(plays.map((p) => p.card), ctx.scheme, opts)]!.seat;
-      const e = plays.reduce((a, p) => a + eyes(p.card), 0);
-      if (parties[w] === myParty) mineEyes += e;
-      const sign = parties[w] === myParty ? 1 : -1;
-      const sp = ctx.sp;
-      const last = trickNo === ctx.totalTricks;
-      const winCard = plays.find((p) => p.seat === w)!.card;
-      if (sp.doppelkopf && e >= 40) specials += sign;
-      for (const p of plays) {
-        if (parties[p.seat] === parties[w]) continue;
-        if (sp.fuchs && isKaroAss(p.card)) specials += sign;
-        if (last && sp.karlchenGefangen && isKreuzBube(p.card)) specials += sign;
+      if (pending && trickNo <= 3 && parties === parties0) {
+        const trumpLed = isTrump(plays[0]!.card, ctx.scheme);
+        const counts = pending.finding === 'fehl' ? !trumpLed : pending.finding === 'trumpf' ? trumpLed : true;
+        if (w !== pending.hochzeiter && counts) parties = SEATS.map((s) => (s === pending.hochzeiter || s === w ? 're' : 'kontra'));
       }
-      if (last && sp.karlchen && isKreuzBube(winCard)) specials += sign;
-      if (last && sp.fuchsAmSchwanz && isKaroAss(winCard)) specials += sign;
+      done.push({ plays, trickNo });
       plays = [];
       turn = w;
       trickNo++;
     } else turn = nextSeat(turn);
   }
-  return { eyes: mineEyes, specials };
+  // Abrechnung mit den Parteien, wie sie am Ende feststehen.
+  const myParty = parties[seat]!;
+  let mineEyes = 0;
+  for (const t of state.tricks) if (parties[t.winner] === myParty) mineEyes += t.eyes;
+  let specials = 0;
+  for (const t of done) {
+    const r = scoreTrick(t.plays, ctx, parties, myParty, t.trickNo, promoted);
+    mineEyes += r.mine;
+    specials += r.specials;
+  }
+  return { eyes: mineEyes, specials, party: myParty };
 }
 
 function policy(
@@ -524,7 +528,7 @@ export function partyWinChance(state: GameState, seat: Seat, samples: number, rn
     const parties = partiesFor(state, deal);
     const r = playoutRaw(state, ctx, deal, parties, seat, null);
     used++;
-    if (r.eyes >= goals[parties[seat]!]) wins++;
+    if (r.eyes >= goals[r.party]) wins++;
   }
   if (used < Math.min(samples, 8)) return null;
   return wins / used;
