@@ -105,8 +105,8 @@ select { min-height: 40px; border-radius: 8px; padding: 4px 8px; background: var
 .seatinfo.active { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
 .seatinfo .tricks { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .dealer { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; }
-.badges { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.badge { font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--btn); white-space: nowrap; }
+.badges { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; justify-content: center; }
+.badge { flex: none; line-height: 1.35; font-size: 13px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--btn); white-space: nowrap; }
 .badge.re { background: var(--re); color: #fff; }
 .badge.kontra { background: var(--kontra); color: #fff; }
 .badge.said { background: var(--ink); color: var(--on-ink); }
@@ -560,7 +560,7 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .hochzeit .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .hochzeit button { flex: 1 1 140px; min-height: 46px; font-weight: 700; }
 .banner.info { background: #3f5b46; --fs: 22px; max-width: min(78%, 420px); padding: 12px 20px; line-height: 1.2; }
-.badge.role { background: var(--accent); color: #221d14; }
+.badge.role { background: var(--accent); color: #221d14; white-space: normal; flex: 0 1 auto; border-radius: 10px; text-align: center; }
 .log .kind { margin: 0 0 4px; font-weight: 700; }
 .log h2 { margin-right: 6px; }
 .banner.pig { background: #c25b7a; --fs: 30px; max-width: min(86%, 480px); }

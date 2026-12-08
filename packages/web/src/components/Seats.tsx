@@ -14,7 +14,7 @@ export function roleLabel(g: GameState, seat: Seat): string | null {
   if (c.type === 'hochzeit' && c.hochzeiter === seat) return c.clarifiedAtTrick !== null && c.partner === null ? 'Hochzeit (allein)' : `Hochzeit · ${FINDING_SHORT[c.finding ?? 'erster']}`;
   if (c.type === 'solo' && c.soloist === seat) return SOLO_LABEL[c.kind];
   if (c.type === 'armut' && c.poor === seat) return 'Armut';
-  if (c.type === 'armut' && c.partner === seat) return 'nimmt die Armut';
+  if (c.type === 'armut' && c.partner === seat) return 'nimmt Armut';
   return null;
 }
 import { BACK, POS, cardSrc, leadSeatOf, nameOf, posOf } from '../table-info';
@@ -33,9 +33,8 @@ export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: 
       {party && g.phase !== 'reservations' && !anns.some((a) => a.level === 're-kontra') && <span className={`badge ${party}`}>{partyLabel(party)}</span>}
       {anns.map((a, i) => (
         <span key={i} className="badge said">
-          {announcementLabel(a.level, a.party)}!
           {/* Haben beide Parteien angesagt, zeigt die Nummer die Reihenfolge. */}
-          {both && <span className="order"> {g.announcements.indexOf(a) + 1}.</span>}
+          {`${announcementLabel(a.level, a.party)}!${both ? `\u00a0${g.announcements.indexOf(a) + 1}.` : ''}`}
         </span>
       ))}
       {beforeFirstCard && seat === leadSeat && <span className="badge lead">kommt raus</span>}
