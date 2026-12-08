@@ -11,6 +11,9 @@ export function AnnounceLog({ table }: { table: Table }) {
       {g.contract && g.contract.type !== 'normal' && g.contract.type !== 'stille-hochzeit' && (
         <p className="kind">{contractLabel(g.contract, (s) => nameOf(table, s))}</p>
       )}
+      {g.config.rules.armutShowTrumpBack && g.contract?.type === 'armut' && g.contract.returnedTrumps !== undefined && (
+        <p className="small">Zurückgegeben: {g.contract.returnedTrumps > 0 ? 'mit Trumpf' : 'ohne Trumpf'}</p>
+      )}
       {g.announcements.length === 0 ? (
         <p className="small">Noch keine</p>
       ) : (

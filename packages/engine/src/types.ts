@@ -41,7 +41,7 @@ export type Contract =
   /** Solo. `pflicht` ist true für ein Pflichtsolo, `vorgefuehrt` für eine Vorführung. */
   | { type: 'solo'; soloist: Seat; kind: SoloKind; pflicht: boolean; vorgefuehrt: boolean }
   /** Armut: `poor` gibt seine Trümpfe ab, `partner` nimmt sie und gibt gleich viele Karten zurück. */
-  | { type: 'armut'; poor: Seat; partner: Seat | null; cardCount: number }
+  | { type: 'armut'; poor: Seat; partner: Seat | null; cardCount: number; /** Wie viele Trümpfe zurückgegeben wurden. */ returnedTrumps?: number }
   /** Kein Spiel: geschmissen oder Armut von niemandem mitgenommen. Derselbe Geber gibt neu. */
   | { type: 'geschmissen'; seat: Seat; reason: 'schmeissen' | 'armut-abgelehnt' };
 
@@ -102,6 +102,8 @@ export interface RuleSet {
   armut3: boolean;
   /** Armut mit weniger als 3 Trümpfen: mit Fehlkarten auf 3 auffüllen. Sonst gehen nur die Trümpfe weiter (till). */
   armutFill: boolean;
+  /** Am Tisch anzeigen, ob bei der Armut mit oder ohne Trumpf zurückgegeben wurde. */
+  armutShowTrumpBack: boolean;
   /** Armut mit genau 4 Trümpfen, mindestens einer davon Karo Ass oder niedriger, ohne Schweine. Alle 4 gehen an den Partner, mindestens ein Trumpf kommt zurück. */
   armut4: boolean;
   /** Schmeißen bei mindestens 7 Vollen (Asse und Zehnen). */
@@ -154,6 +156,7 @@ export const DEFAULT_RULES: RuleSet = {
   hochzeit: true,
   armut3: true,
   armutFill: false,
+  armutShowTrumpBack: false,
   armut4: true,
   schmeissenVolle: true,
   schmeissenNeunen: true,

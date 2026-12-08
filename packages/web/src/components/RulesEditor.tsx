@@ -143,6 +143,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
           <legend>Vorbehalte</legend>
           {check('hochzeit', 'Hochzeit', false, '(beide Kreuz Damen)')}
           {check('armut3', 'Armut mit höchstens 3 Trümpfen')}
+          {check('armutShowTrumpBack', 'Anzeigen, ob mit oder ohne Trumpf zurückgegeben wurde', !rules.armut3 && !rules.armut4)}
           {check('armutFill', 'Armut auf 3 Karten auffüllen', !rules.armut3, '(sonst gehen nur die Trümpfe weiter, und genauso viele kommen zurück)')}
           {check('armut4', 'Armut mit 4 Trümpfen', false, '(mindestens einer Karo Ass oder niedriger, keine Schweine; mindestens ein Trumpf kommt zurück)')}
           {check('schmeissenVolle', 'Schmeißen bei 7 Vollen', false, '(Asse und Zehnen)')}

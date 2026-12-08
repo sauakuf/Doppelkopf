@@ -320,6 +320,7 @@ function armutReturn(s: GameState, seat: Seat, ids: readonly CardId[]): void {
     fail('Bei Armut mit 4 muss mindestens ein Trumpf zurückgegeben werden');
   }
   const back = takeCards(s, seat, ids, c.cardCount);
+  c.returnedTrumps = back.filter((x) => isTrump(x, 'karo')).length;
   s.hands[c.poor]!.push(...back);
   startPlay(s, c);
 }
