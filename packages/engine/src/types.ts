@@ -229,6 +229,8 @@ export interface AnnouncementRecord {
   handSize: number;
   /** Nummer des Stichs (ab 1), während dessen angesagt wurde. */
   trickNumber: number;
+  /** Wie viele Karten im laufenden Stich schon lagen (0 = vor der ersten Karte). */
+  cardsInTrick?: number;
   /** true, wenn die Erstansage nur als Erwiderung zulässig war (TSR 6.4.4). */
   reply: boolean;
 }

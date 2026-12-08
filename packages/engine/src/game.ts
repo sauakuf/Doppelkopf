@@ -524,6 +524,7 @@ function announce(s: GameState, seat: Seat, level: AnnouncementLevel): void {
     level,
     handSize: hand,
     trickNumber: s.tricks.length + 1,
+    cardsInTrick: s.currentTrick?.plays.length ?? 0,
     reply: own < 0 && hand < minCards(s, 0, shift),
   });
 }

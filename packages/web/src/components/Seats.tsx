@@ -22,6 +22,7 @@ import { BACK, POS, cardSrc, leadSeatOf, nameOf, posOf } from '../table-info';
 export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat }) {
   const party = knownParty(g, viewer, seat);
   const anns = g.announcements.filter((a) => a.seat === seat);
+  const both = new Set(g.announcements.map((a) => a.party)).size > 1;
   const res = g.phase === 'reservations' ? g.reservations[seat] : null;
   const leadSeat = leadSeatOf(g);
   const beforeFirstCard = g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0 && g.phase !== 'finished';
@@ -33,6 +34,8 @@ export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: 
       {anns.map((a, i) => (
         <span key={i} className="badge said">
           {announcementLabel(a.level, a.party)}!
+          {/* Haben beide Parteien angesagt, zeigt die Nummer die Reihenfolge. */}
+          {both && <span className="order"> {g.announcements.indexOf(a) + 1}.</span>}
         </span>
       ))}
       {beforeFirstCard && seat === leadSeat && <span className="badge lead">kommt raus</span>}
