@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type Contract, type Party } from '@doppelkopf/engine';
+import { type Contract, type GameState, type Party } from '@doppelkopf/engine';
 import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
 import { intensityOf, playAnnounceSound, playReminderSound } from './notify';
@@ -60,8 +60,17 @@ export function useVibration(table: Table, prefs: Prefs, paused = false): void {
 export interface Banner {
   key: number;
   text: string;
-  party: Party | 'info';
+  party: Party | 'info' | 'pig';
   intensity: number;
+}
+
+const PIG_LABEL = { schwein: 'Schweine', superschwein: 'Superschweine', hyperschwein: 'Hyperschweine', wildsau: 'Wildsau' } as const;
+const RANK_LABEL: Record<string, string> = { A: 'Ass', '10': '10', K: 'König', D: 'Dame', B: 'Bube', '9': '9' };
+
+/** Text für die Einblendung der Schweine, z. B. „Computer 2: Schweine! (Karo Ass)“. */
+export function schweineNews(g: GameState, name: (seat: number) => string): string | null {
+  if (g.schweine.length === 0) return null;
+  return g.schweine.map((p) => `${name(p.holder)}: ${PIG_LABEL[p.level]}! (${p.suit === 'karo' ? 'Karo' : p.suit} ${RANK_LABEL[p.rank] ?? p.rank})`).join(' · ');
 }
 
 /** Text für die große Einblendung, wenn ein Vorbehalt feststeht oder eine Hochzeit geklärt ist. */
@@ -98,23 +107,29 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
     setBanner({ key: Date.now(), text: who === 'Du' ? `Du sagst ${label}!` : `${who}: ${label}!`, party: a.party, intensity });
     if (prefs.notifySound) playAnnounceSound(intensity);
   }, [anns, table, prefs.notifySound]);
-  // Vorbehalte und Klärung der Hochzeit
-  const news = contractNews(table.game.contract, (seat) => nameOf(table, seat));
-  const lastNews = useRef<{ key: number; text: string | null } | null>(null);
+  // Vorbehalte, Klärung der Hochzeit und Schweine
+  const name = (seat: number) => nameOf(table, seat);
+  const news = contractNews(table.game.contract, name);
+  const pigs = schweineNews(table.game, name);
+  const lastNews = useRef<{ key: number; text: string | null; pigs: string | null } | null>(null);
   useEffect(() => {
     const key = gameKeyOf(table);
     const prev = lastNews.current;
-    lastNews.current = { key, text: news };
+    lastNews.current = { key, text: news, pigs };
     // Beim ersten Anzeigen eines laufenden Spiels nichts nachmelden.
-    if (!prev || !news || (prev.key === key && prev.text === news)) return;
-    setBanner({ key: Date.now(), text: news, party: 'info', intensity: 1 });
-    if (prefs.notifySound) playAnnounceSound(1);
-  }, [news, table, prefs.notifySound]);
+    if (!prev) return;
+    const same = prev.key === key;
+    const newText = news && !(same && prev.text === news) ? news : null;
+    const newPigs = pigs && !(same && prev.pigs === pigs) ? pigs : null;
+    if (!newText && !newPigs) return;
+    setBanner({ key: Date.now(), text: [newText, newPigs].filter(Boolean).join(' '), party: newPigs && !newText ? 'pig' : 'info', intensity: newPigs ? 2 : 1 });
+    if (prefs.notifySound) playAnnounceSound(newPigs ? 2 : 1);
+  }, [news, pigs, table, prefs.notifySound]);
   const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
   useEffect(() => {
     if (!banner) return;
     // Vorbehalte (Hochzeit, Solo, Armut) bleiben 3 Sekunden länger stehen: Da gibt es mehr zu lesen.
-    const id = window.setTimeout(() => setBanner(null), hideAfter + (banner.party === 'info' ? 3000 : 0));
+    const id = window.setTimeout(() => setBanner(null), hideAfter + (banner.party === 'info' || banner.party === 'pig' ? 3000 : 0));
     return () => window.clearTimeout(id);
   }, [banner, hideAfter]);
   return banner;

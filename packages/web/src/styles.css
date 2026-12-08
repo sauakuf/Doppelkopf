@@ -563,3 +563,4 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .badge.role { background: var(--accent); color: #221d14; }
 .log .kind { margin: 0 0 4px; font-weight: 700; }
 .log h2 { margin-right: 6px; }
+.banner.pig { background: #c25b7a; --fs: 30px; max-width: min(86%, 480px); }
