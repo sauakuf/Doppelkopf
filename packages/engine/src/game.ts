@@ -14,6 +14,7 @@ import {
   type Schwein,
   type Seat,
   SCHWEIN_LEVELS,
+  HOCHZEIT_FINDINGS,
   DEFAULT_RULES,
   ANNOUNCEMENT_LEVELS,
   SEATS,
@@ -170,6 +171,7 @@ export function checkReservation(state: GameState, seat: Seat, r: Reservation): 
       return null;
     case 'hochzeit':
       if (!rules.hochzeit) return 'Hochzeit ist nicht erlaubt';
+      if (r.finding !== undefined && !HOCHZEIT_FINDINGS.includes(r.finding)) return 'Unbekannte Findungsvariante';
       return hasBothKreuzDamen(hand) ? null : 'Hochzeit nur mit beiden Kreuz Damen';
     case 'armut':
       return armutCardCount(hand, rules) !== null ? null : 'Mit dieser Hand ist keine Armut möglich';
@@ -244,7 +246,10 @@ function resolveContract(s: GameState): Contract {
     return { type: 'armut', poor, partner: null, cardCount: armutCardCount(s.hands[poor]!, s.config.rules)! };
   }
   const hochzeiter = first('hochzeit');
-  if (hochzeiter !== undefined) return { type: 'hochzeit', hochzeiter, clarifiedAtTrick: null, partner: null };
+  if (hochzeiter !== undefined) {
+    const r = res(hochzeiter);
+    return { type: 'hochzeit', hochzeiter, clarifiedAtTrick: null, partner: null, finding: (r.type === 'hochzeit' && r.finding) || 'erster' };
+  }
   const silent = order.find((seat) => hasBothKreuzDamen(s.hands[seat]!));
   if (silent !== undefined) return { type: 'stille-hochzeit', soloist: silent };
   return { type: 'normal' };
@@ -431,7 +436,11 @@ function clarifyHochzeit(s: GameState, winner: Seat): void {
   const c = s.contract;
   if (c?.type !== 'hochzeit' || c.clarifiedAtTrick !== null) return;
   const n = s.tricks.length;
-  if (winner !== c.hochzeiter) {
+  // Zählt dieser Stich für die gewählte Findung? (Fehlstich: Fehlfarbe ausgespielt; Trumpfstich: Trumpf ausgespielt)
+  const led = s.tricks[n - 1]!.plays[0]!.card;
+  const trumpLed = isTrump(led, trumpScheme(s));
+  const counts = c.finding === 'fehl' ? !trumpLed : c.finding === 'trumpf' ? trumpLed : true;
+  if (winner !== c.hochzeiter && counts) {
     c.partner = winner;
     c.clarifiedAtTrick = n;
     s.parties = SEATS.map((seat) => (seat === c.hochzeiter || seat === winner ? 're' : 'kontra'));

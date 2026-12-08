@@ -556,3 +556,7 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .lobby li { margin: 4px 0; }
 .online-chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: #1d5537; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .net-note { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: #7d5a18; color: #fff; padding: 8px 14px; border-radius: 10px; z-index: 60; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.hochzeit { margin-top: 12px; }
+.hochzeit .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hochzeit button { flex: 1 1 140px; min-height: 46px; font-weight: 700; }
+.banner.info { background: #3f5b46; }

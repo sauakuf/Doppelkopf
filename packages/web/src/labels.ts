@@ -1,4 +1,4 @@
-import type { AnnouncementLevel, Contract, Party, Reservation, ScoreItem, SoloKind } from '@doppelkopf/engine';
+import type { AnnouncementLevel, Contract, HochzeitFinding, Party, Reservation, ScoreItem, SoloKind } from '@doppelkopf/engine';
 
 export const SOLO_LABEL: Record<SoloKind, string> = {
   normal: 'Solo (normale Trümpfe)',
@@ -26,7 +26,7 @@ export function reservationLabel(r: Reservation): string {
     case 'gesund':
       return 'Gesund';
     case 'hochzeit':
-      return 'Hochzeit';
+      return r.finding && r.finding !== 'erster' ? `Hochzeit (${findingLabel(r.finding)})` : 'Hochzeit';
     case 'armut':
       return 'Armut';
     case 'schmeissen':
@@ -35,6 +35,14 @@ export function reservationLabel(r: Reservation): string {
       return SOLO_LABEL[r.kind];
   }
 }
+
+/** Wie der Partner einer Hochzeit gefunden wird. */
+export const FINDING_LABEL: Record<HochzeitFinding, string> = {
+  erster: 'erster fremder Stich',
+  fehl: 'erster Fehlstich',
+  trumpf: 'erster Trumpfstich',
+};
+export const findingLabel = (f: HochzeitFinding | undefined): string => FINDING_LABEL[f ?? 'erster'];
 
 export const partyLabel = (p: Party): string => (p === 're' ? 'Re' : 'Kontra');
 
@@ -59,10 +67,10 @@ export function contractLabel(c: Contract | null, name: (seat: number) => string
     case 'normal':
       return 'Normalspiel';
     case 'hochzeit':
-      if (c.clarifiedAtTrick === null) return `Hochzeit von ${name(c.hochzeiter)}`;
+      if (c.clarifiedAtTrick === null) return `Hochzeit von ${name(c.hochzeiter)} (${findingLabel(c.finding)})`;
       return c.partner === null
-        ? `Hochzeit von ${name(c.hochzeiter)} (allein)`
-        : `Hochzeit: ${name(c.hochzeiter)} mit ${name(c.partner)}`;
+        ? `Hochzeit von ${name(c.hochzeiter)} (allein, ${findingLabel(c.finding)})`
+        : `Hochzeit: ${name(c.hochzeiter)} mit ${name(c.partner)} (${findingLabel(c.finding)})`;
     case 'stille-hochzeit':
       return 'Normalspiel';
     case 'solo':

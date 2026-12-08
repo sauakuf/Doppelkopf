@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { type Party } from '@doppelkopf/engine';
+import { type Contract, type Party } from '@doppelkopf/engine';
 import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
 import { intensityOf, playAnnounceSound, playReminderSound } from './notify';
-import { announcementLabel } from './labels';
+import { SOLO_LABEL, announcementLabel } from './labels';
+
+const FINDING_WIN = { erster: 'den ersten fremden Stich', fehl: 'den ersten Fehlstich', trumpf: 'den ersten Trumpfstich' } as const;
 import { nameOf } from './table-info';
 
 /** Erinnert per Ton (und Hervorhebung), wenn der Mensch lange nicht reagiert. */
@@ -58,8 +60,28 @@ export function useVibration(table: Table, prefs: Prefs, paused = false): void {
 export interface Banner {
   key: number;
   text: string;
-  party: Party;
+  party: Party | 'info';
   intensity: number;
+}
+
+/** Text für die große Einblendung, wenn ein Vorbehalt feststeht oder eine Hochzeit geklärt ist. */
+export function contractNews(c: Contract | null, name: (seat: number) => string): string | null {
+  if (!c) return null;
+  switch (c.type) {
+    case 'hochzeit':
+      if (c.clarifiedAtTrick === null) return `${name(c.hochzeiter)}: Hochzeit! Partner wird, wer ${FINDING_WIN[c.finding ?? 'erster']} gewinnt.`;
+      return c.partner === null
+        ? `Kein Partner gefunden: ${name(c.hochzeiter)} spielt allein.`
+        : `${name(c.partner)} heiratet ${name(c.hochzeiter)}!`;
+    case 'solo':
+      return `${name(c.soloist)}: ${SOLO_LABEL[c.kind]}${c.pflicht ? ' (Pflicht)' : ''}!`;
+    case 'armut':
+      return c.partner === null ? `${name(c.poor)}: Armut!` : `${name(c.partner)} nimmt die Armut von ${name(c.poor)}.`;
+    case 'geschmissen':
+      return c.reason === 'schmeissen' ? `${name(c.seat)} hat geschmissen.` : 'Niemand nimmt die Armut: neu geben.';
+    default:
+      return null;
+  }
 }
 
 /** Meldet neue An- und Absagen: Einblendung (zurückgegeben) und Ton, je nach Einstellung. */
@@ -76,6 +98,18 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
     setBanner({ key: Date.now(), text: who === 'Du' ? `Du sagst ${label}!` : `${who}: ${label}!`, party: a.party, intensity });
     if (prefs.notifySound) playAnnounceSound(intensity);
   }, [anns, table, prefs.notifySound]);
+  // Vorbehalte und Klärung der Hochzeit
+  const news = contractNews(table.game.contract, (seat) => nameOf(table, seat));
+  const lastNews = useRef<{ key: number; text: string | null } | null>(null);
+  useEffect(() => {
+    const key = gameKeyOf(table);
+    const prev = lastNews.current;
+    lastNews.current = { key, text: news };
+    // Beim ersten Anzeigen eines laufenden Spiels nichts nachmelden.
+    if (!prev || !news || (prev.key === key && prev.text === news)) return;
+    setBanner({ key: Date.now(), text: news, party: 'info', intensity: 1 });
+    if (prefs.notifySound) playAnnounceSound(1);
+  }, [news, table, prefs.notifySound]);
   const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
   useEffect(() => {
     if (!banner) return;

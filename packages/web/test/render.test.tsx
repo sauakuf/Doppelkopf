@@ -127,3 +127,25 @@ describe('Oberfläche baut sich auf', () => {
     expect(out).toContain('Armut, angenommen');
   });
 });
+
+describe('Hochzeit-Findung', () => {
+  it('bietet die drei Varianten an und meldet sie groß', async () => {
+    const { Reservations } = await import('../src/components/Reservations');
+    const { contractNews } = await import('../src/hooks');
+    const { cardId } = await import('@doppelkopf/engine');
+    let t: Table | null = null;
+    for (let seed = 1; seed < 500 && !t; seed++) {
+      const c = newTable('Till', 1, seed);
+      if (c.game.hands[c.human]!.filter((x) => cardId(x).startsWith('kreuz-D')).length === 2) t = c;
+    }
+    let g = t!.game;
+    while (actorOf(g) !== t!.human) g = applyAction(g, simpleBotAction(g, actorOf(g) as Seat)!);
+    const out = html(<Reservations table={{ ...t!, game: g }} onPick={() => {}} />);
+    expect(out).toContain('einen Fehlstich');
+    expect(out).toContain('einen Trumpfstich');
+    const name = (s: number) => `S${s}`;
+    expect(contractNews({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: null, partner: null, finding: 'fehl' }, name)).toContain('ersten Fehlstich');
+    expect(contractNews({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 2, partner: 3, finding: 'fehl' }, name)).toBe('S3 heiratet S1!');
+    expect(contractNews({ type: 'normal' }, name)).toBeNull();
+  });
+});

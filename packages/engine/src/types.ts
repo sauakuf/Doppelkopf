@@ -9,10 +9,17 @@ export const nextSeat = (s: Seat): Seat => ((s + 1) % 4) as Seat;
 export type Party = 're' | 'kontra';
 export const otherParty = (p: Party): Party => (p === 're' ? 'kontra' : 're');
 
+/**
+ * Wie der Hochzeiter seinen Partner findet: wer den ersten fremden Stich macht (TSR 4.4.3), den
+ * ersten Fehlstich (Fehlfarbe ausgespielt) oder den ersten Trumpfstich. Jeweils in den ersten drei Stichen.
+ */
+export type HochzeitFinding = 'erster' | 'fehl' | 'trumpf';
+export const HOCHZEIT_FINDINGS: readonly HochzeitFinding[] = ['erster', 'fehl', 'trumpf'];
+
 /** Was ein Spieler bei der Vorbehaltsabfrage meldet (TSR 4.1). */
 export type Reservation =
   | { type: 'gesund' }
-  | { type: 'hochzeit' }
+  | { type: 'hochzeit'; finding?: HochzeitFinding }
   | { type: 'armut' }
   | { type: 'schmeissen' }
   | { type: 'solo'; kind: SoloKind };
@@ -28,7 +35,7 @@ export const levelIndex = (l: AnnouncementLevel): number => ANNOUNCEMENT_LEVELS.
 export type Contract =
   | { type: 'normal' }
   /** Hochzeit (TSR 4.4). `clarifiedAtTrick` ist 1–3, sobald geklärt; `partner` fehlt, wenn der Hochzeiter allein spielt. */
-  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null }
+  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null; finding?: HochzeitFinding }
   /** Stille Hochzeit: beide Kreuz Damen, aber kein Vorbehalt (TSR 4.4.5). Gewertet wie ein Solo. */
   | { type: 'stille-hochzeit'; soloist: Seat }
   /** Solo. `pflicht` ist true für ein Pflichtsolo, `vorgefuehrt` für eine Vorführung. */
