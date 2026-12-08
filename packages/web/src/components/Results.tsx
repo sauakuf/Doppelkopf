@@ -47,7 +47,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
   const value = Math.abs(r.reValue);
   const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
   const order = [0, 1, 2, 3].map((i) => ((human + i) % 4) as 0 | 1 | 2 | 3);
-  if (replay && game) return <Replay game={game} name={name} human={human} onClose={() => setReplay(false)} />;
+  if (replay && game) return <Replay game={game} name={name} human={human} onClose={() => setReplay(false)} next={{ label: button, onClick: onClose }} />;
   return (
     <Dialog title={title} wide onClose={escapable ? onClose : undefined}>
       {none ? (

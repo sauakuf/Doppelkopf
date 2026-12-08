@@ -575,7 +575,11 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .replay { max-width: 980px; }
 .replay-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .replay-head h2 { margin: 0; }
-.replay-head button { margin-left: auto; }
+.replay-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.replay .badge { background: rgba(34, 29, 20, 0.08); }
+.replay .badge.said { background: #221d14; color: #f3ead7; }
+.replay .badge.re { background: var(--re); color: #fff; } .replay .badge.kontra { background: var(--kontra); color: #fff; }
+.replay .badge.role { background: #d8b46a; color: #221d14; }
 .replay-table { display: grid; grid-template: 'top top top' auto 'left trick right' minmax(150px, auto) 'bottom bottom bottom' auto / 1fr minmax(170px, 1fr) 1fr; gap: 8px; margin: 10px 0; }
 .rp-seat { display: flex; flex-direction: column; gap: 2px; align-items: center; padding: 6px; border-radius: 10px; border: 2px solid transparent; }
 .rp-seat.won { border-color: #1d5537; }

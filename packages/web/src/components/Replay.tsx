@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { type GameState, type Play, applyAction, cardId, cardLabel, createGame, sortHand } from '@doppelkopf/engine';
-import { announcementLabel } from '../labels';
+import { type GameState, type Play, type Seat, applyAction, cardId, cardLabel, createGame, sortHand } from '@doppelkopf/engine';
+import { Badges } from './Seats';
 import { cardSrc } from '../table-info';
 
 /** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs. */
@@ -25,7 +25,7 @@ export function replaySteps(game: GameState): GameState[] {
  * Spiel noch einmal ansehen: alle Hände offen, Karte für Karte oder Stich für Stich vor und zurück,
  * auf Wunsch automatisch. Der Spielbericht ist solange zugeklappt.
  */
-export function Replay({ game, name, human, onClose }: { game: GameState; name: (seat: number) => string; human: number; onClose: () => void }) {
+export function Replay({ game, name, human, onClose, next }: { game: GameState; name: (seat: number) => string; human: number; onClose: () => void; next?: { label: string; onClick: () => void } }) {
   const steps = useMemo(() => replaySteps(game), [game]);
   const last = steps.length - 1;
   const [k, setK] = useState(0);
@@ -82,21 +82,21 @@ export function Replay({ game, name, human, onClose }: { game: GameState; name: 
           <span className="small">
             {k === 0 ? 'Vor der ersten Karte' : `Stich ${trickNo}, Karte ${k} von ${last}`}
           </span>
-          <button onClick={onClose}>Spielbericht öffnen</button>
+          <span className="replay-actions">
+            <button onClick={onClose}>Spielbericht öffnen</button>
+            {next && (
+              <button className="primary" onClick={next.onClick}>
+                {next.label}
+              </button>
+            )}
+          </span>
         </div>
         <div className="replay-table">
           {[0, 1, 2, 3].map((seat) => (
             <div key={seat} className={`rp-seat ${pos(seat)}${winner === seat ? ' won' : ''}`}>
-              <b>
-                {name(seat)}
-                {s.parties[seat] && <span className={`dot ${s.parties[seat]}`} title={s.parties[seat]!} />}
-              </b>
-              <span className="small">
-                {s.announcements
-                  .filter((a) => a.seat === seat)
-                  .map((a) => announcementLabel(a.level, a.party))
-                  .join(', ')}
-              </span>
+              <b>{name(seat)}</b>
+              {/* Rolle, Partei und Ansagen wie am Tisch; im Replay sind alle Karten offen. */}
+              <Badges g={s} seat={seat as Seat} viewer={seat as Seat} />
               <div className="rp-hand" aria-label={`Karten von ${name(seat)}`}>
                 {sortHand(s.hands[seat]!, scheme, s.schweine).map((c) => (
                   <img key={cardId(c)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />
