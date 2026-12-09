@@ -8,7 +8,7 @@ compatibility_date = "2026-11-01"
 directory = "../packages/web/dist"
 binding = "ASSETS"
 # Erst der Worker (Beta-Passwort) für Startseite und Server; Bilder und Skripte direkt (kostet keine Aufrufe).
-run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/usage", "/ratings", "/errors", "/room/*"]
+run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/usage", "/ratings", "/errors", "/liga/*", "/room/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
