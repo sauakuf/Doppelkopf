@@ -13,7 +13,7 @@ self.onmessage = (e: MessageEvent<Msg>) => {
   if ('review' in d && d.review) {
     let review = null;
     try {
-      review = reviewPlays(d.state, d.seat, 60);
+      review = reviewPlays(d.state, d.seat, 150);
     } catch {
       review = null;
     }

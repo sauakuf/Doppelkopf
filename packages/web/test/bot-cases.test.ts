@@ -54,3 +54,14 @@ describe('Fälle aus Tills Spielen', () => {
   });
 });
 
+
+describe('Spielanalyse in Tills Spielen', () => {
+  it('Hochzeit, Stich 1: eigenen Stich mit Karo 10 holen ist kein Fehler (der Hochzeiter spielt danach den Partner frei)', async () => {
+    const { reviewPlays, applyActions } = await import('@doppelkopf/engine');
+    const g = await decodeShared(readFileSync(new URL('./fixtures/till-hochzeit-analyse.txt', import.meta.url), 'utf8'));
+    const game = applyActions(createGame(g.config, g.hands.map((h) => h.map(parseCardId))), g.actions);
+    const r = reviewPlays(game, g.human, 60);
+    expect(r.find((x) => x.trick === 1)).toBeUndefined();
+    for (const x of r) expect(x.loss).toBeLessThan(20);
+  }, 60000);
+});
