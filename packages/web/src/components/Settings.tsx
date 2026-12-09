@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
-import { type Prefs, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout, TABLE_LAYOUTS, type TableLayout } from '../prefs';
+import { type Prefs, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout, TABLE_LAYOUTS, type TableLayout } from '../prefs';
 import { REMINDER_SOUNDS, playAnnounceSound, playReminderSound } from '../notify';
 import { DEFAULT_NORMAL_ORDER } from '../sort';
 import { useDragReorder } from '../drag';
 import { BASE, faceSrc } from '../table-info';
 import { useTick } from '../hooks';
 import { Dialog } from './Dialog';
+import { CardMark } from './CardMark';
+import { speak, speechSupported } from '../speech';
 
 export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partial<Prefs>) => void; onClose: () => void }) {
   const toggles: { key: 'showTotals' | 'highlightHighest'; label: string }[] = [
@@ -24,6 +26,7 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
           </button>
         ))}
       </div>
+      <Accessibility prefs={prefs} update={update} />
       <h3 className="sub">Tisch</h3>
       <div className="choices">
         {TABLE_LAYOUTS.map((l) => (
@@ -313,5 +316,108 @@ function DemoHand({ layout }: { layout: HandLayout }) {
         </div>
       ))}
     </div>
+  );
+}
+
+const MARK_DEMO = ['kreuz-D-1', 'pik-A-1', 'herz-10-1', 'karo-K-1'];
+
+/** Einstellungen für Menschen mit Seh- oder anderen Einschränkungen. */
+function Accessibility({ prefs, update }: { prefs: Prefs; update: (p: Partial<Prefs>) => void }) {
+  const canSpeak = speechSupported();
+  return (
+    <section aria-labelledby="a11y-head">
+      <h3 className="sub" id="a11y-head">
+        Barrierefreiheit
+      </h3>
+      <p className="small">Farbprofil</p>
+      <div className="choices three">
+        {COLOR_PROFILES.map((c) => (
+          <button
+            key={c.id}
+            className="choice"
+            aria-pressed={prefs.colorProfile === c.id}
+            // Ein besonderes Profil schaltet die Farbzeichen und das Vierfarbenblatt gleich mit ein; beides lässt sich danach wieder abwählen.
+            onClick={() => update(c.id === 'standard' ? { colorProfile: c.id } : { colorProfile: c.id, suitMarks: true, fourColor: true })}
+          >
+            <span className={`profile-demo ${c.id}`} aria-hidden="true">
+              <span className="pd-re">{c.id === 'standard' ? '' : '▲ '}Re</span>
+              <span className="pd-kontra">{c.id === 'standard' ? '' : '● '}Kontra</span>
+            </span>
+            <b>{c.name}</b>
+            <span className="small">{c.text}</span>
+          </button>
+        ))}
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={prefs.suitMarks} onChange={(e) => update({ suitMarks: e.target.checked })} />
+        <span>
+          Farbzeichen groß auf den Karten
+          <span className="small"> (♣ ♠ ♥ ♦ und Wert in der Ecke: Farben an der Form erkennbar, nicht nur an der Farbe)</span>
+        </span>
+      </label>
+      <span className={`marks-demo ${prefs.suitMarks ? 'suitmarks' : ''}`} aria-hidden="true">
+        {MARK_DEMO.map((id) => {
+          const [suit, rank] = id.split('-') as [string, string];
+          return (
+            <span key={id} className="mark-demo">
+              <img src={faceSrc(id)} alt="" />
+              <CardMark card={{ suit, rank, copy: 1 } as Card} />
+            </span>
+          );
+        })}
+      </span>
+      <p className="small">Schriftgröße</p>
+      <div className="choices four" role="group" aria-label="Schriftgröße">
+        {TEXT_SCALES.map((t) => (
+          <button key={t} className="choice textscale" aria-pressed={prefs.textScale === t} onClick={() => update({ textScale: t })}>
+            <span style={{ fontSize: `${t}%` }} aria-hidden="true">
+              Aa
+            </span>
+            {t} %
+          </button>
+        ))}
+      </div>
+      <p className="small">Gelegte Karten und Ansagen vorlesen</p>
+      {canSpeak ? (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={prefs.speech} onChange={(e) => update({ speech: e.target.checked })} />
+            <span>
+              Sprachausgabe
+              <span className="small"> (liest Ansagen, Vorbehalte, wer den Stich bekommt und „Du bist am Zug“ vor)</span>
+            </span>
+          </label>
+          {prefs.speech && (
+            <div className="subopts">
+              <label className="check">
+                <input type="checkbox" checked={prefs.speechCards} onChange={(e) => update({ speechCards: e.target.checked })} />
+                Auch jede gelegte Karte der anderen vorlesen
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={prefs.speechWait} onChange={(e) => update({ speechWait: e.target.checked })} />
+                Computer warten, bis fertig vorgelesen ist
+              </label>
+              <label className="field">
+                Sprechtempo
+                <select value={prefs.speechRate} onChange={(e) => update({ speechRate: Number(e.target.value) })}>
+                  {SPEECH_RATES.map((r) => (
+                    <option key={r.rate} value={r.rate}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button onClick={() => speak('Flauschiger Fuchs legt Kreuz Dame. Du bekommst den Stich, 25 Augen. Du bist am Zug.', prefs.speechRate, true)}>Probe anhören</button>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="small">Dieses Gerät bietet keine eingebaute Sprachausgabe an. Ein Bildschirmleser liest trotzdem alles vor.</p>
+      )}
+      <p className="small">
+        Mit Bildschirmleser (TalkBack, VoiceOver, NVDA) werden gelegte Karten, Stiche und Ansagen auch ohne Sprachausgabe angesagt. Tastatur: <kbd>H</kbd> springt
+        in die Hand, <kbd>←</kbd> <kbd>→</kbd> wählen die Karte, <kbd>Eingabe</kbd> legt sie, <kbd>T</kbd> sagt den Stich an, <kbd>W</kbd> wiederholt die letzte Meldung.
+      </p>
+    </section>
   );
 }

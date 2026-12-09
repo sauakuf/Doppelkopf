@@ -99,7 +99,35 @@ export interface Prefs {
   fourColor: boolean;
   /** Tipp-Knopf beim Spielen: zeigt, welche Karte „Schwer“ legen würde. */
   tips: boolean;
+  /** Farbprofil für bessere Sichtbarkeit (Barrierefreiheit). */
+  colorProfile: ColorProfile;
+  /** Großes Farbzeichen (♣ ♠ ♥ ♦) und Wert in der Ecke jeder Karte. */
+  suitMarks: boolean;
+  /** Schriftgröße in Prozent. */
+  textScale: number;
+  /** Eingebaute Sprachausgabe: liest Ansagen, Stiche und „Du bist am Zug“ vor. */
+  speech: boolean;
+  /** Mit Sprachausgabe auch jede gelegte Karte der anderen vorlesen. */
+  speechCards: boolean;
+  /** Sprechtempo der Sprachausgabe. */
+  speechRate: number;
+  /** Computer warten, bis die Sprachausgabe fertig ist (nur allein gegen Computer). */
+  speechWait: boolean;
 }
+
+export type ColorProfile = 'standard' | 'kontrast' | 'farbenblind';
+export const COLOR_PROFILES: readonly { id: ColorProfile; name: string; text: string }[] = [
+  { id: 'standard', name: 'Standard', text: 'Farben des gewählten Hintergrunds' },
+  { id: 'kontrast', name: 'Kontraststark', text: 'Schwarzer Tisch, weiße Schrift, gelbe Markierungen, kräftige Rahmen' },
+  { id: 'farbenblind', name: 'Farbenblind-freundlich', text: 'Re orange mit ▲, Kontra blau mit ●, Markierungen nicht nur über Farbe' },
+];
+export const TEXT_SCALES: readonly number[] = [100, 115, 130, 150];
+export const SPEECH_RATES: readonly { rate: number; name: string }[] = [
+  { rate: 0.8, name: 'langsam' },
+  { rate: 1, name: 'normal' },
+  { rate: 1.25, name: 'schnell' },
+  { rate: 1.6, name: 'sehr schnell' },
+];
 
 export type TableLayout = 'standard' | 'kompakt';
 export const TABLE_LAYOUTS: readonly { id: TableLayout; name: string; text: string }[] = [
@@ -118,7 +146,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -156,6 +184,13 @@ export function sanitizePrefs(raw: unknown): Prefs {
     tips: bool('tips'),
     vibrate: bool('vibrate'),
     fourColor: bool('fourColor'),
+    colorProfile: pick(r.colorProfile, COLOR_PROFILES.map((x) => x.id), d.colorProfile),
+    suitMarks: bool('suitMarks'),
+    textScale: pick(r.textScale, TEXT_SCALES, d.textScale),
+    speech: bool('speech'),
+    speechCards: bool('speechCards'),
+    speechRate: pick(r.speechRate, SPEECH_RATES.map((x) => x.rate), d.speechRate),
+    speechWait: bool('speechWait'),
   };
 }
 
@@ -165,6 +200,12 @@ function load(): Prefs {
     if (raw) return sanitizePrefs(JSON.parse(raw));
   } catch {
     // Kein Speicher verfügbar oder kaputte Daten: Standardwerte.
+  }
+  // Erster Besuch: Wünscht das Gerät hohen Kontrast, gleich kontraststark starten.
+  try {
+    if (window.matchMedia?.('(prefers-contrast: more)').matches) return { ...DEFAULT_PREFS, colorProfile: 'kontrast', suitMarks: true };
+  } catch {
+    // ignorieren
   }
   return DEFAULT_PREFS;
 }
@@ -184,9 +225,13 @@ export function usePrefs() {
     const root = document.documentElement;
     root.dataset.tone = t.dark ? 'dark' : 'light';
     root.classList.toggle('noanim', !prefs.animate);
+    root.dataset.profile = prefs.colorProfile;
+    root.classList.toggle('suitmarks', prefs.suitMarks);
+    root.style.fontSize = prefs.textScale === 100 ? '' : `${prefs.textScale}%`;
+    if (prefs.colorProfile === 'kontrast') root.dataset.tone = 'dark';
     root.style.setProperty('--page', t.bg);
     root.style.setProperty('--accent', t.accent);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.swatch);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', prefs.colorProfile === 'kontrast' ? '#000000' : t.swatch);
   }, [prefs]);
   const update = (p: Partial<Prefs>) => setPrefs((old) => ({ ...old, ...p }));
   return { prefs, update };

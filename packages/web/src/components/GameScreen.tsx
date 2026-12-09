@@ -38,6 +38,9 @@ import { ShareButton } from './Share';
 import { sharedFromTable } from '../share';
 import { Trick } from './TrickArea';
 import { TableRulesIntro } from './TableRules';
+import { CardMark } from './CardMark';
+import { useTableNews } from '../a11y';
+import { useSpeaking } from '../speech';
 
 /** Besonderheiten am Tisch während des Tutorials. */
 export interface TutorialTableOptions {
@@ -107,6 +110,33 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
     if (!canSeeReport) setReportOpen(false);
   }, [canSeeReport]);
   const nudge = useReminder(table, prefs, paused || !!tutorial);
+  // Barrierefreiheit: Tischgeschehen für Bildschirmleser und Sprachausgabe.
+  const news = useTableNews(table, prefs);
+  const speaking = useSpeaking();
+  const [peekHold, setPeekHold] = useState(false);
+  const canHold = alone && !ctl.remote;
+  useEffect(() => {
+    if (canHold) ctl.setHold(peekHold || (prefs.speech && prefs.speechWait && speaking));
+  }, [canHold, peekHold, speaking, prefs.speech, prefs.speechWait]);
+  const handRef = useRef<HTMLDivElement>(null);
+  // Tastenkürzel: T sagt den Stich an, W wiederholt die letzte Meldung, H springt in die Hand.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (paused || e.altKey || e.ctrlKey || e.metaKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      const k = e.key.toLowerCase();
+      if (k === 't') news.summary();
+      else if (k === 'w') news.repeat();
+      else if (k === 'h') {
+        const cards = [...(handRef.current?.querySelectorAll<HTMLButtonElement>('button.card') ?? [])];
+        (cards.find((b) => b.classList.contains('playable')) ?? cards[0])?.focus();
+      } else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   useVibration(table, prefs, paused);
   const [selected, setSelected] = useState<string[]>([]);
   const [lifted, setLifted] = useState<string | null>(null);
@@ -318,7 +348,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               key={banner.key}
               // Liegt gerade eine Entscheidung offen (Vorbehalt, Armut), rückt die Einblendung nach oben, damit sie nichts verdeckt.
               className={`banner ${banner.party} i${banner.intensity}${actor === h && g.phase !== 'playing' && g.phase !== 'finished' ? ' high' : ''}`}
-              role="status"
+              aria-hidden="true"
             >
               {banner.text}
             </div>
@@ -328,7 +358,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           ))}
           <Trick
             table={table}
-            onPeek={alone && !ctl.remote ? ctl.setHold : undefined}
+            onPeek={canHold ? setPeekHold : undefined}
             highlight={prefs.highlightHighest}
             extra={
               canSeeReport ? (
@@ -384,7 +414,23 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                   onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
                 />
               )}
-            <div className={`hands ${layoutClass}`}>
+            <div
+              className={`hands ${layoutClass}`}
+              ref={handRef}
+              role="group"
+              aria-label={`Deine Hand, ${hand.length} ${hand.length === 1 ? 'Karte' : 'Karten'}${legal.size > 0 ? `, ${legal.size} spielbar` : ''}. Pfeiltasten wechseln die Karte, Eingabetaste legt sie.`}
+              onKeyDown={(e) => {
+                const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+                if (!keys.includes(e.key)) return;
+                const cards = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button.card')];
+                const i = cards.indexOf(document.activeElement as HTMLButtonElement);
+                if (i < 0) return;
+                e.preventDefault();
+                const n = cards.length;
+                const j = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + n) % n : (i + 1) % n;
+                cards[j]?.focus();
+              }}
+            >
               {(twoRows && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
                 <div key={r} className={`hand ${layoutClass}`} style={{ ['--n' as string]: row.length }}>
               {row.map((c) => {
@@ -401,9 +447,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                     {...drag.handlers(id)}
                     onClick={() => onCard(c)}
                     aria-disabled={!(playable || selecting > 0)}
-                    aria-label={back ? `${cardLabel(c)} (aus der Armut zurück)` : cardLabel(c)}
+                    aria-label={`${cardLabel(c)}${back ? ' (aus der Armut zurück)' : ''}${suggested ? ', Tipp' : ''}${picked ? ', ausgewählt' : ''}${lifted === id ? ', angehoben: noch einmal drücken zum Legen' : ''}`}
                   >
                     <img src={cardSrc(c)} alt="" draggable={false} />
+                    <CardMark card={c} />
                   </button>
                 );
               })}
@@ -411,6 +458,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               ))}
             </div>
             </div>
+          </div>
+          <div className="sr-only" aria-live="polite" aria-relevant="additions">
+            {news.lines.map((l) => (
+              <p key={l.id}>{l.text}</p>
+            ))}
           </div>
           {error && (
             <div className="error" role="alert" onClick={() => setError(null)}>

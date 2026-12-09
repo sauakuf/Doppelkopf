@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { cardId, cardLabel, currentWinningPlayIndex, tricksPerGame } from '@doppelkopf/engine';
 import { type Table, actorOf } from '../useTable';
 import { POS, cardSrc, nameOf, posOf } from '../table-info';
+import { CardMark } from './CardMark';
 
 export function Trick({ table, highlight, children, extra, onPeek }: { table: Table; highlight: boolean; children?: React.ReactNode; extra?: React.ReactNode; onPeek?: (on: boolean) => void }) {
   const g = table.game;
@@ -33,18 +34,21 @@ export function Trick({ table, highlight, children, extra, onPeek }: { table: Ta
   return (
     <div className="trickzone">
       {children}
-      <div hidden={!!children} className={`trick ${showingLast ? 'done' : ''}`}>
+      <div hidden={!!children} className={`trick ${showingLast ? 'done' : ''}`} role="group" aria-label={showingLast ? 'Letzter Stich' : 'Stich'}>
         {plays.map((p, i) => (
-          <img
+          <span
             key={cardId(p.card)}
-            src={cardSrc(p.card)}
-            alt={`${name(p.seat)}: ${cardLabel(p.card)}`}
+            role="img"
+            aria-label={`${name(p.seat)}: ${cardLabel(p.card)}${i === best ? (showingLast ? ', gewinnt den Stich' : ', liegt vorn') : ''}`}
             className={`tc ${POS[posOf(p.seat, table.human)]} ${i === best ? 'best' : ''}`}
             style={{ zIndex: i + 1 }}
-          />
+          >
+            <img src={cardSrc(p.card)} alt="" draggable={false} />
+            <CardMark card={p.card} />
+          </span>
         ))}
       </div>
-      <p className="status" aria-live="polite">
+      <p className="status">
         {status}
         {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, tricksPerGame(g))}</span>}
       </p>
