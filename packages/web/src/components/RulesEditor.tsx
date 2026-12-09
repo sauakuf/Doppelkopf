@@ -115,6 +115,11 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
             </label>
           ))}
           {activeLevels.length > 1 && check('schweineStacked', 'Stufen bauen aufeinander auf', false, '(z. B. Superschwein nur, wenn es ein Schwein gibt)')}
+          {activeLevels.length > 1 && (
+            <p className="small indent">
+              Eine höhere Stufe gilt erst, wenn ihr Besitzer mit der ersten seiner beiden Karten ein Schwein der Stufe darunter absticht. Legt er sie vorher anders, bleiben beide normale Karo-Karten.
+            </p>
+          )}
         </fieldset>
 
         <fieldset>

@@ -368,7 +368,11 @@ function startPlay(s: GameState, contract: Contract): void {
       break;
   }
   // Schweine gelten in allen Spielen mit Normalspiel-Trümpfen außer Soli – mit Ausnahme des "normalen" Solos.
-  s.schweine = contract.type === 'solo' && contract.kind !== 'normal' ? [] : findSchweine(s);
+  const pigs = contract.type === 'solo' && contract.kind !== 'normal' ? [] : findSchweine(s);
+  // Eine Stufe, unter der eine andere im Spiel ist, wartet darauf, diese abzustechen.
+  const below = (p: Schwein) => pigs.some((q) => SCHWEIN_LEVELS.indexOf(q.level) === SCHWEIN_LEVELS.indexOf(p.level) - 1);
+  s.schweine = pigs.filter((p) => !below(p));
+  s.pendingSchweine = pigs.filter(below);
   // TSR 4.2.2: Beim Pflichtsolo spielt der Solist aus, sonst der linke Nachbar des Gebers (TSR 4.3.2).
   const leader = contract.type === 'solo' && contract.pflicht ? contract.soloist : vorhandOf(s);
   s.turn = leader;
@@ -410,8 +414,9 @@ function play(s: GameState, seat: Seat, card: Card): void {
   if (idx < 0) fail(`Spieler ${seat} hat die Karte ${cardId(card)} nicht`);
   if (!s.config.revokeAllowed?.[seat] && !legalPlays(s).some((c) => sameCard(c, card))) fail('Bedienpflicht verletzt');
 
-  hand.splice(idx, 1);
   const trick = s.currentTrick!;
+  updatePendingSchweine(s, seat, card, hand);
+  hand.splice(idx, 1);
   trick.plays.push({ seat, card });
   if (trick.plays.length < 4) {
     s.turn = nextSeat(seat);
@@ -431,6 +436,36 @@ function play(s: GameState, seat: Seat, card: Card): void {
   } else {
     s.currentTrick = { leader: winner, plays: [] };
     s.turn = winner;
+  }
+}
+
+/**
+ * Höhere Schweine (till): Legt der Besitzer die erste seiner beiden Karten in einen Stich, in dem schon ein
+ * aktives Schwein der Stufe darunter liegt, sticht er es ab und die Stufe gilt ab sofort. Legt er sie anders,
+ * bleiben beide Karten normale Karo-Karten, und Stufen darüber entfallen auch.
+ */
+export function pigActivation(s: GameState, seat: Seat, card: Card): 'activate' | 'drop' | null {
+  const p = s.pendingSchweine?.find((x) => x.holder === seat && x.suit === card.suit && x.rank === card.rank);
+  if (!p) return null;
+  const lower = SCHWEIN_LEVELS[SCHWEIN_LEVELS.indexOf(p.level) - 1];
+  const plays = s.currentTrick?.plays ?? [];
+  const beats = plays.some((x) => s.schweine.some((q) => q.level === lower && q.suit === x.card.suit && q.rank === x.card.rank));
+  return beats ? 'activate' : 'drop';
+}
+
+function updatePendingSchweine(s: GameState, seat: Seat, card: Card, hand: Card[]): void {
+  const what = pigActivation(s, seat, card);
+  if (!what) return;
+  // Nur die erste der beiden Karten entscheidet (wer sie hält, hat dann noch beide).
+  if (hand.filter((c) => c.suit === card.suit && c.rank === card.rank).length < 2) return;
+  const p = s.pendingSchweine!.find((x) => x.holder === seat && x.suit === card.suit && x.rank === card.rank)!;
+  s.pendingSchweine = s.pendingSchweine!.filter((x) => x !== p);
+  if (what === 'activate') {
+    s.schweine = [...s.schweine, p].sort((a, b) => SCHWEIN_LEVELS.indexOf(b.level) - SCHWEIN_LEVELS.indexOf(a.level));
+  } else {
+    // Entfallene Stufe: Was darauf aufbaut, kann nicht mehr kommen.
+    const lv = SCHWEIN_LEVELS.indexOf(p.level);
+    s.pendingSchweine = s.pendingSchweine.filter((x) => SCHWEIN_LEVELS.indexOf(x.level) < lv);
   }
 }
 

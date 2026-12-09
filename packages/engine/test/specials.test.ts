@@ -9,6 +9,8 @@ import {
   isTrump,
   legalReservations,
   trumpOrder,
+  botAction,
+  visibleSchweine,
 } from '../src/index.js';
 import { act, autoPlay, declareAll, handsWith, playId } from './helpers.js';
 
@@ -53,6 +55,59 @@ describe('Schweine', () => {
     0: 'kreuz-D-2 karo-10-2 karo-K-2 karo-9-2',
   } as const;
 
+  describe('Superschwein erst durch Abstechen (till)', () => {
+    // Sitz 1 spielt auf (Geber 0); Sitz 2 hat das Schwein, Sitz 3 beide Karo Zehnen.
+    const hands = handsWith({ 1: 'karo-K-1 karo-K-2 karo-B-1', 2: 'karo-A-1 karo-A-2 karo-B-2', 3: 'kreuz-D-1 karo-10-1 karo-10-2', 0: 'kreuz-D-2 karo-9-1 karo-9-2' });
+    const start = () => declareAll(createGame(cfg({ maxSchwein: 'superschwein' }), hands));
+
+    it('am Anfang gilt nur das Schwein, die Karo Zehnen warten', () => {
+      const s = start();
+      expect(s.schweine.map((x) => x.level)).toEqual(['schwein']);
+      expect(s.pendingSchweine!.map((x) => `${x.level}@${x.holder}`)).toEqual(['superschwein@3']);
+    });
+
+    it('erste Zehn auf das Schwein: Superschwein sticht es und gilt ab jetzt', () => {
+      let s = start();
+      s = playId(s, 'karo-K-1');
+      s = playId(s, 'karo-A-1');
+      s = playId(s, 'karo-10-1');
+      expect(s.schweine.map((x) => x.level)).toEqual(['superschwein', 'schwein']);
+      expect(s.pendingSchweine).toEqual([]);
+      s = playId(s, 'karo-9-1');
+      expect(s.tricks[0]!.winner).toBe(3);
+    });
+
+    it('erste Zehn ohne Schwein im Stich: beide bleiben normale Karo Zehnen', () => {
+      let s = start();
+      s = playId(s, 'karo-K-1');
+      s = playId(s, 'karo-B-2');
+      s = playId(s, 'karo-10-1');
+      expect(s.pendingSchweine).toEqual([]);
+      s = playId(s, 'karo-9-1');
+      expect(s.tricks[0]!.winner).toBe(2); // Karo Bube sticht Karo 10
+      // Später: Die zweite Zehn auf das Schwein bleibt eine Karo 10, das Schwein gewinnt.
+      s = playId(s, 'karo-A-1');
+      s = playId(s, 'karo-10-2');
+      expect(s.schweine.map((x) => x.level)).toEqual(['schwein']);
+      s = playId(s, 'karo-9-2');
+      s = playId(s, 'karo-K-2');
+      expect(s.tricks[1]!.winner).toBe(2);
+    });
+
+    it('der Computer sticht das Schwein mit der ersten Zehn ab', () => {
+      let s = start();
+      s = playId(s, 'karo-K-1');
+      s = playId(s, 'karo-A-1');
+      for (const level of ['leicht', 'mittel', 'schwer'] as const) expect(botAction(s, 3, level, () => 0.5)).toEqual({ type: 'play', seat: 3, card: 'karo-10-1' });
+    });
+
+    it('andere sehen das wartende Superschwein nicht', () => {
+      const s = start();
+      expect(visibleSchweine(s, 1).pendingSchweine).toEqual([]);
+      expect(visibleSchweine(s, 3).pendingSchweine!.length).toBe(1);
+    });
+  });
+
   it('Schwein sticht die Dulle', () => {
     let s = declareAll(createGame(cfg(), handsWith(base)));
     expect(s.schweine).toEqual([{ suit: 'karo', rank: 'A', level: 'schwein', holder: 2 }]);
@@ -66,12 +121,10 @@ describe('Schweine', () => {
     const hands = handsWith({ ...base, 3: 'kreuz-D-1 karo-10-1 karo-K-1', 0: 'kreuz-D-2 karo-10-2 karo-K-2 karo-9-1 karo-9-2' });
     expect(declareAll(createGame(cfg(), hands)).schweine.map((x) => x.level)).toEqual(['schwein']);
     const chain = handsWith({ 1: 'herz-10-1 karo-K-1 karo-K-2 karo-9-1 karo-9-2', 2: 'karo-A-1 karo-A-2', 3: 'kreuz-D-1 karo-10-1 karo-10-2', 0: 'kreuz-D-2' });
-    expect(declareAll(createGame(cfg(), chain)).schweine.map((x) => `${x.level}@${x.holder}`)).toEqual([
-      'wildsau@1',
-      'hyperschwein@1',
-      'superschwein@3',
-      'schwein@2',
-    ]);
+    const c = declareAll(createGame(cfg(), chain));
+    // Aktiv ist zunächst nur das Schwein; die höheren Stufen warten aufs Abstechen.
+    expect(c.schweine.map((x) => `${x.level}@${x.holder}`)).toEqual(['schwein@2']);
+    expect(c.pendingSchweine!.map((x) => `${x.level}@${x.holder}`)).toEqual(['wildsau@1', 'hyperschwein@1', 'superschwein@3']);
     const noSchwein = handsWith({ 1: 'karo-A-1 karo-9-1 karo-9-2', 2: 'karo-A-2', 3: 'kreuz-D-1', 0: 'kreuz-D-2' });
     expect(declareAll(createGame(cfg(), noSchwein)).schweine).toEqual([]);
   });

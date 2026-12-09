@@ -306,8 +306,13 @@ export interface GameState {
   contract: Contract | null;
   /** Abgegebene Karten der Armut, solange sie unterwegs sind. */
   armutCards: Card[] | null;
-  /** Aktive Schweine, von hoch nach niedrig (ab Spielbeginn bekannt). */
+  /** Aktive Schweine, von hoch nach niedrig. */
   schweine: Schwein[];
+  /**
+   * Höhere Stufen (z. B. Superschwein), die erst gelten, wenn ihr Besitzer mit der ersten seiner beiden
+   * Karten ein Schwein der Stufe darunter absticht (till). Bis dahin normale Karo-Karten. Von hoch nach niedrig.
+   */
+  pendingSchweine?: Schwein[];
   /** Parteizugehörigkeit je Sitz; null, solange unklar (Hochzeit vor dem Klärungsstich). */
   parties: (Party | null)[];
   tricks: Trick[];

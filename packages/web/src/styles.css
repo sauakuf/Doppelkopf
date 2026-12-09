@@ -367,7 +367,6 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .hands { width: 100%; display: flex; flex-direction: column; align-items: center; }
 .hand.gross { --cw: clamp(56px, min(11.5vw, 14.5vh), 140px); max-width: 100%; }
 .hand.gross .card { margin-right: calc(var(--cw) * -0.42); }
-.hand.gross .card.dim { margin-right: calc(var(--cw) * -0.7); }
 .hand.gross .card:last-child { margin-right: 0; }
 .hand.zwei { --cw: clamp(54px, min(11vw, 9.1vh), 150px); max-width: 100%; padding-top: 10px; }
 .hand.zwei .card { flex: none; width: var(--cw); margin-right: 6px; }
@@ -378,7 +377,6 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 @media (max-width: 600px) {
   .hand.gross { --cw: clamp(46px, 25vw, 110px); }
   .hand.gross .card { margin-right: calc(var(--cw) * -0.6); }
-  .hand.gross .card.dim { margin-right: calc(var(--cw) * -0.78); }
   .hand.zwei { --cw: calc((100vw - 52px) / 6); }
   .hand.zwei .card, .hand.zwei .card.dim { margin-right: 4px; }
 }

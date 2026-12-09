@@ -1,6 +1,6 @@
 import { type Card, cardId, createDeck, eyes, parseCardId } from './cards.js';
 import { createRng } from './random.js';
-import { applyAction, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
+import { applyAction, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, pigActivation, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction } from './simple-bot.js';
 import { gameEstimate, partyWinChance, pimcChoose, pimcScores, sampleDeal, soloEstimate } from './pimc.js';
@@ -23,6 +23,12 @@ export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', '
  */
 export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mittel', rng: () => number = Math.random): GameAction | null {
   if (level === 'random' || level === 'random+') return randomAction(state, seat, level === 'random+', rng);
+  // Höheres Schwein: Das darunterliegende Schwein liegt im Stich, und man hält noch beide Karten. Jetzt
+  // abstechen, sonst ist die Stufe für den Rest des Spiels verloren.
+  if (state.phase === 'playing' && state.turn === seat) {
+    const pig = legalPlays(state).find((c) => pigActivation(state, seat, c) === 'activate' && state.hands[seat]!.filter((x) => x.suit === c.suit && x.rank === c.rank).length === 2);
+    if (pig) return { type: 'play', seat, card: cardId(pig) };
+  }
   if (level === 'leicht') return beginnerAction(state, seat);
   switch (state.phase) {
     case 'reservations':
@@ -57,10 +63,13 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
 
 /** Spielstand aus Sicht von `seat`: Schweine anderer erst, wenn ihr Halter eine solche Karte gelegt hat. */
 export function visibleSchweine(state: GameState, seat: Seat): GameState {
-  if (state.schweine.length === 0) return state;
+  const pending = state.pendingSchweine?.filter((p) => p.holder === seat);
+  const pendingChanged = (pending?.length ?? 0) !== (state.pendingSchweine?.length ?? 0);
+  if (state.schweine.length === 0 && !pendingChanged) return state;
   const plays = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
   const seen = state.schweine.filter((p) => p.holder === seat || plays.some((x) => x.seat === p.holder && x.card.suit === p.suit && x.card.rank === p.rank));
-  return seen.length === state.schweine.length ? state : { ...state, schweine: seen };
+  if (seen.length === state.schweine.length && !pendingChanged) return state;
+  return { ...state, schweine: seen, ...(pendingChanged ? { pendingSchweine: pending } : {}) };
 }
 
 /**
@@ -564,7 +573,9 @@ export function reviewPlays(game: GameState, seat: Seat, samples = 40, minLoss =
     if (a.type === 'play' && a.seat === seat && s.phase === 'playing') {
       const legal = legalPlays(s);
       const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
-      if (faces.length > 1) {
+      // Abstechen mit einem höheren Schwein kann die Vorausschau nicht bewerten: solche Stellen auslassen.
+      const pigChoice = faces.some((c) => pigActivation(s, seat, c) === 'activate');
+      if (faces.length > 1 && !pigChoice) {
         const view = visibleSchweine(s, seat);
         const opts = { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame };
         let scores = pimcScores(view, seat, faces, samples, rng, opts);

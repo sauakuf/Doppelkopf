@@ -88,7 +88,7 @@ describe('Schweine ohne Neunen', () => {
       [hands[owner]![i], hands[1]![j]] = [hands[1]![j]!, hands[owner]![i]!];
     }
     const s = declareAll(createGame(defaultConfig(0, rules), hands));
-    expect(s.schweine.map((x) => x.level).sort()).toEqual(['schwein', 'superschwein']);
+    expect([...s.schweine, ...(s.pendingSchweine ?? [])].map((x) => x.level).sort()).toEqual(['schwein', 'superschwein']);
   });
 });
 
