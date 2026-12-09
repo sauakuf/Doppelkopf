@@ -6,6 +6,9 @@ compatibility_date = "2026-11-01"
 # Die Web-App gleich mit ausliefern (vorher bauen: npm run build -w packages/web).
 [assets]
 directory = "../packages/web/dist"
+binding = "ASSETS"
+# Erst der Worker (Beta-Passwort), dann die Dateien.
+run_worker_first = true
 
 [[durable_objects.bindings]]
 name = "ROOMS"

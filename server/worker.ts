@@ -16,14 +16,87 @@ import { SecretTable } from '../packages/web/src/net/secret-table';
 
 export interface Env {
   ROOMS: DurableObjectNamespace;
+  ASSETS: Fetcher;
+  /** Beta-Passwort (Worker-Secret). Ohne Secret ist der Server offen. */
+  BETA_PASSWORD?: string;
+}
+
+const COOKIE = 'dk_beta';
+
+async function passKey(pw: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('doppelkopf-beta:' + pw));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+
+function cookieValue(req: Request, name: string): string {
+  for (const part of (req.headers.get('cookie') ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return v.join('=');
+  }
+  return '';
+}
+
+function loginPage(wrong: boolean): Response {
+  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doppelkopf · Beta</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1f4d36;font:17px/1.4 system-ui,sans-serif;color:#f4efe2}
+form{background:#173b29;padding:28px 24px;border-radius:14px;width:min(320px,88vw);box-shadow:0 8px 30px #0006}
+h1{margin:0 0 6px;font-size:22px}p{margin:0 0 16px;opacity:.8;font-size:15px}
+input,button{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border-radius:9px;border:1px solid #4a7a60}
+input{background:#f4efe2;color:#1b1b1b;margin-bottom:12px}button{background:#e0b64a;border-color:#e0b64a;color:#1b1b1b;font-weight:600;cursor:pointer}
+.err{color:#ffb4a8;margin:-4px 0 12px;font-size:15px}</style></head><body>
+<form method="post" action="/beta-login"><h1>Doppelkopf</h1><p>Geschlossene Beta. Bitte das Passwort eingeben, das gilt dann auf diesem Gerät.</p>
+${wrong ? '<div class="err">Falsches Passwort.</div>' : ''}<input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
+<button>Weiter</button></form></body></html>`;
+  return new Response(html, { status: wrong ? 401 : 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+/** Prüft das Beta-Passwort. Liefert eine Antwort, wenn die Anfrage nicht durch darf, sonst null. */
+async function betaGate(req: Request, url: URL, env: Env): Promise<Response | null> {
+  const pw = env.BETA_PASSWORD;
+  if (!pw) return null;
+  // Manifest und Symbole lädt der Browser ohne Cookie; sie verraten nichts.
+  if (url.pathname === '/manifest.webmanifest' || url.pathname.startsWith('/icons/')) return null;
+  const want = await passKey(pw);
+  if (url.pathname === '/beta-login' && req.method === 'POST') {
+    const form = await req.formData().catch(() => null);
+    const given = String(form?.get('pw') ?? '');
+    if (!sameText(await passKey(given), want)) return loginPage(true);
+    return new Response(null, {
+      status: 303,
+      headers: {
+        location: '/',
+        'set-cookie': `${COOKIE}=${want}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`,
+        'cache-control': 'no-store',
+      },
+    });
+  }
+  // Browser: Cookie (wird auch beim WebSocket mitgeschickt). Apps: ?key=<Passwort>.
+  const key = url.searchParams.get('key');
+  if (sameText(cookieValue(req, COOKIE), want) || (key !== null && sameText(await passKey(key), want))) return null;
+  if (req.headers.get('Upgrade') === 'websocket' || url.pathname === '/server-info') {
+    return new Response('Passwort fehlt', { status: 401, headers: { 'access-control-allow-origin': '*' } });
+  }
+  if (req.method === 'GET' && (req.headers.get('accept') ?? '').includes('text/html')) return loginPage(false);
+  return new Response('Passwort fehlt', { status: 401 });
 }
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    const denied = await betaGate(req, url, env);
+    if (denied) return denied;
     // Die App erkennt daran, dass sie von diesem Server kommt, und trägt ihn als Serveradresse ein.
     if (url.pathname === '/server-info') return Response.json({ doppelkopf: 1 }, { headers: { 'access-control-allow-origin': '*' } });
     const m = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname);
+    if (!m && env.ASSETS) return env.ASSETS.fetch(req);
     if (!m) return new Response('Doppelkopf-Server läuft.', { headers: { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
     const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]!));
