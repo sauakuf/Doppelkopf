@@ -50,6 +50,26 @@ export interface SessionState {
   bockLeft?: number;
   /** Nachgespieltes, geteiltes Spiel: zählt nicht in Archiv und Statistik. */
   replay?: boolean;
+  /** Online: Im laufenden Spiel hat (zeitweise) ein Computer für diesen Teilnehmer gespielt. */
+  standIn?: boolean[];
+  /** Online: so viele gewertete Spiele hat ein Computer (zumindest zeitweise) für den Teilnehmer gespielt. */
+  standInGames?: number[];
+  /** Online: wurde in dieser Runde einmal vom Computer vertreten (kein Strafpunkt für ein fehlendes Pflichtsolo). */
+  excused?: boolean[];
+}
+
+/** Spielt gerade ein Computer vertretungsweise für diesen (menschlichen) Teilnehmer? */
+export const isStandingIn = (s: SessionState, p: number): boolean => !!s.excused?.[p] && !!s.players[p]?.computer;
+
+/**
+ * Online: Ein Computer übernimmt den Platz eines Teilnehmers ohne Verbindung (on) oder gibt ihn zurück.
+ * Das laufende Spiel zählt dann als vertreten; ein fehlendes Pflichtsolo kostet den Teilnehmer nichts mehr.
+ */
+export function setStandIn(s: SessionState, p: number, on: boolean): SessionState {
+  const players = s.players.map((q, i) => (i === p ? { ...q, computer: on, level: on ? ('mittel' as const) : undefined } : q));
+  if (!on) return { ...s, players };
+  const flag = (a: boolean[] | undefined) => s.players.map((_, i) => i === p || (a?.[i] ?? false));
+  return { ...s, players, standIn: flag(s.standIn), excused: flag(s.excused) };
 }
 
 /** Wie die Runde nach einem Aufhören-Wunsch enden soll. */
@@ -104,7 +124,8 @@ function configFor(s: SessionState, dealer: number, forcedPlayer: number | null)
       rules: JSON.parse(JSON.stringify(s.settings.rules)),
       // Spielsitz 3 gilt als Geber, damit Sitz 0 (links vom echten Geber) Vorhand ist.
       dealer: 3,
-      owesPflichtsolo: seatPlayers.map((p) => s.owesPflichtsolo[p]!) as GameConfig['owesPflichtsolo'],
+      // Wer gerade vom Computer vertreten wird, schuldet in diesem Spiel kein Pflichtsolo (der Computer spielt es nicht für ihn).
+      owesPflichtsolo: seatPlayers.map((p) => s.owesPflichtsolo[p]! && !isStandingIn(s, p)) as GameConfig['owesPflichtsolo'],
       forcedSoloist: forcedSeat >= 0 ? (forcedSeat as Seat) : null,
       dealsLeft: Math.max(0, totalDeals(s) - s.dealsDone - 1),
       totalDeals: totalDeals(s),
@@ -126,8 +147,8 @@ export function nextGame(s: SessionState): NextGame | null {
   if (s.finished) return null;
   const rules = s.settings.rules;
   const n = s.players.length;
-  const owing = (p: number) => s.owesPflichtsolo[p] === true;
-  const open = s.owesPflichtsolo.filter(Boolean).length;
+  const owing = (p: number) => s.owesPflichtsolo[p] === true && !isStandingIn(s, p);
+  const open = s.players.filter((_, p) => owing(p)).length;
   const remaining = totalDeals(s) - s.dealsDone;
 
   if (s.endAfterDeals != null && s.dealsDone >= s.endAfterDeals) return null;
@@ -172,8 +193,13 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
     const both = new Set(game.announcements.map((a) => a.party)).size === 2;
     if (soloLost || tie || both) bockLeft += s.players.length;
   }
+  // Vertretung mitzählen; im nächsten Spiel gilt als vertreten, wer weiter vom Computer gespielt wird.
+  const standInGames = s.standIn ? s.players.map((_, i) => (s.standInGames?.[i] ?? 0) + (s.standIn![i] && report.result.scoring !== 'kein-spiel' ? 1 : 0)) : s.standInGames;
+  const standIn = s.excused ? s.players.map((_, i) => isStandingIn(s, i)) : s.standIn;
   let out: SessionState = {
     ...s,
+    ...(standIn ? { standIn } : {}),
+    ...(standInGames ? { standInGames } : {}),
     bockLeft,
     owesPflichtsolo: owes,
     totals,
@@ -237,7 +263,8 @@ function finishSession(s: SessionState): SessionState {
     const rounds = s.endedEarly ? Math.ceil(s.dealsDone / s.players.length) : s.settings.rounds;
     const roundsPlayed = s.players.map(() => rounds);
     s.owesPflichtsolo.forEach((owes, offender) => {
-      if (!owes) return;
+      // Wer zeitweise vom Computer vertreten wurde, bekommt keine Strafpunkte.
+      if (!owes || s.excused?.[offender]) return;
       const points = rules.pflichtsoloPenaltyPerRound * roundsPlayed[offender]!;
       if (points === 0) return;
       penalties.push({ player: offender, points: -points, reason: 'pflichtsolo-fehlt' });

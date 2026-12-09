@@ -1,5 +1,5 @@
 import { type BotLevel, type BotStyle, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, advance, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withdrawVote } from '../table-logic';
+import { type Table, actorOf, advance, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
 
@@ -10,12 +10,6 @@ export interface CoreClock {
 }
 
 const humansOf = (t: Table) => t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
-
-/** Für einen Spieler zieht ein Computer (Mittel) oder wieder er selbst. */
-export const withComputer = (t: Table, p: number, on: boolean): Table => ({
-  ...t,
-  session: { ...t.session, players: t.session.players.map((q, i) => (i === p ? { ...q, computer: on, level: on ? 'mittel' : undefined } : q)) },
-});
 
 /**
  * Ein Online-Tisch ohne eigenes Gerät des Gastgebers (läuft auf dem Server): dieselben Abläufe wie

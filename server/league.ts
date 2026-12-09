@@ -256,12 +256,18 @@ export class League {
     return m;
   }
 
-  /** Rechnet ein Spiel in eine Wertung ein. `start` liefert Startwerte für Teilnehmer ohne Eintrag; `keep` sagt, wer gespeichert wird. */
-  private rate(scope: string, keys: readonly string[], totals: readonly number[], deals: number, now: number, start: (who: string) => number = () => RATING_START, keep: (who: string) => boolean = () => true) {
+  /**
+   * Rechnet ein Spiel in eine Wertung ein. `start` liefert Startwerte für Teilnehmer ohne Eintrag; `keep` sagt, wer
+   * gespeichert wird; `shares` je Teilnehmer der Anteil selbst gespielter Spiele (Vertretung durch den Computer).
+   */
+  private rate(scope: string, keys: readonly string[], g: FinishedGame, now: number, opts: { start?: (who: string) => number; keep?: (who: string) => boolean } = {}) {
+    const { totals, deals, shares } = g;
+    const start = opts.start ?? (() => RATING_START);
+    const keep = opts.keep ?? (() => true);
     const known = this.scores(scope, keys);
     const ratings: Ratings = {};
     for (const k of new Set(keys)) ratings[k] = known.get(k)?.rating ?? start(k);
-    for (const e of rateTable(ratings, keys, totals, deals)) {
+    for (const e of rateTable(ratings, keys, totals, deals, shares)) {
       if (!keep(e.key)) continue;
       this.sql.exec(
         `INSERT INTO score (scope, who, rating, games) VALUES (?, ?, ?, ?) ON CONFLICT(scope, who) DO UPDATE SET rating = excluded.rating, games = excluded.games`,
@@ -285,7 +291,7 @@ export class League {
     // Ein Konto zweimal am Tisch zählt nicht.
     const humans = who.filter((w) => !w.startsWith(BOT));
     if (new Set(humans).size !== humans.length) return;
-    this.rate('global', who, g.totals, g.deals, now, undefined, (w) => !w.startsWith('gast:'));
+    this.rate('global', who, g, now, { keep: (w) => !w.startsWith('gast:') });
 
     const allAccounts = who.length >= GROUP_MIN_PLAYERS && who.every((w) => !w.startsWith(BOT) && !w.startsWith('gast:'));
     if (!allAccounts) return;
@@ -294,8 +300,8 @@ export class League {
       const gid = String(c.gid);
       const group = this.group(gid)!;
       const startOf = (w: string) => group.members.find((m) => m.id === w)?.start ?? RATING_START;
-      this.rate(`g:${gid}`, who, g.totals, g.deals, now, startOf);
-      this.rate(`s:${gid}:${group.season}`, who, g.totals, g.deals, now, startOf);
+      this.rate(`g:${gid}`, who, g, now, { start: startOf });
+      this.rate(`s:${gid}:${group.season}`, who, g, now, { start: startOf });
     }
   }
 

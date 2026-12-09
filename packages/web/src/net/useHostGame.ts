@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
+import { withComputer } from '../table-logic';
 import { viewFor } from './redact';
-import { withComputer } from './host-core';
 import type { HostRoom } from './room';
 
 /** Menschen am Tisch, die gerade verbunden sind (Teilnehmer-Nummern). */

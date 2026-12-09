@@ -1,4 +1,4 @@
-import { type BotLevel, type BotStyle, dealsPlayed, ratingKey } from '@doppelkopf/engine';
+import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey } from '@doppelkopf/engine';
 import { HostRoom } from './room';
 import { type CoreClock, HostCore } from './host-core';
 import type { Link } from './transport';
@@ -26,6 +26,8 @@ export interface FinishedGame {
   totals: number[];
   /** Gespielte Runden (ohne geschmissene). */
   deals: number;
+  /** Je Teilnehmer der Anteil selbst gespielter Spiele (der Rest: vom Computer vertreten). Fehlt: alle 1. */
+  shares?: number[];
 }
 
 export class SecretTable {
@@ -59,7 +61,7 @@ export class SecretTable {
             const s = t.session;
             const keys = s.players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
             const accounts = this.room.accounts();
-            this.onGame({ keys, computer: s.players.map((p) => !humans.has(p.name)), accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)), totals: [...s.totals], deals: dealsPlayed(s) });
+            this.onGame({ keys, computer: s.players.map((p) => !humans.has(p.name)), accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)), totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
           };
           this.core = core;
         },

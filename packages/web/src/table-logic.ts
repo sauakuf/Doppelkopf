@@ -17,6 +17,7 @@ import {
   resolveQuitVote,
   resolveTableSettings,
   setQuitRequest,
+  setStandIn,
   type BotLevel,
   type BotStyle,
   type RuleSet,
@@ -203,3 +204,14 @@ export function announcementTracker() {
   };
 }
 
+/**
+ * Für einen Spieler zieht ein Computer (Mittel) oder wieder er selbst. Der Computer spielt kein
+ * Pflichtsolo für ihn, auch nicht im laufenden Spiel.
+ */
+export function withComputer(t: Table, p: number, on: boolean): Table {
+  const session = setStandIn(t.session, p, on);
+  const seat = t.next.seatPlayers.indexOf(p);
+  if (!on || seat < 0 || !t.game.config.owesPflichtsolo[seat]) return { ...t, session };
+  const owesPflichtsolo = t.game.config.owesPflichtsolo.map((o, i) => o && i !== seat) as typeof t.game.config.owesPflichtsolo;
+  return { ...t, session, game: { ...t.game, config: { ...t.game.config, owesPflichtsolo } }, next: { ...t.next, config: { ...t.next.config, owesPflichtsolo } } };
+}

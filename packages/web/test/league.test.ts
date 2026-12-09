@@ -60,6 +60,23 @@ describe('Gruppen, Startwerte und Saisons', () => {
     expect(() => l.groupBoard(fremd.id, g.id)).toThrow(LeagueError);
   });
 
+  it('Vertretung durch den Computer: unter der Hälfte selbst gespielt keine Wertung, sonst anteilig', async () => {
+    const l = newLeague();
+    const { acc, g } = await fourInGroup(l);
+    const secrets = acc.slice(0, 4).map((a) => a.secret);
+    await l.record({ ...game(secrets, [20, 0, 0, -20]), shares: [7 / 16, 1, 1, 1] });
+    const board = l.groupBoard(acc[0]!.id, g.id);
+    expect(board.players.find((p) => p.name === 'Till')).toMatchObject({ games: 0, rating: 120 });
+    expect(board.players.find((p) => p.name === 'Carla')!.games).toBe(1);
+    await l.record({ ...game(secrets, [20, 0, 0, -20]), shares: [1, 1, 1, 1] });
+    await l.record({ ...game(secrets, [20, 0, 0, -20]), shares: [0.5, 1, 1, 1] });
+    const h = l.groupBoard(acc[0]!.id, g.id).history[acc[0]!.id]!.map((x) => x.r);
+    // Zweites Plus nur halb so groß (gerundet), weil Till nur die Hälfte selbst gespielt hat.
+    expect(h).toHaveLength(2);
+    expect(h[1]! - h[0]!).toBeGreaterThan(0);
+    expect(h[1]! - h[0]!).toBeLessThan(h[0]! - 120);
+  });
+
   it('Saison endet mit 4 Stimmen; danach alle bei 120, die Dauerwertung läuft weiter', async () => {
     const l = newLeague();
     const { acc, g } = await fourInGroup(l);

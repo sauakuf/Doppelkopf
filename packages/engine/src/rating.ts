@@ -97,8 +97,11 @@ export function migrateComputerKeys<T>(book: Readonly<Record<string, T>>): Recor
  * Wertet ein beendetes Spiel aus: `keys` und `totals` je Teilnehmer (gleiche Reihenfolge), `deals` die Zahl
  * der Runden. Ein Eintrag je verschiedenem Schlüssel. Alle Änderungen rechnen mit den Werten vor dem Spiel. Ohne gespielte Runde: nichts.
  */
-export function rateTable(ratings: Readonly<Ratings>, rawKeys: readonly string[], rawTotals: readonly number[], deals: number): RatingEntry[] {
+export function rateTable(ratings: Readonly<Ratings>, rawKeys: readonly string[], rawTotals: readonly number[], deals: number, rawShares?: readonly number[]): RatingEntry[] {
   if (deals <= 0 || rawKeys.length !== rawTotals.length) return [];
+  // Anteil selbst gespielter Spiele je Schlüssel (Vertretung durch den Computer): Änderung anteilig, unter der Hälfte keine.
+  const shareOf = new Map<string, number>();
+  rawKeys.forEach((k, i) => shareOf.set(k, Math.min(shareOf.get(k) ?? 1, rawShares?.[i] ?? 1)));
   // Gleiche Schlüssel (z. B. zwei gleich starke Computer) zählen als ein Teilnehmer mit ihrem Mittelwert.
   const sums = new Map<string, [number, number]>();
   rawKeys.forEach((k, i) => {
@@ -109,11 +112,14 @@ export function rateTable(ratings: Readonly<Ratings>, rawKeys: readonly string[]
   const totals = keys.map((k) => sums.get(k)![0] / sums.get(k)![1]);
   if (keys.length < 2) return [];
   const r = keys.map((k) => ratings[k] ?? RATING_START);
-  return keys.map((key, i) => {
+  return keys.flatMap((key, i) => {
+    const share = shareOf.get(key) ?? 1;
+    if (share < MIN_OWN_SHARE) return [];
+    // Die Mitspieler rechnen mit dem Rangwert des Vertretenen, als hätte er selbst gespielt.
     const others = keys.flatMap((_, j) => (j === i ? [] : [{ rating: r[j]!, points: totals[j]! }]));
     const before = r[i]!;
-    const delta = round1(ratingChange({ own: before, points: totals[i]!, others, deals }));
-    return { key, before, after: round1(before + delta), delta };
+    const delta = round1(ratingChange({ own: before, points: totals[i]!, others, deals }) * share);
+    return [{ key, before, after: round1(before + delta), delta }];
   });
 }
 
@@ -122,6 +128,15 @@ export function applyRating(ratings: Readonly<Ratings>, entries: readonly Rating
   const out = { ...ratings };
   for (const e of entries) out[e.key] = e.after;
   return out;
+}
+
+/** Unter diesem Anteil selbst gespielter Spiele fließt eine Spielrunde nicht in den eigenen Rangwert ein. */
+export const MIN_OWN_SHARE = 0.5;
+
+/** Je Teilnehmer der Anteil der gewerteten Spiele, die er selbst (ohne Computer-Vertretung) gespielt hat. */
+export function ownShares(s: SessionState): number[] {
+  const deals = dealsPlayed(s);
+  return s.players.map((_, i) => (deals > 0 ? Math.max(0, deals - (s.standInGames?.[i] ?? 0)) / deals : 1));
 }
 
 /** Gespielte Runden (Gaben) einer Spielrunde, ohne geschmissene. */
@@ -137,6 +152,6 @@ export function rateSession(
   keyOf: (player: number) => string = (i) => ratingKey(session.players[i]!),
 ): { ratings: Ratings; entries: RatingEntry[] } {
   if (!session.finished) return { ratings: { ...ratings }, entries: [] };
-  const entries = rateTable(ratings, session.players.map((_, i) => keyOf(i)), session.totals, dealsPlayed(session));
+  const entries = rateTable(ratings, session.players.map((_, i) => keyOf(i)), session.totals, dealsPlayed(session), ownShares(session));
   return { ratings: applyRating(ratings, entries), entries };
 }
