@@ -29,15 +29,27 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     title: 'Abstechen, aber hoch genug',
-    situation: 'Ein Gegner spielt Kreuz Ass aus, dein Partner bedient. Du hast kein Kreuz. Hinter dir sitzt noch ein Gegner, und beide Füchse sind noch im Spiel.',
+    situation: 'Kreuz ist schon einmal gelaufen. Jetzt spielt ein Gegner Kreuz Ass aus, dein Partner bedient. Du hast kein Kreuz mehr. Hinter dir sitzt noch ein Gegner, der vermutlich auch frei ist, und beide Füchse sind noch im Spiel.',
     trick: [
       ['Gegner', 'kreuz-A-1'],
       ['Partner', 'kreuz-9-1'],
     ],
     hand: ['karo-9-1', 'karo-K-1', 'karo-B-1', 'herz-D-1', 'pik-A-1', 'herz-K-1'],
-    best: ['karo-B'],
-    ok: ['herz-D'],
-    explain: 'Mit Karo 9 oder König kann der Gegner hinter dir einfach mit dem Fuchs drübergehen: Er bekommt das Ass und bringt seinen Fuchs nach Hause. Mit dem Karo Buben geht das nicht mehr.',
+    best: ['herz-D'],
+    ok: ['karo-B'],
+    explain: 'Im zweiten Kreuz-Durchgang ist der Gegner hinter dir oft schon frei und sticht über. Mit Karo 9 oder König geht er einfach mit dem Fuchs drüber, bekommt das Ass und bringt seinen Fuchs nach Hause. Der Karo Bube hält schon mehr, verliert aber gegen jeden höheren Buben. Mit der Herz Dame bist du ziemlich sicher.',
+  },
+  {
+    title: 'Erster Kreuz-Durchgang: Fuchs drauf',
+    situation: 'Ein Gegner spielt im ersten Kreuz-Durchgang das Kreuz Ass aus, dein Partner bedient. Du hast kein Kreuz. Bisher hat niemand Kreuz abgeworfen, und hinter dir sitzt noch ein Gegner.',
+    trick: [
+      ['Gegner', 'kreuz-A-1'],
+      ['Partner', 'kreuz-9-1'],
+    ],
+    hand: ['karo-A-1', 'karo-9-1', 'karo-B-1', 'herz-D-1', 'pik-A-1', 'herz-K-1'],
+    best: ['karo-A'],
+    ok: ['karo-B', 'herz-D'],
+    explain: 'Kreuz hat acht Karten, und im ersten Durchgang muss der Gegner hinter dir fast immer noch bedienen. Dann kann er nicht überstechen, und dein Fuchs holt das Ass mit 11 Augen plus seinen eigenen 11 sicher nach Hause. Buben oder Dame gewinnen auch, bringen aber weniger und kosten dich einen hohen Trumpf.',
   },
   {
     title: 'Den Fuchs nicht verschenken',
@@ -47,8 +59,9 @@ export const PUZZLES: Puzzle[] = [
       ['Gegner', 'karo-9-2'],
     ],
     hand: ['karo-A-1', 'karo-K-1', 'pik-B-1', 'herz-10-1', 'kreuz-K-1', 'pik-9-1'],
-    best: ['pik-B', 'karo-K'],
-    explain: 'Trumpf muss bedient werden. Der Fuchs wäre hier riskant: Hat der Gegner hinter dir eine höhere Dame oder die Dulle, ist er weg und zählt für die Gegner. Gib einen kleinen Trumpf und heb den Fuchs für einen sicheren Stich auf.',
+    best: ['karo-K'],
+    ok: ['pik-B'],
+    explain: 'Trumpf muss bedient werden. Der Fuchs wäre hier riskant: Hat der Gegner hinter dir eine höhere Dame oder die Dulle, ist er weg und zählt für die Gegner. Dein Pik Bube kann den Stich auch nicht mehr retten, er ist kleiner als die Dame. Also gib den König: Er bringt deinem Partner 4 Augen, und den Buben hebst du auf, weil er später noch einen Stich holen kann.',
   },
   {
     title: 'Den Fuchs sicher nach Hause bringen',
@@ -94,8 +107,8 @@ export const PUZZLES: Puzzle[] = [
       ['Partner', 'karo-9-1'],
     ],
     hand: ['karo-K-1', 'karo-10-1', 'pik-B-1', 'kreuz-D-1', 'pik-A-1'],
-    best: ['pik-B'],
-    explain: 'Den Stich kann niemand mehr holen. Dann gib so wenig Augen wie möglich: Ein Bube zählt 2, der König 4, die Zehn 10. Die Kreuz Dame wäre verschwendet.',
+    best: ['karo-K', 'pik-B'],
+    explain: 'Den Stich kann niemand mehr holen. Dann gib wenig Augen und behalte deine starken Trümpfe. Bube (2 Augen) und König (4 Augen) sind beide gut: Der Bube spart 2 Augen, der König lässt dir den höheren Trumpf für einen späteren Stich. Die Zehn verschenkt 10 Augen, und die Kreuz Dame wäre verschwendet.',
   },
 ];
 
