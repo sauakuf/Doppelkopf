@@ -1,4 +1,4 @@
-import { type GameAction, type NextGame, type PlayerStats, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, sessionStats } from '@doppelkopf/engine';
+import { type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, rateSession, ratingKey, sessionStats } from '@doppelkopf/engine';
 import type { Table } from './useTable';
 
 /**
@@ -49,6 +49,34 @@ const TABLE_KEY = 'doppelkopf.table.v1';
 const ARCHIVE_KEY = 'doppelkopf.rounds.v1';
 const ARCHIVE_MAX = 100;
 const STATS_KEY = 'doppelkopf.stats.v1';
+const RATING_KEY = 'doppelkopf.rating.v1';
+const RATING_HISTORY_MAX = 2000;
+
+/** Ein Punkt im Rangverlauf: Zeit (ISO) und Rangwert nach dem Spiel. */
+export interface RatingPoint {
+  t: string;
+  r: number;
+}
+
+/** Rangliste auf diesem Gerät: aktuelle Werte und Verlauf je Spieler („Du“ und die Computer nach Stärke). */
+export interface RatingBook {
+  ratings: Ratings;
+  history: Record<string, RatingPoint[]>;
+}
+
+/** Schlüssel eines Teilnehmers einer lokalen Runde (Teilnehmer 0 bist du). */
+export const localRatingKey = (s: SessionState, i: number) => (i === 0 ? 'Du' : ratingKey(s.players[i]!));
+
+/** Rechnet die Spiele einer Runde in die Rangliste ein (reine Funktion, für Tests). */
+export function addRoundToBook(book: RatingBook, s: SessionState, now = new Date()): RatingBook {
+  const { ratings, games } = rateSession(book.ratings, s, (i) => localRatingKey(s, i));
+  const history = { ...book.history };
+  const t = now.toISOString();
+  for (const entries of games) {
+    for (const e of entries) history[e.key] = [...(history[e.key] ?? []), { t, r: e.after }].slice(-RATING_HISTORY_MAX);
+  }
+  return { ratings, history };
+}
 
 export function serializeTable(t: Table, now = new Date()): SavedTable {
   return {
@@ -120,7 +148,16 @@ export function loadStats(): PlayerStats[] {
   return Array.isArray(raw) ? (raw as PlayerStats[]).filter((p) => p && typeof p.name === 'string' && p.modes && typeof p.modes === 'object') : [];
 }
 
+export function loadRatings(): RatingBook {
+  const raw = read<Partial<RatingBook>>(RATING_KEY);
+  return {
+    ratings: raw?.ratings && typeof raw.ratings === 'object' ? raw.ratings : {},
+    history: raw?.history && typeof raw.history === 'object' ? raw.history : {},
+  };
+}
+
 export function archiveRound(s: SessionState): void {
   write(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
   write(STATS_KEY, mergeStats(loadStats(), sessionStats(s)));
+  write(RATING_KEY, addRoundToBook(loadRatings(), s));
 }

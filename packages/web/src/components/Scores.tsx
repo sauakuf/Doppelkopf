@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { type Party, SEATS, type SessionState, knownParty, mergeStats, sessionStats } from "@doppelkopf/engine";
 import { Dialog } from "./Dialog";
 import { HistoryView } from './HistoryView';
+import { RatingView } from './RatingView';
 import { StatsView } from "./StatsView";
 import { loadStats } from "../persist";
 import { type Table } from "../useTable";
@@ -175,8 +176,8 @@ export function Scores({
 }
 
 /** Statistik: diese Runde oder alle Runden (auch am Rundenende aufrufbar). */
-export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState; initial?: "runde" | "alle" | "verlauf"; onClose: () => void }) {
-  const [tab, setTab] = useState<"runde" | "alle" | "verlauf">(initial);
+export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState; initial?: "runde" | "alle" | "verlauf" | "rang"; onClose: () => void }) {
+  const [tab, setTab] = useState<"runde" | "alle" | "verlauf" | "rang">(initial);
   return (
     <Dialog title="Statistik" wide onClose={onClose}>
       <div className="row tabs">
@@ -189,9 +190,14 @@ export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState
         <button className={tab === "verlauf" ? "primary" : ""} onClick={() => setTab("verlauf")}>
           Verlauf
         </button>
+        <button className={tab === "rang" ? "primary" : ""} onClick={() => setTab("rang")}>
+          Rangliste
+        </button>
       </div>
       {tab === "verlauf" ? (
         <HistoryView />
+      ) : tab === "rang" ? (
+        <RatingView s={s} />
       ) : (
         <StatsView key={tab} stats={tab === "runde" ? sessionStats(s) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s))} />
       )}

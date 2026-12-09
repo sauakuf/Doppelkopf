@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Seat, botAction, cardId } from '@doppelkopf/engine';
-import { SecretTable, type SocketLike } from '../src/net/secret-table';
+import { type FinishedGame, SecretTable, type SocketLike } from '../src/net/secret-table';
+import { MemoryRatingDb, ratingsResponse, recordFinished } from '../../../server/ratings';
 import type { ToClient } from '../src/net/protocol';
 import { actorOf } from '../src/table-logic';
 
@@ -79,5 +80,44 @@ describe('Server-Tisch (geheim)', () => {
     expect(table.core!.table.session.games.length).toBe(games);
     anna.send({ t: 'ready', game: games });
     expect(table.core!.table.session.games.length).toBe(games + 1);
+  });
+
+  it('meldet jedes beendete Spiel einmal an die Rangliste (Menschen nach Namen, Computer nach Stärke)', async () => {
+    const { clock, flush } = fakeClock();
+    const finished: FinishedGame[] = [];
+    const db = new MemoryRatingDb();
+    const table = new SecretTable(clock, (g) => {
+      finished.push(g);
+      recordFinished(db, g);
+    });
+    const till = socket();
+    const anna = socket();
+    table.connect(till.ws);
+    till.send({ t: 'hello', name: 'Till', token: 't' });
+    table.connect(anna.ws);
+    anna.send({ t: 'hello', name: 'Anna', token: 'a' });
+    till.send({ t: 'start', rounds: 1, level: 'leicht' });
+    const players = [till, anna];
+    for (let i = 0; i < 400; i++) {
+      flush();
+      const full = table.core!.table;
+      if (full.game.phase === 'finished') break;
+      const p = full.next.seatPlayers[actorOf(full.game)!]!;
+      if (p > 1) continue;
+      const seat = full.next.seatPlayers.indexOf(p) as Seat;
+      players[p]!.send({ t: 'act', action: botAction(players[p]!.last()!.table.game, seat, 'leicht') });
+    }
+    flush();
+    expect(finished).toHaveLength(1);
+    const g = finished[0]!;
+    expect([...g.keys].sort()).toEqual(['Anna', 'Computer 1 (leicht)', 'Computer 2 (leicht)', 'Till']);
+    expect(g.computer[g.keys.indexOf('Till')]).toBe(false);
+    expect(g.computer[g.keys.indexOf('Computer 1 (leicht)')]).toBe(true);
+    if (g.result.scoring !== 'kein-spiel') {
+      const res = (await ratingsResponse(db, new URL('http://x/ratings?names=Till,Anna')).json()) as { players: { key: string; games: number; rating: number; history: unknown[] }[] };
+      expect(res.players.map((p) => p.games)).toEqual([1, 1]);
+      expect(res.players[0]!.history).toHaveLength(1);
+      expect(res.players[0]!.rating).not.toBe(120);
+    }
   });
 });

@@ -1,4 +1,4 @@
-import type { BotLevel } from '@doppelkopf/engine';
+import { type BotLevel, type GameResult, ratingKey } from '@doppelkopf/engine';
 import { HostRoom } from './room';
 import { type CoreClock, HostCore } from './host-core';
 import type { Link } from './transport';
@@ -16,13 +16,24 @@ export interface SocketLike {
  * wer den Tisch eröffnet hat, bekommt nur seine eigene Sicht. Dieselbe Klasse läuft im Cloudflare-
  * Worker und im Testserver auf dem eigenen Rechner.
  */
+/** Ein beendetes Spiel am Server-Tisch: Ranglisten-Schlüssel auf Sitz 0–3 und das Ergebnis. */
+export interface FinishedGame {
+  keys: string[];
+  /** Saß auf dem Sitz ein Computer (von Anfang an, nicht nur vertretungsweise)? */
+  computer: boolean[];
+  result: GameResult;
+}
+
 export class SecretTable {
   readonly room: HostRoom;
   core: HostCore | null = null;
   private links = 0;
   lastSeen: number;
 
-  constructor(private clock: CoreClock) {
+  constructor(
+    private clock: CoreClock,
+    private onGame?: (g: FinishedGame) => void,
+  ) {
     this.lastSeen = clock.now();
     this.room = new HostRoom(
       '',
@@ -35,7 +46,18 @@ export class SecretTable {
         withdraw() {},
         presence() {},
         start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number) => {
-          if (!this.core) this.core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime);
+          if (this.core) return;
+          const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime);
+          // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
+          const humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
+          core.onGameFinished = (t) => {
+            const result = t.game.result;
+            if (!result || !this.onGame) return;
+            const players = t.next.seatPlayers.map((i) => t.session.players[i]!);
+            const keys = players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
+            this.onGame({ keys, computer: players.map((p) => !humans.has(p.name)), result });
+          };
+          this.core = core;
         },
       },
       { remoteHost: true },

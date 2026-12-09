@@ -11,14 +11,19 @@
  * Server-Tisch (role=secret): Hier spielt der Server selbst. Er mischt, verteilt, rechnet die Computer
  * und schickt jedem nur seine eigene Sicht; auch wer den Tisch eröffnet, ist ein normaler Mitspieler.
  * Wer danach mit role=client kommt, sitzt am selben Tisch.
+ *
+ * Rangliste: Jedes beendete Spiel an einem Server-Tisch geht an das Durable Object `RatingsStore`
+ * (SQLite, eine Instanz „global“). Abfrage: GET /ratings bzw. /ratings?names=a,b (siehe ratings.ts).
  */
-import { SecretTable } from '../packages/web/src/net/secret-table';
+import { type FinishedGame, SecretTable } from '../packages/web/src/net/secret-table';
+import { SqlRatingDb, ratingsResponse, recordFinished } from './ratings';
 import { RoomMeter, reportUsage } from './usage';
 
 export { Usage } from './usage';
 
 export interface Env {
   ROOMS: DurableObjectNamespace;
+  RATINGS: DurableObjectNamespace;
   /** Ungefährer Tageszähler fürs Gratis-Kontingent (server/usage.ts). */
   USAGE?: DurableObjectNamespace;
   ASSETS: Fetcher;
@@ -107,6 +112,7 @@ export default {
     if (env.USAGE && !isRoom) ctx.waitUntil(reportUsage(env.USAGE, { w: 1 }).catch(() => undefined));
     // Die App erkennt daran, dass sie von diesem Server kommt, und trägt ihn als Serveradresse ein.
     if (url.pathname === '/server-info') return Response.json({ doppelkopf: 1 }, { headers: { 'access-control-allow-origin': '*' } });
+    if (url.pathname === '/ratings' && req.method === 'GET') return ratingsStub(env).fetch(req);
     const m = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname);
     if (!m && env.ASSETS) return env.ASSETS.fetch(req);
     if (!m) return new Response('Doppelkopf-Server läuft.', { headers: { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' } });
@@ -116,6 +122,26 @@ export default {
   },
 };
 
+const ratingsStub = (env: Env) => env.RATINGS.get(env.RATINGS.idFromName('global'));
+
+/** Rangliste aller Server-Tische (SQLite im Durable Object). */
+export class RatingsStore {
+  private db: SqlRatingDb;
+
+  constructor(state: DurableObjectState, _env: Env) {
+    this.db = new SqlRatingDb(state.storage.sql);
+  }
+
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+    if (req.method === 'POST' && url.pathname === '/game') {
+      recordFinished(this.db, (await req.json()) as FinishedGame);
+      return new Response('ok');
+    }
+    return ratingsResponse(this.db, url);
+  }
+}
+
 export class Room {
   private host: WebSocket | null = null;
   private clients = new Map<string, WebSocket>();
@@ -123,9 +149,20 @@ export class Room {
   private secret: SecretTable | null = null;
   private meter: RoomMeter;
 
-  constructor(_state: DurableObjectState, env: Env) {
+  constructor(
+    _state: DurableObjectState,
+    private env: Env,
+  ) {
     this.meter = new RoomMeter(env.USAGE);
   }
+
+  /** Beendetes Spiel an die Rangliste melden (Fehler dort halten das Spiel nicht auf). */
+  private reportGame = (g: FinishedGame) => {
+    if (!this.env.RATINGS) return;
+    ratingsStub(this.env)
+      .fetch('https://ratings/game', { method: 'POST', body: JSON.stringify(g) })
+      .catch(() => {});
+  };
 
   async fetch(req: Request): Promise<Response> {
     const role = new URL(req.url).searchParams.get('role');
@@ -157,7 +194,7 @@ export class Room {
         ws.close(1008, 'kein Tisch');
         return;
       }
-      this.secret = new SecretTable({ set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() });
+      this.secret = new SecretTable({ set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() }, this.reportGame);
     }
     this.secret.connect({
       send: (t) => ws.send(t),

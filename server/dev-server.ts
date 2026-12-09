@@ -5,12 +5,19 @@
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { SecretTable } from '../packages/web/src/net/secret-table';
+import { MemoryRatingDb, ratingsResponse, recordFinished } from './ratings';
 
 const port = Number(process.argv[2] ?? 8787);
 interface Relay { host: WebSocket | null; clients: Map<string, WebSocket>; next: number; secret: SecretTable | null }
 const rooms = new Map<string, Relay>();
 const clock = { set: (f: () => void, ms: number) => setTimeout(f, ms), clear: (id: unknown) => clearTimeout(id as NodeJS.Timeout), now: () => Date.now() };
-const http = createServer((req, res) => {
+const ratings = new MemoryRatingDb();
+const http = createServer(async (req, res) => {
+  if (req.url?.startsWith('/ratings')) {
+    const r = ratingsResponse(ratings, new URL(req.url, 'http://x'));
+    res.writeHead(r.status, Object.fromEntries(r.headers));
+    return res.end(await r.text());
+  }
   if (req.url === '/server-info') {
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
     return res.end('{"doppelkopf":1}');
@@ -34,7 +41,7 @@ http.on('upgrade', (req, socket, head) => {
         send(ws, { type: 'error', text: 'Dieser Spielcode ist schon vergeben.' });
         return ws.close();
       }
-      room.secret ??= new SecretTable(clock);
+      room.secret ??= new SecretTable(clock, (g) => recordFinished(ratings, g));
       room.secret.connect({
         send: (t) => ws.send(t),
         close: () => ws.close(),

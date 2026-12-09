@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type GameState, type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
 import { type Table, actorOf, advance, newTable, quitAlone, resolveVote, setBotLevel, toggleQuit, withdrawVote } from '../src/useTable';
-import { archiveEntry, restoreTable, serializeTable } from '../src/persist';
+import { addRoundToBook, archiveEntry, restoreTable, serializeTable } from '../src/persist';
 import { REMINDER_SOUNDS } from '../src/notify';
 import { sanitizePrefs } from '../src/prefs';
 
@@ -38,6 +38,23 @@ describe('Spielstand speichern', () => {
 
   it('lehnt fremde Versionen ab', () => {
     expect(() => restoreTable({ version: 2 } as never)).toThrow();
+  });
+});
+
+describe('Rangliste auf dem Gerät', () => {
+  it('führt dich als „Du“ und die Computer nach Stärke, mit einem Verlaufspunkt je Spiel', () => {
+    let t = playOut(newTable('Du', 4, 9));
+    for (let i = 0; i < 3; i++) t = playOut(advance(t, 10 + i));
+    const s = advance(t, 20).session;
+    const played = s.games.filter((g) => g.report.result.scoring !== 'kein-spiel').length;
+    const book = addRoundToBook({ ratings: {}, history: {} }, s, new Date('2026-12-09T12:00:00Z'));
+    expect(book.history['Du']).toHaveLength(played);
+    expect(Object.keys(book.ratings)).toContain('Du');
+    expect(Object.keys(book.ratings).some((k) => /^Computer 1 \(/.test(k))).toBe(true);
+    // Zweite Runde baut auf der ersten auf.
+    const again = addRoundToBook(book, s);
+    expect(again.history['Du']).toHaveLength(2 * played);
+    expect(again.history['Du']![played]!.r).not.toBe(120);
   });
 });
 

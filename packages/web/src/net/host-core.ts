@@ -23,6 +23,8 @@ export class HostCore {
   private timer: unknown = null;
   private blockUntil = 0;
   private ann = { key: -1, count: 0 };
+  /** Wird einmal je beendetem Spiel aufgerufen (z. B. für die Rangliste auf dem Server). */
+  onGameFinished: ((t: Table) => void) | null = null;
 
   constructor(
     private room: HostRoom,
@@ -84,7 +86,15 @@ export class HostCore {
 
   private set(t: Table) {
     const gameChanged = gameKeyOf(t) !== gameKeyOf(this.table);
+    const justFinished = !gameChanged && t.game.phase === 'finished' && this.table.game.phase !== 'finished';
     this.table = t;
+    if (justFinished && !t.session.replay) {
+      try {
+        this.onGameFinished?.(t);
+      } catch {
+        // Rangliste darf das Spiel nie aufhalten.
+      }
+    }
     if (gameChanged) this.ready = [];
     if (!t.pendingVote) this.votes = {};
     this.changed();
