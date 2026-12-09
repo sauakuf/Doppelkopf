@@ -24,6 +24,7 @@ import { sortByOrder } from '../sort';
 import { useDragReorder } from '../drag';
 import { cardSrc, myPlayer, nameOf } from '../table-info';
 import { revealedSchweine, useAnnounceBanner, useReminder, useVibration } from '../hooks';
+import { isMuted, setMuted } from '../notify';
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat } from './Chat';
@@ -269,6 +270,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </div>
         <div className="tools">
           {tools}
+          <MuteButton />
           <GearMenu>
             <label className="field">
               Tempo
@@ -459,6 +461,25 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
 }
 
 /** Zahnrad in der Kopfzeile: Einstellungen und seltene Aktionen, damit der Tisch Platz hat. */
+/** Ton schnell aus- und wieder einschalten (Ansagen, Erinnerungen), ohne die Einstellungen zu ändern. */
+function MuteButton() {
+  const [on, setOn] = useState(isMuted);
+  return (
+    <button
+      className={`mute${on ? ' on' : ''}`}
+      aria-pressed={on}
+      aria-label={on ? 'Ton einschalten' : 'Ton stummschalten'}
+      title={on ? 'Ton ist aus. Klicken zum Einschalten.' : 'Ton stummschalten'}
+      onClick={() => {
+        setMuted(!on);
+        setOn(!on);
+      }}
+    >
+      {on ? '🔇' : '🔊'}
+    </button>
+  );
+}
+
 export function GearMenu({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {

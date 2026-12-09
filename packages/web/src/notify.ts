@@ -48,7 +48,27 @@ export const REMINDER_SOUNDS: readonly ReminderSound[] = [
   { id: 'turmglocke', name: 'Turmglocke', notes: bell(392, [0], 2.2, 0.18, 2.4) },
 ];
 
+/** Stummschalter am Tisch: gilt für diesen Tab, bis er wieder ausgeschaltet wird (auch nach Neuladen). */
+const MUTE_KEY = 'doppelkopf.muted';
+let muted = (() => {
+  try {
+    return sessionStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+export const isMuted = () => muted;
+export function setMuted(on: boolean): void {
+  muted = on;
+  try {
+    sessionStorage.setItem(MUTE_KEY, on ? '1' : '0');
+  } catch {
+    // egal
+  }
+}
+
 function playNotes(notes: readonly Note[]): void {
+  if (muted) return;
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
