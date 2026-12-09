@@ -1,7 +1,7 @@
 import { type BotLevel, type BotStyle, BOT_STYLES, type GameAction, type QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import type { ToClient, ToHost } from './protocol';
+import { QUICK_EMOJIS, type ToClient, type ToHost } from './protocol';
 
 export interface RoomPlayer {
   name: string;
@@ -18,6 +18,7 @@ export interface RoomHandlers {
   withdraw(player: number): void;
   /** Verbindung eines Mitspielers ist weg (false) oder wieder da (true). */
   presence(player: number, online: boolean): void;
+
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
   start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[]): void;
 }
@@ -89,6 +90,8 @@ export class HostRoom {
           return this.handlers.vote(player, m.choice === 'sofort' ? 'sofort' : 'volle-runden');
         case 'withdraw':
           return this.handlers.withdraw(player);
+        case 'emoji':
+          return this.emoji(player, String(m.e ?? ''));
         case 'start':
           if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal', m.rules, Array.isArray(m.tips) ? m.tips.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : []);
           return;
@@ -162,6 +165,32 @@ export class HostRoom {
       const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, ...(this.remoteHost ? { secret: true } : {}) };
       this.last.set(i, msg);
       p.link?.send(msg);
+    });
+  }
+
+  private lastEmoji = new Map<number, number>();
+
+  /** Schnell-Emoji an alle (höchstens eins pro Sekunde und Teilnehmer, nur aus der festen Liste). */
+  emoji(player: number, e: string, now = Date.now()) {
+    if (!(QUICK_EMOJIS as readonly string[]).includes(e)) return;
+    if (now - (this.lastEmoji.get(player) ?? 0) < 1000) return;
+    this.lastEmoji.set(player, now);
+    this.broadcast({ t: 'emoji', player, e });
+    this.emojiSubs.forEach((f) => f(player, e));
+  }
+
+  private emojiSubs: ((player: number, e: string) => void)[] = [];
+  /** Für die eigene Anzeige des Gastgebers. Liefert eine Abmeldung. */
+  onEmoji(cb: (player: number, e: string) => void): () => void {
+    this.emojiSubs.push(cb);
+    return () => (this.emojiSubs = this.emojiSubs.filter((f) => f !== cb));
+  }
+
+  /** Letzten Stand noch einmal an alle Verbundenen (nach einer Unterbrechung des Gastgebers). */
+  resend() {
+    this.players.forEach((p, i) => {
+      const last = this.last.get(i);
+      if (last && p.link) p.link.send(last);
     });
   }
 

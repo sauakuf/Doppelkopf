@@ -15,6 +15,7 @@ export function roleLabel(g: GameState, seat: Seat): string | null {
   if (c.type === 'armut' && c.partner === seat) return 'nimmt Armut';
   return null;
 }
+import { SeatEmoji } from './Emojis';
 import { BACK, POS, cardSrc, leadSeatOf, nameOf, posOf } from '../table-info';
 
 export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat }) {
@@ -49,6 +50,7 @@ export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; ac
   return (
     <div className={`seatinfo ${active ? 'active' : ''}`}>
       <strong>{nameOf(table, seat)}</strong>
+      <SeatEmoji player={table.next.seatPlayers[seat]} />
       {seat !== table.human && table.session.players[table.next.seatPlayers[seat]!]?.level && (
         <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
       )}

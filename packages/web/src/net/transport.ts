@@ -15,7 +15,10 @@ export interface Link {
 export interface HostEndpoint {
   /** Neuer Mitspieler verbunden. */
   onLink(cb: (link: Link) => void): void;
+  /** Fehlermeldung; ein leerer Text heißt: Problem behoben. */
   onError(cb: (text: string) => void): void;
+  /** Nach einer Unterbrechung wieder verbunden (dann den letzten Stand neu schicken). */
+  onResume?(cb: () => void): void;
   close(): void;
 }
 
@@ -119,33 +122,75 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
     return { onLink: (cb) => links.push(cb), onError: (cb) => errors.push(cb), close: () => peer.destroy() };
   }
   // Server: eine WebSocket für den Gastgeber, Nachrichten tragen die Kennung des Mitspielers.
-  const ws = await openSocket(`${serverBase(cfg)}/room/${code}?role=host`);
+  // Bricht sie ab, verbindet der Gastgeber sich mit seinem Schlüssel neu; der Server hält die
+  // Mitspieler solange fest (2 Minuten) und meldet danach, wer noch da ist.
+  const key = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
   const clients = new Map<string, { msg: ((m: unknown) => void)[]; close: (() => void)[] }>();
-  ws.onmessage = (e) => {
-    const m = JSON.parse(String(e.data)) as { type: 'join' | 'leave' | 'msg' | 'error'; id?: string; data?: unknown; text?: string };
-    if (m.type === 'error') return emitError(m.text ?? 'Serverfehler');
-    const id = m.id!;
-    if (m.type === 'join') {
-      const c = { msg: [] as ((m: unknown) => void)[], close: [] as (() => void)[] };
-      clients.set(id, c);
-      emitLink(
-        buffered({
-          send: (data) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ to: id, data })),
-          listen: (cb) => c.msg.push(cb),
-          onClose: (cb) => c.close.push(cb),
-          close: () => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ kick: id })),
-        }),
-      );
-    } else if (m.type === 'leave') {
-      clients.get(id)?.close.forEach((f) => f());
-      clients.delete(id);
-    } else clients.get(id)?.msg.forEach((f) => f(m.data));
+  let ws: WebSocket = await openSocket(`${serverBase(cfg)}/room/${code}?role=host&key=${key}`);
+  let closedByUser = false;
+  const dropClient = (id: string) => {
+    clients.get(id)?.close.forEach((f) => f());
+    clients.delete(id);
   };
-  ws.onclose = () => {
+  const wire = (sock: WebSocket) => {
+    sock.onmessage = (e) => {
+      const m = JSON.parse(String(e.data)) as { type: 'join' | 'leave' | 'msg' | 'error' | 'sync'; id?: string; ids?: string[]; data?: unknown; text?: string };
+      if (m.type === 'error') return emitError(m.text ?? 'Serverfehler');
+      if (m.type === 'sync') {
+        const still = new Set(m.ids ?? []);
+        for (const id of [...clients.keys()]) if (!still.has(id)) dropClient(id);
+        resumed.forEach((f) => f());
+        return;
+      }
+      const id = m.id!;
+      if (m.type === 'join') {
+        const c = { msg: [] as ((m: unknown) => void)[], close: [] as (() => void)[] };
+        clients.set(id, c);
+        emitLink(
+          buffered({
+            send: (data) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ to: id, data })),
+            listen: (cb) => c.msg.push(cb),
+            onClose: (cb) => c.close.push(cb),
+            close: () => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ kick: id })),
+          }),
+        );
+      } else if (m.type === 'leave') dropClient(id);
+      else clients.get(id)?.msg.forEach((f) => f(m.data));
+    };
+    sock.onclose = () => {
+      if (closedByUser || sock !== ws) return;
+      void resume();
+    };
+  };
+  const resumed: (() => void)[] = [];
+  const resume = async () => {
+    emitError('Verbindung zum Server unterbrochen, verbinde neu …');
+    const until = Date.now() + 100_000;
+    for (let i = 0; Date.now() < until && !closedByUser; i++) {
+      await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** i, 8000)));
+      try {
+        const next = await openSocket(`${serverBase(cfg)}/room/${code}?role=host&key=${key}`);
+        ws = next;
+        wire(next);
+        emitError('');
+        return;
+      } catch {
+        // weiter versuchen
+      }
+    }
     emitError('Die Verbindung zum Server ist abgebrochen.');
-    for (const c of clients.values()) c.close.forEach((f) => f());
+    for (const id of [...clients.keys()]) dropClient(id);
   };
-  return { onLink: (cb) => links.push(cb), onError: (cb) => errors.push(cb), close: () => ws.close() };
+  wire(ws);
+  return {
+    onLink: (cb) => links.push(cb),
+    onError: (cb) => errors.push(cb),
+    onResume: (cb) => resumed.push(cb),
+    close: () => {
+      closedByUser = true;
+      ws.close();
+    },
+  };
 }
 
 /**

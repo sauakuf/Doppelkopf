@@ -10,7 +10,10 @@ import { PRESETS, ruleErrors } from '../rules';
 import { RulesEditor } from './RulesEditor';
 import { withOwnTag } from '../own-rules';
 import { HostRoom } from '../net/room';
-import { type HostEndpoint, type Link, type NetConfig, type Way, joinHost, openHost } from '../net/transport';
+import { type LiveLink, reconnecting } from '../net/reconnect';
+import { setErrorContext } from '../error-report';
+import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
+import { type HostEndpoint, type NetConfig, type Way, joinHost, openHost } from '../net/transport';
 import { newRoomCode, normalizeCode } from '../net/protocol';
 import { useHostGame } from '../net/useHostGame';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
@@ -73,7 +76,7 @@ function testPeerServer(): NetConfig['peerServer'] {
 
 export type OnlineSession =
   | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig }
-  | { kind: 'client'; link: Link; code: string; cfg: NetConfig; secret?: boolean };
+  | { kind: 'client'; link: LiveLink; code: string; cfg: NetConfig; secret?: boolean };
 
 /** Einstieg: Name, Weg, Tisch eröffnen oder mit Code beitreten. */
 export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string }) {
@@ -117,8 +120,8 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
       const roomCode = newRoomCode();
       try {
         if (c.way === 'server' && c.secret) {
-          const link = await joinHost(cfg, roomCode, true);
-          link.send({ t: 'hello', name, token: c.token });
+          const first = await joinHost(cfg, roomCode, true);
+          const link = reconnecting(first, () => joinHost(cfg, roomCode), { t: 'hello', name, token: c.token });
           onReady({ kind: 'client', link, code: roomCode, cfg, secret: true });
           return;
         }
@@ -142,8 +145,8 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
     setBusy('Verbinde …');
     try {
       const roomCode = normalizeCode(code);
-      const link = await joinHost(cfg, roomCode);
-      link.send({ t: 'hello', name, token: c.token });
+      const first = await joinHost(cfg, roomCode);
+      const link = reconnecting(first, () => joinHost(cfg, roomCode), { t: 'hello', name, token: c.token });
       onReady({ kind: 'client', link, code: roomCode, cfg });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -249,7 +252,10 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
   const [netError, setNetError] = useState<string | null>(null);
   useEffect(() => {
     s.room.setHandlers({ lobby: setNames, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
-    s.endpoint.onError(setNetError);
+    s.endpoint.onError((t) => setNetError(t || null));
+    // Nach einer kurzen Unterbrechung bekommen alle den letzten Stand noch einmal.
+    s.endpoint.onResume?.(() => s.room.resend());
+    setErrorContext(`Online-Tisch ${s.code}, Gastgeber`);
   }, [s]);
   const leave = () => {
     s.room.kickAll('Der Gastgeber hat den Tisch geschlossen.');
@@ -379,14 +385,22 @@ function HostGame({
   netError: string | null;
 }) {
   const ctl = useHostGame(s.room, () => table, { blockMs: prefs.blockSeconds * 1000, paused });
+  const [emojis, setEmojis] = useState<EmojiMap>({});
+  useEffect(() => s.room.onEmoji((p, e) => setEmojis((m) => addEmoji(m, p, e))), [s.room]);
   const offline = ctl.table.session.players.filter((_p, i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link).map((p) => p.name);
   return (
     <>
+      <EmojiContext.Provider value={emojis}>
       <GameScreen
         ctl={ctl}
         prefs={prefs}
         paused={paused}
-        tools={<span className="online-chip">Online · {s.code}</span>}
+        tools={
+          <>
+            <span className="online-chip">Online · {s.code}</span>
+            <EmojiButton onPick={(e) => s.room.emoji(0, e)} />
+          </>
+        }
         menu={
           <>
             {menu}
@@ -395,6 +409,7 @@ function HostGame({
         }
         onNewRound={onLeave}
       />
+      </EmojiContext.Provider>
       {(offline.length > 0 || netError) && (
         <div className="net-note" role="status">
           {netError ?? `${offline.join(', ')} ist nicht verbunden, ein Computer spielt solange.`}
@@ -407,6 +422,10 @@ function HostGame({
 /** Mitspieler: warten, dann das Spiel. */
 export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
   const st = useClientConnection(s.link);
+  useEffect(() => {
+    setErrorContext(`Online-Tisch ${s.code}${s.secret ? ' (Server)' : ''}, Mitspieler`);
+    return () => setErrorContext('');
+  }, [s]);
   const leave = () => {
     s.link.close();
     onLeave();
@@ -429,7 +448,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
   return (
     <div className="app">
       <Dialog title={`Tisch ${s.code}`}>
-        <p>Du bist verbunden. {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
+        <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">
           {st.lobby.map((n, i) => (
@@ -472,11 +491,17 @@ function ClientGame({
   );
   return (
     <>
+      <EmojiContext.Provider value={st.emojis ?? {}}>
       <GameScreen
         ctl={ctl}
         prefs={prefs}
         paused={paused}
-        tools={<span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>}
+        tools={
+          <>
+            <span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>
+            <EmojiButton onPick={(e) => s.link.send({ t: 'emoji', e })} />
+          </>
+        }
         menu={
           <>
             {menu}
@@ -485,10 +510,17 @@ function ClientGame({
         }
         onNewRound={onLeave}
       />
-      {(offline.length > 0 || hostGone) && (
+      </EmojiContext.Provider>
+      {st.reconnecting ? (
         <div className="net-note" role="status">
-          {offline.join(', ')} ist nicht verbunden, ein Computer spielt solange.
+          Verbindung unterbrochen, verbinde neu … Du behältst deinen Platz und deine Karten.
         </div>
+      ) : (
+        (offline.length > 0 || hostGone) && (
+          <div className="net-note" role="status">
+            {hostGone && !offline.length ? 'Der Gastgeber ist gerade nicht verbunden.' : `${offline.join(', ')} ist nicht verbunden, ein Computer spielt solange.`}
+          </div>
+        )
       )}
     </>
   );

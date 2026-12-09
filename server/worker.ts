@@ -20,12 +20,16 @@ import { SqlRatingDb, ratingsResponse, recordFinished } from './ratings';
 import { RoomMeter, reportUsage } from './usage';
 
 export { Usage } from './usage';
+export { ErrorLog } from './errors';
+import { logServerError } from './errors';
 
 export interface Env {
   ROOMS: DurableObjectNamespace;
   RATINGS: DurableObjectNamespace;
   /** Ungefährer Tageszähler fürs Gratis-Kontingent (server/usage.ts). */
   USAGE?: DurableObjectNamespace;
+  /** Fehlerberichte (server/errors.ts). */
+  ERRORS?: DurableObjectNamespace;
   ASSETS: Fetcher;
   /** Beta-Passwort (Worker-Secret). Ohne Secret ist der Server offen. */
   BETA_PASSWORD?: string;
@@ -112,6 +116,10 @@ export default {
     if (env.USAGE && !isRoom) ctx.waitUntil(reportUsage(env.USAGE, { w: 1 }).catch(() => undefined));
     // Die App erkennt daran, dass sie von diesem Server kommt, und trägt ihn als Serveradresse ein.
     if (url.pathname === '/server-info') return Response.json({ doppelkopf: 1 }, { headers: { 'access-control-allow-origin': '*' } });
+    if (url.pathname === '/errors' && env.ERRORS && (req.method === 'GET' || req.method === 'POST')) {
+      const r = await env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
+      return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' } });
+    }
     if (url.pathname === '/ratings' && req.method === 'GET') return ratingsStub(env).fetch(req);
     const m = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname);
     if (!m && env.ASSETS) return env.ASSETS.fetch(req);
@@ -156,6 +164,16 @@ export class Room {
     this.meter = new RoomMeter(env.USAGE);
   }
 
+  /** Fehler am Server-Tisch abfangen und melden, statt den Tisch abstürzen zu lassen. */
+  private guard(f: () => void) {
+    try {
+      f();
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      logServerError(this.env.ERRORS, err.message, err.stack, 'Server-Tisch');
+    }
+  }
+
   /** Beendetes Spiel an die Rangliste melden (Fehler dort halten das Spiel nicht auf). */
   private reportGame = (g: FinishedGame) => {
     if (!this.env.RATINGS) return;
@@ -172,7 +190,7 @@ export class Room {
     this.meter.watch(server);
     if (role === 'secret') this.acceptSecret(server, true);
     else if (this.secret) this.acceptSecret(server, false);
-    else if (role === 'host') this.acceptHost(server);
+    else if (role === 'host') this.acceptHost(server, new URL(req.url).searchParams.get('key') ?? '');
     else this.acceptClient(server);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -194,12 +212,12 @@ export class Room {
         ws.close(1008, 'kein Tisch');
         return;
       }
-      this.secret = new SecretTable({ set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() }, this.reportGame);
+      this.secret = new SecretTable({ set: (f, ms) => setTimeout(() => this.guard(f), ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() }, this.reportGame);
     }
     this.secret.connect({
       send: (t) => ws.send(t),
       close: () => ws.close(1000, 'raus'),
-      onMessage: (cb) => ws.addEventListener('message', (e) => cb(String(e.data))),
+      onMessage: (cb) => ws.addEventListener('message', (e) => this.guard(() => cb(String(e.data)))),
       onClose: (cb) => {
         ws.addEventListener('close', cb);
         ws.addEventListener('error', cb);
@@ -207,13 +225,25 @@ export class Room {
     });
   }
 
-  private acceptHost(ws: WebSocket) {
-    if (this.host) {
+  /** Schlüssel des Gastgebers, solange er kurz weg ist (Wiederverbinden), und der Zeitpunkt, bis zu dem gewartet wird. */
+  private hostKey = '';
+  private hostAwayTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private acceptHost(ws: WebSocket, key: string) {
+    const away = !this.host && this.hostAwayTimer != null;
+    if (this.host || (away && (!key || key !== this.hostKey))) {
       ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
       ws.close(1008, 'vergeben');
       return;
     }
     this.host = ws;
+    this.hostKey = key;
+    if (away) {
+      clearTimeout(this.hostAwayTimer!);
+      this.hostAwayTimer = null;
+      // Wer in der Zwischenzeit gegangen ist, fehlt in der Liste.
+      ws.send(JSON.stringify({ type: 'sync', ids: [...this.clients.keys()] }));
+    }
     ws.addEventListener('message', (e) => {
       let m: { to?: string; data?: unknown; kick?: string };
       try {
@@ -230,8 +260,15 @@ export class Room {
     const gone = () => {
       if (this.host !== ws) return;
       this.host = null;
-      for (const c of this.clients.values()) c.close(1001, 'Gastgeber weg');
-      this.clients.clear();
+      const closeAll = () => {
+        this.hostAwayTimer = null;
+        this.hostKey = '';
+        for (const c of this.clients.values()) c.close(1001, 'Gastgeber weg');
+        this.clients.clear();
+      };
+      // Mit Schlüssel darf der Gastgeber binnen 2 Minuten zurückkommen; die Mitspieler warten solange.
+      if (this.hostKey) this.hostAwayTimer = setTimeout(closeAll, 120_000);
+      else closeAll();
     };
     ws.addEventListener('close', gone);
     ws.addEventListener('error', gone);
@@ -239,7 +276,8 @@ export class Room {
 
   private acceptClient(ws: WebSocket) {
     if (!this.host) {
-      ws.send(JSON.stringify({ type: 'error', text: 'Unter diesem Code ist kein Tisch offen.' }));
+      const text = this.hostAwayTimer ? 'Der Gastgeber ist gerade kurz nicht verbunden.' : 'Unter diesem Code ist kein Tisch offen.';
+      ws.send(JSON.stringify({ type: 'error', text }));
       ws.close(1008, 'kein Tisch');
       return;
     }

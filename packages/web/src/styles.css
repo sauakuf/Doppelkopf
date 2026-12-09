@@ -757,3 +757,13 @@ input[type='checkbox'] { color-scheme: light; }
 .subopts { margin-left: 28px; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
 kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; }
 .card:focus-visible { z-index: 4; }
+
+/* Schnell-Emojis: Knopf in der Leiste, Auswahl darunter, kurze Einblendung neben dem Namen. */
+.emoji-pick { position: relative; }
+.tools .emoji-pick > button.icon { font-size: 1.25rem; line-height: 1; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
+.emoji-grid { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: grid; grid-template-columns: repeat(4, 44px); gap: 4px; padding: 8px; border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+.emoji-grid button { font-size: 1.5rem; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
+.emoji-grid button:hover, .emoji-grid button:focus-visible { background: rgba(34, 29, 20, 0.1); }
+.seat-emoji { display: inline-block; font-size: 1.6rem; line-height: 1; margin: 0 4px; animation: emoji-pop 4s ease-out forwards; }
+@keyframes emoji-pop { 0% { transform: scale(0.3); opacity: 0; } 8% { transform: scale(1.25); opacity: 1; } 15% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+:root.noanim .seat-emoji { animation: none; }

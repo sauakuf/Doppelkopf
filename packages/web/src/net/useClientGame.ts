@@ -3,6 +3,7 @@ import type { GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
 import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf } from '../useTable';
 import type { TableView } from './redact';
 import type { Link } from './transport';
+import type { LiveLink } from './reconnect';
 import type { ToClient, ToHost } from './protocol';
 
 export interface ClientStatus {
@@ -17,10 +18,14 @@ export interface ClientStatus {
   secret?: boolean;
   /** Verbindung beendet, mit Grund. */
   closed: string | null;
+  /** Verbindung kurz weg, es wird neu verbunden. */
+  reconnecting?: boolean;
+  /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
+  emojis?: Record<number, { e: string; n: number }>;
 }
 
 /** Online als Mitspieler: Stand vom Gastgeber anzeigen, eigene Züge hinschicken. */
-export function useClientConnection(link: Link): ClientStatus {
+export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatus' | 'retryNow'>>): ClientStatus {
   const [s, setS] = useState<ClientStatus>({ player: null, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
   const player = useRef<number | null>(null);
   useEffect(() => {
@@ -34,9 +39,20 @@ export function useClientConnection(link: Link): ClientStatus {
       else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0);
         if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret }));
-      } else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
+      } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
+      else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
     });
-    link.onClose(() => setS((x) => ({ ...x, closed: x.closed ?? 'Die Verbindung zum Gastgeber ist abgebrochen.' })));
+    link.onClose(() => setS((x) => ({ ...x, closed: x.closed ?? 'Die Verbindung zum Tisch ist abgebrochen und kam nicht wieder.' })));
+    link.onStatus?.((st) => setS((x) => ({ ...x, reconnecting: st === 'reconnecting' })));
+    // Gerät wieder online oder App wieder im Vordergrund: gleich neu verbinden statt zu warten.
+    const kick = () => link.retryNow?.();
+    const vis = () => document.visibilityState === 'visible' && kick();
+    window.addEventListener('online', kick);
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      window.removeEventListener('online', kick);
+      document.removeEventListener('visibilitychange', vis);
+    };
   }, [link]);
   return s;
 }

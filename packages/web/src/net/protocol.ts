@@ -9,6 +9,8 @@ export type ToHost =
   | { t: 'quit'; wanted: boolean }
   | { t: 'vote'; choice: QuitChoice }
   | { t: 'withdraw' }
+  /** Schnell-Emoji, erscheint kurz neben dem eigenen Namen. */
+  | { t: 'emoji'; e: string }
   /** Nur am Server-Tisch, von Teilnehmer 0. */
   | { t: 'start'; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[] };
 
@@ -17,6 +19,7 @@ export type ToClient =
   | { t: 'welcome'; player: number }
   | { t: 'lobby'; names: string[] }
   | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean }
+  | { t: 'emoji'; player: number; e: string }
   | { t: 'error'; text: string }
   | { t: 'bye'; text: string };
 
@@ -27,3 +30,6 @@ export function newRoomCode(rng = Math.random): string {
 }
 
 export const normalizeCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+
+/** Erlaubte Schnell-Emojis (alles andere wird verworfen). */
+export const QUICK_EMOJIS = ['👍', '👏', '😂', '😮', '🤔', '😬', '😡', '🙈', '🍀', '🔥', '😴', '☕'] as const;
