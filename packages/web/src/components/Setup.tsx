@@ -17,7 +17,7 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
   random: 'legt eine zufällige erlaubte Karte',
   'random+': 'legt irgendeine Karte, bedient auch falsch',
   leicht: 'Anfänger: zählt nicht mit, geht drüber, wenn er kann',
-  mittel: 'zählt Karten, merkt sich Fehlfarben, rechnet kurz nach, Solo nur mit sehr klarer Hand',
+  mittel: 'zählt Karten, merkt sich Fehlfarben, rechnet kurz nach, sagt Hochzeit an, Solo nur mit sehr klarer Hand',
   schwer: 'denkt gründlich voraus, spielt Soli, Hochzeit, Armut und sagt ab',
 };
 

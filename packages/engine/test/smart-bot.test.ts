@@ -63,10 +63,10 @@ describe('botAction (Stärkestufen)', () => {
     expect(() => applyAction(strict, { type: 'play', seat: 1, card: 'kreuz-A-1' })).toThrow('Bedienpflicht');
   });
 
-  it('schwer meldet mit beiden Kreuz Damen eine Hochzeit, mittel bleibt gesund', () => {
+  it('schwer und mittel melden mit beiden Kreuz Damen und schwacher Hand eine Hochzeit', () => {
     const s = createGame(defaultConfig(3), handsWith({ 0: 'kreuz-D-1 kreuz-D-2 pik-9-1 pik-9-2 herz-9-1 herz-9-2 kreuz-9-1 kreuz-9-2 pik-K-1 pik-K-2 herz-K-1 herz-K-2' }));
     expect(botAction(s, 0, 'schwer')).toEqual({ type: 'declare', seat: 0, reservation: { type: 'hochzeit' } });
-    expect(botAction(s, 0, 'mittel')).toEqual({ type: 'declare', seat: 0, reservation: { type: 'gesund' } });
+    expect(botAction(s, 0, 'mittel')).toEqual({ type: 'declare', seat: 0, reservation: { type: 'hochzeit' } });
   });
 
   it('schwer spielt mit einer sehr starken Hand ein Solo', () => {

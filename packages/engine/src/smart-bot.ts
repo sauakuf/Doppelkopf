@@ -17,7 +17,8 @@ export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', '
  *
  * - random: zufällige erlaubte Karte; random+: irgendeine Karte, bedient auch falsch.
  * - leicht: Anfänger nach tills Regeln (`beginnerAction`): zählt nicht mit, geht drüber, wenn er kann.
- * - mittel: Faustregeln von schwer plus Vorausschau mit wenigen Stichproben (PIMC), Lustsolo nur mit sehr klarer Hand, sagt bei starker Hand Re/Kontra an,
+ * - mittel: Faustregeln von schwer plus Vorausschau mit wenigen Stichproben (PIMC), Lustsolo nur mit sehr klarer Hand, Hochzeit
+ *   statt stillem Solo, sagt bei starker Hand Re/Kontra an,
  *   spielt nur ein fälliges Pflichtsolo.
  * - schwer: mehr Stichproben, dazu Vorbehalte (Lustsolo, Hochzeit, Armut) und sichere Absagen.
  */
@@ -218,7 +219,15 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     const riskOk = BOT_TUNING.fuchsRisk && partnerHas && !allFriendsAfter && !partnerUnbeatable && pool.some(isFuchs) &&
       fuchsCatchChance(state, seat, after.filter((s) => !friend(s))) <= fuchsRiskLimit(state.hands[seat]!.length);
     const fuchsSafe = (allFriendsAfter || partnerUnbeatable || riskOk) && (partnerHas || pool.some((x) => isFuchs(x) && takesTrick(state, seat, x)));
-    if (!fuchsSafe) keep((x) => !isFuchs(x));
+    // In den letzten zwei Stichen rechnen die Probespiele genau: Dort darf der Fuchs auch in einen
+    // unsicheren Stich, wenn er sonst im letzten ohnehin verloren geht.
+    const fuchsEndgame = BOT_TUNING.fuchsSmear && BOT_TUNING.endgame && state.hands[seat]!.length <= 2;
+    if (!fuchsSafe && !fuchsEndgame) keep((x) => !isFuchs(x));
+    // 2j. Fuchs schmieren (till: „warum heben beide ihren Fuchs bis zur letzten Runde auf?“): Liegt der
+    //     Stich (fast) sicher beim Partner, kommt der Fuchs hinein und nicht eine andere Karte. Die
+    //     Probespiele sehen in ihren Verteilungen alle Karten und finden darin später immer einen sicheren
+    //     Stich für ihn; am echten Tisch kommt der oft nicht mehr, und der Fuchs fällt am Ende den Gegnern zu.
+    if (BOT_TUNING.fuchsSmear && fuchsSafe && partnerHas) keep((x) => isFuchs(x) && !takesTrick(state, seat, x));
     // 2b. Im vorletzten Stich den Fuchs lieber jetzt in den sicheren Stich als ihn im letzten zu
     //     verlieren. Behalten nur, wenn beide Dullen weg sind und der Re-Partner die zweite Kreuz Dame
     //     noch hat (dann gehört der höchste Trumpf sicher uns).
@@ -242,6 +251,9 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
       if (winners.length > 1) {
         const low = winners.reduce((a, b) => (power(state, b, scheme) < power(state, a, scheme) ? b : a));
         keep((x) => !winners.includes(x) || x === low || eyes(x) >= 10);
+        // Die eigene Dulle heimholen, solange die zweite noch unterwegs ist (till, Stich 10): Sie gewinnt
+        // hier sicher, später schlägt sie die zweite, sobald die danach fällt.
+        if (BOT_TUNING.dulleHome && dullenSeen < 2 && state.hands[seat]!.length > 1) keep((x) => isDulle(x) && winners.includes(x));
       }
     }
     // 2h. Als Letzter einen wertvollen Stich, der nicht sicher beim Partner liegt, mit einer billigen
@@ -313,7 +325,9 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     // 3c. Trumpf nicht von oben ziehen (till): Solange eine Dulle unterwegs ist, keine hohe Dame
     //     (Kreuz, Pik) ausspielen. Sie fällt sonst unter die Dulle oder fehlt später, um den Fuchs
     //     heimzuholen oder einen wertvollen Stich zu nehmen.
-    if (BOT_TUNING.topLead && !solo && dullenSeen < 2) keep((x) => !(x.rank === 'D' && (x.suit === 'kreuz' || x.suit === 'pik') && isTrump(x, scheme) && !promoted(x)));
+    //     In den letzten zwei Stichen nicht: Dann bliebe oft nur, die Dulle in die zweite hinein auszuspielen;
+    //     dort rechnen die Probespiele genau.
+    if (BOT_TUNING.topLead && !solo && dullenSeen < 2 && !(BOT_TUNING.endgame && state.hands[seat]!.length <= 2)) keep((x) => !(x.rank === 'D' && (x.suit === 'kreuz' || x.suit === 'pik') && isTrump(x, scheme) && !promoted(x)));
     // 4. Erst die Fehl-Asse, deren Farbe noch nicht lief (Herz nur, wenn keiner Herz-frei ist).
     if (!solo) {
       const ran = (suit: string) => state.tricks.some((t) => !trumpLike(t.plays[0]!.card) && t.plays[0]!.card.suit === suit);
@@ -431,7 +445,9 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     // „Schwer“ rechnet die Gewinnchance aus Probespielen aus (till: 6 Trümpfe mit Dulle und Kreuz Dame,
     // aber ohne Aufspiel und ohne Fehl-Lücke waren zu wenig; Simulation: −0,9 Punkte durch die Erwiderung).
     if (opponentsAnnounced && trumps >= 6 && high >= 2) {
-      if (!BOT_TUNING.replyChance || level !== 'schwer') return { type: 'announce', seat, level: 're-kontra' };
+      // Auch „mittel“ rechnet nach (till: „warum wird auf Ansagen so oft erwidert?“): Die bloße
+      // Faustregel erwiderte fast jede Ansage, bei der man selbst ordentlich Trumpf hatte.
+      if (!BOT_TUNING.replyChance || (level !== 'schwer' && !BOT_TUNING.replyMittel)) return { type: 'announce', seat, level: 're-kontra' };
       const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
       if (chance !== null && chance >= BOT_TUNING.replyWin - adj * 0.1) return { type: 'announce', seat, level: 're-kontra' };
     }
@@ -463,6 +479,10 @@ function basicReservation(state: GameState, seat: Seat): Reservation {
   if (gesund && solo && owes && solo.v >= BOT_TUNING.pflichtSolo) return solo.r;
   // Lustsolo nur mit sehr klarer Hand.
   if (gesund && solo && solo.v >= BOT_TUNING.mittelLust) return solo.r;
+  // Beide Kreuz Damen: Hochzeit (till: „kann der Bot keine Hochzeit ansagen?“). Still allein spielen
+  // nur mit einer Hand, die als Karo-Solo sehr klar wäre.
+  const hochzeit = options.find((r) => r.type === 'hochzeit');
+  if (gesund && hochzeit && BOT_TUNING.mittelHochzeit && soloValue(state.hands[seat]!, 'karo') < BOT_TUNING.mittelLust) return hochzeit;
   if (gesund) return gesund;
   // Pflicht (Vorführung): das beste Solo.
   return bestSolo(state, seat, options)?.r ?? options[0]!;
@@ -506,7 +526,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 80, mittelSamples: 30, mittelLust: 10, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, partnerSafe: true, fuchsRisk: true, fuchsRiskBy: [0.15, 0.25, 0.35, 0.5] as number[], ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 80, mittelSamples: 30, mittelLust: 10, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, partnerSafe: true, fuchsRisk: true, fuchsSmear: true, dulleHome: true, mittelHochzeit: true, replyMittel: true, fuchsRiskBy: [0.15, 0.25, 0.35, 0.5] as number[], ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */

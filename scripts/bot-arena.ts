@@ -1,7 +1,8 @@
 /**
  * Misst Computerstufen gegeneinander: Sitz 0 und 2 spielen Stufe A, 1 und 3 Stufe B, dann getauscht.
  * Aufruf: npx vite-node scripts/bot-arena.ts [A] [B] [Spiele]
- * Umgebung: TUNE (beide Seiten), TUNE_A / TUNE_B (je Seite), NOANN (ohne Ansagen).
+ * Umgebung: TUNE (beide Seiten), TUNE_A / TUNE_B (je Seite), NOANN (ohne Ansagen), START (erstes Blatt, zum
+ * Aufteilen auf mehrere Prozesse).
  */
 import { BOT_TUNING, DEFAULT_RULES, type BotLevel, type GameState, type Seat, applyAction, botAction, createGame, createRng, dealHands, defaultConfig } from '../packages/engine/src/index.ts';
 
@@ -36,7 +37,7 @@ for (let i = 0; i < Number(n); i++) {
   const swap = i % 2 === 1;
   const levels = (swap ? [b, a, b, a] : [a, b, a, b]) as BotLevel[];
   sideOf = (seat) => ((seat % 2 === 0) !== swap ? 'A' : 'B');
-  const s = play(Math.floor(i / 2) + 1, levels);
+  const s = play(Math.floor(i / 2) + 1 + Number(process.env.START ?? 0), levels);
   s.result!.scores.forEach((p, seat) => {
     const who = (seat % 2 === 0) !== swap ? 'A' : 'B';
     total[who] += p;
