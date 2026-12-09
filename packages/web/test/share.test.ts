@@ -55,7 +55,7 @@ describe('Teilen: Text für Menschen', () => {
     const text = describeShared(g);
     expect(text).toMatch(/^Doppelkopf: /);
     expect(text).toMatch(/Augen/);
-    expect(text).toContain('Computer 1 (schwer)');
+    expect(text).toContain(`${t.session.players[1]!.name} (schwer)`);
     const back = await decodeShared(`${text}\n\n${await encodeShared(g)}`);
     expect(back.actions).toEqual(g.actions);
   });

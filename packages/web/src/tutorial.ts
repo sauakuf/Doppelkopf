@@ -1,3 +1,4 @@
+import { BOT_NAMES, randomBotNames } from './bot-names';
 import {
   type Card,
   type GameState,
@@ -45,17 +46,12 @@ export const TUTORIAL_GAMES = {
   2: { seed: 36, rules: TUTORIAL_RULES_2 },
 } as const;
 
-/** Lustige Namen für die Computer im Tutorial: Adjektiv und Tier, passend gebeugt. */
-export const FUNNY_NAMES = [
-  'Flauschiger Flamingo', 'Pfiffiger Pinguin', 'Kecke Krabbe', 'Mutiger Maulwurf', 'Listige Libelle', 'Dösender Dachs',
-  'Hüpfendes Huhn', 'Freche Fledermaus', 'Gemütliches Gürteltier', 'Wilder Waschbär', 'Schlaue Schnecke', 'Tapferer Tapir',
-  'Kichernde Kuh', 'Brummiger Bär', 'Eitler Esel', 'Zappelige Ziege', 'Rasante Robbe', 'Lässiges Lama', 'Pummeliger Panda', 'Sture Stute',
-] as const;
+/** Lustige Namen für die Computer im Tutorial (dieselben wie am normalen Tisch). */
+export const FUNNY_NAMES = BOT_NAMES;
 
 /** Drei verschiedene Namen aus FUNNY_NAMES. */
 export function pickNames(rand: () => number = Math.random): string[] {
-  const pool = [...FUNNY_NAMES];
-  return [0, 1, 2].map(() => pool.splice(Math.floor(rand() * pool.length), 1)[0]!);
+  return randomBotNames(3, [], rand);
 }
 
 /** Tisch für ein Übungsspiel: immer dasselbe Blatt, der Mensch auf Platz 0, Computer mit lustigen Namen. */

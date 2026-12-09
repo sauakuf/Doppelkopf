@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  migrateComputerKeys,
   type GameState,
   RATING_START,
   applyAction,
@@ -57,7 +58,19 @@ describe('Rangliste (je ganzem Spiel)', () => {
 
   it('Computer werden nach Stärke getrennt geführt', () => {
     expect(ratingKey({ name: 'till' })).toBe('till');
-    expect(ratingKey({ name: 'Computer 1', computer: true, level: 'schwer' })).toBe('Computer 1 (schwer)');
+    expect(ratingKey({ name: 'Wildes Wiesel', computer: true, level: 'schwer' })).toBe('Computer (schwer)');
+    expect(ratingKey({ name: 'Kesse Krähe', computer: true })).toBe('Computer (mittel)');
+  });
+
+  it('gleiche Schlüssel zählen als ein Teilnehmer mit dem Mittelwert', () => {
+    const e = rateTable({}, ['Du', 'Computer (mittel)', 'Computer (mittel)', 'Computer (mittel)'], [30, -10, -10, -10], 8);
+    expect(e.map((x) => x.key)).toEqual(['Du', 'Computer (mittel)']);
+    expect(e[0]!.delta).toBeGreaterThan(0);
+    expect(e[1]!.delta).toBeCloseTo(-e[0]!.delta);
+  });
+
+  it('alte Computer-Schlüssel werden übernommen', () => {
+    expect(migrateComputerKeys({ Du: 1, 'Computer 2 (schwer)': 5, 'Computer 1 (schwer)': 7, 'Computer 1 (leicht)': 3, 'Computer (leicht)': 9 })).toEqual({ Du: 1, 'Computer (schwer)': 7, 'Computer (leicht)': 9 });
   });
 
   it('eine Spielrunde zählt erst, wenn sie beendet ist, und dann genau einmal', () => {
@@ -77,10 +90,10 @@ describe('Rangliste (je ganzem Spiel)', () => {
     expect(session.finished).toBe(true);
     expect(dealsPlayed(session)).toBeGreaterThan(0);
     const { ratings, entries } = rateSession({}, session, (i) => (i === 0 ? 'Du' : ratingKey(session.players[i]!)));
-    expect(entries).toHaveLength(4);
-    const best = session.totals.indexOf(Math.max(...session.totals));
-    expect(entries[best]!.delta).toBeGreaterThan(0);
+    expect(entries.map((e) => e.key)).toEqual(['Du', 'Computer (mittel)']);
+    const bots = (session.totals[1]! + session.totals[2]! + session.totals[3]!) / 3;
+    expect(Math.sign(entries[0]!.delta)).toBe(Math.sign(session.totals[0]! - bots));
     const sum = Object.values(ratings).reduce((a, b) => a + b, 0);
-    expect(Math.abs(sum - 4 * RATING_START)).toBeLessThan(1);
+    expect(Math.abs(sum - 2 * RATING_START)).toBeLessThan(1);
   });
 });

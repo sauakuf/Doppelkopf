@@ -1,5 +1,5 @@
 /**
- * Rangliste auf dem Server: ein Rangwert je Spielername (Computer nach Name und Stärke) mit Verlauf.
+ * Rangliste auf dem Server: ein Rangwert je Spielername (Computer nur nach Stärke) mit Verlauf.
  * Gewertet wird je beendetem Spiel (ganze Spielrunde, gleich wie viele Runden), und nur an Server-Tischen,
  * denn nur dort rechnet der Server das Ergebnis selbst.
  * Die Formel steckt in der Spiellogik (`ratingChange` in packages/engine/src/rating.ts).

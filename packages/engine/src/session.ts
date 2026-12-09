@@ -60,15 +60,15 @@ export interface NextGame {
   seatPlayers: [number, number, number, number];
 }
 
-/** Legt eine Spielrunde an. Bei weniger als 4 Namen werden Computergegner ergänzt. */
+/** Legt eine Spielrunde an. Bei weniger als 4 Namen werden Computergegner ergänzt (Namen aus `botNames`, sonst „Computer n“). */
 export function createSession(
   names: readonly string[],
   settings: TableSettings = DEFAULT_TABLE_SETTINGS,
-  options: { firstDealer?: number; levels?: readonly BotLevel[]; styles?: readonly BotStyle[] } = {},
+  options: { firstDealer?: number; levels?: readonly BotLevel[]; styles?: readonly BotStyle[]; botNames?: readonly string[] } = {},
 ): SessionState {
   if (names.length !== settings.playerCount) throw new Error('Anzahl Namen passt nicht zur Spieleranzahl');
   const players: SessionPlayer[] = names.map((name) => ({ name, computer: false }));
-  for (let i = 1; players.length < 4; i++) players.push({ name: `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel', ...(options.styles?.[i - 1] && options.styles[i - 1] !== 'normal' ? { style: options.styles[i - 1] } : {}) });
+  for (let i = 1; players.length < 4; i++) players.push({ name: options.botNames?.[i - 1] ?? `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel', ...(options.styles?.[i - 1] && options.styles[i - 1] !== 'normal' ? { style: options.styles[i - 1] } : {}) });
   const owes = settings.rules.pflichtsolo;
   return {
     settings: JSON.parse(JSON.stringify(settings)) as TableSettings,

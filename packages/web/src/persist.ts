@@ -1,4 +1,4 @@
-import { type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, rateSession, ratingKey, sessionStats } from '@doppelkopf/engine';
+import { type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratingKey, sessionStats } from '@doppelkopf/engine';
 import type { Table } from './useTable';
 
 /**
@@ -150,8 +150,8 @@ export function loadStats(): PlayerStats[] {
 export function loadRatings(): RatingBook {
   const raw = read<Partial<RatingBook>>(RATING_KEY);
   return {
-    ratings: raw?.ratings && typeof raw.ratings === 'object' ? raw.ratings : {},
-    history: raw?.history && typeof raw.history === 'object' ? raw.history : {},
+    ratings: raw?.ratings && typeof raw.ratings === 'object' ? migrateComputerKeys(raw.ratings) : {},
+    history: raw?.history && typeof raw.history === 'object' ? migrateComputerKeys(raw.history) : {},
   };
 }
 

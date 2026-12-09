@@ -68,17 +68,46 @@ export interface RatingEntry {
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
-/** Schlüssel eines Teilnehmers: Menschen nach Namen, Computer nach Name und Stärke. */
+/**
+ * Schlüssel eines Teilnehmers: Menschen nach Namen, Computer nur nach Stärke (ihre Namen wechseln je
+ * Spielrunde, gleich starke Computer spielen gleich).
+ */
 export function ratingKey(p: { name: string; computer?: boolean; level?: string }): string {
-  return p.computer ? `${p.name} (${p.level ?? 'mittel'})` : p.name;
+  return p.computer ? `Computer (${p.level ?? 'mittel'})` : p.name;
+}
+
+/**
+ * Übernimmt alte Computer-Schlüssel („Computer 1 (schwer)“) in die neuen („Computer (schwer)“), solange es
+ * den neuen noch nicht gibt: Es zählt der kleinste Platz. Die alten Einträge fallen weg.
+ */
+export function migrateComputerKeys<T>(book: Readonly<Record<string, T>>): Record<string, T> {
+  const out: Record<string, T> = {};
+  const old: [number, string, T][] = [];
+  for (const [k, v] of Object.entries(book)) {
+    const m = /^Computer (\d+) \((\w+)\)$/.exec(k);
+    if (m) old.push([Number(m[1]), m[2]!, v]);
+    else out[k] = v;
+  }
+  old.sort((a, b) => a[0] - b[0]);
+  for (const [, level, v] of old) if (!(`Computer (${level})` in out)) out[`Computer (${level})`] = v;
+  return out;
 }
 
 /**
  * Wertet ein beendetes Spiel aus: `keys` und `totals` je Teilnehmer (gleiche Reihenfolge), `deals` die Zahl
- * der Runden. Alle Änderungen rechnen mit den Werten vor dem Spiel. Ohne gespielte Runde: nichts.
+ * der Runden. Ein Eintrag je verschiedenem Schlüssel. Alle Änderungen rechnen mit den Werten vor dem Spiel. Ohne gespielte Runde: nichts.
  */
-export function rateTable(ratings: Readonly<Ratings>, keys: readonly string[], totals: readonly number[], deals: number): RatingEntry[] {
-  if (deals <= 0 || keys.length < 2 || keys.length !== totals.length) return [];
+export function rateTable(ratings: Readonly<Ratings>, rawKeys: readonly string[], rawTotals: readonly number[], deals: number): RatingEntry[] {
+  if (deals <= 0 || rawKeys.length !== rawTotals.length) return [];
+  // Gleiche Schlüssel (z. B. zwei gleich starke Computer) zählen als ein Teilnehmer mit ihrem Mittelwert.
+  const sums = new Map<string, [number, number]>();
+  rawKeys.forEach((k, i) => {
+    const [sum, n] = sums.get(k) ?? [0, 0];
+    sums.set(k, [sum + rawTotals[i]!, n + 1]);
+  });
+  const keys = [...sums.keys()];
+  const totals = keys.map((k) => sums.get(k)![0] / sums.get(k)![1]);
+  if (keys.length < 2) return [];
   const r = keys.map((k) => ratings[k] ?? RATING_START);
   return keys.map((key, i) => {
     const others = keys.flatMap((_, j) => (j === i ? [] : [{ rating: r[j]!, points: totals[j]! }]));

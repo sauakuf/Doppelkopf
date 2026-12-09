@@ -7,6 +7,7 @@ import {
   createGame,
   applyAction,
   createSession,
+  createRng,
   dealHands,
   nextGame,
   recordGame,
@@ -21,6 +22,7 @@ import {
   type RuleSet,
 } from '@doppelkopf/engine';
 import { PRESETS, sanitizeRules } from './rules';
+import { randomBotNames } from './bot-names';
 
 export type Speed = 'langsam' | 'normal' | 'schnell';
 /** Wartezeiten der Computergegner je Tempo (ms). */
@@ -89,7 +91,7 @@ export function levelOf(t: Table, seat: Seat): BotLevel {
 export function newTable(name: string, rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: 1, rounds, rules });
-  const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles });
+  const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(3, [name], createRng(seed ^ 0x5eed)) });
   return startGame(session, seed)!;
 }
 
@@ -124,7 +126,7 @@ export function undoLastPlay(t: Table): Table | null {
 export function newOnlineTable(names: string[], rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: names.length, rounds, rules });
-  const session = createSession(names, settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles });
+  const session = createSession(names, settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(4 - names.length, names, createRng(seed ^ 0x5eed)) });
   return startGame(session, seed)!;
 }
 

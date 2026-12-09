@@ -49,7 +49,7 @@ describe('Rangliste auf dem Gerät', () => {
     const s = { ...t.session, finished: true };
     const book = addRoundToBook({ ratings: {}, history: {} }, s, new Date('2026-12-09T12:00:00Z'));
     expect(book.history['Du']).toHaveLength(1);
-    expect(Object.keys(book.ratings).some((k) => /^Computer 1 \(/.test(k))).toBe(true);
+    expect(Object.keys(book.ratings).some((k) => k === 'Computer (mittel)')).toBe(true);
     const again = addRoundToBook(book, s);
     expect(again.history['Du']).toHaveLength(2);
   });

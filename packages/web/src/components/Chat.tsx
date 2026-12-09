@@ -11,7 +11,10 @@ export const BOT_REPLIES = ['Gut gespielt!', 'Na warte …', 'Hm.', 'Das wird kn
 
 /** Unten rechts: Tischchat. Die Computergegner antworten ab und zu mit einem kurzen Spruch. */
 export function Chat({ table }: { table: Table }) {
-  const [lines, setLines] = useState<ChatLine[]>([{ from: 'Computer 2', text: 'Servus zusammen!', me: false }]);
+  const [lines, setLines] = useState<ChatLine[]>(() => {
+    const first = table.session.players.find((p) => p.computer)?.name;
+    return first ? [{ from: first, text: 'Servus zusammen!', me: false }] : [];
+  });
   const [text, setText] = useState('');
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BOT_NAMES } from '../src/bot-names';
 import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
 import { actorOf, advance, newTable } from '../src/useTable';
 import { archiveRound, loadArchive, loadStats, loadTable, saveTable } from '../src/persist';
@@ -114,6 +115,6 @@ describe('Tischanzeige', () => {
     expect(nameOf(t, t.human)).toBe('Du');
     const left = ((t.human + 1) % 4) as Seat;
     expect(posOf(left, t.human)).toBe(1);
-    expect(nameOf(t, left)).toMatch(/^Computer/);
+    expect(BOT_NAMES).toContain(nameOf(t, left));
   });
 });

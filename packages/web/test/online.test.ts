@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BOT_NAMES } from '../src/bot-names';
 import { HostRoom, type RoomHandlers } from '../src/net/room';
 import { buffered } from '../src/net/transport';
 import type { ToClient } from '../src/net/protocol';
@@ -94,9 +95,13 @@ describe('Online: Raum des Gastgebers', () => {
     expect(t.session.players.map((p) => [p.name, p.computer])).toEqual([
       ['Till', false],
       ['Anna', false],
-      ['Computer 1', true],
-      ['Computer 2', true],
+      [t.session.players[2]!.name, true],
+      [t.session.players[3]!.name, true],
     ]);
+    // Computer heißen nach Tieren, verschieden, und nie wie ein Mensch am Tisch.
+    expect(BOT_NAMES).toContain(t.session.players[2]!.name);
+    expect(t.session.players[2]!.name).not.toBe(t.session.players[3]!.name);
+    expect(newOnlineTable(['Till', 'Anna'], 1, 5).session.players[2]!.name).toBe(t.session.players[2]!.name);
     expect(t.session.players[2]!.level).toBe('schwer');
   });
 });

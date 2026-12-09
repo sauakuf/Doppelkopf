@@ -118,7 +118,7 @@ describe('Server-Tisch (geheim)', () => {
     expect(table.core!.table.session.finished).toBe(true);
     expect(finished).toHaveLength(1);
     const g = finished[0]!;
-    expect(g.keys).toEqual(['Till', 'Anna', 'Computer 1 (leicht)', 'Computer 2 (leicht)']);
+    expect(g.keys).toEqual(['Till', 'Anna', 'Computer (leicht)', 'Computer (leicht)']);
     expect(g.computer).toEqual([false, false, true, true]);
     expect(g.totals).toEqual(table.core!.table.session.totals);
     const res = (await ratingsResponse(db, new URL('http://x/ratings?names=Till,Anna')).json()) as { players: { key: string; games: number; history: unknown[] }[] };
