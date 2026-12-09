@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { LeagueView } from './LeagueView';
 import { RATING_START, RATING_TUNING, type SessionState } from '@doppelkopf/engine';
 import { type RatingPoint, loadRatings } from '../persist';
+import { LineChart, type ChartSeries } from './LineChart';
 
 /** Name und Server aus den Online-Einstellungen (wie in Online.tsx gespeichert). */
 function onlineChoice(): { name: string; serverUrl: string; way: string } {
@@ -55,7 +56,6 @@ function LocalRating({ running }: { running: boolean }) {
   const rows: Row[] = Object.entries(book.ratings)
     .map(([key, rating]) => ({ key, rating, games: book.history[key]?.length ?? 0 }))
     .sort((a, b) => b.rating - a.rating);
-  const [pick, setPick] = useState('Du');
   const note = running ? <p className="small">Die laufende Runde zählt, sobald sie beendet ist.</p> : null;
   if (rows.length === 0)
     return (
@@ -64,33 +64,18 @@ function LocalRating({ running }: { running: boolean }) {
         {note}
       </>
     );
-  const shown = book.history[pick] ? pick : rows[0]!.key;
+  // Du zuerst (gleiche Farbe wie überall), dann nach Rangwert.
+  const order = [...rows.filter((r) => r.key === 'Du'), ...rows.filter((r) => r.key !== 'Du')].map((r) => ({ id: r.key, name: r.key, mine: r.key === 'Du' }));
   return (
     <>
-      <PlayerPick rows={rows} value={shown} onChange={setPick} />
-      <RatingChart key={shown} points={book.history[shown] ?? []} label={shown === 'Du' ? 'Dein Rangwert' : `Rangwert ${shown}`} />
-      <RatingTable rows={rows} mine="Du" onPick={setPick} />
+      <RatingChart history={book.history} players={order} label="Rangwerte im Verlauf" />
+      <RatingTable rows={rows} mine="Du" />
       {note}
     </>
   );
 }
 
-function PlayerPick({ rows, value, onChange }: { rows: Row[]; value: string; onChange: (k: string) => void }) {
-  return (
-    <label className="field">
-      Verlauf von
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {rows.map((r) => (
-          <option key={r.key} value={r.key}>
-            {r.key}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function RatingTable({ rows, mine, onPick }: { rows: Row[]; mine: string; onPick?: (k: string) => void }) {
+function RatingTable({ rows, mine }: { rows: Row[]; mine: string }) {
   return (
     <div className="stats-scroll">
       <table>
@@ -104,7 +89,7 @@ function RatingTable({ rows, mine, onPick }: { rows: Row[]; mine: string; onPick
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.key} className={r.key === mine ? 'mine' : ''} onClick={onPick ? () => onPick(r.key) : undefined} style={onPick ? { cursor: 'pointer' } : undefined}>
+            <tr key={r.key} className={r.key === mine ? 'mine' : ''}>
               <td className="num">{i + 1}.</td>
               <td>{r.key}</td>
               <td className="num">{fmt(r.rating)}</td>
@@ -117,71 +102,41 @@ function RatingTable({ rows, mine, onPick }: { rows: Row[]; mine: string; onPick
   );
 }
 
-/** Rangwert nach jeder beendeten Runde am Tisch, mit Startlinie bei 120. */
-export function RatingChart({ points, label }: { points: readonly RatingPoint[]; label: string }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const pts = [{ t: '', r: RATING_START }, ...points];
-  if (points.length === 0) return <p className="small">{label}: noch keine Runde gewertet.</p>;
-  const W = 360;
-  const H = 170;
-  const pad = { l: 34, r: 8, t: 10, b: 10 };
-  const ys = pts.map((p) => p.r);
-  const lo = Math.min(RATING_START, ...ys);
-  const hi = Math.max(RATING_START, ...ys);
-  const span = Math.max(hi - lo, 4);
-  const top = hi + (span - (hi - lo)) / 2;
-  const sx = (i: number) => pad.l + (i / Math.max(1, pts.length - 1)) * (W - pad.l - pad.r);
-  const sy = (y: number) => pad.t + ((top - y) / span) * (H - pad.t - pad.b);
-  const step = niceStep(span / 4);
-  const ticks: number[] = [];
-  for (let t = Math.ceil((top - span) / step) * step; t <= top; t += step) ticks.push(t);
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(p.r).toFixed(1)}`).join('');
-  const hp = hover !== null ? pts[hover] : null;
-  const move = (e: React.PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * W;
-    const i = Math.round(((x - pad.l) / (W - pad.l - pad.r)) * (pts.length - 1));
-    setHover(Math.max(0, Math.min(pts.length - 1, i)));
-  };
-  const last = pts[pts.length - 1]!.r;
-  return (
-    <>
-      <p className="small">
-        {label}: <b>{fmt(last)}</b> ({signed(last - RATING_START)} seit Start, {points.length} {points.length === 1 ? 'Runde' : 'Runden'})
-      </p>
-      <div className="chart-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`${label} im Verlauf`} onPointerMove={move} onPointerLeave={() => setHover(null)}>
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} className="axis" />
-              <text x={pad.l - 6} y={sy(t) + 4} textAnchor="end" className="tick">
-                {t}
-              </text>
-            </g>
-          ))}
-          <line x1={pad.l} x2={W - pad.r} y1={sy(RATING_START)} y2={sy(RATING_START)} className="axis zero" strokeDasharray="4 3" />
-          <path d={path} className="line" />
-          {hp && (
-            <>
-              <line x1={sx(hover!)} x2={sx(hover!)} y1={pad.t} y2={H - pad.b} className="cross" />
-              <circle cx={sx(hover!)} cy={sy(hp.r)} r={5} className="dot" />
-            </>
-          )}
-        </svg>
-        {hp && (
-          <div className="chart-tip" style={{ left: `${(sx(hover!) / W) * 100}%` }}>
-            <b>{fmt(hp.r)}</b> Rangpunkte
-            <br />
-            {hover === 0 ? 'Start' : `Runde ${hover}${hp.t ? ` (${date(hp.t)})` : ''}`}
-          </div>
-        )}
-      </div>
-    </>
-  );
+/**
+ * Rangverläufe mehrerer Spieler auf einer gemeinsamen Zeitachse: x = jede gewertete Runde (nach Zeit), davor
+ * „Start“. Jede Linie beginnt eine Stelle vor ihrer ersten Runde beim Startwert.
+ */
+export function ratingSeries(
+  history: Readonly<Record<string, readonly RatingPoint[]>>,
+  players: readonly { id: string; name: string; mine?: boolean }[],
+): { series: ChartSeries[]; xCount: number; xLabels: string[] } {
+  const times = [...new Set(players.flatMap((p) => (history[p.id] ?? []).map((h) => h.t)))].sort();
+  const at = new Map(times.map((t, i) => [t, i + 1]));
+  const series = players.map((p) => {
+    const h = history[p.id] ?? [];
+    const points = h.length ? [{ x: at.get(h[0]!.t)! - 1, y: RATING_START }, ...h.map((q) => ({ x: at.get(q.t)!, y: q.r }))] : [];
+    // Gleiche Zeit doppelt (sollte nicht vorkommen): letzten Wert behalten, x streng steigend.
+    const clean = points.filter((q, i) => i === points.length - 1 || points[i + 1]!.x !== q.x);
+    return { id: p.id, name: p.name, mine: p.mine, points: clean };
+  });
+  return { series, xCount: times.length + 1, xLabels: ['Start', ...times.map((t, i) => `Runde ${i + 1}${t ? ` (${date(t)})` : ''}`)] };
 }
 
-function niceStep(raw: number): number {
-  const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1)));
-  const m = raw / p;
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+/** Rangwerte nach jeder beendeten Runde am Tisch, je Spieler eine Linie, mit Startlinie bei 120. */
+export function RatingChart({ history, players, label }: { history: Readonly<Record<string, readonly RatingPoint[]>>; players: readonly { id: string; name: string; mine?: boolean }[]; label: string }) {
+  const { series, xCount, xLabels } = useMemo(() => ratingSeries(history, players), [history, players]);
+  const mine = players.find((p) => p.mine);
+  const own = mine ? history[mine.id] ?? [] : [];
+  if (!series.some((s) => s.points.length)) return <p className="small">{label}: noch keine Runde gewertet.</p>;
+  const last = own[own.length - 1]?.r;
+  return (
+    <>
+      {last !== undefined && (
+        <p className="small">
+          Dein Rangwert: <b>{fmt(last)}</b> ({signed(last - RATING_START)} seit Start, {own.length} {own.length === 1 ? 'Runde' : 'Runden'})
+        </p>
+      )}
+      <LineChart series={series} xCount={xCount} baseline={RATING_START} minSpan={4} label={label} xLabel={(x) => xLabels[x]!} fmt={fmt} />
+    </>
+  );
 }

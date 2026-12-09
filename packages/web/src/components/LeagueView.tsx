@@ -2,12 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { RATING_START } from '@doppelkopf/engine';
 import { type Account, liga, loadAccount, login, loginLink, saveAccount } from '../account';
 import { RatingChart } from './RatingView';
+import { SeriesKey, seriesStyle, type SeriesStyle } from './LineChart';
 
 const fmt = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const date = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
-
-/** Feste Reihenfolge der Linienfarben (nach Beitritt zur Gruppe, nicht nach Platz). */
-const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 
 interface Member {
   id: string;
@@ -208,7 +205,7 @@ function GlobalBoard({ call, me }: { call: <T>(op: string, body?: Record<string,
   const humans = board.players.filter((p) => !p.computer);
   return (
     <>
-      <RatingChart points={board.history[me] ?? []} label="Dein globaler Rangwert" />
+      <RatingChart history={board.history} players={[{ id: me, name: 'Du', mine: true }]} label="Dein globaler Rangwert" />
       {humans.length ? <StandingTable rows={board.players} me={me} /> : <p className="small">Noch keine Runde an Server-Tischen gewertet.</p>}
     </>
   );
@@ -218,17 +215,21 @@ function GroupBoard({ call, group, season, me }: { call: <T>(op: string, body?: 
   const { board, error } = useBoard(() => call<Board>('rangliste', { scope: 'gruppe', group: group.id, ...(season !== null ? { season } : {}) }));
   if (error) return <p className="small error">{error}</p>;
   if (!board) return <p className="small">Lade die Rangliste …</p>;
-  const colorOf = new Map(group.members.map((m, i) => [m.id, SERIES[i % SERIES.length]!]));
-  const series = group.members.map((m) => ({ id: m.id, name: m.name, color: colorOf.get(m.id)!, points: board.history[m.id] ?? [] })).filter((s) => s.points.length > 0);
+  const players = group.members.map((m) => ({ id: m.id, name: m.name, mine: m.id === me }));
+  const styleOf = new Map(group.members.map((m, i) => [m.id, seriesStyle(i)]));
   return (
     <>
-      {series.length ? <MultiChart series={series} /> : <p className="small">In diesem Zeitraum noch keine gewertete Runde. Die Gruppe wertet, wenn mindestens 4 Mitglieder und sonst niemand am Server-Tisch sitzen.</p>}
-      <StandingTable rows={board.players} me={me} colorOf={colorOf} />
+      {group.members.some((m) => board.history[m.id]?.length) ? (
+        <RatingChart history={board.history} players={players} label="Rangwerte der Gruppe im Verlauf" />
+      ) : (
+        <p className="small">In diesem Zeitraum noch keine gewertete Runde. Die Gruppe wertet, wenn mindestens 4 Mitglieder und sonst niemand am Server-Tisch sitzen.</p>
+      )}
+      <StandingTable rows={board.players} me={me} styleOf={styleOf} />
     </>
   );
 }
 
-function StandingTable({ rows, me, colorOf }: { rows: Standing[]; me: string; colorOf?: Map<string, string> }) {
+function StandingTable({ rows, me, styleOf }: { rows: Standing[]; me: string; styleOf?: Map<string, SeriesStyle> }) {
   return (
     <div className="stats-scroll">
       <table>
@@ -245,7 +246,7 @@ function StandingTable({ rows, me, colorOf }: { rows: Standing[]; me: string; co
             <tr key={r.id} className={r.id === me ? 'mine' : ''}>
               <td className="num">{i + 1}.</td>
               <td>
-                {colorOf?.get(r.id) && <span className="swatch" style={{ background: colorOf.get(r.id) }} aria-hidden="true" />}
+                {styleOf?.has(r.id) && <SeriesKey style={styleOf.get(r.id)!} />}
                 {r.name}
               </td>
               <td className="num">{fmt(r.rating)}</td>
@@ -255,89 +256,6 @@ function StandingTable({ rows, me, colorOf }: { rows: Standing[]; me: string; co
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** Mehrere Verläufe übereinander (je Mitglied eine Linie); x = gewertete Runden der Gruppe in zeitlicher Folge. */
-function MultiChart({ series }: { series: { id: string; name: string; color: string; points: { t: string; r: number }[] }[] }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const times = [...new Set(series.flatMap((s) => s.points.map((p) => p.t)))].sort();
-  const at = new Map(times.map((t, i) => [t, i]));
-  const W = 360;
-  const H = 180;
-  const pad = { l: 34, r: 8, t: 10, b: 10 };
-  const ys = series.flatMap((s) => s.points.map((p) => p.r));
-  const lo = Math.min(RATING_START, ...ys);
-  const hi = Math.max(RATING_START, ...ys);
-  const span = Math.max(hi - lo, 4);
-  const top = hi + (span - (hi - lo)) / 2;
-  const sx = (i: number) => pad.l + (times.length > 1 ? i / (times.length - 1) : 0.5) * (W - pad.l - pad.r);
-  const sy = (y: number) => pad.t + ((top - y) / span) * (H - pad.t - pad.b);
-  const step = niceStep(span / 4);
-  const ticks: number[] = [];
-  for (let t = Math.ceil((top - span) / step) * step; t <= top; t += step) ticks.push(t);
-  const valueAt = (s: (typeof series)[number], i: number) => {
-    let v: number | null = null;
-    for (const p of s.points) if (at.get(p.t)! <= i) v = p.r;
-    return v;
-  };
-  const move = (e: React.PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * W;
-    const i = Math.round(((x - pad.l) / (W - pad.l - pad.r)) * (times.length - 1));
-    setHover(Math.max(0, Math.min(times.length - 1, i)));
-  };
-  return (
-    <>
-      <ul className="chart-legend small">
-        {series.map((s) => (
-          <li key={s.id}>
-            <span className="swatch" style={{ background: s.color }} aria-hidden="true" />
-            {s.name}
-          </li>
-        ))}
-      </ul>
-      <div className="chart-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Rangwerte der Gruppe im Verlauf" onPointerMove={move} onPointerLeave={() => setHover(null)}>
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} className="axis" />
-              <text x={pad.l - 6} y={sy(t) + 4} textAnchor="end" className="tick">
-                {t}
-              </text>
-            </g>
-          ))}
-          <line x1={pad.l} x2={W - pad.r} y1={sy(RATING_START)} y2={sy(RATING_START)} className="axis zero" strokeDasharray="4 3" />
-          {hover !== null && <line x1={sx(hover)} x2={sx(hover)} y1={pad.t} y2={H - pad.b} className="cross" />}
-          {series.map((s) => {
-            const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${sx(at.get(p.t)!).toFixed(1)},${sy(p.r).toFixed(1)}`).join('');
-            const v = hover !== null ? valueAt(s, hover) : null;
-            return (
-              <g key={s.id}>
-                <path d={d} className="line" style={{ stroke: s.color }} />
-                {s.points.length === 1 && <circle cx={sx(at.get(s.points[0]!.t)!)} cy={sy(s.points[0]!.r)} r={4} style={{ fill: s.color }} />}
-                {v !== null && <circle cx={sx(hover!)} cy={sy(v)} r={4.5} className="dot" style={{ fill: s.color }} />}
-              </g>
-            );
-          })}
-        </svg>
-        {hover !== null && (
-          <div className="chart-tip" style={{ left: `${(sx(hover) / W) * 100}%` }}>
-            Runde {hover + 1} ({date(times[hover]!)})
-            {series
-              .map((s) => ({ s, v: valueAt(s, hover) }))
-              .filter((x) => x.v !== null)
-              .sort((a, b) => b.v! - a.v!)
-              .map(({ s, v }) => (
-                <div key={s.id}>
-                  <span className="swatch" style={{ background: s.color }} aria-hidden="true" />
-                  {s.name}: <b>{fmt(v!)}</b>
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
-    </>
   );
 }
 
@@ -439,8 +357,3 @@ function GroupJoin({ call, onJoined }: { call: <T>(op: string, body?: Record<str
   );
 }
 
-function niceStep(raw: number): number {
-  const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1)));
-  const m = raw / p;
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
-}

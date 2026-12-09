@@ -638,10 +638,12 @@ textarea.code { width: 100%; box-sizing: border-box; font: 0.75rem/1.4 ui-monosp
 .history .chart .axis { stroke: rgba(0, 0, 0, 0.08); stroke-width: 1; }
 .history .chart .axis.zero { stroke: rgba(0, 0, 0, 0.35); }
 .history .chart .tick { font-size: 0.75rem; fill: currentColor; opacity: 0.7; }
-.history .chart .line { fill: none; stroke: #2f7a3a; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.history .chart .line { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: butt; }
+.history .chart .series.mine .line { stroke-width: 3.2; }
+.history .chart .marker { fill: currentColor; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.history .chart .marker.hover { stroke-width: 2; }
 .history .chart .cross { stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; }
-.history .chart .dot { fill: #2f7a3a; stroke: #fff; stroke-width: 2; }
-.history .chart-tip { position: absolute; top: 0; transform: translateX(-50%); background: #fff; color: #222; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 6px; padding: 4px 8px; font-size: 0.75rem; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
+.history .chart-tip { position: absolute; top: calc(100% + 4px); z-index: 2; transform: translateX(-50%); background: #fff; color: #222; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 6px; padding: 4px 8px; font-size: 0.75rem; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
 .history tbody tr:first-child td { font-weight: 700; }
 .server-usage { margin: 10px 0 4px; line-height: 1.45; }
 /* Replay-Tipp: gelegte Karte orange umrandet, empfohlene grün gepunktet und angehoben. */
@@ -792,9 +794,17 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .league-members td { padding: 3px 6px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .league-members input { width: 90px; flex: none; }
 .small.error { color: #b8432c; }
-.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: baseline; }
-.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 6px 0 0; }
-.rating .chart-tip div { white-space: nowrap; }
+.series-key { display: inline-block; margin-right: 5px; vertical-align: -1px; flex: none; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; list-style: none; padding: 0; margin: 6px 0 0; }
+.dialog .chart-legend .legend-item { display: inline-flex; align-items: center; padding: 2px 8px; min-height: 28px; font: inherit; border-radius: 999px; background: transparent; }
+.dialog .chart-legend .legend-item.mine { font-weight: 700; }
+.dialog .chart-legend .legend-item[aria-pressed='false'] { opacity: 0.45; text-decoration: line-through; }
+.history .chart-tip div { white-space: nowrap; }
+/* Kontraststark: kräftigere Linien und Marker. */
+[data-profile='kontrast'] .history .chart .line { stroke-width: 3; }
+[data-profile='kontrast'] .history .chart .series.mine .line { stroke-width: 4.2; }
+[data-profile='kontrast'] .history .chart .axis.zero { stroke: #000; }
+[data-profile='kontrast'] .dialog .chart-legend .legend-item[aria-pressed='false'] { opacity: 0.6; }
 .league .row > button { flex: 0 0 auto; width: auto; }
 .history .league tbody tr:first-child td { font-weight: inherit; }
 .history .league tbody tr.mine td { font-weight: 700; }
@@ -805,3 +815,4 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .away-row button { background: rgba(255, 255, 255, 0.16); color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; min-height: 32px; }
 .away-row button.primary { background: #fff; color: #7d5a18; border-color: #fff; font-weight: 700; }
 .away-buttons { display: inline-flex; gap: 6px; }
+[data-profile='kontrast'] .dialog .chart-legend .legend-item, [data-profile='kontrast'] .dialog .chart-legend .legend-item[aria-pressed='true'] { background: #fff; color: #000; border: 2px solid #000; }

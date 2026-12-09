@@ -25,6 +25,8 @@ export interface ArchivedRound {
   players: { name: string; total: number }[];
   /** Deine Spiele dieser Runde in Kurzform (fehlt bei älteren Einträgen). */
   me?: GameDigest[];
+  /** Punkte je Spiel und Teilnehmer (Index wie in `players`, ohne Pflichtsolo-Strafen; fehlt bei älteren Einträgen). */
+  scores?: number[][];
 }
 
 /** Ein Spiel aus deiner Sicht: Spielart, Sieg, Punkte, ob du angesagt hast und ob die Ansage aufging. */
@@ -106,6 +108,11 @@ export function archiveEntry(s: SessionState, now = new Date()): ArchivedRound {
     endedEarly: !!s.endedEarly,
     players: s.players.map((p, i) => ({ name: i === 0 ? 'Du' : p.name, total: s.totals[i]! })),
     me: gameDigests(s),
+    scores: s.games.map((g) => {
+      const row = s.players.map(() => 0);
+      g.seatPlayers.forEach((p, seat) => (row[p]! += g.report.result.scores[seat]!));
+      return row;
+    }),
   };
 }
 

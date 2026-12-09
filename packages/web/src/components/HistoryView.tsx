@@ -1,91 +1,68 @@
 import { useMemo, useState } from 'react';
 import { loadArchive, type ArchivedRound } from '../persist';
+import { LineChart, type ChartSeries } from './LineChart';
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+const num = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0');
 const date = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
-interface Point {
-  x: number;
-  y: number;
-  label: string;
+/**
+ * Punkteverlauf aller Plätze über die Runden (älteste zuerst): x = je Spiel eine Stelle (ältere Runden ohne
+ * Einzelspiele: eine Stelle je Runde). Platz 0 bist du; die anderen Plätze heißen nach ihrem Namen, wenn er
+ * in allen Runden gleich war, sonst „Mitspieler n“ (Computergegner bekommen je Runde neue Namen).
+ */
+export function historySeries(rounds: readonly ArchivedRound[]): { series: ChartSeries[]; xCount: number; xLabels: string[] } {
+  const seats = Math.max(1, ...rounds.map((r) => r.players.length));
+  const lines = Array.from({ length: seats }, () => ({ sum: 0, points: [{ x: 0, y: 0 }] as { x: number; y: number; note?: string }[] }));
+  const names = Array.from({ length: seats }, (_, i) => new Set(rounds.flatMap((r) => (r.players[i] ? [r.players[i]!.name] : []))));
+  const generic = names.map((n) => n.size !== 1);
+  const xLabels = ['Start'];
+  rounds.forEach((r, ri) => {
+    const head = `Runde ${ri + 1} (${date(r.endedAt)})`;
+    // Je Spiel und Platz: aus `scores` (alle Plätze) oder nur für dich aus `me`.
+    const perGame: (number[] | null)[] = r.scores?.length ? r.scores : r.me?.length ? r.me.map((g) => [g.points]) : [null];
+    const runs = r.players.map(() => 0);
+    perGame.forEach((game, gi) => {
+      const x = xLabels.length;
+      const end = gi === perGame.length - 1;
+      xLabels.push(perGame.length > 1 ? `${head}, Spiel ${gi + 1}` : head);
+      r.players.forEach((p, i) => {
+        const has = game !== null && game[i] !== undefined;
+        if (!has && !end) return;
+        // Am Rundenende auf die Gesamtsumme der Runde auffüllen (Pflichtsolo-Strafen kommen erst dort dazu).
+        const pts = end ? p.total - runs[i]! : game![i]!;
+        runs[i]! += pts;
+        const line = lines[i]!;
+        line.sum += pts;
+        const who = generic[i] ? `${p.name}, ` : '';
+        line.points.push({ x, y: line.sum, note: `${who}${signed(pts)}` });
+      });
+    });
+  });
+  const series = lines.map((l, i) => ({
+    id: String(i),
+    name: i === 0 ? 'Du' : generic[i] ? `Mitspieler ${i}` : [...names[i]!][0]!,
+    points: l.points,
+    mine: i === 0,
+  }));
+  return { series, xCount: xLabels.length, xLabels };
 }
 
-/** Verlauf über alle gespeicherten Runden: Punktekurve und eine Zeile je Runde. */
+/** Verlauf über alle gespeicherten Runden: Punktekurven aller Plätze und eine Zeile je Runde. */
 export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
   // Einmal laden, nicht bei jeder Mausbewegung über der Kurve.
   const [archive] = useState(() => given ?? loadArchive());
   const rounds = useMemo(() => [...archive].reverse(), [archive]);
-  const [hover, setHover] = useState<number | null>(null);
+  const chart = useMemo(() => historySeries(rounds), [rounds]);
   if (rounds.length === 0) return <p className="small">Noch keine abgeschlossene Runde gespeichert.</p>;
-
-  // Kurve: Punkte nach jedem Spiel, über alle Runden fortlaufend (ältere Runden ohne Einzelspiele: ein Punkt je Runde).
-  const pts: Point[] = [{ x: 0, y: 0, label: 'Start' }];
-  let sum = 0;
-  rounds.forEach((r, ri) => {
-    const me = r.players[0]?.total ?? 0;
-    if (r.me?.length) {
-      r.me.forEach((g, gi) => {
-        sum += g.points;
-        pts.push({ x: pts.length, y: sum, label: `Runde ${ri + 1} (${date(r.endedAt)}), Spiel ${gi + 1}: ${signed(g.points)}` });
-      });
-    } else {
-      sum += me;
-      pts.push({ x: pts.length, y: sum, label: `Runde ${ri + 1} (${date(r.endedAt)}): ${signed(me)}` });
-    }
-  });
-
-  const W = 360;
-  const H = 170;
-  const pad = { l: 34, r: 8, t: 10, b: 10 };
-  const ys = pts.map((p) => p.y);
-  const lo = Math.min(0, ...ys);
-  const hi = Math.max(0, ...ys);
-  const span = hi - lo || 1;
-  const sx = (x: number) => pad.l + (x / Math.max(1, pts.length - 1)) * (W - pad.l - pad.r);
-  const sy = (y: number) => pad.t + ((hi - y) / span) * (H - pad.t - pad.b);
-  const step = niceStep(span / 4);
-  const ticks: number[] = [];
-  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(t);
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join('');
-  const hp = hover !== null ? pts[hover] : null;
-
-  const move = (e: React.PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * W;
-    const i = Math.round(((x - pad.l) / (W - pad.l - pad.r)) * (pts.length - 1));
-    setHover(Math.max(0, Math.min(pts.length - 1, i)));
-  };
 
   return (
     <div className="stats history">
-      <p className="small">Deine Punkte fortlaufend über alle gespeicherten Runden (letzte {rounds.length}).</p>
-      <div className="chart-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Punkteverlauf" onPointerMove={move} onPointerLeave={() => setHover(null)}>
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} className={t === 0 ? 'axis zero' : 'axis'} />
-              <text x={pad.l - 6} y={sy(t) + 4} textAnchor="end" className="tick">
-                {t}
-              </text>
-            </g>
-          ))}
-          <path d={path} className="line" />
-          {hp && (
-            <>
-              <line x1={sx(hp.x)} x2={sx(hp.x)} y1={pad.t} y2={H - pad.b} className="cross" />
-              <circle cx={sx(hp.x)} cy={sy(hp.y)} r={5} className="dot" />
-            </>
-          )}
-        </svg>
-        {hp && (
-          <div className="chart-tip" style={{ left: `${(sx(hp.x) / W) * 100}%` }}>
-            <b>{signed(hp.y)}</b> gesamt
-            <br />
-            {hp.label}
-          </div>
-        )}
-      </div>
+      <p className="small">
+        Punkte fortlaufend über alle gespeicherten Runden (letzte {rounds.length}), deine und die deiner Mitspieler. Antippen in der Legende blendet eine Linie aus oder ein.
+      </p>
+      <LineChart series={chart.series} xCount={chart.xCount} baseline={0} label="Punkteverlauf" xLabel={(x) => chart.xLabels[x]!} fmt={signed} />
       <div className="stats-scroll">
         <table>
           <thead>
@@ -126,8 +103,3 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
   );
 }
 
-function niceStep(raw: number): number {
-  const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1)));
-  const m = raw / p;
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
-}
