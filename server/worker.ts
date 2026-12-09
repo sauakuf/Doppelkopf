@@ -13,9 +13,14 @@
  * Wer danach mit role=client kommt, sitzt am selben Tisch.
  */
 import { SecretTable } from '../packages/web/src/net/secret-table';
+import { RoomMeter, reportUsage } from './usage';
+
+export { Usage } from './usage';
 
 export interface Env {
   ROOMS: DurableObjectNamespace;
+  /** Ungefährer Tageszähler fürs Gratis-Kontingent (server/usage.ts). */
+  USAGE?: DurableObjectNamespace;
   ASSETS: Fetcher;
   /** Beta-Passwort (Worker-Secret). Ohne Secret ist der Server offen. */
   BETA_PASSWORD?: string;
@@ -89,10 +94,17 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const denied = await betaGate(req, url, env);
     if (denied) return denied;
+    const isRoom = url.pathname.startsWith('/room/');
+    // Tisch-Verbindungen meldet der Tisch selbst (RoomMeter), alles andere hier.
+    if (env.USAGE && url.pathname === '/usage') {
+      const r = await reportUsage(env.USAGE, { w: 1 });
+      return new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    }
+    if (env.USAGE && !isRoom) ctx.waitUntil(reportUsage(env.USAGE, { w: 1 }).catch(() => undefined));
     // Die App erkennt daran, dass sie von diesem Server kommt, und trägt ihn als Serveradresse ein.
     if (url.pathname === '/server-info') return Response.json({ doppelkopf: 1 }, { headers: { 'access-control-allow-origin': '*' } });
     const m = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname);
@@ -109,14 +121,18 @@ export class Room {
   private clients = new Map<string, WebSocket>();
   private next = 1;
   private secret: SecretTable | null = null;
+  private meter: RoomMeter;
 
-  constructor(_state: DurableObjectState, _env: Env) {}
+  constructor(_state: DurableObjectState, env: Env) {
+    this.meter = new RoomMeter(env.USAGE);
+  }
 
   async fetch(req: Request): Promise<Response> {
     const role = new URL(req.url).searchParams.get('role');
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     server.accept();
+    this.meter.watch(server);
     if (role === 'secret') this.acceptSecret(server, true);
     else if (this.secret) this.acceptSecret(server, false);
     else if (role === 'host') this.acceptHost(server);
