@@ -1,8 +1,9 @@
 import { type Card, cardId, createDeck, eyes } from './cards.js';
+import { createRng } from './random.js';
 import { applyAction, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { armutReturnVoids, knownParty, simpleBotAction } from './simple-bot.js';
-import { gameEstimate, partyWinChance, pimcChoose, soloEstimate } from './pimc.js';
+import { gameEstimate, partyWinChance, pimcChoose, sampleDeal, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 import { SEATS } from './types.js';
 
@@ -121,6 +122,26 @@ function unseenCards(state: GameState, seat: Seat): Card[] {
   });
 }
 
+/** Erlaubtes Risiko, den Fuchs zu verlieren, nach Zahl der eigenen Handkarten (till: am Ende mehr Mut). */
+export function fuchsRiskLimit(cards: number): number {
+  const t = BOT_TUNING.fuchsRiskBy;
+  return cards >= 9 ? t[0]! : cards >= 6 ? t[1]! : cards >= 4 ? t[2]! : t[3]!;
+}
+
+/** Wie oft schlägt ein Gegner hinter mir den laufenden Stich? Geschätzt über passende Verteilungen. */
+function fuchsCatchChance(state: GameState, seat: Seat, opponents: Seat[], samples = 40): number {
+  const rng = createRng(state.tricks.length * 131 + seat * 17 + (state.currentTrick?.plays.length ?? 0));
+  let n = 0;
+  let caught = 0;
+  for (let i = 0; i < samples * 3 && n < samples; i++) {
+    const deal = sampleDeal(state, seat, rng);
+    if (!deal) continue;
+    n++;
+    if (opponents.some((o) => legalPlays({ ...state, hands: deal, turn: o }).some((c) => takesTrick(state, o, c)))) caught++;
+  }
+  return n ? caught / n : 1;
+}
+
 function takesTrick(state: GameState, seat: Seat, card: Card): boolean {
   const trick = state.currentTrick!;
   const probe = { ...state, currentTrick: { ...trick, plays: [...trick.plays, { seat, card }] } };
@@ -182,7 +203,12 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     //    Sicher heißt: nur noch Freunde dahinter, oder der Partner liegt mit einer Karte vorn, die keine
     //    noch unbekannte Karte mehr schlagen kann (etwa die letzte Kreuz Dame nach beiden Dullen).
     const partnerUnbeatable = BOT_TUNING.partnerSafe && partnerHas && !allFriendsAfter && unseenCards(state, seat).every((x) => after.every((s) => friend(s) || !takesTrick(state, s, x)));
-    const fuchsSafe = (allFriendsAfter || partnerUnbeatable) && (partnerHas || pool.some((x) => isFuchs(x) && takesTrick(state, seat, x)));
+    // 2a. Mit Restrisiko (till): Liegt der Partner vorn und wird sein Stich in den Probeverteilungen
+    //     selten geschlagen, darf der Fuchs mit, und die Probespiele entscheiden. Je weniger Karten auf
+    //     der Hand, desto mehr Risiko: Später muss der Fuchs ohnehin irgendwo hinein.
+    const riskOk = BOT_TUNING.fuchsRisk && partnerHas && !allFriendsAfter && !partnerUnbeatable && pool.some(isFuchs) &&
+      fuchsCatchChance(state, seat, after.filter((s) => !friend(s))) <= fuchsRiskLimit(state.hands[seat]!.length);
+    const fuchsSafe = (allFriendsAfter || partnerUnbeatable || riskOk) && (partnerHas || pool.some((x) => isFuchs(x) && takesTrick(state, seat, x)));
     if (!fuchsSafe) keep((x) => !isFuchs(x));
     // 2b. Im vorletzten Stich den Fuchs lieber jetzt in den sicheren Stich als ihn im letzten zu
     //     verlieren. Behalten nur, wenn beide Dullen weg sind und der Re-Partner die zweite Kreuz Dame
@@ -465,7 +491,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, partnerSafe: true, ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, partnerSafe: true, fuchsRisk: true, fuchsRiskBy: [0.15, 0.25, 0.35, 0.5] as number[], ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */
