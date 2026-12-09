@@ -1,0 +1,44 @@
+import type { Table } from '../useTable';
+import { PRESETS, presetOf, rulesSummary } from '../rules';
+import { playerName } from '../table-info';
+import { Dialog } from './Dialog';
+
+/** Wer am Tisch Hilfen bekommt (Gewinnchance, Tipps), als Textzeilen. */
+export function helpLines(t: Table): string[] {
+  const r = t.session.settings.rules;
+  const names = (ps: number[] | undefined) => (ps ?? []).filter((p) => p < t.session.players.length).map((p) => playerName(t, p));
+  const chance = names(r.winChancePlayers);
+  const tips = names(r.tipsPlayers);
+  return [`Tipps: ${tips.length ? tips.join(', ') : 'für niemanden'}`, `Gewinnchance bei der Solowahl: ${chance.length ? chance.join(', ') : 'für niemanden'}`];
+}
+
+/** Online: Beim Start sehen alle die Regeln des Tisches und wer Hilfen bekommt. */
+export function TableRulesIntro({ table, onClose }: { table: Table; onClose: () => void }) {
+  const r = table.session.settings.rules;
+  const preset = PRESETS.find((p) => p.id === presetOf(r))?.name ?? 'eigene Regeln';
+  return (
+    <Dialog title="Regeln dieses Tisches" onClose={onClose}>
+      <p>
+        Gespielt wird nach <b>{preset}</b>.
+      </p>
+      <ul className="small">
+        {helpLines(table).map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      <details>
+        <summary>Alle Regeln</summary>
+        <ul className="small rules-summary">
+          {rulesSummary(r).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </details>
+      <div className="row end">
+        <button className="primary" autoFocus onClick={onClose}>
+          Los geht’s
+        </button>
+      </div>
+    </Dialog>
+  );
+}

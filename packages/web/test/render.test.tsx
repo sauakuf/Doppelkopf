@@ -196,3 +196,16 @@ describe('Replay mit Tipps', () => {
     t = { ...t, game: g };
   });
 });
+
+describe('Regeln beim Start eines Online-Tisches', () => {
+  it('zeigt Vorlage, wer Tipps und Gewinnchance hat, und die Regeln zum Aufklappen', async () => {
+    const { TableRulesIntro } = await import('../src/components/TableRules');
+    const { newOnlineTable, onlineRules } = await import('../src/table-logic');
+    const t = newOnlineTable(['Till', 'Anna'], 1, 3, { rules: onlineRules([0], 0, PRESETS[0]!.rules, [1]) });
+    const html = renderToStaticMarkup(<TableRulesIntro table={{ ...t, human: t.next.seatPlayers.indexOf(0) as Seat }} onClose={() => {}} />);
+    expect(html).toContain('Hausregeln');
+    expect(html).toContain('Tipps: Anna');
+    expect(html).toContain('Gewinnchance bei der Solowahl: Du');
+    expect(html).toContain('<details>');
+  });
+});

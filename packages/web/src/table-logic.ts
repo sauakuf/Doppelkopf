@@ -20,7 +20,7 @@ import {
   type BotStyle,
   type RuleSet,
 } from '@doppelkopf/engine';
-import { PRESETS } from './rules';
+import { PRESETS, sanitizeRules } from './rules';
 
 export type Speed = 'langsam' | 'normal' | 'schnell';
 /** Wartezeiten der Computergegner je Tempo (ms). */
@@ -95,8 +95,13 @@ export function newTable(name: string, rounds: number, seed = randomSeed(), opts
 
 /** Online-Tisch: Gastgeber (Index 0) und Mitspieler, freie Plätze bekommen Computer. */
 /** Regeln am Online-Tisch: die Standardvorlage, dazu wem die Gewinnchance gezeigt wird. */
-export function onlineRules(winChance: number[] = [], moveTimeSec = 0): RuleSet {
-  return { ...PRESETS[0]!.rules, winChancePlayers: [...new Set(winChance)].sort(), moveTimeSec: [0, 30, 60, 120].includes(moveTimeSec) ? moveTimeSec : 0 };
+export function onlineRules(winChance: number[] = [], moveTimeSec = 0, base: unknown = PRESETS[0]!.rules, tips: number[] = []): RuleSet {
+  return {
+    ...sanitizeRules(base),
+    winChancePlayers: [...new Set(winChance)].sort(),
+    tipsPlayers: [...new Set(tips)].filter((x) => Number.isInteger(x) && x >= 0 && x < 4).sort(),
+    moveTimeSec: [0, 30, 60, 120].includes(moveTimeSec) ? moveTimeSec : 0,
+  };
 }
 
 /**

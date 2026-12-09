@@ -164,7 +164,15 @@ export function Scores({
           <details>
             <summary>Regeln dieser Runde{presetName ? ` (${presetName})` : ''}</summary>
             <ul className="small rules-summary">
-              {rulesSummary(s.settings.rules).map((line) => (
+              {[
+                ...rulesSummary(s.settings.rules),
+                ...(s.players.filter((p) => !p.computer).length > 1 || (s.settings.rules.tipsPlayers ?? []).length > 0
+                  ? [
+                      `Tipps: ${(s.settings.rules.tipsPlayers ?? []).map((p) => s.players[p]?.name).filter(Boolean).join(', ') || 'für niemanden'}`,
+                      `Gewinnchance: ${(s.settings.rules.winChancePlayers ?? []).map((p) => s.players[p]?.name).filter(Boolean).join(', ') || 'für niemanden'}`,
+                    ]
+                  : []),
+              ].map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>

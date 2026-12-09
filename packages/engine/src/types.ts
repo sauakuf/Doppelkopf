@@ -132,6 +132,8 @@ export interface RuleSet {
   showTrickCount: boolean;
   /** Spieler (Nummer in der Runde, 0 = Gastgeber), denen bei der Solowahl die geschätzte Gewinnchance je Solo gezeigt wird. */
   winChancePlayers: number[];
+  /** Online: Spieler (Nummer in der Runde), die den Tipp-Knopf bekommen. Gegen Computer gilt die eigene Einstellung. */
+  tipsPlayers?: number[];
 }
 
 const soli = (on: readonly SoloKind[]): Record<SoloKind, boolean> =>

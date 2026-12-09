@@ -56,8 +56,8 @@ export const PRESETS: readonly RulePreset[] = [
 /** Welche Vorlage passt genau zu diesen Regeln? */
 export function presetOf(rules: RuleSet): string | null {
   // Wem die Gewinnchance gezeigt wird, gehört nicht zur Vorlage.
-  const key = JSON.stringify(normalize({ ...rules, winChancePlayers: [] }));
-  return PRESETS.find((p) => JSON.stringify(normalize(p.rules)) === key)?.id ?? null;
+  const key = JSON.stringify(normalize({ ...rules, winChancePlayers: [], tipsPlayers: [] }));
+  return PRESETS.find((p) => JSON.stringify(normalize({ ...p.rules, winChancePlayers: [], tipsPlayers: [] })) === key)?.id ?? null;
 }
 
 /** Feste Reihenfolge der Schlüssel, damit der Vergleich nicht an der Reihenfolge hängt. */
@@ -111,6 +111,7 @@ export function sanitizeRules(raw: unknown): RuleSet {
     showLiveEyes: bool(r.showLiveEyes, base.showLiveEyes),
     showTrickCount: bool(r.showTrickCount, base.showTrickCount),
     winChancePlayers: Array.isArray(r.winChancePlayers) ? [...new Set(r.winChancePlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < 4))].sort() : [],
+    tipsPlayers: Array.isArray(r.tipsPlayers) ? [...new Set(r.tipsPlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < 4))].sort() : [],
   };
   for (const k of SOLO_KINDS) out.soli[k] = bool(r.soli?.[k], base.soli[k]);
   for (const k of Object.keys(base.specials) as SpecialKey[]) {

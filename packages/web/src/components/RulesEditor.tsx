@@ -30,7 +30,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
           value={preset ?? 'eigene'}
           onChange={(e) => {
             const p = PRESETS.find((x) => x.id === e.target.value);
-            if (p) onChange({ ...(JSON.parse(JSON.stringify(p.rules)) as RuleSet), winChancePlayers: rules.winChancePlayers ?? [] });
+            if (p) onChange({ ...(JSON.parse(JSON.stringify(p.rules)) as RuleSet), winChancePlayers: rules.winChancePlayers ?? [], tipsPlayers: rules.tipsPlayers ?? [] });
           }}
         >
           {PRESETS.map((p) => (

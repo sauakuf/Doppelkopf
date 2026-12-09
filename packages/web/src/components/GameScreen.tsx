@@ -36,6 +36,7 @@ import { LEVEL_LABEL } from './Setup';
 import { ShareButton } from './Share';
 import { sharedFromTable } from '../share';
 import { Trick } from './TrickArea';
+import { TableRulesIntro } from './TableRules';
 
 /** Besonderheiten am Tisch während des Tutorials. */
 export interface TutorialTableOptions {
@@ -152,7 +153,13 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   // Tipp (Einstellung „Tipp-Knopf“): Was würde „Schwer“ hier tun? Einmal auf Knopfdruck oder dauerhaft.
   const [hint, setHint] = useState<{ key: string; action: GameAction | null; done?: boolean } | null>(null);
   const [hintAlways, setHintAlways] = useState(false);
-  const hintTurn = !!prefs.tips && !tutorial && actor === h && g.phase === 'playing';
+  // Online legt der Gastgeber fest, wer Tipps bekommt; gegen Computer gilt die eigene Einstellung.
+  const online = !!ctl.remote || humanCount(table.session) > 1;
+  const tipsOn = online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
+  // Online beim ersten Spiel: alle sehen zuerst die Regeln des Tisches.
+  const [rulesSeen, setRulesSeen] = useState(false);
+  const showRules = online && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
+  const hintTurn = tipsOn && !tutorial && actor === h && g.phase === 'playing';
   const hintKey = `${gameKeyOf(table)}:${g.actions.length}`;
   const askHint = () => {
     const k = hintKey;
@@ -245,6 +252,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
 
   return (
 
+    <>
+    {showRules && <TableRulesIntro table={table} onClose={() => setRulesSeen(true)} />}
     <div className={`app ${prefs.tableLayout === "kompakt" ? "compact" : ""}`}>
       <header className="bar">
         <h1>Doppelkopf</h1>
@@ -445,6 +454,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
       {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
     </div>
+    </>
   );
 }
 

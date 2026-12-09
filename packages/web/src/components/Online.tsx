@@ -1,11 +1,13 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES } from '@doppelkopf/engine';
+import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type RuleSet } from '@doppelkopf/engine';
 import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
 import { LEVEL_LABEL, LevelHelp, STYLE_LABEL } from './Setup';
 import type { Prefs } from '../prefs';
 import { type Table, newOnlineTable } from '../useTable';
 import { onlineRules } from '../table-logic';
+import { PRESETS, ruleErrors } from '../rules';
+import { RulesEditor } from './RulesEditor';
 import { HostRoom } from '../net/room';
 import { type HostEndpoint, type Link, type NetConfig, type Way, joinHost, openHost } from '../net/transport';
 import { newRoomCode, normalizeCode } from '../net/protocol';
@@ -240,6 +242,8 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
   const [level, setLevel] = useState<BotLevel>('mittel');
   const [style, setStyle] = useState<BotStyle>('normal');
   const [winChance, setWinChance] = useState<number[]>([]);
+  const [tips, setTips] = useState<number[]>([]);
+  const [rules, setRules] = useState<RuleSet>(() => JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet);
   const [moveTime, setMoveTime] = useState(0);
   const [netError, setNetError] = useState<string | null>(null);
   useEffect(() => {
@@ -255,7 +259,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
     return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
   const start = () => {
     s.room.started = true;
-    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], styles: [style, style, style], rules: onlineRules(winChance, moveTime) }));
+    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], styles: [style, style, style], rules: onlineRules(winChance, moveTime, rules, tips) }));
   };
   const share = async () => {
     const text = inviteText(s.code, s.cfg);
@@ -288,6 +292,10 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
                 <input type="checkbox" checked={winChance.includes(i)} onChange={(e) => setWinChance(e.target.checked ? [...winChance, i] : winChance.filter((x) => x !== i))} />
                 Gewinnchance
               </label>
+              <label className="check small">
+                <input type="checkbox" checked={tips.includes(i)} onChange={(e) => setTips(e.target.checked ? [...tips, i] : tips.filter((x) => x !== i))} />
+                Tipps
+              </label>
             </li>
           ))}
           {Array.from({ length: 4 - names.length }, (_, i) => (
@@ -296,7 +304,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
             </li>
           ))}
         </ol>
-        <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind.</p>
+        <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind. Tipps: Dieser Spieler bekommt den Knopf „💡 Tipp“.</p>
         <label className="field">
           Zeitlimit je Zug
           <select value={moveTime} onChange={(e) => setMoveTime(Number(e.target.value))}>
@@ -337,10 +345,12 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
           </label>
         )}
         {names.length < 4 && <LevelHelp />}
+        <h3 className="sub">Regeln</h3>
+        <RulesEditor rules={rules} onChange={setRules} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end">
           <button onClick={leave}>Tisch schließen</button>
-          <button className="primary" disabled={names.length < 2} onClick={start}>
+          <button className="primary" disabled={names.length < 2 || ruleErrors(rules).length > 0} onClick={start}>
             Spiel starten
           </button>
         </div>
@@ -489,6 +499,8 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
   const [level, setLevel] = useState<BotLevel>('mittel');
   const [style, setStyle] = useState<BotStyle>('normal');
   const [winChance, setWinChance] = useState<number[]>([]);
+  const [tips, setTips] = useState<number[]>([]);
+  const [rules, setRules] = useState<RuleSet>(() => JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet);
   const [moveTime, setMoveTime] = useState(0);
   const share = async () => {
     const text = inviteText(s.code, s.cfg);
@@ -522,6 +534,10 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
                 <input type="checkbox" checked={winChance.includes(i)} onChange={(e) => setWinChance(e.target.checked ? [...winChance, i] : winChance.filter((x) => x !== i))} />
                 Gewinnchance
               </label>
+              <label className="check small">
+                <input type="checkbox" checked={tips.includes(i)} onChange={(e) => setTips(e.target.checked ? [...tips, i] : tips.filter((x) => x !== i))} />
+                Tipps
+              </label>
             </li>
           ))}
           {Array.from({ length: Math.max(0, 4 - names.length) }, (_, i) => (
@@ -530,7 +546,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
             </li>
           ))}
         </ol>
-        <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind.</p>
+        <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind. Tipps: Dieser Spieler bekommt den Knopf „💡 Tipp“.</p>
         <label className="field">
           Zeitlimit je Zug
           <select value={moveTime} onChange={(e) => setMoveTime(Number(e.target.value))}>
@@ -571,9 +587,11 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
           </label>
         )}
         {names.length < 4 && <LevelHelp levels={['leicht', 'mittel', 'schwer']} />}
+        <h3 className="sub">Regeln</h3>
+        <RulesEditor rules={rules} onChange={setRules} />
         <div className="row end">
           <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds, level, winChance, moveTime, style })}>
+          <button className="primary" disabled={ruleErrors(rules).length > 0} onClick={() => s.link.send({ t: 'start', rounds, level, winChance, moveTime, style, rules, tips })}>
             Spiel starten
           </button>
         </div>

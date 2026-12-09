@@ -125,4 +125,22 @@ describe('Server-Tisch (geheim)', () => {
     expect(res.players.map((p) => p.games)).toEqual([1, 1]);
     expect(res.players[0]!.history).toHaveLength(1);
   });
+
+  it('Regeln, Tipps und Spielweise des Gastgebers kommen am Server-Tisch an; Unsinn wird repariert', () => {
+    const { clock } = fakeClock();
+    const table = new SecretTable(clock);
+    const till = socket();
+    const anna = socket();
+    table.connect(till.ws);
+    till.send({ t: 'hello', name: 'Till', token: 't' });
+    table.connect(anna.ws);
+    anna.send({ t: 'hello', name: 'Anna', token: 'a' });
+    till.send({ t: 'start', rounds: 1, level: 'mittel', style: 'ansager', tips: [1, 7], rules: { withNines: false, bock: true, maxSchwein: 'quatsch' } });
+    const r = table.core!.table.session.settings.rules;
+    expect(r.withNines).toBe(false);
+    expect(r.bock).toBe(true);
+    expect(r.maxSchwein).toBe('wildsau');
+    expect(r.tipsPlayers).toEqual([1]);
+    expect(table.core!.table.session.players.filter((p) => p.computer).every((p) => p.style === 'ansager')).toBe(true);
+  });
 });
