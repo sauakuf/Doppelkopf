@@ -28,8 +28,8 @@ export const PRESETS: readonly RulePreset[] = [
   {
     id: 'haus',
     name: 'Hausregeln',
-    text: 'Verbreitete Runde: Schweine bis Wildsau, zweite Dulle sticht die erste, alle Sonderpunkte, viele Soli, kein Pflichtsolo.',
-    rules: { ...clone(DEFAULT_RULES), pflichtsolo: false },
+    text: 'Verbreitete Runde: Schweine bis Wildsau, zweite Dulle sticht die erste, alle Sonderpunkte, viele Soli, Pflichtsolo (sonst Strafpunkte).',
+    rules: { ...clone(DEFAULT_RULES), pflichtsolo: true },
   },
   {
     id: 'einsteiger',

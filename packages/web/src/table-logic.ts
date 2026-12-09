@@ -72,7 +72,7 @@ export interface RoundOptions {
   levels?: BotLevel[];
   /** Spielweise (Persönlichkeit) von Computer 1–3. */
   styles?: BotStyle[];
-  /** Spielregeln der Runde (Standard: Hausregeln ohne Pflichtsolo). */
+  /** Spielregeln der Runde (Standard: Hausregeln mit Pflichtsolo). */
   rules?: RuleSet;
 }
 
