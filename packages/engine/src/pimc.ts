@@ -31,6 +31,24 @@ export interface PimcOptions {
 
 export const DEFAULT_PIMC: PimcOptions = { special: 10, careful: true };
 
+/** Durchschnittlicher Wert je Kandidat (Augen plus Gewinn- und Sonderpunkt-Zuschläge), wie pimcChoose rechnet. */
+export function pimcScores(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): number[] | null {
+  const ctx = context(state, seat, opts);
+  const totals = candidates.map(() => 0);
+  let used = 0;
+  for (let i = 0; i < samples * 3 && used < samples; i++) {
+    const deal = sampleHands(state, seat, ctx, rng);
+    if (!deal) continue;
+    const parties = partiesFor(state, deal);
+    if (!fitsSignals(ctx, parties, rng)) continue;
+    used++;
+    candidates.forEach((c, ci) => {
+      totals[ci]! += playout(state, ctx, deal, parties, seat, c);
+    });
+  }
+  return used ? totals.map((t) => t / used) : null;
+}
+
 export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): Card {
   const ctx = context(state, seat, opts);
   const totals = candidates.map(() => 0);

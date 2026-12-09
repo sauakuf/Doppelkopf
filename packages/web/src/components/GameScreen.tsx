@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Card,
+  type GameAction,
   SEATS,
   cardId,
   cardLabel,
@@ -16,6 +17,8 @@ import {
   simpleBotAction,
 } from '@doppelkopf/engine';
 import { type Speed, type TableControl, actorOf, gameKeyOf } from '../useTable';
+import { computeBotAction } from '../bot-client';
+import { announcementLabel } from '../labels';
 import { type Prefs } from '../prefs';
 import { sortByOrder } from '../sort';
 import { useDragReorder } from '../drag';
@@ -144,6 +147,33 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   // „Überlappend“ ist „Zwei Reihen“ mit hochgezogener unterer Reihe: gleiche Regeln, eine Klasse mehr.
   const twoRows = prefs.handLayout === 'zwei' || prefs.handLayout === 'versetzt';
   const layoutClass = prefs.handLayout === 'versetzt' ? 'zwei versetzt' : prefs.handLayout;
+  // Zurücknehmen nur gegen Computer (ein Mensch am Tisch), lokal und nicht im Tutorial.
+  const canUndo = !tutorial && !ctl.remote && !!ctl.undo && humanCount(table.session) === 1 && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
+  // Tipp (Einstellung „Tipp-Knopf“): Was würde „Schwer“ hier tun? Einmal auf Knopfdruck oder dauerhaft.
+  const [hint, setHint] = useState<{ key: string; action: GameAction | null } | null>(null);
+  const [hintAlways, setHintAlways] = useState(false);
+  const hintTurn = !!prefs.tips && !tutorial && actor === h && g.phase === 'playing';
+  const hintKey = `${gameKeyOf(table)}:${g.actions.length}`;
+  const askHint = () => {
+    const k = hintKey;
+    setHint({ key: k, action: null });
+    void computeBotAction(g, h, 'schwer').then((a) => setHint((x) => (x?.key === k ? { key: k, action: a } : x)));
+  };
+  useEffect(() => {
+    if (hintAlways && hintTurn && hint?.key !== hintKey) askHint();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hintAlways, hintTurn, hintKey]);
+  const hintNow = hintTurn && hint?.key === hintKey ? hint : null;
+  const hintCard = hintNow?.action?.type === 'play' ? hintNow.action.card : null;
+  const hintText = !hintNow
+    ? null
+    : !hintNow.action
+      ? 'Tipp wird gerechnet …'
+      : hintNow.action.type === 'announce'
+        ? `Tipp: ${announcementLabel(hintNow.action.level, g.parties[h] ?? 're')} ansagen`
+        : hintNow.action.type === 'play'
+          ? `Tipp: ${cardLabel(hand.find((c) => cardId(c) === (hintNow.action as { card: string }).card) ?? hand[0]!)}`
+          : null;
   // Armut: die zurückgegebenen Karten eingerahmt lassen, bis der Arme seine erste Karte legt.
   const returned = useMemo(() => {
     const c = g.contract;
@@ -315,6 +345,20 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 </button>
               </div>
             )}
+            {canUndo && (
+              <div className="tipbar">
+                <button onClick={ctl.undo}>↶ Karte zurücknehmen</button>
+              </div>
+            )}
+            {hintTurn && (
+              <div className="tipbar">
+                <button onClick={askHint}>💡 Tipp</button>
+                <button className={hintAlways ? 'on' : undefined} aria-pressed={hintAlways} onClick={() => setHintAlways(!hintAlways)} title="Tipps dauerhaft zeigen">
+                  {hintAlways ? 'Immer an' : 'Immer'}
+                </button>
+                {hintText && <span className="small">{hintText}</span>}
+              </div>
+            )}
             {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
             <div className={`handrow ${layoutClass}`}>
               {announcements.length > 0 && myParty && (
@@ -334,7 +378,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 const playable = legal.has(id);
                 const picked = selecting > 0 && sel.includes(id);
                 const dim = actor === h && g.phase === 'playing' && !playable;
-                const suggested = tutorial?.suggest === id && playable;
+                const suggested = (tutorial?.suggest === id || hintCard === id) && playable;
                 return (
                   <button
                     key={id}

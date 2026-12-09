@@ -84,6 +84,7 @@ export function contractLabel(c: Contract | null, name: (seat: number) => string
 
 const ITEM_LABEL: Record<string, string> = {
   gewonnen: 'Gewonnen',
+  bock: 'Bockspiel (doppelt)',
   unter90: 'Gegner unter 90',
   unter60: 'Gegner unter 60',
   unter30: 'Gegner unter 30',

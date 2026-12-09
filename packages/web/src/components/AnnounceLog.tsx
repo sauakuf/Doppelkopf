@@ -8,6 +8,7 @@ export function AnnounceLog({ table }: { table: Table }) {
   return (
     <section className="log" aria-label="Ansagen in diesem Spiel">
       <h2>Ansagen</h2>
+      {g.config.bock && <p className="kind">Bockspiel: alle Punkte doppelt</p>}
       {g.contract && g.contract.type !== 'normal' && g.contract.type !== 'stille-hochzeit' && (
         <p className="kind">{contractLabel(g.contract, (s) => nameOf(table, s))}</p>
       )}

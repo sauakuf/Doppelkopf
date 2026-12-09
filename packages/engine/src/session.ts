@@ -1,7 +1,7 @@
 import type { BotLevel } from './smart-bot.js';
 import { createReport, type GameReport } from './report.js';
 import { DEFAULT_TABLE_SETTINGS, type TableSettings } from './settings.js';
-import type { GameConfig, GameState, Seat } from './types.js';
+import type { BotStyle, GameConfig, GameState, Seat } from './types.js';
 import { SEATS } from './types.js';
 
 export interface SessionPlayer {
@@ -10,6 +10,8 @@ export interface SessionPlayer {
   computer: boolean;
   /** Spielstärke des Computergegners (fehlt bei Menschen; alte Spielstände: leicht). */
   level?: BotLevel;
+  /** Stil des Computergegners: gleiche Stärke, aber mutiger oder vorsichtiger beim Ansagen. */
+  style?: BotStyle;
 }
 
 export interface SessionGame {
@@ -44,6 +46,8 @@ export interface SessionState {
   endAfterDeals?: number | null;
   /** true, wenn die Runde vorzeitig beendet wurde. */
   endedEarly?: boolean;
+  /** Hausregel Bock: so viele Spiele zählen noch doppelt. */
+  bockLeft?: number;
   /** Nachgespieltes, geteiltes Spiel: zählt nicht in Archiv und Statistik. */
   replay?: boolean;
 }
@@ -60,11 +64,11 @@ export interface NextGame {
 export function createSession(
   names: readonly string[],
   settings: TableSettings = DEFAULT_TABLE_SETTINGS,
-  options: { firstDealer?: number; levels?: readonly BotLevel[] } = {},
+  options: { firstDealer?: number; levels?: readonly BotLevel[]; styles?: readonly BotStyle[] } = {},
 ): SessionState {
   if (names.length !== settings.playerCount) throw new Error('Anzahl Namen passt nicht zur Spieleranzahl');
   const players: SessionPlayer[] = names.map((name) => ({ name, computer: false }));
-  for (let i = 1; players.length < 4; i++) players.push({ name: `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel' });
+  for (let i = 1; players.length < 4; i++) players.push({ name: `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel', ...(options.styles?.[i - 1] && options.styles[i - 1] !== 'normal' ? { style: options.styles[i - 1] } : {}) });
   const owes = settings.rules.pflichtsolo;
   return {
     settings: JSON.parse(JSON.stringify(settings)) as TableSettings,
@@ -104,6 +108,8 @@ function configFor(s: SessionState, dealer: number, forcedPlayer: number | null)
       forcedSoloist: forcedSeat >= 0 ? (forcedSeat as Seat) : null,
       dealsLeft: Math.max(0, totalDeals(s) - s.dealsDone - 1),
       totalDeals: totalDeals(s),
+      ...(s.settings.rules.bock && (s.bockLeft ?? 0) > 0 ? { bock: true } : {}),
+      ...(s.players.some((p) => p.style) ? { botStyles: seatPlayers.map((p) => s.players[p]!.style ?? 'normal') as GameConfig['botStyles'] } : {}),
     },
   };
 }
@@ -155,8 +161,20 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   const regular = s.dealsDone < totalDeals(s);
   // Nach Pflichtsolo oder Schmeißen gibt derselbe Spieler erneut.
   const sameDealer = pflicht || c.type === 'geschmissen';
+  // Bock: ein gespieltes Bockspiel verbraucht eins; verlorenes Solo, 120:120 oder Re und Kontra
+  // im selben Spiel bringen eine Runde Bockspiele (je Spieler eins) dazu.
+  let bockLeft = s.bockLeft ?? 0;
+  if (game.config.bock && c.type !== 'geschmissen' && bockLeft > 0) bockLeft--;
+  if (s.settings.rules.bock && c.type !== 'geschmissen') {
+    const r = report.result;
+    const soloLost = c.type === 'solo' && r.winner !== 're';
+    const tie = r.eyes.re === 120;
+    const both = new Set(game.announcements.map((a) => a.party)).size === 2;
+    if (soloLost || tie || both) bockLeft += s.players.length;
+  }
   let out: SessionState = {
     ...s,
+    bockLeft,
     owesPflichtsolo: owes,
     totals,
     dealer: regular && !sameDealer ? (s.dealer + 1) % s.players.length : s.dealer,

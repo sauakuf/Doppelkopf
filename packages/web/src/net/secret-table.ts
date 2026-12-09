@@ -34,8 +34,8 @@ export class SecretTable {
         vote() {},
         withdraw() {},
         presence() {},
-        start: (_p, rounds: number, level: BotLevel, winChance: number[]) => {
-          if (!this.core) this.core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance);
+        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number) => {
+          if (!this.core) this.core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime);
         },
       },
       { remoteHost: true },

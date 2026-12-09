@@ -223,6 +223,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
   const [rounds, setRounds] = useState(4);
   const [level, setLevel] = useState<BotLevel>('mittel');
   const [winChance, setWinChance] = useState<number[]>([]);
+  const [moveTime, setMoveTime] = useState(0);
   const [netError, setNetError] = useState<string | null>(null);
   useEffect(() => {
     s.room.setHandlers({ lobby: setNames, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
@@ -237,7 +238,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
     return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
   const start = () => {
     s.room.started = true;
-    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], rules: onlineRules(winChance) }));
+    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], rules: onlineRules(winChance, moveTime) }));
   };
   const share = async () => {
     const text = inviteText(s.code, s.cfg);
@@ -279,6 +280,16 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
           ))}
         </ol>
         <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind.</p>
+        <label className="field">
+          Zeitlimit je Zug
+          <select value={moveTime} onChange={(e) => setMoveTime(Number(e.target.value))}>
+            {[0, 30, 60, 120].map((x) => (
+              <option key={x} value={x}>
+                {x === 0 ? 'aus' : `${x} s, dann zieht der Computer`}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           Runden
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
@@ -452,6 +463,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
   const [rounds, setRounds] = useState(4);
   const [level, setLevel] = useState<BotLevel>('mittel');
   const [winChance, setWinChance] = useState<number[]>([]);
+  const [moveTime, setMoveTime] = useState(0);
   const share = async () => {
     const text = inviteText(s.code, s.cfg);
     try {
@@ -494,6 +506,16 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
         </ol>
         <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind.</p>
         <label className="field">
+          Zeitlimit je Zug
+          <select value={moveTime} onChange={(e) => setMoveTime(Number(e.target.value))}>
+            {[0, 30, 60, 120].map((x) => (
+              <option key={x} value={x}>
+                {x === 0 ? 'aus' : `${x} s, dann zieht der Computer`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
           Runden
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
             {[1, 2, 3, 4, 5, 6, 8, 10].map((r) => (
@@ -517,7 +539,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
         )}
         <div className="row end">
           <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds, level, winChance })}>
+          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds, level, winChance, moveTime })}>
             Spiel starten
           </button>
         </div>

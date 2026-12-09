@@ -104,6 +104,12 @@ export interface RuleSet {
   armutFill: boolean;
   /** Am Tisch anzeigen, ob bei der Armut mit oder ohne Trumpf zurückgegeben wurde. */
   armutShowTrumpBack: boolean;
+  /** Gegen Computer: die eigene letzte Karte zurücknehmen, solange der Stich nicht voll ist. */
+  undoAllowed: boolean;
+  /** Bockrunden nach verlorenem Solo, 120:120 oder Re und Kontra im selben Spiel. */
+  bock: boolean;
+  /** Online: Sekunden je Zug, danach zieht ein Computer für den Spieler (0 = kein Limit). */
+  moveTimeSec: number;
   /** Armut mit genau 4 Trümpfen, mindestens einer davon Karo Ass oder niedriger, ohne Schweine. Alle 4 gehen an den Partner, mindestens ein Trumpf kommt zurück. */
   armut4: boolean;
   /** Schmeißen bei mindestens 7 Vollen (Asse und Zehnen). */
@@ -157,6 +163,9 @@ export const DEFAULT_RULES: RuleSet = {
   armut3: true,
   armutFill: false,
   armutShowTrumpBack: true,
+  undoAllowed: true,
+  bock: false,
+  moveTimeSec: 0,
   armut4: true,
   schmeissenVolle: true,
   schmeissenNeunen: true,
@@ -211,7 +220,15 @@ export interface GameConfig {
   dealsLeft?: number;
   /** Spiele der ganzen Runde (ohne Zusatzspiele), falls in einer Spielrunde gespielt wird. */
   totalDeals?: number;
+  /** Bockspiel (Hausregel): alle Punkte zählen doppelt. */
+  bock?: boolean;
+  /** Stil der Computergegner je Sitz (fehlt = alle normal). */
+  botStyles?: [BotStyle, BotStyle, BotStyle, BotStyle];
 }
+
+/** Persönlichkeit eines Computergegners: „ansager“ sagt mutiger an, „vorsichtig“ seltener. */
+export type BotStyle = 'normal' | 'ansager' | 'vorsichtig';
+export const BOT_STYLES: readonly BotStyle[] = ['normal', 'ansager', 'vorsichtig'];
 
 export type GameAction =
   | { type: 'declare'; seat: Seat; reservation: Reservation }

@@ -1,4 +1,4 @@
-import { type GameAction, type NextGame, type PlayerStats, type Seat, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, sessionStats } from '@doppelkopf/engine';
+import { type GameAction, type NextGame, type PlayerStats, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, sessionStats } from '@doppelkopf/engine';
 import type { Table } from './useTable';
 
 /**
@@ -23,11 +23,31 @@ export interface ArchivedRound {
   games: number;
   endedEarly: boolean;
   players: { name: string; total: number }[];
+  /** Deine Spiele dieser Runde in Kurzform (fehlt bei älteren Einträgen). */
+  me?: GameDigest[];
+}
+
+/** Ein Spiel aus deiner Sicht: Spielart, Sieg, Punkte, ob du angesagt hast und ob die Ansage aufging. */
+export interface GameDigest {
+  mode: StatMode | null;
+  won: boolean;
+  points: number;
+  announced: boolean;
+}
+
+/** Deine Spiele einer Runde (Spieler 0) in Kurzform. */
+export function gameDigests(s: SessionState): GameDigest[] {
+  return s.games.map((g) => {
+    const mine = sessionStats({ ...s, games: [g] })[0]!;
+    const mode = STAT_MODES.find((m) => mine.modes[m].games > 0) ?? null;
+    const st = mode ? mine.modes[mode] : null;
+    return { mode, won: !!st?.wins, points: st?.points ?? 0, announced: !!st?.announced };
+  });
 }
 
 const TABLE_KEY = 'doppelkopf.table.v1';
 const ARCHIVE_KEY = 'doppelkopf.rounds.v1';
-const ARCHIVE_MAX = 30;
+const ARCHIVE_MAX = 100;
 const STATS_KEY = 'doppelkopf.stats.v1';
 
 export function serializeTable(t: Table, now = new Date()): SavedTable {
@@ -58,6 +78,7 @@ export function archiveEntry(s: SessionState, now = new Date()): ArchivedRound {
     games: s.games.length,
     endedEarly: !!s.endedEarly,
     players: s.players.map((p, i) => ({ name: i === 0 ? 'Du' : p.name, total: s.totals[i]! })),
+    me: gameDigests(s),
   };
 }
 

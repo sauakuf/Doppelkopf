@@ -630,3 +630,17 @@ textarea.code { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace
 .hand.zwei.versetzt { --cw: clamp(54px, min(11vw, 11.5vh), 150px); }
 @media (max-width: 600px) { .hand.zwei.versetzt { --cw: calc((100vw - 52px) / 6); } }
 @media (max-height: 500px) and (orientation: landscape) { .hand.zwei.versetzt { --cw: clamp(44px, min(9vw, 19vh), 90px); } }
+.tipbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 4px 0; }
+.tipbar button { min-height: 34px; padding: 2px 12px; font-size: 14px; }
+.tipbar button.on { background: var(--accent); color: var(--on-accent); }
+.review ul { margin: 6px 0; padding-left: 18px; } .review li { margin: 4px 0; }
+.history .chart-wrap { position: relative; margin: 8px 0; }
+.history .chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.history .chart .axis { stroke: rgba(0, 0, 0, 0.08); stroke-width: 1; }
+.history .chart .axis.zero { stroke: rgba(0, 0, 0, 0.35); }
+.history .chart .tick { font-size: 12px; fill: currentColor; opacity: 0.7; }
+.history .chart .line { fill: none; stroke: #2f7a3a; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.history .chart .cross { stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; }
+.history .chart .dot { fill: #2f7a3a; stroke: #fff; stroke-width: 2; }
+.history .chart-tip { position: absolute; top: 0; transform: translateX(-50%); background: #fff; color: #222; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 6px; padding: 4px 8px; font-size: 12px; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
+.history tbody tr:first-child td { font-weight: 700; }

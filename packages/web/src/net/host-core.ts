@@ -70,11 +70,11 @@ export class HostCore {
   }
 
   /** Startet einen Server-Tisch mit den Teilnehmern des Raums. */
-  static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number, winChance: number[] = []): HostCore {
+  static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number, winChance: number[] = [], moveTime = 0): HostCore {
     room.started = true;
     const lv: BotLevel = (['leicht', 'mittel', 'schwer'] as BotLevel[]).includes(level) ? level : 'mittel';
     const r = Math.max(1, Math.min(10, Math.round(rounds) || 4));
-    return new HostCore(room, newOnlineTable(room.names(), r, seed, { levels: [lv, lv, lv], rules: onlineRules(winChance) }), clock);
+    return new HostCore(room, newOnlineTable(room.names(), r, seed, { levels: [lv, lv, lv], rules: onlineRules(winChance, moveTime) }), clock);
   }
 
   stop() {
@@ -110,7 +110,25 @@ export class HostCore {
     const t = this.table;
     const g = t.game;
     const actor = actorOf(g);
-    if (actor === null || !isComputerSeat(t, actor)) return;
+    if (actor === null) return;
+    if (!isComputerSeat(t, actor)) {
+      // Zeitlimit je Zug: danach zieht ein Computer (Mittel) für den Spieler.
+      const limit = g.config.rules.moveTimeSec ?? 0;
+      if (limit <= 0 || g.phase === 'finished') return;
+      this.timer = this.clock.set(() => {
+        this.timer = null;
+        const cur = this.table;
+        if (cur.game !== g) return;
+        const a = this.bot(g, actor, 'mittel');
+        if (!a) return;
+        try {
+          this.set({ ...cur, game: applyAction(cur.game, a) });
+        } catch {
+          // sollte nicht vorkommen
+        }
+      }, limit * 1000);
+      return;
+    }
     this.timer = this.clock.set(() => {
       this.timer = null;
       const cur = this.table;

@@ -97,6 +97,8 @@ export interface Prefs {
   vibrate: boolean;
   /** Vierfarbenblatt: Karo blau, Kreuz grün. */
   fourColor: boolean;
+  /** Tipp-Knopf beim Spielen: zeigt, welche Karte „Schwer“ legen würde. */
+  tips: boolean;
 }
 
 export type TableLayout = 'standard' | 'kompakt';
@@ -116,7 +118,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -151,6 +153,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     handLayout: pick(r.handLayout, HAND_LAYOUTS.map((x) => x.id), d.handLayout),
     tableLayout: pick(r.tableLayout, TABLE_LAYOUTS.map((x) => x.id), d.tableLayout),
     confirmPlay: bool('confirmPlay'),
+    tips: bool('tips'),
     vibrate: bool('vibrate'),
     fourColor: bool('fourColor'),
   };

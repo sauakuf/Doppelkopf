@@ -10,7 +10,7 @@ export type ToHost =
   | { t: 'vote'; choice: QuitChoice }
   | { t: 'withdraw' }
   /** Nur am Server-Tisch, von Teilnehmer 0. */
-  | { t: 'start'; rounds: number; level: BotLevel; winChance?: number[] };
+  | { t: 'start'; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number };
 
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
 export type ToClient =

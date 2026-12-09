@@ -94,6 +94,9 @@ export function sanitizeRules(raw: unknown): RuleSet {
     armut4: bool(r.armut4, base.armut4),
     armutFill: bool(r.armutFill, base.armutFill),
     armutShowTrumpBack: bool(r.armutShowTrumpBack, base.armutShowTrumpBack),
+    undoAllowed: bool(r.undoAllowed, base.undoAllowed),
+    bock: bool(r.bock, base.bock),
+    moveTimeSec: [0, 30, 60, 120].includes(r.moveTimeSec as number) ? (r.moveTimeSec as number) : base.moveTimeSec,
     schmeissenVolle: bool(r.schmeissenVolle, base.schmeissenVolle),
     schmeissenNeunen: bool(r.schmeissenNeunen, base.schmeissenNeunen),
     schmeissenNichtsUeberHerzBube: bool(r.schmeissenNichtsUeberHerzBube, base.schmeissenNichtsUeberHerzBube),
@@ -152,6 +155,8 @@ export function rulesSummary(r: RuleSet): string[] {
   const schmeissen = [r.schmeissenVolle && '7 Volle', r.schmeissenNeunen && '5 Neunen', r.schmeissenNichtsUeberHerzBube && 'nichts über Herz Bube'].filter(Boolean);
   return [
     r.withNines ? 'Mit Neunen (12 Karten)' : 'Ohne Neunen (10 Karten)',
+    ...(r.bock ? ['Bockrunden nach verlorenem Solo, 120:120 oder Re und Kontra'] : []),
+    ...(r.moveTimeSec ? [`Zeitlimit: ${r.moveTimeSec} s je Zug, danach zieht der Computer`] : []),
     r.secondDulleBeatsFirst ? `Zweite Dulle sticht die erste${r.dulleExceptLastTrick ? ', außer im letzten Stich' : ''}` : 'Erste Dulle sticht die zweite',
     r.maxSchwein ? `Schweine bis ${SCHWEIN_LABEL[r.maxSchwein]}` : 'Ohne Schweine',
     r.announcementsDouble ? 'Ansagen verdoppeln' : `Re/Kontra je ${r.onePointPerAnnouncement ? '1 Punkt' : '2 Punkte'}`,

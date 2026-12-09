@@ -15,7 +15,7 @@ describe('Spiel teilen', () => {
     const t = playSteps(newTable('Du', 4, 77, { levels: ['schwer', 'leicht', 'mittel'] }), 20);
     const code = await encodeShared(sharedFromTable(t));
     expect(code.startsWith('DOKO1:')).toBe(true);
-    expect(code.length).toBeLessThan(1200);
+    expect(code.length).toBeLessThan(1300);
     const g = await decodeShared(`Schau mal: ${code} !`);
     const here = tableFromShared(g, 'here');
     expect(here.game.actions).toEqual(t.game.actions);

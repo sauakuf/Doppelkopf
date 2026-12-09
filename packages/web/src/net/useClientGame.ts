@@ -67,6 +67,7 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
     () =>
       ({
         table,
+        undo: noop,
         act: (action: GameAction) => send({ t: 'act', action }),
         setHold: noop as (on: boolean) => void,
         error,

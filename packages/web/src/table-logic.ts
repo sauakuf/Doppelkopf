@@ -5,6 +5,7 @@ import {
   type Seat,
   type SessionState,
   createGame,
+  applyAction,
   createSession,
   dealHands,
   nextGame,
@@ -16,6 +17,7 @@ import {
   resolveTableSettings,
   setQuitRequest,
   type BotLevel,
+  type BotStyle,
   type RuleSet,
 } from '@doppelkopf/engine';
 import { PRESETS } from './rules';
@@ -68,6 +70,8 @@ function startGame(session: SessionState, seed: number): Table | null {
 export interface RoundOptions {
   /** Stärke von Computer 1–3. */
   levels?: BotLevel[];
+  /** Spielweise (Persönlichkeit) von Computer 1–3. */
+  styles?: BotStyle[];
   /** Spielregeln der Runde (Standard: Hausregeln ohne Pflichtsolo). */
   rules?: RuleSet;
 }
@@ -85,20 +89,37 @@ export function levelOf(t: Table, seat: Seat): BotLevel {
 export function newTable(name: string, rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: 1, rounds, rules });
-  const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels });
+  const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles });
   return startGame(session, seed)!;
 }
 
 /** Online-Tisch: Gastgeber (Index 0) und Mitspieler, freie Plätze bekommen Computer. */
 /** Regeln am Online-Tisch: die Standardvorlage, dazu wem die Gewinnchance gezeigt wird. */
-export function onlineRules(winChance: number[] = []): RuleSet {
-  return { ...PRESETS[0]!.rules, winChancePlayers: [...new Set(winChance)].sort() };
+export function onlineRules(winChance: number[] = [], moveTimeSec = 0): RuleSet {
+  return { ...PRESETS[0]!.rules, winChancePlayers: [...new Set(winChance)].sort(), moveTimeSec: [0, 30, 60, 120].includes(moveTimeSec) ? moveTimeSec : 0 };
+}
+
+/**
+ * Gegen Computer: die eigene letzte Karte zurücknehmen, solange ihr Stich noch nicht voll ist. Was danach
+ * kam (Karten und Ansagen der Computer), fällt mit weg. null, wenn es nichts zurückzunehmen gibt.
+ */
+export function undoLastPlay(t: Table): Table | null {
+  const g = t.game;
+  if (!g.config.rules.undoAllowed || g.phase !== 'playing' || !g.currentTrick?.plays.some((p) => p.seat === t.human)) return null;
+  let idx = -1;
+  g.actions.forEach((a, i) => {
+    if (a.type === 'play' && a.seat === t.human) idx = i;
+  });
+  if (idx < 0) return null;
+  let s = createGame(g.config, g.initialHands);
+  for (const a of g.actions.slice(0, idx)) s = applyAction(s, a);
+  return { ...t, game: s };
 }
 
 export function newOnlineTable(names: string[], rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: names.length, rounds, rules });
-  const session = createSession(names, settings, { firstDealer: seed % 4, levels: opts.levels });
+  const session = createSession(names, settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles });
   return startGame(session, seed)!;
 }
 

@@ -73,11 +73,13 @@ describe('Speichern im Browser', () => {
     expect(loadTable()).toBeNull();
   });
 
-  it('Archiv: neueste Runde zuerst, höchstens 30 Einträge', () => {
+  it('Archiv: neueste Runde zuerst, höchstens 100 Einträge, mit deinen Spielen', () => {
     const t = advance(finishGame(newTable('Du', 4, 3)), 4);
-    for (let i = 0; i < 32; i++) archiveRound({ ...t.session, endedEarly: i === 31 });
+    for (let i = 0; i < 102; i++) archiveRound({ ...t.session, endedEarly: i === 101 });
     const a = loadArchive();
-    expect(a).toHaveLength(30);
+    expect(a).toHaveLength(100);
+    expect(a[0]!.me).toHaveLength(1);
+    expect(a[0]!.me![0]!.points).toBe(t.session.totals[0]);
     expect(a[0]!.endedEarly).toBe(true);
     expect(a[0]!.games).toBe(1);
     expect(a[0]!.players[0]!.name).toBe('Du');

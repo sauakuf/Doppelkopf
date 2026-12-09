@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type BotLevel, BOT_LEVELS, type RuleSet } from '@doppelkopf/engine';
+import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type RuleSet } from '@doppelkopf/engine';
 import { RulesEditor } from './RulesEditor';
 import { PRESETS, ruleErrors, sanitizeRules } from '../rules';
 import { Dialog } from './Dialog';
@@ -21,10 +21,17 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
   schwer: 'denkt gründlich voraus, spielt Soli, Hochzeit, Armut und sagt ab',
 };
 
+export const STYLE_LABEL: Record<BotStyle, string> = { normal: 'Normal', ansager: 'Ansager', vorsichtig: 'Vorsichtig' };
+const STYLE_TEXT: Record<BotStyle, string> = {
+  normal: 'sagt an, wenn die Hand es hergibt',
+  ansager: 'sagt früher und mutiger an',
+  vorsichtig: 'sagt erst mit sehr klarer Hand an',
+};
+
 const SETUP_KEY = 'doppelkopf.setup.v1';
-type SetupChoice = { rounds: number; levels: BotLevel[]; rules: RuleSet };
+type SetupChoice = { rounds: number; levels: BotLevel[]; styles: BotStyle[]; rules: RuleSet };
 function loadChoice(): SetupChoice {
-  const d: SetupChoice = { rounds: 4, levels: ['mittel', 'mittel', 'mittel'], rules: JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet };
+  const d: SetupChoice = { rounds: 4, levels: ['mittel', 'mittel', 'mittel'], styles: ['normal', 'normal', 'normal'], rules: JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet };
   try {
     const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SetupChoice> & { pflichtsolo?: string };
     let rules = r.rules ? sanitizeRules(r.rules) : d.rules;
@@ -33,6 +40,7 @@ function loadChoice(): SetupChoice {
     return {
       rounds: [4, 8, 16].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
       levels: Array.isArray(r.levels) && r.levels.length === 3 && r.levels.every((l) => BOT_LEVELS.includes(l)) ? r.levels : d.levels,
+      styles: Array.isArray(r.styles) && r.styles.length === 3 && r.styles.every((s) => BOT_STYLES.includes(s)) ? r.styles : d.styles,
       rules,
     };
   } catch {
@@ -55,7 +63,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
           } catch {
             // egal
           }
-          onStart('Du', rounds, { levels: choice.levels, rules: choice.rules });
+          onStart('Du', rounds, { levels: choice.levels, styles: choice.styles, rules: choice.rules });
         }}
       >
         <p>Du spielst gegen drei Computergegner. Eine Runde heißt: jeder gibt einmal, also 4 Spiele je Runde.</p>
@@ -83,12 +91,28 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
                 </option>
               ))}
             </select>
+            <select
+              aria-label={`Spielweise Computer ${i + 1}`}
+              value={choice.styles[i]}
+              onChange={(e) => setChoice({ ...choice, styles: choice.styles.map((x, j) => (j === i ? (e.target.value as BotStyle) : x)) })}
+            >
+              {BOT_STYLES.map((s) => (
+                <option key={s} value={s}>
+                  {STYLE_LABEL[s]}
+                </option>
+              ))}
+            </select>
           </label>
         ))}
         <ul className="small levels">
           {BOT_LEVELS.map((b) => (
             <li key={b}>
               <b>{LEVEL_LABEL[b]}:</b> {LEVEL_TEXT[b]}
+            </li>
+          ))}
+          {BOT_STYLES.map((s) => (
+            <li key={s}>
+              <b>{STYLE_LABEL[s]}:</b> {STYLE_TEXT[s]} (nur bei Mittel und Schwer)
             </li>
           ))}
         </ul>

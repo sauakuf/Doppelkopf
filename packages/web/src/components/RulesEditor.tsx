@@ -154,6 +154,8 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
         <fieldset>
           <legend>Anzeige am Tisch</legend>
           {check('showTrickCount', 'Anzahl der gewonnenen Stiche anzeigen')}
+          {check('bock', 'Bockrunden', false, '(nach verlorenem Solo, 120:120 oder Re und Kontra im selben Spiel zählt eine Runde doppelt)')}
+          {check('undoAllowed', 'Gegen Computer die letzte eigene Karte zurücknehmen', false, '(solange der Stich nicht voll ist)')}
           {check('showLiveEyes', 'Gesammelte Punkte im laufenden Spiel anzeigen', false, '(sonst erst in der Abrechnung)')}
         </fieldset>
 

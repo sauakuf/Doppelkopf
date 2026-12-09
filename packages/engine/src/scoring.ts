@@ -164,6 +164,13 @@ export function scoreGame(state: GameState): GameResult {
     items.push(...againstItems(re, kontra, 're'), ...againstItems(kontra, re, 'kontra'));
   }
   items.push(...specialItems(state, parties, winner, solo));
+  if (state.config.bock) {
+    // Bockspiel: jede Partei bekommt ihre Punkte noch einmal.
+    for (const p of ['re', 'kontra'] as const) {
+      const v = items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
+      if (v) items.push({ key: 'bock', party: p, points: v, special: false });
+    }
+  }
 
   const reValue = items.reduce((sum, it) => sum + (it.party === 're' ? it.points : -it.points), 0);
   const scores = parties.map((p) => {

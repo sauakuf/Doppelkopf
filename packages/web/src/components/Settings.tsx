@@ -67,6 +67,13 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
         ))}
       </div>
       <label className="check">
+        <input type="checkbox" checked={prefs.tips} onChange={(e) => update({ tips: e.target.checked })} />
+        <span>
+          Tipp-Knopf beim Spielen
+          <span className="small"> (zeigt, welche Karte der Computer „Schwer“ legen würde; einmal oder dauerhaft)</span>
+        </span>
+      </label>
+      <label className="check">
         <input type="checkbox" checked={prefs.vibrate} onChange={(e) => update({ vibrate: e.target.checked })} />
         Vibrieren, wenn du am Zug bist und wenn du einen Stich bekommst (Android)
       </label>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type BotLevel, type GameAction, type QuitChoice, applyAction } from '@doppelkopf/engine';
+import { type BotLevel, type GameAction, type QuitChoice, applyAction, humanCount } from '@doppelkopf/engine';
 import { archiveRound, saveTable } from './persist';
 import { computeBotAction } from './bot-client';
 
@@ -20,6 +20,7 @@ import {
   setBotLevel,
   toggleQuit,
   withdrawVote,
+  undoLastPlay,
 } from './table-logic';
 export * from './table-logic';
 
@@ -79,6 +80,25 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     return () => window.clearTimeout(id);
   }, [error]);
 
+  // Online-Zeitlimit je Zug (Hausregel, nur mit mehreren Menschen): danach zieht ein Computer (Mittel).
+  useEffect(() => {
+    const g = table.game;
+    const actor = actorOf(g);
+    const limit = g.config.rules.moveTimeSec ?? 0;
+    if (limit <= 0 || paused || actor === null || g.phase === 'finished' || isComputerSeat(table, actor) || humanCount(table.session) < 2) return;
+    let cancelled = false;
+    const id = window.setTimeout(() => {
+      void computeBotAction(g, actor, 'mittel').then((a) => {
+        if (!cancelled && a) act(a);
+      });
+    }, limit * 1000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.game, paused]);
+
   // Computergegner ziehen lassen, mit kleiner Pause, damit man folgen kann.
   useEffect(() => {
     const g = table.game;
@@ -120,8 +140,9 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const quitNow = useCallback((choice: QuitChoice) => setTable((t) => quitAlone(t, choice)), []);
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
+  const undo = useCallback(() => setTable((t) => undoLastPlay(t) ?? t), []);
 
-  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update };
+  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo };
 }
 
 export type TableControl = ReturnType<typeof useTable> & {

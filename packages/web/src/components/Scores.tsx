@@ -1,6 +1,7 @@
 import { useContext, useState } from "react";
 import { type Party, SEATS, type SessionState, knownParty, mergeStats, sessionStats } from "@doppelkopf/engine";
 import { Dialog } from "./Dialog";
+import { HistoryView } from './HistoryView';
 import { StatsView } from "./StatsView";
 import { loadStats } from "../persist";
 import { type Table } from "../useTable";
@@ -22,7 +23,7 @@ export function Scores({
   children?: React.ReactNode;
 }) {
   const prefs = useContext(PrefsCtx);
-  const [stats, setStats] = useState<null | "runde" | "alle">(null);
+  const [stats, setStats] = useState<null | "runde" | "alle" | "verlauf">(null);
   const info = dealInfo(table);
   const g = table.game;
   const h = table.human;
@@ -118,6 +119,12 @@ export function Scores({
                 Nächstes Spiel: {info.next}
               </>
             )}
+            {s.settings.rules.bock && (s.bockLeft ?? 0) > 0 && (
+              <>
+                <br />
+                Bock: noch {s.bockLeft} {s.bockLeft === 1 ? 'Spiel' : 'Spiele'} doppelt
+              </>
+            )}
           </p>
           {s.games.length > 0 && (
             <details>
@@ -168,8 +175,8 @@ export function Scores({
 }
 
 /** Statistik: diese Runde oder alle Runden (auch am Rundenende aufrufbar). */
-export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState; initial?: "runde" | "alle"; onClose: () => void }) {
-  const [tab, setTab] = useState<"runde" | "alle">(initial);
+export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState; initial?: "runde" | "alle" | "verlauf"; onClose: () => void }) {
+  const [tab, setTab] = useState<"runde" | "alle" | "verlauf">(initial);
   return (
     <Dialog title="Statistik" wide onClose={onClose}>
       <div className="row tabs">
@@ -179,8 +186,15 @@ export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState
         <button className={tab === "alle" ? "primary" : ""} onClick={() => setTab("alle")}>
           Alle Runden
         </button>
+        <button className={tab === "verlauf" ? "primary" : ""} onClick={() => setTab("verlauf")}>
+          Verlauf
+        </button>
       </div>
-      <StatsView key={tab} stats={tab === "runde" ? sessionStats(s) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s))} />
+      {tab === "verlauf" ? (
+        <HistoryView />
+      ) : (
+        <StatsView key={tab} stats={tab === "runde" ? sessionStats(s) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s))} />
+      )}
       <div className="row end">
         <button className="primary" onClick={onClose}>
           Schließen

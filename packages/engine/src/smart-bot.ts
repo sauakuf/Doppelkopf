@@ -1,9 +1,9 @@
-import { type Card, cardId, createDeck, eyes } from './cards.js';
+import { type Card, cardId, createDeck, eyes, parseCardId } from './cards.js';
 import { createRng } from './random.js';
-import { applyAction, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
+import { applyAction, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction } from './simple-bot.js';
-import { gameEstimate, partyWinChance, pimcChoose, sampleDeal, soloEstimate } from './pimc.js';
+import { gameEstimate, partyWinChance, pimcChoose, pimcScores, sampleDeal, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 import { SEATS } from './types.js';
 
@@ -372,6 +372,9 @@ function winsCurrentTrick(state: GameState, seat: Seat): boolean {
 }
 
 function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: () => number): GameAction | null {
+  // Persönlichkeit: Der Ansager tut so, als hätte er einen Trumpf mehr, der Vorsichtige einen weniger.
+  const style = state.config.botStyles?.[seat] ?? 'normal';
+  const adj = style === 'ansager' ? 1 : style === 'vorsichtig' ? -1 : 0;
   const party = state.parties[seat];
   if (!party) return null;
   const legal = legalAnnouncements(state, seat);
@@ -390,7 +393,7 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     const signal = state.tricks.length === 0 && winsCurrentTrick(state, seat);
     if (!last && !signal) return null;
     const chance = soloDefenseChance(state, seat, rng);
-    return chance !== null && chance >= BOT_TUNING.soloKontraWin ? { type: 'announce', seat, level: 're-kontra' } : null;
+    return chance !== null && chance >= BOT_TUNING.soloKontraWin - adj * 0.1 ? { type: 'announce', seat, level: 're-kontra' } : null;
   }
   // Gegen eine Armut sitzt beim Mitnehmer ein Haufen Trümpfe: Kontra nur, wenn Probespiele aus der
   // eigenen Hand heraus sehr oft gewinnen (wie gegen ein Solo).
@@ -398,9 +401,10 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     if (own.length > 0 || !legal.includes('re-kontra') || level !== 'schwer') return null;
     if (state.tricks.length > 0 && kontraLegalAfterNextCard(state, seat)) return null;
     const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
-    return chance !== null && chance >= BOT_TUNING.soloKontraWin ? { type: 'announce', seat, level: 're-kontra' } : null;
+    return chance !== null && chance >= BOT_TUNING.soloKontraWin - adj * 0.1 ? { type: 'announce', seat, level: 're-kontra' } : null;
   }
-  const { trumps, high, aces } = handStrength(state, seat);
+  const { trumps: realTrumps, high, aces } = handStrength(state, seat);
+  const trumps = realTrumps + adj;
   const opponentsAnnounced = state.announcements.some((a) => a.party !== party);
 
   if (own.length === 0 && legal.includes('re-kontra') && state.tricks.length === 0) {
@@ -420,7 +424,7 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     if (opponentsAnnounced && trumps >= 6 && high >= 2) {
       if (!BOT_TUNING.replyChance || level !== 'schwer') return { type: 'announce', seat, level: 're-kontra' };
       const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
-      if (chance !== null && chance >= BOT_TUNING.replyWin) return { type: 'announce', seat, level: 're-kontra' };
+      if (chance !== null && chance >= BOT_TUNING.replyWin - adj * 0.1) return { type: 'announce', seat, level: 're-kontra' };
     }
   }
   if (level !== 'schwer') return null;
@@ -538,3 +542,44 @@ function chooseReservation(state: GameState, seat: Seat, rng: () => number): Res
   return has('gesund')!;
 }
 
+
+export interface PlayReview {
+  /** Stichnummer (ab 1). */
+  trick: number;
+  played: string;
+  best: string;
+  /** Wie viel die beste Karte im Schnitt mehr wert war (Augen plus Zuschläge für Gewinn und Sonderpunkte). */
+  loss: number;
+}
+
+/**
+ * Spielbericht: An welchen Stellen hätte eine andere Karte im Schnitt deutlich mehr gebracht? Blind
+ * gerechnet, nur mit dem Wissen des Spielers in dem Moment (übrige Karten vielfach passend verteilt).
+ */
+export function reviewPlays(game: GameState, seat: Seat, samples = 40, minLoss = 6): PlayReview[] {
+  let s = createGame(game.config, game.initialHands);
+  const out: PlayReview[] = [];
+  const rng = createRng(4711);
+  for (const a of game.actions) {
+    if (a.type === 'play' && a.seat === seat && s.phase === 'playing') {
+      const legal = legalPlays(s);
+      const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
+      if (faces.length > 1) {
+        const view = visibleSchweine(s, seat);
+        const scores = pimcScores(view, seat, faces, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame });
+        if (scores) {
+          const playedCard = parseCardId(a.card);
+          const pi = faces.findIndex((c) => c.suit === playedCard.suit && c.rank === playedCard.rank);
+          let bi = 0;
+          scores.forEach((v, i) => {
+            if (v > scores[bi]!) bi = i;
+          });
+          const loss = pi >= 0 ? scores[bi]! - scores[pi]! : 0;
+          if (loss >= minLoss) out.push({ trick: s.tricks.length + 1, played: a.card, best: cardId(faces[bi]!), loss });
+        }
+      }
+    }
+    s = applyAction(s, a);
+  }
+  return out.sort((x, y) => y.loss - x.loss).slice(0, 3).sort((x, y) => x.trick - y.trick);
+}

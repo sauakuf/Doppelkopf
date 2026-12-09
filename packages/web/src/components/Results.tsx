@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
   type Contract,
+  type PlayReview,
+  type Seat,
+  parseCardId,
   type GameState,
   type GameResult,
   type Party,
@@ -15,6 +18,7 @@ import { cardSrc, contractLabel, dealInfo, myPlayer, nameOf, playerName } from '
 import { Dialog } from './Dialog';
 import { Replay } from './Replay';
 import { StatsDialog } from './Scores';
+import { computeReview } from '../bot-client';
 import { ShareButton, TextShareButton, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
@@ -40,6 +44,8 @@ export interface ResultViewProps {
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
 export function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
   const [replay, setReplay] = useState(false);
+  // undefined: nicht angefragt, null: wird gerechnet.
+  const [review, setReview] = useState<PlayReview[] | null | undefined>(undefined);
   const mine = r.scores[human]!;
   const none = r.scoring === 'kein-spiel';
   const title = none ? 'Kein Spiel' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
@@ -146,9 +152,36 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
             </details>
           )}
           {game && game.tricks.length > 0 && (
-            <p>
+            <p className="row">
               <button onClick={() => setReplay(true)}>Replay ansehen</button>
+              {review === undefined && (
+                <button
+                  onClick={() => {
+                    setReview(null);
+                    void computeReview(game, human as Seat).then((r) => setReview(r ?? []));
+                  }}
+                >
+                  Was hätte ich besser spielen können?
+                </button>
+              )}
             </p>
+          )}
+          {review === null && <p className="small">Wird gerechnet …</p>}
+          {review && (
+            <div className="review">
+              {review.length === 0 ? (
+                <p className="small">Keine Stelle gefunden, an der eine andere Karte klar mehr gebracht hätte.</p>
+              ) : (
+                <ul>
+                  {review.map((x) => (
+                    <li key={x.trick}>
+                      <b>Stich {x.trick}:</b> {cardLabel(parseCardId(x.played))} gelegt, besser {cardLabel(parseCardId(x.best))} (im Schnitt etwa {Math.round(x.loss)} Augen-Wert mehr)
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt. Augen-Wert heißt Augen plus Zuschläge für Sieg und Sonderpunkte.</p>
+            </div>
           )}
         </>
       )}
