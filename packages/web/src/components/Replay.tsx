@@ -28,8 +28,18 @@ export function tipStep(game: GameState, seat: number, trick: number): number {
 }
 
 /** Text eines Analyse-Tipps, wie im Spielbericht. */
-export const reviewText = (x: PlayReview) =>
-  `${cardLabel(parseCardId(x.played))} gelegt, besser ${cardLabel(parseCardId(x.best))} (im Schnitt etwa ${Math.round(x.loss)} Augen-Wert mehr)`;
+export const reviewMain = (x: PlayReview) => `${cardLabel(parseCardId(x.played))} gelegt, besser ${cardLabel(parseCardId(x.best))}`;
+export const reviewGain = (x: PlayReview) => `(im Schnitt etwa ${Math.round(x.loss)} Augen-Wert mehr)`;
+export const reviewText = (x: PlayReview) => `${reviewMain(x)} ${reviewGain(x)}`;
+
+/** Tipptext zum Anzeigen: Passt er nicht in eine Zeile, rutscht die Klammer geschlossen in die nächste. */
+export function ReviewLine({ x }: { x: PlayReview }) {
+  return (
+    <>
+      <b>Stich {x.trick}:</b> {reviewMain(x)} <span className="nowrap">{reviewGain(x)}</span>
+    </>
+  );
+}
 
 /** Tipps aus der Spielanalyse fürs Replay: undefined nicht angefragt, null wird gerechnet. */
 export interface ReplayTips {
@@ -179,7 +189,7 @@ export function Replay({
         </div>
         {tip && (
           <p className="replay-tip">
-            💡 <b>Stich {tip.trick}:</b> {reviewText(tip)}
+            💡 <ReviewLine x={tip} />
           </p>
         )}
         <div className="row replay-controls">

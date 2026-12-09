@@ -15,7 +15,7 @@ import { type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
 import { cardSrc, contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
-import { Replay, reviewText } from './Replay';
+import { Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
 import { computeReview } from '../bot-client';
@@ -202,7 +202,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
                           setReplay(true);
                         }}
                       >
-                        <b>Stich {x.trick}:</b> {reviewText(x)}
+                        <ReviewLine x={x} />
                       </button>
                     </li>
                   ))}
