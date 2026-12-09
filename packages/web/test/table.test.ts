@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type GameState, type Seat, applyAction, createRng, simpleBotAction } from '@doppelkopf/engine';
-import { type Table, actorOf, advance, announcementTracker, botDelay, gameKeyOf, newTable } from '../src/useTable';
+import { type Table, actorOf, advance, announcementTracker, botDelay, gameKeyOf, newTable, undoLastPlay } from '../src/useTable';
 import { contractLabel, dealInfo, leadSeatOf, nameOf } from '../src/table-info';
 import { intensityOf } from '../src/notify';
 import { itemLabel } from '../src/labels';
@@ -99,5 +99,42 @@ describe('Bezeichnungen', () => {
       'gegen-keine90', 'gegen-schwarz', 'gegen-die-alten', 'doppelkopf', 'fuchs', 'karlchen', 'karlchen-gefangen', 'fuchs-am-schwanz', 're-verdoppelt'];
     for (const key of keys) expect(itemLabel({ key, party: 're', points: 1, special: false })).not.toBe(key);
     expect(itemLabel({ key: 're-keine90', party: 're', points: 1, special: false })).toBe('Re „keine 90“ abgesagt');
+  });
+});
+
+describe('Karte zurücknehmen', () => {
+  /** Spielt mit einfachen Computern, bis `stop` zutrifft. */
+  const until = (t: Table, stop: (g: GameState) => boolean): Table => {
+    let g = t.game;
+    for (let i = 0; i < 300 && !stop(g) && g.phase !== 'finished'; i++) g = applyBot(g, actorOf(g)!);
+    return { ...t, game: g };
+  };
+  const humanPlayed = (t: Table) => (g: GameState) => g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === t.human);
+
+  it('nimmt die eigene Karte samt allem, was danach kam, zurück; der Mensch ist wieder dran', () => {
+    let ok = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const t0 = newTable('Du', 1, seed);
+      const t = until(t0, humanPlayed(t0));
+      if (t.game.phase !== 'playing') continue;
+      const hand = t.game.hands[t.human]!.length;
+      const u = undoLastPlay(t)!;
+      expect(u).not.toBeNull();
+      expect(actorOf(u.game)).toBe(t.human);
+      expect(u.game.hands[t.human]!.length).toBe(hand + 1);
+      expect(u.game.currentTrick?.plays.some((p) => p.seat === t.human) ?? false).toBe(false);
+      ok++;
+    }
+    expect(ok).toBeGreaterThan(5);
+  });
+
+  it('nicht nach vollem Stich, nicht vor der ersten Karte, nicht wenn die Regel aus ist', () => {
+    const t0 = newTable('Du', 1, 3);
+    expect(undoLastPlay(t0)).toBeNull();
+    const t = until(t0, humanPlayed(t0));
+    const off = { ...t, game: { ...t.game, config: { ...t.game.config, rules: { ...t.game.config.rules, undoAllowed: false } } } };
+    expect(undoLastPlay(off)).toBeNull();
+    const done = until(t, (g) => g.tricks.length >= 1 && (g.currentTrick?.plays.length ?? 0) === 0);
+    if (done.game.phase === 'playing' && !done.game.currentTrick?.plays.some((p) => p.seat === t.human)) expect(undoLastPlay(done)).toBeNull();
   });
 });

@@ -531,11 +531,3 @@ function announce(s: GameState, seat: Seat, level: AnnouncementLevel): void {
     reply: own < 0 && hand < minCards(s, 0, shift),
   });
 }
-
-// ---------------------------------------------------------------------------
-// Hilfen
-// ---------------------------------------------------------------------------
-
-export function cardsOf(state: GameState, seat: Seat): CardId[] {
-  return state.hands[seat]!.map(cardId);
-}

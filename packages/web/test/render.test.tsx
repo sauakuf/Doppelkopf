@@ -14,6 +14,7 @@ import { Scores } from '../src/components/Scores';
 import { PRESETS } from '../src/rules';
 import { Tutorial } from '../src/components/Tutorial';
 import { StatsView } from '../src/components/StatsView';
+import { HistoryView } from '../src/components/HistoryView';
 import { COMPANIONS, loadCompanion, saveCompanion } from '../src/companions';
 
 /** Rauchtests: jede Ansicht lässt sich in typischen Zuständen ohne Fehler aufbauen. */
@@ -154,5 +155,24 @@ describe('Hochzeit-Findung', () => {
     expect(schweineNews(pg, name)).toBeNull();
     const played = { ...t!.game, schweine: [pig], tricks: [], currentTrick: { leader: 2, plays: [{ seat: 2, card: { suit: 'karo', rank: 'A', copy: 1 } }] } } as never;
     expect(schweineNews(played, name)).toBe('S2: Schweine! (Karo Ass)');
+  });
+});
+
+describe('Statistik-Verlauf', () => {
+  it('leer: Hinweis statt Kurve; mit Runden: Kurve und eine Zeile je Runde, neueste oben', () => {
+    expect(renderToStaticMarkup(<HistoryView archive={[]} />)).toContain('Noch keine');
+    const round = (day: number, pts: number[], withGames: boolean) => ({
+      endedAt: new Date(2026, 11, day).toISOString(),
+      games: pts.length,
+      endedEarly: false,
+      players: [{ name: 'Du', total: pts.reduce((a, b) => a + b, 0) }, { name: 'C1', total: 0 }, { name: 'C2', total: 99 }, { name: 'C3', total: -1 }],
+      ...(withGames ? { me: pts.map((p, i) => ({ mode: i === 0 ? ('solo-solist' as const) : ('normal' as const), won: p > 0, points: p, announced: i === 1 })) } : {}),
+    });
+    const html = renderToStaticMarkup(<HistoryView archive={[round(3, [3, -1, 2], true), round(2, [4], false)]} />);
+    expect(html).toContain('<path');
+    expect(html.indexOf('03.12.26')).toBeLessThan(html.indexOf('02.12.26'));
+    expect(html).toContain('2.</td>'); // Platz hinter C2
+    expect(html).toContain('67 %'); // 2 von 3 gewonnen
+    expect(html).toContain('1/1'); // Solo gewonnen
   });
 });

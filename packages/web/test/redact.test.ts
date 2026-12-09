@@ -82,3 +82,24 @@ describe('Online: jeder sieht nur seine Karten', () => {
     expect(ids(again, seat)).toBe(ids(t.game, seat));
   });
 });
+
+describe('Tipp online: Rechnen auf dem verdeckten Spielstand', () => {
+  it('„Schwer“ schlägt auf der verdeckten Sicht immer eine erlaubte Karte vor', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const t = newOnlineTable(['Till', 'Anna'], 1, seed);
+      let g = playUntil(t.game, (x) => x.phase === 'playing');
+      for (let step = 0; step < 40 && g.phase === 'playing'; step++) {
+        const seat = g.turn!;
+        const view = redactGame(g, seat);
+        const tip = botAction(view, seat, 'schwer', () => 0.3);
+        if (tip?.type === 'play') {
+          expect(() => applyAction(g, tip)).not.toThrow();
+          checked++;
+        }
+        g = applyAction(g, botAction(g, seat, 'leicht', () => 0.5)!);
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  }, 60000);
+});

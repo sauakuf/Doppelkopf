@@ -343,7 +343,7 @@ function HostGame({
   netError: string | null;
 }) {
   const ctl = useHostGame(s.room, () => table, { blockMs: prefs.blockSeconds * 1000, paused });
-  const offline = ctl.table.session.players.filter((p, i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link).map((p) => p.name);
+  const offline = ctl.table.session.players.filter((_p, i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link).map((p) => p.name);
   return (
     <>
       <GameScreen

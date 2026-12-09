@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { HostCore } from '../src/net/host-core';
+import type { HostRoom } from '../src/net/room';
+import { actorOf, isComputerSeat, newOnlineTable, onlineRules } from '../src/table-logic';
+
+function fakeClock() {
+  let now = 0;
+  const timers: { fn: () => void; at: number; ms: number }[] = [];
+  const seen: number[] = [];
+  return {
+    seen,
+    clock: { set: (fn: () => void, ms: number) => (seen.push(ms), timers.push({ fn, at: now + ms, ms })), clear: () => timers.splice(0), now: () => now },
+    timers,
+    /** Löst Wecker aus, bis keiner mehr da ist (oder `max` erreicht ist). */
+    flush(max = 2000) {
+      for (let i = 0; i < max && timers.length; i++) {
+        timers.sort((a, b) => a.at - b.at);
+        const t = timers.shift()!;
+        now = Math.max(now, t.at);
+        t.fn();
+      }
+    },
+  };
+}
+
+const room = (names: string[]) => ({ names: () => names, setHandlers: () => {}, sendState: () => {}, started: true }) as unknown as HostRoom;
+
+describe('Zeitlimit je Zug (Server-Tisch)', () => {
+  it('mit zwei Menschen zieht nach Ablauf ein Computer für den Säumigen, das Spiel läuft durch', () => {
+    const { clock, flush, seen } = fakeClock();
+    const core = new HostCore(room(['A', 'B']), newOnlineTable(['A', 'B'], 1, 5, { rules: onlineRules([], 30) }), clock);
+    flush();
+    expect(core.table.game.phase).toBe('finished');
+    expect(seen.filter((ms) => ms === 30000).length).toBeGreaterThan(10);
+  });
+
+  it('allein gegen Computer gibt es kein Zeitlimit', () => {
+    const { clock, flush } = fakeClock();
+    const core = new HostCore(room(['A']), newOnlineTable(['A'], 1, 5, { rules: onlineRules([], 30) }), clock);
+    flush();
+    const t = core.table;
+    expect(t.game.phase).not.toBe('finished');
+    expect(isComputerSeat(t, actorOf(t.game)!)).toBe(false);
+  });
+
+  it('ohne Zeitlimit wartet der Tisch auf den Menschen', () => {
+    const { clock, flush } = fakeClock();
+    const core = new HostCore(room(['A', 'B']), newOnlineTable(['A', 'B'], 1, 5, { rules: onlineRules([], 0) }), clock);
+    flush();
+    expect(isComputerSeat(core.table, actorOf(core.table.game)!)).toBe(false);
+  });
+
+  it('ungültige Zeitlimits werden auf „aus“ gesetzt', () => {
+    expect(onlineRules([], 45).moveTimeSec).toBe(0);
+    expect(onlineRules([], 60).moveTimeSec).toBe(60);
+  });
+});

@@ -114,7 +114,7 @@ export class HostCore {
     if (!isComputerSeat(t, actor)) {
       // Zeitlimit je Zug: danach zieht ein Computer (Mittel) für den Spieler.
       const limit = g.config.rules.moveTimeSec ?? 0;
-      if (limit <= 0 || g.phase === 'finished') return;
+      if (limit <= 0 || g.phase === 'finished' || humansOf(t).length < 2) return;
       this.timer = this.clock.set(() => {
         this.timer = null;
         const cur = this.table;

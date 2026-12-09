@@ -12,7 +12,9 @@ interface Point {
 }
 
 /** Verlauf über alle gespeicherten Runden: Punktekurve und eine Zeile je Runde. */
-export function HistoryView({ archive = loadArchive() }: { archive?: ArchivedRound[] }) {
+export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
+  // Einmal laden, nicht bei jeder Mausbewegung über der Kurve.
+  const [archive] = useState(() => given ?? loadArchive());
   const rounds = useMemo(() => [...archive].reverse(), [archive]);
   const [hover, setHover] = useState<number | null>(null);
   if (rounds.length === 0) return <p className="small">Noch keine abgeschlossene Runde gespeichert.</p>;

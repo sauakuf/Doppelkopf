@@ -150,14 +150,16 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   // Zurücknehmen nur gegen Computer (ein Mensch am Tisch), lokal und nicht im Tutorial.
   const canUndo = !tutorial && !ctl.remote && !!ctl.undo && humanCount(table.session) === 1 && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
   // Tipp (Einstellung „Tipp-Knopf“): Was würde „Schwer“ hier tun? Einmal auf Knopfdruck oder dauerhaft.
-  const [hint, setHint] = useState<{ key: string; action: GameAction | null } | null>(null);
+  const [hint, setHint] = useState<{ key: string; action: GameAction | null; done?: boolean } | null>(null);
   const [hintAlways, setHintAlways] = useState(false);
   const hintTurn = !!prefs.tips && !tutorial && actor === h && g.phase === 'playing';
   const hintKey = `${gameKeyOf(table)}:${g.actions.length}`;
   const askHint = () => {
     const k = hintKey;
     setHint({ key: k, action: null });
-    void computeBotAction(g, h, 'schwer').then((a) => setHint((x) => (x?.key === k ? { key: k, action: a } : x)));
+    void computeBotAction(g, h, 'schwer')
+      .catch(() => null)
+      .then((a) => setHint((x) => (x?.key === k ? { key: k, action: a, done: true } : x)));
   };
   useEffect(() => {
     if (hintAlways && hintTurn && hint?.key !== hintKey) askHint();
@@ -168,7 +170,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   const hintText = !hintNow
     ? null
     : !hintNow.action
-      ? 'Tipp wird gerechnet …'
+      ? hintNow.done
+        ? 'Kein Tipp verfügbar'
+        : 'Tipp wird gerechnet …'
       : hintNow.action.type === 'announce'
         ? `Tipp: ${announcementLabel(hintNow.action.level, g.parties[h] ?? 're')} ansagen`
         : hintNow.action.type === 'play'
