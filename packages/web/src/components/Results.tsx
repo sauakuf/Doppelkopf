@@ -244,7 +244,15 @@ export function Result({ table, onNext, button, onToggleQuit }: { table: Table; 
         <>
           {!button && <ShareButton game={() => sharedFromTable(table)} />}
           {onToggleQuit && table.session.endAfterDeals == null && (
-            <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onToggleQuit}>
+            <button
+              aria-pressed={wantsQuit}
+              className={wantsQuit ? 'quit on' : 'quit'}
+              onClick={() => {
+                onToggleQuit();
+                // Nach dem Spiel heißt „aufhören“ auch: Ich bin fertig mit diesem Spiel, weiter zur Abstimmung.
+                if (!wantsQuit) onNext();
+              }}
+            >
               {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
             </button>
           )}

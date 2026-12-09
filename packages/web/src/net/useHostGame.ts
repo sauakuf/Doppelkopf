@@ -37,7 +37,11 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       ready: (p, game) => {
         if (game === ref.current.session.games.length) setReady((r) => (r.includes(p) ? r : [...r, p]));
       },
-      quit: (p, wanted) => ctl.update((t) => ({ ...t, session: setQuitRequest(t.session, p, wanted) })),
+      quit: (p, wanted) => {
+        // Nach dem Spiel zählt „Ich möchte aufhören“ zugleich als „weiter“.
+        if (wanted && ref.current.game.phase === 'finished' && !ref.current.pendingVote) setReady((r) => (r.includes(p) ? r : [...r, p]));
+        ctl.update((t) => ({ ...t, session: setQuitRequest(t.session, p, wanted) }));
+      },
       vote: (p, choice) => setVotes((v) => ({ ...v, [p]: choice })),
       withdraw: (p) => withdraw(p),
       presence: (p, online) =>

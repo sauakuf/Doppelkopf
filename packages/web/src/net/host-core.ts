@@ -49,7 +49,12 @@ export class HostCore {
         this.ready = [...this.ready, p];
         this.changed();
       },
-      quit: (p, wanted) => this.set({ ...this.table, session: setQuitRequest(this.table.session, p, wanted) }),
+      quit: (p, wanted) => {
+        // Nach dem Spiel zählt „Ich möchte aufhören“ zugleich als „weiter“: Sonst wartet der Tisch auf ein „Weiter“, das nicht kommt.
+        const t = this.table;
+        if (wanted && t.game.phase === 'finished' && !t.pendingVote && !this.ready.includes(p)) this.ready = [...this.ready, p];
+        this.set({ ...t, session: setQuitRequest(t.session, p, wanted) });
+      },
       vote: (p, choice) => {
         this.votes = { ...this.votes, [p]: choice };
         this.changed();

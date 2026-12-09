@@ -55,3 +55,22 @@ describe('Zeitlimit je Zug (Server-Tisch)', () => {
     expect(onlineRules([], 60).moveTimeSec).toBe(60);
   });
 });
+
+describe('Aufhören nach dem Spiel (Server-Tisch)', () => {
+  it('alle wollen aufhören, zwei hatten schon „weiter“ gedrückt: Es kommt zur Abstimmung', () => {
+    const { clock, flush } = fakeClock();
+    let h: Record<string, (...a: unknown[]) => void> = {};
+    const r = { names: () => ['A', 'B', 'C', 'D'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, started: true } as unknown as HostRoom;
+    const core = new HostCore(r, newOnlineTable(['A', 'B', 'C', 'D'], 1, 5, { rules: onlineRules([], 30) }), clock);
+    flush();
+    expect(core.table.game.phase).toBe('finished');
+    const games = core.table.session.games.length;
+    h.ready!(0, games);
+    h.ready!(1, games);
+    for (const p of [0, 1, 2, 3]) h.quit!(p, true);
+    expect(core.table.pendingVote).toBe(true);
+    for (const p of [0, 1, 2, 3]) h.vote!(p, 'sofort');
+    expect(core.table.session.finished).toBe(true);
+  });
+});
+
