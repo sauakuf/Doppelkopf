@@ -5,16 +5,23 @@
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { SecretTable } from '../packages/web/src/net/secret-table';
-import { MemoryRatingDb, ratingsResponse, recordFinished } from './ratings';
+import { League } from './league';
+import { openSqlite } from './sqlite-node';
 
 const port = Number(process.argv[2] ?? 8787);
 interface Relay { host: WebSocket | null; clients: Map<string, WebSocket>; next: number; secret: SecretTable | null }
 const rooms = new Map<string, Relay>();
 const clock = { set: (f: () => void, ms: number) => setTimeout(f, ms), clear: (id: unknown) => clearTimeout(id as NodeJS.Timeout), now: () => Date.now() };
-const ratings = new MemoryRatingDb();
+// Konten und Rangliste: SQLite im Speicher (oder Datei über DOPPELKOPF_DB).
+const league = new League(openSqlite(process.env.DOPPELKOPF_DB));
 const http = createServer(async (req, res) => {
-  if (req.url?.startsWith('/ratings')) {
-    const r = ratingsResponse(ratings, new URL(req.url, 'http://x'));
+  const liga = /^\/liga\/([a-z-]+)$/.exec(new URL(req.url ?? '/', 'http://x').pathname);
+  if (liga) {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const r = req.method === 'OPTIONS'
+      ? new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } })
+      : await league.respond(new Request('http://x' + req.url, { method: 'POST', body: Buffer.concat(chunks) }), liga[1]!);
     res.writeHead(r.status, Object.fromEntries(r.headers));
     return res.end(await r.text());
   }
@@ -41,13 +48,13 @@ http.on('upgrade', (req, socket, head) => {
         send(ws, { type: 'error', text: 'Dieser Spielcode ist schon vergeben.' });
         return ws.close();
       }
-      room.secret ??= new SecretTable(clock, (g) => recordFinished(ratings, g));
+      room.secret ??= new SecretTable(clock, (g) => void league.record(g));
       room.secret.connect({
         send: (t) => ws.send(t),
         close: () => ws.close(),
         onMessage: (cb) => ws.on('message', (d) => cb(String(d))),
         onClose: (cb) => ws.on('close', cb),
-      });
+      }, url.searchParams.get('konto'));
       return;
     }
     if (role === 'host') {

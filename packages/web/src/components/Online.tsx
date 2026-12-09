@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type RuleSet } from '@doppelkopf/engine';
 import { Dialog } from './Dialog';
+import { loadAccount } from '../account';
 import { GameScreen } from './GameScreen';
 import { LEVEL_LABEL, LevelHelp, STYLE_LABEL } from './Setup';
 import type { Prefs } from '../prefs';
@@ -110,7 +111,9 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
       return true;
     }
   })();
-  const cfg: NetConfig = { way: c.way, serverUrl: c.serverUrl, peerServer: testPeerServer() };
+  // Spielerkonto für diesen Server: nur über den eigenen Server, und dort wertet es nur der Server-Tisch.
+  const account = c.way === 'server' ? loadAccount(c.serverUrl) : null;
+  const cfg: NetConfig = { way: c.way, serverUrl: c.serverUrl, peerServer: testPeerServer(), ...(account ? { account: account.secret } : {}) };
   const name = c.name.trim();
 
   const host = async () => {
@@ -165,6 +168,13 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
         Dein Name
         <input value={c.name} maxLength={20} onChange={(e) => update({ name: e.target.value })} placeholder="z. B. Till" />
       </label>
+      {account ? (
+        <p className="small">
+          Spielerkonto <b>{account.name}</b>: Runden am Server-Tisch („Server spielt“) zählen für deine Rangliste.
+        </p>
+      ) : (
+        c.way === 'server' && <p className="small">Mit einem Spielerkonto (Statistik → Rangliste → Online) zählen Runden am Server-Tisch für die Rangliste.</p>
+      )}
       <h3 className="sub">Verbindung</h3>
       <div className="choices">
         <button className="choice" aria-pressed={c.way === 'p2p'} onClick={() => update({ way: 'p2p' })}>

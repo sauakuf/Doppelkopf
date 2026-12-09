@@ -13,10 +13,12 @@
  * Wer danach mit role=client kommt, sitzt am selben Tisch.
  *
  * Rangliste: Jedes beendete Spiel an einem Server-Tisch geht an das Durable Object `RatingsStore`
- * (SQLite, eine Instanz „global“). Abfrage: GET /ratings bzw. /ratings?names=a,b (siehe ratings.ts).
+ * (SQLite, eine Instanz „global“) mit Spielerkonten, Gruppen und Saisons. Anfragen: POST /liga/<op>
+ * (siehe league.ts). Den Anmeldecode eines Kontos schickt die App beim Verbinden als ?konto=…; er wird nur
+ * an Server-Tischen verwendet und nie an den Gastgeber weitergereicht.
  */
 import { type FinishedGame, SecretTable } from '../packages/web/src/net/secret-table';
-import { SqlRatingDb, ratingsResponse, recordFinished } from './ratings';
+import { League } from './league';
 import { RoomMeter, reportUsage } from './usage';
 
 export { Usage } from './usage';
@@ -121,7 +123,10 @@ export default {
       const r = await env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
       return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' } });
     }
-    if (url.pathname === '/ratings' && req.method === 'GET') return ratingsStub(env).fetch(req);
+    if (url.pathname.startsWith('/liga/')) {
+      if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
+      return ratingsStub(env).fetch(req);
+    }
     const m = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname);
     if (!m && env.ASSETS) return env.ASSETS.fetch(req);
     if (!m) return new Response('Doppelkopf-Server läuft.', { headers: { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' } });
@@ -135,19 +140,21 @@ const ratingsStub = (env: Env) => env.RATINGS.get(env.RATINGS.idFromName('global
 
 /** Rangliste aller Server-Tische (SQLite im Durable Object). */
 export class RatingsStore {
-  private db: SqlRatingDb;
+  private league: League;
 
   constructor(state: DurableObjectState, _env: Env) {
-    this.db = new SqlRatingDb(state.storage.sql);
+    this.league = new League(state.storage.sql);
   }
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     if (req.method === 'POST' && url.pathname === '/game') {
-      recordFinished(this.db, (await req.json()) as FinishedGame);
+      await this.league.record((await req.json()) as FinishedGame);
       return new Response('ok');
     }
-    return ratingsResponse(this.db, url);
+    const m = /^\/liga\/([a-z-]+)$/.exec(url.pathname);
+    if (m && req.method === 'POST') return this.league.respond(req, m[1]!);
+    return new Response('Nicht gefunden', { status: 404 });
   }
 }
 
@@ -189,14 +196,15 @@ export class Room {
     const [client, server] = [pair[0], pair[1]];
     server.accept();
     this.meter.watch(server);
-    if (role === 'secret') this.acceptSecret(server, true);
-    else if (this.secret) this.acceptSecret(server, false);
+    const account = new URL(req.url).searchParams.get('konto');
+    if (role === 'secret') this.acceptSecret(server, true, account);
+    else if (this.secret) this.acceptSecret(server, false, account);
     else if (role === 'host') this.acceptHost(server, new URL(req.url).searchParams.get('hk') ?? '');
     else this.acceptClient(server);
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  private acceptSecret(ws: WebSocket, create: boolean) {
+  private acceptSecret(ws: WebSocket, create: boolean, account: string | null) {
     // Verwaiste Server-Tische (seit 30 Minuten niemand verbunden) räumen.
     if (this.secret?.empty && Date.now() - this.secret.lastSeen > 30 * 60_000) {
       this.secret.stop();
@@ -223,7 +231,7 @@ export class Room {
         ws.addEventListener('close', cb);
         ws.addEventListener('error', cb);
       },
-    });
+    }, account);
   }
 
   /** Schlüssel des Gastgebers, solange er kurz weg ist (Wiederverbinden), und der Zeitpunkt, bis zu dem gewartet wird. */

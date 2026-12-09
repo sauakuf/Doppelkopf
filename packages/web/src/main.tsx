@@ -6,6 +6,7 @@ import { BetaGate } from './components/BetaGate';
 import { setupPwa } from './pwa';
 import { installErrorReporting } from './error-report';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { consumeLoginLink } from './account';
 
 // Alle Kartenbilder vorladen, damit gelegte Karten sofort erscheinen.
 for (const name of [...createDeck().map(cardId), 'back']) new Image().src = `${import.meta.env.BASE_URL}cards/${name}.webp`;
@@ -13,6 +14,8 @@ import './styles.css';
 
 setupPwa();
 installErrorReporting();
+// Anmeldelink eines Spielerkontos (…/?konto=CODE) übernehmen.
+void consumeLoginLink();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,5 +1,5 @@
-import { betaFetchInit, withKey } from '../beta';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { LeagueView } from './LeagueView';
 import { RATING_START, RATING_TUNING, type SessionState } from '@doppelkopf/engine';
 import { type RatingPoint, loadRatings } from '../persist';
 
@@ -26,7 +26,7 @@ interface Row {
 /** Rangliste mit Verlauf: auf diesem Gerät (gegen die Computer) oder vom Server (Server-Tische). */
 export function RatingView({ s }: { s?: SessionState }) {
   const online = useMemo(onlineChoice, []);
-  const canOnline = online.way === 'server' && !!online.serverUrl.trim() && !!online.name.trim();
+  const canOnline = online.way === 'server' && !!online.serverUrl.trim();
   const [where, setWhere] = useState<'lokal' | 'online'>('lokal');
   return (
     <div className="stats history rating">
@@ -40,11 +40,11 @@ export function RatingView({ s }: { s?: SessionState }) {
           </button>
         </div>
       )}
-      {where === 'lokal' ? <LocalRating running={!!s && !s.finished} /> : <OnlineRating serverUrl={online.serverUrl} name={online.name.trim()} />}
+      {where === 'lokal' ? <LocalRating running={!!s && !s.finished} /> : <LeagueView serverUrl={online.serverUrl.trim()} suggestedName={online.name.trim()} />}
       <p className="small">
         Alle starten mit {RATING_START} Rangpunkten. Neu berechnet wird einmal nach jeder beendeten Runde am Tisch (gleich wie viele Spiele sie hatte): Wer am Ende vor
         einem Mitspieler liegt, bekommt Rangpunkte, wer dahinter liegt, verliert welche. Mehr gibt es, wenn die anderen stärker sind oder man selbst weniger Rangpunkte hat,
-        weniger gegen schwächere (höchstens {RATING_TUNING.k} je Runde). Computer werden je Stärke getrennt geführt.
+        weniger gegen schwächere (höchstens {RATING_TUNING.k} je Runde). Computer werden je Stärke getrennt geführt. Online gibt es mit Spielerkonto eine globale Wertung und je Gruppe eine Saison- und eine Dauerwertung.
       </p>
     </div>
   );
@@ -71,39 +71,6 @@ function LocalRating({ running }: { running: boolean }) {
       <RatingChart key={shown} points={book.history[shown] ?? []} label={shown === 'Du' ? 'Dein Rangwert' : `Rangwert ${shown}`} />
       <RatingTable rows={rows} mine="Du" onPick={setPick} />
       {note}
-    </>
-  );
-}
-
-interface ServerPlayer extends Row {
-  computer: boolean;
-  history?: RatingPoint[];
-}
-
-function OnlineRating({ serverUrl, name }: { serverUrl: string; name: string }) {
-  const [data, setData] = useState<{ top: ServerPlayer[]; me: ServerPlayer } | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const base = serverUrl.trim().replace(/\/+$/, '');
-    const ctrl = new AbortController();
-    const get = (q: string) =>
-      fetch(withKey(`${base}/ratings${q}`), { signal: ctrl.signal, ...betaFetchInit() }).then((r) => {
-        if (!r.ok) throw new Error(r.status === 401 ? 'Der Server möchte das Beta-Passwort.' : 'Der Server kennt noch keine Rangliste.');
-        return r.json() as Promise<{ players: ServerPlayer[] }>;
-      });
-    Promise.all([get(''), get(`?names=${encodeURIComponent(name)}`)])
-      .then(([top, me]) => setData({ top: top.players, me: me.players[0]! }))
-      .catch((e: Error) => e.name !== 'AbortError' && setError(e.message || 'Keine Verbindung zum Server.'));
-    return () => ctrl.abort();
-  }, [serverUrl, name]);
-  if (error) return <p className="small">{error}</p>;
-  if (!data) return <p className="small">Lade die Rangliste vom Server …</p>;
-  const humans = data.top.filter((p) => !p.computer);
-  return (
-    <>
-      <RatingChart points={data.me.history ?? []} label={`Rangwert ${name}`} />
-      {humans.length ? <RatingTable rows={humans} mine={name} /> : <p className="small">Noch keine Runde an Server-Tischen gewertet.</p>}
-      <p className="small">Online zählen nur beendete Runden an Server-Tischen („Server spielt“), geführt nach Spielername.</p>
     </>
   );
 }

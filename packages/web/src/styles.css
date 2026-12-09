@@ -777,3 +777,24 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .beta-gate .err { color: #a5321f; font-weight: 600; }
 .beta-gate summary { cursor: pointer; font-size: 0.9rem; color: #6a5e48; }
 .beta-gate details label { margin-top: 0.5rem; }
+
+/* Online-Rangliste mit Spielerkonto */
+.league .row, .league-setup .row { gap: 8px; flex-wrap: wrap; align-items: center; }
+.league-setup input, .league-admin input { flex: 1 1 160px; min-width: 0; }
+.league-head { justify-content: space-between; }
+.league-code { background: rgba(0, 0, 0, 0.04); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
+.league-code code, .league-admin code { font-size: 15px; letter-spacing: 0.06em; font-weight: 700; user-select: all; }
+.league-pick { gap: 12px; }
+.league-pick .field { flex: 1 1 200px; }
+.league-admin { margin: 10px 0; }
+.league-admin summary { cursor: pointer; font-weight: 600; }
+.league-members { border-collapse: collapse; width: 100%; font-size: 14px; }
+.league-members td { padding: 3px 6px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.league-members input { width: 90px; flex: none; }
+.small.error { color: #b8432c; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: baseline; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 6px 0 0; }
+.rating .chart-tip div { white-space: nowrap; }
+.league .row > button { flex: 0 0 auto; width: auto; }
+.history .league tbody tr:first-child td { font-weight: inherit; }
+.history .league tbody tr.mine td { font-weight: 700; }

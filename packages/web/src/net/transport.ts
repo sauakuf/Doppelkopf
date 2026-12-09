@@ -7,6 +7,8 @@
  */
 import { withKey } from '../beta';
 export interface Link {
+  /** Nur am Server-Tisch: geheimer Kontoschlüssel, den der Server aus der Verbindungsadresse kennt. */
+  account?: string;
   send(msg: unknown): void;
   onMessage(cb: (msg: unknown) => void): void;
   onClose(cb: () => void): void;
@@ -29,6 +31,11 @@ export interface NetConfig {
   way: Way;
   /** Adresse des eigenen Servers, z. B. wss://doppelkopf.example.workers.dev */
   serverUrl: string;
+  /**
+   * Anmeldecode des Spielerkontos. Geht nur in der Adresse an den eigenen Server, der ihn nur an
+   * Server-Tischen verwendet (Rangliste) und nie an andere Mitspieler weiterreicht.
+   */
+  account?: string;
   /** Nur für Tests: eigener PeerJS-Vermittler statt des öffentlichen. */
   peerServer?: { host: string; port: number; path: string; secure: boolean };
 }
@@ -220,7 +227,8 @@ export async function joinHost(cfg: NetConfig, code: string, secret = false): Pr
     });
     return wrapPeer(conn, () => peer.destroy());
   }
-  const ws = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}`));
+  const acc = cfg.account ? `&konto=${encodeURIComponent(cfg.account)}` : '';
+  const ws = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}${acc}`));
   const msg: ((m: unknown) => void)[] = [];
   const close: (() => void)[] = [];
   // Erst die Antwort des Servers abwarten: Gibt es den Tisch?

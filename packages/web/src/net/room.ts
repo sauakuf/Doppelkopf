@@ -6,6 +6,8 @@ import { QUICK_EMOJIS, type ToClient, type ToHost } from './protocol';
 export interface RoomPlayer {
   name: string;
   token: string;
+  /** Nur am Server-Tisch: Anmeldecode des Spielerkontos (für die Rangliste). */
+  account?: string;
   link: Link | null;
 }
 
@@ -64,6 +66,11 @@ export class HostRoom {
     return this.players.map((p) => p.name);
   }
 
+  /** Anmeldecodes je Teilnehmer (nur am Server-Tisch bekannt). */
+  accounts(): (string | null)[] {
+    return this.players.map((p) => p.account ?? null);
+  }
+
   attach(link: Link): void {
     let greeted = false;
     // Der Platz wird jedes Mal neu nachgeschlagen: In der Wartephase rücken die Plätze nach.
@@ -118,6 +125,7 @@ export class HostRoom {
       const p = this.players[known]!;
       p.link?.close();
       p.link = link;
+      if (link.account) p.account = link.account;
       link.send({ t: 'welcome', player: known } satisfies ToClient);
       if (this.started) {
         this.handlers.presence(known, true);
@@ -139,7 +147,7 @@ export class HostRoom {
     const taken = new Set(this.players.map((p) => p.name));
     let unique = name;
     for (let i = 2; taken.has(unique); i++) unique = `${name} ${i}`;
-    this.players.push({ name: unique, token, link });
+    this.players.push({ name: unique, token, link, ...(link.account ? { account: link.account } : {}) });
     link.send({ t: 'welcome', player: this.players.length - 1 } satisfies ToClient);
     this.sendLobby();
   }

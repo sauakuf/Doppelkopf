@@ -21,6 +21,8 @@ export interface FinishedGame {
   keys: string[];
   /** War der Teilnehmer ein Computer (von Anfang an, nicht nur vertretungsweise)? */
   computer: boolean[];
+  /** Anmeldecode des Spielerkontos je Teilnehmer (null: Gast oder Computer). */
+  accounts?: (string | null)[];
   totals: number[];
   /** Gespielte Runden (ohne geschmissene). */
   deals: number;
@@ -56,7 +58,8 @@ export class SecretTable {
             if (!this.onGame) return;
             const s = t.session;
             const keys = s.players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
-            this.onGame({ keys, computer: s.players.map((p) => !humans.has(p.name)), totals: [...s.totals], deals: dealsPlayed(s) });
+            const accounts = this.room.accounts();
+            this.onGame({ keys, computer: s.players.map((p) => !humans.has(p.name)), accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)), totals: [...s.totals], deals: dealsPlayed(s) });
           };
           this.core = core;
         },
@@ -66,7 +69,7 @@ export class SecretTable {
   }
 
   /** Neue Verbindung: Nachrichten im Format {data} wie beim Weiterleitungs-Server. */
-  connect(ws: SocketLike) {
+  connect(ws: SocketLike, account?: string | null) {
     ws.send(JSON.stringify({ type: 'ok' }));
     this.links++;
     const msgs: ((m: unknown) => void)[] = [];
@@ -91,6 +94,7 @@ export class SecretTable {
       closers.forEach((f) => f());
     });
     const link: Link = {
+      ...(account ? { account } : {}),
       send: (data) => {
         if (!closed) ws.send(JSON.stringify({ data }));
       },

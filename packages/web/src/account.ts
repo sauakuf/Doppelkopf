@@ -1,0 +1,82 @@
+import { betaFetchInit, withKey } from './beta';
+
+/**
+ * Spielerkonto auf dem eigenen Server (ohne Passwort): Name und geheimer Anmeldecode, gespeichert auf
+ * diesem Gerät. Auf einem anderen Gerät meldet man sich mit dem Code oder dem Anmeldelink an.
+ */
+export interface Account {
+  server: string;
+  id: string;
+  name: string;
+  secret: string;
+}
+
+const KEY = 'doppelkopf.account.v1';
+const cleanBase = (s: string) => s.trim().replace(/\/+$/, '');
+
+export function loadAccount(server?: string): Account | null {
+  try {
+    const a = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Account | null;
+    if (!a || typeof a.secret !== 'string' || typeof a.id !== 'string') return null;
+    return server === undefined || cleanBase(server) === cleanBase(a.server) ? a : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAccount(a: Account | null): void {
+  try {
+    if (a) localStorage.setItem(KEY, JSON.stringify({ ...a, server: cleanBase(a.server) }));
+    else localStorage.removeItem(KEY);
+  } catch {
+    // egal
+  }
+}
+
+/** Anfrage an /liga/<op> des Servers. Wirft mit der Meldung des Servers. */
+export async function liga<T>(server: string, op: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(withKey(`${cleanBase(server)}/liga/${op}`), {
+      ...betaFetchInit(),
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new Error('Keine Verbindung zum Server.');
+  }
+  const j = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!r.ok || !j) throw new Error(j?.error ?? (r.status === 401 ? 'Der Server möchte das Beta-Passwort.' : 'Der Server kennt noch keine Konten.'));
+  return j;
+}
+
+/** Link, der auf einem anderen Gerät anmeldet. */
+export const loginLink = (a: Account) => `${cleanBase(a.server)}/?konto=${encodeURIComponent(a.secret)}`;
+
+/** Mit Anmeldecode anmelden: prüft beim Server und speichert das Konto. */
+export async function login(server: string, secret: string): Promise<Account> {
+  const me = await liga<{ id: string; name: string }>(server, 'konto', { secret });
+  const a = { server: cleanBase(server), id: me.id, name: me.name, secret: secret.trim().toUpperCase() };
+  saveAccount(a);
+  return a;
+}
+
+/**
+ * Öffnet jemand die App über einen Anmeldelink (…/?konto=CODE), wird das Konto für diesen Server
+ * übernommen und der Code aus der Adresse entfernt.
+ */
+export async function consumeLoginLink(): Promise<Account | null> {
+  const url = new URL(location.href);
+  const code = url.searchParams.get('konto');
+  if (!code) return null;
+  url.searchParams.delete('konto');
+  history.replaceState(null, '', url.toString());
+  try {
+    return await login(url.origin, code);
+  } catch {
+    return null;
+  }
+}
