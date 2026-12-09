@@ -9,7 +9,8 @@ import { type Table } from "../useTable";
 import { PrefsCtx } from "../prefs-context";
 import { partyLabel } from "../labels";
 import { contractLabel, dealInfo, myPlayer, nameOf } from "../table-info";
-import { PRESETS, presetOf, rulesSummary } from "../rules";
+import { rulesSummary } from "../rules";
+import { rulesName } from "../own-rules";
 
 /** Seitenleiste: dieses Spiel, Punktestand, Geber. Im Tutorial (`tutorial`) nur „Dieses Spiel“ und darunter `children` (die Tipps). */
 export function Scores({
@@ -29,7 +30,7 @@ export function Scores({
   const g = table.game;
   const h = table.human;
   const s = table.session;
-  const presetName = PRESETS.find((p) => p.id === presetOf(s.settings.rules))?.name ?? null;
+  const presetName = rulesName(s.settings.rules, s.players[0]?.name ?? 'Gastgeber', myPlayer(table) === 0);
   const partners = SEATS.filter((x) => knownParty(g, h, x) === myParty);
   const partyEyes = g.tricks
     .filter((t) => partners.includes(t.winner))

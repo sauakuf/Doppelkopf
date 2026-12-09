@@ -134,6 +134,8 @@ export interface RuleSet {
   winChancePlayers: number[];
   /** Online: Spieler (Nummer in der Runde), die den Tipp-Knopf bekommen. Gegen Computer gilt die eigene Einstellung. */
   tipsPlayers?: number[];
+  /** Online: Nummer des eigenen Regelsets des Gastgebers, aus dem diese Regeln stammen (für „Peters Hausregeln 5“). */
+  customSet?: number;
 }
 
 const soli = (on: readonly SoloKind[]): Record<SoloKind, boolean> =>

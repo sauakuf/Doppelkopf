@@ -1,6 +1,7 @@
 import type { Table } from '../useTable';
-import { PRESETS, presetOf, rulesSummary } from '../rules';
-import { playerName } from '../table-info';
+import { rulesSummary } from '../rules';
+import { rulesName } from '../own-rules';
+import { myPlayer, playerName } from '../table-info';
 import { Dialog } from './Dialog';
 
 /** Wer am Tisch Hilfen bekommt (Gewinnchance, Tipps), als Textzeilen. */
@@ -15,7 +16,7 @@ export function helpLines(t: Table): string[] {
 /** Online: Beim Start sehen alle die Regeln des Tisches und wer Hilfen bekommt. */
 export function TableRulesIntro({ table, onClose }: { table: Table; onClose: () => void }) {
   const r = table.session.settings.rules;
-  const preset = PRESETS.find((p) => p.id === presetOf(r))?.name ?? 'eigene Regeln';
+  const preset = rulesName(r, table.session.players[0]?.name ?? 'Gastgeber', myPlayer(table) === 0);
   return (
     <Dialog title="Regeln dieses Tisches" onClose={onClose}>
       <p>

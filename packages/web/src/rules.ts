@@ -55,10 +55,20 @@ export const PRESETS: readonly RulePreset[] = [
 
 /** Welche Vorlage passt genau zu diesen Regeln? */
 export function presetOf(rules: RuleSet): string | null {
-  // Wem die Gewinnchance gezeigt wird, gehört nicht zur Vorlage.
-  const key = JSON.stringify(normalize({ ...rules, winChancePlayers: [], tipsPlayers: [] }));
-  return PRESETS.find((p) => JSON.stringify(normalize({ ...p.rules, winChancePlayers: [], tipsPlayers: [] })) === key)?.id ?? null;
+  const key = rulesKey(rules);
+  return PRESETS.find((p) => rulesKey(p.rules) === key)?.id ?? null;
 }
+
+/**
+ * Vergleichsschlüssel für Regeln. Was nur den Tisch betrifft (wer Gewinnchance und Tipps sieht, Zeitlimit,
+ * Herkunft aus einem eigenen Regelset), gehört nicht dazu.
+ */
+export function rulesKey(rules: RuleSet): string {
+  return JSON.stringify(normalize({ ...rules, winChancePlayers: [], tipsPlayers: [], moveTimeSec: 0, customSet: undefined }));
+}
+
+/** Genitiv eines Namens: „Peters“, aber „Klaus’“. */
+export const genitive = (name: string) => (/[sßxz]$/i.test(name) ? `${name}’` : `${name}s`);
 
 /** Feste Reihenfolge der Schlüssel, damit der Vergleich nicht an der Reihenfolge hängt. */
 function normalize(r: RuleSet): RuleSet {
@@ -111,6 +121,7 @@ export function sanitizeRules(raw: unknown): RuleSet {
     showLiveEyes: bool(r.showLiveEyes, base.showLiveEyes),
     showTrickCount: bool(r.showTrickCount, base.showTrickCount),
     winChancePlayers: Array.isArray(r.winChancePlayers) ? [...new Set(r.winChancePlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < 4))].sort() : [],
+    ...(Number.isInteger(r.customSet) && r.customSet! > 0 && r.customSet! < 10000 ? { customSet: r.customSet } : {}),
     tipsPlayers: Array.isArray(r.tipsPlayers) ? [...new Set(r.tipsPlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < 4))].sort() : [],
   };
   for (const k of SOLO_KINDS) out.soli[k] = bool(r.soli?.[k], base.soli[k]);

@@ -8,6 +8,7 @@ import { type Table, newOnlineTable } from '../useTable';
 import { onlineRules } from '../table-logic';
 import { PRESETS, ruleErrors } from '../rules';
 import { RulesEditor } from './RulesEditor';
+import { withOwnTag } from '../own-rules';
 import { HostRoom } from '../net/room';
 import { type HostEndpoint, type Link, type NetConfig, type Way, joinHost, openHost } from '../net/transport';
 import { newRoomCode, normalizeCode } from '../net/protocol';
@@ -259,7 +260,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
     return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
   const start = () => {
     s.room.started = true;
-    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], styles: [style, style, style], rules: onlineRules(winChance, moveTime, rules, tips) }));
+    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], styles: [style, style, style], rules: onlineRules(winChance, moveTime, withOwnTag(rules), tips) }));
   };
   const share = async () => {
     const text = inviteText(s.code, s.cfg);
@@ -591,7 +592,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
         <RulesEditor rules={rules} onChange={setRules} />
         <div className="row end">
           <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" disabled={ruleErrors(rules).length > 0} onClick={() => s.link.send({ t: 'start', rounds, level, winChance, moveTime, style, rules, tips })}>
+          <button className="primary" disabled={ruleErrors(rules).length > 0} onClick={() => s.link.send({ t: 'start', rounds, level, winChance, moveTime, style, rules: withOwnTag(rules), tips })}>
             Spiel starten
           </button>
         </div>
