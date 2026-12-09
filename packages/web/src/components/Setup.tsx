@@ -21,12 +21,33 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
   schwer: 'denkt gründlich voraus, spielt Soli, Hochzeit, Armut und sagt ab',
 };
 
-const STYLE_LABEL: Record<BotStyle, string> = { normal: 'Normal', ansager: 'Ansager', vorsichtig: 'Vorsichtig' };
+export const STYLE_LABEL: Record<BotStyle, string> = { normal: 'Normal', ansager: 'Ansager', vorsichtig: 'Vorsichtig' };
 const STYLE_TEXT: Record<BotStyle, string> = {
   normal: 'sagt an, wenn die Hand es hergibt',
   ansager: 'sagt früher und mutiger an',
   vorsichtig: 'sagt erst mit sehr klarer Hand an',
 };
+
+/** Erklärung der Stärken und Spielweisen, zum Ausklappen. */
+export function LevelHelp({ levels = BOT_LEVELS }: { levels?: readonly BotLevel[] }) {
+  return (
+    <details className="levels-help">
+      <summary>Was bedeuten Stärke und Spielweise?</summary>
+      <ul className="small levels">
+        {levels.map((b) => (
+          <li key={b}>
+            <b>{LEVEL_LABEL[b]}:</b> {LEVEL_TEXT[b]}
+          </li>
+        ))}
+        {BOT_STYLES.map((s) => (
+          <li key={s}>
+            <b>{STYLE_LABEL[s]}:</b> {STYLE_TEXT[s]} (nur bei Mittel und Schwer)
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 const SETUP_KEY = 'doppelkopf.setup.v1';
 type SetupChoice = { rounds: number; levels: BotLevel[]; styles: BotStyle[]; rules: RuleSet };
@@ -104,18 +125,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
             </select>
           </label>
         ))}
-        <ul className="small levels">
-          {BOT_LEVELS.map((b) => (
-            <li key={b}>
-              <b>{LEVEL_LABEL[b]}:</b> {LEVEL_TEXT[b]}
-            </li>
-          ))}
-          {BOT_STYLES.map((s) => (
-            <li key={s}>
-              <b>{STYLE_LABEL[s]}:</b> {STYLE_TEXT[s]} (nur bei Mittel und Schwer)
-            </li>
-          ))}
-        </ul>
+        <LevelHelp />
         <h3 className="sub">Regeln</h3>
         <RulesEditor rules={choice.rules} onChange={(rules) => setChoice({ ...choice, rules })} />
         <label className="check">

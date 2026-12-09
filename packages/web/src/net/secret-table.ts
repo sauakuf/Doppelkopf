@@ -1,4 +1,4 @@
-import { type BotLevel, type GameResult, ratingKey } from '@doppelkopf/engine';
+import { type BotLevel, type BotStyle, type GameResult, ratingKey } from '@doppelkopf/engine';
 import { HostRoom } from './room';
 import { type CoreClock, HostCore } from './host-core';
 import type { Link } from './transport';
@@ -45,9 +45,9 @@ export class SecretTable {
         vote() {},
         withdraw() {},
         presence() {},
-        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number) => {
+        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle) => {
           if (this.core) return;
-          const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime);
+          const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style);
           // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
           const humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
           core.onGameFinished = (t) => {

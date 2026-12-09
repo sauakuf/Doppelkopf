@@ -1,4 +1,4 @@
-import type { BotLevel, GameAction, QuitChoice } from '@doppelkopf/engine';
+import { type BotLevel, type BotStyle, BOT_STYLES, type GameAction, type QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { ToClient, ToHost } from './protocol';
@@ -19,7 +19,7 @@ export interface RoomHandlers {
   /** Verbindung eines Mitspielers ist weg (false) oder wieder da (true). */
   presence(player: number, online: boolean): void;
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
-  start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number): void;
+  start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle): void;
 }
 
 const MAX_GUESTS = 3;
@@ -90,7 +90,7 @@ export class HostRoom {
         case 'withdraw':
           return this.handlers.withdraw(player);
         case 'start':
-          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : [], Number(m.moveTime) || 0);
+          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal');
           return;
       }
     });

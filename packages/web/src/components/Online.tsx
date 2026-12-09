@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
+import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES } from '@doppelkopf/engine';
 import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
-import { LEVEL_LABEL } from './Setup';
+import { LEVEL_LABEL, LevelHelp, STYLE_LABEL } from './Setup';
 import type { Prefs } from '../prefs';
 import { type Table, newOnlineTable } from '../useTable';
 import { onlineRules } from '../table-logic';
@@ -32,9 +32,25 @@ export function loadOnline(): OnlineChoice {
     name: typeof r.name === 'string' ? r.name : '',
     way: r.way === 'server' ? 'server' : 'p2p',
     serverUrl: typeof r.serverUrl === 'string' ? r.serverUrl : '',
-    token: typeof r.token === 'string' && r.token ? r.token : Math.random().toString(36).slice(2) + Date.now().toString(36),
+    token: tabToken(),
     secret: r.secret === true,
   };
+}
+/**
+ * Erkennungszeichen für den Tisch, je Browser-Tab: So kommen mehrere Tabs am selben Rechner als
+ * verschiedene Spieler an einen Tisch, und ein neu geladener Tab bekommt seinen Platz zurück.
+ */
+function tabToken(): string {
+  const k = 'doppelkopf.online.tab';
+  try {
+    const t = sessionStorage.getItem(k);
+    if (t) return t;
+    const n = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    sessionStorage.setItem(k, n);
+    return n;
+  } catch {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
 }
 function saveOnline(c: OnlineChoice) {
   try {
@@ -222,6 +238,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
   const [table, setTable] = useState<Table | null>(null);
   const [rounds, setRounds] = useState(4);
   const [level, setLevel] = useState<BotLevel>('mittel');
+  const [style, setStyle] = useState<BotStyle>('normal');
   const [winChance, setWinChance] = useState<number[]>([]);
   const [moveTime, setMoveTime] = useState(0);
   const [netError, setNetError] = useState<string | null>(null);
@@ -238,7 +255,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
     return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
   const start = () => {
     s.room.started = true;
-    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], rules: onlineRules(winChance, moveTime) }));
+    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], styles: [style, style, style], rules: onlineRules(winChance, moveTime) }));
   };
   const share = async () => {
     const text = inviteText(s.code, s.cfg);
@@ -310,8 +327,16 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
                 </option>
               ))}
             </select>
+            <select aria-label="Spielweise der Computer" value={style} onChange={(e) => setStyle(e.target.value as BotStyle)}>
+              {BOT_STYLES.map((x) => (
+                <option key={x} value={x}>
+                  {STYLE_LABEL[x]}
+                </option>
+              ))}
+            </select>
           </label>
         )}
+        {names.length < 4 && <LevelHelp />}
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end">
           <button onClick={leave}>Tisch schließen</button>
@@ -462,6 +487,7 @@ function ClientGame({
 function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; onLeave: () => void }) {
   const [rounds, setRounds] = useState(4);
   const [level, setLevel] = useState<BotLevel>('mittel');
+  const [style, setStyle] = useState<BotStyle>('normal');
   const [winChance, setWinChance] = useState<number[]>([]);
   const [moveTime, setMoveTime] = useState(0);
   const share = async () => {
@@ -535,11 +561,19 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
                 </option>
               ))}
             </select>
+            <select aria-label="Spielweise der Computer" value={style} onChange={(e) => setStyle(e.target.value as BotStyle)}>
+              {BOT_STYLES.map((x) => (
+                <option key={x} value={x}>
+                  {STYLE_LABEL[x]}
+                </option>
+              ))}
+            </select>
           </label>
         )}
+        {names.length < 4 && <LevelHelp levels={['leicht', 'mittel', 'schwer']} />}
         <div className="row end">
           <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds, level, winChance, moveTime })}>
+          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds, level, winChance, moveTime, style })}>
             Spiel starten
           </button>
         </div>
