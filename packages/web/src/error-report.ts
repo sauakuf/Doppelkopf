@@ -1,3 +1,5 @@
+import { betaFetchInit, loadBeta, normServer, withKey } from './beta';
+
 /**
  * Fehlerberichte: Abstürze und unerwartete Fehler gehen (ohne Karten oder sonstige Spieldaten) an den
  * eigenen Server, der sie unter /errors sammelt. Gesendet wird nur, wenn ein eigener Server bekannt
@@ -25,6 +27,8 @@ export function setErrorContext(c: string) {
 }
 
 function serverBase(): string | null {
+  const beta = loadBeta();
+  if (beta?.server && /^https?:\/\//.test(beta.server)) return normServer(beta.server);
   try {
     const o = JSON.parse(localStorage.getItem('doppelkopf.online.v1') ?? '{}') as { serverUrl?: string };
     if (o.serverUrl && /^https?:\/\//.test(o.serverUrl)) return o.serverUrl.replace(/\/+$/, '');
@@ -59,7 +63,7 @@ export function reportError(r: ErrorReport, send: (url: string, body: string) =>
 
 function beacon(url: string, body: string) {
   try {
-    void fetch(url, { method: 'POST', body, headers: { 'content-type': 'text/plain' }, credentials: 'include', keepalive: true }).catch(() => {});
+    void fetch(withKey(url), { method: 'POST', body, headers: { 'content-type': 'text/plain' }, keepalive: true, ...betaFetchInit() }).catch(() => {});
   } catch {
     // ignorieren
   }

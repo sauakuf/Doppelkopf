@@ -767,3 +767,13 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .seat-emoji { display: inline-block; font-size: 1.6rem; line-height: 1; margin: 0 4px; animation: emoji-pop 4s ease-out forwards; }
 @keyframes emoji-pop { 0% { transform: scale(0.3); opacity: 0; } 8% { transform: scale(1.25); opacity: 1; } 15% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 :root.noanim .seat-emoji { animation: none; }
+/* Beta-Sperre in der App (wie die Anmeldeseite des Servers). */
+.beta-gate { min-height: 100%; display: grid; place-items: center; padding: 1.5rem; background: #efe7d6; color: #2a2318; }
+.beta-gate form { width: min(22rem, 100%); display: grid; gap: 0.9rem; background: #fffaf0; border-radius: 0.9rem; padding: 1.5rem; box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.12); }
+.beta-gate h1 { margin: 0; font-variant: small-caps; color: #7a5a14; }
+.beta-gate p { margin: 0; line-height: 1.4; }
+.beta-gate label { display: grid; gap: 0.3rem; font-size: 0.9rem; }
+.beta-gate input { font: inherit; font-size: 1rem; padding: 0.6rem 0.7rem; border: 1px solid #cdbf9f; border-radius: 0.5rem; background: #fff; color: #2a2318; }
+.beta-gate .err { color: #a5321f; font-weight: 600; }
+.beta-gate summary { cursor: pointer; font-size: 0.9rem; color: #6a5e48; }
+.beta-gate details label { margin-top: 0.5rem; }

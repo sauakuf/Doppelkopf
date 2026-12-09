@@ -5,6 +5,7 @@
  *   (PeerJS); danach laufen die Daten direkt. Klappt in manchen Netzen nicht.
  * - `server`: über einen kleinen eigenen Server, der Nachrichten nur weiterreicht (siehe server/).
  */
+import { withKey } from '../beta';
 export interface Link {
   send(msg: unknown): void;
   onMessage(cb: (msg: unknown) => void): void;
@@ -126,7 +127,7 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
   // Mitspieler solange fest (2 Minuten) und meldet danach, wer noch da ist.
   const key = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
   const clients = new Map<string, { msg: ((m: unknown) => void)[]; close: (() => void)[] }>();
-  let ws: WebSocket = await openSocket(`${serverBase(cfg)}/room/${code}?role=host&key=${key}`);
+  let ws: WebSocket = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=host&hk=${key}`));
   let closedByUser = false;
   const dropClient = (id: string) => {
     clients.get(id)?.close.forEach((f) => f());
@@ -169,7 +170,7 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
     for (let i = 0; Date.now() < until && !closedByUser; i++) {
       await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** i, 8000)));
       try {
-        const next = await openSocket(`${serverBase(cfg)}/room/${code}?role=host&key=${key}`);
+        const next = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=host&hk=${key}`));
         ws = next;
         wire(next);
         emitError('');
@@ -219,7 +220,7 @@ export async function joinHost(cfg: NetConfig, code: string, secret = false): Pr
     });
     return wrapPeer(conn, () => peer.destroy());
   }
-  const ws = await openSocket(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}`);
+  const ws = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}`));
   const msg: ((m: unknown) => void)[] = [];
   const close: (() => void)[] = [];
   // Erst die Antwort des Servers abwarten: Gibt es den Tisch?

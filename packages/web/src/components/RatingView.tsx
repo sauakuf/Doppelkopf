@@ -1,3 +1,4 @@
+import { betaFetchInit, withKey } from '../beta';
 import { useEffect, useMemo, useState } from 'react';
 import { RATING_START, RATING_TUNING, type SessionState } from '@doppelkopf/engine';
 import { type RatingPoint, loadRatings } from '../persist';
@@ -86,7 +87,7 @@ function OnlineRating({ serverUrl, name }: { serverUrl: string; name: string }) 
     const base = serverUrl.trim().replace(/\/+$/, '');
     const ctrl = new AbortController();
     const get = (q: string) =>
-      fetch(`${base}/ratings${q}`, { signal: ctrl.signal, credentials: 'include' }).then((r) => {
+      fetch(withKey(`${base}/ratings${q}`), { signal: ctrl.signal, ...betaFetchInit() }).then((r) => {
         if (!r.ok) throw new Error(r.status === 401 ? 'Der Server möchte das Beta-Passwort.' : 'Der Server kennt noch keine Rangliste.');
         return r.json() as Promise<{ players: ServerPlayer[] }>;
       });

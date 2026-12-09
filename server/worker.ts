@@ -99,7 +99,8 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
     return new Response('Passwort fehlt', { status: 401, headers: { 'access-control-allow-origin': '*' } });
   }
   if (req.method === 'GET' && (req.headers.get('accept') ?? '').includes('text/html')) return loginPage(false);
-  return new Response('Passwort fehlt', { status: 401 });
+  // Mit CORS, damit die App (anderer Ursprung) „falsches Passwort“ von „nicht erreichbar“ unterscheiden kann.
+  return new Response('Passwort fehlt', { status: 401, headers: { 'access-control-allow-origin': '*' } });
 }
 
 export default {
@@ -190,7 +191,7 @@ export class Room {
     this.meter.watch(server);
     if (role === 'secret') this.acceptSecret(server, true);
     else if (this.secret) this.acceptSecret(server, false);
-    else if (role === 'host') this.acceptHost(server, new URL(req.url).searchParams.get('key') ?? '');
+    else if (role === 'host') this.acceptHost(server, new URL(req.url).searchParams.get('hk') ?? '');
     else this.acceptClient(server);
     return new Response(null, { status: 101, webSocket: client });
   }

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { cardId, createDeck } from '@doppelkopf/engine';
 import App from './App';
+import { BetaGate } from './components/BetaGate';
 import { setupPwa } from './pwa';
 import { installErrorReporting } from './error-report';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -16,7 +17,9 @@ installErrorReporting();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <BetaGate>
+        <App />
+      </BetaGate>
     </ErrorBoundary>
   </StrictMode>,
 );
