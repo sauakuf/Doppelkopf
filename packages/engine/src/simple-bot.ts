@@ -214,3 +214,57 @@ export function simpleBotAction(state: GameState, seat: Seat): GameAction | null
       return null;
   }
 }
+
+/**
+ * Leicht (till): ein Anfänger. Zählt keine Karten und merkt sich keine Fehlfarben, kennt Parteien nur,
+ * wenn sie offen sind (Kreuz Dame gelegt, Re/Kontra angesagt). Liegt der bekannte Partner vorn, legt er
+ * die kleinste Karte und als Letzter auch mal eine volle Fehlkarte drauf. Sonst geht er drüber, wenn er
+ * kann: in Fehl mit dem Ass, sonst mit dem kleinsten Trumpf, der sticht. Geht das nicht, die kleinste.
+ * Spielt Fehl-Asse aus, sonst die kleinste Fehlkarte. Kein Lustsolo, Armut erst ab 8 Trümpfen.
+ */
+export function beginnerAction(state: GameState, seat: Seat): GameAction | null {
+  if (state.phase === 'armut-angebot') {
+    if (state.turn !== seat) return null;
+    return { type: 'armut-answer', seat, accept: state.hands[seat]!.filter((x) => isTrump(x, 'karo')).length >= 8 };
+  }
+  if (state.phase !== 'playing') return simpleBotAction(state, seat);
+  if (state.turn !== seat) return null;
+  const party = state.parties[seat];
+  if (!state.announcements.some((a) => a.party === party) && legalAnnouncements(state, seat).includes('re-kontra') && wantsToAnnounce(state, seat)) {
+    return { type: 'announce', seat, level: 're-kontra' };
+  }
+  return { type: 'play', seat, card: cardId(beginnerCard(state, seat)) };
+}
+
+function beginnerCard(state: GameState, seat: Seat): Card {
+  const legal = legalPlays(state);
+  if (legal.length === 1) return legal[0]!;
+  const sch = scheme(state);
+  const trick = state.currentTrick!;
+  const low = (cards: Card[]) => cards.slice().sort((a, b) => power(state, a) - power(state, b) || eyes(a) - eyes(b))[0]!;
+  if (trick.plays.length === 0) {
+    const fehl = legal.filter((c) => !isTrump(c, sch));
+    const ace = fehl.find((c) => c.rank === 'A');
+    if (ace) return ace;
+    return low(fehl.length ? fehl : legal);
+  }
+  const winner = trick.plays[currentWinningPlayIndex(state)!]!.seat;
+  const mine = state.parties[seat] ?? null;
+  const partnerWins = mine !== null && knownParty(state, seat, winner) === mine;
+  const last = trick.plays.length === 3;
+  if (partnerWins) {
+    if (last) {
+      const full = legal.filter((c) => !isTrump(c, sch) && (c.rank === 'A' || c.rank === '10'));
+      if (full.length) return full[0]!;
+    }
+    return low(legal);
+  }
+  const winners = legal.filter((c) => wouldWin(state, seat, c));
+  if (winners.length === 0) return low(legal);
+  const lead = trick.plays[0]!.card;
+  if (!isTrump(lead, sch)) {
+    const ace = winners.find((c) => !isTrump(c, sch) && c.rank === 'A');
+    if (ace) return ace;
+  }
+  return low(winners);
+}

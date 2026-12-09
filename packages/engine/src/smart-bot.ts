@@ -2,7 +2,7 @@ import { type Card, cardId, createDeck, eyes } from './cards.js';
 import { createRng } from './random.js';
 import { applyAction, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
-import { armutReturnVoids, knownParty, simpleBotAction } from './simple-bot.js';
+import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction } from './simple-bot.js';
 import { gameEstimate, partyWinChance, pimcChoose, sampleDeal, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 import { SEATS } from './types.js';
@@ -16,14 +16,14 @@ export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', '
  * die eigene Hand, gespielte Karten, Ansagen und offen bekannte Parteien.
  *
  * - random: zufällige erlaubte Karte; random+: irgendeine Karte, bedient auch falsch.
- * - leicht: einfache Faustregeln (`simpleBotAction`).
- * - mittel: Vorausschau mit wenigen Stichproben (PIMC), sagt bei starker Hand Re/Kontra an,
+ * - leicht: Anfänger nach tills Regeln (`beginnerAction`): zählt nicht mit, geht drüber, wenn er kann.
+ * - mittel: Faustregeln von schwer plus Vorausschau mit wenigen Stichproben (PIMC), Lustsolo nur mit sehr klarer Hand, sagt bei starker Hand Re/Kontra an,
  *   spielt nur ein fälliges Pflichtsolo.
  * - schwer: mehr Stichproben, dazu Vorbehalte (Lustsolo, Hochzeit, Armut) und sichere Absagen.
  */
 export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mittel', rng: () => number = Math.random): GameAction | null {
   if (level === 'random' || level === 'random+') return randomAction(state, seat, level === 'random+', rng);
-  if (level === 'leicht') return simpleBotAction(state, seat);
+  if (level === 'leicht') return beginnerAction(state, seat);
   switch (state.phase) {
     case 'reservations':
       if (state.turn !== seat) return null;
@@ -444,10 +444,12 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
 function basicReservation(state: GameState, seat: Seat): Reservation {
   const options = legalReservations(state, seat);
   const gesund = options.find((r) => r.type === 'gesund');
-  // Mittel spielt nur sein Pflichtsolo, und nur mit brauchbarer Hand.
+  // Mittel: Pflichtsolo mit brauchbarer Hand, Lustsolo nur mit sehr klarer.
   const owes = state.config.rules.pflichtsolo && state.config.owesPflichtsolo[seat];
-  const solo = owes ? bestSolo(state, seat, options) : null;
-  if (gesund && solo && solo.v >= BOT_TUNING.pflichtSolo) return solo.r;
+  const solo = bestSolo(state, seat, options);
+  if (gesund && solo && owes && solo.v >= BOT_TUNING.pflichtSolo) return solo.r;
+  // Lustsolo nur mit sehr klarer Hand.
+  if (gesund && solo && solo.v >= BOT_TUNING.mittelLust) return solo.r;
   if (gesund) return gesund;
   // Pflicht (Vorführung): das beste Solo.
   return bestSolo(state, seat, options)?.r ?? options[0]!;
@@ -491,7 +493,7 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
  * Stellschrauben, per Simulation (scripts/bot-arena.ts, scripts/solo-study.ts) abgestimmt:
  * Stichproben je Zug, Schwellen (Wert von `soloValue`) für Lust- und Pflichtsolo, Ansagen an/aus.
  */
-export const BOT_TUNING = { samples: 80, mittelSamples: 12, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, partnerSafe: true, fuchsRisk: true, fuchsRiskBy: [0.15, 0.25, 0.35, 0.5] as number[], ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
+export const BOT_TUNING = { samples: 80, mittelSamples: 30, mittelLust: 10, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, partnerSafe: true, fuchsRisk: true, fuchsRiskBy: [0.15, 0.25, 0.35, 0.5] as number[], ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */
