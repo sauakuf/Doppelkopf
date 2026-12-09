@@ -176,3 +176,23 @@ describe('Statistik-Verlauf', () => {
     expect(html).toContain('1/1'); // Solo gewonnen
   });
 });
+
+describe('Replay mit Tipps', () => {
+  it('Tipp-Stelle: Zwischenstand vor der eigenen Karte im Stich', async () => {
+    const { tipStep, replaySteps } = await import('../src/components/Replay');
+    let t = newTable('Du', 1, 4);
+    let g = t.game;
+    for (let i = 0; i < 400 && g.phase !== 'finished'; i++) g = applyAction(g, simpleBotAction(g, actorOf(g)!)!);
+    const steps = replaySteps(g);
+    for (let trick = 1; trick <= g.tricks.length; trick++) {
+      const i = tipStep(g, t.human, trick);
+      const played = g.tricks[trick - 1]!.plays.find((p) => p.seat === t.human)!;
+      // Vor der Karte ist der Mensch dran und hat sie noch, danach liegt sie.
+      expect(steps[i]!.turn).toBe(t.human);
+      expect(steps[i]!.hands[t.human]!.some((c) => c.suit === played.card.suit && c.rank === played.card.rank && c.copy === played.card.copy)).toBe(true);
+      expect(steps[i + 1]!.hands[t.human]!.length).toBe(steps[i]!.hands[t.human]!.length - 1);
+    }
+    expect(tipStep(g, t.human, 99)).toBe(-1);
+    t = { ...t, game: g };
+  });
+});
