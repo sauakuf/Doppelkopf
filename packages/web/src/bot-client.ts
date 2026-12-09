@@ -75,7 +75,7 @@ export function computeChances(state: GameState, seat: Seat, kinds: ChoiceKind[]
 export function computeReview(state: GameState, seat: Seat): Promise<PlayReview[] | null> {
   const direct = () => {
     try {
-      return reviewPlays(state, seat, 60);
+      return reviewPlays(state, seat, 150);
     } catch {
       return null;
     }

@@ -56,7 +56,7 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
 }
 
 /** Spielstand aus Sicht von `seat`: Schweine anderer erst, wenn ihr Halter eine solche Karte gelegt hat. */
-function visibleSchweine(state: GameState, seat: Seat): GameState {
+export function visibleSchweine(state: GameState, seat: Seat): GameState {
   if (state.schweine.length === 0) return state;
   const plays = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
   const seen = state.schweine.filter((p) => p.holder === seat || plays.some((x) => x.seat === p.holder && x.card.suit === p.suit && x.card.rank === p.rank));
@@ -556,7 +556,7 @@ export interface PlayReview {
  * Spielbericht: An welchen Stellen hätte eine andere Karte im Schnitt deutlich mehr gebracht? Blind
  * gerechnet, nur mit dem Wissen des Spielers in dem Moment (übrige Karten vielfach passend verteilt).
  */
-export function reviewPlays(game: GameState, seat: Seat, samples = 40, minLoss = 6): PlayReview[] {
+export function reviewPlays(game: GameState, seat: Seat, samples = 40, minLoss = 4): PlayReview[] {
   let s = createGame(game.config, game.initialHands);
   const out: PlayReview[] = [];
   const rng = createRng(4711);
@@ -566,7 +566,14 @@ export function reviewPlays(game: GameState, seat: Seat, samples = 40, minLoss =
       const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
       if (faces.length > 1) {
         const view = visibleSchweine(s, seat);
-        const scores = pimcScores(view, seat, faces, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame });
+        const opts = { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame };
+        let scores = pimcScores(view, seat, faces, samples, rng, opts);
+        // Knappe Stellen genauer nachrechnen: Mit wenigen Stichproben schwanken die Werte um einige Augen.
+        if (scores) {
+          const pc = parseCardId(a.card);
+          const p0 = faces.findIndex((c) => c.suit === pc.suit && c.rank === pc.rank);
+          if (p0 >= 0 && Math.max(...scores) - scores[p0]! >= minLoss / 2) scores = pimcScores(view, seat, faces, samples * 4, rng, opts) ?? scores;
+        }
         if (scores) {
           const playedCard = parseCardId(a.card);
           const pi = faces.findIndex((c) => c.suit === playedCard.suit && c.rank === playedCard.rank);

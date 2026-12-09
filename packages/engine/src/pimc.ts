@@ -354,7 +354,10 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
       forced = null;
     } else {
       const legal = legalCards(hand, plays.map((p) => p.card), ctx.scheme);
-      card = policy(legal, plays, turn, parties, ctx, opts, strengthOrder, hands, hand.length);
+      // Offene Hochzeit: Der Hochzeiter spielt so aus, dass ein anderer den Stich machen kann (sonst
+      // spielt er nach Stich 3 allein). Das schnelle Ausspielen kennt das sonst nicht.
+      const seek = pending && turn === pending.hochzeiter && plays.length === 0 && trickNo <= 3 && parties === parties0 ? hochzeitLead(legal, pending.finding ?? "erster", ctx, strengthOrder) : null;
+      card = seek ?? policy(legal, plays, turn, parties, ctx, opts, strengthOrder, hands, hand.length);
     }
     hand.splice(hand.findIndex((c) => sameCard(c, card)), 1);
     plays.push({ seat: turn, card });
@@ -382,6 +385,15 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
     specials += r.specials;
   }
   return { eyes: mineEyes, specials, party: myParty };
+}
+
+/** Ausspielen des Hochzeiters, solange der Partner noch gesucht wird: die kleinste passende Karte. */
+function hochzeitLead(legal: Card[], finding: string, ctx: Ctx, str: (c: Card) => number): Card | null {
+  const fehl = legal.filter((c) => !isTrump(c, ctx.scheme) && str(c) < 2000 - 10);
+  const trumps = legal.filter((c) => isTrump(c, ctx.scheme) || str(c) >= 2000 - 10);
+  const pool = finding === 'trumpf' ? trumps : fehl.length ? fehl : finding === 'fehl' ? [] : trumps;
+  if (!pool.length) return null;
+  return pool.reduce((a, b) => (str(b) < str(a) || (str(b) === str(a) && eyes(b) < eyes(a)) ? b : a));
 }
 
 function policy(

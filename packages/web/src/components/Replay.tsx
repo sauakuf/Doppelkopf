@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { type GameState, type Play, type Seat, applyAction, cardId, cardLabel, createGame, sortHand } from '@doppelkopf/engine';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { type GameState, type Play, type PlayReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
 import { Badges } from './Seats';
 import { cardSrc } from '../table-info';
 
@@ -21,15 +21,65 @@ export function replaySteps(game: GameState): GameState[] {
   return steps;
 }
 
+/** Zwischenstand vor der Karte, um die es im Tipp geht (Index in `replaySteps`); -1, wenn es sie nicht gibt. */
+export function tipStep(game: GameState, seat: number, trick: number): number {
+  const pos = game.tricks[trick - 1]?.plays.findIndex((p) => p.seat === seat) ?? -1;
+  return pos < 0 ? -1 : (trick - 1) * 4 + pos;
+}
+
+/** Text eines Analyse-Tipps, wie im Spielbericht. */
+export const reviewText = (x: PlayReview) =>
+  `${cardLabel(parseCardId(x.played))} gelegt, besser ${cardLabel(parseCardId(x.best))} (im Schnitt etwa ${Math.round(x.loss)} Augen-Wert mehr)`;
+
+/** Tipps aus der Spielanalyse fürs Replay: undefined nicht angefragt, null wird gerechnet. */
+export interface ReplayTips {
+  review: PlayReview[] | null | undefined;
+  ask: () => void;
+  /** Bei einer Tipp-Stelle automatisch anhalten. */
+  autoPause: boolean;
+  setAutoPause: (on: boolean) => void;
+  /** Direkt an diese Stelle springen (Stichnummer). */
+  startTrick?: number;
+}
+
 /**
  * Spiel noch einmal ansehen: alle Hände offen, Karte für Karte oder Stich für Stich vor und zurück,
  * auf Wunsch automatisch. Der Spielbericht ist solange zugeklappt.
  */
-export function Replay({ game, name, human, onClose, next }: { game: GameState; name: (seat: number) => string; human: number; onClose: () => void; next?: { label: string; onClick: () => void } }) {
+export function Replay({
+  game,
+  name,
+  human,
+  onClose,
+  next,
+  tips,
+}: {
+  game: GameState;
+  name: (seat: number) => string;
+  human: number;
+  onClose: () => void;
+  next?: { label: string; onClick: () => void };
+  tips?: ReplayTips;
+}) {
   const steps = useMemo(() => replaySteps(game), [game]);
   const last = steps.length - 1;
-  const [k, setK] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const start = tips?.startTrick ? tipStep(game, human, tips.startTrick) : -1;
+  const [k, setK] = useState(Math.max(0, start));
+  const [playing, setPlaying] = useState(start < 0);
+  // Tipp-Stellen: Zwischenstand vor der Karte → Tipp.
+  const tipAt = useMemo(() => {
+    const m = new Map<number, PlayReview>();
+    for (const x of tips?.review ?? []) {
+      const i = tipStep(game, human, x.trick);
+      if (i >= 0) m.set(i, x);
+    }
+    return m;
+  }, [tips?.review, game, human]);
+  // Hier schon einmal angehalten: beim Weiterspielen nicht gleich wieder stoppen.
+  const pausedAt = useRef(start);
+  // Den Tipp zeigen, solange die Karte noch nicht liegt und kurz danach (dann sieht man, was gelegt wurde).
+  const tip = tipAt.get(k) ?? tipAt.get(k - 1) ?? null;
+  const tipBefore = tipAt.has(k);
   const s = steps[k]!;
   // Nach der 4. Karte bleibt der fertige Stich liegen, bis die nächste Karte kommt.
   const trickDone = k > 0 && (s.currentTrick?.plays.length ?? 0) === 0;
@@ -43,9 +93,14 @@ export function Replay({ game, name, human, onClose, next }: { game: GameState; 
       setPlaying(false);
       return;
     }
+    if (tips?.autoPause && tipAt.has(k) && pausedAt.current !== k) {
+      pausedAt.current = k;
+      setPlaying(false);
+      return;
+    }
     const id = window.setTimeout(() => setK((x) => Math.min(last, x + 1)), trickDone ? TRICK_MS : CARD_MS);
     return () => window.clearTimeout(id);
-  }, [playing, k, last, trickDone]);
+  }, [playing, k, last, trickDone, tips?.autoPause, tipAt]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -69,7 +124,17 @@ export function Replay({ game, name, human, onClose, next }: { game: GameState; 
   };
   const toggle = () => {
     if (!playing && k >= last) setK(0);
+    // Weiter ab einer Tipp-Stelle: dort nicht erneut anhalten.
+    if (!playing) pausedAt.current = k;
     setPlaying((p) => !p);
+  };
+  const jumpTo = (x: PlayReview) => {
+    const i = tipStep(game, human, x.trick);
+    if (i < 0) return;
+    tips?.setAutoPause(true);
+    pausedAt.current = i;
+    setPlaying(false);
+    setK(i);
   };
 
   const scheme = s.contract?.type === 'solo' ? s.contract.kind : 'karo';
@@ -98,9 +163,11 @@ export function Replay({ game, name, human, onClose, next }: { game: GameState; 
               {/* Rolle, Partei und Ansagen wie am Tisch; im Replay sind alle Karten offen. */}
               <Badges g={s} seat={seat as Seat} viewer={seat as Seat} />
               <div className="rp-hand" aria-label={`Karten von ${name(seat)}`}>
-                {sortHand(s.hands[seat]!, scheme, s.schweine).map((c) => (
-                  <img key={cardId(c)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />
-                ))}
+                {sortHand(s.hands[seat]!, scheme, s.schweine).map((c) => {
+                  const id = cardId(c);
+                  const mark = tip && tipBefore && seat === human ? (id === tip.best ? ' best' : id === tip.played ? ' played' : '') : '';
+                  return <img key={id} className={mark || undefined} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />;
+                })}
               </div>
             </div>
           ))}
@@ -110,6 +177,11 @@ export function Replay({ game, name, human, onClose, next }: { game: GameState; 
             ))}
           </div>
         </div>
+        {tip && (
+          <p className="replay-tip">
+            💡 <b>Stich {tip.trick}:</b> {reviewText(tip)}
+          </p>
+        )}
         <div className="row replay-controls">
           <button onClick={() => jumpTrick(-1)} disabled={k === 0} title="Stich zurück" aria-label="Stich zurück">⏮</button>
           <button onClick={() => step(-1)} disabled={k === 0} title="Karte zurück" aria-label="Karte zurück">◀</button>
@@ -119,6 +191,23 @@ export function Replay({ game, name, human, onClose, next }: { game: GameState; 
           <button onClick={() => step(1)} disabled={k >= last} title="Karte vor" aria-label="Karte vor">▶</button>
           <button onClick={() => jumpTrick(1)} disabled={k >= last} title="Stich vor" aria-label="Stich vor">⏭</button>
         </div>
+        {tips && (
+          <div className="row replay-tips">
+            {tips.review === undefined && <button onClick={tips.ask}>💡 Tipps berechnen</button>}
+            {tips.review === null && <span className="small">Tipps werden gerechnet …</span>}
+            {tips.review?.length === 0 && <span className="small">Keine Stelle, an der eine andere Karte klar mehr gebracht hätte.</span>}
+            {tips.review?.map((x) => (
+              <button key={x.trick} className={tip === x ? 'on' : undefined} onClick={() => jumpTo(x)} title={reviewText(x)}>
+                💡 Stich {x.trick}
+              </button>
+            ))}
+            {!!tips.review?.length && (
+              <label className="check">
+                <input type="checkbox" checked={tips.autoPause} onChange={(e) => tips.setAutoPause(e.target.checked)} /> Bei Tipp anhalten
+              </label>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

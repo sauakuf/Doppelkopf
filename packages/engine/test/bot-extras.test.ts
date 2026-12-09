@@ -48,11 +48,11 @@ describe('Spielanalyse (reviewPlays)', () => {
         const actor = (g.turn ?? 0) as Seat;
         g = applyAction(g, botAction(g, actor, actor === 0 ? 'random' : 'leicht', rng)!);
       }
-      const r = reviewPlays(g, 0, 12, 6);
+      const r = reviewPlays(g, 0, 12);
       expect(r.length).toBeLessThanOrEqual(3);
       expect(r.map((x) => x.trick)).toEqual([...r.map((x) => x.trick)].sort((a, b) => a - b));
       for (const x of r) {
-        expect(x.loss).toBeGreaterThanOrEqual(6);
+        expect(x.loss).toBeGreaterThanOrEqual(4);
         expect(x.played).not.toBe(x.best);
         expect(x.trick).toBeGreaterThanOrEqual(1);
         const played = g.tricks[x.trick - 1]!.plays.find((p) => p.seat === 0)!;
