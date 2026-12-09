@@ -199,6 +199,18 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
   Android Studio. Dort „Run“ auf ein Handy oder den Emulator.
 - `npm run app:ios --workspace @doppelkopf/web`: dasselbe für Xcode (Pakete über Swift Package Manager).
 - Symbole und Startbilder kommen aus `packages/web/assets/` (Dulle und Kreuz Dame auf grünem Filz).
-- `.github/workflows/android.yml` baut bei jedem Push eine Test-APK, sobald das Projekt auf GitHub liegt.
+- `.github/workflows/ci.yml` baut bei jedem Push eine Test-APK (siehe „GitHub Actions“).
 - Die App-Kennung `app.doppelkopf.spiel` ist vorläufig und muss vor dem ersten Store-Upload festgelegt werden.
   Für die Stores braucht es außerdem Entwicklerkonten (Google Play einmalig, Apple jährlich) und Signierschlüssel.
+
+## GitHub Actions (`.github/workflows/ci.yml`)
+
+- **Tests:** bei jedem Push und Pull Request `npm run typecheck` und `npm test`.
+- **Android-Test-APK:** bei jedem Push nach bestandenen Tests eine Debug-APK. Download im Reiter
+  „Actions“ → Lauf anklicken → unten unter „Artifacts“ (`doppelkopf-debug-apk-…`, 30 Tage aufbewahrt).
+  Die ZIP-Datei entpacken und die APK auf dem Handy installieren („Unbekannte Quellen“ erlauben).
+- **Cloudflare:** bei jedem Push auf `main` nach bestandenen Tests `npm run deploy` (Web-App bauen,
+  Worker mit Wrangler bereitstellen). Läuft nur, wenn die Repo-Secrets `CLOUDFLARE_API_TOKEN` und
+  `CLOUDFLARE_ACCOUNT_ID` gesetzt sind, sonst wird der Schritt mit einem Hinweis übersprungen.
+  Das Beta-Passwort bleibt ein Worker-Secret bei Cloudflare (`npx wrangler secret put BETA_PASSWORD`
+  im Ordner `server/`) und gehört nicht ins Repo; ein Deploy lässt es unverändert.
