@@ -55,13 +55,13 @@ function cookieValue(req: Request, name: string): string {
 
 function loginPage(wrong: boolean): Response {
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Doppelkopf · Beta</title><style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1f4d36;font:17px/1.4 system-ui,sans-serif;color:#f4efe2}
-form{background:#173b29;padding:28px 24px;border-radius:14px;width:min(320px,88vw);box-shadow:0 8px 30px #0006}
-h1{margin:0 0 6px;font-size:22px}p{margin:0 0 16px;opacity:.8;font-size:15px}
-input,button{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border-radius:9px;border:1px solid #4a7a60}
-input{background:#f4efe2;color:#1b1b1b;margin-bottom:12px}button{background:#e0b64a;border-color:#e0b64a;color:#1b1b1b;font-weight:600;cursor:pointer}
-.err{color:#ffb4a8;margin:-4px 0 12px;font-size:15px}</style></head><body>
+<title>Doppelkopf · Beta</title><meta name="theme-color" content="#efe7d6"><link rel="stylesheet" href="/fonts/fonts.css"><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 40%,#faf6ec 0%,#f1eadb 45%,#e2d7c0 100%) fixed;background-color:#f1eadb;font:17px/1.45 'Alegreya Sans','Segoe UI',system-ui,sans-serif;color:#2a2318}
+form{background:#f6efdf;color:#221d14;padding:24px 24px 26px;border-radius:16px;width:min(340px,88vw);box-shadow:0 14px 44px rgba(60,45,20,.22)}
+h1{margin:0 0 6px;font:700 34px/1.05 'Alegreya SC',Georgia,serif;color:#8a6420}p{margin:0 0 16px;color:#6a5f48;font-size:16px}
+input,button{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid rgba(34,29,20,.3)}
+input{background:#fff;color:#221d14;margin-bottom:12px}button{background:#1d5537;border-color:#1d5537;color:#f3ead7;font-weight:700;cursor:pointer}
+.err{color:#a5321f;margin:-4px 0 12px;font-size:15px}</style></head><body>
 <form method="post" action="/beta-login"><h1>Doppelkopf</h1><p>Geschlossene Beta. Bitte das Passwort eingeben, das gilt dann auf diesem Gerät.</p>
 ${wrong ? '<div class="err">Falsches Passwort.</div>' : ''}<input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
 <button>Weiter</button></form></body></html>`;
