@@ -1,9 +1,9 @@
 import type { SessionState } from './session.js';
-import type { GameResult } from './types.js';
 
 /**
- * Ranglistenwert („Rangpunkte“). Jeder Spieler startet mit `RATING_START`; nach jedem Spiel ändert
- * `ratingChange` den Wert jedes Mitspielers. Wer stärkere Gegner schlägt oder selbst wenig Rangpunkte hat,
+ * Ranglistenwert („Rangpunkte“). Jeder Spieler startet mit `RATING_START`; nach jedem beendeten Spiel
+ * ändert `ratingChange` den Wert jedes Mitspielers. Ein Spiel ist dabei die ganze Spielrunde am Tisch
+ * (z. B. 16 Runden, im Code `SessionState`), gleich wie viele Runden sie hatte. Wer stärkere Gegner schlägt oder selbst wenig Rangpunkte hat,
  * bekommt mehr dazu als jemand, der schwächere Gegner schlägt oder selbst schon viele hat.
  *
  * Die eigentliche Formel steckt allein in `ratingChange` und lässt sich dort austauschen; alles andere
@@ -11,44 +11,48 @@ import type { GameResult } from './types.js';
  */
 export const RATING_START = 120;
 
-/** Was die Formel über ein Spiel aus Sicht eines Spielers weiß (Rangwerte vor dem Spiel). */
+/**
+ * Was die Formel über ein beendetes Spiel (eine ganze Spielrunde, z. B. 16 Runden) aus Sicht eines
+ * Spielers weiß. Rangwerte vor dem Spiel; Punkte sind die Endstände.
+ */
 export interface RatingInput {
   /** Eigener Rangwert. */
   own: number;
-  /** Rangwerte der Partner (leer im Solo und für den Armen ohne Partner). */
-  partners: readonly number[];
-  /** Rangwerte der Gegner (1 bis 3). */
-  opponents: readonly number[];
-  /** Hat die eigene Partei gewonnen? */
-  won: boolean;
-  /** Spielpunkte dieses Spielers aus dem Spiel (im Solo schon verdreifacht). */
+  /** Eigener Endstand. */
   points: number;
-  /** Spielt allein gegen drei (Solo, stille Hochzeit). */
-  solo: boolean;
+  /** Die anderen Spieler am Tisch (3 bis 6): Rangwert und Endstand. */
+  others: readonly { rating: number; points: number }[];
+  /** Wie viele Runden (Gaben) gespielt wurden. */
+  deals: number;
 }
 
 /** Stellschrauben der Platzhalterformel. */
 export const RATING_TUNING = {
-  /** Höchstens so viele Rangpunkte gewinnt oder verliert man in einem Spiel (Solist dreifach). */
-  k: 6,
+  /** Höchstens so viele Rangpunkte gewinnt oder verliert man in einem Spiel. */
+  k: 10,
   /** So viele Rangpunkte Unterschied machen den Sieg zehnmal wahrscheinlicher (wie 400 bei Schach-Elo). */
   scale: 40,
 };
 
-const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : RATING_START);
-
 /**
- * DIE FORMEL. Änderung des Rangwerts eines Spielers nach einem Spiel.
+ * DIE FORMEL. Änderung des Rangwerts eines Spielers nach einem ganzen Spiel.
  *
- * Platzhalter nach Elo: erwartete Gewinnchance aus dem Abstand zum Durchschnitt der Gegner,
- * Änderung = k · (Ergebnis − Erwartung). Gleich starke Gegner: ±k/2. Ein Sieg gegen klar stärkere Gegner
- * bringt fast k, gegen klar schwächere fast nichts; verlieren kostet umgekehrt.
- * Der Solist zählt dreifach (wie bei den Spielpunkten), so bleibt die Summe aller Rangpunkte gleich.
+ * Platzhalter nach Elo, paarweise: Gegen jeden anderen am Tisch zählt, wer am Ende mehr Punkte hat
+ * (1 gewonnen, ½ gleich, 0 verloren), verglichen mit der erwarteten Gewinnchance aus dem Abstand der
+ * Rangwerte. Änderung = k · Durchschnitt über alle anderen von (Ergebnis − Erwartung).
+ * Wer stärkere Gegner hinter sich lässt oder selbst wenig Rangpunkte hat, gewinnt mehr; gegen schwächere
+ * oder mit vielen eigenen Rangpunkten weniger. Gleich starke Vierertische: Erster +k/2, Letzter −k/2.
  */
 export function ratingChange(i: RatingInput): number {
   const { k, scale } = RATING_TUNING;
-  const expected = 1 / (1 + 10 ** ((mean(i.opponents) - i.own) / scale));
-  return k * ((i.won ? 1 : 0) - expected) * (i.solo ? 3 : 1);
+  if (!i.others.length) return 0;
+  let sum = 0;
+  for (const o of i.others) {
+    const expected = 1 / (1 + 10 ** ((o.rating - i.own) / scale));
+    const score = i.points > o.points ? 1 : i.points < o.points ? 0 : 0.5;
+    sum += score - expected;
+  }
+  return (k * sum) / i.others.length;
 }
 
 /** Rangwerte je Spieler (Schlüssel siehe `ratingKey`). Fehlt ein Spieler, gilt `RATING_START`. */
@@ -70,45 +74,40 @@ export function ratingKey(p: { name: string; computer?: boolean; level?: string 
 }
 
 /**
- * Wertet ein Spiel aus. `keys` sind die Spieler auf Sitz 0–3. Alle Änderungen rechnen mit den Werten vor
- * dem Spiel. Liefert nichts bei „kein Spiel“ (z. B. Schmeißen) oder ohne Sieger.
+ * Wertet ein beendetes Spiel aus: `keys` und `totals` je Teilnehmer (gleiche Reihenfolge), `deals` die Zahl
+ * der Runden. Alle Änderungen rechnen mit den Werten vor dem Spiel. Ohne gespielte Runde: nichts.
  */
-export function rateGame(ratings: Readonly<Ratings>, keys: readonly string[], result: GameResult): RatingEntry[] {
-  if (result.scoring === 'kein-spiel' || !result.winner || keys.length !== 4) return [];
+export function rateTable(ratings: Readonly<Ratings>, keys: readonly string[], totals: readonly number[], deals: number): RatingEntry[] {
+  if (deals <= 0 || keys.length < 2 || keys.length !== totals.length) return [];
   const r = keys.map((k) => ratings[k] ?? RATING_START);
-  return keys.map((key, seat) => {
-    const party = result.parties[seat];
-    const others = [0, 1, 2, 3].filter((s) => s !== seat);
-    const partners = others.filter((s) => result.parties[s] === party).map((s) => r[s]!);
-    const opponents = others.filter((s) => result.parties[s] !== party).map((s) => r[s]!);
-    const before = r[seat]!;
-    const delta = round1(ratingChange({ own: before, partners, opponents, won: result.winner === party, points: result.scores[seat]!, solo: partners.length === 0 && opponents.length === 3 }));
+  return keys.map((key, i) => {
+    const others = keys.flatMap((_, j) => (j === i ? [] : [{ rating: r[j]!, points: totals[j]! }]));
+    const before = r[i]!;
+    const delta = round1(ratingChange({ own: before, points: totals[i]!, others, deals }));
     return { key, before, after: round1(before + delta), delta };
   });
 }
 
-/** Wendet Spieländerungen auf Rangwerte an (neues Objekt). */
+/** Wendet Änderungen auf Rangwerte an (neues Objekt). */
 export function applyRating(ratings: Readonly<Ratings>, entries: readonly RatingEntry[]): Ratings {
   const out = { ...ratings };
   for (const e of entries) out[e.key] = e.after;
   return out;
 }
 
+/** Gespielte Runden (Gaben) einer Spielrunde, ohne geschmissene. */
+export const dealsPlayed = (s: SessionState): number => s.games.filter((g) => g.report.result.scoring !== 'kein-spiel').length;
+
 /**
- * Wertet alle Spiele einer Runde der Reihe nach aus. `keyOf` liefert den Schlüssel eines Teilnehmers
- * (Index in `session.players`), Standard `ratingKey`.
+ * Wertet eine beendete Spielrunde (in Tills Worten: ein Spiel) aus. `keyOf` liefert den Schlüssel eines
+ * Teilnehmers (Index in `session.players`), Standard `ratingKey`. Nicht beendet: keine Änderung.
  */
 export function rateSession(
   ratings: Readonly<Ratings>,
   session: SessionState,
   keyOf: (player: number) => string = (i) => ratingKey(session.players[i]!),
-): { ratings: Ratings; games: RatingEntry[][] } {
-  let cur: Ratings = { ...ratings };
-  const games: RatingEntry[][] = [];
-  for (const g of session.games) {
-    const entries = rateGame(cur, g.seatPlayers.map(keyOf), g.report.result);
-    cur = applyRating(cur, entries);
-    games.push(entries);
-  }
-  return { ratings: cur, games };
+): { ratings: Ratings; entries: RatingEntry[] } {
+  if (!session.finished) return { ratings: { ...ratings }, entries: [] };
+  const entries = rateTable(ratings, session.players.map((_, i) => keyOf(i)), session.totals, dealsPlayed(session));
+  return { ratings: applyRating(ratings, entries), entries };
 }

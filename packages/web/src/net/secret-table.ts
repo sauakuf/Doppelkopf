@@ -1,4 +1,4 @@
-import { type BotLevel, type BotStyle, type GameResult, ratingKey } from '@doppelkopf/engine';
+import { type BotLevel, type BotStyle, dealsPlayed, ratingKey } from '@doppelkopf/engine';
 import { HostRoom } from './room';
 import { type CoreClock, HostCore } from './host-core';
 import type { Link } from './transport';
@@ -16,12 +16,14 @@ export interface SocketLike {
  * wer den Tisch eröffnet hat, bekommt nur seine eigene Sicht. Dieselbe Klasse läuft im Cloudflare-
  * Worker und im Testserver auf dem eigenen Rechner.
  */
-/** Ein beendetes Spiel am Server-Tisch: Ranglisten-Schlüssel auf Sitz 0–3 und das Ergebnis. */
+/** Eine beendete Spielrunde (ein ganzes Spiel) am Server-Tisch: je Teilnehmer Ranglisten-Schlüssel und Endstand. */
 export interface FinishedGame {
   keys: string[];
-  /** Saß auf dem Sitz ein Computer (von Anfang an, nicht nur vertretungsweise)? */
+  /** War der Teilnehmer ein Computer (von Anfang an, nicht nur vertretungsweise)? */
   computer: boolean[];
-  result: GameResult;
+  totals: number[];
+  /** Gespielte Runden (ohne geschmissene). */
+  deals: number;
 }
 
 export class SecretTable {
@@ -50,12 +52,11 @@ export class SecretTable {
           const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style);
           // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
           const humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
-          core.onGameFinished = (t) => {
-            const result = t.game.result;
-            if (!result || !this.onGame) return;
-            const players = t.next.seatPlayers.map((i) => t.session.players[i]!);
-            const keys = players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
-            this.onGame({ keys, computer: players.map((p) => !humans.has(p.name)), result });
+          core.onSessionFinished = (t) => {
+            if (!this.onGame) return;
+            const s = t.session;
+            const keys = s.players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
+            this.onGame({ keys, computer: s.players.map((p) => !humans.has(p.name)), totals: [...s.totals], deals: dealsPlayed(s) });
           };
           this.core = core;
         },

@@ -19,9 +19,10 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - `session.ts` – Spielrunde: Geberwechsel, Pflichtsolo, Lustsolo, Vorführung, Punktestand,
   vorzeitiges Ende (Aufhören-Wunsch, Abstimmung „sofort“ oder „nach vollen Runden“)
 - `settings.ts` – Tisch-Einstellungen mit Standardwerten und Prüfung
-- `rating.ts` – Rangliste: Start 120 Rangpunkte, Änderung nach jedem Spiel. Die Formel steckt allein in
-  `ratingChange` (Platzhalter nach Elo, Stellschrauben in `RATING_TUNING`). Gespeichert wird auf dem Gerät
-  (`doppelkopf.rating.v1`, „Du“ und die Computer je Stärke) und für Server-Tische im Durable Object
+- `rating.ts` – Rangliste: Start 120 Rangpunkte, neu berechnet einmal je beendeter Spielrunde (in Tills Worten:
+  je Spiel, gleich ob 12, 16 oder 24 Runden) aus den Endständen. Die Formel steckt allein in `ratingChange`
+  (Platzhalter: paarweise Elo gegen jeden am Tisch, Stellschrauben in `RATING_TUNING`). Gespeichert wird auf dem Gerät
+  (`doppelkopf.rating.v2`, „Du“ und die Computer je Stärke) und für Server-Tische im Durable Object
   `RatingsStore` (SQLite, je Spielername, `GET /ratings`, siehe `server/ratings.ts`). Anzeige mit Verlaufsdiagramm
   in der Statistik unter „Rangliste“.
 

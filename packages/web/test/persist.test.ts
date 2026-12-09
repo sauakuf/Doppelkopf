@@ -42,19 +42,16 @@ describe('Spielstand speichern', () => {
 });
 
 describe('Rangliste auf dem Gerät', () => {
-  it('führt dich als „Du“ und die Computer nach Stärke, mit einem Verlaufspunkt je Spiel', () => {
+  it('wertet eine beendete Runde einmal: „Du“ und die Computer nach Stärke, ein Verlaufspunkt je Runde', () => {
     let t = playOut(newTable('Du', 4, 9));
     for (let i = 0; i < 3; i++) t = playOut(advance(t, 10 + i));
-    const s = advance(t, 20).session;
-    const played = s.games.filter((g) => g.report.result.scoring !== 'kein-spiel').length;
+    expect(addRoundToBook({ ratings: {}, history: {} }, t.session).history).toEqual({});
+    const s = { ...t.session, finished: true };
     const book = addRoundToBook({ ratings: {}, history: {} }, s, new Date('2026-12-09T12:00:00Z'));
-    expect(book.history['Du']).toHaveLength(played);
-    expect(Object.keys(book.ratings)).toContain('Du');
+    expect(book.history['Du']).toHaveLength(1);
     expect(Object.keys(book.ratings).some((k) => /^Computer 1 \(/.test(k))).toBe(true);
-    // Zweite Runde baut auf der ersten auf.
     const again = addRoundToBook(book, s);
-    expect(again.history['Du']).toHaveLength(2 * played);
-    expect(again.history['Du']![played]!.r).not.toBe(120);
+    expect(again.history['Du']).toHaveLength(2);
   });
 });
 
