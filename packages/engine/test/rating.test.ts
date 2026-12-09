@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type GameResult,
   type GameState,
   RATING_START,
   applyAction,
@@ -9,60 +8,51 @@ import {
   createRng,
   createSession,
   dealHands,
+  dealsPlayed,
   nextGame,
-  rateGame,
   rateSession,
+  rateTable,
   ratingChange,
   ratingKey,
   recordGame,
   resolveTableSettings,
 } from '../src/index.js';
 
-const base = { partners: [120], points: 1, solo: false };
+const others = (ratings: number[], points: number[]) => ratings.map((rating, i) => ({ rating, points: points[i]! }));
 
-function result(parties: GameResult['parties'], winner: 're' | 'kontra', scores: GameResult['scores'], scoring: GameResult['scoring'] = 'normal'): GameResult {
-  return { scoring, parties, winner, scores, eyes: { re: 0, kontra: 0 }, tricks: { re: 0, kontra: 0 }, items: [], reValue: 0 };
-}
-
-describe('Rangliste', () => {
+describe('Rangliste (je ganzem Spiel)', () => {
   it('stärkere Gegner schlagen bringt mehr als schwächere', () => {
-    const strong = ratingChange({ ...base, own: 120, opponents: [160, 150], won: true });
-    const weak = ratingChange({ ...base, own: 120, opponents: [90, 80], won: true });
+    const strong = ratingChange({ own: 120, points: 10, others: others([160, 150, 140], [0, -5, -5]), deals: 16 });
+    const weak = ratingChange({ own: 120, points: 10, others: others([90, 80, 100], [0, -5, -5]), deals: 16 });
     expect(strong).toBeGreaterThan(weak);
     expect(weak).toBeGreaterThan(0);
   });
 
   it('wer selbst wenig Rangpunkte hat, bekommt für einen Sieg mehr', () => {
-    const low = ratingChange({ ...base, own: 90, opponents: [120, 120], won: true });
-    const high = ratingChange({ ...base, own: 170, opponents: [120, 120], won: true });
-    expect(low).toBeGreaterThan(high);
+    const o = others([120, 120, 120], [0, -5, -5]);
+    expect(ratingChange({ own: 90, points: 10, others: o, deals: 16 })).toBeGreaterThan(ratingChange({ own: 170, points: 10, others: o, deals: 16 }));
   });
 
-  it('gleich starke Gegner: Gewinn und Verlust gleich groß', () => {
-    const w = ratingChange({ ...base, own: 120, opponents: [120, 120], won: true });
-    const l = ratingChange({ ...base, own: 120, opponents: [120, 120], won: false });
-    expect(w).toBeCloseTo(-l);
-    expect(w).toBeGreaterThan(0);
-  });
-
-  it('wertet ein Spiel aus, Start 120, kein Spiel zählt nicht', () => {
-    const keys = ['A', 'B', 'C', 'D'];
-    const r = result(['re', 'kontra', 're', 'kontra'], 're', [2, -2, 2, -2]);
-    const e = rateGame({}, keys, r);
-    expect(e.map((x) => x.before)).toEqual([RATING_START, RATING_START, RATING_START, RATING_START]);
+  it('gleich starker Vierertisch: Erster und Letzter gleich weit von 0, Summe bleibt', () => {
+    const e = rateTable({}, ['A', 'B', 'C', 'D'], [12, 4, -4, -12], 16);
     expect(e[0]!.delta).toBeGreaterThan(0);
-    expect(e[1]!.delta).toBeLessThan(0);
-    expect(e[0]!.after).toBe(RATING_START + e[0]!.delta);
-    expect(rateGame({}, keys, result(['re', 'kontra', 're', 'kontra'], 're', [0, 0, 0, 0], 'kein-spiel'))).toEqual([]);
+    expect(e[0]!.delta).toBeCloseTo(-e[3]!.delta);
+    expect(e[1]!.delta).toBeGreaterThan(0);
+    expect(e.reduce((a, x) => a + x.delta, 0)).toBeCloseTo(0);
+    expect(e[0]!.before).toBe(RATING_START);
   });
 
-  it('Solo: der Solist spielt gegen den Durchschnitt der drei und zählt dreifach', () => {
-    const e = rateGame({ S: 120, X: 150, Y: 150, Z: 150 }, ['S', 'X', 'Y', 'Z'], result(['re', 'kontra', 'kontra', 'kontra'], 're', [9, -3, -3, -3], 'solo'));
-    const plain = rateGame({ S: 120, X: 150, Y: 120, Z: 150 }, ['S', 'X', 'Y', 'Z'], result(['re', 'kontra', 're', 'kontra'], 're', [1, -1, 1, -1]));
-    expect(e[0]!.delta).toBeCloseTo(3 * plain[0]!.delta, 0);
-    expect(e[1]!.delta).toBeLessThan(0);
-    const even = rateGame({}, ['S', 'X', 'Y', 'Z'], result(['re', 'kontra', 'kontra', 'kontra'], 'kontra', [-9, 3, 3, 3], 'solo'));
-    expect(even.reduce((a, x) => a + x.delta, 0)).toBeCloseTo(0);
+  it('die Zahl der Runden ändert nichts an der Größe der Änderung', () => {
+    const a = rateTable({}, ['A', 'B', 'C', 'D'], [12, 4, -4, -12], 12);
+    const b = rateTable({}, ['A', 'B', 'C', 'D'], [12, 4, -4, -12], 24);
+    expect(a.map((x) => x.delta)).toEqual(b.map((x) => x.delta));
+    expect(rateTable({}, ['A', 'B', 'C', 'D'], [0, 0, 0, 0], 0)).toEqual([]);
+  });
+
+  it('auch mit fünf Spielern am Tisch', () => {
+    const e = rateTable({}, ['A', 'B', 'C', 'D', 'E'], [9, 3, 0, -3, -9], 20);
+    expect(e).toHaveLength(5);
+    expect(e[2]!.delta).toBeCloseTo(0);
   });
 
   it('Computer werden nach Stärke getrennt geführt', () => {
@@ -70,10 +60,11 @@ describe('Rangliste', () => {
     expect(ratingKey({ name: 'Computer 1', computer: true, level: 'schwer' })).toBe('Computer 1 (schwer)');
   });
 
-  it('eine ganze Runde der Reihe nach', () => {
+  it('eine Spielrunde zählt erst, wenn sie beendet ist, und dann genau einmal', () => {
     let session = createSession(['Du'], resolveTableSettings({ playerCount: 1, rounds: 1, rules: { pflichtsolo: false } }));
     let seed = 7;
     for (let next = nextGame(session); next; next = nextGame(session)) {
+      expect(rateSession({}, session).entries).toEqual([]);
       const rng = createRng(seed);
       let g: GameState = createGame(next.config, dealHands(seed++, next.config.rules));
       while (g.phase !== 'finished') {
@@ -83,11 +74,12 @@ describe('Rangliste', () => {
       }
       session = recordGame(session, g, next);
     }
-    const { ratings, games } = rateSession({}, session, (i) => (i === 0 ? 'Du' : ratingKey(session.players[i]!)));
-    expect(games).toHaveLength(session.games.length);
-    expect(Object.keys(ratings)).toContain('Du');
-    expect(Object.values(ratings).some((r) => r !== RATING_START)).toBe(true);
-    // Keine Rangpunkte aus dem Nichts: die Summe bleibt (bis auf Rundung) bei 4 · 120.
+    expect(session.finished).toBe(true);
+    expect(dealsPlayed(session)).toBeGreaterThan(0);
+    const { ratings, entries } = rateSession({}, session, (i) => (i === 0 ? 'Du' : ratingKey(session.players[i]!)));
+    expect(entries).toHaveLength(4);
+    const best = session.totals.indexOf(Math.max(...session.totals));
+    expect(entries[best]!.delta).toBeGreaterThan(0);
     const sum = Object.values(ratings).reduce((a, b) => a + b, 0);
     expect(Math.abs(sum - 4 * RATING_START)).toBeLessThan(1);
   });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RATING_START, RATING_TUNING, type SessionState, humanCount } from '@doppelkopf/engine';
-import { type RatingBook, type RatingPoint, addRoundToBook, loadRatings } from '../persist';
+import { RATING_START, RATING_TUNING, type SessionState } from '@doppelkopf/engine';
+import { type RatingPoint, loadRatings } from '../persist';
 
 /** Name und Server aus den Online-Einstellungen (wie in Online.tsx gespeichert). */
 function onlineChoice(): { name: string; serverUrl: string; way: string } {
@@ -20,8 +20,6 @@ interface Row {
   key: string;
   rating: number;
   games: number;
-  /** Änderung in der laufenden Runde (nur lokal). */
-  change?: number;
 }
 
 /** Rangliste mit Verlauf: auf diesem Gerät (gegen die Computer) oder vom Server (Server-Tische). */
@@ -41,31 +39,37 @@ export function RatingView({ s }: { s?: SessionState }) {
           </button>
         </div>
       )}
-      {where === 'lokal' ? <LocalRating s={s} /> : <OnlineRating serverUrl={online.serverUrl} name={online.name.trim()} />}
+      {where === 'lokal' ? <LocalRating running={!!s && !s.finished} /> : <OnlineRating serverUrl={online.serverUrl} name={online.name.trim()} />}
       <p className="small">
-        Alle starten mit {RATING_START} Rangpunkten. Nach jedem Spiel gibt es Punkte für einen Sieg und Abzug für eine Niederlage: mehr, wenn die Gegner stärker sind oder man selbst
-        weniger Rangpunkte hat, weniger gegen schwächere Gegner (höchstens {RATING_TUNING.k} je Spiel, im Solo dreifach). Computer werden je Stärke getrennt geführt.
+        Alle starten mit {RATING_START} Rangpunkten. Neu berechnet wird einmal nach jeder beendeten Runde am Tisch (gleich wie viele Spiele sie hatte): Wer am Ende vor
+        einem Mitspieler liegt, bekommt Rangpunkte, wer dahinter liegt, verliert welche. Mehr gibt es, wenn die anderen stärker sind oder man selbst weniger Rangpunkte hat,
+        weniger gegen schwächere (höchstens {RATING_TUNING.k} je Runde). Computer werden je Stärke getrennt geführt.
       </p>
     </div>
   );
 }
 
-function LocalRating({ s }: { s?: SessionState }) {
-  const [saved] = useState(loadRatings);
-  // Laufende Runde gegen Computer schon einrechnen (gespeichert wird am Rundenende).
-  const running = !!s && !s.finished && !s.replay && humanCount(s) === 1 && !s.players[0]?.computer && s.games.length > 0;
-  const book: RatingBook = useMemo(() => (running ? addRoundToBook(saved, s!) : saved), [saved, s, running]);
+function LocalRating({ running }: { running: boolean }) {
+  const [book] = useState(loadRatings);
   const rows: Row[] = Object.entries(book.ratings)
-    .map(([key, rating]) => ({ key, rating, games: book.history[key]?.length ?? 0, change: running ? rating - (saved.ratings[key] ?? RATING_START) : undefined }))
+    .map(([key, rating]) => ({ key, rating, games: book.history[key]?.length ?? 0 }))
     .sort((a, b) => b.rating - a.rating);
   const [pick, setPick] = useState('Du');
-  if (rows.length === 0) return <p className="small">Noch keine Spiele gewertet. Die Rangliste füllt sich mit jedem Spiel gegen die Computer.</p>;
+  const note = running ? <p className="small">Die laufende Runde zählt, sobald sie beendet ist.</p> : null;
+  if (rows.length === 0)
+    return (
+      <>
+        <p className="small">Noch keine Runde gewertet. Die Rangliste füllt sich mit jeder beendeten Runde gegen die Computer.</p>
+        {note}
+      </>
+    );
   const shown = book.history[pick] ? pick : rows[0]!.key;
   return (
     <>
       <PlayerPick rows={rows} value={shown} onChange={setPick} />
       <RatingChart key={shown} points={book.history[shown] ?? []} label={shown === 'Du' ? 'Dein Rangwert' : `Rangwert ${shown}`} />
-      <RatingTable rows={rows} mine="Du" showChange={running} onPick={setPick} />
+      <RatingTable rows={rows} mine="Du" onPick={setPick} />
+      {note}
     </>
   );
 }
@@ -97,8 +101,8 @@ function OnlineRating({ serverUrl, name }: { serverUrl: string; name: string }) 
   return (
     <>
       <RatingChart points={data.me.history ?? []} label={`Rangwert ${name}`} />
-      {humans.length ? <RatingTable rows={humans} mine={name} /> : <p className="small">Noch keine Spiele an Server-Tischen gewertet.</p>}
-      <p className="small">Online zählen nur Spiele an Server-Tischen („Server spielt“), geführt nach Spielername.</p>
+      {humans.length ? <RatingTable rows={humans} mine={name} /> : <p className="small">Noch keine Runde an Server-Tischen gewertet.</p>}
+      <p className="small">Online zählen nur beendete Runden an Server-Tischen („Server spielt“), geführt nach Spielername.</p>
     </>
   );
 }
@@ -118,7 +122,7 @@ function PlayerPick({ rows, value, onChange }: { rows: Row[]; value: string; onC
   );
 }
 
-function RatingTable({ rows, mine, showChange, onPick }: { rows: Row[]; mine: string; showChange?: boolean; onPick?: (k: string) => void }) {
+function RatingTable({ rows, mine, onPick }: { rows: Row[]; mine: string; onPick?: (k: string) => void }) {
   return (
     <div className="stats-scroll">
       <table>
@@ -127,8 +131,7 @@ function RatingTable({ rows, mine, showChange, onPick }: { rows: Row[]; mine: st
             <th className="num">Platz</th>
             <th>Spieler</th>
             <th className="num">Rangpunkte</th>
-            <th className="num">Spiele</th>
-            {showChange && <th className="num">Diese Runde</th>}
+            <th className="num">Runden</th>
           </tr>
         </thead>
         <tbody>
@@ -138,7 +141,6 @@ function RatingTable({ rows, mine, showChange, onPick }: { rows: Row[]; mine: st
               <td>{r.key}</td>
               <td className="num">{fmt(r.rating)}</td>
               <td className="num">{r.games}</td>
-              {showChange && <td className={`num ${(r.change ?? 0) > 0 ? 'plus' : (r.change ?? 0) < 0 ? 'minus' : ''}`}>{r.change ? signed(r.change) : '–'}</td>}
             </tr>
           ))}
         </tbody>
@@ -147,11 +149,11 @@ function RatingTable({ rows, mine, showChange, onPick }: { rows: Row[]; mine: st
   );
 }
 
-/** Rangwert nach jedem Spiel, mit Startlinie bei 120. */
+/** Rangwert nach jeder beendeten Runde am Tisch, mit Startlinie bei 120. */
 export function RatingChart({ points, label }: { points: readonly RatingPoint[]; label: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const pts = [{ t: '', r: RATING_START }, ...points];
-  if (points.length === 0) return <p className="small">{label}: noch keine Spiele.</p>;
+  if (points.length === 0) return <p className="small">{label}: noch keine Runde gewertet.</p>;
   const W = 360;
   const H = 170;
   const pad = { l: 34, r: 8, t: 10, b: 10 };
@@ -177,7 +179,7 @@ export function RatingChart({ points, label }: { points: readonly RatingPoint[];
   return (
     <>
       <p className="small">
-        {label}: <b>{fmt(last)}</b> ({signed(last - RATING_START)} seit Start, {points.length} Spiele)
+        {label}: <b>{fmt(last)}</b> ({signed(last - RATING_START)} seit Start, {points.length} {points.length === 1 ? 'Runde' : 'Runden'})
       </p>
       <div className="chart-wrap">
         <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`${label} im Verlauf`} onPointerMove={move} onPointerLeave={() => setHover(null)}>
@@ -202,7 +204,7 @@ export function RatingChart({ points, label }: { points: readonly RatingPoint[];
           <div className="chart-tip" style={{ left: `${(sx(hover!) / W) * 100}%` }}>
             <b>{fmt(hp.r)}</b> Rangpunkte
             <br />
-            {hover === 0 ? 'Start' : `Spiel ${hover}${hp.t ? ` (${date(hp.t)})` : ''}`}
+            {hover === 0 ? 'Start' : `Runde ${hover}${hp.t ? ` (${date(hp.t)})` : ''}`}
           </div>
         )}
       </div>

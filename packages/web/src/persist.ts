@@ -49,10 +49,11 @@ const TABLE_KEY = 'doppelkopf.table.v1';
 const ARCHIVE_KEY = 'doppelkopf.rounds.v1';
 const ARCHIVE_MAX = 100;
 const STATS_KEY = 'doppelkopf.stats.v1';
-const RATING_KEY = 'doppelkopf.rating.v1';
+// v2: je ganzer Spielrunde gewertet (v1 zählte jede Gabe und wird nicht weitergeführt).
+const RATING_KEY = 'doppelkopf.rating.v2';
 const RATING_HISTORY_MAX = 2000;
 
-/** Ein Punkt im Rangverlauf: Zeit (ISO) und Rangwert nach dem Spiel. */
+/** Ein Punkt im Rangverlauf: Zeit (ISO) und Rangwert nach einem ganzen Spiel (beendete Spielrunde). */
 export interface RatingPoint {
   t: string;
   r: number;
@@ -67,14 +68,12 @@ export interface RatingBook {
 /** Schlüssel eines Teilnehmers einer lokalen Runde (Teilnehmer 0 bist du). */
 export const localRatingKey = (s: SessionState, i: number) => (i === 0 ? 'Du' : ratingKey(s.players[i]!));
 
-/** Rechnet die Spiele einer Runde in die Rangliste ein (reine Funktion, für Tests). */
+/** Rechnet eine beendete Spielrunde (ein ganzes Spiel) in die Rangliste ein (reine Funktion, für Tests). */
 export function addRoundToBook(book: RatingBook, s: SessionState, now = new Date()): RatingBook {
-  const { ratings, games } = rateSession(book.ratings, s, (i) => localRatingKey(s, i));
+  const { ratings, entries } = rateSession(book.ratings, s, (i) => localRatingKey(s, i));
   const history = { ...book.history };
   const t = now.toISOString();
-  for (const entries of games) {
-    for (const e of entries) history[e.key] = [...(history[e.key] ?? []), { t, r: e.after }].slice(-RATING_HISTORY_MAX);
-  }
+  for (const e of entries) history[e.key] = [...(history[e.key] ?? []), { t, r: e.after }].slice(-RATING_HISTORY_MAX);
   return { ratings, history };
 }
 

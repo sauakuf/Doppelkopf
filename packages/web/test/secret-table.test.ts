@@ -82,7 +82,7 @@ describe('Server-Tisch (geheim)', () => {
     expect(table.core!.table.session.games.length).toBe(games + 1);
   });
 
-  it('meldet jedes beendete Spiel einmal an die Rangliste (Menschen nach Namen, Computer nach Stärke)', async () => {
+  it('meldet die beendete Runde einmal an die Rangliste (Menschen nach Namen, Computer nach Stärke)', async () => {
     const { clock, flush } = fakeClock();
     const finished: FinishedGame[] = [];
     const db = new MemoryRatingDb();
@@ -98,26 +98,31 @@ describe('Server-Tisch (geheim)', () => {
     anna.send({ t: 'hello', name: 'Anna', token: 'a' });
     till.send({ t: 'start', rounds: 1, level: 'leicht' });
     const players = [till, anna];
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 5000 && !table.core!.table.session.finished; i++) {
       flush();
       const full = table.core!.table;
-      if (full.game.phase === 'finished') break;
+      if (full.session.finished) break;
+      if (full.game.phase === 'finished') {
+        expect(finished).toHaveLength(0);
+        const n = full.session.games.length;
+        till.send({ t: 'ready', game: n });
+        anna.send({ t: 'ready', game: n });
+        continue;
+      }
       const p = full.next.seatPlayers[actorOf(full.game)!]!;
       if (p > 1) continue;
       const seat = full.next.seatPlayers.indexOf(p) as Seat;
       players[p]!.send({ t: 'act', action: botAction(players[p]!.last()!.table.game, seat, 'leicht') });
     }
     flush();
+    expect(table.core!.table.session.finished).toBe(true);
     expect(finished).toHaveLength(1);
     const g = finished[0]!;
-    expect([...g.keys].sort()).toEqual(['Anna', 'Computer 1 (leicht)', 'Computer 2 (leicht)', 'Till']);
-    expect(g.computer[g.keys.indexOf('Till')]).toBe(false);
-    expect(g.computer[g.keys.indexOf('Computer 1 (leicht)')]).toBe(true);
-    if (g.result.scoring !== 'kein-spiel') {
-      const res = (await ratingsResponse(db, new URL('http://x/ratings?names=Till,Anna')).json()) as { players: { key: string; games: number; rating: number; history: unknown[] }[] };
-      expect(res.players.map((p) => p.games)).toEqual([1, 1]);
-      expect(res.players[0]!.history).toHaveLength(1);
-      expect(res.players[0]!.rating).not.toBe(120);
-    }
+    expect(g.keys).toEqual(['Till', 'Anna', 'Computer 1 (leicht)', 'Computer 2 (leicht)']);
+    expect(g.computer).toEqual([false, false, true, true]);
+    expect(g.totals).toEqual(table.core!.table.session.totals);
+    const res = (await ratingsResponse(db, new URL('http://x/ratings?names=Till,Anna')).json()) as { players: { key: string; games: number; history: unknown[] }[] };
+    expect(res.players.map((p) => p.games)).toEqual([1, 1]);
+    expect(res.players[0]!.history).toHaveLength(1);
   });
 });
