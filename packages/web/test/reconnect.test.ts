@@ -159,3 +159,58 @@ describe('Fehlerberichte', () => {
     expect(reportError({ kind: 'error', message: 'ohne Server', page: '/', agent: 't' }, send)).toBe(false);
   });
 });
+
+describe('Verbindung verloren: warten oder per Abstimmung Computer einsetzen', () => {
+  function table4() {
+    const log: string[] = [];
+    const h: RoomHandlers = { ...noop, presence: (p, o) => log.push(`presence ${p} ${o}`), replace: (p) => log.push(`replace ${p}`) };
+    const room = new HostRoom('Till', h);
+    const guests = ['Anna', 'Ben', 'Cem'].map((name) => {
+      const c = pair();
+      room.attach(c.host);
+      const got: ToClient[] = [];
+      c.guest.onMessage((m) => got.push(m as ToClient));
+      c.guest.send({ t: 'hello', name, token: name });
+      return { ...c, got, name };
+    });
+    room.started = true;
+    room.sendState(() => ({}) as never, [], []);
+    return { room, guests, log };
+  }
+
+  it('wer geht, wird nicht sofort ersetzt; erst wenn alle anderen zustimmen', () => {
+    const { room, guests, log } = table4();
+    guests[2]!.host.close();
+    expect(log).toEqual(['presence 3 false']);
+    guests[0]!.guest.send({ t: 'botvote', target: 3, yes: true });
+    expect(room.botVote).toEqual({ target: 3, yes: [1], needed: [0, 1, 2] });
+    const last = guests[1]!.got.at(-1) as Extract<ToClient, { t: 'state' }>;
+    expect(last.botVote?.yes).toEqual([1]);
+    room.botVoteFrom(0, 3, true);
+    expect(log).not.toContain('replace 3');
+    guests[1]!.guest.send({ t: 'botvote', target: 3, yes: true });
+    expect(log).toContain('replace 3');
+    expect(room.botVote).toBeNull();
+  });
+
+  it('ein Nein beendet die Abstimmung, die Rückkehr ebenso', () => {
+    const { room, guests, log } = table4();
+    guests[2]!.host.close();
+    room.botVoteFrom(0, 3, true);
+    guests[0]!.guest.send({ t: 'botvote', target: 3, yes: false });
+    expect(room.botVote).toBeNull();
+    room.botVoteFrom(0, 3, true);
+    const back = pair();
+    room.attach(back.host);
+    back.guest.send({ t: 'hello', name: 'Cem', token: 'Cem' });
+    expect(room.botVote).toBeNull();
+    expect(log).toContain('presence 3 true');
+    expect(log).not.toContain('replace 3');
+  });
+
+  it('über verbundene Spieler kann nicht abgestimmt werden', () => {
+    const { room } = table4();
+    room.botVoteFrom(0, 2, true);
+    expect(room.botVote).toBeNull();
+  });
+});

@@ -9,6 +9,8 @@ export type ToHost =
   | { t: 'quit'; wanted: boolean }
   | { t: 'vote'; choice: QuitChoice }
   | { t: 'withdraw' }
+  /** Abstimmung: einen Spieler ohne Verbindung durch einen Computer ersetzen (yes) oder ablehnen. */
+  | { t: 'botvote'; target: number; yes: boolean }
   /** Schnell-Emoji, erscheint kurz neben dem eigenen Namen. */
   | { t: 'emoji'; e: string }
   /** Nur am Server-Tisch, von Teilnehmer 0. */
@@ -18,7 +20,7 @@ export type ToHost =
 export type ToClient =
   | { t: 'welcome'; player: number }
   | { t: 'lobby'; names: string[] }
-  | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean }
+  | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null }
   | { t: 'emoji'; player: number; e: string }
   | { t: 'error'; text: string }
   | { t: 'bye'; text: string };
@@ -33,3 +35,12 @@ export const normalizeCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g
 
 /** Erlaubte Schnell-Emojis (alles andere wird verworfen). */
 export const QUICK_EMOJIS = ['👍', '👏', '😂', '😮', '🤔', '😬', '😡', '🙈', '🍀', '🔥', '😴', '☕'] as const;
+
+/** Laufende Abstimmung, einen Spieler ohne Verbindung durch einen Computer zu ersetzen. */
+export interface BotVote {
+  target: number;
+  /** Wer schon dafür ist. */
+  yes: number[];
+  /** Wer zustimmen muss (alle verbundenen Menschen außer dem Betroffenen). */
+  needed: number[];
+}

@@ -13,6 +13,7 @@ import { withOwnTag } from '../own-rules';
 import { HostRoom } from '../net/room';
 import { type LiveLink, reconnecting } from '../net/reconnect';
 import { setErrorContext } from '../error-report';
+import { AwayBar } from './AwayBar';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { type HostEndpoint, type NetConfig, type Way, joinHost, openHost } from '../net/transport';
 import { newRoomCode, normalizeCode } from '../net/protocol';
@@ -397,7 +398,10 @@ function HostGame({
   const ctl = useHostGame(s.room, () => table, { blockMs: prefs.blockSeconds * 1000, paused });
   const [emojis, setEmojis] = useState<EmojiMap>({});
   useEffect(() => s.room.onEmoji((p, e) => setEmojis((m) => addEmoji(m, p, e))), [s.room]);
-  const offline = ctl.table.session.players.filter((_p, i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link).map((p) => p.name);
+  const [, setMeta] = useState(0);
+  useEffect(() => s.room.onMeta(() => setMeta((n) => n + 1)), [s.room]);
+  const players = ctl.table.session.players;
+  const gone = players.map((_p, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link);
   return (
     <>
       <EmojiContext.Provider value={emojis}>
@@ -420,10 +424,19 @@ function HostGame({
         onNewRound={onLeave}
       />
       </EmojiContext.Provider>
-      {(offline.length > 0 || netError) && (
+      {netError ? (
         <div className="net-note" role="status">
-          {netError ?? `${offline.join(', ')} ist nicht verbunden, ein Computer spielt solange.`}
+          {netError}
         </div>
+      ) : (
+        <AwayBar
+          names={players.map((p) => p.name)}
+          me={0}
+          away={gone.filter((i) => !players[i]!.computer)}
+          replaced={gone.filter((i) => players[i]!.computer)}
+          botVote={s.room.botVote}
+          onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
+        />
       )}
     </>
   );
@@ -495,10 +508,8 @@ function ClientGame({
   // Am Server-Tisch ist auch Teilnehmer 0 nur ein Mitspieler; sonst ist er der Gastgeber.
   const secret = s.secret || st.secret;
   const hostGone = !secret && st.online.length > 0 && !st.online[0];
-  const offline = useMemo(
-    () => st.table.session.players.filter((_, i) => i !== st.player && (secret || i > 0) && st.online[i] === false).map((p) => p.name),
-    [st, secret],
-  );
+  const players = st.table.session.players;
+  const gone = useMemo(() => players.map((_, i) => i).filter((i) => i !== st.player && (secret || i > 0) && st.online[i] === false), [players, st.online, st.player, secret]);
   return (
     <>
       <EmojiContext.Provider value={st.emojis ?? {}}>
@@ -526,10 +537,19 @@ function ClientGame({
           Verbindung unterbrochen, verbinde neu … Du behältst deinen Platz und deine Karten.
         </div>
       ) : (
-        (offline.length > 0 || hostGone) && (
+        hostGone ? (
           <div className="net-note" role="status">
-            {hostGone && !offline.length ? 'Der Gastgeber ist gerade nicht verbunden.' : `${offline.join(', ')} ist nicht verbunden, ein Computer spielt solange.`}
+            Der Gastgeber ist gerade nicht verbunden. Sobald er zurück ist, geht es weiter.
           </div>
+        ) : (
+          <AwayBar
+            names={players.map((p) => p.name)}
+            me={st.player}
+            away={gone.filter((i) => !players[i]!.computer)}
+            replaced={gone.filter((i) => players[i]!.computer)}
+            botVote={st.botVote}
+            onVote={(target, yes) => s.link.send({ t: 'botvote', target, yes })}
+          />
         )
       )}
     </>

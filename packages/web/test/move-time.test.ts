@@ -23,7 +23,7 @@ function fakeClock() {
   };
 }
 
-const room = (names: string[]) => ({ names: () => names, setHandlers: () => {}, sendState: () => {}, started: true }) as unknown as HostRoom;
+const room = (names: string[]) => ({ names: () => names, setHandlers: () => {}, sendState: () => {}, isOnline: () => true, started: true }) as unknown as HostRoom;
 
 describe('Zeitlimit je Zug (Server-Tisch)', () => {
   it('mit zwei Menschen zieht nach Ablauf ein Computer für den Säumigen, das Spiel läuft durch', () => {
@@ -60,7 +60,7 @@ describe('Aufhören nach dem Spiel (Server-Tisch)', () => {
   it('alle wollen aufhören, zwei hatten schon „weiter“ gedrückt: Es kommt zur Abstimmung', () => {
     const { clock, flush } = fakeClock();
     let h: Record<string, (...a: unknown[]) => void> = {};
-    const r = { names: () => ['A', 'B', 'C', 'D'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, started: true } as unknown as HostRoom;
+    const r = { names: () => ['A', 'B', 'C', 'D'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, isOnline: () => true, started: true } as unknown as HostRoom;
     const core = new HostCore(r, newOnlineTable(['A', 'B', 'C', 'D'], 1, 5, { rules: onlineRules([], 30) }), clock);
     flush();
     expect(core.table.game.phase).toBe('finished');
@@ -74,3 +74,22 @@ describe('Aufhören nach dem Spiel (Server-Tisch)', () => {
   });
 });
 
+
+describe('Verbindung verloren (Server-Tisch)', () => {
+  it('der Tisch wartet; erst nach der Abstimmung zieht ein Computer, bei Rückkehr wieder der Spieler', () => {
+    const { clock, flush } = fakeClock();
+    let h: Parameters<HostRoom['setHandlers']>[0] | null = null;
+    const online = [true, true];
+    const r = { names: () => ['A', 'B'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, isOnline: (i: number) => online[i] ?? true, started: true } as unknown as HostRoom;
+    const core = new HostCore(r, newOnlineTable(['A', 'B'], 1, 5), clock);
+    online[1] = false;
+    h!.presence(1, false);
+    expect(core.table.session.players[1]!.computer).toBeFalsy();
+    h!.replace!(1);
+    expect(core.table.session.players[1]!.computer).toBe(true);
+    online[1] = true;
+    h!.presence(1, true);
+    expect(core.table.session.players[1]!.computer).toBe(false);
+    flush(5);
+  });
+});

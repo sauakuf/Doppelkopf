@@ -4,7 +4,7 @@ import { type Speed, type Table, type TableControl, announcementTracker, gameKey
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import type { ToClient, ToHost } from './protocol';
+import type { BotVote, ToClient, ToHost } from './protocol';
 
 export interface ClientStatus {
   /** Eigene Teilnehmer-Nummer, sobald der Gastgeber uns aufgenommen hat. */
@@ -18,6 +18,8 @@ export interface ClientStatus {
   secret?: boolean;
   /** Verbindung beendet, mit Grund. */
   closed: string | null;
+  /** Laufende Abstimmung, einen Spieler ohne Verbindung durch einen Computer zu ersetzen. */
+  botVote?: BotVote | null;
   /** Verbindung kurz weg, es wird neu verbunden. */
   reconnecting?: boolean;
   /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
@@ -38,7 +40,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
       } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names }));
       else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0);
-        if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret }));
+        if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
       else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
     });

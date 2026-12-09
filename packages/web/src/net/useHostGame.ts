@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
 import { viewFor } from './redact';
+import { withComputer } from './host-core';
 import type { HostRoom } from './room';
 
 /** Menschen am Tisch, die gerade verbunden sind (Teilnehmer-Nummern). */
@@ -21,6 +22,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   const gameKey = table.session.games.length;
   const [ready, setReady] = useState<number[]>([]);
   const [votes, setVotes] = useState<Record<number, QuitChoice>>({});
+  const [, setPresenceTick] = useState(0);
   useEffect(() => setReady([]), [gameKey]);
   useEffect(() => {
     if (!table.pendingVote) setVotes({});
@@ -44,11 +46,12 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       },
       vote: (p, choice) => setVotes((v) => ({ ...v, [p]: choice })),
       withdraw: (p) => withdraw(p),
-      presence: (p, online) =>
-        ctl.update((t) => ({
-          ...t,
-          session: { ...t.session, players: t.session.players.map((q, i) => (i === p ? { ...q, computer: !online, level: online ? undefined : 'mittel' } : q)) },
-        })),
+      // Wer geht, behält seinen Platz (der Tisch wartet); ein Computer übernimmt erst nach der Abstimmung.
+      presence: (p, online) => {
+        if (online && ref.current.session.players[p]?.computer) ctl.update((t) => withComputer(t, p, false));
+        setPresenceTick((n) => n + 1);
+      },
+      replace: (p) => ctl.update((t) => withComputer(t, p, true)),
     });
   });
 
@@ -61,7 +64,8 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   }
 
   // Alle bereit: nächstes Spiel geben.
-  const humans = humansOf(table);
+  // Wer gerade nicht verbunden ist, hält „Weiter“ und das Abstimmen über das Aufhören nicht auf.
+  const humans = humansOf(table).filter((h) => room.isOnline(h));
   const allReady = table.game.phase === 'finished' && !table.pendingVote && humans.every((h) => ready.includes(h));
   useEffect(() => {
     if (allReady) ctl.continueSession();
@@ -69,7 +73,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   // Alle haben abgestimmt: auswerten.
   const allVoted = !!table.pendingVote && humans.every((h) => votes[h]);
   useEffect(() => {
-    if (allVoted) ctl.update((t) => resolveVote(t, humansOf(t).map((h) => votes[h]!)));
+    if (allVoted) ctl.update((t) => resolveVote(t, humansOf(t).filter((h) => room.isOnline(h)).map((h) => votes[h]!)));
   }, [allVoted]);
 
   // Stand an alle schicken.

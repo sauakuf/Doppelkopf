@@ -11,6 +11,12 @@ export interface CoreClock {
 
 const humansOf = (t: Table) => t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
 
+/** Für einen Spieler zieht ein Computer (Mittel) oder wieder er selbst. */
+export const withComputer = (t: Table, p: number, on: boolean): Table => ({
+  ...t,
+  session: { ...t.session, players: t.session.players.map((q, i) => (i === p ? { ...q, computer: on, level: on ? 'mittel' : undefined } : q)) },
+});
+
 /**
  * Ein Online-Tisch ohne eigenes Gerät des Gastgebers (läuft auf dem Server): dieselben Abläufe wie
  * `useHostGame`, nur ohne React. Alle Menschen sind verbunden und sehen nur ihre eigenen Karten;
@@ -65,13 +71,14 @@ export class HostCore {
         const next = { ...t, session: { ...t.session, quitRequested } };
         this.set(t.pendingVote && !quitRequested.some(Boolean) ? withdrawVote(next) : next);
       },
+      // Wer die Verbindung verliert, behält seinen Platz: Der Tisch wartet. Erst nach einer Abstimmung
+      // (alle anderen dafür) zieht ein Computer für ihn, bis er zurück ist.
       presence: (p, online) => {
         const t = this.table;
-        this.set({
-          ...t,
-          session: { ...t.session, players: t.session.players.map((q, i) => (i === p ? { ...q, computer: !online, level: online ? undefined : 'mittel' } : q)) },
-        });
+        if (online && t.session.players[p]?.computer) this.set(withComputer(t, p, false));
+        else this.changed();
       },
+      replace: (p) => this.set(withComputer(this.table, p, true)),
     });
     this.changed();
   }
@@ -113,7 +120,8 @@ export class HostCore {
     if (key === this.ann.key && count > this.ann.count) this.blockUntil = this.clock.now() + 2000;
     this.ann = { key, count };
 
-    const humans = humansOf(t);
+    // Wer gerade nicht verbunden ist, hält „Weiter“ und das Abstimmen über das Aufhören nicht auf.
+    const humans = humansOf(t).filter((h) => this.room.isOnline(h));
     if (humans.length > 0 && t.game.phase === 'finished' && !t.pendingVote && !t.session.finished && humans.every((h) => this.ready.includes(h))) return this.set(advance(t));
     if (t.pendingVote && humans.length > 0 && humans.every((h) => this.votes[h])) return this.set(resolveVote(t, humans.map((h) => this.votes[h]!)));
     this.room.sendState((p) => viewFor(t, p), this.ready, Object.keys(this.votes).map(Number));
