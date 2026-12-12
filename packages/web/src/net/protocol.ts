@@ -1,9 +1,19 @@
 import type { BotLevel, BotStyle, GameAction, QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
+import type { PushKind } from './push-texts';
 
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =
-  | { t: 'hello'; name: string; token: string }
+  /**
+   * `push`: Nummer des Push-Abos dieses Geräts beim eigenen Server (Benachrichtigungen eingeschaltet).
+   * `nudge`: Die App zeigt selbst eine Meldung, solange die Verbindung steht (Android-App, ohne Web Push).
+   * `away`: Seite oder App liegt gerade im Hintergrund.
+   */
+  | { t: 'hello'; name: string; token: string; push?: string; nudge?: boolean; away?: boolean }
+  /** Seite/App in den Hintergrund (true) oder wieder vorn (false). */
+  | { t: 'away'; away: boolean }
+  /** Benachrichtigungen ein- oder ausgeschaltet (während man am Tisch sitzt). */
+  | { t: 'push'; push?: string; nudge?: boolean }
   | { t: 'act'; action: GameAction }
   | { t: 'ready'; game: number }
   | { t: 'quit'; wanted: boolean }
@@ -23,6 +33,8 @@ export type ToClient =
   | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null }
   | { t: 'emoji'; player: number; e: string }
   | { t: 'error'; text: string }
+  /** Du wirst gebraucht (nur an Geräte ohne Web Push, die im Hintergrund sind): die App zeigt eine Meldung. */
+  | { t: 'nudge'; kind: PushKind }
   | { t: 'bye'; text: string };
 
 /** Spielcode: 6 Zeichen ohne verwechselbare (0/O, 1/I/L). */

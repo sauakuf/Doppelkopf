@@ -1,5 +1,5 @@
 import { type BotLevel, type BotStyle, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, advance, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
+import { type Table, actorOf, advance, attentionOf, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
 
@@ -118,7 +118,8 @@ export class HostCore {
     const humans = humansOf(t).filter((h) => this.room.isOnline(h));
     if (humans.length > 0 && t.game.phase === 'finished' && !t.pendingVote && !t.session.finished && humans.every((h) => this.ready.includes(h))) return this.set(advance(t));
     if (t.pendingVote && humans.length > 0 && humans.every((h) => this.votes[h])) return this.set(resolveVote(t, humans.map((h) => this.votes[h]!)));
-    this.room.sendState((p) => viewFor(t, p), this.ready, Object.keys(this.votes).map(Number));
+    const votes = Object.keys(this.votes).map(Number);
+    this.room.sendState((p) => viewFor(t, p), this.ready, votes, attentionOf(t, this.ready, votes));
     this.schedule();
   }
 

@@ -27,6 +27,8 @@ const DEFAULT_TIMER = { set: (f: () => void, ms: number) => setTimeout(f, ms), c
  * schließt, der Tisch „bye“ schickt oder es zu lange nicht klappt.
  */
 export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: unknown, opts: ReconnectOptions = {}): LiveLink {
+  // `hello` darf eine Funktion sein: Dann wird es bei jedem Verbinden neu gebildet (z. B. „liegt im Hintergrund“).
+  const greet = () => (typeof hello === 'function' ? (hello as () => unknown)() : hello);
   const timer = opts.timer ?? DEFAULT_TIMER;
   const giveUpMs = opts.giveUpMs ?? 5 * 60_000;
   const delays = opts.delaysMs ?? [500, 1000, 2000, 3000, 5000, 8000, 10000];
@@ -85,7 +87,7 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
       trying = false;
       if (done || byUser) return l.close();
       use(l);
-      l.send(hello);
+      l.send(greet());
       status.forEach((f) => f('online'));
     } catch {
       trying = false;
@@ -94,7 +96,7 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
   };
 
   use(first);
-  first.send(hello);
+  first.send(greet());
   return {
     send: (m) => cur?.send(m),
     onMessage: (cb) => {

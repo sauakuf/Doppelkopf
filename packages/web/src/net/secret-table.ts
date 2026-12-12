@@ -1,5 +1,5 @@
 import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey } from '@doppelkopf/engine';
-import { HostRoom } from './room';
+import { HostRoom, type RoomNotify } from './room';
 import { type CoreClock, HostCore } from './host-core';
 import type { Link } from './transport';
 
@@ -39,6 +39,8 @@ export class SecretTable {
   constructor(
     private clock: CoreClock,
     private onGame?: (g: FinishedGame) => void,
+    /** Benachrichtigungen (Web Push über den Server), siehe server/push.ts. */
+    push?: RoomNotify['push'],
   ) {
     this.lastSeen = clock.now();
     this.room = new HostRoom(
@@ -66,7 +68,7 @@ export class SecretTable {
           this.core = core;
         },
       },
-      { remoteHost: true },
+      { remoteHost: true, notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
   }
 

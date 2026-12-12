@@ -215,3 +215,27 @@ export function withComputer(t: Table, p: number, on: boolean): Table {
   const owesPflichtsolo = t.game.config.owesPflichtsolo.map((o, i) => o && i !== seat) as typeof t.game.config.owesPflichtsolo;
   return { ...t, session, game: { ...t.game, config: { ...t.game.config, owesPflichtsolo } }, next: { ...t.next, config: { ...t.next.config, owesPflichtsolo } } };
 }
+
+/**
+ * Wer am Tisch gerade gebraucht wird (Teilnehmer-Nummer → Anlass), für Benachrichtigungen:
+ * wer am Zug ist, wem nach dem Spiel das „Weiter“ fehlt, wessen Stimme beim Aufhören fehlt.
+ * Computer (auch vertretungsweise) werden nie gebraucht.
+ */
+export function attentionOf(t: Table, ready: readonly number[], votes: readonly number[]): Map<number, 'turn' | 'ready' | 'vote'> {
+  const out = new Map<number, 'turn' | 'ready' | 'vote'>();
+  const humans = t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
+  if (t.session.finished) return out;
+  if (t.pendingVote) {
+    for (const h of humans) if (!votes.includes(h)) out.set(h, 'vote');
+    return out;
+  }
+  if (t.game.phase === 'finished') {
+    for (const h of humans) if (!ready.includes(h)) out.set(h, 'ready');
+    return out;
+  }
+  const seat = actorOf(t.game);
+  if (seat === null) return out;
+  const p = t.next.seatPlayers[seat];
+  if (p !== undefined && humans.includes(p)) out.set(p, 'turn');
+  return out;
+}

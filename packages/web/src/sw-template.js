@@ -33,3 +33,36 @@ self.addEventListener('fetch', (event) => {
   // Alles andere (Skripte, Karten, Schriften): aus dem Speicher, sonst aus dem Netz.
   event.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r || fetch(req)));
 });
+
+// Benachrichtigungen (Web Push, nur wenn in den Einstellungen eingeschaltet; siehe src/push.ts und server/push.ts).
+self.addEventListener('push', (event) => {
+  let m = {};
+  try {
+    m = event.data ? event.data.json() : {};
+  } catch {
+    m = {};
+  }
+  const title = m.title || 'Doppelkopf';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: m.body || 'Am Tisch wartet man auf dich.',
+      tag: m.tag || 'doppelkopf',
+      renotify: true,
+      icon: './icons/icon-192.png',
+      badge: './icons/favicon-32.png',
+      data: { code: m.code || '' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      // Offenen Tab (mit dem Tisch) nach vorn holen, sonst die App öffnen.
+      const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+      if (open) return open.focus();
+      return self.clients.openWindow('./');
+    }),
+  );
+});

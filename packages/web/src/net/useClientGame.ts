@@ -5,6 +5,7 @@ import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
 import type { BotVote, ToClient, ToHost } from './protocol';
+import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
   /** Eigene Teilnehmer-Nummer, sobald der Gastgeber uns aufgenommen hat. */
@@ -27,7 +28,7 @@ export interface ClientStatus {
 }
 
 /** Online als Mitspieler: Stand vom Gastgeber anzeigen, eigene Züge hinschicken. */
-export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatus' | 'retryNow'>>): ClientStatus {
+export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatus' | 'retryNow'>>, code = ''): ClientStatus {
   const [s, setS] = useState<ClientStatus>({ player: null, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
   const player = useRef<number | null>(null);
   useEffect(() => {
@@ -43,19 +44,25 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
       else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
+      // Der Tisch braucht uns, die Seite/App liegt im Hintergrund: selbst eine Meldung zeigen.
+      else if (m.t === 'nudge') void showLocalNotice(m.kind, code);
     });
     link.onClose(() => setS((x) => ({ ...x, closed: x.closed ?? 'Die Verbindung zum Tisch ist abgebrochen und kam nicht wieder.' })));
     link.onStatus?.((st) => setS((x) => ({ ...x, reconnecting: st === 'reconnecting' })));
     // Gerät wieder online oder App wieder im Vordergrund: gleich neu verbinden statt zu warten.
     const kick = () => link.retryNow?.();
-    const vis = () => document.visibilityState === 'visible' && kick();
+    const vis = () => {
+      // Für Benachrichtigungen: Der Tisch weiß so, ob wir gerade hinschauen.
+      link.send({ t: 'away', away: document.visibilityState === 'hidden' } satisfies ToHost);
+      if (document.visibilityState === 'visible') kick();
+    };
     window.addEventListener('online', kick);
     document.addEventListener('visibilitychange', vis);
     return () => {
       window.removeEventListener('online', kick);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [link]);
+  }, [link, code]);
   return s;
 }
 

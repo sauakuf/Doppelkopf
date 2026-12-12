@@ -8,7 +8,7 @@ compatibility_date = "2026-11-01"
 directory = "../packages/web/dist"
 binding = "ASSETS"
 # Erst der Worker (Beta-Passwort) für Startseite und Server; Bilder und Skripte direkt (kostet keine Aufrufe).
-run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/usage", "/ratings", "/errors", "/liga/*", "/room/*"]
+run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/usage", "/ratings", "/errors", "/push/*", "/liga/*", "/room/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -42,3 +42,12 @@ class_name = "ErrorLog"
 [[migrations]]
 tag = "v4-errors"
 new_sqlite_classes = ["ErrorLog"]
+
+# Push-Benachrichtigungen (Abos der Geräte, VAPID-Schlüssel entsteht von selbst, siehe push.ts).
+[[durable_objects.bindings]]
+name = "PUSH"
+class_name = "PushStore"
+
+[[migrations]]
+tag = "v5-push"
+new_sqlite_classes = ["PushStore"]

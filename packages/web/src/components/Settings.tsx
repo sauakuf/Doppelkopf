@@ -9,6 +9,7 @@ import { useTick } from '../hooks';
 import { Dialog } from './Dialog';
 import { CardMark } from './CardMark';
 import { speak, speechSupported } from '../speech';
+import { pushServerGuess, usePush } from '../push';
 
 export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partial<Prefs>) => void; onClose: () => void }) {
   const toggles: { key: 'showTotals' | 'highlightHighest'; label: string }[] = [
@@ -161,6 +162,7 @@ export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p:
           </div>
         ))}
       </div>
+      <PushSettings />
       <h3 className="sub">Sortierung im Normalspiel</h3>
       <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
       <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />
@@ -419,5 +421,28 @@ function Accessibility({ prefs, update }: { prefs: Prefs; update: (p: Partial<Pr
         in die Hand, <kbd>←</kbd> <kbd>→</kbd> wählen die Karte, <kbd>Eingabe</kbd> legt sie, <kbd>T</kbd> sagt den Stich an, <kbd>W</kbd> wiederholt die letzte Meldung.
       </p>
     </section>
+  );
+}
+
+/** Benachrichtigungen beim Online-Spiel (standardmäßig aus). */
+function PushSettings() {
+  const p = usePush(pushServerGuess());
+  return (
+    <>
+      <h3 className="sub">Benachrichtigungen (online)</h3>
+      <label className="check">
+        <input type="checkbox" checked={p.on} disabled={p.busy || (!p.mode && !p.on)} onChange={(e) => void p.toggle(e.target.checked)} />
+        Benachrichtigen, wenn ich am Tisch gebraucht werde
+      </label>
+      <p className="small">
+        {p.mode === 'app'
+          ? 'Die App meldet sich, wenn du online am Zug bist, „Weiter“ drücken oder abstimmen sollst und sie gerade im Hintergrund liegt. Bei ganz geschlossener App kommt noch nichts.'
+          : p.mode === 'web'
+            ? 'Der Browser meldet sich, wenn du online am Zug bist, „Weiter“ drücken oder abstimmen sollst und die Seite im Hintergrund liegt oder geschlossen ist. Gemeldet wird nach 15 Sekunden und dann erst wieder, wenn du zurück warst.'
+            : 'Dieser Browser kann keine Benachrichtigungen (auf dem iPhone erst, wenn die Seite zum Home-Bildschirm hinzugefügt ist).'}
+      </p>
+      {p.busy && <p className="small">Einen Moment …</p>}
+      {p.note && <p className="small share-error">{p.note}</p>}
+    </>
   );
 }

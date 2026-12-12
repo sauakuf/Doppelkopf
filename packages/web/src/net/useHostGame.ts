@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
-import { withComputer } from '../table-logic';
+import { attentionOf, withComputer } from '../table-logic';
 import { viewFor } from './redact';
 import type { HostRoom } from './room';
 
@@ -78,7 +78,8 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
 
   // Stand an alle schicken.
   useEffect(() => {
-    room.sendState((p) => viewFor(table, p), ready, Object.keys(votes).map(Number));
+    const voted = Object.keys(votes).map(Number);
+    room.sendState((p) => viewFor(table, p), ready, voted, attentionOf(table, ready, voted));
   }, [table, ready, votes]);
 
   const names = (ps: number[]) => ps.map((p) => table.session.players[p]!.name).join(', ');

@@ -162,6 +162,23 @@ npm run dev -w @doppelkopf/web     # Entwicklungsserver
 npm run build -w @doppelkopf/web   # Build nach packages/web/dist
 ```
 
+## Benachrichtigungen (online, standardmäßig aus)
+
+Einstellungen → „Benachrichtigungen (online)“. Gemeldet wird, wenn man am Online-Tisch gebraucht wird
+(am Zug, „Weiter“ nach dem Spiel, Abstimmung übers Aufhören, Spielbeginn) und die Seite/App seit 15 s im
+Hintergrund liegt oder die Verbindung weg ist; danach erst wieder, wenn man zurück am Tisch war.
+
+- **Browser:** Web Push. `src/push.ts` meldet das Gerät beim eigenen Server an (`/push/register`) und gibt am
+  Tisch nur eine Abo-Nummer weiter. `server/push.ts` verschlüsselt (RFC 8291) und signiert (VAPID, RFC 8292)
+  mit WebCrypto; das VAPID-Schlüsselpaar legt das Durable Object `PushStore` beim ersten Aufruf selbst an.
+  Der Server verschickt nur feste Texte (`src/net/push-texts.ts`), höchstens eine Meldung je Gerät alle 20 s.
+  iPhone/iPad: nur, wenn die Seite zum Home-Bildschirm hinzugefügt ist.
+- **Android-App:** `@capacitor/local-notifications`. Der Tisch schickt `{t:'nudge'}` über die bestehende
+  Verbindung, die App zeigt die Meldung selbst. Bei ganz geschlossener App kommt (noch) nichts; dafür bräuchte
+  es Firebase Cloud Messaging.
+- Wer gebraucht wird, rechnet `attentionOf` (table-logic.ts); `HostRoom` (net/room.ts) wartet, prüft und löst
+  aus, am Server-Tisch und beim Gastgeber am eigenen Gerät gleich.
+
 ## Entwicklung
 
 ```sh

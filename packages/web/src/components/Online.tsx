@@ -19,6 +19,9 @@ import { type HostEndpoint, type NetConfig, type Way, joinHost, openHost } from 
 import { newRoomCode, normalizeCode } from '../net/protocol';
 import { useHostGame } from '../net/useHostGame';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
+import { ensurePushFor, onPushChange, pushHello, sendPush, showLocalNotice } from '../push';
+
+const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 const KEY = 'doppelkopf.online.v1';
 interface OnlineChoice {
@@ -125,12 +128,14 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
       try {
         if (c.way === 'server' && c.secret) {
           const first = await joinHost(cfg, roomCode, true);
-          const link = reconnecting(first, () => joinHost(cfg, roomCode), { t: 'hello', name, token: c.token });
+          const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, ...pushHello(cfg.serverUrl), away: hidden() }));
           onReady({ kind: 'client', link, code: roomCode, cfg, secret: true });
           return;
         }
         const endpoint = await openHost(cfg, roomCode);
-        const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
+        const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, {
+          notify: { push: (id, kind) => sendPush(cfg.serverUrl, id, kind, roomCode), self: (kind) => void showLocalNotice(kind, roomCode) },
+        });
         endpoint.onLink((l) => room.attach(l));
         onReady({ kind: 'host', room, endpoint, code: roomCode, cfg });
         return;
@@ -150,7 +155,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
     try {
       const roomCode = normalizeCode(code);
       const first = await joinHost(cfg, roomCode);
-      const link = reconnecting(first, () => joinHost(cfg, roomCode), { t: 'hello', name, token: c.token });
+      const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, ...pushHello(cfg.serverUrl), away: hidden() }));
       onReady({ kind: 'client', link, code: roomCode, cfg });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -267,6 +272,18 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
     // Nach einer kurzen Unterbrechung bekommen alle den letzten Stand noch einmal.
     s.endpoint.onResume?.(() => s.room.resend());
     setErrorContext(`Online-Tisch ${s.code}, Gastgeber`);
+  }, [s]);
+  // Benachrichtigungen für den Gastgeber selbst: eingeschaltet? Seite im Hintergrund?
+  useEffect(() => {
+    const sync = () => s.room.setSelf({ push: undefined, nudge: undefined, ...pushHello(s.cfg.serverUrl), away: hidden() });
+    sync();
+    void ensurePushFor(s.cfg.serverUrl);
+    document.addEventListener('visibilitychange', sync);
+    const off = onPushChange(sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      off();
+    };
   }, [s]);
   const leave = () => {
     s.room.kickAll('Der Gastgeber hat den Tisch geschlossen.');
@@ -444,7 +461,13 @@ function HostGame({
 
 /** Mitspieler: warten, dann das Spiel. */
 export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
-  const st = useClientConnection(s.link);
+  const st = useClientConnection(s.link, s.code);
+  // Benachrichtigungen ein- oder ausgeschaltet, oder Abo für diesen Server neu angemeldet: dem Tisch sagen.
+  useEffect(() => {
+    const send = () => s.link.send({ t: 'push', ...pushHello(s.cfg.serverUrl) });
+    void ensurePushFor(s.cfg.serverUrl);
+    return onPushChange(send);
+  }, [s]);
   useEffect(() => {
     setErrorContext(`Online-Tisch ${s.code}${s.secret ? ' (Server)' : ''}, Mitspieler`);
     return () => setErrorContext('');

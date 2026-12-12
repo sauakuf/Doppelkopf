@@ -23,6 +23,8 @@ import { RoomMeter, reportUsage } from './usage';
 
 export { Usage } from './usage';
 export { ErrorLog } from './errors';
+export { PushStore } from './push-store';
+import { type PushKind, serverPush } from './push-store';
 import { logServerError } from './errors';
 
 export interface Env {
@@ -32,6 +34,8 @@ export interface Env {
   USAGE?: DurableObjectNamespace;
   /** Fehlerberichte (server/errors.ts). */
   ERRORS?: DurableObjectNamespace;
+  /** Push-Benachrichtigungen (server/push.ts). */
+  PUSH?: DurableObjectNamespace;
   ASSETS: Fetcher;
   /** Beta-Passwort (Worker-Secret). Ohne Secret ist der Server offen. */
   BETA_PASSWORD?: string;
@@ -123,6 +127,12 @@ export default {
       const r = await env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
       return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' } });
     }
+    if (url.pathname.startsWith('/push/')) {
+      if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
+      if (!env.PUSH || req.method !== 'POST') return new Response('Nicht verfügbar', { status: 404, headers: { 'access-control-allow-origin': '*' } });
+      const fwd = new Request(new URL(url.pathname, 'https://push'), { method: 'POST', headers: { 'x-push-subject': url.origin }, body: await req.arrayBuffer() });
+      return env.PUSH.get(env.PUSH.idFromName('push')).fetch(fwd);
+    }
     if (url.pathname.startsWith('/liga/')) {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
       return ratingsStub(env).fetch(req);
@@ -197,14 +207,14 @@ export class Room {
     server.accept();
     this.meter.watch(server);
     const account = new URL(req.url).searchParams.get('konto');
-    if (role === 'secret') this.acceptSecret(server, true, account);
-    else if (this.secret) this.acceptSecret(server, false, account);
+    if (role === 'secret') this.acceptSecret(server, true, account, new URL(req.url));
+    else if (this.secret) this.acceptSecret(server, false, account, new URL(req.url));
     else if (role === 'host') this.acceptHost(server, new URL(req.url).searchParams.get('hk') ?? '');
     else this.acceptClient(server);
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  private acceptSecret(ws: WebSocket, create: boolean, account: string | null) {
+  private acceptSecret(ws: WebSocket, create: boolean, account: string | null, url: URL) {
     // Verwaiste Server-Tische (seit 30 Minuten niemand verbunden) räumen.
     if (this.secret?.empty && Date.now() - this.secret.lastSeen > 30 * 60_000) {
       this.secret.stop();
@@ -221,7 +231,9 @@ export class Room {
         ws.close(1008, 'kein Tisch');
         return;
       }
-      this.secret = new SecretTable({ set: (f, ms) => setTimeout(() => this.guard(f), ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() }, this.reportGame);
+      const code = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname)?.[1] ?? '';
+      const push = (id: string, kind: PushKind) => serverPush(this.env.PUSH, url.origin, id, kind, code);
+      this.secret = new SecretTable({ set: (f, ms) => setTimeout(() => this.guard(f), ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() }, this.reportGame, push);
     }
     this.secret.connect({
       send: (t) => ws.send(t),
