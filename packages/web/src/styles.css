@@ -479,7 +479,7 @@ button.read { font-size: 0.875rem; }
   .compact .opp.left .backs, .compact .opp.right .backs { padding-top: calc(var(--cw) * 0.36); }
 }
 
-/* Zahnrad-Menü in der Kopfzeile */
+/* Menü ☰ in der Kopfzeile (Aktionen); das Zahnrad daneben öffnet die Einstellungen */
 .gear { position: relative; }
 .gear > summary { list-style: none; cursor: pointer; font-size: 1.375rem; line-height: 1; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink, inherit); }
 .gear > summary::-webkit-details-marker { display: none; }
@@ -505,6 +505,7 @@ button, select, summary, label { touch-action: manipulation; }
   .bar h1 { font-size: 1.125rem; }
   .info { font-size: 0.8125rem; flex-basis: auto; order: 0; }
   .tools button, .gear > summary { min-height: 34px; height: 34px; padding: 4px 10px; }
+  .tools button.mute, .tools button.icon-btn { width: 36px; padding: 0; }
   .gear > summary { width: 36px; }
   .layout { padding: 2px 6px 6px; }
   .table {
@@ -657,7 +658,7 @@ textarea.code { width: 100%; box-sizing: border-box; font: 0.75rem/1.4 ui-monosp
 .levels-help { margin: 4px 0 10px; }
 .levels-help summary { cursor: pointer; font-size: 0.875rem; }
 .levels-help ul { margin-top: 6px; }
-.tools button.mute { font-size: 1.25rem; line-height: 1; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
+.tools button.mute, .tools button.icon-btn { font-size: 1.25rem; line-height: 1; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
 .tools button.mute.on { background: var(--btn-hover); border-color: var(--accent); }
 
 /* Checkboxen: nicht angehakt immer weiß, damit man den leeren Zustand sieht (auch im dunklen Tisch). */
@@ -816,3 +817,24 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .away-row button.primary { background: #fff; color: #7d5a18; border-color: #fff; font-weight: 700; }
 .away-buttons { display: inline-flex; gap: 6px; }
 [data-profile='kontrast'] .dialog .chart-legend .legend-item, [data-profile='kontrast'] .dialog .chart-legend .legend-item[aria-pressed='true'] { background: #fff; color: #000; border: 2px solid #000; }
+
+/* Einstellungen: Suche, „Dieses Spiel“, Themenliste, Unterseiten */
+.dialog h2 .dialog-back { font: 400 1.75rem/1 'Alegreya Sans', sans-serif; width: 40px; height: 40px; min-height: 0; padding: 0; margin-right: 6px; vertical-align: 4px; border-radius: 10px; }
+.dialog .settings-search { width: 100%; font: inherit; font-size: 1.0625rem; padding: 10px 12px; margin: 4px 0 12px; border-radius: 12px; border: 1.5px solid rgba(34, 29, 20, 0.3); background: #fff; color: var(--paper-ink); }
+.dialog .settings-search:focus { outline: 2px solid #1d5537; border-color: #1d5537; }
+.settings-card { background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(34, 29, 20, 0.12); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; }
+.settings-card .card-head, .setting-path { font-size: 0.8125rem; letter-spacing: 0.06em; text-transform: uppercase; color: #6a5f48; font-weight: 700; margin: 4px 0; }
+.settings-card .field, .setting-hit .field { margin: 6px 0; }
+.dialog .levels { border: 1px solid rgba(34, 29, 20, 0.15); border-radius: 8px; padding: 4px 10px; margin: 4px 0; }
+.dialog .levels legend { font-size: 0.8125rem; color: #6a5f48; padding: 0 4px; }
+.settings-groups { display: flex; flex-direction: column; }
+.dialog .settings-group { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid rgba(34, 29, 20, 0.12); border-radius: 0; background: transparent; min-height: 56px; }
+.dialog .settings-group:hover { background: rgba(34, 29, 20, 0.04); }
+.settings-group .ic { width: 38px; height: 38px; flex: none; display: grid; place-items: center; font-size: 1.25rem; border-radius: 10px; background: rgba(34, 29, 20, 0.08); }
+.settings-group .gt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.settings-group .gt b { font-weight: 500; font-size: 1.0625rem; }
+.settings-group .chev { color: #a89a7a; font-size: 1.5rem; }
+.setting-hit { padding: 6px 0 10px; border-bottom: 1px solid rgba(34, 29, 20, 0.12); }
+.setting-hit .sub { margin-top: 0; }
+.dialog button.setting-path { display: inline-block; background: none; border: 0; padding: 4px 0; min-height: 0; text-decoration: underline; text-underline-offset: 3px; }
+.setting-item + .setting-item { border-top: 1px solid rgba(34, 29, 20, 0.1); margin-top: 8px; padding-top: 2px; }

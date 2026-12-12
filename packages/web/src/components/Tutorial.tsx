@@ -6,6 +6,7 @@ import { actorOf, useTable } from '../useTable';
 import { cardSrc, nameOf } from '../table-info';
 import { hintFor, tutorialTable } from '../tutorial';
 import { GameScreen } from './GameScreen';
+import { SettingsButton } from './Settings';
 import { Dialog } from './Dialog';
 import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, canSpeak, companionById, loadCompanion, saveCompanion, speak, stopSpeaking } from '../companions';
 
@@ -583,6 +584,7 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
         <div className="tools">
           {tools}
           {exit}
+          <SettingsButton prefs={prefs} />
         </div>
       </header>
       <main className="lesson">

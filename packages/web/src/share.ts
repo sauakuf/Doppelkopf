@@ -141,6 +141,6 @@ export function describeShared(g: SharedGame): string {
   }
   const bots = ([0, 1, 2, 3] as const).filter((x) => g.levels[x]).map((x) => `${name(x)} (${g.levels[x]})`);
   if (bots.length) lines.push(`Computer: ${bots.join(', ')}.`);
-  lines.push('Zum Nachspielen in der App: Zahnrad → „Spiel einfügen“ und diese Nachricht einfügen.');
+  lines.push('Zum Nachspielen in der App: Menü ☰ → „Spiel einfügen“ und diese Nachricht einfügen.');
   return lines.join('\n');
 }

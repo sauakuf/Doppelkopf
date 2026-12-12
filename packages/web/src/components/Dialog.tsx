@@ -6,14 +6,15 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * Modaler Dialog auf einem „Spielzettel“. Mit `onClose` schließt ihn auch die Escape-Taste.
  * Barrierefrei: Der Fokus springt beim Öffnen in den Dialog, bleibt mit Tab darin und kehrt danach zurück.
  */
-export function Dialog({ title, children, wide, onClose }: { title: string; children: React.ReactNode; wide?: boolean; onClose?: () => void }) {
+export function Dialog({ title, children, wide, onClose, onBack }: { title: string; children: React.ReactNode; wide?: boolean; onClose?: () => void; onBack?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!onClose) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Escape geht auf einer Unterseite erst zurück, sonst schließt es.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (onBack ? onBack() : onClose());
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, onBack]);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus({ preventScroll: true });
@@ -38,7 +39,14 @@ export function Dialog({ title, children, wide, onClose }: { title: string; chil
   return (
     <div className="scrim">
       <div ref={ref} tabIndex={-1} onKeyDown={trap} className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-        <h2>{title}</h2>
+        <h2>
+          {onBack && (
+            <button className="dialog-back" onClick={onBack} aria-label="Zurück">
+              ‹
+            </button>
+          )}
+          {title}
+        </h2>
         {children}
       </div>
     </div>

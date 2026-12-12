@@ -20,6 +20,8 @@ import { type Speed, type TableControl, actorOf, gameKeyOf } from '../useTable';
 import { computeBotAction } from '../bot-client';
 import { announcementLabel } from '../labels';
 import { type Prefs } from '../prefs';
+import { usePrefsUpdate } from '../prefs-context';
+import { Settings } from './Settings';
 import { sortByOrder } from '../sort';
 import { useDragReorder } from '../drag';
 import { cardSrc, myPlayer, nameOf } from '../table-info';
@@ -66,7 +68,7 @@ interface GameScreenProps {
   paused: boolean;
   /** Zusätzliche Knöpfe, die in der Kopfzeile sichtbar bleiben. */
   tools: ReactNode;
-  /** Einträge für das Menü hinter dem Zahnrad (Einstellungen, Neue Runde …). */
+  /** Einträge für das Menü ☰ (Neue Runde, Online spielen …). Das Zahnrad öffnet die Einstellungen. */
   menu?: ReactNode;
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
@@ -92,7 +94,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
     const t = setTimeout(() => setResultShown(true), prefs.reportDelaySec * 1000);
     return () => clearTimeout(t);
   }, [finished, prefs.reportDelaySec, table.session.games.length]);
-  const paused = outerPaused || reportOpen;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const updatePrefs = usePrefsUpdate();
+  const paused = outerPaused || reportOpen || settingsOpen;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (blockUntil <= Date.now()) return;
@@ -116,8 +120,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   const [peekHold, setPeekHold] = useState(false);
   const canHold = alone && !ctl.remote;
   useEffect(() => {
-    if (canHold) ctl.setHold(peekHold || (prefs.speech && prefs.speechWait && speaking));
-  }, [canHold, peekHold, speaking, prefs.speech, prefs.speechWait]);
+    if (canHold) ctl.setHold(peekHold || settingsOpen || (prefs.speech && prefs.speechWait && speaking));
+  }, [canHold, peekHold, settingsOpen, speaking, prefs.speech, prefs.speechWait]);
   const handRef = useRef<HTMLDivElement>(null);
   // Tastenkürzel: T sagt den Stich an, W wiederholt die letzte Meldung, H springt in die Hand.
   useEffect(() => {
@@ -281,6 +285,39 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </div>
       ) : null;
 
+  const hasMenu = !!menu || !tutorial;
+  const gameSettings = (
+    <>
+      <label className="field">
+        Tempo
+        <select value={speed} onChange={(e) => setSpeed(e.target.value as Speed)}>
+          <option value="langsam">langsam</option>
+          <option value="normal">normal</option>
+          <option value="schnell">schnell</option>
+        </select>
+      </label>
+      {!tutorial && !ctl.remote && table.session.players.some((p) => p.computer) && (
+        <fieldset className="levels">
+          <legend>Spielstärke der Computer</legend>
+          {table.session.players.map((p, i) =>
+            p.computer ? (
+              <label key={i} className="field">
+                {p.name}
+                <select value={p.level ?? 'mittel'} onChange={(e) => changeLevel(i, e.target.value as BotLevel)}>
+                  {BOT_LEVELS.map((b) => (
+                    <option key={b} value={b}>
+                      {LEVEL_LABEL[b]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null,
+          )}
+        </fieldset>
+      )}
+    </>
+  );
+
   return (
 
     <>
@@ -301,42 +338,20 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         <div className="tools">
           {tools}
           <MuteButton />
-          <GearMenu>
-            <label className="field">
-              Tempo
-              <select value={speed} onChange={(e) => setSpeed(e.target.value as Speed)}>
-                <option value="langsam">langsam</option>
-                <option value="normal">normal</option>
-                <option value="schnell">schnell</option>
-              </select>
-            </label>
-            {!tutorial && !ctl.remote && (
-              <fieldset className="levels">
-                <legend>Spielstärke der Computer</legend>
-                {table.session.players.map((p, i) =>
-                  p.computer ? (
-                    <label key={i} className="field">
-                      {p.name}
-                      <select value={p.level ?? 'mittel'} onChange={(e) => changeLevel(i, e.target.value as BotLevel)}>
-                        {BOT_LEVELS.map((b) => (
-                          <option key={b} value={b}>
-                            {LEVEL_LABEL[b]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ) : null,
-                )}
-              </fieldset>
-            )}
-            {menu}
-            {!tutorial && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
-            {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
-              <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
-                {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
-              </button>
-            )}
-          </GearMenu>
+          {hasMenu && (
+            <GearMenu>
+              {menu}
+              {!tutorial && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
+              {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
+                <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
+                  {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+                </button>
+              )}
+            </GearMenu>
+          )}
+          <button className="icon-btn" aria-label="Einstellungen" title="Einstellungen" onClick={() => setSettingsOpen(true)}>
+            ⚙
+          </button>
         </div>
       </header>
 
@@ -507,12 +522,12 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
       )}
       {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
+      {settingsOpen && <Settings prefs={prefs} update={updatePrefs} game={gameSettings} onClose={() => setSettingsOpen(false)} />}
     </div>
     </>
   );
 }
 
-/** Zahnrad in der Kopfzeile: Einstellungen und seltene Aktionen, damit der Tisch Platz hat. */
 /** Ton schnell aus- und wieder einschalten (Ansagen, Erinnerungen), ohne die Einstellungen zu ändern. */
 function MuteButton() {
   const [on, setOn] = useState(isMuted);
@@ -532,6 +547,7 @@ function MuteButton() {
   );
 }
 
+/** Menü ☰ in der Kopfzeile: seltene Aktionen (Neue Runde, Online, Teilen …), damit der Tisch Platz hat. */
 export function GearMenu({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -544,7 +560,7 @@ export function GearMenu({ children }: { children: ReactNode }) {
   return (
     <details className="gear" ref={ref}>
       <summary aria-label="Menü" title="Menü">
-        ⚙
+        ☰
       </summary>
       <div
         className="gear-pop"

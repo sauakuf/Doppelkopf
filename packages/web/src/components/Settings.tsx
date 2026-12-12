@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
 import { type Prefs, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout, TABLE_LAYOUTS, type TableLayout } from '../prefs';
 import { REMINDER_SOUNDS, playAnnounceSound, playReminderSound } from '../notify';
@@ -10,177 +10,557 @@ import { Dialog } from './Dialog';
 import { CardMark } from './CardMark';
 import { speak, speechSupported } from '../speech';
 import { pushServerGuess, usePush } from '../push';
+import { usePrefsUpdate } from '../prefs-context';
 
-export function Settings({ prefs, update, onClose }: { prefs: Prefs; update: (p: Partial<Prefs>) => void; onClose: () => void }) {
-  const toggles: { key: 'showTotals' | 'highlightHighest'; label: string }[] = [
-    { key: 'showTotals', label: 'Punktestand anzeigen' },
-    { key: 'highlightHighest', label: 'Höchste Karte im Stich einrahmen' },
-  ];
+type Update = (p: Partial<Prefs>) => void;
+
+/** Themen der Einstellungen, in dieser Reihenfolge auf der Startseite. */
+export const SETTING_GROUPS = [
+  { id: 'aussehen', name: 'Aussehen', icon: '🎨', text: 'Hintergrund, Tisch, Handkarten, Kartenbild' },
+  { id: 'bedienung', name: 'Bedienung', icon: '👆', text: 'Karte legen, Ansage-Knopf, Tipps, Sortierung' },
+  { id: 'ansagen', name: 'Ansagen und Töne', icon: '📣', text: 'Einblendung, Ton, Sperre, Vibrieren' },
+  { id: 'erinnerungen', name: 'Erinnerungen', icon: '⏰', text: 'Erinnerung, Signal, Benachrichtigungen' },
+  { id: 'barrierefreiheit', name: 'Barrierefreiheit', icon: '♿', text: 'Farbprofil, Schriftgröße, Vorlesen' },
+] as const;
+export type SettingGroup = (typeof SETTING_GROUPS)[number]['id'];
+
+/** Eine einzelne Einstellung: gehört zu einem Thema und wird über Titel und Stichwörter gefunden. */
+export interface SettingItem {
+  id: string;
+  group: SettingGroup;
+  title: string;
+  /** Weitere Suchwörter (Synonyme), werden nicht angezeigt. */
+  keys?: string;
+  body: ReactNode;
+}
+
+/** Für die Suche: klein, ohne Umlaute und Satzzeichen. */
+export const norm = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ');
+
+/** Passt eine Einstellung zur Suche? Jedes Wort der Suche muss irgendwo vorkommen. */
+export function matches(item: { title: string; keys?: string; group?: SettingGroup }, query: string): boolean {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  const group = SETTING_GROUPS.find((g) => g.id === item.group);
+  const hay = norm(`${item.title} ${item.keys ?? ''} ${group?.name ?? ''}`);
+  return words.every((w) => hay.includes(w));
+}
+
+const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer' };
+
+/** Einstellungen: Startseite mit Suche, „Dieses Spiel“ und Themen; jedes Thema als eigene Seite. */
+export function Settings({ prefs, update, onClose, game }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode }) {
+  const [page, setPage] = useState<SettingGroup | null>(null);
+  const [query, setQuery] = useState('');
+  const items = settingItems(prefs, update);
+  const found = query.trim() ? items.filter((it) => matches(it, query)) : [];
+  const gameHit = !!game && matches(GAME_SEARCH, query);
+  const group = SETTING_GROUPS.find((g) => g.id === page);
+  const searching = !page && query.trim() !== '';
   return (
-    <Dialog title="Einstellungen" wide onClose={onClose}>
-      <h3 className="sub">Hintergrund</h3>
-      <div className="themes">
-        {THEMES.map((th) => (
-          <button key={th.id} aria-pressed={prefs.theme === th.id} onClick={() => update({ theme: th.id })}>
-            <i style={{ background: th.bg }} />
-            {th.name}
-          </button>
-        ))}
-      </div>
-      <Accessibility prefs={prefs} update={update} />
-      <h3 className="sub">Tisch</h3>
-      <div className="choices">
-        {TABLE_LAYOUTS.map((l) => (
-          <button key={l.id} className="choice" aria-pressed={prefs.tableLayout === l.id} onClick={() => update({ tableLayout: l.id })}>
-            <DemoTable layout={l.id} />
-            <b>{l.name}</b>
-            <span className="small">{l.text}</span>
-          </button>
-        ))}
-      </div>
-      <h3 className="sub">Handkarten</h3>
-      <div className="choices three">
-        {HAND_LAYOUTS.map((l) => (
-          <button key={l.id} className="choice" aria-pressed={prefs.handLayout === l.id} onClick={() => update({ handLayout: l.id })}>
-            <DemoHand layout={l.id} />
-            <b>{l.name}</b>
-            <span className="small">{l.text}</span>
-          </button>
-        ))}
-      </div>
-      <h3 className="sub">Karten</h3>
-      <div className="choices">
-        {[false, true].map((on) => (
-          <button key={String(on)} className="choice" aria-pressed={prefs.fourColor === on} onClick={() => update({ fourColor: on })}>
-            <span className="demo-cards">
-              {['karo-A', 'herz-A', 'kreuz-A', 'pik-A'].map((f) => (
-                <img key={f} src={on ? `${BASE}${f.startsWith('karo') || f.startsWith('kreuz') ? 'cards4' : 'cards'}/${f}-1.webp` : `${BASE}cards/${f}-1.webp`} alt="" />
-              ))}
-            </span>
-            <b>{on ? 'Vier Farben' : 'Klassisch'}</b>
-            <span className="small">{on ? 'Karo blau, Kreuz grün: leichter zu unterscheiden, auch bei Farbschwäche' : 'Karo und Herz rot, Kreuz und Pik schwarz'}</span>
-          </button>
-        ))}
-      </div>
-      <div className="choices">
-        {[false, true].map((on) => (
-          <button key={String(on)} className="choice" aria-pressed={prefs.confirmPlay === on} onClick={() => update({ confirmPlay: on })}>
-            <b>{on ? 'Mit Bestätigung' : 'Ein Tipp'}</b>
-            <span className="small">{on ? 'Erster Tipp hebt die Karte an, zweiter legt sie' : 'Karte wird sofort gelegt'}</span>
-          </button>
-        ))}
-      </div>
-      <label className="check">
-        <input type="checkbox" checked={prefs.tips} onChange={(e) => update({ tips: e.target.checked })} />
-        <span>
-          Tipp-Knopf beim Spielen
-          <span className="small"> (zeigt, welche Karte der Computer „Schwer“ legen würde; einmal oder dauerhaft)</span>
-        </span>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={prefs.vibrate} onChange={(e) => update({ vibrate: e.target.checked })} />
-        Vibrieren, wenn du am Zug bist und wenn du einen Stich bekommst (Android)
-      </label>
-      <h3 className="sub">Gelegte Karten</h3>
-      <div className="choices">
-        {[true, false].map((on) => (
-          <button key={String(on)} className="choice" aria-pressed={prefs.animate === on} onClick={() => update({ animate: on })}>
-            <DemoTrick animate={on} />
-            {on ? 'Mit Legeanimation' : 'Karte liegt sofort'}
-          </button>
-        ))}
-      </div>
-      <h3 className="sub">An- und Absagen</h3>
-      <div className="choices">
-        {(['klappe', 'zeile'] as const).map((m) => (
-          <button key={m} className="choice" aria-pressed={prefs.announceMode === m} onClick={() => update({ announceMode: m })}>
-            <DemoAnnounce mode={m} />
-            {m === 'klappe' ? 'Aufklappen über Knopf' : 'Immer als Zeile'}
-          </button>
-        ))}
-      </div>
-      <h3 className="sub">Nach dem letzten Stich</h3>
-      <label className="field">
-        Abrechnung öffnen nach
-        <select value={prefs.reportDelaySec} onChange={(e) => update({ reportDelaySec: Number(e.target.value) })}>
-          {REPORT_DELAYS.map((s) => (
-            <option key={s} value={s}>
-              {s} Sekunde{s === 1 ? '' : 'n'}
-            </option>
-          ))}
-        </select>
-      </label>
-      <h3 className="sub">Nach einer Ansage</h3>
-      <label className="field">
-        Karten sperren für
-        <select value={prefs.blockSeconds} onChange={(e) => update({ blockSeconds: Number(e.target.value) })}>
-          {[0, 1, 2, 3, 4, 5].map((s) => (
-            <option key={s} value={s}>
-              {s === 0 ? 'gar nicht' : `${s} Sekunde${s === 1 ? '' : 'n'}`}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={prefs.notifyVisual} onChange={(e) => update({ notifyVisual: e.target.checked })} />
-        Große Einblendung
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={prefs.notifySound} onChange={(e) => update({ notifySound: e.target.checked })} />
-        Ton
-      </label>
-      <p className="small">Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:</p>
-      <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} />
-      <h3 className="sub">Erinnerung, wenn du lange nicht reagierst</h3>
-      {(
-        [
-          ['remindDeclareSec', 'Vorbehalt und Armut'],
-          ['remindPlaySec', 'Karte legen'],
-        ] as const
-      ).map(([key, label]) => (
-        <label key={key} className="field">
-          {label}
-          <select value={prefs[key]} onChange={(e) => update({ [key]: Number(e.target.value) })}>
-            {REMIND_STEPS.map((s) => (
-              <option key={s} value={s}>
-                {s === 0 ? 'aus' : s < 60 ? `nach ${s} Sekunden` : `nach ${s / 60} Minute${s === 60 ? '' : 'n'}`}
-              </option>
+    <Dialog title={group ? group.name : 'Einstellungen'} wide onClose={onClose} onBack={page ? () => setPage(null) : undefined}>
+      {!page && (
+        <input
+          type="search"
+          className="settings-search"
+          placeholder="Einstellung suchen …"
+          aria-label="Einstellung suchen"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      {searching ? (
+        <div className="settings-results" role="region" aria-live="polite" aria-label="Suchergebnisse">
+          {gameHit && (
+            <section className="setting-hit">
+              <span className="setting-path">🃏 Dieses Spiel</span>
+              {game}
+            </section>
+          )}
+          {found.length === 0 && !gameHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
+          {found.map((it) => {
+            const g = SETTING_GROUPS.find((x) => x.id === it.group)!;
+            return (
+              <section key={it.id} className="setting-hit">
+                <button className="setting-path" onClick={() => { setQuery(''); setPage(it.group); }}>
+                  {g.icon} {g.name} ›
+                </button>
+                <h3 className="sub">{it.title}</h3>
+                {it.body}
+              </section>
+            );
+          })}
+        </div>
+      ) : page ? (
+        items
+          .filter((it) => it.group === page)
+          .map((it) => (
+            <section key={it.id} className="setting-item">
+              <h3 className="sub">{it.title}</h3>
+              {it.body}
+            </section>
+          ))
+      ) : (
+        <>
+          {game && (
+            <section className="settings-card" aria-labelledby="game-head">
+              <h3 className="card-head" id="game-head">
+                Dieses Spiel
+              </h3>
+              {game}
+            </section>
+          )}
+          <nav className="settings-groups" aria-label="Themen">
+            {SETTING_GROUPS.map((g) => (
+              <button key={g.id} className="settings-group" onClick={() => setPage(g.id)}>
+                <span className="ic" aria-hidden="true">
+                  {g.icon}
+                </span>
+                <span className="gt">
+                  <b>{g.name}</b>
+                  <span className="small">{g.text}</span>
+                </span>
+                <span className="chev" aria-hidden="true">
+                  ›
+                </span>
+              </button>
             ))}
-          </select>
-        </label>
-      ))}
-      <p className="small">Signal (antippen zum Auswählen, „Anhören“ zum Probehören):</p>
-      <div className="sounds">
-        {REMINDER_SOUNDS.map((s) => (
-          <div key={s.id} className={`sound ${prefs.reminderSound === s.id ? 'on' : ''}`}>
-            <button aria-pressed={prefs.reminderSound === s.id} onClick={() => { update({ reminderSound: s.id }); playReminderSound(s.id); }}>
-              {s.name}
-            </button>
-            <button className="listen" onClick={() => playReminderSound(s.id)} aria-label={`${s.name} anhören`}>
-              Anhören
-            </button>
-          </div>
-        ))}
-      </div>
-      <PushSettings />
-      <h3 className="sub">Sortierung im Normalspiel</h3>
-      <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
-      <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />
-      <h3 className="sub">Anzeige</h3>
-      {toggles.map((x) => (
-        <label key={x.key} className="check">
-          <input type="checkbox" checked={prefs[x.key]} onChange={(e) => update({ [x.key]: e.target.checked })} />
-          {x.label}
-        </label>
-      ))}
+          </nav>
+        </>
+      )}
       <div className="row end sticky-foot">
         <span className="small">Änderungen gelten sofort.</span>
-        <button className="primary" autoFocus onClick={onClose}>
+        {page && <button onClick={() => setPage(null)}>Zurück</button>}
+        <button className="primary" autoFocus={!page} onClick={onClose}>
           Fertig
         </button>
       </div>
     </Dialog>
   );
+}
+
+/** Alle Einstellungen als Liste; die Reihenfolge innerhalb eines Themas ist die Anzeigereihenfolge. */
+export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
+  const check = (key: keyof Prefs, label: ReactNode) => (
+    <label className="check">
+      <input type="checkbox" checked={prefs[key] as boolean} onChange={(e) => update({ [key]: e.target.checked })} />
+      <span>{label}</span>
+    </label>
+  );
+  const canSpeak = speechSupported();
+  return [
+    // ---- Aussehen
+    {
+      id: 'theme',
+      group: 'aussehen',
+      title: 'Hintergrund',
+      keys: 'farbe tisch filz holz hell dunkel thema design',
+      body: (
+        <div className="themes">
+          {THEMES.map((th) => (
+            <button key={th.id} aria-pressed={prefs.theme === th.id} onClick={() => update({ theme: th.id })}>
+              <i style={{ background: th.bg }} />
+              {th.name}
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'table',
+      group: 'aussehen',
+      title: 'Tisch',
+      keys: 'kompakt standard gegner layout anordnung handy klein',
+      body: (
+        <div className="choices">
+          {TABLE_LAYOUTS.map((l) => (
+            <button key={l.id} className="choice" aria-pressed={prefs.tableLayout === l.id} onClick={() => update({ tableLayout: l.id })}>
+              <DemoTable layout={l.id} />
+              <b>{l.name}</b>
+              <span className="small">{l.text}</span>
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'hand',
+      group: 'aussehen',
+      title: 'Handkarten',
+      keys: 'karten hand reihe zwei gross klein ueberlappend groesse',
+      body: (
+        <div className="choices three">
+          {HAND_LAYOUTS.map((l) => (
+            <button key={l.id} className="choice" aria-pressed={prefs.handLayout === l.id} onClick={() => update({ handLayout: l.id })}>
+              <DemoHand layout={l.id} />
+              <b>{l.name}</b>
+              <span className="small">{l.text}</span>
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'fourColor',
+      group: 'aussehen',
+      title: 'Kartenbild',
+      keys: 'karten vier farben vierfarbenblatt klassisch farbschwaeche karo kreuz',
+      body: (
+        <div className="choices">
+          {[false, true].map((on) => (
+            <button key={String(on)} className="choice" aria-pressed={prefs.fourColor === on} onClick={() => update({ fourColor: on })}>
+              <span className="demo-cards">
+                {['karo-A', 'herz-A', 'kreuz-A', 'pik-A'].map((f) => (
+                  <img key={f} src={on ? `${BASE}${f.startsWith('karo') || f.startsWith('kreuz') ? 'cards4' : 'cards'}/${f}-1.webp` : `${BASE}cards/${f}-1.webp`} alt="" />
+                ))}
+              </span>
+              <b>{on ? 'Vier Farben' : 'Klassisch'}</b>
+              <span className="small">{on ? 'Karo blau, Kreuz grün: leichter zu unterscheiden, auch bei Farbschwäche' : 'Karo und Herz rot, Kreuz und Pik schwarz'}</span>
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'animate',
+      group: 'aussehen',
+      title: 'Gelegte Karten',
+      keys: 'animation legeanimation bewegung stich karten',
+      body: (
+        <div className="choices">
+          {[true, false].map((on) => (
+            <button key={String(on)} className="choice" aria-pressed={prefs.animate === on} onClick={() => update({ animate: on })}>
+              <DemoTrick animate={on} />
+              {on ? 'Mit Legeanimation' : 'Karte liegt sofort'}
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'display',
+      group: 'aussehen',
+      title: 'Anzeige am Tisch',
+      keys: 'punktestand punkte hoechste karte einrahmen stich markieren',
+      body: (
+        <>
+          {check('showTotals', 'Punktestand anzeigen')}
+          {check('highlightHighest', 'Höchste Karte im Stich einrahmen')}
+        </>
+      ),
+    },
+    // ---- Bedienung
+    {
+      id: 'confirmPlay',
+      group: 'bedienung',
+      title: 'Karte legen',
+      keys: 'bestaetigung tippen antippen versehentlich doppelt klick karten',
+      body: (
+        <div className="choices">
+          {[false, true].map((on) => (
+            <button key={String(on)} className="choice" aria-pressed={prefs.confirmPlay === on} onClick={() => update({ confirmPlay: on })}>
+              <b>{on ? 'Mit Bestätigung' : 'Ein Tipp'}</b>
+              <span className="small">{on ? 'Erster Tipp hebt die Karte an, zweiter legt sie' : 'Karte wird sofort gelegt'}</span>
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'announceMode',
+      group: 'bedienung',
+      title: 'An- und Absagen',
+      keys: 'ansage absage re kontra keine 90 knopf zeile aufklappen',
+      body: (
+        <div className="choices">
+          {(['klappe', 'zeile'] as const).map((m) => (
+            <button key={m} className="choice" aria-pressed={prefs.announceMode === m} onClick={() => update({ announceMode: m })}>
+              <DemoAnnounce mode={m} />
+              {m === 'klappe' ? 'Aufklappen über Knopf' : 'Immer als Zeile'}
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'tips',
+      group: 'bedienung',
+      title: 'Tipps beim Spielen',
+      keys: 'tipp hilfe vorschlag computer schwer karte lernen',
+      body: check(
+        'tips',
+        <>
+          Tipp-Knopf beim Spielen
+          <span className="small"> (zeigt, welche Karte der Computer „Schwer“ legen würde; einmal oder dauerhaft)</span>
+        </>,
+      ),
+    },
+    {
+      id: 'order',
+      group: 'bedienung',
+      title: 'Sortierung im Normalspiel',
+      keys: 'sortieren reihenfolge karten hand ordnen trumpf',
+      body: (
+        <>
+          <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
+          <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />
+        </>
+      ),
+    },
+    {
+      id: 'reportDelay',
+      group: 'bedienung',
+      title: 'Nach dem letzten Stich',
+      keys: 'abrechnung ergebnis sekunden warten spielende',
+      body: (
+        <label className="field">
+          Abrechnung öffnen nach
+          <select value={prefs.reportDelaySec} onChange={(e) => update({ reportDelaySec: Number(e.target.value) })}>
+            {REPORT_DELAYS.map((s) => (
+              <option key={s} value={s}>
+                {s} Sekunde{s === 1 ? '' : 'n'}
+              </option>
+            ))}
+          </select>
+        </label>
+      ),
+    },
+    // ---- Ansagen und Töne
+    {
+      id: 'notify',
+      group: 'ansagen',
+      title: 'Meldung bei einer Ansage',
+      keys: 'ton toene sound geraeusch einblendung banner gross re kontra laut',
+      body: (
+        <>
+          {check('notifyVisual', 'Große Einblendung')}
+          {check('notifySound', 'Ton')}
+          <p className="small">Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:</p>
+          <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} />
+          <p className="small">Alle Töne kurz aus: der Lautsprecher-Knopf 🔊 oben am Tisch.</p>
+        </>
+      ),
+    },
+    {
+      id: 'block',
+      group: 'ansagen',
+      title: 'Nach einer Ansage',
+      keys: 'karten sperren sperre warten sekunden versehentlich',
+      body: (
+        <label className="field">
+          Karten sperren für
+          <select value={prefs.blockSeconds} onChange={(e) => update({ blockSeconds: Number(e.target.value) })}>
+            {[0, 1, 2, 3, 4, 5].map((s) => (
+              <option key={s} value={s}>
+                {s === 0 ? 'gar nicht' : `${s} Sekunde${s === 1 ? '' : 'n'}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ),
+    },
+    {
+      id: 'vibrate',
+      group: 'ansagen',
+      title: 'Vibrieren',
+      keys: 'vibration handy android am zug stich',
+      body: check('vibrate', 'Vibrieren, wenn du am Zug bist und wenn du einen Stich bekommst (Android)'),
+    },
+    // ---- Erinnerungen
+    {
+      id: 'remind',
+      group: 'erinnerungen',
+      title: 'Erinnerung, wenn du lange nicht reagierst',
+      keys: 'erinnern warten vorbehalt armut karte legen zeit minuten sekunden',
+      body: (
+        <>
+          {(
+            [
+              ['remindDeclareSec', 'Vorbehalt und Armut'],
+              ['remindPlaySec', 'Karte legen'],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="field">
+              {label}
+              <select value={prefs[key]} onChange={(e) => update({ [key]: Number(e.target.value) })}>
+                {REMIND_STEPS.map((s) => (
+                  <option key={s} value={s}>
+                    {s === 0 ? 'aus' : s < 60 ? `nach ${s} Sekunden` : `nach ${s / 60} Minute${s === 60 ? '' : 'n'}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </>
+      ),
+    },
+    {
+      id: 'sound',
+      group: 'erinnerungen',
+      title: 'Signal der Erinnerung',
+      keys: 'ton toene sound klang gong anhoeren',
+      body: (
+        <>
+          <p className="small">Antippen zum Auswählen, „Anhören“ zum Probehören:</p>
+          <div className="sounds">
+            {REMINDER_SOUNDS.map((s) => (
+              <div key={s.id} className={`sound ${prefs.reminderSound === s.id ? 'on' : ''}`}>
+                <button
+                  aria-pressed={prefs.reminderSound === s.id}
+                  onClick={() => {
+                    update({ reminderSound: s.id });
+                    playReminderSound(s.id);
+                  }}
+                >
+                  {s.name}
+                </button>
+                <button className="listen" onClick={() => playReminderSound(s.id)} aria-label={`${s.name} anhören`}>
+                  Anhören
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: 'push',
+      group: 'erinnerungen',
+      title: 'Benachrichtigungen (online)',
+      keys: 'push mitteilung benachrichtigen online am zug hintergrund app browser',
+      body: <PushSettings />,
+    },
+    // ---- Barrierefreiheit
+    {
+      id: 'colorProfile',
+      group: 'barrierefreiheit',
+      title: 'Farbprofil',
+      keys: 'farben farbenblind farbschwaeche kontrast re kontra rot gruen',
+      body: (
+        <div className="choices three">
+          {COLOR_PROFILES.map((c) => (
+            <button
+              key={c.id}
+              className="choice"
+              aria-pressed={prefs.colorProfile === c.id}
+              // Ein besonderes Profil schaltet die Farbzeichen und das Vierfarbenblatt gleich mit ein; beides lässt sich danach wieder abwählen.
+              onClick={() => update(c.id === 'standard' ? { colorProfile: c.id } : { colorProfile: c.id, suitMarks: true, fourColor: true })}
+            >
+              <span className={`profile-demo ${c.id}`} aria-hidden="true">
+                <span className="pd-re">{c.id === 'standard' ? '' : '▲ '}Re</span>
+                <span className="pd-kontra">{c.id === 'standard' ? '' : '● '}Kontra</span>
+              </span>
+              <b>{c.name}</b>
+              <span className="small">{c.text}</span>
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'suitMarks',
+      group: 'barrierefreiheit',
+      title: 'Farbzeichen',
+      keys: 'symbole karten ecke kreuz pik herz karo form farbenblind',
+      body: (
+        <>
+          {check(
+            'suitMarks',
+            <>
+              Farbzeichen groß auf den Karten
+              <span className="small"> (♣ ♠ ♥ ♦ und Wert in der Ecke: Farben an der Form erkennbar, nicht nur an der Farbe)</span>
+            </>,
+          )}
+          <span className={`marks-demo ${prefs.suitMarks ? 'suitmarks' : ''}`} aria-hidden="true">
+            {MARK_DEMO.map((id) => {
+              const [suit, rank] = id.split('-') as [string, string];
+              return (
+                <span key={id} className="mark-demo">
+                  <img src={faceSrc(id)} alt="" />
+                  <CardMark card={{ suit, rank, copy: 1 } as Card} />
+                </span>
+              );
+            })}
+          </span>
+        </>
+      ),
+    },
+    {
+      id: 'textScale',
+      group: 'barrierefreiheit',
+      title: 'Schriftgröße',
+      keys: 'schrift text gross groesser lesen zoom',
+      body: (
+        <div className="choices four" role="group" aria-label="Schriftgröße">
+          {TEXT_SCALES.map((t) => (
+            <button key={t} className="choice textscale" aria-pressed={prefs.textScale === t} onClick={() => update({ textScale: t })}>
+              <span style={{ fontSize: `${t}%` }} aria-hidden="true">
+                Aa
+              </span>
+              {t} %
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: 'speech',
+      group: 'barrierefreiheit',
+      title: 'Vorlesen',
+      keys: 'sprachausgabe sprache sprechen stimme ton tempo blind bildschirmleser',
+      body: canSpeak ? (
+        <>
+          {check(
+            'speech',
+            <>
+              Sprachausgabe
+              <span className="small"> (liest Ansagen, Vorbehalte, wer den Stich bekommt und „Du bist am Zug“ vor)</span>
+            </>,
+          )}
+          {prefs.speech && (
+            <div className="subopts">
+              {check('speechCards', 'Auch jede gelegte Karte der anderen vorlesen')}
+              {check('speechWait', 'Computer warten, bis fertig vorgelesen ist')}
+              <label className="field">
+                Sprechtempo
+                <select value={prefs.speechRate} onChange={(e) => update({ speechRate: Number(e.target.value) })}>
+                  {SPEECH_RATES.map((r) => (
+                    <option key={r.rate} value={r.rate}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button onClick={() => speak('Flauschiger Fuchs legt Kreuz Dame. Du bekommst den Stich, 25 Augen. Du bist am Zug.', prefs.speechRate, true)}>Probe anhören</button>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="small">Dieses Gerät bietet keine eingebaute Sprachausgabe an. Ein Bildschirmleser liest trotzdem alles vor.</p>
+      ),
+    },
+    {
+      id: 'keyboard',
+      group: 'barrierefreiheit',
+      title: 'Bildschirmleser und Tastatur',
+      keys: 'talkback voiceover nvda tastatur tasten kuerzel blind',
+      body: (
+        <p className="small">
+          Mit Bildschirmleser (TalkBack, VoiceOver, NVDA) werden gelegte Karten, Stiche und Ansagen auch ohne Sprachausgabe angesagt. Tastatur: <kbd>H</kbd> springt in die
+          Hand, <kbd>←</kbd> <kbd>→</kbd> wählen die Karte, <kbd>Eingabe</kbd> legt sie, <kbd>T</kbd> sagt den Stich an, <kbd>W</kbd> wiederholt die letzte Meldung.
+        </p>
+      ),
+    },
+  ];
 }
 
 export const DEMO_CARDS = ['kreuz-D-1', 'herz-10-1', 'karo-A-1'];
@@ -323,113 +703,11 @@ function DemoHand({ layout }: { layout: HandLayout }) {
 
 const MARK_DEMO = ['kreuz-D-1', 'pik-A-1', 'herz-10-1', 'karo-K-1'];
 
-/** Einstellungen für Menschen mit Seh- oder anderen Einschränkungen. */
-function Accessibility({ prefs, update }: { prefs: Prefs; update: (p: Partial<Prefs>) => void }) {
-  const canSpeak = speechSupported();
-  return (
-    <section aria-labelledby="a11y-head">
-      <h3 className="sub" id="a11y-head">
-        Barrierefreiheit
-      </h3>
-      <p className="small">Farbprofil</p>
-      <div className="choices three">
-        {COLOR_PROFILES.map((c) => (
-          <button
-            key={c.id}
-            className="choice"
-            aria-pressed={prefs.colorProfile === c.id}
-            // Ein besonderes Profil schaltet die Farbzeichen und das Vierfarbenblatt gleich mit ein; beides lässt sich danach wieder abwählen.
-            onClick={() => update(c.id === 'standard' ? { colorProfile: c.id } : { colorProfile: c.id, suitMarks: true, fourColor: true })}
-          >
-            <span className={`profile-demo ${c.id}`} aria-hidden="true">
-              <span className="pd-re">{c.id === 'standard' ? '' : '▲ '}Re</span>
-              <span className="pd-kontra">{c.id === 'standard' ? '' : '● '}Kontra</span>
-            </span>
-            <b>{c.name}</b>
-            <span className="small">{c.text}</span>
-          </button>
-        ))}
-      </div>
-      <label className="check">
-        <input type="checkbox" checked={prefs.suitMarks} onChange={(e) => update({ suitMarks: e.target.checked })} />
-        <span>
-          Farbzeichen groß auf den Karten
-          <span className="small"> (♣ ♠ ♥ ♦ und Wert in der Ecke: Farben an der Form erkennbar, nicht nur an der Farbe)</span>
-        </span>
-      </label>
-      <span className={`marks-demo ${prefs.suitMarks ? 'suitmarks' : ''}`} aria-hidden="true">
-        {MARK_DEMO.map((id) => {
-          const [suit, rank] = id.split('-') as [string, string];
-          return (
-            <span key={id} className="mark-demo">
-              <img src={faceSrc(id)} alt="" />
-              <CardMark card={{ suit, rank, copy: 1 } as Card} />
-            </span>
-          );
-        })}
-      </span>
-      <p className="small">Schriftgröße</p>
-      <div className="choices four" role="group" aria-label="Schriftgröße">
-        {TEXT_SCALES.map((t) => (
-          <button key={t} className="choice textscale" aria-pressed={prefs.textScale === t} onClick={() => update({ textScale: t })}>
-            <span style={{ fontSize: `${t}%` }} aria-hidden="true">
-              Aa
-            </span>
-            {t} %
-          </button>
-        ))}
-      </div>
-      <p className="small">Gelegte Karten und Ansagen vorlesen</p>
-      {canSpeak ? (
-        <>
-          <label className="check">
-            <input type="checkbox" checked={prefs.speech} onChange={(e) => update({ speech: e.target.checked })} />
-            <span>
-              Sprachausgabe
-              <span className="small"> (liest Ansagen, Vorbehalte, wer den Stich bekommt und „Du bist am Zug“ vor)</span>
-            </span>
-          </label>
-          {prefs.speech && (
-            <div className="subopts">
-              <label className="check">
-                <input type="checkbox" checked={prefs.speechCards} onChange={(e) => update({ speechCards: e.target.checked })} />
-                Auch jede gelegte Karte der anderen vorlesen
-              </label>
-              <label className="check">
-                <input type="checkbox" checked={prefs.speechWait} onChange={(e) => update({ speechWait: e.target.checked })} />
-                Computer warten, bis fertig vorgelesen ist
-              </label>
-              <label className="field">
-                Sprechtempo
-                <select value={prefs.speechRate} onChange={(e) => update({ speechRate: Number(e.target.value) })}>
-                  {SPEECH_RATES.map((r) => (
-                    <option key={r.rate} value={r.rate}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button onClick={() => speak('Flauschiger Fuchs legt Kreuz Dame. Du bekommst den Stich, 25 Augen. Du bist am Zug.', prefs.speechRate, true)}>Probe anhören</button>
-            </div>
-          )}
-        </>
-      ) : (
-        <p className="small">Dieses Gerät bietet keine eingebaute Sprachausgabe an. Ein Bildschirmleser liest trotzdem alles vor.</p>
-      )}
-      <p className="small">
-        Mit Bildschirmleser (TalkBack, VoiceOver, NVDA) werden gelegte Karten, Stiche und Ansagen auch ohne Sprachausgabe angesagt. Tastatur: <kbd>H</kbd> springt
-        in die Hand, <kbd>←</kbd> <kbd>→</kbd> wählen die Karte, <kbd>Eingabe</kbd> legt sie, <kbd>T</kbd> sagt den Stich an, <kbd>W</kbd> wiederholt die letzte Meldung.
-      </p>
-    </section>
-  );
-}
-
 /** Benachrichtigungen beim Online-Spiel (standardmäßig aus). */
 function PushSettings() {
   const p = usePush(pushServerGuess());
   return (
     <>
-      <h3 className="sub">Benachrichtigungen (online)</h3>
       <label className="check">
         <input type="checkbox" checked={p.on} disabled={p.busy || (!p.mode && !p.on)} onChange={(e) => void p.toggle(e.target.checked)} />
         Benachrichtigen, wenn ich am Tisch gebraucht werde
@@ -443,6 +721,20 @@ function PushSettings() {
       </p>
       {p.busy && <p className="small">Einen Moment …</p>}
       {p.note && <p className="small share-error">{p.note}</p>}
+    </>
+  );
+}
+
+/** Zahnrad, das die Einstellungen öffnet (für Seiten ohne Spieltisch, z. B. Tutorial-Lektionen). */
+export function SettingsButton({ prefs }: { prefs: Prefs }) {
+  const [open, setOpen] = useState(false);
+  const update = usePrefsUpdate();
+  return (
+    <>
+      <button className="icon-btn" aria-label="Einstellungen" title="Einstellungen" onClick={() => setOpen(true)}>
+        ⚙
+      </button>
+      {open && <Settings prefs={prefs} update={update} onClose={() => setOpen(false)} />}
     </>
   );
 }
