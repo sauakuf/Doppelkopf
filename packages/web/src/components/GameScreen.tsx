@@ -43,6 +43,7 @@ import { TableRulesIntro } from './TableRules';
 import { CardMark } from './CardMark';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
+import { type StatsMode, trackGame, trackSession } from '../usage-stats';
 
 /** Besonderheiten am Tisch während des Tutorials. */
 export interface TutorialTableOptions {
@@ -73,10 +74,12 @@ interface GameScreenProps {
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
   tutorial?: TutorialTableOptions;
+  /** Art des Tisches für die Nutzungsstatistik (ohne Angabe: Tutorial oder gegen Computer). */
+  statsMode?: StatsMode;
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNewRound, tutorial }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
   const { table, act, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Allein mit Computern gibt es keine Abstimmung: Der Mensch entscheidet sofort.
   const alone = humanCount(table.session) === 1;
@@ -86,6 +89,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
+  useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'));
   useEffect(() => {
     if (!finished) {
       setResultShown(false);
@@ -593,4 +597,20 @@ export function GearMenu({ children }: { children: ReactNode }) {
       </div>
     </details>
   );
+}
+
+/** Zählt beendete Spiele und Spielrunden für die Nutzungsstatistik, je einmal (nicht beim Laden eines Spielstands). */
+function useUsageStats(table: TableControl['table'], mode: StatsMode) {
+  const g = table.game;
+  const key = String(gameKeyOf(table));
+  const gameDone = g.phase === 'finished';
+  const sessionDone = !!table.session.finished;
+  const seen = useRef({ game: gameDone ? key : '', session: sessionDone });
+  useEffect(() => {
+    if (table.session.replay) return;
+    if (gameDone && seen.current.game !== key) trackGame(mode, g.contract?.type);
+    seen.current.game = gameDone ? key : '';
+    if (sessionDone && !seen.current.session) trackSession(mode);
+    seen.current.session = sessionDone;
+  }, [key, gameDone, sessionDone, mode, g.contract, table.session.replay]);
 }

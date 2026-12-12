@@ -26,7 +26,7 @@ export function setErrorContext(c: string) {
   context = c.slice(0, 120);
 }
 
-function serverBase(): string | null {
+export function serverBase(): string | null {
   const beta = loadBeta();
   if (beta?.server && /^https?:\/\//.test(beta.server)) return normServer(beta.server);
   try {

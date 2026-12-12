@@ -8,7 +8,7 @@ compatibility_date = "2026-11-01"
 directory = "../packages/web/dist"
 binding = "ASSETS"
 # Erst der Worker (Beta-Passwort) für Startseite und Server; Bilder und Skripte direkt (kostet keine Aufrufe).
-run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/usage", "/ratings", "/errors", "/push/*", "/liga/*", "/room/*"]
+run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/usage", "/ratings", "/errors", "/stats", "/push/*", "/liga/*", "/room/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -51,3 +51,11 @@ class_name = "PushStore"
 [[migrations]]
 tag = "v5-push"
 new_sqlite_classes = ["PushStore"]
+
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
+[[migrations]]
+tag = "v6-stats"
+new_sqlite_classes = ["Stats"]

@@ -73,7 +73,7 @@ body{margin:0;background:#f1eadb;color:#2a2318;font:16px/1.45 'Alegreya Sans',sy
 main{max-width:860px;margin:0 auto}h1{font:700 30px/1.1 'Alegreya SC',Georgia,serif;color:#8a6420;margin:0 0 4px}
 article{background:#f6efdf;border-radius:12px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 8px rgba(60,45,20,.12)}
 header{color:#6a5f48;font-size:14px}.msg{margin:6px 0;font-weight:600;word-break:break-word}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#fff;padding:8px;border-radius:8px}
-</style></head><body><main><h1>Fehlerberichte</h1><p>Die letzten ${rows.length} Meldungen (gleiche Fehler am selben Tag zusammengefasst, Zeiten deutscher Zeit).</p>${items}</main></body></html>`;
+</style></head><body><main><h1>Fehlerberichte</h1><p><a href="/stats" style="color:#1d5537;font-weight:700">Zur Nutzungsübersicht</a></p><p>Die letzten ${rows.length} Meldungen (gleiche Fehler am selben Tag zusammengefasst, Zeiten deutscher Zeit).</p>${items}</main></body></html>`;
 }
 
 /** Bericht an das Fehlerprotokoll (vom Server selbst). */

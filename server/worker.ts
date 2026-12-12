@@ -25,6 +25,8 @@ export { Usage } from './usage';
 export { ErrorLog } from './errors';
 export { PushStore } from './push-store';
 import { type PushKind, serverPush } from './push-store';
+export { Stats } from './stats';
+import { type ErrorSummary, type StatsDay, logStat, statsPage } from './stats';
 import { logServerError } from './errors';
 
 export interface Env {
@@ -36,6 +38,8 @@ export interface Env {
   ERRORS?: DurableObjectNamespace;
   /** Push-Benachrichtigungen (server/push.ts). */
   PUSH?: DurableObjectNamespace;
+  /** Nutzungsstatistik ohne personenbezogene Daten (server/stats.ts). */
+  STATS?: DurableObjectNamespace;
   ASSETS: Fetcher;
   /** Beta-Passwort (Worker-Secret). Ohne Secret ist der Server offen. */
   BETA_PASSWORD?: string;
@@ -133,6 +137,7 @@ export default {
       const fwd = new Request(new URL(url.pathname, 'https://push'), { method: 'POST', headers: { 'x-push-subject': url.origin }, body: await req.arrayBuffer() });
       return env.PUSH.get(env.PUSH.idFromName('push')).fetch(fwd);
     }
+    if (url.pathname === '/stats' && env.STATS) return statsRoute(req, url, env);
     if (url.pathname.startsWith('/liga/')) {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
       return ratingsStub(env).fetch(req);
@@ -147,6 +152,25 @@ export default {
 };
 
 const ratingsStub = (env: Env) => env.RATINGS.get(env.RATINGS.idFromName('global'));
+
+/** POST: Ereignis zählen (von der App, mit CORS). GET: Übersicht mit Fehlern der letzten Tage. */
+async function statsRoute(req: Request, url: URL, env: Env): Promise<Response> {
+  const cors = { 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' };
+  const stub = env.STATS!.get(env.STATS!.idFromName('stats'));
+  if (req.method === 'POST') {
+    const r = await stub.fetch('https://stats/add', { method: 'POST', body: await req.text() });
+    return new Response(r.body, { status: r.status, headers: cors });
+  }
+  if (req.method !== 'GET') return new Response('Nicht erlaubt', { status: 405 });
+  const data = (await (await stub.fetch('https://stats/days')).json()) as { days: StatsDay[]; totals: Record<string, number> };
+  if (url.searchParams.get('format') === 'json') return Response.json(data, { headers: { 'cache-control': 'no-store' } });
+  let errors: ErrorSummary[] | null = null;
+  if (env.ERRORS) {
+    const r = await env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch('https://errors/list?format=json').catch(() => null);
+    errors = r?.ok ? ((await r.json()) as ErrorSummary[]) : null;
+  }
+  return new Response(statsPage(data.days, data.totals, errors), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
 
 /** Rangliste aller Server-Tische (SQLite im Durable Object). */
 export class RatingsStore {
@@ -194,6 +218,7 @@ export class Room {
 
   /** Beendetes Spiel an die Rangliste melden (Fehler dort halten das Spiel nicht auf). */
   private reportGame = (g: FinishedGame) => {
+    logStat(this.env.STATS, { e: 'server-runde' });
     if (!this.env.RATINGS) return;
     ratingsStub(this.env)
       .fetch('https://ratings/game', { method: 'POST', body: JSON.stringify(g) })

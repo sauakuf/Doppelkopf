@@ -424,6 +424,7 @@ function HostGame({
       <EmojiContext.Provider value={emojis}>
       <GameScreen
         ctl={ctl}
+        statsMode="gastgeber"
         prefs={prefs}
         paused={paused}
         tools={
@@ -538,6 +539,7 @@ function ClientGame({
       <EmojiContext.Provider value={st.emojis ?? {}}>
       <GameScreen
         ctl={ctl}
+        statsMode={secret ? 'server' : 'mitspieler'}
         prefs={prefs}
         paused={paused}
         tools={

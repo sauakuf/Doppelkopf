@@ -11,6 +11,7 @@ import { CardMark } from './CardMark';
 import { speak, speechSupported } from '../speech';
 import { pushServerGuess, usePush } from '../push';
 import { usePrefsUpdate } from '../prefs-context';
+import { setStatsEnabled, statsEnabled } from '../usage-stats';
 
 type Update = (p: Partial<Prefs>) => void;
 
@@ -21,6 +22,7 @@ export const SETTING_GROUPS = [
   { id: 'ansagen', name: 'Ansagen und Töne', text: 'Einblendung, Ton, Sperre, Vibrieren' },
   { id: 'erinnerungen', name: 'Erinnerungen', text: 'Erinnerung, Signal, Benachrichtigungen' },
   { id: 'barrierefreiheit', name: 'Barrierefreiheit', text: 'Farbprofil, Schriftgröße, Vorlesen' },
+  { id: 'datenschutz', name: 'Datenschutz', text: 'Nutzungsstatistik' },
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number]['id'];
 
@@ -75,6 +77,8 @@ export function groupSummary(g: SettingGroup, p: Prefs): string {
       return [`Karte legen ${secs(p.remindPlaySec)}`, `Vorbehalt ${secs(p.remindDeclareSec)}`, name(REMINDER_SOUNDS, p.reminderSound)].join(' · ');
     case 'barrierefreiheit':
       return [name(COLOR_PROFILES, p.colorProfile), `Schrift ${p.textScale} %`, `Vorlesen ${onOff(p.speech)}`].join(' · ');
+    case 'datenschutz':
+      return `Nutzungsstatistik ${onOff(statsEnabled())}`;
   }
 }
 
@@ -577,6 +581,14 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
         </p>
       ),
     },
+    // ---- Datenschutz
+    {
+      id: 'stats',
+      group: 'datenschutz',
+      title: 'Anonyme Nutzungsstatistik',
+      keys: 'statistik daten datenschutz senden zustimmung anonym tracking',
+      body: <StatsToggle />,
+    },
   ];
 }
 
@@ -752,6 +764,30 @@ export function SettingsButton({ prefs }: { prefs: Prefs }) {
         ⚙
       </button>
       {open && <Settings prefs={prefs} update={update} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** Anonyme Nutzungsstatistik: standardmäßig aus, nur der Spieler selbst schaltet sie ein (gespeichert auf dem Gerät). */
+function StatsToggle() {
+  const [on, setOn] = useState(statsEnabled);
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            setStatsEnabled(e.target.checked);
+            setOn(e.target.checked);
+          }}
+        />
+        Anonyme Nutzungsstatistik senden
+      </label>
+      <p className="small">
+        Freiwillig und standardmäßig aus. Wenn du es einschaltest, wird nur gezählt, dass die App gestartet und ein Spiel beendet wurde (mit Art des Tisches und
+        Spielart), ohne Namen, Karten oder Gerätekennung. Du kannst es jederzeit wieder ausschalten.
+      </p>
     </>
   );
 }
