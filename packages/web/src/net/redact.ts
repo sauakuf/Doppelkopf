@@ -50,6 +50,8 @@ export function redactGame(g: GameState, viewer: Seat | null): GameState {
     ...(g.pendingSchweine ? { pendingSchweine: g.pendingSchweine.filter((p) => mine(p.holder)) } : {}),
     parties: SEATS.map((s) => (viewer === null ? publicParty(g, s) : knownParty(g, viewer, s))),
     actions: g.actions.map(action),
+    // Wer wo falsch bedient hat, bleibt geheim, bis es jemand aufdeckt.
+    ...(g.revokes ? { revokes: [] } : {}),
   };
 }
 

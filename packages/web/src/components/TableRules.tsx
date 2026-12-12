@@ -10,7 +10,7 @@ export function helpLines(t: Table): string[] {
   const names = (ps: number[] | undefined) => (ps ?? []).filter((p) => p < t.session.players.length).map((p) => playerName(t, p));
   const chance = names(r.winChancePlayers);
   const tips = names(r.tipsPlayers);
-  return [`Tipps: ${tips.length ? tips.join(', ') : 'für niemanden'}`, `Gewinnchance bei der Solowahl: ${chance.length ? chance.join(', ') : 'für niemanden'}`];
+  return [...(r.revoke ? ['Falsch bedienen ist erlaubt. Wer es bemerkt, ruft „Falsch bedient!“ (unten bei deiner Hand).'] : []), `Tipps: ${tips.length ? tips.join(', ') : 'für niemanden'}`, `Gewinnchance bei der Solowahl: ${chance.length ? chance.join(', ') : 'für niemanden'}`];
 }
 
 /** Online: Beim Start sehen alle die Regeln des Tisches und wer Hilfen bekommt. */

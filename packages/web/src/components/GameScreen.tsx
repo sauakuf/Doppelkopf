@@ -15,7 +15,12 @@ import {
   totalDeals,
   trumpScheme,
   simpleBotAction,
+  canAccuse,
+  revokeAllowedFor,
+  type Seat,
+  type AccuseSuit,
 } from '@doppelkopf/engine';
+import { AccuseDialog, accusationText } from './Accuse';
 import { type Speed, type TableControl, actorOf, gameKeyOf } from '../useTable';
 import { computeBotAction } from '../bot-client';
 import { announcementLabel } from '../labels';
@@ -172,7 +177,18 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   }, [sorted, manual, gameKey]);
   const handIds = hand.map(cardId);
   const drag = useDragReorder(handIds, (ids) => setManual({ key: gameKey, ids }));
-  const legal = useMemo(() => new Set(actor === h && g.phase === 'playing' ? legalPlays(g).map(cardId) : []), [g, actor, h]);
+  // Falsch bedienen: nur an Tischen, die es erlauben, und nur, wenn man es für sich nicht gesperrt hat.
+  const freePlay = revokeAllowedFor(g, h) && !prefs.revokeLock && !tutorial;
+  const legal = useMemo(
+    () => new Set(actor === h && g.phase === 'playing' ? (freePlay ? g.hands[h]! : legalPlays(g)).map(cardId) : []),
+    [g, actor, h, freePlay],
+  );
+  const [accusing, setAccusing] = useState(false);
+  const mayAccuse = !tutorial && !table.session.replay && canAccuse(g, h);
+  useEffect(() => {
+    if (!mayAccuse) setAccusing(false);
+  }, [mayAccuse]);
+  const accusations = g.accusations ?? [];
 
   const selecting =
     actor === h && (g.phase === 'armut-geben' || g.phase === 'armut-rueckgabe') ? (g.contract?.type === 'armut' ? g.contract.cardCount : 0) : 0;
@@ -427,6 +443,20 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 </button>
               </div>
             )}
+            {(mayAccuse && g.phase === 'playing') || (accusations.length > 0 && g.phase === 'playing') ? (
+              <div className="tipbar">
+                {mayAccuse && (
+                  <button className="accuse-btn" onClick={() => setAccusing(true)}>
+                    Falsch bedient!
+                  </button>
+                )}
+                {accusations.map((a, i) => (
+                  <span key={i} className="small accusations">
+                    {accusationText(a, name)}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             {canUndo && (
               <div className="tipbar">
                 <button onClick={ctl.undo}>↶ Karte zurücknehmen</button>
@@ -522,7 +552,13 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </button>
       )}
       {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
-        <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel ?? ctl.nextLabel} onToggleQuit={tutorial ? undefined : onQuit} />
+        <Result
+          table={table}
+          onNext={tutorial ? tutorial.onGameEnd : continueSession}
+          button={tutorial?.endLabel ?? ctl.nextLabel}
+          onToggleQuit={tutorial ? undefined : onQuit}
+          onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
+        />
       )}
       {quitAsk && !table.session.finished && table.session.endAfterDeals == null && (
         <QuitAlone
@@ -544,6 +580,18 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
       )}
       {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
+      {accusing && mayAccuse && (
+        <AccuseDialog
+          game={g}
+          human={h}
+          name={name}
+          onClose={() => setAccusing(false)}
+          onAccuse={(accused: Seat, suit: AccuseSuit) => {
+            setAccusing(false);
+            act({ type: 'accuse', seat: h, accused, suit });
+          }}
+        />
+      )}
       {settingsOpen && <Settings prefs={prefs} update={updatePrefs} game={gameSettings} onClose={() => setSettingsOpen(false)} />}
     </div>
     </>

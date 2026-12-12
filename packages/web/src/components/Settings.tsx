@@ -71,7 +71,7 @@ export function groupSummary(g: SettingGroup, p: Prefs): string {
     case 'aussehen':
       return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch'].join(' · ');
     case 'bedienung':
-      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', `Tipp-Knopf ${onOff(p.tips)}`].join(' · ');
+      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', `Tipp-Knopf ${onOff(p.tips)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
     case 'ansagen':
       return [`Einblendung ${onOff(p.notifyVisual)}`, `Ton ${onOff(p.notifySound)}`, p.blockSeconds ? `${p.blockSeconds} s Sperre` : 'keine Sperre', ...(p.vibrate ? ['Vibrieren'] : [])].join(' · ');
     case 'erinnerungen':
@@ -311,6 +311,25 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
             </button>
           ))}
         </div>
+      ),
+    },
+    {
+      id: 'revokeLock',
+      group: 'bedienung',
+      title: 'Falsch bedienen sperren',
+      keys: 'falsch bedienen bedienpflicht farbe vertippen versehentlich schummeln mogeln sperren',
+      body: (
+        <>
+          <div className="choices">
+            {[true, false].map((on) => (
+              <button key={String(on)} className="choice" aria-pressed={prefs.revokeLock === on} onClick={() => update({ revokeLock: on })}>
+                <b>{on ? 'Ja' : 'Nein'}</b>
+                <span className="small">{on ? 'Nur erlaubte Karten lassen sich legen, so vertippst du dich nicht' : 'An Tischen, die es erlauben, kannst du jede Karte legen'}</span>
+              </button>
+            ))}
+          </div>
+          <p className="small">Gilt nur an Tischen mit der Regel „Falsch bedienen erlaubt“. Sonst gilt immer die Bedienpflicht.</p>
+        </>
       ),
     },
     {

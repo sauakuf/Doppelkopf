@@ -39,6 +39,13 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
+- Falsch bedienen erlaubt (aus; `revoke`): Die Bedienpflicht wird nicht erzwungen, `GameState.revokes` merkt sich geheim,
+  wer wo falsch bedient hat. Wer es bemerkt, ruft „Falsch bedient!“ (Aktion `accuse` mit Spieler und Farbe; die Farbe der
+  falsch gelegten Karte oder die des Stichs zählt), bis zum Ende der Abrechnung. Stimmt es, endet das Spiel und der Schuldige
+  zahlt 3×W, die anderen bekommen je W (`revokePenalty`: verloren = Spielwert wie verloren + 1, fest = 1, fest-weiter = 1 und
+  das Spiel geht weiter, ddv = 4 + Absagen der Gegner). Ein falscher Ruf kostet −3 (je +1 für die anderen), danach ruft man in
+  diesem Spiel nicht mehr. Computer bedienen nie falsch und rufen, sobald es beweisbar ist (`botAccusation`): Leicht nie,
+  Mittel in der Hälfte der Fälle, Schwer immer. Persönlich: Einstellung „Falsch bedienen sperren“ (Standard ja).
 - `DDV_RULES` liefert die reinen Turnierregeln
 
 ### Tisch-Einstellungen (`TableSettings`)

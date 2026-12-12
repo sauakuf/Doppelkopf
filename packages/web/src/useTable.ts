@@ -9,6 +9,7 @@ import {
   type RoundOptions,
   actorOf,
   advance,
+  botAccusationOf,
   announcementTracker,
   botDelay,
   gameKeyOf,
@@ -23,6 +24,9 @@ import {
   undoLastPlay,
 } from './table-logic';
 export * from './table-logic';
+
+/** Pause, bevor ein Computer „Falsch bedient!“ ruft (ms). */
+const DELAY_ACCUSE = 900;
 
 export interface TableOptions {
   /** Wie lange nach einer An- oder Absage niemand eine Karte legen darf (ms). */
@@ -103,6 +107,12 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   useEffect(() => {
     const g = table.game;
     const actor = actorOf(g);
+    // Hat ein Computer ein Falschbedienen bemerkt, ruft er zuerst (kurz nachdem die Karte liegt).
+    const accusation = paused || hold ? null : botAccusationOf(table);
+    if (accusation) {
+      const id = window.setTimeout(() => act(accusation), DELAY_ACCUSE);
+      return () => window.clearTimeout(id);
+    }
     if (paused || hold || actor === null || actor === table.human || !isComputerSeat(table, actor)) return;
     // Rechnen (im Hintergrund) und Wartezeit laufen gleichzeitig; gezogen wird, wenn beides fertig ist.
     let cancelled = false;

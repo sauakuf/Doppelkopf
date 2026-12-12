@@ -186,7 +186,7 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   // im selben Spiel bringen eine Runde Bockspiele (je Spieler eins) dazu.
   let bockLeft = s.bockLeft ?? 0;
   if (game.config.bock && c.type !== 'geschmissen' && bockLeft > 0) bockLeft--;
-  if (s.settings.rules.bock && c.type !== 'geschmissen') {
+  if (s.settings.rules.bock && c.type !== 'geschmissen' && !report.result.aborted) {
     const r = report.result;
     const soloLost = c.type === 'solo' && r.winner !== 're';
     const tie = r.eyes.re === 120;

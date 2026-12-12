@@ -1,7 +1,7 @@
 import { type PflichtsoloMode, type Rank, type RuleSet, SCHWEIN_LEVELS, SOLO_KINDS, type SpecialKey, type SpecialScope } from '@doppelkopf/engine';
 import { SOLO_LABEL } from '../labels';
 import { useState } from 'react';
-import { PFLICHT_LABEL, PRESETS, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors } from '../rules';
+import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withRevoke } from '../rules';
 import { addOwnRules, loadOwnRules, ownRulesOf, saveOwnRules, type OwnRules } from '../own-rules';
 
 const RANK_LABEL: Partial<Record<Rank, string>> = { A: 'Karo Ass', '10': 'Karo 10', K: 'Karo König', '9': 'Karo 9' };
@@ -225,6 +225,32 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
           {check('schmeissenVolle', 'Schmeißen bei 7 Vollen', false, '(Asse und Zehnen)')}
           {check('schmeissenNeunen', 'Schmeißen bei 5 Neunen', !rules.withNines)}
           {check('schmeissenNichtsUeberHerzBube', 'Schmeißen, wenn kein Trumpf höher als Herz Bube')}
+        </fieldset>
+
+        <fieldset>
+          <legend>Falsch bedienen</legend>
+          <label className="check">
+            <input type="checkbox" checked={!!rules.revoke} onChange={(e) => onChange(withRevoke(rules, e.target.checked))} />
+            <span>
+              Falsch bedienen erlaubt
+              <span className="small">
+                {' '}
+                (die Bedienpflicht wird nicht erzwungen. Wer es bemerkt, ruft „Falsch bedient!“ und nennt Spieler und Farbe, die der Karte oder die des Stichs; das geht bis
+                zum Ende der Abrechnung. Wer zu Unrecht ruft, bekommt −3, die anderen je +1, und kann in diesem Spiel nicht mehr rufen. Computer bedienen nie falsch;
+                Mittel bemerkt es in der Hälfte der Fälle, Schwer immer.)
+              </span>
+            </span>
+          </label>
+          <label className={`field${rules.revoke ? '' : ' off'}`}>
+            <span>Strafe für den Erwischten</span>
+            <select value={rules.revokePenalty ?? 'verloren'} disabled={!rules.revoke} onChange={(e) => onChange(withRevoke(rules, true, e.target.value as NonNullable<RuleSet['revokePenalty']>))}>
+              {(Object.keys(REVOKE_PENALTY_LABEL) as (keyof typeof REVOKE_PENALTY_LABEL)[]).map((k) => (
+                <option key={k} value={k}>
+                  {REVOKE_PENALTY_LABEL[k]}
+                </option>
+              ))}
+            </select>
+          </label>
         </fieldset>
 
         <fieldset>
