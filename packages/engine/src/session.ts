@@ -255,6 +255,12 @@ export function quitVoteOutcome(votes: readonly QuitChoice[]): QuitChoice {
   return sofort > votes.length - sofort ? 'sofort' : 'volle-runden';
 }
 
+/**
+ * Rundet einen Punktestand auf Hundertstel und entfernt Gleitkommareste: Pflichtsolo-Anteile (z. B. ein Drittel)
+ * ergeben in der Summe sonst Werte wie 2.9999999999999996. „+ 0“ macht aus -0 eine 0.
+ */
+export const roundPoints = (n: number): number => Math.round(n * 100) / 100 + 0;
+
 function finishSession(s: SessionState): SessionState {
   const rules = s.settings.rules;
   const penalties: SessionState['penalties'] = [];
@@ -275,5 +281,6 @@ function finishSession(s: SessionState): SessionState {
   }
   const totals = s.totals.slice();
   for (const p of penalties) totals[p.player]! += p.points;
-  return { ...s, totals, penalties, finished: true };
+  // Anteile wie 1/3 summieren sich in Gleitkomma nicht exakt (z. B. 3.0000000000000004): auf Hundertstel runden.
+  return { ...s, totals: totals.map(roundPoints), penalties, finished: true };
 }

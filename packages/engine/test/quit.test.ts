@@ -82,4 +82,14 @@ describe('Vorzeitig aufhören', () => {
     expect(missing).toHaveLength(owing);
     for (const p of missing) expect(p.points).toBe(-2); // 5 Gaben = 2 angefangene Runden
   });
+
+  it('Pflichtsolo-Ausgleich ergibt glatte Endstände (keine Gleitkommareste wie 3.0000000000000004)', () => {
+    // Wie im gemeldeten Fall: nach 3 Spielen sofort beendet, alle vier schulden ihr Pflichtsolo.
+    // Jeder bekommt -1 und dreimal +1/3 – das ergibt in Gleitkomma nicht genau 0.
+    let s = playDeals(createSession(['A', 'B', 'C', 'D'], settings({ pflichtsolo: true })), 3, 1);
+    s = { ...s, owesPflichtsolo: [true, true, true, true], totals: [3, 3, -3, -3] };
+    s = resolveQuitVote(setQuitRequest(s, 0, true), ['sofort']);
+    expect(s.finished).toBe(true);
+    expect(s.totals).toEqual([3, 3, -3, -3]);
+  });
 });

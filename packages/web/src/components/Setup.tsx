@@ -5,6 +5,7 @@ import { PRESETS, ruleErrors, sanitizeRules } from '../rules';
 import { Dialog } from './Dialog';
 import { loadArchive } from '../persist';
 import type { RoundOptions } from '../useTable';
+import { formatPoints } from '../points';
 
 export const LEVEL_LABEL: Record<BotLevel, string> = {
   random: 'Random',
@@ -150,7 +151,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
                     {new Date(a.endedAt).toLocaleDateString('de-DE')} · {a.games} Spiele{a.endedEarly ? ', vorzeitig' : ''}
                   </span>
                   <span>
-                    {a.players.map((p) => `${p.name} ${p.total > 0 ? '+' : ''}${p.total}`).join(' · ')}
+                    {a.players.map((p) => `${p.name} ${formatPoints(p.total)}`).join(' · ')}
                   </span>
                 </li>
               ))}

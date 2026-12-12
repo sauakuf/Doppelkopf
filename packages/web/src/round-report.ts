@@ -1,11 +1,12 @@
-import type { SessionState } from '@doppelkopf/engine';
+import { roundPoints, type SessionState } from '@doppelkopf/engine';
 import { contractLabel } from './labels';
+import { formatPoints } from './points';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 /** „Ich hat geschmissen“, „mit Ich“ → richtiges Deutsch, wenn der eigene Name „Ich“ ist. */
 const ich = (t: string, myName: string) =>
   myName !== 'Ich' ? t : t.replace(/\bIch hat\b/g, 'Ich habe').replace(/\bmit Ich\b/g, 'mit mir').replace(/\bvon Ich\b/g, 'von mir');
-const fmt = (n: number) => signed(Math.round(n * 100) / 100).replace('.', ',');
+const fmt = formatPoints;
 
 /** Gesamtbericht einer Runde als Text: Endstand, dann jedes Spiel mit Ergebnis und Zwischenstand. */
 export function roundReportText(s: SessionState, myName = 'Du', me = 0, now = new Date()): string {
@@ -67,8 +68,8 @@ export function roundReportCsv(s: SessionState, myName = 'Du', me = 0): string {
   if (s.penalties.length) {
     const sum = s.players.map(() => 0);
     for (const p of s.penalties) sum[p.player]! += p.points;
-    rows.push(['', 'Pflichtsolo-Ausgleich', '', '', '', ...sum.map((v) => Math.round(v * 100) / 100)]);
+    rows.push(['', 'Pflichtsolo-Ausgleich', '', '', '', ...sum.map(roundPoints)]);
   }
-  rows.push(['', 'Endstand', '', '', '', ...s.totals.map((v) => Math.round(v * 100) / 100)]);
+  rows.push(['', 'Endstand', '', '', '', ...s.totals.map(roundPoints)]);
   return rows.map((r) => r.map(esc).join(';')).join('\n');
 }

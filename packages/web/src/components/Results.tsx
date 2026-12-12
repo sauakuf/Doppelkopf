@@ -22,6 +22,7 @@ import { computeReview } from '../bot-client';
 import { ShareButton, TextShareButton, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
+import { formatPoints } from '../points';
 
 export interface ResultViewProps {
   result: GameResult;
@@ -301,7 +302,7 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
         {rows.map((r) => (
           <li key={r.name}>
             <span>{r.name}</span>
-            <span className="num">{r.total > 0 ? `+${r.total}` : r.total}</span>
+            <span className="num">{formatPoints(r.total)}</span>
           </li>
         ))}
       </ol>

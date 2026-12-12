@@ -11,6 +11,7 @@ import { partyLabel } from "../labels";
 import { contractLabel, dealInfo, myPlayer, nameOf } from "../table-info";
 import { rulesSummary } from "../rules";
 import { rulesName } from "../own-rules";
+import { formatPoints } from "../points";
 
 /** Seitenleiste: dieses Spiel, Punktestand, Geber. Im Tutorial (`tutorial`) nur „Dieses Spiel“ und darunter `children` (die Tipps). */
 export function Scores({
@@ -106,7 +107,7 @@ export function Scores({
                   </td>
                   {prefs.showTotals && (
                     <td className="num">
-                      {p.total > 0 ? `+${p.total}` : p.total}
+                      {formatPoints(p.total)}
                     </td>
                   )}
                 </tr>
