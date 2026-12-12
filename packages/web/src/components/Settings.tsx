@@ -12,6 +12,7 @@ import { speak, speechSupported } from '../speech';
 import { pushServerGuess, usePush } from '../push';
 import { usePrefsUpdate } from '../prefs-context';
 import { setStatsEnabled, statsEnabled } from '../usage-stats';
+import { errorReportsEnabled, setErrorReportsEnabled } from '../error-report';
 
 type Update = (p: Partial<Prefs>) => void;
 
@@ -22,7 +23,7 @@ export const SETTING_GROUPS = [
   { id: 'ansagen', name: 'Ansagen und Töne', text: 'Einblendung, Ton, Sperre, Vibrieren' },
   { id: 'erinnerungen', name: 'Erinnerungen', text: 'Erinnerung, Signal, Benachrichtigungen' },
   { id: 'barrierefreiheit', name: 'Barrierefreiheit', text: 'Farbprofil, Schriftgröße, Vorlesen' },
-  { id: 'datenschutz', name: 'Datenschutz', text: 'Nutzungsstatistik' },
+  { id: 'datenschutz', name: 'Datenschutz', text: 'Nutzungsstatistik, Fehlerberichte' },
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number]['id'];
 
@@ -78,7 +79,7 @@ export function groupSummary(g: SettingGroup, p: Prefs): string {
     case 'barrierefreiheit':
       return [name(COLOR_PROFILES, p.colorProfile), `Schrift ${p.textScale} %`, `Vorlesen ${onOff(p.speech)}`].join(' · ');
     case 'datenschutz':
-      return `Nutzungsstatistik ${onOff(statsEnabled())}`;
+      return `Nutzungsstatistik ${onOff(statsEnabled())} · Fehlerberichte ${onOff(errorReportsEnabled())}`;
   }
 }
 
@@ -589,6 +590,13 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
       keys: 'statistik daten datenschutz senden zustimmung anonym tracking',
       body: <StatsToggle />,
     },
+    {
+      id: 'errors',
+      group: 'datenschutz',
+      title: 'Fehlerberichte',
+      keys: 'fehler absturz bericht datenschutz senden widerspruch',
+      body: <ErrorsToggle />,
+    },
   ];
 }
 
@@ -787,6 +795,30 @@ function StatsToggle() {
       <p className="small">
         Freiwillig und standardmäßig aus. Wenn du es einschaltest, wird nur gezählt, dass die App gestartet und ein Spiel beendet wurde (mit Art des Tisches und
         Spielart), ohne Namen, Karten oder Gerätekennung. Du kannst es jederzeit wieder ausschalten.
+      </p>
+    </>
+  );
+}
+
+/** Fehlerberichte bei Abstürzen: standardmäßig an, der Spieler kann widersprechen. */
+function ErrorsToggle() {
+  const [on, setOn] = useState(errorReportsEnabled);
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            setErrorReportsEnabled(e.target.checked);
+            setOn(e.target.checked);
+          }}
+        />
+        Fehlerberichte senden
+      </label>
+      <p className="small">
+        Stürzt das Spiel ab, geht eine kurze technische Fehlermeldung (Fehlertext, Stelle im Programm, Browser) an unseren Server, damit wir den Fehler beheben können. Ohne
+        Namen und ohne Karten. Du kannst das hier jederzeit ausschalten.
       </p>
     </>
   );

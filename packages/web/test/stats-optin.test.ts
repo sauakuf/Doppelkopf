@@ -8,6 +8,7 @@ vi.stubGlobal('localStorage', {
 });
 
 const { setStatsEnabled, statsEnabled } = await import('../src/usage-stats');
+const { errorReportsEnabled, reportError, setErrorReportsEnabled } = await import('../src/error-report');
 
 describe('Nutzungsstatistik nur mit Zustimmung', () => {
   beforeEach(() => store.clear());
@@ -23,5 +24,18 @@ describe('Nutzungsstatistik nur mit Zustimmung', () => {
     expect(statsEnabled()).toBe(true);
     setStatsEnabled(false);
     expect(statsEnabled()).toBe(false);
+  });
+});
+
+describe('Fehlerberichte mit Widerspruch', () => {
+  beforeEach(() => store.clear());
+  it('sind ohne Zutun an, ausgeschaltet geht nichts hinaus', () => {
+    expect(errorReportsEnabled()).toBe(true);
+    setErrorReportsEnabled(false);
+    const sent: string[] = [];
+    expect(reportError({ kind: 'error', message: 'test-aus' }, (u) => sent.push(u))).toBe(false);
+    expect(sent).toEqual([]);
+    setErrorReportsEnabled(true);
+    expect(errorReportsEnabled()).toBe(true);
   });
 });
