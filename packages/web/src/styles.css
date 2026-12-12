@@ -833,9 +833,9 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .dialog .acc-head { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; min-height: 56px; }
 .dialog .acc-head:hover:not(:disabled) { background: rgba(34, 29, 20, 0.04); }
 .dialog .acc-head:disabled { cursor: default; opacity: 1; }
-.acc-head .ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; font-size: 1.1875rem; border-radius: 10px; background: rgba(34, 29, 20, 0.08); }
 .acc-head .gt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .acc-head .gt b { font-weight: 500; font-size: 1.0625rem; }
 .acc-head .chev { color: #a89a7a; font-size: 1rem; }
 .acc-body { padding: 0 12px 10px; border-top: 1px solid rgba(34, 29, 20, 0.1); }
 .setting-item + .setting-item { border-top: 1px solid rgba(34, 29, 20, 0.1); margin-top: 8px; padding-top: 2px; }
+.mute-icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

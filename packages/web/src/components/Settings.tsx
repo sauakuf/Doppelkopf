@@ -16,11 +16,11 @@ type Update = (p: Partial<Prefs>) => void;
 
 /** Themen der Einstellungen, in dieser Reihenfolge auf der Startseite. */
 export const SETTING_GROUPS = [
-  { id: 'aussehen', name: 'Aussehen', icon: '🎨', text: 'Hintergrund, Tisch, Handkarten, Kartenbild' },
-  { id: 'bedienung', name: 'Bedienung', icon: '👆', text: 'Karte legen, Ansage-Knopf, Tipps, Sortierung' },
-  { id: 'ansagen', name: 'Ansagen und Töne', icon: '📣', text: 'Einblendung, Ton, Sperre, Vibrieren' },
-  { id: 'erinnerungen', name: 'Erinnerungen', icon: '⏰', text: 'Erinnerung, Signal, Benachrichtigungen' },
-  { id: 'barrierefreiheit', name: 'Barrierefreiheit', icon: '♿', text: 'Farbprofil, Schriftgröße, Vorlesen' },
+  { id: 'aussehen', name: 'Aussehen', text: 'Hintergrund, Tisch, Handkarten, Kartenbild' },
+  { id: 'bedienung', name: 'Bedienung', text: 'Karte legen, Ansage-Knopf, Tipps, Sortierung' },
+  { id: 'ansagen', name: 'Ansagen und Töne', text: 'Einblendung, Ton, Sperre, Vibrieren' },
+  { id: 'erinnerungen', name: 'Erinnerungen', text: 'Erinnerung, Signal, Benachrichtigungen' },
+  { id: 'barrierefreiheit', name: 'Barrierefreiheit', text: 'Farbprofil, Schriftgröße, Vorlesen' },
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number]['id'];
 
@@ -134,9 +134,6 @@ export function Settings({ prefs, update, onClose, game }: { prefs: Prefs; updat
                 setOpen(expanded && !searching ? null : g.id);
               }}
             >
-              <span className="ic" aria-hidden="true">
-                {g.icon}
-              </span>
               <span className="gt">
                 <b>{g.name}</b>
                 <span className="small">{searching ? (empty ? 'kein Treffer' : `${mine.length} Treffer`) : groupSummary(g.id, prefs)}</span>
@@ -366,7 +363,7 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
           {check('notifySound', 'Ton')}
           <p className="small">Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:</p>
           <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} />
-          <p className="small">Alle Töne kurz aus: der Lautsprecher-Knopf 🔊 oben am Tisch.</p>
+          <p className="small">Alle Töne kurz aus: der Lautsprecher-Knopf oben am Tisch.</p>
         </>
       ),
     },
