@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DEFAULT_PREFS } from '../src/prefs';
-import { SETTING_GROUPS, Settings, matches, settingItems } from '../src/components/Settings';
+import { SETTING_GROUPS, Settings, groupSummary, matches, settingItems } from '../src/components/Settings';
 
 const items = settingItems(DEFAULT_PREFS, () => {});
 const find = (q: string) => items.filter((it) => matches(it, q)).map((it) => it.id);
@@ -25,10 +25,21 @@ describe('Einstellungen durchsuchen', () => {
     expect(find('')).toEqual([]);
     expect(find('xyzzy')).toEqual([]);
   });
-  it('Startseite zeigt Suche, Dieses Spiel und alle Themen', () => {
+  it('Seite zeigt Suche, „Häufig“ und alle Themen zugeklappt mit Zusammenfassung', () => {
     const html = renderToStaticMarkup(<Settings prefs={DEFAULT_PREFS} update={() => {}} onClose={() => {}} game={<span>TEMPO-BLOCK</span>} />);
     expect(html).toContain('Einstellung suchen');
+    expect(html).toContain('Häufig');
     expect(html).toContain('TEMPO-BLOCK');
-    for (const g of SETTING_GROUPS) expect(html).toContain(g.name);
+    expect(html).toContain('Schriftgröße');
+    for (const g of SETTING_GROUPS) {
+      expect(html).toContain(g.name);
+      expect(html).toContain(groupSummary(g.id, DEFAULT_PREFS).replace(/&/g, '&amp;'));
+    }
+    expect(html).not.toContain('aria-expanded="true"');
+  });
+  it('Zusammenfassung folgt den Einstellungen', () => {
+    expect(groupSummary('barrierefreiheit', { ...DEFAULT_PREFS, textScale: 150, speech: true })).toContain('Schrift 150 %');
+    expect(groupSummary('barrierefreiheit', { ...DEFAULT_PREFS, speech: true })).toContain('Vorlesen an');
+    expect(groupSummary('bedienung', { ...DEFAULT_PREFS, confirmPlay: true })).toContain('Mit Bestätigung');
   });
 });

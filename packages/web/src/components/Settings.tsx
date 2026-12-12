@@ -55,92 +55,112 @@ export function matches(item: { title: string; keys?: string; group?: SettingGro
   return words.every((w) => hay.includes(w));
 }
 
+const COMMON_SEARCH = { title: 'Häufig', keys: 'ton toene sound schrift schriftgroesse text gross' };
 const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer' };
 
-/** Einstellungen: Startseite mit Suche, „Dieses Spiel“ und Themen; jedes Thema als eigene Seite. */
+const onOff = (on: boolean) => (on ? 'an' : 'aus');
+const secs = (s: number) => (s === 0 ? 'aus' : s < 60 ? `${s} s` : `${s / 60} min`);
+
+/** Eine Zeile je Thema: was gerade eingestellt ist (zugeklappt sichtbar). */
+export function groupSummary(g: SettingGroup, p: Prefs): string {
+  const name = <T extends { id: string; name: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.name ?? id;
+  switch (g) {
+    case 'aussehen':
+      return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch'].join(' · ');
+    case 'bedienung':
+      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', `Tipp-Knopf ${onOff(p.tips)}`].join(' · ');
+    case 'ansagen':
+      return [`Einblendung ${onOff(p.notifyVisual)}`, `Ton ${onOff(p.notifySound)}`, p.blockSeconds ? `${p.blockSeconds} s Sperre` : 'keine Sperre', ...(p.vibrate ? ['Vibrieren'] : [])].join(' · ');
+    case 'erinnerungen':
+      return [`Karte legen ${secs(p.remindPlaySec)}`, `Vorbehalt ${secs(p.remindDeclareSec)}`, name(REMINDER_SOUNDS, p.reminderSound)].join(' · ');
+    case 'barrierefreiheit':
+      return [name(COLOR_PROFILES, p.colorProfile), `Schrift ${p.textScale} %`, `Vorlesen ${onOff(p.speech)}`].join(' · ');
+  }
+}
+
+/** Einstellungen auf einer Seite: oben „Häufig“, darunter die Themen zum Aufklappen; die Suche klappt passende Themen auf. */
 export function Settings({ prefs, update, onClose, game }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode }) {
-  const [page, setPage] = useState<SettingGroup | null>(null);
+  const [open, setOpen] = useState<SettingGroup | null>(null);
   const [query, setQuery] = useState('');
   const items = settingItems(prefs, update);
-  const found = query.trim() ? items.filter((it) => matches(it, query)) : [];
-  const gameHit = !!game && matches(GAME_SEARCH, query);
-  const group = SETTING_GROUPS.find((g) => g.id === page);
-  const searching = !page && query.trim() !== '';
+  const searching = query.trim() !== '';
+  const hits = searching ? items.filter((it) => matches(it, query)) : items;
+  const gameHit = !searching || (!!game && matches(GAME_SEARCH, query)) || matches(COMMON_SEARCH, query);
   return (
-    <Dialog title={group ? group.name : 'Einstellungen'} wide onClose={onClose} onBack={page ? () => setPage(null) : undefined}>
-      {!page && (
-        <input
-          type="search"
-          className="settings-search"
-          placeholder="Einstellung suchen …"
-          aria-label="Einstellung suchen"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+    <Dialog title="Einstellungen" wide onClose={onClose}>
+      <input
+        type="search"
+        className="settings-search"
+        placeholder="Einstellung suchen …"
+        aria-label="Einstellung suchen"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {gameHit && (
+        <section className="settings-card" aria-labelledby="common-head">
+          <h3 className="card-head" id="common-head">
+            Häufig
+          </h3>
+          {game}
+          <label className="check">
+            <input type="checkbox" checked={prefs.notifySound} onChange={(e) => update({ notifySound: e.target.checked })} />
+            <span>Ton bei Ansagen</span>
+          </label>
+          <label className="field">
+            Schriftgröße
+            <select value={prefs.textScale} onChange={(e) => update({ textScale: Number(e.target.value) })}>
+              {TEXT_SCALES.map((t) => (
+                <option key={t} value={t}>
+                  {t} %
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
       )}
-      {searching ? (
-        <div className="settings-results" role="region" aria-live="polite" aria-label="Suchergebnisse">
-          {gameHit && (
-            <section className="setting-hit">
-              <span className="setting-path">🃏 Dieses Spiel</span>
-              {game}
-            </section>
-          )}
-          {found.length === 0 && !gameHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
-          {found.map((it) => {
-            const g = SETTING_GROUPS.find((x) => x.id === it.group)!;
-            return (
-              <section key={it.id} className="setting-hit">
-                <button className="setting-path" onClick={() => { setQuery(''); setPage(it.group); }}>
-                  {g.icon} {g.name} ›
-                </button>
-                <h3 className="sub">{it.title}</h3>
-                {it.body}
-              </section>
-            );
-          })}
-        </div>
-      ) : page ? (
-        items
-          .filter((it) => it.group === page)
-          .map((it) => (
-            <section key={it.id} className="setting-item">
-              <h3 className="sub">{it.title}</h3>
-              {it.body}
-            </section>
-          ))
-      ) : (
-        <>
-          {game && (
-            <section className="settings-card" aria-labelledby="game-head">
-              <h3 className="card-head" id="game-head">
-                Dieses Spiel
-              </h3>
-              {game}
-            </section>
-          )}
-          <nav className="settings-groups" aria-label="Themen">
-            {SETTING_GROUPS.map((g) => (
-              <button key={g.id} className="settings-group" onClick={() => setPage(g.id)}>
-                <span className="ic" aria-hidden="true">
-                  {g.icon}
-                </span>
-                <span className="gt">
-                  <b>{g.name}</b>
-                  <span className="small">{g.text}</span>
-                </span>
-                <span className="chev" aria-hidden="true">
-                  ›
-                </span>
-              </button>
-            ))}
-          </nav>
-        </>
-      )}
+      {searching && hits.length === 0 && !gameHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
+      {SETTING_GROUPS.map((g) => {
+        const mine = hits.filter((it) => it.group === g.id);
+        const expanded = searching ? mine.length > 0 : open === g.id;
+        const empty = searching && mine.length === 0;
+        return (
+          <section key={g.id} className={`acc ${expanded ? 'open' : ''} ${empty ? 'dim' : ''}`}>
+            <button
+              className="acc-head"
+              aria-expanded={expanded}
+              disabled={empty}
+              onClick={() => {
+                if (searching) setQuery('');
+                setOpen(expanded && !searching ? null : g.id);
+              }}
+            >
+              <span className="ic" aria-hidden="true">
+                {g.icon}
+              </span>
+              <span className="gt">
+                <b>{g.name}</b>
+                <span className="small">{searching ? (empty ? 'kein Treffer' : `${mine.length} Treffer`) : groupSummary(g.id, prefs)}</span>
+              </span>
+              <span className="chev" aria-hidden="true">
+                {expanded ? '▴' : '▾'}
+              </span>
+            </button>
+            {expanded && (
+              <div className="acc-body">
+                {mine.map((it) => (
+                  <section key={it.id} className="setting-item">
+                    <h3 className="sub">{it.title}</h3>
+                    {it.body}
+                  </section>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
       <div className="row end sticky-foot">
         <span className="small">Änderungen gelten sofort.</span>
-        {page && <button onClick={() => setPage(null)}>Zurück</button>}
-        <button className="primary" autoFocus={!page} onClick={onClose}>
+        <button className="primary" onClick={onClose}>
           Fertig
         </button>
       </div>

@@ -250,8 +250,8 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
 
 function inviteText(code: string, cfg: NetConfig) {
   return cfg.way === 'server'
-    ? `Komm an meinen Doppelkopf-Tisch! Menü ☰ → „Online spielen“ → „Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → Code ${code}`
-    : `Komm an meinen Doppelkopf-Tisch! Menü ☰ → „Online spielen“ → Code ${code}`;
+    ? `Komm an meinen Doppelkopf-Tisch! Zahnrad → „Online spielen“ → „Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → Code ${code}`
+    : `Komm an meinen Doppelkopf-Tisch! Zahnrad → „Online spielen“ → Code ${code}`;
 }
 
 /** Gastgeber: Warteraum, dann das Spiel. */

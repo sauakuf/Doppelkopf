@@ -17,7 +17,7 @@ export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => Shar
   const share = async () => {
     const g = game();
     const code = await encodeShared(g);
-    let intro = 'Doppelkopf-Spiel zum Nachspielen (Menü ☰ → „Spiel einfügen“).';
+    let intro = 'Doppelkopf-Spiel zum Nachspielen (Zahnrad → „Spiel einfügen“).';
     try {
       intro = describeShared(g);
     } catch {

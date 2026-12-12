@@ -68,7 +68,7 @@ interface GameScreenProps {
   paused: boolean;
   /** Zusätzliche Knöpfe, die in der Kopfzeile sichtbar bleiben. */
   tools: ReactNode;
-  /** Einträge für das Menü ☰ (Neue Runde, Online spielen …). Das Zahnrad öffnet die Einstellungen. */
+  /** Einträge für das Zahnrad-Menü unter „Einstellungen“ (Neue Runde, Online spielen …). */
   menu?: ReactNode;
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
@@ -285,7 +285,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </div>
       ) : null;
 
-  const hasMenu = !!menu || !tutorial;
+  const bots = table.session.players.flatMap((p, i) => (p.computer ? [i] : []));
+  const botLevels = new Set(bots.map((i) => table.session.players[i]!.level ?? 'mittel'));
+  const sameLevel = botLevels.size === 1 ? [...botLevels][0]! : null;
   const gameSettings = (
     <>
       <label className="field">
@@ -296,24 +298,42 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           <option value="schnell">schnell</option>
         </select>
       </label>
-      {!tutorial && !ctl.remote && table.session.players.some((p) => p.computer) && (
-        <fieldset className="levels">
-          <legend>Spielstärke der Computer</legend>
-          {table.session.players.map((p, i) =>
-            p.computer ? (
-              <label key={i} className="field">
-                {p.name}
-                <select value={p.level ?? 'mittel'} onChange={(e) => changeLevel(i, e.target.value as BotLevel)}>
-                  {BOT_LEVELS.map((b) => (
-                    <option key={b} value={b}>
-                      {LEVEL_LABEL[b]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null,
+      {!tutorial && !ctl.remote && bots.length > 0 && (
+        <>
+          <label className="field">
+            Spielstärke {bots.length > 1 ? '(alle Computer)' : `(${table.session.players[bots[0]!]!.name})`}
+            <select
+              value={sameLevel ?? ''}
+              onChange={(e) => {
+                for (const i of bots) changeLevel(i, e.target.value as BotLevel);
+              }}
+            >
+              {sameLevel === null && <option value="">gemischt</option>}
+              {BOT_LEVELS.map((b) => (
+                <option key={b} value={b}>
+                  {LEVEL_LABEL[b]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {bots.length > 1 && (
+            <details className="levels-each" open={sameLevel === null}>
+              <summary>Einzeln einstellen</summary>
+              {bots.map((i) => (
+                <label key={i} className="field">
+                  {table.session.players[i]!.name}
+                  <select value={table.session.players[i]!.level ?? 'mittel'} onChange={(e) => changeLevel(i, e.target.value as BotLevel)}>
+                    {BOT_LEVELS.map((b) => (
+                      <option key={b} value={b}>
+                        {LEVEL_LABEL[b]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </details>
           )}
-        </fieldset>
+        </>
       )}
     </>
   );
@@ -338,20 +358,18 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         <div className="tools">
           {tools}
           <MuteButton />
-          {hasMenu && (
-            <GearMenu>
-              {menu}
-              {!tutorial && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
-              {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
-                <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
-                  {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
-                </button>
-              )}
-            </GearMenu>
-          )}
-          <button className="icon-btn" aria-label="Einstellungen" title="Einstellungen" onClick={() => setSettingsOpen(true)}>
-            ⚙
-          </button>
+          <GearMenu>
+            <button className="primary menu-settings" onClick={() => setSettingsOpen(true)}>
+              ⚙ Einstellungen
+            </button>
+            {menu}
+            {!tutorial && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
+            {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
+              <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
+                {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+              </button>
+            )}
+          </GearMenu>
         </div>
       </header>
 
@@ -547,7 +565,7 @@ function MuteButton() {
   );
 }
 
-/** Menü ☰ in der Kopfzeile: seltene Aktionen (Neue Runde, Online, Teilen …), damit der Tisch Platz hat. */
+/** Zahnrad in der Kopfzeile: oben „Einstellungen“, darunter seltene Aktionen (Neue Runde, Online, Teilen …). */
 export function GearMenu({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -559,8 +577,8 @@ export function GearMenu({ children }: { children: ReactNode }) {
   }, []);
   return (
     <details className="gear" ref={ref}>
-      <summary aria-label="Menü" title="Menü">
-        ☰
+      <summary aria-label="Menü und Einstellungen" title="Menü und Einstellungen">
+        ⚙
       </summary>
       <div
         className="gear-pop"
