@@ -3,7 +3,7 @@
 Doppelkopf für Browser, Android und iOS. Aufgebaut in drei Phasen:
 
 1. **Spiellogik mit Tests** (`packages/engine`) ← fertig
-2. Frontend
+2. **Frontend** (`packages/web`) ← Browser-Oberfläche gegen 3 Computergegner
 3. Spielberichte speichern und Statistiken
 
 ## Spiellogik (`@doppelkopf/engine`)
@@ -16,14 +16,21 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - `game.ts` – Spielablauf als reine Funktionen: `createGame`, `applyAction`, `legalPlays`, `legalAnnouncements`
 - `scoring.ts` – Abrechnung nach TSR 7 (Plus-Minus-Wertung, Sonderpunkte, Solo dreifach)
 - `report.ts` – Spielbericht (JSON) mit allen Aktionen, exakt nachspielbar mit `replayReport`
-- `session.ts` – Spielrunde: Geberwechsel, Pflichtsolo, Lustsolo, Vorführung, Punktestand
+- `session.ts` – Spielrunde: Geberwechsel, Pflichtsolo, Lustsolo, Vorführung, Punktestand,
+  vorzeitiges Ende (Aufhören-Wunsch, Abstimmung „sofort“ oder „nach vollen Runden“)
 - `settings.ts` – Tisch-Einstellungen mit Standardwerten und Prüfung
+- `rating.ts` – Rangliste: Start 120 Rangpunkte, neu berechnet einmal je beendeter Spielrunde (in Tills Worten:
+  je Spiel, gleich ob 12, 16 oder 24 Runden) aus den Endständen. Die Formel steckt allein in `ratingChange`
+  (Platzhalter: paarweise Elo gegen jeden am Tisch, Stellschrauben in `RATING_TUNING`). Gespeichert wird auf dem Gerät
+  (`doppelkopf.rating.v2`, „Du“ und die Computer je Stärke) und für Server-Tische im Durable Object
+  `RatingsStore` (SQLite, je Spielername, `GET /ratings`, siehe `server/ratings.ts`). Anzeige mit Verlaufsdiagramm
+  in der Statistik unter „Rangliste“.
 
 ### Einstellbare Regeln (`RuleSet`, Standard in Klammern)
 
 - mit oder ohne Neunen (mit; ohne: 40 Karten, 10 Stiche, Ansagefristen 2 Karten früher)
 - zweite Dulle sticht die erste (an), außer im letzten Stich (an)
-- maximales Schwein (Wildsau) und Karte je Stufe (Schwein Asse, Superschwein Zehnen, Hyperschwein Könige, Wildsau Neunen)
+- maximales Schwein (Wildsau) und Karte je Stufe; Stufen bauen aufeinander auf (an: keine Wildsau ohne Schwein, Super- und Hyperschwein) (Schwein Asse, Superschwein Zehnen, Hyperschwein Könige, Wildsau Neunen)
 - Soli einzeln an/aus (Standard: Solo, Farbsolo, reines Farbsolo, Damen, Buben, Fleischloser).
   Schweine gelten im Normalspiel, bei Hochzeit und Armut und im normalen Solo, nicht im Farbsolo Karo.
 - Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
@@ -45,6 +52,47 @@ Fleischloser, Asse, Zehnen, Könige, Neunen), Schweine bis Wildsau, Vorbehaltsra
 (Pflichtsolo > Lustsolo > Schmeißen > Armut > Hochzeit), Re/Kontra und Absagen mit Fristen,
 Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spielern.
 
+`simpleBotAction` (simple-bot.ts) ist der einfache Computergegner der Oberfläche: meldet gesund,
+spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
+Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
+
+`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet fünf Stärken, alle nur mit Tischwissen
+(eigene Hand, gespielte Karten, Ansagen, offen bekannte Parteien):
+`random` (zufällige erlaubte Karte), `random+` (beliebige Karte, darf falsch bedienen; nur wenn
+`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel` und `schwer`.
+Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
+(wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
+Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
+Sonderpunkte (Fuchs, Karlchen, Doppelkopf; `BOT_TUNING.special` Augen je Punkt). In den Probespielen holt der
+Ausspieler zuerst sichere Stiche ab (Fehl vor Trumpf), der Solist zieht mit dem höchsten Trumpf und hebt Trümpfe
+zum Stechen auf, niemand schmiert in unsichere Stiche, Fuchs und Karlchen werden geschont.
+Schwer meldet ein Solo nach erwarteten Spielpunkten (`gameEstimate`: übrige Karten verteilen und mit offenen
+Karten durchspielen, Punkte mit unter 90/60/30 und gegen die Alten, im Solo dreifach). Alle erlaubten Soli
+werden grob mit 8 Verteilungen geprüft, die besten zwei und das gesunde Spiel mit 30. Lustsolo nur mit mindestens
+1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4.
+Gegen ein Solo warten die Gegner mit Kontra bis zum letzten erlaubten Moment (früher nur als Zeichen, dass sie den
+ersten Stich holen) und sagen an, wenn ihre Probespiele zu mindestens 75 % einen Sieg ergeben (`soloDefenseChance`).
+Dabei zählen nur Verteilungen, in denen der Solist ein Blatt hat, das das Solo hergibt (`soloValue` ab 8, schrittweise
+gelockert, wenn kaum eine Verteilung passt). Wer einen Trumpf des Solisten nur unterbedient, hat nichts Höheres.
+Bei einem Pflichtsolo im letzten Viertel der Runde und bei einer Vorführung wird kein starkes Blatt unterstellt.
+Geeicht mit `scripts/kontra-calib.ts` an echten Spielausgängen: Bei einer Schätzung ab 75 % gewinnen die Gegner in
+rund 80 % der Fälle (ohne die Bedingung lag die Schätzung fast immer über 95 %, gewonnen wurden zwei Drittel).
+`scripts/hand-ev.ts` spielt eine feste Hand viele Male gesund und als Solo (alle schwer, andere dürfen selbst
+melden) und liefert Punkte je Spiel für Mittelwert und Median. Dazu Hochzeit, Armut und sichere
+Absagen. Re/Kontra nach tills Faustregel: mindestens 7 Trümpfe, Dulle oder Pik Dame (bzw. zweite Kreuz Dame
+oder Schwein) und Asse in zwei Fehlfarben.
+Messung mit `npx vite-node scripts/bot-arena.ts A B Spiele` (Duplikat: jedes Blatt zweimal mit getauschten Plätzen;
+`TUNE_A`/`TUNE_B` für getrennte Stellschrauben), Punkte je Spieler und Spiel: leicht +0,59 gegen random,
+random+ +0,21 gegen random, mittel +0,23 gegen leicht, schwer +0,5 gegen mittel (mittel nutzt dieselben
+verbesserten Probespiele). Die neue Ausspielweise bringt +0,07 gegenüber der alten. Soli von schwer: etwa 8 %
+der Spiele, davon rund 74 % gewonnen. tills Beispielhände (Dezember 2026, Punkte Solo minus gesund): A reines Pik-Solo +3,2,
+B Kreuz-Solo +5,4, C Kreuz-Solo +0,3 (gleichauf; Pik −4,6, Karo −2,3), D Bubensolo +4,8.
+
+Tutorial-Prüfung (`packages/web/test/tutorial-tree.test.ts`): Die Computer im Tutorial spielen deterministisch.
+Alle Wege mit bis zu zwei Abweichungen vom Tipp werden nachgespielt; jede Aussage wie „Damit holst du den Stich“
+oder „Partner liegt sicher vorn“ muss stimmen, und jeder Tipp darf höchstens 10 Punkte schlechter sein als die
+beste Karte bei Kenntnis aller Hände.
+
 `randomBotAction` (bot.ts) spielt zufällig, aber regelkonform, für Tests und als Platzhalter-Computergegner.
 
 ```ts
@@ -56,10 +104,132 @@ game = applyAction(game, { type: 'declare', seat: 1, reservation: { type: 'gesun
 game = applyAction(game, { type: 'play', seat: game.turn!, card: cardId(legalPlays(game)[0]!) });
 ```
 
+## Oberfläche (`@doppelkopf/web`)
+
+Vite + React + TypeScript, statischer Build mit relativen Pfaden (`base: './'`), damit derselbe
+Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
+
+- `src/useTable.ts` – Spielrunde (Session) und Spiel halten, Computergegner mit Pause ziehen lassen;
+  reine Hilfen `advance`, `botDelay`, `announcementTracker` (getestet)
+- `src/App.tsx` – setzt den Tisch zusammen; Bausteine in `src/components/` (Sitze, Stich, Ansagen,
+  Log, Chat, Abrechnung, Einstellungen, Dialoge)
+- `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
+- `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
+- `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und
+  Aktionsliste, beim Laden mit der Spiellogik nachgespielt; Archiv beendeter Runden
+- `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
+- `src/sort.ts`, `src/drag.ts` – eigene Sortierung im Normalspiel (Einstellungen) und Umsortieren der Hand per Ziehen (Maus und Touch)
+- `src/tutorial.ts`, `src/components/Tutorial.tsx` – Tutorial für Neulinge: Lektionen zu Karten, Augen,
+  Trümpfen, Stich und Parteien; Übungsspiel 1 mit festem Blatt, offenen Karten und Tipps (Vorschlag
+  leuchtet); Sonderregeln und ein Lehrbeispiel zu Fuchs und Karlchen; Übungsspiel 2 mit Sonderpunkten
+  und Warnungen. Wird beim ersten Besuch angeboten, später über „Tutorial“ in der Kopfleiste.
+- `src/components/StatsView.tsx` (Engine: `src/stats.ts`) – persönliche Statistik aus den Spielberichten: Spiele,
+  Siege, Punkte, Spiele mit eigener Ansage bzw. Absage und wie oft sie schiefgingen, „Mitgezogen“/„Runtergezogen“
+  (Punkte der Partner, wenn der Spieler für seine Partei als Erster angesagt hat). Filter nach Spielart: Normalspiel,
+  Hochzeit, Solo selbst/als Gegner, Armut selbst/angenommen/als Gegner. „Diese Runde“ oder „Alle Runden“ (beim
+  Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
+  Reiter „Verlauf“ (`src/components/HistoryView.tsx`): Punktekurve über alle archivierten Runden (bis 100) und je Runde
+  Punkte, Platz, Siegquote, Ansagen und Soli (Kurzform je Spiel in `ArchivedRound.me`).
+- Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
+  nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
+  am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei teure Karten).
+- Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
+  Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
+  „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
+- Spielweise der Computer (`botStyles`): Normal, Ansager (sagt mutiger an) oder Vorsichtig, je Computer im Setup.
+- Smartphone-App (PWA): `public/manifest.webmanifest`, Symbole in `public/icons/` (Dulle und Kreuz Dame), Schriften
+  selbst gehostet in `public/fonts/` (Alegreya, SIL Open Font License), `src/pwa.ts` meldet den Service Worker an,
+  bietet „Als App installieren“ im Zahnrad-Menü (auf dem iPhone mit Anleitung) und „Neue Version laden“. Der Service
+  Worker entsteht beim Build aus `src/sw-template.js` (Plugin in `vite.config.ts`): alle Dateien werden vorab
+  gespeichert, das Spiel läuft danach ohne Internet. Er wird nur auf einer eigenen https-Seite aktiv, nicht im Artifact.
+  Handy quer: eigene Anordnung für niedrige Bildschirme (Gegner seitlich, Hand unten, alles ohne Scrollen).
+- Kopfleiste im Spiel: Das Zahnrad öffnet ein Menü mit „Einstellungen“ ganz oben, darunter Neue Runde, Online spielen, Teilen
+  und „Ich möchte aufhören“. Die Einstellungen stehen auf einer Seite: oben „Häufig“ (Tempo, Spielstärke, Ton, Schriftgröße),
+  darunter die Themen zum Aufklappen mit einer Zeile, was gerade eingestellt ist. Die Suche klappt passende Themen auf;
+  „Tutorial“ bleibt sichtbar, bis die erste Runde zu Ende gespielt ist.
+- Einstellung „Tisch“: Standard oder Kompakt (Gegnerkarten klein und eng gestapelt, kleinerer Stich, mehr Platz für die Hand).
+- `src/companions.ts`, `src/companions-dialect.ts` – Begleitfiguren fürs Tutorial (SVG, Stimme fürs Vorlesen):
+  sechs hochdeutsche und hinter dem Knopf „Figuren mit Dialekt“ sieben mit Mundart (Kölsch, Plattdeutsch,
+  Ruhrpott, Bairisch, Berlinerisch, Sächsisch, Schwäbisch). Die Regeln bleiben Hochdeutsch, die Dialekt-Figuren
+  kommentieren jede Lektion und jedes Übungsspiel mit einem eigenen Spruch.
+- `src/labels.ts` – deutsche Bezeichnungen für Spielarten, Ansagen und Wertungspunkte
+- `public/cards/` – Kartenbilder als WebP (aus den PNGs im Projektordner, Dateiname = Karten-ID,
+  z. B. `kreuz-D-1.webp`; Rückseite `back.webp` aus „LO TR 1.png“)
+
+Vorerst: 1 Mensch gegen 3 Computer, Pflichtsolo aus (die Computer spielen keine Soli), Runden wählbar (4/8/16).
+
+```sh
+npm test -w @doppelkopf/web        # Vitest: Sortierung, Einstellungen, ganze Spielrunde
+npm run dev -w @doppelkopf/web     # Entwicklungsserver
+npm run build -w @doppelkopf/web   # Build nach packages/web/dist
+```
+
+## Benachrichtigungen (online, standardmäßig aus)
+
+Einstellungen → „Benachrichtigungen (online)“. Gemeldet wird, wenn man am Online-Tisch gebraucht wird
+(am Zug, „Weiter“ nach dem Spiel, Abstimmung übers Aufhören, Spielbeginn) und die Seite/App seit 15 s im
+Hintergrund liegt oder die Verbindung weg ist; danach erst wieder, wenn man zurück am Tisch war.
+
+- **Browser:** Web Push. `src/push.ts` meldet das Gerät beim eigenen Server an (`/push/register`) und gibt am
+  Tisch nur eine Abo-Nummer weiter. `server/push.ts` verschlüsselt (RFC 8291) und signiert (VAPID, RFC 8292)
+  mit WebCrypto; das VAPID-Schlüsselpaar legt das Durable Object `PushStore` beim ersten Aufruf selbst an.
+  Der Server verschickt nur feste Texte (`src/net/push-texts.ts`), höchstens eine Meldung je Gerät alle 20 s.
+  iPhone/iPad: nur, wenn die Seite zum Home-Bildschirm hinzugefügt ist.
+- **Android-App:** `@capacitor/local-notifications`. Der Tisch schickt `{t:'nudge'}` über die bestehende
+  Verbindung, die App zeigt die Meldung selbst. Bei ganz geschlossener App kommt (noch) nichts; dafür bräuchte
+  es Firebase Cloud Messaging.
+- Wer gebraucht wird, rechnet `attentionOf` (table-logic.ts); `HostRoom` (net/room.ts) wartet, prüft und löst
+  aus, am Server-Tisch und beim Gastgeber am eigenen Gerät gleich.
+
 ## Entwicklung
 
 ```sh
 npm install
 npm test          # Vitest
 npm run typecheck
+npm run coverage  # Testabdeckung (Spiellogik ~99 %, Oberfläche ~77 % der Anweisungen)
 ```
+
+## Nächste Schritte
+
+Stand: Spiellogik, Browser-Oberfläche gegen 3 Computergegner, Tutorial und Regelwahl beim Anlegen
+einer Runde (Vorlagen Hausregeln, Einsteiger, Turnier/DDV; `packages/web/src/rules.ts`) sind fertig.
+
+1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
+   Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
+2. **Computergegner weiter verbessern:** fünf Stärken gibt es (je Computer wählbar). Offen: Soli
+   besser spielen (Gewinnquote der Solisten ~45 %), Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der
+   Vorausschau bewerten, Absagen auch auf Verdacht. Tutorial um Vorbehalte (Hochzeit, Armut, Solo,
+   Schweine) erweitern.
+3. **Bedienung und Tests:** Tastatursteuerung, Fokus in Dialogen, Screenreader-Texte;
+   Komponententests und Ende-zu-Ende-Tests im Browser (Playwright).
+4. **Mobil und PWA:** Manifest, Offline-Betrieb, Querformat, Schriften lokal statt Google Fonts.
+5. **Apps:** Capacitor für Android und iOS auf Basis des statischen Builds.
+6. **Online-Mehrspieler:** Server mit der Spiellogik als Schiedsrichter, Räume und Einladungen,
+   echter Tischchat (die Oberfläche dafür steht), Wiederverbinden, Konten.
+
+## Android- und iOS-App (Capacitor)
+
+`packages/web` ist zugleich ein Capacitor-Projekt (`capacitor.config.ts`, Ordner `android/` und `ios/`). Die Apps
+enthalten denselben Build wie die Webseite und laufen ohne Internet. Voraussetzungen laut Capacitor 9: Node 24,
+Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mit Xcode 27.
+
+- `npm run app:android --workspace @doppelkopf/web`: baut die Webseite, kopiert sie in die Projekte und öffnet
+  Android Studio. Dort „Run“ auf ein Handy oder den Emulator.
+- `npm run app:ios --workspace @doppelkopf/web`: dasselbe für Xcode (Pakete über Swift Package Manager).
+- Symbole und Startbilder kommen aus `packages/web/assets/` (Dulle und Kreuz Dame auf grünem Filz).
+- `.github/workflows/ci.yml` baut bei jedem Push eine Test-APK (siehe „GitHub Actions“).
+- Die App-Kennung `app.doppelkopf.spiel` ist vorläufig und muss vor dem ersten Store-Upload festgelegt werden.
+  Für die Stores braucht es außerdem Entwicklerkonten (Google Play einmalig, Apple jährlich) und Signierschlüssel.
+
+## GitHub Actions (`.github/workflows/ci.yml`)
+
+- **Tests:** bei jedem Push und Pull Request `npm run typecheck` und `npm test`.
+- **Android-Test-APK:** bei jedem Push nach bestandenen Tests eine Debug-APK. Download im Reiter
+  „Actions“ → Lauf anklicken → unten unter „Artifacts“ (`doppelkopf-debug-apk-…`, 30 Tage aufbewahrt).
+  Die ZIP-Datei entpacken und die APK auf dem Handy installieren („Unbekannte Quellen“ erlauben).
+- **Cloudflare:** bei jedem Push auf `main` nach bestandenen Tests `npm run deploy` (Web-App bauen,
+  Worker mit Wrangler bereitstellen). Läuft nur, wenn die Repo-Secrets `CLOUDFLARE_API_TOKEN` und
+  `CLOUDFLARE_ACCOUNT_ID` gesetzt sind, sonst wird der Schritt mit einem Hinweis übersprungen.
+  Das Beta-Passwort bleibt ein Worker-Secret bei Cloudflare (`npx wrangler secret put BETA_PASSWORD`
+  im Ordner `server/`) und gehört nicht ins Repo; ein Deploy lässt es unverändert.

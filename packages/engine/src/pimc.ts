@@ -1,0 +1,569 @@
+import { type Card, createDeck, eyes, sameCard } from './cards.js';
+import { applyAction, createGame, legalReservations, tricksPerGame, trumpScheme } from './game.js';
+import { isKaroAss, isKreuzBube, isKreuzDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, type TrumpScheme } from './rules.js';
+import { goalEyes, isSoloScoring } from './scoring.js';
+import { knownParty } from './simple-bot.js';
+import type { GameState, Party, Seat } from './types.js';
+import type { SoloKind } from './rules.js';
+import { SEATS, nextSeat } from './types.js';
+
+/**
+ * Stichspiel mit verdeckten Karten durch Stichproben („Perfect Information Monte Carlo“):
+ * Die unbekannten Karten werden mehrfach zufällig, aber passend zum Tischwissen verteilt
+ * (wer eine Farbe nicht bedient hat, bekommt keine; offen bekannte Parteien und Kreuz Damen
+ * werden berücksichtigt). Für jede Verteilung wird jede eigene Karte schnell zu Ende gespielt.
+ * Gewählt wird die Karte mit dem besten Durchschnitt. Fremde Karten werden nie angeschaut.
+ */
+export interface PimcOptions {
+  /** Wert eines Sonderpunkts (Fuchs, Karlchen, Doppelkopf) in Augen; 0 = Sonderpunkte nicht bewerten. */
+  special: number;
+  /** Ausspiel-Politik schont Fuchs und Karlchen und schmiert nur in sichere Stiche. */
+  careful: boolean;
+  /**
+   * Wie stark Hinweise auf Partner zählen (0 = gar nicht): Wer freiwillig 10 oder mehr Augen in einen
+   * fremden Stich wirft, spielt wahrscheinlich mit dem, der ihn gerade hatte. Verteilungen, die dem
+   * widersprechen, werden nur mit Wahrscheinlichkeit 1 − signals behalten.
+   */
+  signals?: number;
+  /** Die letzten drei Stiche je Stichprobe genau durchrechnen (Minimax mit offenen Karten). */
+  exact?: boolean;
+}
+
+export const DEFAULT_PIMC: PimcOptions = { special: 10, careful: true };
+
+/** Durchschnittlicher Wert je Kandidat (Augen plus Gewinn- und Sonderpunkt-Zuschläge), wie pimcChoose rechnet. */
+export function pimcScores(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): number[] | null {
+  const ctx = context(state, seat, opts);
+  const totals = candidates.map(() => 0);
+  let used = 0;
+  for (let i = 0; i < samples * 3 && used < samples; i++) {
+    const deal = sampleHands(state, seat, ctx, rng);
+    if (!deal) continue;
+    const parties = partiesFor(state, deal);
+    if (!fitsSignals(ctx, parties, rng)) continue;
+    used++;
+    candidates.forEach((c, ci) => {
+      totals[ci]! += playout(state, ctx, deal, parties, seat, c);
+    });
+  }
+  return used ? totals.map((t) => t / used) : null;
+}
+
+export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): Card {
+  const ctx = context(state, seat, opts);
+  const totals = candidates.map(() => 0);
+  let used = 0;
+  for (let i = 0; i < samples * 3 && used < samples; i++) {
+    const deal = sampleHands(state, seat, ctx, rng);
+    if (!deal) continue;
+    const parties = partiesFor(state, deal);
+    if (!fitsSignals(ctx, parties, rng)) continue;
+    used++;
+    candidates.forEach((c, ci) => {
+      totals[ci]! += playout(state, ctx, deal, parties, seat, c);
+    });
+  }
+  if (used === 0) return candidates[0]!;
+  // Bei Gleichstand die billigere Karte (weniger Augen, dann schwächer): Eine Dulle wirft man nicht
+  // in einen verlorenen Stich, wenn ein Bube dieselbe Wirkung hat.
+  const sc = trumpScheme(state);
+  const weight = (c: Card) => eyes(c) * 100 + (isTrump(c, sc) ? 50 - trumpIndex(c, sc) : 0);
+  let best = 0;
+  for (let i = 1; i < candidates.length; i++) {
+    const d = totals[i]! - totals[best]!;
+    if (d > 1e-6 || (Math.abs(d) <= 1e-6 && weight(candidates[i]!) < weight(candidates[best]!))) best = i;
+  }
+  return candidates[best]!;
+}
+
+interface Ctx {
+  scheme: TrumpScheme;
+  unseen: Card[];
+  voids: Set<string>[];
+  /**
+   * Im Solo: stärkster Trumpf (Index in der Trumpfreihe), den ein Gegner noch haben kann. Wer einen
+   * Trumpfstich des Solisten nur unterbedient hat, hatte nichts Höheres (Tischwissen wie am echten Tisch).
+   */
+  trumpCap: (number | null)[];
+  /** Wer offen als Re (bzw. Kontra) bekannt ist – aus Sicht des Spielers. */
+  known: (Party | null)[];
+  /** Kreuz Damen, die schon gespielt sind (je Sitz). */
+  kdPlayed: number[];
+  secondDulle: boolean;
+  dulleExceptLast: boolean;
+  totalTricks: number;
+  opts: PimcOptions;
+  /** Hinweise „a spielt wahrscheinlich mit b“ (nur Normalspiel, nur solange die Parteien offen sind). */
+  signals: { a: Seat; b: Seat }[];
+  /** Welche Sonderpunkte in diesem Spiel zählen. */
+  sp: { doppelkopf: boolean; fuchs: boolean; karlchen: boolean; karlchenGefangen: boolean; fuchsAmSchwanz: boolean };
+}
+
+function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
+  const scheme = trumpScheme(state);
+  const scopes = state.config.rules.specials;
+  const solo = state.contract ? isSoloScoring(state.contract) : false;
+  const on = (k: keyof typeof scopes) => opts.special > 0 && (scopes[k] === 'alle' || (scopes[k] === 'ohne-soli' && !solo));
+  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
+  const mine = state.hands[seat]!;
+  // Unbekannt: alle Karten des Blatts außer der eigenen Hand und den gespielten.
+  const seen = [...mine, ...played.map((p) => p.card)];
+  const unseen = createDeck(state.config.rules.withNines).filter((c) => !seen.some((s) => sameCard(s, c)));
+  const voids = SEATS.map(() => new Set<string>());
+  const tricks = [...state.tricks.map((t) => t.plays), ...(state.currentTrick ? [state.currentTrick.plays] : [])];
+  for (const plays of tricks) {
+    if (!plays.length) continue;
+    const led = playSuit(plays[0]!.card, scheme);
+    for (const p of plays.slice(1)) if (playSuit(p.card, scheme) !== led) voids[p.seat]!.add(led);
+  }
+  const kdPlayed = SEATS.map((s) => played.filter((p) => p.seat === s && isKreuzDame(p.card)).length);
+  const trumpCap: (number | null)[] = SEATS.map(() => null);
+  const c = state.contract;
+  if (c?.type === 'solo' && state.schweine.length === 0) {
+    for (const plays of tricks) {
+      for (let i = 1; i < plays.length; i++) {
+        const p = plays[i]!;
+        if (p.seat === c.soloist) continue;
+        const before = plays.slice(0, i);
+        const win = before[trickWinnerIndex(before.map((x) => x.card), scheme)];
+        if (!win || win.seat !== c.soloist || !isTrump(win.card, scheme) || !isTrump(p.card, scheme)) continue;
+        const wi = trumpIndex(win.card, scheme);
+        if (trumpIndex(p.card, scheme) <= wi) continue;
+        trumpCap[p.seat] = Math.max(trumpCap[p.seat] ?? -1, wi);
+      }
+    }
+  }
+  const signals = opts.signals && (!c || c.type === 'normal') ? partnerSignals(state) : [];
+  return {
+    signals,
+    trumpCap,
+    scheme,
+    unseen,
+    voids,
+    known: SEATS.map((s) => knownParty(state, seat, s)),
+    kdPlayed,
+    secondDulle: state.config.rules.secondDulleBeatsFirst,
+    dulleExceptLast: state.config.rules.dulleExceptLastTrick,
+    totalTricks: tricksPerGame(state),
+    opts,
+    sp: { doppelkopf: on('doppelkopf'), fuchs: on('fuchsGefangen'), karlchen: on('karlchen'), karlchenGefangen: on('karlchenGefangen'), fuchsAmSchwanz: on('fuchsAmSchwanz') },
+  };
+}
+
+function shuffle<T>(a: T[], rng: () => number): T[] {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** Verteilt die unbekannten Karten passend zum Tischwissen; null, wenn es nicht aufgeht. */
+function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number): Card[][] | null {
+  const need = state.hands.map((h, s) => (s === seat ? 0 : h.length));
+  const hands: Card[][] = SEATS.map((s) => (s === seat ? state.hands[seat]!.slice() : []));
+  const normal = !state.contract || state.contract.type === 'normal';
+  const bride = state.contract?.type === 'hochzeit' ? null : (SEATS.find((s) => state.reservations[s]?.type === 'hochzeit') ?? null);
+  const allowed = (s: Seat, c: Card) => {
+    if (ctx.voids[s]!.has(playSuit(c, ctx.scheme))) return false;
+    const cap = ctx.trumpCap[s];
+    if (cap != null && isTrump(c, ctx.scheme) && trumpIndex(c, ctx.scheme) < cap) return false;
+    if (normal && isKreuzDame(c) && ctx.known[s] === 'kontra') return false;
+    if (isKreuzDame(c) && bride !== null && s !== bride) return false;
+    return true;
+  };
+  const pool = shuffle(ctx.unseen.slice(), rng);
+  // Eine Hochzeit, die ein höherer Vorbehalt (Armut, Solo) verdrängt hat, verrät trotzdem: Dieser
+  // Spieler hat beide Kreuz Damen.
+  if (bride !== null && bride !== seat) {
+    for (let i = pool.findIndex(isKreuzDame); i >= 0; i = pool.findIndex(isKreuzDame)) {
+      hands[bride]!.push(pool.splice(i, 1)[0]!);
+      need[bride]!--;
+    }
+  }
+  // Wer offen Re ist, aber noch keine Kreuz Dame gespielt hat, bekommt zuerst eine.
+  if (normal) {
+    for (const s of SEATS) {
+      if (s === seat || ctx.known[s] !== 're' || ctx.kdPlayed[s]! > 0) continue;
+      const i = pool.findIndex(isKreuzDame);
+      if (i < 0) return null;
+      hands[s]!.push(pool.splice(i, 1)[0]!);
+      need[s]!--;
+    }
+  }
+  // Eingeschränkte Spieler zuerst bedienen.
+  const order = SEATS.filter((s) => s !== seat).sort((a, b) => ctx.voids[b]!.size + (ctx.trumpCap[b] != null ? 1 : 0) - ctx.voids[a]!.size - (ctx.trumpCap[a] != null ? 1 : 0));
+  for (const s of order) {
+    for (let i = 0; i < pool.length && need[s]! > 0; ) {
+      if (allowed(s, pool[i]!)) {
+        hands[s]!.push(pool.splice(i, 1)[0]!);
+        need[s]!--;
+      } else i++;
+    }
+    if (need[s]! > 0) return null;
+  }
+  return hands;
+}
+
+/**
+ * Schmieren als Zeichen: Wer 10 oder mehr Augen einer Fehlfarbe in einen Stich legt, den ein anderer
+ * gerade hat, will ihn wahrscheinlich seinem Partner geben. Freiwillig ist das sicher beim Abwerfen
+ * (Farbe nicht bedient); beim Bedienen erst, wenn er die Farbe später kleiner bedient hat (er hatte
+ * die Wahl). Liefert Paare „a spielt wahrscheinlich mit b“; nur Tischwissen.
+ */
+export function partnerSignals(state: GameState): { a: Seat; b: Seat }[] {
+  const scheme = trumpScheme(state);
+  const signals: { a: Seat; b: Seat }[] = [];
+  const all = [...state.tricks.map((t) => t.plays), ...(state.currentTrick ? [state.currentTrick.plays] : [])];
+  const later = (who: Seat, from: number, suit: string, below: Card) =>
+    all.slice(from + 1).some((ps) => ps.some((p) => p.seat === who && !isTrump(p.card, scheme) && p.card.suit === suit && eyes(p.card) < eyes(below)));
+  all.forEach((plays, ti) => {
+    for (let i = 1; i < plays.length; i++) {
+      const p = plays[i]!;
+      if (isTrump(p.card, scheme) || eyes(p.card) < 10) continue;
+      const before = plays.slice(0, i);
+      const w = before[trickWinnerIndex(before.map((x) => x.card), scheme)]!.seat;
+      if (w === p.seat) continue;
+      const led = plays[0]!.card;
+      const discard = playSuit(p.card, scheme) !== playSuit(led, scheme);
+      if (discard || later(p.seat, ti, p.card.suit, p.card)) signals.push({ a: p.seat, b: w });
+    }
+  });
+  return signals;
+}
+
+/** Passt die Stichprobe zu den Hinweisen? Widersprüche werden nur selten behalten. */
+function fitsSignals(ctx: Ctx, parties: Party[], rng: () => number): boolean {
+  const w = ctx.opts.signals ?? 0;
+  for (const g of ctx.signals) if (parties[g.a] !== parties[g.b] && rng() < w) return false;
+  return true;
+}
+
+/** Parteien in der Stichprobe: im Normalspiel sind die Kreuz-Damen-Halter Re. */
+function partiesFor(state: GameState, hands: Card[][]): Party[] {
+  if (state.contract && state.contract.type !== 'normal') return state.parties.map((p) => p ?? 'kontra');
+  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
+  return SEATS.map((s) => (hands[s]!.some(isKreuzDame) || played.some((p) => p.seat === s && isKreuzDame(p.card)) ? 're' : 'kontra'));
+}
+
+/** Schnelles Ausspielen bis zum Ende mit offenen Karten; Ergebnis aus Sicht von `seat`. */
+function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null): number {
+  const value = (r: { eyes: number; specials: number; party?: Party }) => {
+    const goal = goalEyes(state, r.party ?? parties[seat]!);
+    return r.eyes + (r.eyes >= goal ? 40 : 0) + (r.eyes >= goal + 30 ? 10 : 0) + r.specials * ctx.opts.special;
+  };
+  // Die letzten drei Stiche mit offenen Karten genau durchrechnen (bestes Spiel aller): Da entscheiden
+  // sich Fuchs und Karlchen, und die schnelle Spielregel übersieht solche Feinheiten.
+  if (ctx.opts.exact && Math.max(...deal.map((h) => h.length)) <= EXACT_TRICKS) return exactEndgame(state, ctx, deal, parties, seat, first, value);
+  return value(playoutRaw(state, ctx, deal, parties, seat, first));
+}
+
+const EXACT_TRICKS = 3;
+
+/** Wertet einen fertigen Stich aus: Gewinner, Augen und Sonderpunkte (aus Sicht von `myParty`). */
+function scoreTrick(plays: { seat: Seat; card: Card }[], ctx: Ctx, parties: Party[], myParty: Party, trickNo: number, promoted: GameState['schweine']) {
+  const opts = { secondDulleBeatsFirst: ctx.secondDulle && !(ctx.dulleExceptLast && trickNo === ctx.totalTricks), promoted };
+  const w = plays[trickWinnerIndex(plays.map((p) => p.card), ctx.scheme, opts)]!.seat;
+  const e = plays.reduce((a, p) => a + eyes(p.card), 0);
+  const sign = parties[w] === myParty ? 1 : -1;
+  const sp = ctx.sp;
+  const last = trickNo === ctx.totalTricks;
+  const winCard = plays.find((p) => p.seat === w)!.card;
+  let specials = 0;
+  if (sp.doppelkopf && e >= 40) specials += sign;
+  for (const p of plays) {
+    if (parties[p.seat] === parties[w]) continue;
+    if (isKaroAss(p.card)) specials += last && sp.fuchsAmSchwanz ? 2 * sign : sp.fuchs ? sign : 0;
+    if (last && sp.karlchenGefangen && isKreuzBube(p.card)) specials += sign;
+  }
+  if (last && sp.karlchen && isKreuzBube(winCard)) specials += sign;
+  return { w, mine: parties[w] === myParty ? e : 0, specials };
+}
+
+/** Minimax über die restlichen Stiche einer Stichprobe (offene Karten); Wert aus Sicht von `seat`. */
+function exactEndgame(
+  state: GameState,
+  ctx: Ctx,
+  deal: Card[][],
+  parties: Party[],
+  seat: Seat,
+  first: Card | null,
+  value: (r: { eyes: number; specials: number }) => number,
+): number {
+  const myParty = parties[seat]!;
+  let base = 0;
+  for (const t of state.tricks) if (parties[t.winner] === myParty) base += t.eyes;
+  const hands = deal.map((h) => h.slice());
+  const promoted = state.schweine;
+  const go = (plays: { seat: Seat; card: Card }[], turn: Seat, trickNo: number, mine: number, specials: number, forced: Card | null): number => {
+    const hand = hands[turn]!;
+    if (hand.length === 0) return value({ eyes: mine, specials });
+    let options: Card[];
+    if (forced) options = [forced];
+    else {
+      const legal = legalCards(hand, plays.map((p) => p.card), ctx.scheme);
+      options = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
+    }
+    const maximize = parties[turn] === myParty;
+    let best = maximize ? -Infinity : Infinity;
+    for (const card of options) {
+      const idx = hand.findIndex((c) => sameCard(c, card));
+      hand.splice(idx, 1);
+      const next = [...plays, { seat: turn, card }];
+      let v: number;
+      if (next.length === 4) {
+        const t = scoreTrick(next, ctx, parties, myParty, trickNo, promoted);
+        v = go([], t.w, trickNo + 1, mine + t.mine, specials + t.specials, null);
+      } else v = go(next, nextSeat(turn), trickNo, mine, specials, null);
+      hand.splice(idx, 0, card);
+      best = maximize ? Math.max(best, v) : Math.min(best, v);
+    }
+    return best;
+  };
+  const plays = (state.currentTrick?.plays ?? []).map((p) => ({ seat: p.seat, card: p.card }));
+  return go(plays, first ? seat : state.turn!, state.tricks.length + 1, base, 0, first);
+}
+
+/** Spielt mit offenen Karten zu Ende; Augen der Partei von `seat` und Saldo der Sonderpunkte ab jetzt. */
+function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[], seat: Seat, first: Card | null): { eyes: number; specials: number; party: Party } {
+  const hands = deal.map((h) => h.slice());
+  const promoted = state.schweine;
+  // Offene Hochzeit: Wer den ersten passenden Stich macht, wird in der Probe Partner (bis Stich 3).
+  let parties = parties0;
+  const c = state.contract;
+  const pending = c?.type === 'hochzeit' && c.clarifiedAtTrick === null ? c : null;
+  const done: { plays: { seat: Seat; card: Card }[]; trickNo: number }[] = [];
+  let plays: { seat: Seat; card: Card }[] = (state.currentTrick?.plays ?? []).map((p) => ({ seat: p.seat, card: p.card }));
+  let turn: Seat = first ? seat : state.turn!;
+  let trickNo = state.tricks.length + 1;
+  let forced: Card | null = first;
+  const strengthOrder = (c: Card) => {
+    const pi = promoted.findIndex((p) => p.suit === c.suit && p.rank === c.rank);
+    if (pi >= 0) return 2000 - pi;
+    const ti = trumpIndex(c, ctx.scheme);
+    return ti >= 0 ? 1000 - ti : eyes(c);
+  };
+  while (true) {
+    const hand = hands[turn]!;
+    if (hand.length === 0) break;
+    const opts = { secondDulleBeatsFirst: ctx.secondDulle && !(ctx.dulleExceptLast && trickNo === ctx.totalTricks), promoted };
+    let card: Card;
+    if (forced) {
+      card = forced;
+      forced = null;
+    } else {
+      const legal = legalCards(hand, plays.map((p) => p.card), ctx.scheme);
+      // Offene Hochzeit: Der Hochzeiter spielt so aus, dass ein anderer den Stich machen kann (sonst
+      // spielt er nach Stich 3 allein). Das schnelle Ausspielen kennt das sonst nicht.
+      const seek = pending && turn === pending.hochzeiter && plays.length === 0 && trickNo <= 3 && parties === parties0 ? hochzeitLead(legal, pending.finding ?? "erster", ctx, strengthOrder) : null;
+      card = seek ?? policy(legal, plays, turn, parties, ctx, opts, strengthOrder, hands, hand.length);
+    }
+    hand.splice(hand.findIndex((c) => sameCard(c, card)), 1);
+    plays.push({ seat: turn, card });
+    if (plays.length === 4) {
+      const w = plays[trickWinnerIndex(plays.map((p) => p.card), ctx.scheme, opts)]!.seat;
+      if (pending && trickNo <= 3 && parties === parties0) {
+        const trumpLed = isTrump(plays[0]!.card, ctx.scheme);
+        const counts = pending.finding === 'fehl' ? !trumpLed : pending.finding === 'trumpf' ? trumpLed : true;
+        if (w !== pending.hochzeiter && counts) parties = SEATS.map((s) => (s === pending.hochzeiter || s === w ? 're' : 'kontra'));
+      }
+      done.push({ plays, trickNo });
+      plays = [];
+      turn = w;
+      trickNo++;
+    } else turn = nextSeat(turn);
+  }
+  // Abrechnung mit den Parteien, wie sie am Ende feststehen.
+  const myParty = parties[seat]!;
+  let mineEyes = 0;
+  for (const t of state.tricks) if (parties[t.winner] === myParty) mineEyes += t.eyes;
+  let specials = 0;
+  for (const t of done) {
+    const r = scoreTrick(t.plays, ctx, parties, myParty, t.trickNo, promoted);
+    mineEyes += r.mine;
+    specials += r.specials;
+  }
+  return { eyes: mineEyes, specials, party: myParty };
+}
+
+/** Ausspielen des Hochzeiters, solange der Partner noch gesucht wird: die kleinste passende Karte. */
+function hochzeitLead(legal: Card[], finding: string, ctx: Ctx, str: (c: Card) => number): Card | null {
+  const fehl = legal.filter((c) => !isTrump(c, ctx.scheme) && str(c) < 2000 - 10);
+  const trumps = legal.filter((c) => isTrump(c, ctx.scheme) || str(c) >= 2000 - 10);
+  const pool = finding === 'trumpf' ? trumps : fehl.length ? fehl : finding === 'fehl' ? [] : trumps;
+  if (!pool.length) return null;
+  return pool.reduce((a, b) => (str(b) < str(a) || (str(b) === str(a) && eyes(b) < eyes(a)) ? b : a));
+}
+
+function policy(
+  legal: Card[],
+  plays: { seat: Seat; card: Card }[],
+  me: Seat,
+  parties: Party[],
+  ctx: Ctx,
+  opts: { secondDulleBeatsFirst: boolean; promoted: GameState['schweine'] },
+  str: (c: Card) => number,
+  hands: Card[][],
+  left: number,
+): Card {
+  if (legal.length === 1) return legal[0]!;
+  // Was eine Karte beim Abgeben kostet: Augen, dazu Fuchs und Karlchen (soll bis zum Schluss bleiben).
+  const careful = ctx.opts.careful;
+  const cost = (c: Card) => {
+    let v = eyes(c);
+    if (!careful) return v;
+    if ((ctx.sp.fuchs || ctx.sp.fuchsAmSchwanz) && isKaroAss(c) && isTrump(c, ctx.scheme) && str(c) < 2000 - 10) v += 12;
+    if ((ctx.sp.karlchen || ctx.sp.karlchenGefangen) && isKreuzBube(c) && isTrump(c, ctx.scheme) && left > 1) v += 6;
+    return v;
+  };
+  const cheapest = (cs: Card[]) => cs.reduce((a, b) => (cost(b) < cost(a) || (cost(b) === cost(a) && str(b) < str(a)) ? b : a));
+  if (plays.length === 0) {
+    // Solist: erst die Trümpfe der Gegner ziehen, solange sie welche haben.
+    if (ctx.opts.careful && parties.filter((p) => p === parties[me]).length === 1) {
+      const trumps = legal.filter((c) => isTrump(c, ctx.scheme) || str(c) >= 2000 - 10);
+      const opp = SEATS.filter((s) => s !== me).flatMap((s) => hands[s]!.filter((c) => isTrump(c, ctx.scheme) || str(c) >= 2000 - 10));
+      if (trumps.length && opp.length) {
+        const top = trumps.reduce((a, b) => (str(b) > str(a) ? b : a));
+        // Nur mit dem höchsten Trumpf im Spiel (bei gleichen Karten gewinnt die zuerst gelegte).
+        if (opp.every((c) => str(c) < str(top) || (str(c) === str(top) && !(ctx.secondDulle && c.suit === 'herz' && c.rank === '10')))) return top;
+      }
+    }
+    // Sichere Stiche zuerst abholen: Karten, die kein Gegner mehr übernehmen kann (offene Karten).
+    if (careful) {
+      const opponents = SEATS.filter((s) => s !== me && parties[s] !== parties[me]);
+      const sure = legal.filter((c) => opponents.every((s) => !legalCards(hands[s]!, [c], ctx.scheme).some((d) => trickWinnerIndex([c, d], ctx.scheme, opts) === 1)));
+      const isT = (c: Card) => isTrump(c, ctx.scheme) || str(c) >= 2000 - 10;
+      const sureSide = sure.filter((c) => !isT(c));
+      if (sureSide.length) return sureSide.reduce((a, b) => (eyes(b) > eyes(a) || (eyes(b) === eyes(a) && str(b) < str(a)) ? b : a));
+      // Haben die Gegner keine Trümpfe mehr, bleiben die eigenen zum Stechen: erst eine Fehlkarte abgeben.
+      const oppHasTrump = opponents.some((s) => hands[s]!.some(isT));
+      const side = legal.filter((c) => !isT(c));
+      if (!oppHasTrump && side.length) return cheapest(side);
+      if (sure.length) return sure.reduce((a, b) => (eyes(b) > eyes(a) || (eyes(b) === eyes(a) && str(b) < str(a)) ? b : a));
+    }
+    const ace = legal.find((c) => !isTrump(c, ctx.scheme) && c.rank === 'A');
+    if (ace) return ace;
+    return cheapest(legal);
+  }
+  const cards = plays.map((p) => p.card);
+  const wi = trickWinnerIndex(cards, ctx.scheme, opts);
+  const partnerWins = parties[plays[wi]!.seat] === parties[me];
+  // Sicher: kein Gegner, der nach mir spielt, kann den Stich noch übernehmen (offene Karten).
+  const safe = () => {
+    let s = me;
+    for (let i = plays.length + 1; i < 4; i++) {
+      s = nextSeat(s);
+      if (parties[s] === parties[me]) continue;
+      const theirs = legalCards(hands[s]!, cards, ctx.scheme);
+      if (theirs.some((c) => trickWinnerIndex([...cards, c], ctx.scheme, opts) === cards.length)) return false;
+    }
+    return true;
+  };
+  if (partnerWins && (!careful || safe())) {
+    return legal.reduce((a, b) => {
+      const va = eyes(a) - (str(a) >= 996 ? 20 : 0);
+      const vb = eyes(b) - (str(b) >= 996 ? 20 : 0);
+      return vb > va ? b : a;
+    });
+  }
+  const winners = legal.filter((c) => trickWinnerIndex([...cards, c], ctx.scheme, opts) === cards.length);
+  if (winners.length && !partnerWins) return winners.reduce((a, b) => (str(b) < str(a) || (str(b) === str(a) && cost(b) < cost(a)) ? b : a));
+  return cheapest(legal);
+}
+
+/**
+ * Schätzt vor dem Spiel, wie oft `seat` ein Solo `kind` gewinnt: Die übrigen Karten werden
+ * `samples`-mal zufällig verteilt und das Solo mit offenen Karten zu Ende gespielt. Gezählt wird,
+ * was ein Spieler beim Abwägen zählt: sichere Stiche, sichere Verlierer und die Augen darin.
+ * Ergebnis: Gewinnanteil (0–1) und durchschnittliche Augen des Solisten.
+ */
+export function soloEstimate(state: GameState, seat: Seat, kind: SoloKind, samples: number, rng: () => number): { win: number; eyes: number } {
+  const r = gameEstimate(state, seat, kind, samples, rng);
+  return { win: r.win, eyes: r.eyes };
+}
+
+/**
+ * Wie `soloEstimate`, aber auch für ein gesundes Spiel (`'gesund'`), und mit geschätzten Spielpunkten
+ * für `seat` (ohne Ansagen und Sonderpunkte): Grundpunkt, unter 90/60/30, gegen die Alten; im Solo dreifach.
+ */
+export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund', samples: number, rng: () => number): { win: number; eyes: number; pts: number } {
+  const mine = state.hands[seat]!;
+  const unseen = createDeck(state.config.rules.withNines).filter((c) => !mine.some((m) => sameCard(m, c)));
+  let wins = 0;
+  let eyesSum = 0;
+  let ptsSum = 0;
+  let used = 0;
+  for (let i = 0; i < samples; i++) {
+    const pool = shuffle(unseen.slice(), rng);
+    const hands = SEATS.map((s) => (s === seat ? mine.slice() : pool.splice(0, state.hands[s]!.length)));
+    let g = createGame({ ...state.config, forcedSoloist: null }, hands);
+    try {
+      while (g.phase === 'reservations') {
+        const t = g.turn!;
+        const r = t === seat && choice !== 'gesund' ? ({ type: 'solo', kind: choice } as const) : (legalReservations(g, t).find((x) => x.type === 'gesund') ?? null);
+        if (!r) throw new Error('kein gesund');
+        g = applyAction(g, { type: 'declare', seat: t, reservation: r });
+      }
+    } catch {
+      continue;
+    }
+    if (g.phase !== 'playing' || !g.contract) continue;
+    if (choice !== 'gesund' && (g.contract.type !== 'solo' || g.contract.soloist !== seat)) continue;
+    const parties = SEATS.map((s) => g.parties[s] ?? 'kontra') as Party[];
+    const ctx = context(g, seat, { special: 0, careful: true });
+    const r = playoutRaw(g, ctx, g.hands.map((h) => h.slice()), parties, seat, null);
+    const my = parties[seat]!;
+    const won = r.eyes >= (my === 're' ? 121 : 120);
+    const loserEyes = won ? 240 - r.eyes : r.eyes;
+    const solo = isSoloScoring(g.contract);
+    let base = 1 + (loserEyes < 90 ? 1 : 0) + (loserEyes < 60 ? 1 : 0) + (loserEyes < 30 ? 1 : 0);
+    if (!solo && ((won && my === 'kontra') || (!won && my === 're'))) base += 1; // gegen die Alten
+    const alone = parties.filter((p) => p === my).length === 1;
+    const pts = (won ? 1 : -1) * base * (solo && alone ? 3 : 1);
+    used++;
+    eyesSum += r.eyes;
+    ptsSum += pts;
+    if (won) wins++;
+  }
+  return used ? { win: wins / used, eyes: eyesSum / used, pts: ptsSum / used } : { win: 0, eyes: 0, pts: 0 };
+}
+
+/** Nur für Auswertungen: spielt ein Spiel mit offenen Karten zu Ende; Augen der Partei von `seat`. */
+export function openPlayoutEyes(state: GameState, seat: Seat, careful = true): number {
+  const ctx = context(state, seat, { special: 0, careful });
+  return playoutRaw(state, ctx, state.hands.map((h) => h.slice()), state.parties as Party[], seat, null).eyes;
+}
+
+/** Solo-Gruppen mit ähnlicher Struktur (für die Kalibrierung der Schätzung). */
+export type SoloGroup = 'farbe' | 'kurz' | 'fleischlos';
+export function soloGroup(kind: SoloKind): SoloGroup {
+  if (kind === 'fleischlos') return 'fleischlos';
+  if (['damen', 'buben', 'buben-damen', 'koehler', 'asse', 'zehnen', 'koenige', 'neunen'].includes(kind)) return 'kurz';
+  return 'farbe';
+}
+
+/**
+ * Aus Sicht von `seat` im laufenden Spiel: Wie oft erreicht die eigene Partei ihr Ziel? Die unbekannten
+ * Karten werden passend zum Tischwissen verteilt und mit offenen Karten zu Ende gespielt.
+ */
+export function partyWinChance(state: GameState, seat: Seat, samples: number, rng: () => number, accept?: (deal: readonly (readonly Card[])[]) => boolean, maxTries = samples * 3): number | null {
+  const ctx = context(state, seat, { special: 0, careful: true });
+  let wins = 0;
+  const goals = { re: goalEyes(state, 're'), kontra: goalEyes(state, 'kontra') };
+  let used = 0;
+  for (let i = 0; i < maxTries && used < samples; i++) {
+    const deal = sampleHands(state, seat, ctx, rng);
+    if (!deal || (accept && !accept(deal))) continue;
+    const parties = partiesFor(state, deal);
+    const r = playoutRaw(state, ctx, deal, parties, seat, null);
+    used++;
+    if (r.eyes >= goals[r.party]) wins++;
+  }
+  if (used < Math.min(samples, 8)) return null;
+  return wins / used;
+}
+
+/** Für Analysen: eine zum Tischwissen von `seat` passende Verteilung der unbekannten Karten. */
+export function sampleDeal(state: GameState, seat: Seat, rng: () => number): Card[][] | null {
+  return sampleHands(state, seat, context(state, seat, DEFAULT_PIMC), rng);
+}

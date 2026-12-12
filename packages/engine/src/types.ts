@@ -9,10 +9,17 @@ export const nextSeat = (s: Seat): Seat => ((s + 1) % 4) as Seat;
 export type Party = 're' | 'kontra';
 export const otherParty = (p: Party): Party => (p === 're' ? 'kontra' : 're');
 
+/**
+ * Wie der Hochzeiter seinen Partner findet: wer den ersten fremden Stich macht (TSR 4.4.3), den
+ * ersten Fehlstich (Fehlfarbe ausgespielt) oder den ersten Trumpfstich. Jeweils in den ersten drei Stichen.
+ */
+export type HochzeitFinding = 'erster' | 'fehl' | 'trumpf';
+export const HOCHZEIT_FINDINGS: readonly HochzeitFinding[] = ['erster', 'fehl', 'trumpf'];
+
 /** Was ein Spieler bei der Vorbehaltsabfrage meldet (TSR 4.1). */
 export type Reservation =
   | { type: 'gesund' }
-  | { type: 'hochzeit' }
+  | { type: 'hochzeit'; finding?: HochzeitFinding }
   | { type: 'armut' }
   | { type: 'schmeissen' }
   | { type: 'solo'; kind: SoloKind };
@@ -28,13 +35,13 @@ export const levelIndex = (l: AnnouncementLevel): number => ANNOUNCEMENT_LEVELS.
 export type Contract =
   | { type: 'normal' }
   /** Hochzeit (TSR 4.4). `clarifiedAtTrick` ist 1–3, sobald geklärt; `partner` fehlt, wenn der Hochzeiter allein spielt. */
-  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null }
+  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null; finding?: HochzeitFinding }
   /** Stille Hochzeit: beide Kreuz Damen, aber kein Vorbehalt (TSR 4.4.5). Gewertet wie ein Solo. */
   | { type: 'stille-hochzeit'; soloist: Seat }
   /** Solo. `pflicht` ist true für ein Pflichtsolo, `vorgefuehrt` für eine Vorführung. */
   | { type: 'solo'; soloist: Seat; kind: SoloKind; pflicht: boolean; vorgefuehrt: boolean }
   /** Armut: `poor` gibt seine Trümpfe ab, `partner` nimmt sie und gibt gleich viele Karten zurück. */
-  | { type: 'armut'; poor: Seat; partner: Seat | null; cardCount: number }
+  | { type: 'armut'; poor: Seat; partner: Seat | null; cardCount: number; /** Wie viele Trümpfe zurückgegeben wurden. */ returnedTrumps?: number }
   /** Kein Spiel: geschmissen oder Armut von niemandem mitgenommen. Derselbe Geber gibt neu. */
   | { type: 'geschmissen'; seat: Seat; reason: 'schmeissen' | 'armut-abgelehnt' };
 
@@ -68,7 +75,7 @@ export interface RuleSet {
    * - karlchen: Kreuz Bube gewinnt den letzten Stich
    * - karlchenGefangen: Kreuz Bube der Gegenpartei im letzten Stich gefangen
    * - fuchsGefangen: Karo Ass der Gegenpartei gefangen
-   * - fuchsAmSchwanz: Karo Ass gewinnt den letzten Stich
+   * - fuchsAmSchwanz: Karo Ass der Gegenpartei im letzten Stich gefangen, zählt 2 Punkte statt 1 (Hausregel)
    */
   specials: Record<SpecialKey, SpecialScope>;
   /** Mit Neunen (48 Karten, 12 je Spieler) oder ohne (40 Karten, 10 je Spieler). */
@@ -81,13 +88,29 @@ export interface RuleSet {
   maxSchwein: SchweinLevel | null;
   /** Welcher Karo-Wert je Stufe das Schwein ist. Wer beide Exemplare hat, hat das Schwein. */
   schweinRanks: Record<SchweinLevel, Rank>;
+  /**
+   * Stufen bauen aufeinander auf: Eine höhere Stufe gilt nur, wenn alle niedrigeren
+   * im Spiel sind (z. B. keine Wildsau ohne Schwein, Super- und Hyperschwein).
+   * Wer die Stufen hält, ist egal.
+   */
+  schweineStacked: boolean;
   /** Erlaubte Soli. */
   soli: Record<SoloKind, boolean>;
   /** Hochzeit erlaubt. */
   hochzeit: boolean;
   /** Armut mit höchstens 3 Trümpfen. */
   armut3: boolean;
-  /** Armut mit genau 4 Trümpfen, keiner höher als Karo Ass. */
+  /** Armut mit weniger als 3 Trümpfen: mit Fehlkarten auf 3 auffüllen. Sonst gehen nur die Trümpfe weiter (till). */
+  armutFill: boolean;
+  /** Am Tisch anzeigen, ob bei der Armut mit oder ohne Trumpf zurückgegeben wurde. */
+  armutShowTrumpBack: boolean;
+  /** Gegen Computer: die eigene letzte Karte zurücknehmen, solange der Stich nicht voll ist. */
+  undoAllowed: boolean;
+  /** Bockrunden nach verlorenem Solo, 120:120 oder Re und Kontra im selben Spiel. */
+  bock: boolean;
+  /** Online: Sekunden je Zug, danach zieht ein Computer für den Spieler (0 = kein Limit). */
+  moveTimeSec: number;
+  /** Armut mit genau 4 Trümpfen, mindestens einer davon Karo Ass oder niedriger, ohne Schweine. Alle 4 gehen an den Partner, mindestens ein Trumpf kommt zurück. */
   armut4: boolean;
   /** Schmeißen bei mindestens 7 Vollen (Asse und Zehnen). */
   schmeissenVolle: boolean;
@@ -103,6 +126,16 @@ export interface RuleSet {
    * (bei Modus "strafpunkte"). Die anderen bekommen die Punkte anteilig gutgeschrieben.
    */
   pflichtsoloPenaltyPerRound: number;
+  /** Anzeige am Tisch: bereits gesammelte Kartenpunkte im laufenden Spiel. */
+  showLiveEyes: boolean;
+  /** Anzeige am Tisch: Anzahl der gewonnenen Stiche je Spieler. */
+  showTrickCount: boolean;
+  /** Spieler (Nummer in der Runde, 0 = Gastgeber), denen bei der Solowahl die geschätzte Gewinnchance je Solo gezeigt wird. */
+  winChancePlayers: number[];
+  /** Online: Spieler (Nummer in der Runde), die den Tipp-Knopf bekommen. Gegen Computer gilt die eigene Einstellung. */
+  tipsPlayers?: number[];
+  /** Online: Nummer des eigenen Regelsets des Gastgebers, aus dem diese Regeln stammen (für „Peters Hausregeln 5“). */
+  customSet?: number;
 }
 
 const soli = (on: readonly SoloKind[]): Record<SoloKind, boolean> =>
@@ -128,9 +161,15 @@ export const DEFAULT_RULES: RuleSet = {
   dulleExceptLastTrick: true,
   maxSchwein: 'wildsau',
   schweinRanks: { schwein: 'A', superschwein: '10', hyperschwein: 'K', wildsau: '9' },
+  schweineStacked: true,
   soli: soli(STANDARD_SOLI),
   hochzeit: true,
   armut3: true,
+  armutFill: false,
+  armutShowTrumpBack: true,
+  undoAllowed: true,
+  bock: false,
+  moveTimeSec: 0,
   armut4: true,
   schmeissenVolle: true,
   schmeissenNeunen: true,
@@ -138,6 +177,9 @@ export const DEFAULT_RULES: RuleSet = {
   pflichtsolo: true,
   pflichtsoloMode: 'strafpunkte',
   pflichtsoloPenaltyPerRound: 1,
+  showLiveEyes: false,
+  showTrickCount: true,
+  winChancePlayers: [],
 };
 
 /** Reine DDV-Turnierregeln. */
@@ -176,7 +218,21 @@ export interface GameConfig {
   owesPflichtsolo: [boolean, boolean, boolean, boolean];
   /** Gesetzt, wenn dieser Spieler vorgeführt wird (TSR 4.2.3): keine Vorbehaltsabfrage, er muss ein Solo wählen. */
   forcedSoloist: Seat | null;
+  /** Sitze, die nicht bedienen müssen (Computerstufe „random+“). Fehlt = alle müssen bedienen. */
+  revokeAllowed?: [boolean, boolean, boolean, boolean];
+  /** Wie viele Spiele der Runde nach diesem noch regulär folgen (für die Computergegner; fehlt = unbekannt). */
+  dealsLeft?: number;
+  /** Spiele der ganzen Runde (ohne Zusatzspiele), falls in einer Spielrunde gespielt wird. */
+  totalDeals?: number;
+  /** Bockspiel (Hausregel): alle Punkte zählen doppelt. */
+  bock?: boolean;
+  /** Stil der Computergegner je Sitz (fehlt = alle normal). */
+  botStyles?: [BotStyle, BotStyle, BotStyle, BotStyle];
 }
+
+/** Persönlichkeit eines Computergegners: „ansager“ sagt mutiger an, „vorsichtig“ seltener. */
+export type BotStyle = 'normal' | 'ansager' | 'vorsichtig';
+export const BOT_STYLES: readonly BotStyle[] = ['normal', 'ansager', 'vorsichtig'];
 
 export type GameAction =
   | { type: 'declare'; seat: Seat; reservation: Reservation }
@@ -209,6 +265,8 @@ export interface AnnouncementRecord {
   handSize: number;
   /** Nummer des Stichs (ab 1), während dessen angesagt wurde. */
   trickNumber: number;
+  /** Wie viele Karten im laufenden Stich schon lagen (0 = vor der ersten Karte). */
+  cardsInTrick?: number;
   /** true, wenn die Erstansage nur als Erwiderung zulässig war (TSR 6.4.4). */
   reply: boolean;
 }
@@ -252,8 +310,13 @@ export interface GameState {
   contract: Contract | null;
   /** Abgegebene Karten der Armut, solange sie unterwegs sind. */
   armutCards: Card[] | null;
-  /** Aktive Schweine, von hoch nach niedrig (ab Spielbeginn bekannt). */
+  /** Aktive Schweine, von hoch nach niedrig. */
   schweine: Schwein[];
+  /**
+   * Höhere Stufen (z. B. Superschwein), die erst gelten, wenn ihr Besitzer mit der ersten seiner beiden
+   * Karten ein Schwein der Stufe darunter absticht (till). Bis dahin normale Karo-Karten. Von hoch nach niedrig.
+   */
+  pendingSchweine?: Schwein[];
   /** Parteizugehörigkeit je Sitz; null, solange unklar (Hochzeit vor dem Klärungsstich). */
   parties: (Party | null)[];
   tricks: Trick[];

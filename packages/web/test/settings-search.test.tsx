@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { DEFAULT_PREFS } from '../src/prefs';
+import { SETTING_GROUPS, Settings, groupSummary, matches, settingItems } from '../src/components/Settings';
+
+const items = settingItems(DEFAULT_PREFS, () => {});
+const find = (q: string) => items.filter((it) => matches(it, q)).map((it) => it.id);
+
+describe('Einstellungen durchsuchen', () => {
+  it('jede Einstellung gehört zu einem Thema und hat eine eindeutige Kennung', () => {
+    const groups = new Set(SETTING_GROUPS.map((g) => g.id));
+    expect(items.every((it) => groups.has(it.group))).toBe(true);
+    expect(new Set(items.map((it) => it.id)).size).toBe(items.length);
+    for (const g of SETTING_GROUPS) expect(items.some((it) => it.group === g.id)).toBe(true);
+  });
+  it('findet über Titel, Synonyme und ohne Umlaute', () => {
+    expect(find('ton')).toEqual(expect.arrayContaining(['notify', 'sound']));
+    expect(find('Schriftgröße')).toEqual(['textScale']);
+    expect(find('schriftgroesse')).toEqual(['textScale']);
+    expect(find('sortier')).toEqual(['order']);
+    expect(find('vier farben')).toContain('fourColor');
+    expect(find('push')).toEqual(['push']);
+  });
+  it('leere Suche findet nichts, Unsinn auch nicht', () => {
+    expect(find('')).toEqual([]);
+    expect(find('xyzzy')).toEqual([]);
+  });
+  it('Seite zeigt Suche, „Häufig“ und alle Themen zugeklappt mit Zusammenfassung', () => {
+    const html = renderToStaticMarkup(<Settings prefs={DEFAULT_PREFS} update={() => {}} onClose={() => {}} game={<span>TEMPO-BLOCK</span>} />);
+    expect(html).toContain('Einstellung suchen');
+    expect(html).toContain('Häufig');
+    expect(html).toContain('TEMPO-BLOCK');
+    expect(html).toContain('Schriftgröße');
+    for (const g of SETTING_GROUPS) {
+      expect(html).toContain(g.name);
+      expect(html).toContain(groupSummary(g.id, DEFAULT_PREFS).replace(/&/g, '&amp;'));
+    }
+    expect(html).not.toContain('aria-expanded="true"');
+  });
+  it('Zusammenfassung folgt den Einstellungen', () => {
+    expect(groupSummary('barrierefreiheit', { ...DEFAULT_PREFS, textScale: 150, speech: true })).toContain('Schrift 150 %');
+    expect(groupSummary('barrierefreiheit', { ...DEFAULT_PREFS, speech: true })).toContain('Vorlesen an');
+    expect(groupSummary('bedienung', { ...DEFAULT_PREFS, confirmPlay: true })).toContain('Mit Bestätigung');
+  });
+});

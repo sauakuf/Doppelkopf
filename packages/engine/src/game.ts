@@ -1,6 +1,6 @@
 import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
 import { createRng, shuffle } from './random.js';
-import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex } from './rules.js';
+import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex, isKaroAss } from './rules.js';
 import { noGameResult, scoreGame } from './scoring.js';
 import {
   type AnnouncementLevel,
@@ -14,6 +14,7 @@ import {
   type Schwein,
   type Seat,
   SCHWEIN_LEVELS,
+  HOCHZEIT_FINDINGS,
   DEFAULT_RULES,
   ANNOUNCEMENT_LEVELS,
   SEATS,
@@ -138,8 +139,10 @@ const HERZ_BUBE_INDEX = 7;
 /** Anzahl abzugebender Karten, wenn der Spieler Armut anmelden darf, sonst null. */
 export function armutCardCount(hand: readonly Card[], rules: RuleSet): number | null {
   const trumps = hand.filter((c) => isTrump(c, 'karo'));
-  if (rules.armut3 && trumps.length <= 3) return 3;
-  if (rules.armut4 && trumps.length === 4 && trumps.every((c) => trumpIndex(c, 'karo') >= KARO_ASS_INDEX)) return 4;
+  if (rules.armut3 && trumps.length <= 3) return rules.armutFill ? 3 : trumps.length;
+  // Armut mit 4 (till): mindestens ein Trumpf ist Karo Ass oder niedriger, und keine Schweine auf der Hand.
+  const pigs = rules.maxSchwein !== null && hand.filter(isKaroAss).length === 2;
+  if (rules.armut4 && trumps.length === 4 && !pigs && trumps.some((c) => trumpIndex(c, 'karo') >= KARO_ASS_INDEX)) return 4;
   return null;
 }
 
@@ -170,6 +173,7 @@ export function checkReservation(state: GameState, seat: Seat, r: Reservation): 
       return null;
     case 'hochzeit':
       if (!rules.hochzeit) return 'Hochzeit ist nicht erlaubt';
+      if (r.finding !== undefined && !HOCHZEIT_FINDINGS.includes(r.finding)) return 'Unbekannte Findungsvariante';
       return hasBothKreuzDamen(hand) ? null : 'Hochzeit nur mit beiden Kreuz Damen';
     case 'armut':
       return armutCardCount(hand, rules) !== null ? null : 'Mit dieser Hand ist keine Armut möglich';
@@ -244,7 +248,10 @@ function resolveContract(s: GameState): Contract {
     return { type: 'armut', poor, partner: null, cardCount: armutCardCount(s.hands[poor]!, s.config.rules)! };
   }
   const hochzeiter = first('hochzeit');
-  if (hochzeiter !== undefined) return { type: 'hochzeit', hochzeiter, clarifiedAtTrick: null, partner: null };
+  if (hochzeiter !== undefined) {
+    const r = res(hochzeiter);
+    return { type: 'hochzeit', hochzeiter, clarifiedAtTrick: null, partner: null, finding: (r.type === 'hochzeit' && r.finding) || 'erster' };
+  }
   const silent = order.find((seat) => hasBothKreuzDamen(s.hands[seat]!));
   if (silent !== undefined) return { type: 'stille-hochzeit', soloist: silent };
   return { type: 'normal' };
@@ -308,11 +315,12 @@ function armutAnswer(s: GameState, seat: Seat, accept: boolean): void {
 function armutReturn(s: GameState, seat: Seat, ids: readonly CardId[]): void {
   const c = s.contract;
   if (s.phase !== 'armut-rueckgabe' || c?.type !== 'armut' || seat !== c.partner) return fail('Jetzt wird nichts zurückgegeben');
-  // Bei Armut mit 4 müssen 4 Trümpfe zurückgegeben werden.
-  if (c.cardCount === 4 && !ids.every((id) => isTrump(parseCardId(id), 'karo'))) {
-    fail('Bei Armut mit 4 müssen 4 Trümpfe zurückgegeben werden');
+  // Bei Armut mit 4 muss mindestens ein Trumpf zurück.
+  if (c.cardCount === 4 && !ids.some((id) => isTrump(parseCardId(id), 'karo'))) {
+    fail('Bei Armut mit 4 muss mindestens ein Trumpf zurückgegeben werden');
   }
   const back = takeCards(s, seat, ids, c.cardCount);
+  c.returnedTrumps = back.filter((x) => isTrump(x, 'karo')).length;
   s.hands[c.poor]!.push(...back);
   startPlay(s, c);
 }
@@ -325,16 +333,20 @@ function armutReturn(s: GameState, seat: Seat, ids: readonly CardId[]): void {
 function findSchweine(s: GameState): Schwein[] {
   const rules = s.config.rules;
   if (rules.maxSchwein === null) return [];
-  const levels = SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1).reverse();
+  const levels = SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1);
   const out: Schwein[] = [];
+  // Von unten nach oben; bei aufeinander aufbauenden Stufen endet die Kette an der ersten fehlenden.
   for (const level of levels) {
     const rank = rules.schweinRanks[level];
     if (out.some((x) => x.rank === rank)) continue;
-    if (rank === '9' && !rules.withNines) continue;
-    const holder = SEATS.find((seat) => s.hands[seat]!.filter((c) => c.suit === 'karo' && c.rank === rank).length === 2);
+    const holder =
+      rank === '9' && !rules.withNines
+        ? undefined
+        : SEATS.find((seat) => s.hands[seat]!.filter((c) => c.suit === 'karo' && c.rank === rank).length === 2);
     if (holder !== undefined) out.push({ suit: 'karo', rank, level, holder });
+    else if (rules.schweineStacked) break;
   }
-  return out;
+  return out.reverse();
 }
 
 function startPlay(s: GameState, contract: Contract): void {
@@ -356,7 +368,11 @@ function startPlay(s: GameState, contract: Contract): void {
       break;
   }
   // Schweine gelten in allen Spielen mit Normalspiel-Trümpfen außer Soli – mit Ausnahme des "normalen" Solos.
-  s.schweine = contract.type === 'solo' && contract.kind !== 'normal' ? [] : findSchweine(s);
+  const pigs = contract.type === 'solo' && contract.kind !== 'normal' ? [] : findSchweine(s);
+  // Eine Stufe, unter der eine andere im Spiel ist, wartet darauf, diese abzustechen.
+  const below = (p: Schwein) => pigs.some((q) => SCHWEIN_LEVELS.indexOf(q.level) === SCHWEIN_LEVELS.indexOf(p.level) - 1);
+  s.schweine = pigs.filter((p) => !below(p));
+  s.pendingSchweine = pigs.filter(below);
   // TSR 4.2.2: Beim Pflichtsolo spielt der Solist aus, sonst der linke Nachbar des Gebers (TSR 4.3.2).
   const leader = contract.type === 'solo' && contract.pflicht ? contract.soloist : vorhandOf(s);
   s.turn = leader;
@@ -396,10 +412,11 @@ function play(s: GameState, seat: Seat, card: Card): void {
   const hand = s.hands[seat]!;
   const idx = hand.findIndex((c) => sameCard(c, card));
   if (idx < 0) fail(`Spieler ${seat} hat die Karte ${cardId(card)} nicht`);
-  if (!legalPlays(s).some((c) => sameCard(c, card))) fail('Bedienpflicht verletzt');
+  if (!s.config.revokeAllowed?.[seat] && !legalPlays(s).some((c) => sameCard(c, card))) fail('Bedienpflicht verletzt');
 
-  hand.splice(idx, 1);
   const trick = s.currentTrick!;
+  updatePendingSchweine(s, seat, card, hand);
+  hand.splice(idx, 1);
   trick.plays.push({ seat, card });
   if (trick.plays.length < 4) {
     s.turn = nextSeat(seat);
@@ -422,12 +439,46 @@ function play(s: GameState, seat: Seat, card: Card): void {
   }
 }
 
+/**
+ * Höhere Schweine (till): Legt der Besitzer die erste seiner beiden Karten in einen Stich, in dem schon ein
+ * aktives Schwein der Stufe darunter liegt, sticht er es ab und die Stufe gilt ab sofort. Legt er sie anders,
+ * bleiben beide Karten normale Karo-Karten, und Stufen darüber entfallen auch.
+ */
+export function pigActivation(s: GameState, seat: Seat, card: Card): 'activate' | 'drop' | null {
+  const p = s.pendingSchweine?.find((x) => x.holder === seat && x.suit === card.suit && x.rank === card.rank);
+  if (!p) return null;
+  const lower = SCHWEIN_LEVELS[SCHWEIN_LEVELS.indexOf(p.level) - 1];
+  const plays = s.currentTrick?.plays ?? [];
+  const beats = plays.some((x) => s.schweine.some((q) => q.level === lower && q.suit === x.card.suit && q.rank === x.card.rank));
+  return beats ? 'activate' : 'drop';
+}
+
+function updatePendingSchweine(s: GameState, seat: Seat, card: Card, hand: Card[]): void {
+  const what = pigActivation(s, seat, card);
+  if (!what) return;
+  // Nur die erste der beiden Karten entscheidet (wer sie hält, hat dann noch beide).
+  if (hand.filter((c) => c.suit === card.suit && c.rank === card.rank).length < 2) return;
+  const p = s.pendingSchweine!.find((x) => x.holder === seat && x.suit === card.suit && x.rank === card.rank)!;
+  s.pendingSchweine = s.pendingSchweine!.filter((x) => x !== p);
+  if (what === 'activate') {
+    s.schweine = [...s.schweine, p].sort((a, b) => SCHWEIN_LEVELS.indexOf(b.level) - SCHWEIN_LEVELS.indexOf(a.level));
+  } else {
+    // Entfallene Stufe: Was darauf aufbaut, kann nicht mehr kommen.
+    const lv = SCHWEIN_LEVELS.indexOf(p.level);
+    s.pendingSchweine = s.pendingSchweine.filter((x) => SCHWEIN_LEVELS.indexOf(x.level) < lv);
+  }
+}
+
 /** TSR 4.4.3: Klärung der Hochzeit in den ersten drei Stichen. */
 function clarifyHochzeit(s: GameState, winner: Seat): void {
   const c = s.contract;
   if (c?.type !== 'hochzeit' || c.clarifiedAtTrick !== null) return;
   const n = s.tricks.length;
-  if (winner !== c.hochzeiter) {
+  // Zählt dieser Stich für die gewählte Findung? (Fehlstich: Fehlfarbe ausgespielt; Trumpfstich: Trumpf ausgespielt)
+  const led = s.tricks[n - 1]!.plays[0]!.card;
+  const trumpLed = isTrump(led, trumpScheme(s));
+  const counts = c.finding === 'fehl' ? !trumpLed : c.finding === 'trumpf' ? trumpLed : true;
+  if (winner !== c.hochzeiter && counts) {
     c.partner = winner;
     c.clarifiedAtTrick = n;
     s.parties = SEATS.map((seat) => (seat === c.hochzeiter || seat === winner ? 're' : 'kontra'));
@@ -435,15 +486,6 @@ function clarifyHochzeit(s: GameState, winner: Seat): void {
     c.clarifiedAtTrick = 3;
     s.parties = SEATS.map((seat) => (seat === c.hochzeiter ? 're' : 'kontra'));
   }
-}
-
-/** true, wenn das Spiel wie ein Solo abgerechnet wird. */
-export function isSoloScoring(contract: Contract): boolean {
-  return (
-    contract.type === 'solo' ||
-    contract.type === 'stille-hochzeit' ||
-    (contract.type === 'hochzeit' && contract.clarifiedAtTrick !== null && contract.partner === null)
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -520,14 +562,7 @@ function announce(s: GameState, seat: Seat, level: AnnouncementLevel): void {
     level,
     handSize: hand,
     trickNumber: s.tricks.length + 1,
+    cardsInTrick: s.currentTrick?.plays.length ?? 0,
     reply: own < 0 && hand < minCards(s, 0, shift),
   });
-}
-
-// ---------------------------------------------------------------------------
-// Hilfen
-// ---------------------------------------------------------------------------
-
-export function cardsOf(state: GameState, seat: Seat): CardId[] {
-  return state.hands[seat]!.map(cardId);
 }

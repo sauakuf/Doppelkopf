@@ -1,12 +1,17 @@
+import type { BotLevel } from './smart-bot.js';
 import { createReport, type GameReport } from './report.js';
 import { DEFAULT_TABLE_SETTINGS, type TableSettings } from './settings.js';
-import type { GameConfig, GameState, Seat } from './types.js';
+import type { BotStyle, GameConfig, GameState, Seat } from './types.js';
 import { SEATS } from './types.js';
 
 export interface SessionPlayer {
   name: string;
   /** Computergegner, der bei weniger als 4 Spielern auffüllt. */
   computer: boolean;
+  /** Spielstärke des Computergegners (fehlt bei Menschen; alte Spielstände: leicht). */
+  level?: BotLevel;
+  /** Stil des Computergegners: gleiche Stärke, aber mutiger oder vorsichtiger beim Ansagen. */
+  style?: BotStyle;
 }
 
 export interface SessionGame {
@@ -35,22 +40,55 @@ export interface SessionState {
    */
   penalties: { player: number; points: number; reason: 'pflichtsolo-fehlt' | 'anteil' }[];
   finished: boolean;
+  /** Wer vorzeitig aufhören möchte (je Teilnehmer). Fehlt in Spielständen älterer Versionen. */
+  quitRequested?: boolean[];
+  /** Nach so vielen Gaben endet die Runde vorzeitig (nach einer Abstimmung), sonst null. */
+  endAfterDeals?: number | null;
+  /** true, wenn die Runde vorzeitig beendet wurde. */
+  endedEarly?: boolean;
+  /** Hausregel Bock: so viele Spiele zählen noch doppelt. */
+  bockLeft?: number;
+  /** Nachgespieltes, geteiltes Spiel: zählt nicht in Archiv und Statistik. */
+  replay?: boolean;
+  /** Online: Im laufenden Spiel hat (zeitweise) ein Computer für diesen Teilnehmer gespielt. */
+  standIn?: boolean[];
+  /** Online: so viele gewertete Spiele hat ein Computer (zumindest zeitweise) für den Teilnehmer gespielt. */
+  standInGames?: number[];
+  /** Online: wurde in dieser Runde einmal vom Computer vertreten (kein Strafpunkt für ein fehlendes Pflichtsolo). */
+  excused?: boolean[];
 }
+
+/** Spielt gerade ein Computer vertretungsweise für diesen (menschlichen) Teilnehmer? */
+export const isStandingIn = (s: SessionState, p: number): boolean => !!s.excused?.[p] && !!s.players[p]?.computer;
+
+/**
+ * Online: Ein Computer übernimmt den Platz eines Teilnehmers ohne Verbindung (on) oder gibt ihn zurück.
+ * Das laufende Spiel zählt dann als vertreten; ein fehlendes Pflichtsolo kostet den Teilnehmer nichts mehr.
+ */
+export function setStandIn(s: SessionState, p: number, on: boolean): SessionState {
+  const players = s.players.map((q, i) => (i === p ? { ...q, computer: on, level: on ? ('mittel' as const) : undefined } : q));
+  if (!on) return { ...s, players };
+  const flag = (a: boolean[] | undefined) => s.players.map((_, i) => i === p || (a?.[i] ?? false));
+  return { ...s, players, standIn: flag(s.standIn), excused: flag(s.excused) };
+}
+
+/** Wie die Runde nach einem Aufhören-Wunsch enden soll. */
+export type QuitChoice = 'sofort' | 'volle-runden';
 
 export interface NextGame {
   config: GameConfig;
   seatPlayers: [number, number, number, number];
 }
 
-/** Legt eine Spielrunde an. Bei weniger als 4 Namen werden Computergegner ergänzt. */
+/** Legt eine Spielrunde an. Bei weniger als 4 Namen werden Computergegner ergänzt (Namen aus `botNames`, sonst „Computer n“). */
 export function createSession(
   names: readonly string[],
   settings: TableSettings = DEFAULT_TABLE_SETTINGS,
-  options: { firstDealer?: number } = {},
+  options: { firstDealer?: number; levels?: readonly BotLevel[]; styles?: readonly BotStyle[]; botNames?: readonly string[] } = {},
 ): SessionState {
   if (names.length !== settings.playerCount) throw new Error('Anzahl Namen passt nicht zur Spieleranzahl');
   const players: SessionPlayer[] = names.map((name) => ({ name, computer: false }));
-  for (let i = 1; players.length < 4; i++) players.push({ name: `Computer ${i}`, computer: true });
+  for (let i = 1; players.length < 4; i++) players.push({ name: options.botNames?.[i - 1] ?? `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel', ...(options.styles?.[i - 1] && options.styles[i - 1] !== 'normal' ? { style: options.styles[i - 1] } : {}) });
   const owes = settings.rules.pflichtsolo;
   return {
     settings: JSON.parse(JSON.stringify(settings)) as TableSettings,
@@ -62,6 +100,9 @@ export function createSession(
     games: [],
     penalties: [],
     finished: false,
+    quitRequested: players.map(() => false),
+    endAfterDeals: null,
+    endedEarly: false,
   };
 }
 
@@ -83,8 +124,13 @@ function configFor(s: SessionState, dealer: number, forcedPlayer: number | null)
       rules: JSON.parse(JSON.stringify(s.settings.rules)),
       // Spielsitz 3 gilt als Geber, damit Sitz 0 (links vom echten Geber) Vorhand ist.
       dealer: 3,
-      owesPflichtsolo: seatPlayers.map((p) => s.owesPflichtsolo[p]!) as GameConfig['owesPflichtsolo'],
+      // Wer gerade vom Computer vertreten wird, schuldet in diesem Spiel kein Pflichtsolo (der Computer spielt es nicht für ihn).
+      owesPflichtsolo: seatPlayers.map((p) => s.owesPflichtsolo[p]! && !isStandingIn(s, p)) as GameConfig['owesPflichtsolo'],
       forcedSoloist: forcedSeat >= 0 ? (forcedSeat as Seat) : null,
+      dealsLeft: Math.max(0, totalDeals(s) - s.dealsDone - 1),
+      totalDeals: totalDeals(s),
+      ...(s.settings.rules.bock && (s.bockLeft ?? 0) > 0 ? { bock: true } : {}),
+      ...(s.players.some((p) => p.style) ? { botStyles: seatPlayers.map((p) => s.players[p]!.style ?? 'normal') as GameConfig['botStyles'] } : {}),
     },
   };
 }
@@ -101,10 +147,11 @@ export function nextGame(s: SessionState): NextGame | null {
   if (s.finished) return null;
   const rules = s.settings.rules;
   const n = s.players.length;
-  const owing = (p: number) => s.owesPflichtsolo[p] === true;
-  const open = s.owesPflichtsolo.filter(Boolean).length;
+  const owing = (p: number) => s.owesPflichtsolo[p] === true && !isStandingIn(s, p);
+  const open = s.players.filter((_, p) => owing(p)).length;
   const remaining = totalDeals(s) - s.dealsDone;
 
+  if (s.endAfterDeals != null && s.dealsDone >= s.endAfterDeals) return null;
   if (remaining > 0) {
     let forced: number | null = null;
     if (rules.pflichtsolo && rules.pflichtsoloMode === 'vorfuehrung' && open > 0 && open >= remaining) {
@@ -135,8 +182,25 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   const regular = s.dealsDone < totalDeals(s);
   // Nach Pflichtsolo oder Schmeißen gibt derselbe Spieler erneut.
   const sameDealer = pflicht || c.type === 'geschmissen';
+  // Bock: ein gespieltes Bockspiel verbraucht eins; verlorenes Solo, 120:120 oder Re und Kontra
+  // im selben Spiel bringen eine Runde Bockspiele (je Spieler eins) dazu.
+  let bockLeft = s.bockLeft ?? 0;
+  if (game.config.bock && c.type !== 'geschmissen' && bockLeft > 0) bockLeft--;
+  if (s.settings.rules.bock && c.type !== 'geschmissen') {
+    const r = report.result;
+    const soloLost = c.type === 'solo' && r.winner !== 're';
+    const tie = r.eyes.re === 120;
+    const both = new Set(game.announcements.map((a) => a.party)).size === 2;
+    if (soloLost || tie || both) bockLeft += s.players.length;
+  }
+  // Vertretung mitzählen; im nächsten Spiel gilt als vertreten, wer weiter vom Computer gespielt wird.
+  const standInGames = s.standIn ? s.players.map((_, i) => (s.standInGames?.[i] ?? 0) + (s.standIn![i] && report.result.scoring !== 'kein-spiel' ? 1 : 0)) : s.standInGames;
+  const standIn = s.excused ? s.players.map((_, i) => isStandingIn(s, i)) : s.standIn;
   let out: SessionState = {
     ...s,
+    ...(standIn ? { standIn } : {}),
+    ...(standInGames ? { standInGames } : {}),
+    bockLeft,
     owesPflichtsolo: owes,
     totals,
     dealer: regular && !sameDealer ? (s.dealer + 1) % s.players.length : s.dealer,
@@ -147,14 +211,66 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   return out;
 }
 
+/** Ein Teilnehmer meldet (oder widerruft), dass er vorzeitig aufhören möchte. */
+export function setQuitRequest(s: SessionState, player: number, wanted: boolean): SessionState {
+  const quitRequested = s.players.map((_, i) => s.quitRequested?.[i] ?? false);
+  quitRequested[player] = wanted;
+  return { ...s, quitRequested };
+}
+
+/** Vor dem nächsten Geben abstimmen? Ja, wenn mindestens einer aufhören möchte und noch nichts entschieden ist. */
+export function quitVoteDue(s: SessionState): boolean {
+  return !s.finished && s.endAfterDeals == null && (s.quitRequested ?? []).some(Boolean);
+}
+
+/**
+ * Wertet die Abstimmung aus: Mehrheit entscheidet, bei Gleichstand wird bis zum Ende der
+ * laufenden Runde gespielt (jeder hat gleich oft gegeben). Liefert die Spielrunde, die
+ * entweder sofort beendet ist oder nach der passenden Zahl Gaben endet.
+ */
+export function resolveQuitVote(s: SessionState, votes: readonly QuitChoice[]): SessionState {
+  return endEarly(s, quitVoteOutcome(votes), false);
+}
+
+/** Wie viele Teilnehmer Menschen sind. Computer stimmen beim Aufhören nicht mit. */
+export const humanCount = (s: SessionState): number => s.players.filter((p) => !p.computer).length;
+
+/**
+ * Legt das vorzeitige Ende fest, ohne Abstimmung: wenn nur ein Mensch am Tisch sitzt,
+ * entscheidet er allein. `gameOpen`: Das laufende (oder gerade beendete, noch nicht
+ * verbuchte) Spiel wird noch zu Ende gespielt und gezählt.
+ */
+export function endEarly(s: SessionState, choice: QuitChoice, gameOpen: boolean): SessionState {
+  const n = s.players.length;
+  const pending = gameOpen ? 1 : 0;
+  const endAfterDeals = choice === 'sofort' ? s.dealsDone : Math.ceil((s.dealsDone + pending) / n) * n;
+  let out: SessionState = { ...s, endAfterDeals, quitRequested: s.players.map(() => false), endedEarly: true };
+  if (!gameOpen && nextGame(out) === null) out = finishSession(out);
+  return out;
+}
+
+/** Ergebnis einer Abstimmung, ohne sie anzuwenden (für die Anzeige). */
+export function quitVoteOutcome(votes: readonly QuitChoice[]): QuitChoice {
+  const sofort = votes.filter((v) => v === 'sofort').length;
+  return sofort > votes.length - sofort ? 'sofort' : 'volle-runden';
+}
+
+/**
+ * Rundet einen Punktestand auf Hundertstel und entfernt Gleitkommareste: Pflichtsolo-Anteile (z. B. ein Drittel)
+ * ergeben in der Summe sonst Werte wie 2.9999999999999996. „+ 0“ macht aus -0 eine 0.
+ */
+export const roundPoints = (n: number): number => Math.round(n * 100) / 100 + 0;
+
 function finishSession(s: SessionState): SessionState {
   const rules = s.settings.rules;
   const penalties: SessionState['penalties'] = [];
   if (rules.pflichtsolo && rules.pflichtsoloMode === 'strafpunkte') {
-    // Alle Teilnehmer sind die ganze Spielrunde dabei, also hat jeder alle Runden mitgespielt.
-    const roundsPlayed = s.players.map(() => s.settings.rounds);
+    // Alle Teilnehmer sind die ganze Spielrunde dabei. Bei vorzeitigem Ende zählen die angefangenen Runden.
+    const rounds = s.endedEarly ? Math.ceil(s.dealsDone / s.players.length) : s.settings.rounds;
+    const roundsPlayed = s.players.map(() => rounds);
     s.owesPflichtsolo.forEach((owes, offender) => {
-      if (!owes) return;
+      // Wer zeitweise vom Computer vertreten wurde, bekommt keine Strafpunkte.
+      if (!owes || s.excused?.[offender]) return;
       const points = rules.pflichtsoloPenaltyPerRound * roundsPlayed[offender]!;
       if (points === 0) return;
       penalties.push({ player: offender, points: -points, reason: 'pflichtsolo-fehlt' });
@@ -165,5 +281,6 @@ function finishSession(s: SessionState): SessionState {
   }
   const totals = s.totals.slice();
   for (const p of penalties) totals[p.player]! += p.points;
-  return { ...s, totals, penalties, finished: true };
+  // Anteile wie 1/3 summieren sich in Gleitkomma nicht exakt (z. B. 3.0000000000000004): auf Hundertstel runden.
+  return { ...s, totals: totals.map(roundPoints), penalties, finished: true };
 }

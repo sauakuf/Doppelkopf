@@ -124,7 +124,7 @@ describe('Hochzeit', () => {
     s = playId(s, 'karo-9-1');
     s = playId(s, 'herz-10-1');
     s = autoPlay(s, (x) => x.tricks.length === 1);
-    expect(s.contract).toEqual({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 1, partner: 2 });
+    expect(s.contract).toEqual({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 1, partner: 2, finding: 'erster' });
     expect(s.parties).toEqual(['kontra', 're', 're', 'kontra']);
     expect(legalAnnouncements(s, 0)).toContain('re-kontra');
     expect(autoPlay(s).result!.scoring).toBe('normal');
@@ -136,7 +136,7 @@ describe('Hochzeit', () => {
       s = playId(s, id);
       s = autoPlay(s, (x) => x.currentTrick!.plays.length === 0);
     }
-    expect(s.contract).toEqual({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 3, partner: null });
+    expect(s.contract).toEqual({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 3, partner: null, finding: 'erster' });
     expect(s.parties).toEqual(['kontra', 're', 'kontra', 'kontra']);
     // Fristen verringern sich um 2: die Erstansage ist mit 9 Karten noch möglich, mit 8 nicht mehr.
     expect(s.hands[1]).toHaveLength(9);
@@ -230,5 +230,33 @@ describe('An- und Absagen (TSR 6)', () => {
   it('Keine Ansagen vor Spielbeginn', () => {
     const s = createGame(cfg(), handsWith({ 1: 'kreuz-D-1', 3: 'kreuz-D-2' }));
     expect(() => act(s, { type: 'announce', seat: 1, level: 're-kontra' })).toThrow(/während des Spiels/);
+  });
+});
+
+describe('Hochzeit: Findungsvarianten', () => {
+  // Geber 0, Hochzeiter Sitz 1 (Vorhand). Stich 1: Trumpf, Sitz 2 gewinnt mit Herz 10.
+  const hands = () =>
+    handsWith({ 1: 'kreuz-D-1 kreuz-D-2 karo-9-1', 2: 'herz-10-1' });
+  const start = (finding?: 'erster' | 'fehl' | 'trumpf') =>
+    declareAll(createGame(cfg(), hands()), { 1: { type: 'hochzeit', finding } });
+  const firstTrick = (s: ReturnType<typeof start>) => {
+    s = playId(s, 'karo-9-1');
+    s = playId(s, 'herz-10-1');
+    return autoPlay(s, (x) => x.tricks.length === 1);
+  };
+  it('merkt sich die Variante, Standard ist der erste fremde Stich', () => {
+    expect(start().contract).toMatchObject({ type: 'hochzeit', finding: 'erster' });
+    expect(start('fehl').contract).toMatchObject({ type: 'hochzeit', finding: 'fehl' });
+  });
+  it('Fehlstich: ein fremder Trumpfstich klärt nichts', () => {
+    const s = firstTrick(start('fehl'));
+    expect(s.contract).toMatchObject({ clarifiedAtTrick: null, partner: null });
+  });
+  it('Trumpfstich: der erste fremde Trumpfstich klärt', () => {
+    const s = firstTrick(start('trumpf'));
+    expect(s.contract).toMatchObject({ clarifiedAtTrick: 1, partner: 2 });
+  });
+  it('lehnt unbekannte Varianten ab', () => {
+    expect(() => start('quatsch' as never)).toThrow();
   });
 });

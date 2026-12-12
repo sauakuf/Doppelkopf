@@ -1,0 +1,93 @@
+import { type GameState, type Seat, cardId, cardLabel, knownParty, sortHand } from '@doppelkopf/engine';
+import { LEVEL_LABEL } from './Setup';
+import { type Table, levelOf } from '../useTable';
+import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
+
+const FINDING_SHORT = { erster: 'erster Stich', fehl: 'Fehlstich', trumpf: 'Trumpfstich' } as const;
+
+/** Was dieser Spieler im laufenden Spiel Besonderes ist (Hochzeit, Solo, Armut). */
+export function roleLabel(g: GameState, seat: Seat): string | null {
+  const c = g.contract;
+  if (!c) return null;
+  if (c.type === 'hochzeit' && c.hochzeiter === seat) return c.clarifiedAtTrick !== null && c.partner === null ? 'Hochzeit (allein)' : `Hochzeit · ${FINDING_SHORT[c.finding ?? 'erster']}`;
+  if (c.type === 'solo' && c.soloist === seat) return SOLO_LABEL[c.kind];
+  if (c.type === 'armut' && c.poor === seat) return 'Armut';
+  if (c.type === 'armut' && c.partner === seat) return 'nimmt Armut';
+  return null;
+}
+import { SeatEmoji } from './Emojis';
+import { BACK, POS, cardSrc, leadSeatOf, nameOf, posOf } from '../table-info';
+
+export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat }) {
+  const party = knownParty(g, viewer, seat);
+  const anns = g.announcements.filter((a) => a.seat === seat);
+  const both = new Set(g.announcements.map((a) => a.party)).size > 1;
+  const res = g.phase === 'reservations' ? g.reservations[seat] : null;
+  const leadSeat = leadSeatOf(g);
+  const beforeFirstCard = g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0 && g.phase !== 'finished';
+  const role = roleLabel(g, seat);
+  return (
+    <span className="badges">
+      {role && <span className="badge role">{role}</span>}
+      {party && g.phase !== 'reservations' && !anns.some((a) => a.level === 're-kontra') && <span className={`badge ${party}`}>{partyLabel(party)}</span>}
+      {anns.map((a, i) => (
+        <span key={i} className="badge said">
+          {/* Haben beide Parteien angesagt, zeigt die Nummer die Reihenfolge. */}
+          {`${announcementLabel(a.level, a.party)}!${both ? `\u00a0${g.announcements.indexOf(a) + 1}.` : ''}`}
+        </span>
+      ))}
+      {beforeFirstCard && seat === leadSeat && <span className="badge lead">kommt raus</span>}
+      {res && <span className="badge quiet">{res.type === 'gesund' ? 'gesund' : 'Vorbehalt'}</span>}
+    </span>
+  );
+}
+
+export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; active: boolean }) {
+  const g = table.game;
+  const won = g.tricks.filter((t) => t.winner === seat);
+  const showTricks = g.config.rules.showTrickCount !== false;
+  const showEyes = g.config.rules.showLiveEyes === true;
+  return (
+    <div className={`seatinfo ${active ? 'active' : ''}`}>
+      <strong>{nameOf(table, seat)}</strong>
+      <SeatEmoji player={table.next.seatPlayers[seat]} />
+      {seat !== table.human && table.session.players[table.next.seatPlayers[seat]!]?.level && (
+        <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
+      )}
+      {g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
+      {(showTricks || (showEyes && seat === table.human && won.length > 0)) && (
+        <span className="tricks">
+          {showTricks && `${won.length} ${won.length === 1 ? 'Stich' : 'Stiche'}`}
+          {showTricks && showEyes && seat === table.human && won.length > 0 && ' · '}
+          {showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Punkte`}
+        </span>
+      )}
+      <Badges g={g} seat={seat} viewer={table.human} />
+    </div>
+  );
+}
+
+/** Gegner mit verdeckten Karten, im Tutorial auf Wunsch mit offenen. */
+export function Opponent({ table, seat, active, open = false }: { table: Table; seat: Seat; active: boolean; open?: boolean }) {
+  const g = table.game;
+  const n = g.hands[seat]!.length;
+  const scheme = g.contract?.type === 'solo' ? g.contract.kind : 'karo';
+  return (
+    <div className={`opp ${POS[posOf(seat, table.human)]}`}>
+      <SeatInfo table={table} seat={seat} active={active} />
+      {open ? (
+        <div className="openhand" aria-label={`Karten von ${nameOf(table, seat)}`}>
+          {sortHand(g.hands[seat]!, scheme, g.schweine).map((c) => (
+            <img key={cardId(c)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />
+          ))}
+        </div>
+      ) : (
+        <div className="backs" aria-label={`${n} Karten`}>
+          {Array.from({ length: n }, (_, i) => (
+            <img key={i} src={BACK} alt="" />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,37 @@
+import { type Table } from '../useTable';
+import { announcementLabel } from '../labels';
+import { contractLabel, nameOf } from '../table-info';
+
+/** Oben links: wer in diesem Spiel was an- oder abgesagt hat. */
+export function AnnounceLog({ table }: { table: Table }) {
+  const g = table.game;
+  return (
+    <section className="log" aria-label="Ansagen in diesem Spiel">
+      <h2>Ansagen</h2>
+      {g.config.bock && <p className="kind">Bockspiel: alle Punkte doppelt</p>}
+      {g.contract && g.contract.type !== 'normal' && g.contract.type !== 'stille-hochzeit' && (
+        <p className="kind">{contractLabel(g.contract, (s) => nameOf(table, s))}</p>
+      )}
+      {g.config.rules.armutShowTrumpBack && g.contract?.type === 'armut' && g.contract.returnedTrumps !== undefined && (
+        <p className="small">Zurückgegeben: {g.contract.returnedTrumps > 0 ? 'mit Trumpf' : 'ohne Trumpf'}</p>
+      )}
+      {g.announcements.length === 0 ? (
+        <p className="small">Noch keine</p>
+      ) : (
+        <ol>
+          {g.announcements.map((a, i) => (
+            <li key={i}>
+              <span className="nr">{i + 1}.</span>
+              <span className={`dot ${a.party}`} />
+              <b>{nameOf(table, a.seat)}</b> {announcementLabel(a.level, a.party)}
+              <span className="small when">
+                Stich {a.trickNumber}
+                {a.cardsInTrick !== undefined && (a.cardsInTrick === 0 ? ', vor der 1. Karte' : `, nach der ${a.cardsInTrick}. Karte`)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

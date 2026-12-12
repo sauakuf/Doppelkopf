@@ -165,17 +165,49 @@ describe('Hausregeln der Wertung (Standardeinstellungen)', () => {
   });
 
   it('Karlchen gefangen und Fuchs am Schwanz, aber nicht im Solo', () => {
-    // Letzter Stich: Re (Sitz 0) gewinnt mit Karo Ass und fängt den Kreuz Buben von Kontra (Sitz 2)
-    const last = trick(0, 'karo-A-1 pik-9-1 kreuz-B-1 pik-9-2', 0);
+    // Letzter Stich: Re (Sitz 0) gewinnt mit Kreuz Dame, fängt Fuchs und Karlchen von Kontra (Sitz 2 und 3)
+    const last = trick(0, 'kreuz-D-1 pik-9-1 karo-A-1 kreuz-B-1', 0);
     const normal = score({ rules, reEyes: 130, reTricks: 6, extraTricks: [last] });
     expect(keys(normal)).toEqual(['re:fuchs-am-schwanz', 're:gewonnen', 're:karlchen-gefangen']);
+    expect(normal.items.find((i) => i.key === 'fuchs-am-schwanz')!.points).toBe(2);
+    expect(normal.reValue).toBe(4); // gewonnen 1, Fuchs am Schwanz 2, Karlchen gefangen 1
     const inSolo = score({ rules, contract: solo, parties: [...soloParties], reEyes: 130, reTricks: 6, extraTricks: [last] });
     expect(keys(inSolo)).toEqual(['re:gewonnen']);
   });
 
+  it('Fuchs am Schwanz: nur der im letzten Stich gefangene Fuchs zählt doppelt', () => {
+    // Eigener Fuchs gewinnt den letzten Stich: kein Sonderpunkt (anders als beim Karlchen)
+    const own = score({ rules, reEyes: 130, reTricks: 6, extraTricks: [trick(0, 'karo-A-1 pik-9-1 karo-9-1 pik-9-2', 0)] });
+    expect(keys(own)).toEqual(['re:gewonnen']);
+    // Fuchs des Partners im letzten Stich: kein Sonderpunkt
+    const partner = score({ rules, reEyes: 130, reTricks: 6, extraTricks: [trick(0, 'kreuz-D-1 karo-A-1 pik-9-1 pik-9-2', 0)] });
+    expect(keys(partner)).toEqual(['re:gewonnen']);
+    // Kontra fängt beide Füchse von Re im letzten Stich: 2 × 2 Punkte
+    const both = score({ rules, reEyes: 130, reTricks: 6, extraTricks: [trick(2, 'karo-A-1 karo-A-2 kreuz-D-1 pik-9-2', 0)] });
+    expect(keys(both)).toEqual(['kontra:fuchs-am-schwanz', 'kontra:fuchs-am-schwanz', 're:gewonnen']);
+    expect(both.reValue).toBe(1 - 4);
+    // Vorher gefangen: normaler Fuchs, 1 Punkt
+    const early = score({ rules, reEyes: 130, reTricks: 6, extraTricks: [
+      trick(0, 'kreuz-D-1 pik-9-1 karo-A-1 pik-9-2', 0),
+      trick(0, 'kreuz-D-2 pik-K-1 karo-9-1 pik-K-2', 0),
+    ] });
+    expect(early.items.filter((i) => i.special).map((i) => [i.key, i.points])).toEqual([['fuchs', 1]]);
+  });
+
+  it('Fuchs am Schwanz aus: im letzten Stich gefangen zählt wie jeder Fuchs 1 Punkt', () => {
+    const off = { ...rules, specials: { ...rules.specials, fuchsAmSchwanz: 'aus' as const } };
+    const r = score({ rules: off, reEyes: 130, reTricks: 6, extraTricks: [trick(0, 'kreuz-D-1 pik-9-1 karo-A-1 pik-9-2', 0)] });
+    expect(keys(r)).toEqual(['re:fuchs', 're:gewonnen']);
+    expect(r.reValue).toBe(2);
+    // Ohne „Fuchs gefangen“ gilt die Hausregel trotzdem für den letzten Stich
+    const onlyTail = { ...rules, specials: { ...rules.specials, fuchsGefangen: 'aus' as const } };
+    expect(keys(score({ rules: onlyTail, reEyes: 130, reTricks: 6, extraTricks: [trick(0, 'kreuz-D-1 pik-9-1 karo-A-1 pik-9-2', 0)] })))
+      .toEqual(['re:fuchs-am-schwanz', 're:gewonnen']);
+  });
+
   it('Sonderpunkte lassen sich abschalten', () => {
-    const off = { ...rules, specials: { ...rules.specials, fuchsAmSchwanz: 'aus' as const, karlchenGefangen: 'aus' as const } };
-    const last = trick(0, 'karo-A-1 pik-9-1 kreuz-B-1 pik-9-2', 0);
+    const off = { ...rules, specials: { ...rules.specials, fuchsGefangen: 'aus' as const, fuchsAmSchwanz: 'aus' as const, karlchenGefangen: 'aus' as const } };
+    const last = trick(0, 'kreuz-D-1 pik-9-1 karo-A-1 kreuz-B-1', 0);
     expect(keys(score({ rules: off, reEyes: 130, reTricks: 6, extraTricks: [last] }))).toEqual(['re:gewonnen']);
   });
 });

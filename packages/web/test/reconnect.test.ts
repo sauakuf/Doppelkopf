@@ -1,0 +1,216 @@
+import { describe, expect, it } from 'vitest';
+import { HostRoom, type RoomHandlers } from '../src/net/room';
+import { reconnecting } from '../src/net/reconnect';
+import { buffered, type Link } from '../src/net/transport';
+import type { ToClient } from '../src/net/protocol';
+import { reportError, resetErrorReporting } from '../src/error-report';
+
+/** Zwei verbundene Enden im Speicher. */
+function pair() {
+  const subsA: ((m: unknown) => void)[] = [];
+  const subsB: ((m: unknown) => void)[] = [];
+  const closeA: (() => void)[] = [];
+  const closeB: (() => void)[] = [];
+  let shut = false;
+  const close = () => {
+    if (shut) return;
+    shut = true;
+    [...closeA, ...closeB].forEach((f) => f());
+  };
+  const host = buffered({ send: (m) => !shut && subsB.forEach((f) => f(m)), listen: (cb) => subsA.push(cb), onClose: (cb) => closeA.push(cb), close });
+  const guest = buffered({ send: (m) => !shut && subsA.forEach((f) => f(m)), listen: (cb) => subsB.push(cb), onClose: (cb) => closeB.push(cb), close });
+  return { host, guest };
+}
+
+const noop: RoomHandlers = { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} };
+
+/** Uhr zum Vorspulen. */
+function fakeTimer() {
+  let now = 0;
+  let jobs: { at: number; f: () => void; id: number }[] = [];
+  let next = 1;
+  return {
+    set: (f: () => void, ms: number) => {
+      const id = next++;
+      jobs.push({ at: now + ms, f, id });
+      return id;
+    },
+    clear: (id: unknown) => (jobs = jobs.filter((j) => j.id !== id)),
+    now: () => now,
+    async advance(ms: number) {
+      now += ms;
+      const due = jobs.filter((j) => j.at <= now);
+      jobs = jobs.filter((j) => j.at > now);
+      for (const j of due) j.f();
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    },
+  };
+}
+
+describe('Wiederverbinden', () => {
+  it('nach einem Abbruch kommt der Spieler mit demselben Platz und seinem letzten Stand zurück', async () => {
+    const room = new HostRoom('Till', noop);
+    const timer = fakeTimer();
+    const first = pair();
+    room.attach(first.host);
+    let current = first;
+    const link = reconnecting(
+      first.guest,
+      async () => {
+        current = pair();
+        room.attach(current.host);
+        return current.guest;
+      },
+      { t: 'hello', name: 'Anna', token: 'anna-tab' },
+      { timer },
+    );
+    const got: ToClient[] = [];
+    const states: string[] = [];
+    link.onMessage((m) => got.push(m as ToClient));
+    link.onStatus((s) => states.push(s));
+    expect(got[0]).toEqual({ t: 'welcome', player: 1 });
+    room.started = true;
+    room.sendState(() => ({ marker: 'stand-1' }) as never, [], []);
+    first.host.close();
+    expect(states).toEqual(['reconnecting']);
+    await timer.advance(600);
+    expect(states).toEqual(['reconnecting', 'online']);
+    expect(room.names()).toEqual(['Till', 'Anna']);
+    // Wieder aufgenommen auf Platz 1, mit dem letzten Stand.
+    expect(got.filter((m) => m.t === 'welcome')).toEqual([{ t: 'welcome', player: 1 }, { t: 'welcome', player: 1 }]);
+    expect(got.filter((m) => m.t === 'state')).toHaveLength(2);
+    expect(room.players[1]!.link).not.toBeNull();
+  });
+
+  it('gibt nach der Frist auf und meldet das Ende; „bye“ beendet sofort', async () => {
+    const timer = fakeTimer();
+    const a = pair();
+    let closed = 0;
+    const link = reconnecting(a.guest, () => Promise.reject(new Error('weg')), { t: 'hello' }, { timer, giveUpMs: 5000 });
+    link.onClose(() => closed++);
+    a.host.close();
+    for (let i = 0; i < 20; i++) await timer.advance(1000);
+    expect(closed).toBe(1);
+
+    const b = pair();
+    let closedB = 0;
+    const tries: number[] = [];
+    const linkB = reconnecting(b.guest, async () => (tries.push(1), pair().guest), { t: 'hello' }, { timer });
+    linkB.onClose(() => closedB++);
+    b.host.send({ t: 'bye', text: 'Der Gastgeber hat den Tisch geschlossen.' });
+    b.host.close();
+    await timer.advance(5000);
+    expect(closedB).toBe(1);
+    expect(tries).toHaveLength(0);
+  });
+
+  it('selbst schließen verbindet nicht neu', async () => {
+    const timer = fakeTimer();
+    const a = pair();
+    const tries: number[] = [];
+    const link: Link = reconnecting(a.guest, async () => (tries.push(1), pair().guest), { t: 'hello' }, { timer });
+    let closed = false;
+    link.onClose(() => (closed = true));
+    link.close();
+    await timer.advance(5000);
+    expect(closed).toBe(true);
+    expect(tries).toHaveLength(0);
+  });
+});
+
+describe('Schnell-Emojis', () => {
+  it('gehen an alle, nur aus der Liste und höchstens eins pro Sekunde', () => {
+    const room = new HostRoom('Till', noop);
+    const a = pair();
+    room.attach(a.host);
+    const got: ToClient[] = [];
+    a.guest.onMessage((m) => got.push(m as ToClient));
+    a.guest.send({ t: 'hello', name: 'Anna', token: 'a' });
+    const seen: string[] = [];
+    room.onEmoji((p, e) => seen.push(`${p}${e}`));
+    a.guest.send({ t: 'emoji', e: '👍' });
+    a.guest.send({ t: 'emoji', e: '👍' });
+    a.guest.send({ t: 'emoji', e: '<script>' });
+    room.emoji(0, '🍀');
+    expect(got.filter((m) => m.t === 'emoji')).toEqual([
+      { t: 'emoji', player: 1, e: '👍' },
+      { t: 'emoji', player: 0, e: '🍀' },
+    ]);
+    expect(seen).toEqual(['1👍', '0🍀']);
+  });
+});
+
+describe('Fehlerberichte', () => {
+  it('schickt jeden Fehler einmal, höchstens zehn je Sitzung, nur mit bekanntem Server', () => {
+    const g = globalThis as { localStorage?: unknown; location?: unknown; navigator?: unknown };
+    const store = new Map<string, string>([['doppelkopf.online.v1', JSON.stringify({ serverUrl: 'https://x.workers.dev/' })]]);
+    g.localStorage = { getItem: (k: string) => store.get(k) ?? null };
+    resetErrorReporting();
+    const sent: [string, string][] = [];
+    const send = (u: string, b: string) => void sent.push([u, b]);
+    expect(reportError({ kind: 'error', message: 'kaputt', page: '/', agent: 'test' }, send)).toBe(true);
+    expect(reportError({ kind: 'error', message: 'kaputt', page: '/', agent: 'test' }, send)).toBe(false);
+    for (let i = 0; i < 20; i++) reportError({ kind: 'error', message: `f${i}`, page: '/', agent: 'test' }, send);
+    expect(sent).toHaveLength(10);
+    expect(sent[0]![0]).toBe('https://x.workers.dev/errors');
+    expect(JSON.parse(sent[0]![1])).toMatchObject({ kind: 'error', message: 'kaputt' });
+    store.clear();
+    resetErrorReporting();
+    expect(reportError({ kind: 'error', message: 'ohne Server', page: '/', agent: 't' }, send)).toBe(false);
+  });
+});
+
+describe('Verbindung verloren: warten oder per Abstimmung Computer einsetzen', () => {
+  function table4() {
+    const log: string[] = [];
+    const h: RoomHandlers = { ...noop, presence: (p, o) => log.push(`presence ${p} ${o}`), replace: (p) => log.push(`replace ${p}`) };
+    const room = new HostRoom('Till', h);
+    const guests = ['Anna', 'Ben', 'Cem'].map((name) => {
+      const c = pair();
+      room.attach(c.host);
+      const got: ToClient[] = [];
+      c.guest.onMessage((m) => got.push(m as ToClient));
+      c.guest.send({ t: 'hello', name, token: name });
+      return { ...c, got, name };
+    });
+    room.started = true;
+    room.sendState(() => ({}) as never, [], []);
+    return { room, guests, log };
+  }
+
+  it('wer geht, wird nicht sofort ersetzt; erst wenn alle anderen zustimmen', () => {
+    const { room, guests, log } = table4();
+    guests[2]!.host.close();
+    expect(log).toEqual(['presence 3 false']);
+    guests[0]!.guest.send({ t: 'botvote', target: 3, yes: true });
+    expect(room.botVote).toEqual({ target: 3, yes: [1], needed: [0, 1, 2] });
+    const last = guests[1]!.got.at(-1) as Extract<ToClient, { t: 'state' }>;
+    expect(last.botVote?.yes).toEqual([1]);
+    room.botVoteFrom(0, 3, true);
+    expect(log).not.toContain('replace 3');
+    guests[1]!.guest.send({ t: 'botvote', target: 3, yes: true });
+    expect(log).toContain('replace 3');
+    expect(room.botVote).toBeNull();
+  });
+
+  it('ein Nein beendet die Abstimmung, die Rückkehr ebenso', () => {
+    const { room, guests, log } = table4();
+    guests[2]!.host.close();
+    room.botVoteFrom(0, 3, true);
+    guests[0]!.guest.send({ t: 'botvote', target: 3, yes: false });
+    expect(room.botVote).toBeNull();
+    room.botVoteFrom(0, 3, true);
+    const back = pair();
+    room.attach(back.host);
+    back.guest.send({ t: 'hello', name: 'Cem', token: 'Cem' });
+    expect(room.botVote).toBeNull();
+    expect(log).toContain('presence 3 true');
+    expect(log).not.toContain('replace 3');
+  });
+
+  it('über verbundene Spieler kann nicht abgestimmt werden', () => {
+    const { room } = table4();
+    room.botVoteFrom(0, 2, true);
+    expect(room.botVote).toBeNull();
+  });
+});

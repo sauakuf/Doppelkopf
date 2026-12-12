@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Doppelkopf</string>
+    <string name="title_activity_main">Doppelkopf</string>
+    <string name="package_name">app.doppelkopf.spiel</string>
+    <string name="custom_url_scheme">app.doppelkopf.spiel</string>
+</resources>

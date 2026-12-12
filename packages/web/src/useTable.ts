@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { type BotLevel, type GameAction, type QuitChoice, applyAction, humanCount } from '@doppelkopf/engine';
+import { archiveRound, saveTable } from './persist';
+import { computeBotAction } from './bot-client';
+
+import {
+  type Speed,
+  type Table,
+  type RoundOptions,
+  actorOf,
+  advance,
+  announcementTracker,
+  botDelay,
+  gameKeyOf,
+  isComputerSeat,
+  levelOf,
+  newTable,
+  quitAlone,
+  resolveVote,
+  setBotLevel,
+  toggleQuit,
+  withdrawVote,
+  undoLastPlay,
+} from './table-logic';
+export * from './table-logic';
+
+export interface TableOptions {
+  /** Wie lange nach einer An- oder Absage niemand eine Karte legen darf (ms). */
+  blockMs: number;
+  /** Computergegner warten, z. B. solange ein Dialog offen ist. */
+  paused: boolean;
+  /** Spielstand speichern und beendete Runden archivieren (aus für das Tutorial). */
+  persist?: boolean;
+}
+
+export function useTable(initial: () => Table, { blockMs, paused, persist = true }: TableOptions) {
+  const [table, setTable] = useState<Table>(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [speed, setSpeed] = useState<Speed>('normal');
+  const [blockUntil, setBlockUntil] = useState(0);
+  // Kurz anhalten, z. B. solange der Mensch den letzten Stich ansieht.
+  const [hold, setHold] = useState(false);
+  const tracker = useRef(announcementTracker());
+  const key = gameKeyOf(table);
+  const annCount = table.game.announcements.length;
+  useEffect(() => {
+    if (tracker.current(key, annCount) && blockMs > 0) setBlockUntil(Date.now() + blockMs);
+  }, [key, annCount, blockMs]);
+
+  const act = useCallback((action: GameAction) => {
+    setTable((t) => {
+      try {
+        const game = applyAction(t.game, action);
+        setError(null);
+        return { ...t, game };
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        return t;
+      }
+    });
+  }, []);
+
+  /** Zug eines Mitspielers (online): ungültige Züge werden still verworfen. */
+  const actRemote = useCallback((action: GameAction) => {
+    setTable((t) => {
+      try {
+        return { ...t, game: applyAction(t.game, action) };
+      } catch {
+        return t;
+      }
+    });
+  }, []);
+  /** Tisch gezielt ändern (online: Wünsche, Stimmen, wer verbunden ist). */
+  const update = useCallback((f: (t: Table) => Table) => setTable(f), []);
+
+  // Fehlermeldungen nach ein paar Sekunden ausblenden.
+  useEffect(() => {
+    if (!error) return;
+    const id = window.setTimeout(() => setError(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [error]);
+
+  // Online-Zeitlimit je Zug (Hausregel, nur mit mehreren Menschen): danach zieht ein Computer (Mittel).
+  useEffect(() => {
+    const g = table.game;
+    const actor = actorOf(g);
+    const limit = g.config.rules.moveTimeSec ?? 0;
+    if (limit <= 0 || paused || actor === null || g.phase === 'finished' || isComputerSeat(table, actor) || humanCount(table.session) < 2) return;
+    let cancelled = false;
+    const id = window.setTimeout(() => {
+      void computeBotAction(g, actor, 'mittel').then((a) => {
+        if (!cancelled && a) act(a);
+      });
+    }, limit * 1000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.game, paused]);
+
+  // Computergegner ziehen lassen, mit kleiner Pause, damit man folgen kann.
+  useEffect(() => {
+    const g = table.game;
+    const actor = actorOf(g);
+    if (paused || hold || actor === null || actor === table.human || !isComputerSeat(table, actor)) return;
+    // Rechnen (im Hintergrund) und Wartezeit laufen gleichzeitig; gezogen wird, wenn beides fertig ist.
+    let cancelled = false;
+    const cleanups: (() => void)[] = [];
+    const wait = new Promise<void>((resolve) => {
+      const id = window.setTimeout(resolve, botDelay(g, speed, blockUntil, Date.now()));
+      cleanups.push(() => window.clearTimeout(id));
+    });
+    void Promise.all([computeBotAction(g, actor, levelOf(table, actor)), wait]).then(([action]) => {
+      if (!cancelled && action) act(action);
+    });
+    return () => {
+      cancelled = true;
+      cleanups.forEach((f) => f());
+    };
+  }, [table, speed, act, blockUntil, paused, hold]);
+
+  // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
+  useEffect(() => {
+    if (persist) saveTable(table);
+  }, [table, persist]);
+  const finished = table.session.finished;
+  const archived = useRef(finished);
+  useEffect(() => {
+    if (finished && !archived.current && persist && !table.session.replay) archiveRound(table.session);
+    archived.current = finished;
+  }, [finished, table.session, persist]);
+
+  const continueSession = useCallback(() => setTable((t) => advance(t)), []);
+  // Die Computergegner schließen sich der Wahl des Menschen an.
+  const vote = useCallback((choice: QuitChoice) => setTable((t) => resolveVote(t, [choice])), []);
+  const withdraw = useCallback(() => setTable((t) => withdrawVote(t)), []);
+  const toggleQuitRequest = useCallback(() => setTable(toggleQuit), []);
+  const changeLevel = useCallback((player: number, level: BotLevel) => setTable((t) => setBotLevel(t, player, level)), []);
+  const quitNow = useCallback((choice: QuitChoice) => setTable((t) => quitAlone(t, choice)), []);
+  const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
+  const replace = useCallback((t: Table) => setTable(t), []);
+  const undo = useCallback(() => setTable((t) => undoLastPlay(t) ?? t), []);
+
+  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo };
+}
+
+export type TableControl = ReturnType<typeof useTable> & {
+  /** Online: Text des Knopfs nach dem Spiel, solange auf andere gewartet wird. */
+  nextLabel?: string;
+  /** Online: Hinweis in der Abstimmung, wenn die eigene Stimme schon abgegeben ist. */
+  voteWaiting?: string;
+  /** Online als Mitspieler: Einstellungen des Tisches sind Sache des Gastgebers. */
+  remote?: boolean;
+};

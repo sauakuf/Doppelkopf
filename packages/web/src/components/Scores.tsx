@@ -1,0 +1,221 @@
+import { useContext, useState } from "react";
+import { type Party, SEATS, type SessionState, knownParty, mergeStats, sessionStats } from "@doppelkopf/engine";
+import { Dialog } from "./Dialog";
+import { HistoryView } from './HistoryView';
+import { RatingView } from './RatingView';
+import { StatsView } from "./StatsView";
+import { loadStats } from "../persist";
+import { type Table } from "../useTable";
+import { PrefsCtx } from "../prefs-context";
+import { partyLabel } from "../labels";
+import { contractLabel, dealInfo, myPlayer, nameOf } from "../table-info";
+import { rulesSummary } from "../rules";
+import { rulesName } from "../own-rules";
+import { formatPoints } from "../points";
+
+/** Seitenleiste: dieses Spiel, Punktestand, Geber. Im Tutorial (`tutorial`) nur „Dieses Spiel“ und darunter `children` (die Tipps). */
+export function Scores({
+  table,
+  myParty,
+  tutorial = false,
+  children,
+}: {
+  table: Table;
+  myParty: Party | null;
+  tutorial?: boolean;
+  children?: React.ReactNode;
+}) {
+  const prefs = useContext(PrefsCtx);
+  const [stats, setStats] = useState<null | "runde" | "alle" | "verlauf">(null);
+  const info = dealInfo(table);
+  const g = table.game;
+  const h = table.human;
+  const s = table.session;
+  const presetName = rulesName(s.settings.rules, s.players[0]?.name ?? 'Gastgeber', myPlayer(table) === 0);
+  const partners = SEATS.filter((x) => knownParty(g, h, x) === myParty);
+  const partyEyes = g.tricks
+    .filter((t) => partners.includes(t.winner))
+    .reduce((a, t) => a + t.eyes, 0);
+  const myEyes = g.tricks
+    .filter((t) => t.winner === h)
+    .reduce((a, t) => a + t.eyes, 0);
+  const soli = s.players.map(
+    (_, i) =>
+      s.games.filter(
+        (sg) =>
+          sg.report.contract.type === "solo" &&
+          sg.seatPlayers[
+            (sg.report.contract as { soloist: number }).soloist
+          ] === i,
+      ).length,
+  );
+  const order = s.players.map((p, i) => ({
+    name: i === myPlayer(table) ? "Du" : p.name,
+    total: s.totals[i]!,
+    me: i === 0,
+    soli: soli[i]!,
+  }));
+  return (
+    <aside className="scores">
+      {g.config.rules.showLiveEyes === true && g.phase !== "reservations" && myParty && (
+        <div className="eyes">
+          <h2>Dieses Spiel</h2>
+          <p>
+            Du bist <b className={myParty}>{partyLabel(myParty)}</b>
+            {partners.length > 1
+              ? ` mit ${partners
+                  .filter((x) => x !== h)
+                  .map((x) => nameOf(table, x))
+                  .join(", ")}`
+              : ""}
+            .
+          </p>
+          <div className="meter" aria-label={`${partyEyes} von 240 Punkte`}>
+            <i style={{ width: `${(partyEyes / 240) * 100}%` }} />
+            <em style={{ left: `${(121 / 240) * 100}%` }} />
+          </div>
+          <p className="small">
+            {partners.length > 1
+              ? `Eure Partei: ${partyEyes}`
+              : `Deine Stiche: ${myEyes}`}{" "}
+            Punkte, {myParty === "re" ? "121" : "120"} zum Sieg
+          </p>
+        </div>
+      )}
+      {children}
+      {!tutorial && (
+        <>
+          <h2>{prefs.showTotals ? "Punktestand" : "Spieler"}</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Spieler</th>
+                <th className="solo">Solo</th>
+                {prefs.showTotals && <th className="num">Punkte</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {order.map((p) => (
+                <tr key={p.name} className={p.me ? "mine" : ""}>
+                  <td>{p.name}</td>
+                  <td className="solo">
+                    {p.soli > 0
+                      ? p.soli > 1
+                        ? `${p.soli}×`
+                        : "gespielt"
+                      : "–"}
+                  </td>
+                  {prefs.showTotals && (
+                    <td className="num">
+                      {formatPoints(p.total)}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="next">
+            Dieses Spiel: {info.now}
+            {info.next && (
+              <>
+                <br />
+                Nächstes Spiel: {info.next}
+              </>
+            )}
+            {s.settings.rules.bock && (s.bockLeft ?? 0) > 0 && (
+              <>
+                <br />
+                Bock: noch {s.bockLeft} {s.bockLeft === 1 ? 'Spiel' : 'Spiele'} doppelt
+              </>
+            )}
+          </p>
+          {s.games.length > 0 && (
+            <details>
+              <summary>Bisherige Spiele ({s.games.length})</summary>
+              <ol className="history">
+                {s.games
+                  .slice()
+                  .reverse()
+                  .map((sg, i) => {
+                    const seat = sg.seatPlayers.indexOf(myPlayer(table));
+                    const pts = sg.report.result.scores[seat]!;
+                    return (
+                      <li key={i} value={s.games.length - i}>
+                        {contractLabel(sg.report.contract, (x) =>
+                          x === seat
+                            ? "Du"
+                            : s.players[sg.seatPlayers[x]!]!.name,
+                        )}
+                        {prefs.showTotals && (
+                          <span
+                            className={`num ${pts > 0 ? "plus" : pts < 0 ? "minus" : ""}`}
+                          >
+                            {pts > 0 ? `+${pts}` : pts}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+              </ol>
+            </details>
+          )}
+          <button className="link" onClick={() => setStats("runde")}>
+            Statistik
+          </button>
+          {stats && <StatsDialog s={s} initial={stats} onClose={() => setStats(null)} />}
+          <details>
+            <summary>Regeln dieser Runde{presetName ? ` (${presetName})` : ''}</summary>
+            <ul className="small rules-summary">
+              {[
+                ...rulesSummary(s.settings.rules),
+                ...(s.players.filter((p) => !p.computer).length > 1 || (s.settings.rules.tipsPlayers ?? []).length > 0
+                  ? [
+                      `Tipps: ${(s.settings.rules.tipsPlayers ?? []).map((p) => s.players[p]?.name).filter(Boolean).join(', ') || 'für niemanden'}`,
+                      `Gewinnchance: ${(s.settings.rules.winChancePlayers ?? []).map((p) => s.players[p]?.name).filter(Boolean).join(', ') || 'für niemanden'}`,
+                    ]
+                  : []),
+              ].map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+    </aside>
+  );
+}
+
+/** Statistik: diese Runde oder alle Runden (auch am Rundenende aufrufbar). */
+export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState; initial?: "runde" | "alle" | "verlauf" | "rang"; onClose: () => void }) {
+  const [tab, setTab] = useState<"runde" | "alle" | "verlauf" | "rang">(initial);
+  return (
+    <Dialog title="Statistik" wide onClose={onClose}>
+      <div className="row tabs">
+        <button className={tab === "runde" ? "primary" : ""} onClick={() => setTab("runde")}>
+          Diese Runde
+        </button>
+        <button className={tab === "alle" ? "primary" : ""} onClick={() => setTab("alle")}>
+          Alle Runden
+        </button>
+        <button className={tab === "verlauf" ? "primary" : ""} onClick={() => setTab("verlauf")}>
+          Verlauf
+        </button>
+        <button className={tab === "rang" ? "primary" : ""} onClick={() => setTab("rang")}>
+          Rangliste
+        </button>
+      </div>
+      {tab === "verlauf" ? (
+        <HistoryView />
+      ) : tab === "rang" ? (
+        <RatingView s={s} />
+      ) : (
+        <StatsView key={tab} stats={tab === "runde" ? sessionStats(s) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s))} />
+      )}
+      <div className="row end">
+        <button className="primary" onClick={onClose}>
+          Schließen
+        </button>
+      </div>
+    </Dialog>
+  );
+}

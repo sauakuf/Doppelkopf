@@ -1,0 +1,241 @@
+/** Tischlogik ohne React: gilt im Browser und auf dem Server gleich. */
+import {
+  type GameState,
+  type NextGame,
+  type Seat,
+  type SessionState,
+  createGame,
+  applyAction,
+  createSession,
+  createRng,
+  dealHands,
+  nextGame,
+  recordGame,
+  type QuitChoice,
+  endEarly,
+  quitVoteDue,
+  resolveQuitVote,
+  resolveTableSettings,
+  setQuitRequest,
+  setStandIn,
+  type BotLevel,
+  type BotStyle,
+  type RuleSet,
+} from '@doppelkopf/engine';
+import { PRESETS, sanitizeRules } from './rules';
+import { randomBotNames } from './bot-names';
+
+export type Speed = 'langsam' | 'normal' | 'schnell';
+/** Wartezeiten der Computergegner je Tempo (ms). */
+const DELAY: Record<Speed, { card: number; trick: number }> = {
+  langsam: { card: 1100, trick: 2200 },
+  normal: { card: 650, trick: 1500 },
+  schnell: { card: 250, trick: 700 },
+};
+
+export interface Table {
+  session: SessionState;
+  next: NextGame;
+  game: GameState;
+  /** Spielsitz (0–3) des Menschen in diesem Spiel. */
+  human: Seat;
+  /** Vor dem nächsten Geben wird abgestimmt, ob und wie die Runde vorzeitig endet. */
+  pendingVote?: boolean;
+}
+
+/** Wer gerade handeln muss (auch in den Armut-Phasen), oder null. */
+export function actorOf(g: GameState): Seat | null {
+  const c = g.contract;
+  if (g.phase === 'armut-geben' && c?.type === 'armut') return c.poor;
+  if (g.phase === 'armut-rueckgabe' && c?.type === 'armut') return c.partner;
+  if (g.phase === 'finished') return null;
+  return g.turn;
+}
+
+function randomSeed(): number {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0]!;
+}
+
+function startGame(session: SessionState, seed: number): Table | null {
+  const next = nextGame(session);
+  if (!next) return null;
+  // Computer der Stufe „random+“ dürfen falsch bedienen.
+  const revoke = next.seatPlayers.map((p) => session.players[p]!.level === 'random+');
+  if (revoke.some(Boolean)) next.config = { ...next.config, revokeAllowed: revoke as [boolean, boolean, boolean, boolean] };
+  const game = createGame(next.config, dealHands(seed, next.config.rules));
+  return { session, next, game, human: next.seatPlayers.indexOf(0) as Seat };
+}
+
+/** Neuer Tisch: der Mensch (Index 0) gegen drei Computergegner. */
+/** Einstellungen beim Anlegen einer Runde. */
+export interface RoundOptions {
+  /** Stärke von Computer 1–3. */
+  levels?: BotLevel[];
+  /** Spielweise (Persönlichkeit) von Computer 1–3. */
+  styles?: BotStyle[];
+  /** Spielregeln der Runde (Standard: Hausregeln mit Pflichtsolo). */
+  rules?: RuleSet;
+}
+
+/** Sitzt auf diesem Spielsitz ein Computer? (Online: Menschen auf anderen Geräten ziehen selbst.) */
+export function isComputerSeat(t: Table, seat: Seat): boolean {
+  return t.session.players[t.next.seatPlayers[seat]!]?.computer ?? true;
+}
+
+/** Stärke des Computers auf Spielsitz `seat` (alte Spielstände ohne Angabe: leicht). */
+export function levelOf(t: Table, seat: Seat): BotLevel {
+  return t.session.players[t.next.seatPlayers[seat]!]?.level ?? 'leicht';
+}
+
+export function newTable(name: string, rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
+  const rules = opts.rules ?? PRESETS[0]!.rules;
+  const settings = resolveTableSettings({ playerCount: 1, rounds, rules });
+  const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(3, [name], createRng(seed ^ 0x5eed)) });
+  return startGame(session, seed)!;
+}
+
+/** Online-Tisch: Gastgeber (Index 0) und Mitspieler, freie Plätze bekommen Computer. */
+/** Regeln am Online-Tisch: die Standardvorlage, dazu wem die Gewinnchance gezeigt wird. */
+export function onlineRules(winChance: number[] = [], moveTimeSec = 0, base: unknown = PRESETS[0]!.rules, tips: number[] = []): RuleSet {
+  return {
+    ...sanitizeRules(base),
+    winChancePlayers: [...new Set(winChance)].sort(),
+    tipsPlayers: [...new Set(tips)].filter((x) => Number.isInteger(x) && x >= 0 && x < 4).sort(),
+    moveTimeSec: [0, 30, 60, 120].includes(moveTimeSec) ? moveTimeSec : 0,
+  };
+}
+
+/**
+ * Gegen Computer: die eigene letzte Karte zurücknehmen, solange ihr Stich noch nicht voll ist. Was danach
+ * kam (Karten und Ansagen der Computer), fällt mit weg. null, wenn es nichts zurückzunehmen gibt.
+ */
+export function undoLastPlay(t: Table): Table | null {
+  const g = t.game;
+  if (!g.config.rules.undoAllowed || g.phase !== 'playing' || !g.currentTrick?.plays.some((p) => p.seat === t.human)) return null;
+  let idx = -1;
+  g.actions.forEach((a, i) => {
+    if (a.type === 'play' && a.seat === t.human) idx = i;
+  });
+  if (idx < 0) return null;
+  let s = createGame(g.config, g.initialHands);
+  for (const a of g.actions.slice(0, idx)) s = applyAction(s, a);
+  return { ...t, game: s };
+}
+
+export function newOnlineTable(names: string[], rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
+  const rules = opts.rules ?? PRESETS[0]!.rules;
+  const settings = resolveTableSettings({ playerCount: names.length, rounds, rules });
+  const session = createSession(names, settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(4 - names.length, names, createRng(seed ^ 0x5eed)) });
+  return startGame(session, seed)!;
+}
+
+/**
+ * Beendetes Spiel in die Spielrunde übernehmen und das nächste geben (oder die Runde beenden).
+ * Möchte jemand aufhören, wird vorher abgestimmt (`pendingVote`).
+ */
+export function advance(t: Table, seed = randomSeed()): Table {
+  if (t.game.phase !== 'finished' || t.pendingVote) return t;
+  const session = recordGame(t.session, t.game, t.next);
+  if (quitVoteDue(session)) return { ...t, session, pendingVote: true };
+  return startGame(session, seed) ?? { ...t, session };
+}
+
+/** Abstimmung auswerten und danach geben oder die Runde beenden. */
+export function resolveVote(t: Table, votes: readonly QuitChoice[], seed = randomSeed()): Table {
+  if (!t.pendingVote) return t;
+  const session = resolveQuitVote(t.session, votes);
+  return startGame(session, seed) ?? { ...t, session, pendingVote: false };
+}
+
+/** Alle Aufhören-Wünsche zurückgenommen: ohne Abstimmung weitergeben. */
+export function withdrawVote(t: Table, seed = randomSeed()): Table {
+  if (!t.pendingVote) return t;
+  const session = { ...t.session, quitRequested: t.session.players.map(() => false) };
+  return startGame(session, seed) ?? { ...t, session, pendingVote: false };
+}
+
+/**
+ * Der Mensch sitzt allein mit Computern am Tisch und entscheidet selbst, wie die Runde endet.
+ * Das laufende Spiel wird noch zu Ende gespielt. Ist es schon beendet und soll sofort Schluss
+ * sein, wird es verbucht und die Runde abgeschlossen.
+ */
+export function quitAlone(t: Table, choice: QuitChoice): Table {
+  if (t.session.finished || t.pendingVote) return t;
+  const session = endEarly(t.session, choice, true);
+  const out = { ...t, session };
+  return t.game.phase === 'finished' && nextGame(recordGame(session, t.game, t.next)) === null ? advance(out) : out;
+}
+
+/** Spielstärke eines Computers in der laufenden Runde ändern; gilt ab dem nächsten Zug. */
+export function setBotLevel(t: Table, player: number, level: BotLevel): Table {
+  const p = t.session.players[player];
+  if (!p?.computer || p.level === level) return t;
+  const players = t.session.players.map((q, i) => (i === player ? { ...q, level } : q));
+  return { ...t, session: { ...t.session, players } };
+}
+
+/** Der Mensch (Teilnehmer 0) möchte aufhören oder nimmt den Wunsch zurück. */
+export const toggleQuit = (t: Table): Table => ({
+  ...t,
+  session: setQuitRequest(t.session, 0, !(t.session.quitRequested?.[0] ?? false)),
+});
+
+/** Eindeutige Nummer des laufenden Spiels innerhalb der Spielrunde. */
+export const gameKeyOf = (t: Table): number => t.session.games.length;
+
+/** Pause, bevor ein Computergegner zieht: nach einem Stich länger, nach einer Ansage bis die Sperre endet. */
+export function botDelay(g: GameState, speed: Speed, blockUntil: number, now: number): number {
+  const d = DELAY[speed];
+  const trickJustDone = g.phase === 'playing' && g.currentTrick?.plays.length === 0 && g.tricks.length > 0;
+  let wait = trickJustDone ? d.trick : g.phase === 'reservations' ? d.card / 2 : d.card;
+  if (g.phase === 'playing') wait = Math.max(wait, blockUntil - now + 150);
+  return wait;
+}
+
+/** Zählt An- und Absagen je Spiel mit und meldet, ob seit dem letzten Aufruf eine neue dazukam. */
+export function announcementTracker() {
+  let seen = { key: -1, count: 0 };
+  return (key: number, count: number): boolean => {
+    const fresh = key === seen.key && count > seen.count;
+    seen = { key, count };
+    return fresh;
+  };
+}
+
+/**
+ * Für einen Spieler zieht ein Computer (Mittel) oder wieder er selbst. Der Computer spielt kein
+ * Pflichtsolo für ihn, auch nicht im laufenden Spiel.
+ */
+export function withComputer(t: Table, p: number, on: boolean): Table {
+  const session = setStandIn(t.session, p, on);
+  const seat = t.next.seatPlayers.indexOf(p);
+  if (!on || seat < 0 || !t.game.config.owesPflichtsolo[seat]) return { ...t, session };
+  const owesPflichtsolo = t.game.config.owesPflichtsolo.map((o, i) => o && i !== seat) as typeof t.game.config.owesPflichtsolo;
+  return { ...t, session, game: { ...t.game, config: { ...t.game.config, owesPflichtsolo } }, next: { ...t.next, config: { ...t.next.config, owesPflichtsolo } } };
+}
+
+/**
+ * Wer am Tisch gerade gebraucht wird (Teilnehmer-Nummer → Anlass), für Benachrichtigungen:
+ * wer am Zug ist, wem nach dem Spiel das „Weiter“ fehlt, wessen Stimme beim Aufhören fehlt.
+ * Computer (auch vertretungsweise) werden nie gebraucht.
+ */
+export function attentionOf(t: Table, ready: readonly number[], votes: readonly number[]): Map<number, 'turn' | 'ready' | 'vote'> {
+  const out = new Map<number, 'turn' | 'ready' | 'vote'>();
+  const humans = t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
+  if (t.session.finished) return out;
+  if (t.pendingVote) {
+    for (const h of humans) if (!votes.includes(h)) out.set(h, 'vote');
+    return out;
+  }
+  if (t.game.phase === 'finished') {
+    for (const h of humans) if (!ready.includes(h)) out.set(h, 'ready');
+    return out;
+  }
+  const seat = actorOf(t.game);
+  if (seat === null) return out;
+  const p = t.next.seatPlayers[seat];
+  if (p !== undefined && humans.includes(p)) out.set(p, 'turn');
+  return out;
+}

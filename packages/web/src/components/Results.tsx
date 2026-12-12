@@ -1,0 +1,324 @@
+import { useMemo, useState } from 'react';
+import {
+  type Contract,
+  type PlayReview,
+  type Seat,
+  type GameState,
+  type GameResult,
+  type Party,
+  type Trick as TrickData,
+  SEATS,
+  cardLabel,
+  replayReport,
+} from '@doppelkopf/engine';
+import { type Table } from '../useTable';
+import { itemLabel, partyLabel } from '../labels';
+import { cardSrc, contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
+import { Dialog } from './Dialog';
+import { Replay, ReviewLine } from './Replay';
+import { ServerUsage } from './ServerUsage';
+import { StatsDialog } from './Scores';
+import { computeReview } from '../bot-client';
+import { ShareButton, TextShareButton, shareFile } from './Share';
+import { roundReportCsv, roundReportText } from '../round-report';
+import { sharedFromLastGame, sharedFromTable } from '../share';
+import { formatPoints } from '../points';
+
+export interface ResultViewProps {
+  result: GameResult;
+  contract: Contract | null;
+  /** Name je Spielsitz dieses Spiels. */
+  name: (seat: number) => string;
+  human: number;
+  tricks?: TrickData[];
+  note?: string | null;
+  button: string;
+  onClose: () => void;
+  /** Escape schließt den Dialog (nur beim reinen Ansehen). */
+  escapable?: boolean;
+  /** Weitere Knöpfe links neben dem Hauptknopf. */
+  extra?: React.ReactNode;
+  /** Das ganze Spiel, für das Replay mit offenen Karten. */
+  game?: GameState | null;
+}
+
+/** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
+export function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
+  const [replay, setReplay] = useState(false);
+  // undefined: nicht angefragt, null: wird gerechnet.
+  const [review, setReview] = useState<PlayReview[] | null | undefined>(undefined);
+  // Replay: an diesem Stich starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
+  const [startTrick, setStartTrick] = useState<number | undefined>(undefined);
+  const [autoPause, setAutoPause] = useState(false);
+  const askReview = () => {
+    if (!game) return;
+    setReview(null);
+    void computeReview(game, human as Seat)
+      .catch(() => null)
+      .then((r) => setReview(r ?? []));
+  };
+  const mine = r.scores[human]!;
+  const none = r.scoring === 'kein-spiel';
+  const title = none ? 'Kein Spiel' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
+  const members = (p: Party) => SEATS.filter((s) => r.parties[s] === p).map(name).join(', ');
+  const sum = (p: Party) => r.items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
+  const value = Math.abs(r.reValue);
+  const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
+  const order = [0, 1, 2, 3].map((i) => ((human + i) % 4) as 0 | 1 | 2 | 3);
+  if (replay && game)
+    return (
+      <Replay
+        game={game}
+        name={name}
+        human={human}
+        onClose={() => setReplay(false)}
+        next={{ label: button, onClick: onClose }}
+        tips={{ review, ask: askReview, autoPause, setAutoPause, startTrick }}
+      />
+    );
+  return (
+    <Dialog title={title} wide onClose={escapable ? onClose : undefined}>
+      {none ? (
+        <p>{contractLabel(contract, name)}. Es wird neu gegeben.</p>
+      ) : (
+        <>
+          <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
+            {mine > 0 ? `+${mine}` : mine} für {name(human) === 'Du' ? 'dich' : name(human)}
+          </p>
+          <p className="small">{contractLabel(contract, name)}</p>
+          <div className="sides">
+            {(['re', 'kontra'] as const).map((p) => (
+              <div key={p} className={`side ${p} ${r.winner === p ? 'won' : ''}`}>
+                <b>{partyLabel(p)}</b>
+                <span>{members(p)}</span>
+                <span className="eyesbig">{r.eyes[p]} Punkte</span>
+                <span className="small">{r.tricks[p]} {r.tricks[p] === 1 ? 'Stich' : 'Stiche'}</span>
+              </div>
+            ))}
+          </div>
+          <table className="items">
+            <thead>
+              <tr>
+                <th />
+                <th className="num">Re</th>
+                <th className="num">Kontra</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.items.map((it, i) => (
+                <tr key={i}>
+                  <td>{itemLabel(it)}</td>
+                  <td className="num">{it.party === 're' ? it.points : ''}</td>
+                  <td className="num">{it.party === 'kontra' ? it.points : ''}</td>
+                </tr>
+              ))}
+              <tr className="sub">
+                <td>Summe</td>
+                <td className="num">{sum('re')}</td>
+                <td className="num">{sum('kontra')}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="value">
+            Spielwert: {sum('re')} − {sum('kontra')} = <b>{value}</b>
+            {value > 0 && ` für ${partyLabel(ahead)}`}
+            {r.scoring === 'solo' && ' (Solist zählt dreifach)'}
+          </p>
+          {tricks && tricks.length > 0 && (
+            <details>
+              <summary>Alle Stiche ansehen</summary>
+              {/* Eine Spalte je Spieler (ab dir im Uhrzeigersinn); markiert: wer aufgespielt hat (Schild „raus“) und wer den Stich bekam (grüner Rahmen). */}
+              <table className="alltricks">
+                <thead>
+                  <tr>
+                    <th className="tn">Stich</th>
+                    {order.map((s) => (
+                      <th key={s} className={s === human ? 'me' : ''}>
+                        {name(s)}
+                      </th>
+                    ))}
+                    <th className="who">Bekommt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tricks.map((tr, i) => (
+                    <tr key={i}>
+                      <td className="tn">{i + 1}</td>
+                      {order.map((s) => {
+                        const pl = tr.plays.find((p) => p.seat === s);
+                        if (!pl) return <td key={s} />;
+                        const lead = tr.plays[0]!.seat === s;
+                        return (
+                          <td key={s} className={lead ? 'lead' : ''}>
+                            {lead && <span className="raus">raus</span>}
+                            <img
+                              src={cardSrc(pl.card)}
+                              alt={`${name(s)}: ${cardLabel(pl.card)}${lead ? ' (aufgespielt)' : ''}${s === tr.winner ? ' (gewinnt)' : ''}`}
+                              title={`${name(s)}${lead ? ', spielt auf' : ''}`}
+                              className={s === tr.winner ? 'win' : ''}
+                            />
+                          </td>
+                        );
+                      })}
+                      <td className="who small">
+                        {name(tr.winner)}
+                        <br />
+                        {tr.eyes} Punkte
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="small legend"><span className="raus inline">raus</span> kam raus (spielte auf) · <span className="winbox">grüner Rahmen</span>: gewinnt den Stich</p>
+            </details>
+          )}
+          {game && game.tricks.length > 0 && (
+            <p className="row">
+              <button
+                onClick={() => {
+                  setStartTrick(undefined);
+                  setReplay(true);
+                }}
+              >
+                Replay ansehen
+              </button>
+              {review === undefined && <button onClick={askReview}>Was hätte ich besser spielen können?</button>}
+            </p>
+          )}
+          {review === null && <p className="small">Wird gerechnet …</p>}
+          {review && (
+            <div className="review">
+              {review.length === 0 ? (
+                <p className="small">Keine Stelle gefunden, an der eine andere Karte klar mehr gebracht hätte.</p>
+              ) : (
+                <ul>
+                  {review.map((x) => (
+                    <li key={x.trick}>
+                      <button
+                        className="link"
+                        title="Im Replay an diese Stelle springen"
+                        onClick={() => {
+                          setAutoPause(true);
+                          setStartTrick(x.trick);
+                          setReplay(true);
+                        }}
+                      >
+                        <ReviewLine x={x} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {review.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
+              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt. Augen-Wert heißt Augen plus Zuschläge für Sieg und Sonderpunkte.</p>
+            </div>
+          )}
+        </>
+      )}
+      {note && <p className="small">{note}</p>}
+      <div className="row end">
+        {extra}
+        <button className="primary" autoFocus onClick={onClose}>
+          {button}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function Result({ table, onNext, button, onToggleQuit }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void }) {
+  const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
+  const g = table.game;
+  const info = button ? { next: null } : dealInfo(table);
+  return (
+    <ResultView
+      result={g.result!}
+      contract={g.contract}
+      name={(s) => nameOf(table, s)}
+      human={table.human}
+      tricks={g.tricks}
+      game={g}
+      note={info.next ? `Nächstes Spiel: ${info.next}` : null}
+      button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
+      onClose={onNext}
+      extra={
+        <>
+          {!button && <ShareButton game={() => sharedFromTable(table)} />}
+          {onToggleQuit && table.session.endAfterDeals == null && (
+            <button
+              aria-pressed={wantsQuit}
+              className={wantsQuit ? 'quit on' : 'quit'}
+              onClick={() => {
+                onToggleQuit();
+                // Nach dem Spiel heißt „aufhören“ auch: Ich bin fertig mit diesem Spiel, weiter zur Abstimmung.
+                if (!wantsQuit) onNext();
+              }}
+            >
+              {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+            </button>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+/** Bericht des vorigen Spiels, aufrufbar bis zur ersten Karte des neuen. */
+export function LastReport({ table, onClose }: { table: Table; onClose: () => void }) {
+  const sg = table.session.games[table.session.games.length - 1]!;
+  const game = useMemo(() => {
+    try {
+      return replayReport(sg.report);
+    } catch {
+      return null;
+    }
+  }, [sg]);
+  const tricks = game?.tricks ?? [];
+  return (
+    <ResultView
+      result={sg.report.result}
+      contract={sg.report.contract}
+      name={(s) => playerName(table, sg.seatPlayers[s]!)}
+      human={sg.seatPlayers.indexOf(myPlayer(table))}
+      tricks={tricks}
+      game={game}
+      button="Schließen"
+      onClose={onClose}
+      escapable
+      extra={game ? <ShareButton game={() => sharedFromLastGame(table, game, sg.seatPlayers)} /> : null}
+    />
+  );
+}
+
+export function Final({ table, onRestart }: { table: Table; onRestart: () => void }) {
+  const [stats, setStats] = useState(false);
+  const s = table.session;
+  const rows = s.players.map((p, i) => ({ name: i === myPlayer(table) ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
+  return (
+    <>
+    <Dialog title="Rundenende">
+      {s.endedEarly && <p className="small">Vorzeitig beendet nach {s.games.length} {s.games.length === 1 ? 'Spiel' : 'Spielen'}.</p>}
+      <ol className="final">
+        {rows.map((r) => (
+          <li key={r.name}>
+            <span>{r.name}</span>
+            <span className="num">{formatPoints(r.total)}</span>
+          </li>
+        ))}
+      </ol>
+      <ServerUsage />
+      <div className="row end">
+        <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
+        <button onClick={() => void shareFile(`doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`, roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>
+      </div>
+      <div className="row end">
+        <button onClick={() => setStats(true)}>Statistik</button>
+        <button className="primary" onClick={onRestart}>
+          Neue Runde
+        </button>
+      </div>
+    </Dialog>
+    {stats && <StatsDialog s={table.session} onClose={() => setStats(false)} />}
+    </>
+  );
+}

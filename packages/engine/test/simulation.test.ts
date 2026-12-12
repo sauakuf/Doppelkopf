@@ -30,14 +30,16 @@ describe('Simulation vieler zufälliger Spiele', () => {
     DDV_RULES,
     { ...DEFAULT_RULES, withNines: false },
     { ...ALL_SOLI, schmeissenNichtsUeberHerzBube: true },
+    { ...DEFAULT_RULES, bock: true, announcementsDouble: false, onePointPerAnnouncement: true },
   ];
-  const games = Array.from({ length: 800 }, (_, i) =>
+  const games = Array.from({ length: 1000 }, (_, i) =>
     randomGame(
       {
         rules: ruleSets[i % ruleSets.length]!,
         dealer: (i % 4) as Seat,
         owesPflichtsolo: [i % 2 === 0, true, i % 3 === 0, false],
         forcedSoloist: null,
+        ...(i % 5 === 4 ? { bock: true } : {}),
       },
       i + 1,
       { reservationRate: 0.25 },

@@ -1,0 +1,395 @@
+/**
+ * Spielerkonten, Spielgruppen, Saisons und Ranglisten auf dem Server (Durable Object `RatingsStore`,
+ * eine Instanz „global“, SQLite). Gewertet werden nur beendete Spiele an Server-Tischen, denn nur dort
+ * rechnet der Server das Ergebnis selbst. Die Formel steckt in `ratingChange` (packages/engine/src/rating.ts).
+ *
+ * Konten: ohne Passwort. Wer ein Konto anlegt, bekommt einen geheimen Anmeldecode (16 Zeichen). Er liegt auf
+ * dem Gerät und meldet auf weiteren Geräten an (Code eintippen oder Link mit ?konto=…). Der Server speichert
+ * nur seinen SHA-256-Wert.
+ *
+ * Wertungen („scope“):
+ * - `global`: jedes Konto, dazu die Computer je Stärke; wird nie zurückgesetzt.
+ * - `g:<Gruppe>`: Dauerwertung einer Gruppe; wird nie zurückgesetzt.
+ * - `s:<Gruppe>:<Saison>`: Saisonwertung einer Gruppe; jede Saison startet bei 120.
+ * Eine Gruppe wertet ein Spiel, wenn mindestens 4 Menschen am Tisch saßen und alle davon Mitglieder sind
+ * (keine Gäste, keine Computer). Startwerte legt, wer die Gruppe angelegt hat, je Mitglied fest, solange das
+ * Mitglied in der laufenden Saison noch nicht gespielt hat; sie gelten für Saison und Dauerwertung, wo das
+ * Mitglied noch keinen Wert hat. Eine Saison endet, wenn 4 Mitglieder dafür stimmen; danach starten alle bei 120.
+ */
+import { RATING_START, type Ratings, rateTable } from '@doppelkopf/engine';
+import type { FinishedGame } from '../packages/web/src/net/secret-table';
+
+/** Minimal-Typ für `ctx.storage.sql` der Durable Objects (und den Adapter im Testserver). */
+export interface SqlLike {
+  exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
+}
+
+export class LeagueError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** So viele Stimmen beenden eine Saison. */
+export const SEASON_VOTES = 4;
+/** So viele Mitglieder müssen mindestens am Tisch sitzen, damit eine Gruppe wertet. */
+export const GROUP_MIN_PLAYERS = 4;
+const HISTORY_LIMIT = 500;
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+function randomCode(n: number): string {
+  const b = new Uint8Array(n);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => ABC[x % ABC.length]).join('');
+}
+
+/** Anmeldecode in Vierergruppen; Eingaben werden großgeschrieben und von Leerzeichen/Strichen befreit. */
+export const normalizeSecret = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const formatSecret = (s: string) => normalizeSecret(s).replace(/(.{4})(?=.)/g, '$1-');
+
+async function hash(secret: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('doppelkopf-konto:' + normalizeSecret(secret)));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function cleanName(raw: unknown, what = 'Name'): string {
+  const name = String(raw ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 20);
+  if (!name) throw new LeagueError(400, `Bitte einen ${what} eingeben.`);
+  return name;
+}
+
+const BOT = 'bot:';
+const botName = (who: string) => `Computer (${who.slice(BOT.length)})`;
+
+export interface Member {
+  id: string;
+  name: string;
+  /** Startwert für Saison und Dauerwertung, solange noch nicht gespielt (null = 120). */
+  start: number | null;
+  /** Spiele in der laufenden Saison. */
+  games: number;
+}
+
+export interface GroupInfo {
+  id: string;
+  name: string;
+  code: string;
+  season: number;
+  owner: string;
+  members: Member[];
+  /** Wer für das Ende der laufenden Saison gestimmt hat (Konto-IDs). */
+  votes: string[];
+}
+
+export interface Standing {
+  id: string;
+  name: string;
+  rating: number;
+  games: number;
+  computer?: boolean;
+}
+
+export interface Leaderboard {
+  scope: string;
+  players: Standing[];
+  /** Verlauf je Konto (global nur der eigene). */
+  history: Record<string, { t: string; r: number }[]>;
+  /** Bei Gruppen: laufende Saison. */
+  season?: number;
+}
+
+export class League {
+  constructor(private sql: SqlLike) {
+    for (const q of [
+      `CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT NOT NULL UNIQUE, secret TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, season INTEGER NOT NULL, created INTEGER NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS members (gid TEXT NOT NULL, account TEXT NOT NULL, start REAL, joined INTEGER NOT NULL, PRIMARY KEY (gid, account))`,
+      `CREATE TABLE IF NOT EXISTS votes (gid TEXT NOT NULL, season INTEGER NOT NULL, account TEXT NOT NULL, PRIMARY KEY (gid, season, account))`,
+      `CREATE TABLE IF NOT EXISTS seasons (gid TEXT NOT NULL, season INTEGER NOT NULL, started INTEGER NOT NULL, ended INTEGER, PRIMARY KEY (gid, season))`,
+      `CREATE TABLE IF NOT EXISTS score (scope TEXT NOT NULL, who TEXT NOT NULL, rating REAL NOT NULL, games INTEGER NOT NULL, PRIMARY KEY (scope, who))`,
+      `CREATE TABLE IF NOT EXISTS hist (id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, who TEXT NOT NULL, t INTEGER NOT NULL, r REAL NOT NULL)`,
+      `CREATE INDEX IF NOT EXISTS hist_who ON hist (scope, who, id)`,
+    ])
+      sql.exec(q);
+  }
+
+  private rows(q: string, ...b: unknown[]) {
+    return this.sql.exec(q, ...b).toArray();
+  }
+
+  // ---------- Konten ----------
+
+  async createAccount(rawName: unknown, now = Date.now()): Promise<{ id: string; name: string; secret: string }> {
+    const name = cleanName(rawName);
+    if (this.rows(`SELECT 1 FROM accounts WHERE name_lc = ?`, name.toLowerCase()).length) throw new LeagueError(409, `Den Namen „${name}“ gibt es schon.`);
+    const secret = randomCode(16);
+    const id = randomCode(10);
+    this.sql.exec(`INSERT INTO accounts (id, name, name_lc, secret, created) VALUES (?, ?, ?, ?, ?)`, id, name, name.toLowerCase(), await hash(secret), now);
+    return { id, name, secret: formatSecret(secret) };
+  }
+
+  /** Konto zum Anmeldecode, sonst null. */
+  async find(secret: unknown): Promise<{ id: string; name: string } | null> {
+    if (typeof secret !== 'string' || normalizeSecret(secret).length < 8) return null;
+    const r = this.rows(`SELECT id, name FROM accounts WHERE secret = ?`, await hash(secret))[0];
+    return r ? { id: String(r.id), name: String(r.name) } : null;
+  }
+
+  async auth(secret: unknown): Promise<{ id: string; name: string }> {
+    const a = await this.find(secret);
+    if (!a) throw new LeagueError(401, 'Diesen Anmeldecode kennt der Server nicht.');
+    return a;
+  }
+
+  rename(id: string, rawName: unknown) {
+    const name = cleanName(rawName);
+    const other = this.rows(`SELECT id FROM accounts WHERE name_lc = ?`, name.toLowerCase())[0];
+    if (other && other.id !== id) throw new LeagueError(409, `Den Namen „${name}“ gibt es schon.`);
+    this.sql.exec(`UPDATE accounts SET name = ?, name_lc = ? WHERE id = ?`, name, name.toLowerCase(), id);
+    return { id, name };
+  }
+
+  /** Name der Konten (für Anzeigen). */
+  private names(ids: readonly string[]): Map<string, string> {
+    const m = new Map<string, string>();
+    if (!ids.length) return m;
+    for (const r of this.rows(`SELECT id, name FROM accounts WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids)) m.set(String(r.id), String(r.name));
+    return m;
+  }
+
+  // ---------- Gruppen und Saisons ----------
+
+  createGroup(owner: string, rawName: unknown, now = Date.now()): GroupInfo {
+    const name = cleanName(rawName, 'Gruppennamen');
+    const id = randomCode(10);
+    let code = randomCode(6);
+    while (this.rows(`SELECT 1 FROM groups WHERE code = ?`, code).length) code = randomCode(6);
+    this.sql.exec(`INSERT INTO groups (id, name, code, owner, season, created) VALUES (?, ?, ?, ?, 1, ?)`, id, name, code, owner, now);
+    this.sql.exec(`INSERT INTO seasons (gid, season, started) VALUES (?, 1, ?)`, id, now);
+    this.sql.exec(`INSERT INTO members (gid, account, start, joined) VALUES (?, ?, NULL, ?)`, id, owner, now);
+    return this.group(id)!;
+  }
+
+  joinGroup(account: string, rawCode: unknown, now = Date.now()): GroupInfo {
+    const code = String(rawCode ?? '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+    const g = this.rows(`SELECT id FROM groups WHERE code = ?`, code)[0];
+    if (!g) throw new LeagueError(404, 'Unter diesem Code gibt es keine Gruppe.');
+    this.sql.exec(`INSERT OR IGNORE INTO members (gid, account, start, joined) VALUES (?, ?, NULL, ?)`, g.id, account, now);
+    return this.group(String(g.id))!;
+  }
+
+  leaveGroup(account: string, gid: string) {
+    const g = this.mustMember(account, gid);
+    if (g.owner === account && g.members.length > 1) throw new LeagueError(409, 'Wer die Gruppe angelegt hat, kann sie nicht verlassen, solange andere drin sind.');
+    this.sql.exec(`DELETE FROM members WHERE gid = ? AND account = ?`, gid, account);
+    this.sql.exec(`DELETE FROM votes WHERE gid = ? AND account = ?`, gid, account);
+  }
+
+  group(gid: string): GroupInfo | null {
+    const g = this.rows(`SELECT id, name, code, owner, season FROM groups WHERE id = ?`, gid)[0];
+    if (!g) return null;
+    const season = Number(g.season);
+    const scope = `s:${gid}:${season}`;
+    const members = this.rows(
+      `SELECT m.account AS id, a.name AS name, m.start AS start, COALESCE(s.games, 0) AS games FROM members m JOIN accounts a ON a.id = m.account
+       LEFT JOIN score s ON s.scope = ? AND s.who = m.account WHERE m.gid = ? ORDER BY m.joined`,
+      scope,
+      gid,
+    ).map((r) => ({ id: String(r.id), name: String(r.name), start: r.start === null || r.start === undefined ? null : Number(r.start), games: Number(r.games) }));
+    const votes = this.rows(`SELECT account FROM votes WHERE gid = ? AND season = ?`, gid, season).map((r) => String(r.account));
+    return { id: String(g.id), name: String(g.name), code: String(g.code), owner: String(g.owner), season, members, votes };
+  }
+
+  groupsOf(account: string): GroupInfo[] {
+    return this.rows(`SELECT gid FROM members WHERE account = ? ORDER BY joined`, account).map((r) => this.group(String(r.gid))!);
+  }
+
+  private mustMember(account: string, gid: string): GroupInfo {
+    const g = this.group(gid);
+    if (!g || !g.members.some((m) => m.id === account)) throw new LeagueError(403, 'Du bist nicht in dieser Gruppe.');
+    return g;
+  }
+
+  /** Startwert eines Mitglieds festlegen (nur wer die Gruppe angelegt hat; null = 120). */
+  setStart(account: string, gid: string, member: string, raw: unknown): GroupInfo {
+    const g = this.mustMember(account, gid);
+    if (g.owner !== account) throw new LeagueError(403, 'Startwerte legt fest, wer die Gruppe angelegt hat.');
+    const m = g.members.find((x) => x.id === member);
+    if (!m) throw new LeagueError(404, 'Dieses Mitglied gibt es in der Gruppe nicht.');
+    if (m.games > 0) throw new LeagueError(409, `${m.name} hat in dieser Saison schon gespielt.`);
+    const start = raw === null || raw === '' || raw === undefined ? null : Number(raw);
+    if (start !== null && (!Number.isFinite(start) || start < 0 || start > 1000)) throw new LeagueError(400, 'Startwert zwischen 0 und 1000, bitte.');
+    this.sql.exec(`UPDATE members SET start = ? WHERE gid = ? AND account = ?`, start === null ? null : Math.round(start * 10) / 10, gid, member);
+    return this.group(gid)!;
+  }
+
+  /** Für oder gegen das Saisonende stimmen. Bei 4 Stimmen beginnt die nächste Saison (alle bei 120). */
+  voteSeasonEnd(account: string, gid: string, yes: boolean, now = Date.now()): GroupInfo {
+    const g = this.mustMember(account, gid);
+    if (yes) this.sql.exec(`INSERT OR IGNORE INTO votes (gid, season, account) VALUES (?, ?, ?)`, gid, g.season, account);
+    else this.sql.exec(`DELETE FROM votes WHERE gid = ? AND season = ? AND account = ?`, gid, g.season, account);
+    const n = Number(this.rows(`SELECT COUNT(*) AS n FROM votes WHERE gid = ? AND season = ?`, gid, g.season)[0]?.n ?? 0);
+    if (n >= SEASON_VOTES) {
+      this.sql.exec(`UPDATE seasons SET ended = ? WHERE gid = ? AND season = ?`, now, gid, g.season);
+      this.sql.exec(`UPDATE groups SET season = ? WHERE id = ?`, g.season + 1, gid);
+      this.sql.exec(`INSERT INTO seasons (gid, season, started) VALUES (?, ?, ?)`, gid, g.season + 1, now);
+      this.sql.exec(`UPDATE members SET start = NULL WHERE gid = ?`, gid);
+    }
+    return this.group(gid)!;
+  }
+
+  // ---------- Wertung ----------
+
+  private scores(scope: string, who: readonly string[]): Map<string, { rating: number; games: number }> {
+    const m = new Map<string, { rating: number; games: number }>();
+    if (!who.length) return m;
+    for (const r of this.rows(`SELECT who, rating, games FROM score WHERE scope = ? AND who IN (${who.map(() => '?').join(',')})`, scope, ...who))
+      m.set(String(r.who), { rating: Number(r.rating), games: Number(r.games) });
+    return m;
+  }
+
+  /**
+   * Rechnet ein Spiel in eine Wertung ein. `start` liefert Startwerte für Teilnehmer ohne Eintrag; `keep` sagt, wer
+   * gespeichert wird; `shares` je Teilnehmer der Anteil selbst gespielter Spiele (Vertretung durch den Computer).
+   */
+  private rate(scope: string, keys: readonly string[], g: FinishedGame, now: number, opts: { start?: (who: string) => number; keep?: (who: string) => boolean } = {}) {
+    const { totals, deals, shares } = g;
+    const start = opts.start ?? (() => RATING_START);
+    const keep = opts.keep ?? (() => true);
+    const known = this.scores(scope, keys);
+    const ratings: Ratings = {};
+    for (const k of new Set(keys)) ratings[k] = known.get(k)?.rating ?? start(k);
+    for (const e of rateTable(ratings, keys, totals, deals, shares)) {
+      if (!keep(e.key)) continue;
+      this.sql.exec(
+        `INSERT INTO score (scope, who, rating, games) VALUES (?, ?, ?, ?) ON CONFLICT(scope, who) DO UPDATE SET rating = excluded.rating, games = excluded.games`,
+        scope,
+        e.key,
+        e.after,
+        (known.get(e.key)?.games ?? 0) + 1,
+      );
+      this.sql.exec(`INSERT INTO hist (scope, who, t, r) VALUES (?, ?, ?, ?)`, scope, e.key, now, e.after);
+    }
+  }
+
+  /** Beendetes Spiel an einem Server-Tisch: globale Wertung und alle passenden Gruppen. */
+  async record(g: FinishedGame, now = Date.now()): Promise<void> {
+    if (g.deals <= 0) return;
+    const who: string[] = [];
+    for (let i = 0; i < g.keys.length; i++) {
+      if (g.computer[i]) who.push(BOT + (/\((\w+\+?)\)$/.exec(g.keys[i]!)?.[1] ?? 'mittel'));
+      else who.push((await this.find(g.accounts?.[i]))?.id ?? `gast:${i}`);
+    }
+    // Ein Konto zweimal am Tisch zählt nicht.
+    const humans = who.filter((w) => !w.startsWith(BOT));
+    if (new Set(humans).size !== humans.length) return;
+    this.rate('global', who, g, now, { keep: (w) => !w.startsWith('gast:') });
+
+    const allAccounts = who.length >= GROUP_MIN_PLAYERS && who.every((w) => !w.startsWith(BOT) && !w.startsWith('gast:'));
+    if (!allAccounts) return;
+    const candidates = this.rows(`SELECT gid, COUNT(*) AS n FROM members WHERE account IN (${who.map(() => '?').join(',')}) GROUP BY gid`, ...who).filter((r) => Number(r.n) === who.length);
+    for (const c of candidates) {
+      const gid = String(c.gid);
+      const group = this.group(gid)!;
+      const startOf = (w: string) => group.members.find((m) => m.id === w)?.start ?? RATING_START;
+      this.rate(`g:${gid}`, who, g, now, { start: startOf });
+      this.rate(`s:${gid}:${group.season}`, who, g, now, { start: startOf });
+    }
+  }
+
+  private history(scope: string, who: string) {
+    return this.rows(`SELECT t, r FROM (SELECT id, t, r FROM hist WHERE scope = ? AND who = ? ORDER BY id DESC LIMIT ?) ORDER BY id`, scope, who, HISTORY_LIMIT).map((x) => ({
+      t: new Date(Number(x.t)).toISOString(),
+      r: Number(x.r),
+    }));
+  }
+
+  /** Globale Rangliste (beste 100) mit dem eigenen Verlauf. */
+  globalBoard(me: string | null): Leaderboard {
+    const rows = this.rows(`SELECT who, rating, games FROM score WHERE scope = 'global' ORDER BY rating DESC LIMIT 100`);
+    const ids = rows.map((r) => String(r.who)).filter((w) => !w.startsWith(BOT));
+    if (me && !ids.includes(me)) {
+      const mine = this.rows(`SELECT who, rating, games FROM score WHERE scope = 'global' AND who = ?`, me)[0];
+      if (mine) rows.push(mine);
+      ids.push(me);
+    }
+    const names = this.names(ids);
+    return {
+      scope: 'global',
+      players: rows.map((r) => {
+        const w = String(r.who);
+        return w.startsWith(BOT) ? { id: w, name: botName(w), rating: Number(r.rating), games: Number(r.games), computer: true } : { id: w, name: names.get(w) ?? '?', rating: Number(r.rating), games: Number(r.games) };
+      }),
+      history: me ? { [me]: this.history('global', me) } : {},
+    };
+  }
+
+  /** Rangliste einer Gruppe: Saison (Nummer, Standard die laufende) oder Dauerwertung („dauer“). */
+  groupBoard(account: string, gid: string, season?: number | 'dauer'): Leaderboard & { season: number } {
+    const g = this.mustMember(account, gid);
+    const s = season === 'dauer' ? null : Number.isInteger(season) && season! >= 1 && season! <= g.season ? season! : g.season;
+    const scope = s === null ? `g:${gid}` : `s:${gid}:${s}`;
+    const known = this.scores(
+      scope,
+      g.members.map((m) => m.id),
+    );
+    const startShown = (m: Member) => (s === g.season || s === null ? (m.start ?? RATING_START) : RATING_START);
+    const players = g.members
+      .map((m) => ({ id: m.id, name: m.name, rating: known.get(m.id)?.rating ?? startShown(m), games: known.get(m.id)?.games ?? 0 }))
+      .sort((a, b) => b.rating - a.rating || b.games - a.games);
+    const history: Record<string, { t: string; r: number }[]> = {};
+    for (const m of g.members) history[m.id] = this.history(scope, m.id);
+    return { scope, players, history, season: g.season };
+  }
+
+  // ---------- Anfragen ----------
+
+  /** POST /liga/<op> mit JSON. Antwortet mit JSON; Fehler als { error } mit passendem Status. */
+  async handle(op: string, body: Record<string, unknown>): Promise<unknown> {
+    if (op === 'konto-neu') return this.createAccount(body.name);
+    if (op === 'rangliste' && body.scope !== 'gruppe') return this.globalBoard((await this.find(body.secret))?.id ?? null);
+    const me = await this.auth(body.secret);
+    const gid = String(body.group ?? '');
+    switch (op) {
+      case 'konto':
+        return { ...me, groups: this.groupsOf(me.id) };
+      case 'konto-name':
+        return this.rename(me.id, body.name);
+      case 'gruppe-neu':
+        return this.createGroup(me.id, body.name);
+      case 'gruppe-beitreten':
+        return this.joinGroup(me.id, body.code);
+      case 'gruppe-verlassen':
+        this.leaveGroup(me.id, gid);
+        return { ok: true };
+      case 'startwert':
+        return this.setStart(me.id, gid, String(body.member ?? ''), body.start);
+      case 'saison-ende':
+        return this.voteSeasonEnd(me.id, gid, body.vote !== false);
+      case 'rangliste':
+        return this.groupBoard(me.id, gid, body.season === 'dauer' ? 'dauer' : typeof body.season === 'number' ? body.season : undefined);
+      default:
+        throw new LeagueError(404, 'Unbekannte Anfrage.');
+    }
+  }
+
+  /** HTTP-Hülle um `handle` für Worker und Testserver. */
+  async respond(req: Request, op: string): Promise<Response> {
+    const headers = { 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
+    try {
+      const body = req.method === 'POST' ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : {};
+      return Response.json(await this.handle(op, body ?? {}), { headers });
+    } catch (e) {
+      const status = e instanceof LeagueError ? e.status : 500;
+      return Response.json({ error: e instanceof LeagueError ? e.message : 'Fehler auf dem Server.' }, { status, headers });
+    }
+  }
+}

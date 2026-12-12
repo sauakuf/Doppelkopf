@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react';
+import { type Contract, type GameState, type Party } from '@doppelkopf/engine';
+import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
+import { type Prefs } from './prefs';
+import { intensityOf, playAnnounceSound, playReminderSound } from './notify';
+import { SOLO_LABEL, announcementLabel } from './labels';
+
+const FINDING_WIN = { erster: 'den ersten fremden Stich', fehl: 'den ersten Fehlstich', trumpf: 'den ersten Trumpfstich' } as const;
+import { nameOf } from './table-info';
+
+/** Erinnert per Ton (und Hervorhebung), wenn der Mensch lange nicht reagiert. */
+export function useReminder(table: Table, prefs: Prefs, paused = false): boolean {
+  const g = table.game;
+  const actor = actorOf(g);
+  const mine = !paused && actor === table.human && g.phase !== 'finished';
+  const seconds = !mine ? 0 : g.phase === 'playing' ? prefs.remindPlaySec : prefs.remindDeclareSec;
+  const sound = prefs.reminderSound;
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    setNudge(false);
+    if (seconds <= 0) return;
+    const id = window.setInterval(() => {
+      setNudge(true);
+      playReminderSound(sound);
+      if (prefs.vibrate) buzz(200);
+    }, seconds * 1000);
+    return () => window.clearInterval(id);
+  }, [g, seconds, sound, prefs.vibrate]);
+  return nudge;
+}
+
+/** Kurz vibrieren, wo das Gerät es kann (Android; iPhones haben keine Vibration für Webseiten). */
+export function buzz(pattern: number | number[]): void {
+  try {
+    // Erst nach einer Berührung erlaubt; vorher würde der Browser nur warnen.
+    const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true;
+    if (active) navigator.vibrate?.(pattern);
+  } catch {
+    // ohne Vibration weiter
+  }
+}
+
+/** Vibration, wenn du an den Zug kommst und wenn du einen Stich bekommst. */
+export function useVibration(table: Table, prefs: Prefs, paused = false): void {
+  const g = table.game;
+  const mine = !paused && actorOf(g) === table.human && g.phase !== 'finished';
+  const wasMine = useRef(mine);
+  const tricks = useRef(g.tricks.length);
+  useEffect(() => {
+    if (prefs.vibrate && mine && !wasMine.current) buzz(35);
+    wasMine.current = mine;
+  }, [mine, prefs.vibrate]);
+  useEffect(() => {
+    const n = g.tricks.length;
+    if (prefs.vibrate && n > tricks.current && g.tricks[n - 1]!.winner === table.human) buzz([25, 70, 25]);
+    tricks.current = n;
+  }, [g.tricks, table.human, prefs.vibrate]);
+}
+
+export interface Banner {
+  key: number;
+  text: string;
+  party: Party | 'info' | 'pig';
+  intensity: number;
+}
+
+const PIG_LABEL = { schwein: 'Schweine', superschwein: 'Superschweine', hyperschwein: 'Hyperschweine', wildsau: 'Wildsau' } as const;
+const RANK_LABEL: Record<string, string> = { A: 'Ass', '10': '10', K: 'König', D: 'Dame', B: 'Bube', '9': '9' };
+
+/** Schweine gelten erst als angesagt, wenn ihr Halter die erste solche Karte legt. */
+export function revealedSchweine(g: GameState): GameState['schweine'] {
+  const plays = [...g.tricks.flatMap((t) => t.plays), ...(g.currentTrick?.plays ?? [])];
+  return g.schweine.filter((p) => plays.some((x) => x.seat === p.holder && x.card.suit === p.suit && x.card.rank === p.rank));
+}
+
+/** Text für die Einblendung der Schweine, z. B. „Computer 2: Schweine! (Karo Ass)“. */
+export function schweineNews(g: GameState, name: (seat: number) => string): string | null {
+  const shown = revealedSchweine(g);
+  if (shown.length === 0) return null;
+  return shown.map((p) => `${name(p.holder)}: ${PIG_LABEL[p.level]}! (${p.suit === 'karo' ? 'Karo' : p.suit} ${RANK_LABEL[p.rank] ?? p.rank})`).join(' · ');
+}
+
+/** Text für die große Einblendung, wenn ein Vorbehalt feststeht oder eine Hochzeit geklärt ist. */
+export function contractNews(c: Contract | null, name: (seat: number) => string): string | null {
+  if (!c) return null;
+  switch (c.type) {
+    case 'hochzeit':
+      if (c.clarifiedAtTrick === null) return `${name(c.hochzeiter)}: Hochzeit! Partner wird, wer ${FINDING_WIN[c.finding ?? 'erster']} gewinnt.`;
+      return c.partner === null
+        ? `Kein Partner gefunden: ${name(c.hochzeiter)} spielt allein.`
+        : `${name(c.partner)} heiratet ${name(c.hochzeiter)}!`;
+    case 'solo':
+      return `${name(c.soloist)}: ${SOLO_LABEL[c.kind]}${c.pflicht ? ' (Pflicht)' : ''}!`;
+    case 'armut':
+      return c.partner === null ? `${name(c.poor)}: Armut!` : `${name(c.partner)} nimmt die Armut von ${name(c.poor)}.`;
+    case 'geschmissen':
+      return c.reason === 'schmeissen' ? `${name(c.seat)} hat geschmissen.` : 'Niemand nimmt die Armut: neu geben.';
+    default:
+      return null;
+  }
+}
+
+/** Meldet neue An- und Absagen: Einblendung (zurückgegeben) und Ton, je nach Einstellung. */
+export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
+  const anns = table.game.announcements;
+  const tracker = useRef(announcementTracker());
+  const [banner, setBanner] = useState<Banner | null>(null);
+  useEffect(() => {
+    if (!tracker.current(gameKeyOf(table), anns.length)) return;
+    const a = anns[anns.length - 1]!;
+    const intensity = intensityOf(a.level, anns.length);
+    const who = nameOf(table, a.seat);
+    const label = announcementLabel(a.level, a.party);
+    setBanner({ key: Date.now(), text: who === 'Du' ? `Du sagst ${label}!` : `${who}: ${label}!`, party: a.party, intensity });
+    if (prefs.notifySound) playAnnounceSound(intensity);
+  }, [anns, table, prefs.notifySound]);
+  // Vorbehalte, Klärung der Hochzeit und Schweine
+  const name = (seat: number) => nameOf(table, seat);
+  const news = contractNews(table.game.contract, name);
+  const pigs = schweineNews(table.game, name);
+  const lastNews = useRef<{ key: number; text: string | null; pigs: string | null } | null>(null);
+  useEffect(() => {
+    const key = gameKeyOf(table);
+    const prev = lastNews.current;
+    lastNews.current = { key, text: news, pigs };
+    // Beim ersten Anzeigen eines laufenden Spiels nichts nachmelden.
+    if (!prev) return;
+    const same = prev.key === key;
+    const newText = news && !(same && prev.text === news) ? news : null;
+    const newPigs = pigs && !(same && prev.pigs === pigs) ? pigs : null;
+    if (!newText && !newPigs) return;
+    setBanner({ key: Date.now(), text: [newText, newPigs].filter(Boolean).join(' '), party: newPigs && !newText ? 'pig' : 'info', intensity: newPigs ? 2 : 1 });
+    if (prefs.notifySound) playAnnounceSound(newPigs ? 2 : 1);
+  }, [news, pigs, table, prefs.notifySound]);
+  const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
+  useEffect(() => {
+    if (!banner) return;
+    // Vorbehalte (Hochzeit, Solo, Armut) bleiben 3 Sekunden länger stehen: Da gibt es mehr zu lesen.
+    const id = window.setTimeout(() => setBanner(null), hideAfter + (banner.party === 'info' || banner.party === 'pig' ? 3000 : 0));
+    return () => window.clearTimeout(id);
+  }, [banner, hideAfter]);
+  return banner;
+}
+
+/** Takt für die Vorschauen in den Einstellungen. */
+export function useTick(ms: number): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setN((x) => x + 1), ms);
+    return () => window.clearInterval(id);
+  }, [ms]);
+  return n;
+}

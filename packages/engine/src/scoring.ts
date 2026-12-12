@@ -1,6 +1,6 @@
 import { sumEyes } from './cards.js';
 import { isKaroAss, isKreuzBube } from './rules.js';
-import type { GameResult, GameState, Party, Play, ScoreItem, SpecialKey } from './types.js';
+import type { Contract, GameResult, GameState, Party, Play, ScoreItem, SpecialKey } from './types.js';
 import { levelIndex, otherParty } from './types.js';
 
 /** Augen, die eine Partei gegen eine gegnerische Absage der Stufe 1–4 mindestens braucht (TSR 7.1). */
@@ -32,6 +32,20 @@ function wins(own: PartyStats, opp: PartyStats, party: Party): boolean {
   return own.eyes >= (own.level === 0 && opp.level < 0 ? 121 : 120);
 }
 
+/**
+ * Augen, die `party` zum Sieg braucht, nach den bisherigen An- und Absagen (wie `wins`; schwarz
+ * näherungsweise als 240 bzw. 1 Auge). Für die Probespiele der Computergegner.
+ */
+export function goalEyes(state: GameState, party: Party): number {
+  const level = (p: Party) => state.announcements.filter((a) => a.party === p).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
+  const own = level(party);
+  const opp = level(party === 're' ? 'kontra' : 're');
+  if (own >= 1) return own === 4 ? 240 : MEET_ABSAGE[own]!;
+  if (opp >= 1) return opp === 4 ? 1 : BREAK_ABSAGE[opp]!;
+  if (party === 're') return opp === 0 && own < 0 ? 120 : 121;
+  return own === 0 && opp < 0 ? 121 : 120;
+}
+
 /** Punkte nach TSR 7.2.2 (a): unter 90/60/30/schwarz, gutgeschrieben der Gegenpartei von `loser`. */
 function underItems(loser: PartyStats, beneficiary: Party): ScoreItem[] {
   const items: ScoreItem[] = [];
@@ -61,17 +75,21 @@ function specialItems(state: GameState, parties: Party[], winner: Party | null, 
   state.tricks.forEach((t, i) => {
     const winnerParty = parties[t.winner]!;
     const trickNumber = i + 1;
-    const add = (key: string) => items.push({ key, party: winnerParty, points: 1, special: true, trickNumber });
+    const add = (key: string, points = 1) => items.push({ key, party: winnerParty, points, special: true, trickNumber });
     const last = trickNumber === state.tricks.length;
     const winningCard = t.plays.find((p) => p.seat === t.winner)!.card;
     const caught = (p: Play) => parties[p.seat] !== winnerParty;
 
     if (on('doppelkopf') && t.eyes >= 40) add('doppelkopf');
-    if (on('fuchsGefangen')) for (const p of t.plays) if (isKaroAss(p.card) && caught(p)) add('fuchs');
+    for (const p of t.plays) {
+      if (!isKaroAss(p.card) || !caught(p)) continue;
+      // Hausregel „Fuchs am Schwanz“: im letzten Stich gefangen zählt der Fuchs 2 statt 1.
+      if (last && on('fuchsAmSchwanz')) add('fuchs-am-schwanz', 2);
+      else if (on('fuchsGefangen')) add('fuchs');
+    }
     if (!last) return;
     if (on('karlchen') && isKreuzBube(winningCard)) add('karlchen');
     if (on('karlchenGefangen')) for (const p of t.plays) if (isKreuzBube(p.card) && caught(p)) add('karlchen-gefangen');
-    if (on('fuchsAmSchwanz') && isKaroAss(winningCard)) add('fuchs-am-schwanz');
   });
   return items;
 }
@@ -90,14 +108,20 @@ export function noGameResult(): GameResult {
   };
 }
 
+/** true, wenn das Spiel wie ein Solo abgerechnet wird. */
+export function isSoloScoring(contract: Contract): boolean {
+  return (
+    contract.type === 'solo' ||
+    contract.type === 'stille-hochzeit' ||
+    (contract.type === 'hochzeit' && contract.clarifiedAtTrick !== null && contract.partner === null)
+  );
+}
+
 /** Rechnet ein beendetes Spiel nach TSR 7 ab (Plus-Minus-Wertung). */
 export function scoreGame(state: GameState): GameResult {
   const contract = state.contract!;
   const parties = state.parties.map((p) => p ?? 'kontra') as [Party, Party, Party, Party];
-  const solo =
-    contract.type === 'solo' ||
-    contract.type === 'stille-hochzeit' ||
-    (contract.type === 'hochzeit' && contract.partner === null);
+  const solo = isSoloScoring(contract);
 
   const stats = (party: Party): PartyStats => {
     const won = state.tricks.filter((t) => parties[t.winner] === party);
@@ -144,6 +168,13 @@ export function scoreGame(state: GameState): GameResult {
     items.push(...againstItems(re, kontra, 're'), ...againstItems(kontra, re, 'kontra'));
   }
   items.push(...specialItems(state, parties, winner, solo));
+  if (state.config.bock) {
+    // Bockspiel: jede Partei bekommt ihre Punkte noch einmal.
+    for (const p of ['re', 'kontra'] as const) {
+      const v = items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
+      if (v) items.push({ key: 'bock', party: p, points: v, special: false });
+    }
+  }
 
   const reValue = items.reduce((sum, it) => sum + (it.party === 're' ? it.points : -it.points), 0);
   const scores = parties.map((p) => {

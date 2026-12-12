@@ -67,8 +67,8 @@ describe('Spielrunde', () => {
     expect(session.players).toEqual([
       { name: 'Till', computer: false },
       { name: 'Anna', computer: false },
-      { name: 'Computer 1', computer: true },
-      { name: 'Computer 2', computer: true },
+      { name: 'Computer 1', computer: true, level: 'mittel' },
+      { name: 'Computer 2', computer: true, level: 'mittel' },
     ]);
     expect(totalDeals(session)).toBe(64);
   });
