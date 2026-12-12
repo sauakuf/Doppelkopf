@@ -100,7 +100,7 @@ const ITEM_LABEL: Record<string, string> = {
   fuchs: 'Fuchs gefangen',
   karlchen: 'Karlchen',
   'karlchen-gefangen': 'Karlchen gefangen',
-  'fuchs-am-schwanz': 'Fuchs am Schwanz',
+  'fuchs-am-schwanz': 'Fuchs am Schwanz (im letzten Stich gefangen)',
   're-verdoppelt': 'Re verdoppelt',
   'kontra-verdoppelt': 'Kontra verdoppelt',
 };

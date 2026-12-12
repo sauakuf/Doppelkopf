@@ -273,11 +273,10 @@ function scoreTrick(plays: { seat: Seat; card: Card }[], ctx: Ctx, parties: Part
   if (sp.doppelkopf && e >= 40) specials += sign;
   for (const p of plays) {
     if (parties[p.seat] === parties[w]) continue;
-    if (sp.fuchs && isKaroAss(p.card)) specials += sign;
+    if (isKaroAss(p.card)) specials += last && sp.fuchsAmSchwanz ? 2 * sign : sp.fuchs ? sign : 0;
     if (last && sp.karlchenGefangen && isKreuzBube(p.card)) specials += sign;
   }
   if (last && sp.karlchen && isKreuzBube(winCard)) specials += sign;
-  if (last && sp.fuchsAmSchwanz && isKaroAss(winCard)) specials += sign;
   return { w, mine: parties[w] === myParty ? e : 0, specials };
 }
 
@@ -413,7 +412,7 @@ function policy(
   const cost = (c: Card) => {
     let v = eyes(c);
     if (!careful) return v;
-    if (ctx.sp.fuchs && isKaroAss(c) && isTrump(c, ctx.scheme) && str(c) < 2000 - 10) v += 12;
+    if ((ctx.sp.fuchs || ctx.sp.fuchsAmSchwanz) && isKaroAss(c) && isTrump(c, ctx.scheme) && str(c) < 2000 - 10) v += 12;
     if ((ctx.sp.karlchen || ctx.sp.karlchenGefangen) && isKreuzBube(c) && isTrump(c, ctx.scheme) && left > 1) v += 6;
     return v;
   };

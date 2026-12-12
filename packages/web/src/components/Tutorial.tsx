@@ -264,6 +264,9 @@ const LESSONS_SPECIALS: Lesson[] = [
             <b>Fuchs gefangen:</b> Das Karo Ass heißt Fuchs. Gewinnt die Gegenpartei den Stich, in dem dein Fuchs liegt, bekommt sie einen Sonderpunkt.
           </li>
           <li>
+            <b>Fuchs am Schwanz</b> (Hausregel): Wird der Fuchs erst im <b>letzten</b> Stich gefangen, gibt es dafür sogar zwei Punkte.
+          </li>
+          <li>
             <b>Karlchen:</b> Gewinnt ein Kreuz Bube den <b>letzten</b> Stich, gibt es einen Punkt. Wird er im letzten Stich von den Gegnern gefangen, bekommen die den Punkt.
           </li>
           <li>

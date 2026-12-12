@@ -204,7 +204,7 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
   }
   if (stage === 2 && hand.length <= 5) {
     if (hand.some((c) => c.suit === 'karo' && c.rank === 'A'))
-      parts.push('Achtung, du hast noch den Fuchs (Karo Ass). Fangen ihn die Gegner, bekommen sie einen Sonderpunkt. Leg ihn bald in einen Stich, den dein Partner sicher gewinnt.');
+      parts.push('Achtung, du hast noch den Fuchs (Karo Ass). Fangen ihn die Gegner, bekommen sie einen Sonderpunkt, im letzten Stich sogar zwei („Fuchs am Schwanz“). Leg ihn bald in einen Stich, den dein Partner sicher gewinnt.');
     if (hand.some((c) => c.suit === 'kreuz' && c.rank === 'B'))
       parts.push('Du hast noch einen Karlchen (Kreuz Bube). Nur wenn du damit den letzten Stich gewinnst, gibt es einen Punkt. Das klappt selten, verlierst du ihn dort, bekommen die Gegner den Punkt.');
   }

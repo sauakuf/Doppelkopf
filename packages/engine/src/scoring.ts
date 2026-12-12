@@ -75,17 +75,21 @@ function specialItems(state: GameState, parties: Party[], winner: Party | null, 
   state.tricks.forEach((t, i) => {
     const winnerParty = parties[t.winner]!;
     const trickNumber = i + 1;
-    const add = (key: string) => items.push({ key, party: winnerParty, points: 1, special: true, trickNumber });
+    const add = (key: string, points = 1) => items.push({ key, party: winnerParty, points, special: true, trickNumber });
     const last = trickNumber === state.tricks.length;
     const winningCard = t.plays.find((p) => p.seat === t.winner)!.card;
     const caught = (p: Play) => parties[p.seat] !== winnerParty;
 
     if (on('doppelkopf') && t.eyes >= 40) add('doppelkopf');
-    if (on('fuchsGefangen')) for (const p of t.plays) if (isKaroAss(p.card) && caught(p)) add('fuchs');
+    for (const p of t.plays) {
+      if (!isKaroAss(p.card) || !caught(p)) continue;
+      // Hausregel „Fuchs am Schwanz“: im letzten Stich gefangen zählt der Fuchs 2 statt 1.
+      if (last && on('fuchsAmSchwanz')) add('fuchs-am-schwanz', 2);
+      else if (on('fuchsGefangen')) add('fuchs');
+    }
     if (!last) return;
     if (on('karlchen') && isKreuzBube(winningCard)) add('karlchen');
     if (on('karlchenGefangen')) for (const p of t.plays) if (isKreuzBube(p.card) && caught(p)) add('karlchen-gefangen');
-    if (on('fuchsAmSchwanz') && isKaroAss(winningCard)) add('fuchs-am-schwanz');
   });
   return items;
 }

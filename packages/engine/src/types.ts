@@ -75,7 +75,7 @@ export interface RuleSet {
    * - karlchen: Kreuz Bube gewinnt den letzten Stich
    * - karlchenGefangen: Kreuz Bube der Gegenpartei im letzten Stich gefangen
    * - fuchsGefangen: Karo Ass der Gegenpartei gefangen
-   * - fuchsAmSchwanz: Karo Ass gewinnt den letzten Stich
+   * - fuchsAmSchwanz: Karo Ass der Gegenpartei im letzten Stich gefangen, zählt 2 Punkte statt 1 (Hausregel)
    */
   specials: Record<SpecialKey, SpecialScope>;
   /** Mit Neunen (48 Karten, 12 je Spieler) oder ohne (40 Karten, 10 je Spieler). */

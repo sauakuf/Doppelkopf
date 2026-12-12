@@ -178,7 +178,7 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
   const mine = state.parties[seat] ?? null;
   const promoted = (x: Card) => state.schweine.some((p) => p.suit === x.suit && p.rank === x.rank);
   const trumpLike = (x: Card) => isTrump(x, scheme) || promoted(x);
-  const fuchsCounts = !solo && state.config.rules.specials.fuchsGefangen !== 'aus';
+  const fuchsCounts = !solo && (state.config.rules.specials.fuchsGefangen !== 'aus' || state.config.rules.specials.fuchsAmSchwanz !== 'aus');
   const isFuchs = (x: Card) => fuchsCounts && isKaroAss(x) && isTrump(x, scheme) && !promoted(x);
   const plays = state.currentTrick?.plays ?? [];
   const played = new Set(plays.map((p) => p.seat));

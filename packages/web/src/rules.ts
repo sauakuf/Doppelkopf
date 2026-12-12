@@ -148,7 +148,7 @@ export const SPECIAL_LABEL: Record<SpecialKey, string> = {
   fuchsGefangen: 'Fuchs gefangen',
   karlchen: 'Karlchen (Kreuz Bube macht den letzten Stich)',
   karlchenGefangen: 'Karlchen gefangen',
-  fuchsAmSchwanz: 'Fuchs am Schwanz (Karo Ass macht den letzten Stich)',
+  fuchsAmSchwanz: 'Fuchs am Schwanz (Fuchs im letzten Stich gefangen: 2 Punkte)',
 };
 
 export const SCOPE_LABEL: Record<SpecialScope, string> = { aus: 'aus', 'ohne-soli': 'nicht im Solo', alle: 'immer' };
