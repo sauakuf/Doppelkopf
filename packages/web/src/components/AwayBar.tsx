@@ -1,4 +1,5 @@
-import type { BotVote } from '../net/protocol';
+import type { BotVote, LevelVote } from '../net/protocol';
+import { LEVEL_LABEL } from './Setup';
 
 /**
  * Hinweis, wenn Mitspieler die Verbindung verloren haben. Standard: Der Tisch wartet auf sie. Wer will,
@@ -12,6 +13,8 @@ export function AwayBar({
   replaced,
   botVote,
   onVote,
+  levelVote,
+  onLevelVote,
 }: {
   names: string[];
   me: number;
@@ -21,8 +24,11 @@ export function AwayBar({
   replaced: number[];
   botVote: BotVote | null | undefined;
   onVote: (target: number, yes: boolean) => void;
+  /** Laufende Abstimmung über die Spielstärke eines Computers. */
+  levelVote?: LevelVote | null;
+  onLevelVote?: (yes: boolean) => void;
 }) {
-  if (!away.length && !replaced.length) return null;
+  if (!away.length && !replaced.length && !levelVote) return null;
   const list = (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
   const vote = botVote && away.includes(botVote.target) ? botVote : null;
   return (
@@ -59,6 +65,32 @@ export function AwayBar({
             </span>
           )}
         </div>
+      )}
+      {levelVote && <LevelVoteRow names={names} me={me} vote={levelVote} onVote={onLevelVote ?? (() => {})} />}
+    </div>
+  );
+}
+
+/** Abstimmung: Spielstärke eines Computers (oder aller) ändern; gilt, wenn alle verbundenen Menschen zustimmen. */
+function LevelVoteRow({ names, me, vote, onVote }: { names: string[]; me: number; vote: LevelVote; onVote: (yes: boolean) => void }) {
+  const list = (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
+  const open = vote.needed.filter((p) => !vote.yes.includes(p));
+  const who = vote.target === -1 ? 'alle Computer' : (names[vote.target] ?? 'Computer');
+  return (
+    <div className="away-row">
+      <span>
+        Abstimmung: {who} auf „{LEVEL_LABEL[vote.level]}“ stellen (Vorschlag von {vote.by === me ? 'dir' : names[vote.by]}). Dafür: {list(vote.yes)}
+        {open.length > 0 && ` · offen: ${list(open)}`}
+      </span>
+      {vote.yes.includes(me) ? (
+        <button onClick={() => onVote(false)}>{vote.by === me ? 'Zurückziehen' : 'Abbrechen'}</button>
+      ) : (
+        <span className="away-buttons">
+          <button className="primary" onClick={() => onVote(true)}>
+            Dafür
+          </button>
+          <button onClick={() => onVote(false)}>Dagegen</button>
+        </span>
       )}
     </div>
   );

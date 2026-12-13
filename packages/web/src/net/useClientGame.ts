@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
+import type { BotLevel, GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
 import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf } from '../useTable';
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import type { BotVote, ToClient, ToHost } from './protocol';
+import type { BotVote, LevelVote, ToClient, ToHost } from './protocol';
 import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
@@ -21,6 +21,8 @@ export interface ClientStatus {
   closed: string | null;
   /** Laufende Abstimmung, einen Spieler ohne Verbindung durch einen Computer zu ersetzen. */
   botVote?: BotVote | null;
+  /** Laufende Abstimmung über die Spielstärke eines Computers. */
+  levelVote?: LevelVote | null;
   /** Verbindung kurz weg, es wird neu verbunden. */
   reconnecting?: boolean;
   /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
@@ -41,7 +43,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
       } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names }));
       else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0);
-        if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
+        if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
       else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
       // Der Tisch braucht uns, die Seite/App liegt im Hintergrund: selbst eine Meldung zeigen.
@@ -113,7 +115,9 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
         nextLabel: st.ready.includes(player) && waitingFor.length ? `Warte auf ${name(waitingFor)}` : undefined,
         voteWaiting: st.votes.includes(player) ? `Deine Stimme ist abgegeben. Warte auf ${name(humans.filter((h) => !st.votes.includes(h)))}.` : undefined,
         remote: true,
+        proposeLevel: (target: number, level: BotLevel) => send({ t: 'levelvote', target, level, yes: true }),
+        levelVote: st.levelVote ?? null,
       }) as TableControl,
-    [table, st.ready, st.votes, error, speed, blockUntil, player],
+    [table, st.ready, st.votes, st.levelVote, error, speed, blockUntil, player],
   );
 }

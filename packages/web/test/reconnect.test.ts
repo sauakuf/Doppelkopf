@@ -214,3 +214,62 @@ describe('Verbindung verloren: warten oder per Abstimmung Computer einsetzen', (
     expect(room.botVote).toBeNull();
   });
 });
+
+describe('Spielstärke eines Computers per Abstimmung ändern', () => {
+  function table2(computers = [2, 3]) {
+    const log: string[] = [];
+    const h: RoomHandlers = { ...noop, computers: () => computers, setLevel: (t, l) => log.push(`level ${t} ${l}`) };
+    const room = new HostRoom('Till', h);
+    const guest = pair();
+    room.attach(guest.host);
+    const got: ToClient[] = [];
+    guest.guest.onMessage((m) => got.push(m as ToClient));
+    guest.guest.send({ t: 'hello', name: 'Anna', token: 'Anna' });
+    room.started = true;
+    room.sendState(() => ({}) as never, [], []);
+    return { room, guest, got, log };
+  }
+
+  it('gilt erst, wenn alle verbundenen Menschen zustimmen', () => {
+    const { room, guest, got, log } = table2();
+    guest.guest.send({ t: 'levelvote', target: 3, level: 'schwer', yes: true });
+    expect(room.levelVote).toEqual({ target: 3, level: 'schwer', by: 1, yes: [1], needed: [0, 1] });
+    expect((got.at(-1) as Extract<ToClient, { t: 'state' }>).levelVote?.level).toBe('schwer');
+    expect(log).toEqual([]);
+    room.levelVoteFrom(0, 3, 'schwer', true);
+    expect(log).toEqual(['level 3 schwer']);
+    expect(room.levelVote).toBeNull();
+    expect((got.at(-1) as Extract<ToClient, { t: 'state' }>).levelVote).toBeNull();
+  });
+
+  it('ein Nein beendet die Abstimmung; „alle Computer“ geht mit -1', () => {
+    const { room, guest, log } = table2();
+    room.levelVoteFrom(0, -1, 'leicht', true);
+    expect(room.levelVote?.target).toBe(-1);
+    guest.guest.send({ t: 'levelvote', target: -1, level: 'leicht', yes: false });
+    expect(room.levelVote).toBeNull();
+    expect(log).toEqual([]);
+  });
+
+  it('nur ein Vorschlag zugleich; nur Computer und gültige Stärken', () => {
+    const { room, guest } = table2();
+    room.levelVoteFrom(0, 1, 'schwer', true); // Anna ist ein Mensch
+    expect(room.levelVote).toBeNull();
+    room.levelVoteFrom(0, 2, 'superschwer' as never, true);
+    expect(room.levelVote).toBeNull();
+    room.levelVoteFrom(0, 2, 'schwer', true);
+    guest.guest.send({ t: 'levelvote', target: 3, level: 'leicht', yes: true });
+    expect(room.levelVote).toMatchObject({ target: 2, level: 'schwer', yes: [0] });
+    // Wer vorgeschlagen hat, kann den Vorschlag ersetzen.
+    room.levelVoteFrom(0, 3, 'leicht', true);
+    expect(room.levelVote).toMatchObject({ target: 3, level: 'leicht', yes: [0] });
+  });
+
+  it('wer die Verbindung verliert, hält die Abstimmung nicht auf', () => {
+    const { room, guest, log } = table2();
+    room.levelVoteFrom(0, 2, 'schwer', true);
+    guest.host.close();
+    expect(log).toEqual(['level 2 schwer']);
+    expect(room.levelVote).toBeNull();
+  });
+});
