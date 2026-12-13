@@ -338,7 +338,7 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
         </button>
       </div>
     </Dialog>
-    {stats && <StatsDialog s={table.session} onClose={() => setStats(false)} />}
+    {stats && <StatsDialog s={table.session} me={myPlayer(table)} onClose={() => setStats(false)} />}
     </>
   );
 }
