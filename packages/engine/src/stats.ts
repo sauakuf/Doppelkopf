@@ -53,8 +53,8 @@ export function statMode(c: Contract, seat: Seat): StatMode | null {
 }
 
 /** Statistik je Teilnehmer einer Spielrunde (Reihenfolge wie `session.players`, Sitz 0 heißt „Du“). */
-export function sessionStats(session: SessionState, humanName = 'Du'): PlayerStats[] {
-  const out: PlayerStats[] = session.players.map((p, i) => ({ name: i === 0 ? humanName : p.name, modes: emptyModes() }));
+export function sessionStats(session: SessionState, humanName = 'Du', me = 0): PlayerStats[] {
+  const out: PlayerStats[] = session.players.map((p, i) => ({ name: i === me ? humanName : p.name, modes: emptyModes() }));
   for (const sg of session.games) {
     const { contract, result, actions } = sg.report;
     const announces = actions.filter((a) => a.type === 'announce');

@@ -454,6 +454,8 @@ function HostGame({
           replaced={gone.filter((i) => players[i]!.computer)}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
+          levelVote={s.room.levelVote}
+          onLevelVote={(yes) => s.room.levelVote && s.room.levelVoteFrom(0, s.room.levelVote.target, s.room.levelVote.level, yes)}
         />
       )}
     </>
@@ -574,6 +576,8 @@ function ClientGame({
             replaced={gone.filter((i) => players[i]!.computer)}
             botVote={st.botVote}
             onVote={(target, yes) => s.link.send({ t: 'botvote', target, yes })}
+            levelVote={st.levelVote}
+            onLevelVote={(yes) => st.levelVote && s.link.send({ t: 'levelvote', target: st.levelVote.target, level: st.levelVote.level, yes })}
           />
         )
       )}

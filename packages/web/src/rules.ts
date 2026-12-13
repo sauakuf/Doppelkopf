@@ -72,7 +72,13 @@ export const genitive = (name: string) => (/[sßxz]$/i.test(name) ? `${name}’`
 
 /** Feste Reihenfolge der Schlüssel, damit der Vergleich nicht an der Reihenfolge hängt. */
 function normalize(r: RuleSet): RuleSet {
-  return resolveTableSettings({ rules: r }).rules;
+  return withRevoke(resolveTableSettings({ rules: r }).rules, !!r.revoke, r.revokePenalty);
+}
+
+/** „Falsch bedienen erlaubt“ setzen. Aus (der Normalfall) steht gar nicht erst in den Regeln, damit Vorlagen gleich bleiben. */
+export function withRevoke(r: RuleSet, on: boolean, penalty: RuleSet['revokePenalty'] = r.revokePenalty): RuleSet {
+  const { revoke: _r, revokePenalty: _p, ...rest } = r;
+  return on ? { ...rest, revoke: true, ...(penalty && penalty !== 'verloren' && penalty in REVOKE_PENALTY_LABEL ? { revokePenalty: penalty } : {}) } : rest;
 }
 
 /** Prüft die Regeln; Fehlerliste, leer wenn gültig. */
@@ -124,6 +130,10 @@ export function sanitizeRules(raw: unknown): RuleSet {
     ...(Number.isInteger(r.customSet) && r.customSet! > 0 && r.customSet! < 10000 ? { customSet: r.customSet } : {}),
     tipsPlayers: Array.isArray(r.tipsPlayers) ? [...new Set(r.tipsPlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < 4))].sort() : [],
   };
+  if (r.revoke === true) {
+    out.revoke = true;
+    if (r.revokePenalty && r.revokePenalty !== 'verloren' && r.revokePenalty in REVOKE_PENALTY_LABEL) out.revokePenalty = r.revokePenalty;
+  }
   for (const k of SOLO_KINDS) out.soli[k] = bool(r.soli?.[k], base.soli[k]);
   for (const k of Object.keys(base.specials) as SpecialKey[]) {
     const v = r.specials?.[k];
@@ -160,6 +170,13 @@ export const PFLICHT_LABEL: Record<'aus' | PflichtsoloMode, string> = {
   vorfuehrung: 'an, sonst Vorführung in den letzten Spielen',
 };
 
+export const REVOKE_PENALTY_LABEL: Record<NonNullable<RuleSet['revokePenalty']>, string> = {
+  verloren: 'Spielwert wie verloren plus 1, mal 3; Spiel endet',
+  fest: '−3, die anderen je +1; Spiel endet',
+  'fest-weiter': '−3, die anderen je +1; Spiel geht weiter',
+  ddv: 'wie im Turnier: −12 und −3 je Absage; Spiel endet',
+};
+
 /** Kurzfassung der Regeln für die Seitenleiste. */
 export function rulesSummary(r: RuleSet): string[] {
   const soli = SOLO_KINDS.filter((k) => r.soli[k]);
@@ -168,6 +185,7 @@ export function rulesSummary(r: RuleSet): string[] {
   return [
     r.withNines ? 'Mit Neunen (12 Karten)' : 'Ohne Neunen (10 Karten)',
     ...(r.bock ? ['Bockrunden nach verlorenem Solo, 120:120 oder Re und Kontra'] : []),
+    ...(r.revoke ? [`Falsch bedienen erlaubt. Strafe: ${REVOKE_PENALTY_LABEL[r.revokePenalty ?? 'verloren']}`] : []),
     ...(r.moveTimeSec ? [`Zeitlimit: ${r.moveTimeSec} s je Zug, danach zieht der Computer`] : []),
     r.secondDulleBeatsFirst ? `Zweite Dulle sticht die erste${r.dulleExceptLastTrick ? ', außer im letzten Stich' : ''}` : 'Erste Dulle sticht die zweite',
     r.maxSchwein ? `Schweine bis ${SCHWEIN_LABEL[r.maxSchwein]}` : 'Ohne Schweine',

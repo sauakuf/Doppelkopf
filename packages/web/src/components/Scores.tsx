@@ -162,7 +162,7 @@ export function Scores({
           <button className="link" onClick={() => setStats("runde")}>
             Statistik
           </button>
-          {stats && <StatsDialog s={s} initial={stats} onClose={() => setStats(null)} />}
+          {stats && <StatsDialog s={s} me={myPlayer(table)} initial={stats} onClose={() => setStats(null)} />}
           <details>
             <summary>Regeln dieser Runde{presetName ? ` (${presetName})` : ''}</summary>
             <ul className="small rules-summary">
@@ -186,7 +186,7 @@ export function Scores({
 }
 
 /** Statistik: diese Runde oder alle Runden (auch am Rundenende aufrufbar). */
-export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState; initial?: "runde" | "alle" | "verlauf" | "rang"; onClose: () => void }) {
+export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: SessionState; /** Welcher Teilnehmer du bist (online nicht immer der erste). */ me?: number; initial?: "runde" | "alle" | "verlauf" | "rang"; onClose: () => void }) {
   const [tab, setTab] = useState<"runde" | "alle" | "verlauf" | "rang">(initial);
   return (
     <Dialog title="Statistik" wide onClose={onClose}>
@@ -209,7 +209,7 @@ export function StatsDialog({ s, initial = "runde", onClose }: { s: SessionState
       ) : tab === "rang" ? (
         <RatingView s={s} />
       ) : (
-        <StatsView key={tab} stats={tab === "runde" ? sessionStats(s) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s))} />
+        <StatsView key={tab} stats={tab === "runde" ? sessionStats(s, "Du", me) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s, "Du", me))} />
       )}
       <div className="row end">
         <button className="primary" onClick={onClose}>

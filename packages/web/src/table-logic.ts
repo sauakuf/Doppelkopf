@@ -18,9 +18,13 @@ import {
   resolveTableSettings,
   setQuitRequest,
   setStandIn,
+  isStandingIn,
   type BotLevel,
   type BotStyle,
   type RuleSet,
+  type GameAction,
+  SEATS,
+  botAccusation,
 } from '@doppelkopf/engine';
 import { PRESETS, sanitizeRules } from './rules';
 import { randomBotNames } from './bot-names';
@@ -82,6 +86,20 @@ export interface RoundOptions {
 /** Sitzt auf diesem Spielsitz ein Computer? (Online: Menschen auf anderen Geräten ziehen selbst.) */
 export function isComputerSeat(t: Table, seat: Seat): boolean {
   return t.session.players[t.next.seatPlayers[seat]!]?.computer ?? true;
+}
+
+/**
+ * Ruft gerade ein Computer „Falsch bedient!“? (Nur an Tischen, die Falschbedienen erlauben; Mittel bemerkt es
+ * in der Hälfte der Fälle, Schwer immer, sobald es aus den gelegten Karten beweisbar ist.)
+ */
+export function botAccusationOf(t: Table): GameAction | null {
+  if (t.pendingVote || t.session.finished) return null;
+  for (const seat of SEATS) {
+    if (!isComputerSeat(t, seat)) continue;
+    const a = botAccusation(t.game, seat, levelOf(t, seat));
+    if (a) return a;
+  }
+  return null;
 }
 
 /** Stärke des Computers auf Spielsitz `seat` (alte Spielstände ohne Angabe: leicht). */
@@ -174,6 +192,17 @@ export function setBotLevel(t: Table, player: number, level: BotLevel): Table {
   if (!p?.computer || p.level === level) return t;
   const players = t.session.players.map((q, i) => (i === player ? { ...q, level } : q));
   return { ...t, session: { ...t.session, players } };
+}
+
+/** Computergegner, deren Spielstärke man ändern kann (ohne Vertretungen für Menschen ohne Verbindung). */
+export function levelTargets(t: Table): number[] {
+  return t.session.players.flatMap((p, i) => (p.computer && !isStandingIn(t.session, i) ? [i] : []));
+}
+
+/** Abstimmung über die Spielstärke angenommen: einen Computer (oder alle, `target` -1) umstellen. */
+export function applyLevelVote(t: Table, target: number, level: BotLevel): Table {
+  const targets = levelTargets(t);
+  return (target === -1 ? targets : targets.filter((i) => i === target)).reduce((x, i) => setBotLevel(x, i, level), t);
 }
 
 /** Der Mensch (Teilnehmer 0) möchte aufhören oder nimmt den Wunsch zurück. */

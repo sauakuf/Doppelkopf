@@ -9,6 +9,7 @@ import {
   type RoundOptions,
   actorOf,
   advance,
+  botAccusationOf,
   announcementTracker,
   botDelay,
   gameKeyOf,
@@ -23,6 +24,10 @@ import {
   undoLastPlay,
 } from './table-logic';
 export * from './table-logic';
+import type { LevelVote } from './net/protocol';
+
+/** Pause, bevor ein Computer „Falsch bedient!“ ruft (ms). */
+const DELAY_ACCUSE = 900;
 
 export interface TableOptions {
   /** Wie lange nach einer An- oder Absage niemand eine Karte legen darf (ms). */
@@ -103,6 +108,12 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   useEffect(() => {
     const g = table.game;
     const actor = actorOf(g);
+    // Hat ein Computer ein Falschbedienen bemerkt, ruft er zuerst (kurz nachdem die Karte liegt).
+    const accusation = paused || hold ? null : botAccusationOf(table);
+    if (accusation) {
+      const id = window.setTimeout(() => act(accusation), DELAY_ACCUSE);
+      return () => window.clearTimeout(id);
+    }
     if (paused || hold || actor === null || actor === table.human || !isComputerSeat(table, actor)) return;
     // Rechnen (im Hintergrund) und Wartezeit laufen gleichzeitig; gezogen wird, wenn beides fertig ist.
     let cancelled = false;
@@ -152,4 +163,11 @@ export type TableControl = ReturnType<typeof useTable> & {
   voteWaiting?: string;
   /** Online als Mitspieler: Einstellungen des Tisches sind Sache des Gastgebers. */
   remote?: boolean;
+  /**
+   * Online mit mehreren Menschen: Spielstärke eines Computers (`target` -1 = alle) nicht sofort ändern,
+   * sondern zur Abstimmung stellen.
+   */
+  proposeLevel?: (target: number, level: BotLevel) => void;
+  /** Online: laufende Abstimmung über die Spielstärke. */
+  levelVote?: LevelVote | null;
 };

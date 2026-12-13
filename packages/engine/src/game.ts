@@ -1,8 +1,10 @@
 import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
 import { createRng, shuffle } from './random.js';
 import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex, isKaroAss } from './rules.js';
-import { noGameResult, scoreGame } from './scoring.js';
+import { abortedResult, noGameResult, revokeValue, scoreGame, withAccusations } from './scoring.js';
 import {
+  type AccuseSuit,
+  ACCUSE_SUITS,
   type AnnouncementLevel,
   type Contract,
   type GameAction,
@@ -114,6 +116,9 @@ export function applyAction(state: GameState, action: GameAction): GameState {
     case 'armut-return':
       armutReturn(s, action.seat, action.cards);
       break;
+    case 'accuse':
+      accuse(s, action.seat, action.accused, action.suit);
+      break;
     default:
       fail('Unbekannte Aktion');
   }
@@ -140,9 +145,11 @@ const HERZ_BUBE_INDEX = 7;
 export function armutCardCount(hand: readonly Card[], rules: RuleSet): number | null {
   const trumps = hand.filter((c) => isTrump(c, 'karo'));
   if (rules.armut3 && trumps.length <= 3) return rules.armutFill ? 3 : trumps.length;
-  // Armut mit 4 (till): mindestens ein Trumpf ist Karo Ass oder niedriger, und keine Schweine auf der Hand.
+  // Armut mit 4 (till): mindestens ein Trumpf ist Karo Ass oder niedriger. Schweine (beide Karo Asse)
+  // zählen dabei nicht als Karo, dann muss noch ein Karo König, Karo 10 oder Karo 9 dabei sein.
   const pigs = rules.maxSchwein !== null && hand.filter(isKaroAss).length === 2;
-  if (rules.armut4 && trumps.length === 4 && !pigs && trumps.some((c) => trumpIndex(c, 'karo') >= KARO_ASS_INDEX)) return 4;
+  const low = trumps.filter((c) => trumpIndex(c, 'karo') >= KARO_ASS_INDEX && !(pigs && isKaroAss(c)));
+  if (rules.armut4 && trumps.length === 4 && low.length > 0) return 4;
   return null;
 }
 
@@ -412,7 +419,10 @@ function play(s: GameState, seat: Seat, card: Card): void {
   const hand = s.hands[seat]!;
   const idx = hand.findIndex((c) => sameCard(c, card));
   if (idx < 0) fail(`Spieler ${seat} hat die Karte ${cardId(card)} nicht`);
-  if (!s.config.revokeAllowed?.[seat] && !legalPlays(s).some((c) => sameCard(c, card))) fail('Bedienpflicht verletzt');
+  if (!legalPlays(s).some((c) => sameCard(c, card))) {
+    if (!revokeAllowedFor(s, seat)) fail('Bedienpflicht verletzt');
+    (s.revokes ??= []).push({ seat, trick: s.tricks.length + 1 });
+  }
 
   const trick = s.currentTrick!;
   updatePendingSchweine(s, seat, card, hand);
@@ -432,7 +442,7 @@ function play(s: GameState, seat: Seat, card: Card): void {
     s.currentTrick = null;
     s.turn = null;
     s.phase = 'finished';
-    s.result = scoreGame(s);
+    s.result = withAccusations(scoreGame(s), s.accusations);
   } else {
     s.currentTrick = { leader: winner, plays: [] };
     s.turn = winner;
@@ -444,6 +454,80 @@ function play(s: GameState, seat: Seat, card: Card): void {
  * aktives Schwein der Stufe darunter liegt, sticht er es ab und die Stufe gilt ab sofort. Legt er sie anders,
  * bleiben beide Karten normale Karo-Karten, und Stufen darüber entfallen auch.
  */
+/** Darf dieser Sitz falsch bedienen (Tischregel „Falsch bedienen erlaubt“ oder Computerstufe „random+“)? */
+export function revokeAllowedFor(state: GameState, seat: Seat): boolean {
+  return !!state.config.rules.revoke || !!state.config.revokeAllowed?.[seat];
+}
+
+/** Kann an diesem Tisch überhaupt jemand falsch bedienen (und damit „Falsch bedient!“ gerufen werden)? */
+export const revokePossible = (state: GameState): boolean => !!state.config.rules.revoke || !!state.config.revokeAllowed?.some(Boolean);
+
+/** Darf `seat` gerade „Falsch bedient!“ rufen (bis zum ersten falschen Ruf, auch noch in der Abrechnung)? */
+export function canAccuse(state: GameState, seat: Seat): boolean {
+  if (!revokePossible(state)) return false;
+  if (state.phase === 'finished') {
+    if (!state.result || state.result.aborted || state.result.scoring === 'kein-spiel') return false;
+  } else if (state.phase !== 'playing') return false;
+  if (state.tricks.length === 0 && !state.currentTrick?.plays.length) return false;
+  return !state.accusations?.some((a) => a.seat === seat && !a.correct);
+}
+
+/** Falschbedienen, das noch niemand aufgedeckt hat. */
+export function openRevokes(state: GameState): { seat: Seat; trick: number }[] {
+  return (state.revokes ?? []).filter((r) => !state.accusations?.some((a) => a.correct && a.accused === r.seat && a.trick === r.trick));
+}
+
+/** Stich Nummer `trick` (ab 1), auch der laufende. */
+function trickPlays(state: GameState, trick: number) {
+  return (trick === state.tricks.length + 1 ? state.currentTrick : state.tricks[trick - 1])?.plays ?? [];
+}
+
+/** Passt die gerufene Farbe zu diesem Falschbedienen (zur gelegten Karte oder zur ausgespielten Farbe)? */
+export function revokeMatches(state: GameState, revoke: { seat: Seat; trick: number }, suit: AccuseSuit): boolean {
+  const plays = trickPlays(state, revoke.trick);
+  const scheme = trumpScheme(state);
+  const card = plays.find((p) => p.seat === revoke.seat)?.card;
+  const led = plays[0]?.card;
+  if (!card || !led) return false;
+  const fits = (c: Card) => (suit === 'trumpf' ? isTrump(c, scheme) : c.suit === suit);
+  // Ausgespielte Farbe: Trumpf-Stich heißt „Trumpf“, sonst die Farbe der ersten Karte.
+  const ledFits = suit === 'trumpf' ? isTrump(led, scheme) : !isTrump(led, scheme) && led.suit === suit;
+  return fits(card) || ledFits;
+}
+
+/** Fehlermeldung für einen Ruf „Falsch bedient!“, oder null, wenn er zulässig ist. */
+export function checkAccusation(state: GameState, seat: Seat, accused: Seat, suit: AccuseSuit): string | null {
+  if (!revokePossible(state)) return 'An diesem Tisch darf nicht falsch bedient werden';
+  if (state.accusations?.some((a) => a.seat === seat && !a.correct)) return 'Du hast in diesem Spiel schon falsch gerufen';
+  if (!canAccuse(state, seat)) return 'Jetzt kann niemand „Falsch bedient!“ rufen';
+  if (seat === accused || !SEATS.includes(accused)) return 'Du kannst dich nicht selbst beschuldigen';
+  if (!ACCUSE_SUITS.includes(suit)) return 'Unbekannte Farbe';
+  return null;
+}
+
+function accuse(s: GameState, seat: Seat, accused: Seat, suit: AccuseSuit): void {
+  const err = checkAccusation(s, seat, accused, suit);
+  if (err) fail(err);
+  const hit = openRevokes(s).find((r) => r.seat === accused && revokeMatches(s, r, suit));
+  if (hit) {
+    (s.accusations ??= []).push({ seat, accused, suit, correct: true, trick: hit.trick, culprit: accused, value: revokeValue(s, accused) });
+    if (s.config.rules.revokePenalty === 'fest-weiter') {
+      // Geringfügig: Strafe obendrauf, das Spiel geht weiter.
+      if (s.phase === 'finished') s.result = withAccusations(scoreGame(s), s.accusations);
+      return;
+    }
+    // Erwischt: Das Spiel endet sofort und zählt nicht, nur die Strafen zählen.
+    s.phase = 'finished';
+    s.turn = null;
+    s.currentTrick = null;
+    s.result = abortedResult(s);
+    return;
+  }
+  // Falscher Ruf: −3 für den Rufer, je +1 für die anderen. Danach ruft er in diesem Spiel nicht mehr.
+  (s.accusations ??= []).push({ seat, accused, suit, correct: false, culprit: seat, value: 1 });
+  if (s.phase === 'finished') s.result = withAccusations(scoreGame(s), s.accusations);
+}
+
 export function pigActivation(s: GameState, seat: Seat, card: Card): 'activate' | 'drop' | null {
   const p = s.pendingSchweine?.find((x) => x.holder === seat && x.suit === card.suit && x.rank === card.rank);
   if (!p) return null;

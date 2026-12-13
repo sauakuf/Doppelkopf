@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { type SharedGame, decodeShared, describeShared, encodeShared } from '../share';
 import { Dialog } from './Dialog';
 
@@ -121,6 +123,65 @@ export async function shareFile(filename: string, text: string, type = 'text/csv
   } catch {
     return false;
   }
+}
+
+/** Ob das Teilen-Menü hier Dateien annimmt (sonst lohnt ein eigener Teilen-Knopf nicht). */
+export function canShareFiles(): boolean {
+  try {
+    return !!navigator.canShare?.({ files: [new File([''], 'x.csv', { type: 'text/csv' })] });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Datei wirklich speichern, ohne Teilen-Menü. Im Browser ein normaler Download; in der Android-/iOS-App
+ * kann die WebView keine Downloads, dort landet die Datei im Ordner „Dokumente“ (Android) bzw. im
+ * App-Ordner unter „Dateien → Auf meinem iPhone → Doppelkopf“ (iOS). Gibt zurück, wo sie liegt.
+ */
+export async function saveFile(filename: string, text: string, type = 'text/csv;charset=utf-8'): Promise<string> {
+  let native = false;
+  try {
+    native = Capacitor.isNativePlatform();
+  } catch {
+    native = false;
+  }
+  if (!native) {
+    downloadText(filename, text, type);
+    return 'Downloads';
+  }
+  const ios = Capacitor.getPlatform() === 'ios';
+  const path = ios ? filename : `Doppelkopf/${filename}`;
+  await Filesystem.writeFile({ path, data: '\ufeff' + text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
+  return ios ? 'Dateien → Auf meinem iPhone → Doppelkopf' : 'Dokumente/Doppelkopf';
+}
+
+/** Knopf „herunterladen“ mit kurzer Rückmeldung, wohin die Datei ging. */
+export function DownloadButton({ filename, text, label }: { filename: () => string; text: () => string; label: string }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!msg) return;
+    const id = window.setTimeout(() => setMsg(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [msg]);
+  const save = async () => {
+    try {
+      const where = await saveFile(filename(), text());
+      setMsg(`Gespeichert: ${where}`);
+    } catch (e) {
+      setMsg(`Speichern ging nicht: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  return (
+    <>
+      <button onClick={() => void save()}>{label}</button>
+      {msg && (
+        <span className="small" role="status">
+          {msg}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** Lädt einen Text als Datei herunter. */

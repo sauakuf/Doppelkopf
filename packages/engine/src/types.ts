@@ -110,7 +110,7 @@ export interface RuleSet {
   bock: boolean;
   /** Online: Sekunden je Zug, danach zieht ein Computer für den Spieler (0 = kein Limit). */
   moveTimeSec: number;
-  /** Armut mit genau 4 Trümpfen, mindestens einer davon Karo Ass oder niedriger, ohne Schweine. Alle 4 gehen an den Partner, mindestens ein Trumpf kommt zurück. */
+  /** Armut mit genau 4 Trümpfen, mindestens einer davon Karo Ass oder niedriger; Schweine zählen dabei nicht als Karo. Alle 4 gehen an den Partner, mindestens ein Trumpf kommt zurück. */
   armut4: boolean;
   /** Schmeißen bei mindestens 7 Vollen (Asse und Zehnen). */
   schmeissenVolle: boolean;
@@ -134,9 +134,26 @@ export interface RuleSet {
   winChancePlayers: number[];
   /** Online: Spieler (Nummer in der Runde), die den Tipp-Knopf bekommen. Gegen Computer gilt die eigene Einstellung. */
   tipsPlayers?: number[];
+  /**
+   * Falsch bedienen erlaubt (Hausregel): Die Bedienpflicht wird nicht erzwungen. Wer es bemerkt, ruft
+   * „Falsch bedient!“ (Aktion `accuse`) und nennt Spieler und Stich. Fehlt = aus.
+   */
+  revoke?: boolean;
+  /** Strafe beim Falschbedienen (fehlt = „verloren“), siehe `RevokePenalty`. */
+  revokePenalty?: RevokePenalty;
   /** Online: Nummer des eigenen Regelsets des Gastgebers, aus dem diese Regeln stammen (für „Peters Hausregeln 5“). */
   customSet?: number;
 }
+
+/**
+ * Strafe beim Falschbedienen. Der Schuldige zahlt dreimal den Wert W, die drei anderen bekommen je W.
+ * - fest: W = 1 (−3 und je +1), das Spiel endet.
+ * - fest-weiter: W = 1, das Spiel geht weiter und wird normal gewertet (wie ein geringfügiger Verstoß, DDV 9.3).
+ * - verloren: W = Spielwert, als hätte die Partei des Schuldigen jetzt verloren (gewonnen, alle An- und Absagen,
+ *   Sonderpunkte bis hierher), plus 1.
+ * - ddv: W = 4 plus 1 je Absage der Gegenpartei (DDV-Turnierspielregeln 9.4.3: −12 und −3 je Absage, die anderen je +4).
+ */
+export type RevokePenalty = 'fest' | 'fest-weiter' | 'verloren' | 'ddv';
 
 const soli = (on: readonly SoloKind[]): Record<SoloKind, boolean> =>
   Object.fromEntries(SOLO_KINDS.map((k) => [k, on.includes(k)])) as Record<SoloKind, boolean>;
@@ -243,7 +260,31 @@ export type GameAction =
   /** Armut: der Partner gibt gleich viele Karten zurück. */
   | { type: 'armut-return'; seat: Seat; cards: CardId[] }
   | { type: 'announce'; seat: Seat; level: AnnouncementLevel }
-  | { type: 'play'; seat: Seat; card: CardId };
+  | { type: 'play'; seat: Seat; card: CardId }
+  /**
+   * „Falsch bedient!“: `seat` beschuldigt `accused`, in der Farbe `suit` falsch bedient zu haben. Die Farbe stimmt,
+   * wenn sie zur falsch gelegten Karte oder zum Stich (der ausgespielten Farbe) passt.
+   */
+  | { type: 'accuse'; seat: Seat; accused: Seat; suit: AccuseSuit };
+
+/** Farbe beim Ruf „Falsch bedient!“: eine der vier Farben oder Trumpf. */
+export type AccuseSuit = 'kreuz' | 'pik' | 'herz' | 'karo' | 'trumpf';
+export const ACCUSE_SUITS: readonly AccuseSuit[] = ['kreuz', 'pik', 'herz', 'karo', 'trumpf'];
+
+/** Ein Ruf „Falsch bedient!“ und sein Ausgang. */
+export interface Accusation {
+  seat: Seat;
+  accused: Seat;
+  suit: AccuseSuit;
+  /** true: Der Beschuldigte hat in dieser Farbe falsch bedient. false: Der Rufer lag falsch und zahlt selbst. */
+  correct: boolean;
+  /** Bei berechtigtem Ruf: der Stich (ab 1), in dem falsch bedient wurde. */
+  trick?: number;
+  /** Wer zahlt (der Beschuldigte oder der Rufer). */
+  culprit: Seat;
+  /** Strafwert W: Der Schuldige zahlt 3×W, die drei anderen bekommen je W. Ein falscher Ruf kostet W = 1. */
+  value: number;
+}
 
 export interface Play {
   seat: Seat;
@@ -294,6 +335,10 @@ export interface GameResult {
   items: ScoreItem[];
   /** Saldo aus Sicht der Re-Partei (vor Verdreifachung beim Solo). */
   reValue: number;
+  /** Spiel nach einem berechtigten Ruf „Falsch bedient!“ abgebrochen: Es zählen nur die Strafen. */
+  aborted?: boolean;
+  /** Rufe „Falsch bedient!“ in diesem Spiel; ihre Strafen sind in `scores` schon enthalten. */
+  accusations?: Accusation[];
   /** Punkte je Sitzplatz. Summe ist immer 0. */
   scores: [number, number, number, number];
 }
@@ -325,6 +370,10 @@ export interface GameState {
   turn: Seat | null;
   announcements: AnnouncementRecord[];
   result: GameResult | null;
+  /** Wer wo falsch bedient hat (Stichnummer ab 1). Geheim, bis jemand es aufdeckt oder das Spiel endet. */
+  revokes?: { seat: Seat; trick: number }[];
+  /** Rufe „Falsch bedient!“ bisher. */
+  accusations?: Accusation[];
   /** Alle angewendeten Aktionen in Reihenfolge, Grundlage für den Spielbericht. */
   actions: GameAction[];
 }

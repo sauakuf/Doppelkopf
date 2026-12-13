@@ -235,7 +235,15 @@ describe('Armut', () => {
     expect(done.result!.scores.reduce((a, b) => a + b, 0)).toBe(0);
   });
 
-  it('Armut mit 4: mindestens ein Trumpf Karo Ass oder niedriger, keine Schweine', () => {
+  it('Armut mit 4: mindestens ein Trumpf Karo Ass oder niedriger, Schweine zählen nicht als Karo', () => {
+    // Schweine, Herz 10, Karo 9 (till): Karo 9 zählt, also Armut.
+    const pigs4 = 'karo-A-1 karo-A-2 herz-10-1 karo-9-1 pik-A-1 pik-A-2 herz-A-1 herz-A-2 kreuz-10-1 herz-K-1 herz-9-1 pik-9-1';
+    expect(types(legalReservations(createGame(cfg(), handsWith({ 1: pigs4 })), 1))).toContain('armut');
+    // Schweine, Herz 10, Kreuz Dame: kein Karo außer den Schweinen, also keine Armut.
+    const pigsHigh = 'karo-A-1 karo-A-2 herz-10-1 kreuz-D-1 pik-A-1 pik-A-2 herz-A-1 herz-A-2 kreuz-10-1 herz-K-1 herz-9-1 pik-9-1';
+    expect(types(legalReservations(createGame(cfg(), handsWith({ 1: pigsHigh })), 1))).not.toContain('armut');
+    // Ohne Schweine-Regel zählen beide Karo Asse als Karo.
+    expect(types(legalReservations(createGame(cfg({ maxSchwein: null }), handsWith({ 1: pigsHigh })), 1))).toContain('armut');
     expect(types(legalReservations(createGame(cfg(), handsWith({ 1: poor4 })), 1))).toContain('armut');
     expect(types(legalReservations(createGame(cfg({ armut4: false }), handsWith({ 1: poor4 })), 1))).not.toContain('armut');
     // Herz Bube, Karo Ass, Karo König, Karo König (till) zählt.

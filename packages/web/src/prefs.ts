@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_NORMAL_ORDER, type FaceId, normalizeOrder } from './sort';
+import { DEFAULT_NORMAL_ORDER, type FaceId, SIDE_SORTS, type SideSort, normalizeOrder } from './sort';
 import { REMINDER_SOUNDS } from './notify';
 
 /** Ein Tischhintergrund: Fläche plus passende Text- und Akzentfarben. */
@@ -81,6 +81,8 @@ export interface Prefs {
   notifySound: boolean;
   /** Eigene Sortierung der Hand im Normalspiel (auch Hochzeit und Armut). */
   normalOrder: FaceId[];
+  /** Fehlkarten nach Farbe (Standard) oder farbenübergreifend nach Wert sortieren; gilt in allen Spielen. */
+  sideSort: SideSort;
   /** Erinnerungston nach so vielen Sekunden ohne Reaktion bei Vorbehalt/Armut (0 = aus). */
   remindDeclareSec: number;
   /** Erinnerungston nach so vielen Sekunden, wenn eine Karte gelegt werden muss (0 = aus). */
@@ -99,6 +101,8 @@ export interface Prefs {
   fourColor: boolean;
   /** Tipp-Knopf beim Spielen: zeigt, welche Karte „Schwer“ legen würde. */
   tips: boolean;
+  /** Falsch bedienen für mich sperren: auch an Tischen, die es erlauben, sind nur erlaubte Karten spielbar (gegen Vertipper). */
+  revokeLock: boolean;
   /** Farbprofil für bessere Sichtbarkeit (Barrierefreiheit). */
   colorProfile: ColorProfile;
   /** Großes Farbzeichen (♣ ♠ ♥ ♦) und Wert in der Ecke jeder Karte. */
@@ -146,7 +150,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -175,6 +179,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     notifyVisual: bool('notifyVisual'),
     notifySound: bool('notifySound'),
     normalOrder: normalizeOrder(Array.isArray(r.normalOrder) ? (r.normalOrder as string[]) : undefined),
+    sideSort: pick(r.sideSort, SIDE_SORTS.map((x) => x.id), d.sideSort),
     remindDeclareSec: pick(r.remindDeclareSec, REMIND_STEPS, d.remindDeclareSec),
     remindPlaySec: pick(r.remindPlaySec, REMIND_STEPS, d.remindPlaySec),
     reminderSound: pick(r.reminderSound, REMINDER_SOUNDS.map((x) => x.id), d.reminderSound),
@@ -182,6 +187,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     tableLayout: pick(r.tableLayout, TABLE_LAYOUTS.map((x) => x.id), d.tableLayout),
     confirmPlay: bool('confirmPlay'),
     tips: bool('tips'),
+    revokeLock: bool('revokeLock'),
     vibrate: bool('vibrate'),
     fourColor: bool('fourColor'),
     colorProfile: pick(r.colorProfile, COLOR_PROFILES.map((x) => x.id), d.colorProfile),

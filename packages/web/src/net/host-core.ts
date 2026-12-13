@@ -1,5 +1,5 @@
 import { type BotLevel, type BotStyle, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, advance, attentionOf, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
+import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
 
@@ -73,6 +73,8 @@ export class HostCore {
         else this.changed();
       },
       replace: (p) => this.set(withComputer(this.table, p, true)),
+      computers: () => levelTargets(this.table),
+      setLevel: (target, level) => this.set(applyLevelVote(this.table, target, level)),
     });
     this.changed();
   }
@@ -127,6 +129,21 @@ export class HostCore {
     this.stop();
     const t = this.table;
     const g = t.game;
+    // Hat ein Computer ein Falschbedienen bemerkt, ruft er zuerst.
+    const accusation = botAccusationOf(t);
+    if (accusation) {
+      this.timer = this.clock.set(() => {
+        this.timer = null;
+        const cur = this.table;
+        if (cur.game !== g) return;
+        try {
+          this.set({ ...cur, game: applyAction(cur.game, accusation) });
+        } catch {
+          // sollte nicht vorkommen
+        }
+      }, 900);
+      return;
+    }
     const actor = actorOf(g);
     if (actor === null) return;
     if (!isComputerSeat(t, actor)) {

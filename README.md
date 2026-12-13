@@ -39,6 +39,13 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
+- Falsch bedienen erlaubt (aus; `revoke`): Die Bedienpflicht wird nicht erzwungen, `GameState.revokes` merkt sich geheim,
+  wer wo falsch bedient hat. Wer es bemerkt, ruft „Falsch bedient!“ (Aktion `accuse` mit Spieler und Farbe; die Farbe der
+  falsch gelegten Karte oder die des Stichs zählt), bis zum Ende der Abrechnung. Stimmt es, endet das Spiel und der Schuldige
+  zahlt 3×W, die anderen bekommen je W (`revokePenalty`: verloren = Spielwert wie verloren + 1, fest = 1, fest-weiter = 1 und
+  das Spiel geht weiter, ddv = 4 + Absagen der Gegner). Ein falscher Ruf kostet −3 (je +1 für die anderen), danach ruft man in
+  diesem Spiel nicht mehr. Computer bedienen nie falsch und rufen, sobald es beweisbar ist (`botAccusation`): Leicht nie,
+  Mittel in der Hälfte der Fälle, Schwer immer. Persönlich: Einstellung „Falsch bedienen sperren“ (Standard ja).
 - `DDV_RULES` liefert die reinen Turnierregeln
 
 ### Tisch-Einstellungen (`TableSettings`)
@@ -136,6 +143,9 @@ Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
+- Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
+  schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
+  beendet die Abstimmung (`HostRoom.levelVoteFrom`, `applyLevelVote`). Vertretungen für Spieler ohne Verbindung bleiben „Mittel“.
 - Spielweise der Computer (`botStyles`): Normal, Ansager (sagt mutiger an) oder Vorsichtig, je Computer im Setup.
 - Smartphone-App (PWA): `public/manifest.webmanifest`, Symbole in `public/icons/` (Dulle und Kreuz Dame), Schriften
   selbst gehostet in `public/fonts/` (Alegreya, SIL Open Font License), `src/pwa.ts` meldet den Service Worker an,

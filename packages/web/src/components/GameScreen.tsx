@@ -8,21 +8,25 @@ import {
   isTrump,
   legalAnnouncements,
   legalPlays,
-  sortHand,
   humanCount,
   BOT_LEVELS,
   type BotLevel,
   totalDeals,
   trumpScheme,
   simpleBotAction,
+  canAccuse,
+  revokeAllowedFor,
+  type Seat,
+  type AccuseSuit,
 } from '@doppelkopf/engine';
-import { type Speed, type TableControl, actorOf, gameKeyOf } from '../useTable';
+import { AccuseDialog, accusationText } from './Accuse';
+import { type Speed, type TableControl, actorOf, gameKeyOf, levelTargets } from '../useTable';
 import { computeBotAction } from '../bot-client';
 import { announcementLabel } from '../labels';
 import { type Prefs } from '../prefs';
 import { usePrefsUpdate } from '../prefs-context';
 import { Settings } from './Settings';
-import { sortByOrder } from '../sort';
+import { sortOwnHand } from '../sort';
 import { useDragReorder } from '../drag';
 import { cardSrc, myPlayer, nameOf } from '../table-info';
 import { revealedSchweine, useAnnounceBanner, useReminder, useVibration } from '../hooks';
@@ -157,8 +161,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
 
   const scheme = g.contract ? trumpScheme(g) : 'karo';
   const sorted = useMemo(
-    () => (g.contract?.type === 'solo' ? sortHand(g.hands[h]!, scheme, g.schweine) : sortByOrder(g.hands[h]!, prefs.normalOrder, g.schweine)),
-    [g, h, scheme, prefs.normalOrder],
+    () =>
+      sortOwnHand(g.hands[h]!, { solo: g.contract?.type === 'solo', scheme, order: prefs.normalOrder, promoted: g.schweine, sideSort: prefs.sideSort }),
+    [g, h, scheme, prefs.normalOrder, prefs.sideSort],
   );
   // Von Hand umsortiert (per Ziehen): gilt bis zum nächsten Geben oder bis ein Solo die Trümpfe ändert.
   const gameKey = `${gameKeyOf(table)}|${g.contract?.type === 'solo' ? scheme : 'normal'}`;
@@ -172,7 +177,18 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   }, [sorted, manual, gameKey]);
   const handIds = hand.map(cardId);
   const drag = useDragReorder(handIds, (ids) => setManual({ key: gameKey, ids }));
-  const legal = useMemo(() => new Set(actor === h && g.phase === 'playing' ? legalPlays(g).map(cardId) : []), [g, actor, h]);
+  // Falsch bedienen: nur an Tischen, die es erlauben, und nur, wenn man es für sich nicht gesperrt hat.
+  const freePlay = revokeAllowedFor(g, h) && !prefs.revokeLock && !tutorial;
+  const legal = useMemo(
+    () => new Set(actor === h && g.phase === 'playing' ? (freePlay ? g.hands[h]! : legalPlays(g)).map(cardId) : []),
+    [g, actor, h, freePlay],
+  );
+  const [accusing, setAccusing] = useState(false);
+  const mayAccuse = !tutorial && !table.session.replay && canAccuse(g, h);
+  useEffect(() => {
+    if (!mayAccuse) setAccusing(false);
+  }, [mayAccuse]);
+  const accusations = g.accusations ?? [];
 
   const selecting =
     actor === h && (g.phase === 'armut-geben' || g.phase === 'armut-rueckgabe') ? (g.contract?.type === 'armut' ? g.contract.cardCount : 0) : 0;
@@ -289,7 +305,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </div>
       ) : null;
 
-  const bots = table.session.players.flatMap((p, i) => (p.computer ? [i] : []));
+  // Online mit anderen Menschen: Die Spielstärke ändert sich nur per Abstimmung (alle verbundenen Menschen dafür).
+  const byVote = !!ctl.proposeLevel && (ctl.remote || !alone);
+  const bots = byVote ? levelTargets(table) : table.session.players.flatMap((p, i) => (p.computer ? [i] : []));
+  const setLevel = (target: number, level: BotLevel) => (byVote ? ctl.proposeLevel!(target, level) : target === -1 ? bots.forEach((i) => changeLevel(i, level)) : changeLevel(target, level));
   const botLevels = new Set(bots.map((i) => table.session.players[i]!.level ?? 'mittel'));
   const sameLevel = botLevels.size === 1 ? [...botLevels][0]! : null;
   const gameSettings = (
@@ -302,15 +321,13 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           <option value="schnell">schnell</option>
         </select>
       </label>
-      {!tutorial && !ctl.remote && bots.length > 0 && (
+      {!tutorial && (byVote || !ctl.remote) && bots.length > 0 && (
         <>
           <label className="field">
             Spielstärke {bots.length > 1 ? '(alle Computer)' : `(${table.session.players[bots[0]!]!.name})`}
             <select
               value={sameLevel ?? ''}
-              onChange={(e) => {
-                for (const i of bots) changeLevel(i, e.target.value as BotLevel);
-              }}
+              onChange={(e) => e.target.value && setLevel(bots.length > 1 ? -1 : bots[0]!, e.target.value as BotLevel)}
             >
               {sameLevel === null && <option value="">gemischt</option>}
               {BOT_LEVELS.map((b) => (
@@ -326,7 +343,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               {bots.map((i) => (
                 <label key={i} className="field">
                   {table.session.players[i]!.name}
-                  <select value={table.session.players[i]!.level ?? 'mittel'} onChange={(e) => changeLevel(i, e.target.value as BotLevel)}>
+                  <select value={table.session.players[i]!.level ?? 'mittel'} onChange={(e) => setLevel(i, e.target.value as BotLevel)}>
                     {BOT_LEVELS.map((b) => (
                       <option key={b} value={b}>
                         {LEVEL_LABEL[b]}
@@ -336,6 +353,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 </label>
               ))}
             </details>
+          )}
+          {byVote && (
+            <p className="field-note">
+              {ctl.levelVote ? 'Eine Abstimmung über die Spielstärke läuft gerade.' : 'Am Online-Tisch wird abgestimmt: Die neue Spielstärke gilt, sobald alle verbundenen Mitspieler zustimmen.'}
+            </p>
           )}
         </>
       )}
@@ -427,6 +449,20 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 </button>
               </div>
             )}
+            {(mayAccuse && g.phase === 'playing') || (accusations.length > 0 && g.phase === 'playing') ? (
+              <div className="tipbar">
+                {mayAccuse && (
+                  <button className="accuse-btn" onClick={() => setAccusing(true)}>
+                    Falsch bedient!
+                  </button>
+                )}
+                {accusations.map((a, i) => (
+                  <span key={i} className="small accusations">
+                    {accusationText(a, name)}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             {canUndo && (
               <div className="tipbar">
                 <button onClick={ctl.undo}>↶ Karte zurücknehmen</button>
@@ -522,7 +558,13 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </button>
       )}
       {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
-        <Result table={table} onNext={tutorial ? tutorial.onGameEnd : continueSession} button={tutorial?.endLabel ?? ctl.nextLabel} onToggleQuit={tutorial ? undefined : onQuit} />
+        <Result
+          table={table}
+          onNext={tutorial ? tutorial.onGameEnd : continueSession}
+          button={tutorial?.endLabel ?? ctl.nextLabel}
+          onToggleQuit={tutorial ? undefined : onQuit}
+          onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
+        />
       )}
       {quitAsk && !table.session.finished && table.session.endAfterDeals == null && (
         <QuitAlone
@@ -544,6 +586,18 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
       )}
       {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
+      {accusing && mayAccuse && (
+        <AccuseDialog
+          game={g}
+          human={h}
+          name={name}
+          onClose={() => setAccusing(false)}
+          onAccuse={(accused: Seat, suit: AccuseSuit) => {
+            setAccusing(false);
+            act({ type: 'accuse', seat: h, accused, suit });
+          }}
+        />
+      )}
       {settingsOpen && <Settings prefs={prefs} update={updatePrefs} game={gameSettings} onClose={() => setSettingsOpen(false)} />}
     </div>
     </>

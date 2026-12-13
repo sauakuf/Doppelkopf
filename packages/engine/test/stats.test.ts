@@ -67,6 +67,15 @@ describe('Statistik', () => {
     expect(stats.reduce((a, p) => a + totalOf(p).announced, 0)).toBe(direct);
   });
 
+  it('online: „Du“ ist der eigene Teilnehmer, nicht immer der erste', () => {
+    const played = playSession(2, 11);
+    const session = { ...played, players: played.players.map((p, i) => (i === 0 ? { ...p, name: 'Till' } : p)) };
+    const names = sessionStats(session, 'Du', 2).map((p) => p.name);
+    expect(names[2]).toBe('Du');
+    expect(names[0]).toBe('Till');
+    expect(names.filter((n) => n === 'Du')).toHaveLength(1);
+  });
+
   it('mehrere Runden zusammenfassen: gleiche Namen werden addiert', () => {
     const a = sessionStats(playSession(1, 3));
     const b = sessionStats(playSession(1, 40));

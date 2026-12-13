@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
 import { type Prefs, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, type HandLayout, TABLE_LAYOUTS, type TableLayout } from '../prefs';
 import { REMINDER_SOUNDS, playAnnounceSound, playReminderSound } from '../notify';
-import { DEFAULT_NORMAL_ORDER } from '../sort';
+import { DEFAULT_NORMAL_ORDER, SIDE_SORTS } from '../sort';
 import { useDragReorder } from '../drag';
 import { BASE, faceSrc } from '../table-info';
 import { useTick } from '../hooks';
@@ -71,7 +71,7 @@ export function groupSummary(g: SettingGroup, p: Prefs): string {
     case 'aussehen':
       return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch'].join(' · ');
     case 'bedienung':
-      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', `Tipp-Knopf ${onOff(p.tips)}`].join(' · ');
+      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
     case 'ansagen':
       return [`Einblendung ${onOff(p.notifyVisual)}`, `Ton ${onOff(p.notifySound)}`, p.blockSeconds ? `${p.blockSeconds} s Sperre` : 'keine Sperre', ...(p.vibrate ? ['Vibrieren'] : [])].join(' · ');
     case 'erinnerungen':
@@ -314,6 +314,25 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
       ),
     },
     {
+      id: 'revokeLock',
+      group: 'bedienung',
+      title: 'Falsch bedienen sperren',
+      keys: 'falsch bedienen bedienpflicht farbe vertippen versehentlich schummeln mogeln sperren',
+      body: (
+        <>
+          <div className="choices">
+            {[true, false].map((on) => (
+              <button key={String(on)} className="choice" aria-pressed={prefs.revokeLock === on} onClick={() => update({ revokeLock: on })}>
+                <b>{on ? 'Ja' : 'Nein'}</b>
+                <span className="small">{on ? 'Nur erlaubte Karten lassen sich legen, so vertippst du dich nicht' : 'An Tischen, die es erlauben, kannst du jede Karte legen'}</span>
+              </button>
+            ))}
+          </div>
+          <p className="small">Gilt nur an Tischen mit der Regel „Falsch bedienen erlaubt“. Sonst gilt immer die Bedienpflicht.</p>
+        </>
+      ),
+    },
+    {
       id: 'tips',
       group: 'bedienung',
       title: 'Tipps beim Spielen',
@@ -329,10 +348,21 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
     {
       id: 'order',
       group: 'bedienung',
-      title: 'Sortierung im Normalspiel',
-      keys: 'sortieren reihenfolge karten hand ordnen trumpf',
+      title: 'Sortierung der Handkarten',
+      keys: 'sortieren reihenfolge karten hand ordnen trumpf wert wertigkeit farbe asse zehnen fehl fehlkarten',
       body: (
         <>
+          <div className="choices">
+            {SIDE_SORTS.map((o) => (
+              <button key={o.id} className="choice" aria-pressed={prefs.sideSort === o.id} onClick={() => update({ sideSort: o.id })}>
+                <DemoSideSort mode={o.id} />
+                {o.name}
+                <span className="small">{o.text}</span>
+              </button>
+            ))}
+          </div>
+          <p className="small">Trümpfe stehen immer vorn. Gilt im Normalspiel und in jedem Solo.</p>
+          <p className="small"><b>Normalspiel:</b></p>
           <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
           <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />
         </>
@@ -666,6 +696,22 @@ export function DemoNotify({ visual, sound }: { visual: boolean; sound: boolean 
         {!visual && <span className="small">Einblendung ist aus</span>}
       </span>
     </div>
+  );
+}
+
+const SIDE_SORT_DEMO: Record<'farbe' | 'wert', string[]> = {
+  farbe: ['kreuz-A', 'kreuz-10', 'pik-A', 'pik-K', 'herz-A', 'herz-K'],
+  wert: ['kreuz-A', 'pik-A', 'herz-A', 'kreuz-10', 'pik-K', 'herz-K'],
+};
+
+/** Kleine Vorschau: Fehlkarten nach Farbe oder nach Wert. */
+function DemoSideSort({ mode }: { mode: 'farbe' | 'wert' }) {
+  return (
+    <span className="demo sidesort" aria-hidden="true">
+      {SIDE_SORT_DEMO[mode].map((f) => (
+        <img key={f} src={faceSrc(`${f}-1`)} alt="" draggable={false} />
+      ))}
+    </span>
   );
 }
 
