@@ -22,6 +22,8 @@ LAYOUT: Tisch füllt den Schirm, Punkte rechts ab 1000px, darunter auf schmalen 
   --bad: #ff9b8a;
   --re: #e8735f;
   --kontra: #8dbbe8;
+  /* Schrift auf Kontra-Flächen: auf dem hellen Blau dunkler Tischen dunkel, sonst weiß. */
+  --on-kontra: #0b1a28;
   --paper: #f6efdf;
   --paper-ink: #221d14;
   --cw: clamp(46px, min(8.4vw, 11.5vh), 104px);
@@ -30,7 +32,8 @@ LAYOUT: Tisch füllt den Schirm, Punkte rechts ab 1000px, darunter auf schmalen 
 }
 :root[data-tone='light'] {
   --ink: #2a2318;
-  --muted: #6a5e48;
+  /* dunkel genug auch auf halbdurchsichtigen Flächen über Ahornholz */
+  --muted: #5a4f3b;
   --on-accent: #fffaf0;
   --on-ink: #fffaf0;
   --panel: rgba(255, 255, 255, 0.62);
@@ -43,6 +46,7 @@ LAYOUT: Tisch füllt den Schirm, Punkte rechts ab 1000px, darunter auf schmalen 
   --bad: #a5321f;
   --re: #c9533e;
   --kontra: #3f78b3;
+  --on-kontra: #fff;
   color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -179,7 +183,7 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .dialog h2 { margin: 0 0 8px; font: 700 2rem/1.05 'Alegreya SC', Georgia, serif; }
 .dialog button { color: var(--paper-ink); border-color: rgba(34, 29, 20, 0.25); background: rgba(34, 29, 20, 0.06); }
 .dialog button.primary { background: #1d5537; color: #f3ead7; border-color: #1d5537; }
-.dialog .small { color: #6a5f48; }
+.dialog .small { color: var(--muted); }
 .dialog .plus { color: #1f7a33; }
 .dialog .minus { color: #a5321f; }
 .dialog select { background: #fff; color: var(--paper-ink); border-color: rgba(34, 29, 20, 0.3); }
@@ -231,6 +235,10 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
   .hand { padding-top: 12px; }
   .seatinfo { flex-direction: column; border-radius: 12px; padding: 4px 6px; font-size: 0.875rem; gap: 2px; }
   .opp.top .seatinfo { flex-direction: row; }
+  /* Seitliche Gegner sind schmal: lange Tiernamen und Abzeichen umbrechen und bei großer Schrift nicht über den Rand ragen. */
+  .opp.left .seatinfo, .opp.right .seatinfo { max-width: 100%; min-width: 0; font-size: min(0.875rem, 4vw); overflow-wrap: anywhere; hyphens: auto; }
+  .opp.left .seatinfo .badge, .opp.right .seatinfo .badge, .opp.left .seatinfo .tricks, .opp.right .seatinfo .tricks { white-space: normal; font-size: min(0.8125rem, 3.7vw); max-width: 100%; }
+  .opp.left .seatinfo .badge, .opp.right .seatinfo .badge { hyphens: manual; overflow-wrap: normal; }
   .trick { width: calc(var(--cw) * 3); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -579,7 +587,7 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .badge .order { font-weight: 400; opacity: 0.8; }
 @media (max-width: 600px) { .log { flex-wrap: wrap; } .log h2, .log .kind { flex-basis: 100%; } }
 .when { display: block; padding-left: 1.6em; }
-.vorbehalt { color: #fff; background: var(--kontra); padding: 1px 6px; border-radius: 999px; font-weight: 700; }
+.vorbehalt { color: var(--on-kontra); background: var(--kontra); padding: 1px 6px; border-radius: 999px; font-weight: 700; }
 /* Replay: alle Hände offen, Stich in der Mitte. */
 .replay { max-width: 980px; }
 .replay-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -633,7 +641,7 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .lobby-player .check { min-height: 32px; gap: 6px; }
 .dialog input[type='checkbox'], .dialog input[type='radio'] { color-scheme: light; }
 .card.returned img { outline: 4px solid #2f9e44; outline-offset: -4px; transform: translateY(-10px); }
-.res-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.res-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding-left: 4px; padding-right: 4px; overflow-wrap: anywhere; hyphens: auto; }
 /* Zwei Reihen, überlappend: die untere Reihe deckt die obere etwa zur Hälfte, die Ecken bleiben lesbar. */
 .hand.zwei.versetzt + .hand.zwei.versetzt { padding-top: 0; margin-top: calc(var(--cw) * -0.72); }
 .hand.zwei.versetzt { --cw: clamp(54px, min(11vw, 11.5vh), 150px); }
@@ -721,7 +729,7 @@ input[type='checkbox'] { color-scheme: light; }
 :root[data-profile='kontrast'] {
   --page: #000 !important; --accent: #ffd60a !important; --ink: #fff; --muted: #e8e8e8; --on-accent: #000; --on-ink: #000;
   --panel: #0d0d0d; --panel-soft: #0d0d0d; --btn: #1c1c1c; --btn-hover: #383838; --field: #000; --line: #fff;
-  --good: #7fd0ff; --bad: #ffb347; --re: #ffa630; --kontra: #66ccff; --paper: #fff; --paper-ink: #000;
+  --good: #7fd0ff; --bad: #ffb347; --re: #ffa630; --kontra: #66ccff; --on-kontra: #000; --paper: #fff; --paper-ink: #000;
   color-scheme: dark;
 }
 [data-profile='kontrast'] body { background: #000; }
@@ -731,7 +739,7 @@ input[type='checkbox'] { color-scheme: light; }
 [data-profile='kontrast'] .badge.re, [data-profile='kontrast'] .badge.kontra, [data-profile='kontrast'] .ann.re, [data-profile='kontrast'] .ann.kontra,
 [data-profile='kontrast'] .banner.re, [data-profile='kontrast'] .banner.kontra { color: #000; }
 [data-profile='kontrast'] .badge.said { background: #fff; color: #000; }
-[data-profile='kontrast'] .small, [data-profile='kontrast'] .trickno { color: #e8e8e8; }
+[data-profile='kontrast'] .small, [data-profile='kontrast'] .trickno { color: var(--muted); }
 [data-profile='kontrast'] :focus-visible { outline: 4px solid #ffd60a !important; outline-offset: 2px; box-shadow: 0 0 0 7px #000; }
 [data-profile='kontrast'] .card:focus-visible { outline: none !important; box-shadow: none; }
 [data-profile='kontrast'] .card:focus-visible img { outline: 5px solid #ffd60a; outline-offset: 2px; }
@@ -856,3 +864,33 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .accuse-suit .suit-herz b span, .accuse-suit .suit-karo b span { color: #b3261e; }
 .accuse-btn { color: #b3261e; font-weight: 700; }
 .accusations { margin: 4px 0; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.85); color: #2b2418; font-size: 0.875rem; }
+
+/*
+ * Zettel-Flächen (Dialoge, Zahnrad-Menü, Tutorial-Seiten, Emoji-Auswahl) sind immer hell, auch auf dunklem Tisch.
+ * Die Tischfarben (--ink, --muted, --btn …) gelten dort nicht: Hier werden sie für alles darin auf helle Werte
+ * zurückgesetzt, damit kein Baustein im Zettel helle Tisch-Schrift auf hellem Papier bekommt.
+ */
+.dialog, .gear-pop, .lesson-page, .emoji-grid {
+  --ink: var(--paper-ink);
+  --muted: #5a4f3b;
+  --on-ink: #fffaf0;
+  --panel: rgba(255, 255, 255, 0.62);
+  --panel-soft: rgba(255, 255, 255, 0.4);
+  --btn: rgba(34, 29, 20, 0.06);
+  --btn-hover: rgba(34, 29, 20, 0.12);
+  --field: #fff;
+  --line: rgba(34, 29, 20, 0.25);
+  --good: #1f7a33;
+  --bad: #a5321f;
+  --re: #c9533e;
+  --kontra: #3f78b3;
+  --on-kontra: #fff;
+  --accent: #7d5a18;
+  --on-accent: #fffaf0;
+  color-scheme: light;
+}
+[data-profile='farbenblind'] :is(.dialog, .gear-pop, .lesson-page, .emoji-grid) { --re: #a85400; --kontra: #0062a8; --good: #0062a8; --bad: #a85400; }
+[data-profile='kontrast'] :is(.dialog, .gear-pop, .lesson-page, .emoji-grid) { --muted: #333; --line: #000; --btn: #fff; --btn-hover: #eee; --accent: #000; --on-accent: #ffd60a; --paper-ink: #000; }
+
+/* Platzhaltertext in Eingabefeldern: Farbe der Umgebung statt Browser-Grau (das auf dunklem Tisch zu schwach ist). */
+::placeholder { color: var(--muted); opacity: 0.85; }
