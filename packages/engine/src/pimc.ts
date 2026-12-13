@@ -3,9 +3,9 @@ import { applyAction, createGame, legalReservations, tricksPerGame, trumpScheme 
 import { isKaroAss, isKreuzBube, isKreuzDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, type TrumpScheme } from './rules.js';
 import { goalEyes, isSoloScoring } from './scoring.js';
 import { knownParty } from './simple-bot.js';
-import type { GameState, Party, Seat } from './types.js';
+import type { GameState, Party, Schwein, Seat } from './types.js';
 import type { SoloKind } from './rules.js';
-import { SEATS, nextSeat } from './types.js';
+import { SCHWEIN_LEVELS, SEATS, nextSeat } from './types.js';
 
 /**
  * Stichspiel mit verdeckten Karten durch Stichproben („Perfect Information Monte Carlo“):
@@ -42,8 +42,9 @@ export function pimcScores(state: GameState, seat: Seat, candidates: Card[], sam
     const parties = partiesFor(state, deal);
     if (!fitsSignals(ctx, parties, rng)) continue;
     used++;
+    const world = withSampledSchweine(state, seat, deal);
     candidates.forEach((c, ci) => {
-      totals[ci]! += playout(state, ctx, deal, parties, seat, c);
+      totals[ci]! += playout(world, ctx, deal, parties, seat, c);
     });
   }
   return used ? totals.map((t) => t / used) : null;
@@ -59,8 +60,9 @@ export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], sam
     const parties = partiesFor(state, deal);
     if (!fitsSignals(ctx, parties, rng)) continue;
     used++;
+    const world = withSampledSchweine(state, seat, deal);
     candidates.forEach((c, ci) => {
-      totals[ci]! += playout(state, ctx, deal, parties, seat, c);
+      totals[ci]! += playout(world, ctx, deal, parties, seat, c);
     });
   }
   if (used === 0) return candidates[0]!;
@@ -181,6 +183,16 @@ function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number):
       need[bride]!--;
     }
   }
+  // Ein bekanntes fremdes Schwein: Sein Halter hatte beide Exemplare, die ungespielten hat er noch.
+  // Sonst landet die zweite Karte in manchen Stichproben bei einem anderen und sticht dort als Schwein.
+  for (const p of state.schweine) {
+    if (p.holder === seat) continue;
+    for (let i = pool.findIndex((c) => c.suit === p.suit && c.rank === p.rank); i >= 0; i = pool.findIndex((c) => c.suit === p.suit && c.rank === p.rank)) {
+      if (need[p.holder]! <= 0) return null;
+      hands[p.holder]!.push(pool.splice(i, 1)[0]!);
+      need[p.holder]!--;
+    }
+  }
   // Wer offen Re ist, aber noch keine Kreuz Dame gespielt hat, bekommt zuerst eine.
   if (normal) {
     for (const s of SEATS) {
@@ -237,6 +249,52 @@ function fitsSignals(ctx: Ctx, parties: Party[], rng: () => number): boolean {
   const w = ctx.opts.signals ?? 0;
   for (const g of ctx.signals) if (parties[g.a] !== parties[g.b] && rng() < w) return false;
   return true;
+}
+
+/**
+ * Schweine in der Stichprobe: Ein fremdes Schwein ist erst bekannt, wenn sein Halter die erste Karte legt.
+ * Liegen in einer Stichprobe beide Exemplare noch ungespielt bei einem Mitspieler, hat er in dieser Welt das
+ * Schwein, und es sticht auch dort. Ohne das hielt die Vorausschau ein verdecktes Schwein für einen Fuchs, den
+ * eine Pik Dame fangen kann (till: Tipp „Pik Dame statt Pik abwerfen“, gestochen hat das Schwein).
+ * Wartende höhere Stufen (erst durch Abstechen gültig) bleiben wie bisher normale Karten.
+ */
+function withSampledSchweine(state: GameState, seat: Seat, deal: Card[][]): GameState {
+  const rules = state.config.rules;
+  const c = state.contract;
+  if (rules.maxSchwein === null || (c?.type === 'solo' && c.kind !== 'normal')) return state;
+  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
+  const levels = SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1);
+  const known = [...state.schweine, ...(state.pendingSchweine ?? [])];
+  const present: Schwein[] = [];
+  const hidden: Schwein[] = [];
+  for (const level of levels) {
+    const rank = rules.schweinRanks[level];
+    if (present.some((x) => x.rank === rank)) continue;
+    const k = known.find((x) => x.level === level);
+    if (k) {
+      present.push(k);
+      continue;
+    }
+    const face = { suit: 'karo' as const, rank };
+    const isFace = (x: Card) => x.suit === face.suit && x.rank === face.rank;
+    const holder =
+      (rank === '9' && !rules.withNines) || played.some((p) => isFace(p.card))
+        ? undefined
+        : SEATS.find((s) => s !== seat && deal[s]!.filter(isFace).length === 2);
+    if (holder === undefined) {
+      if (rules.schweineStacked) break;
+      continue;
+    }
+    const p: Schwein = { ...face, level, holder };
+    present.push(p);
+    hidden.push(p);
+  }
+  // Wie beim Spielbeginn: Eine Stufe, unter der eine andere im Spiel ist, wartet aufs Abstechen.
+  const below = (p: Schwein) => present.some((q) => SCHWEIN_LEVELS.indexOf(q.level) === SCHWEIN_LEVELS.indexOf(p.level) - 1);
+  const add = hidden.filter((p) => !below(p));
+  if (!add.length) return state;
+  const schweine = [...state.schweine, ...add].sort((a, b) => SCHWEIN_LEVELS.indexOf(b.level) - SCHWEIN_LEVELS.indexOf(a.level));
+  return { ...state, schweine };
 }
 
 /** Parteien in der Stichprobe: im Normalspiel sind die Kreuz-Damen-Halter Re. */
@@ -555,7 +613,7 @@ export function partyWinChance(state: GameState, seat: Seat, samples: number, rn
     const deal = sampleHands(state, seat, ctx, rng);
     if (!deal || (accept && !accept(deal))) continue;
     const parties = partiesFor(state, deal);
-    const r = playoutRaw(state, ctx, deal, parties, seat, null);
+    const r = playoutRaw(withSampledSchweine(state, seat, deal), ctx, deal, parties, seat, null);
     used++;
     if (r.eyes >= goals[r.party]) wins++;
   }
