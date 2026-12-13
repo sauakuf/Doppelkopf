@@ -110,7 +110,7 @@ export interface RuleSet {
   bock: boolean;
   /** Online: Sekunden je Zug, danach zieht ein Computer für den Spieler (0 = kein Limit). */
   moveTimeSec: number;
-  /** Armut mit genau 4 Trümpfen, mindestens einer davon Karo Ass oder niedriger, ohne Schweine. Alle 4 gehen an den Partner, mindestens ein Trumpf kommt zurück. */
+  /** Armut mit genau 4 Trümpfen, mindestens einer davon Karo Ass oder niedriger; Schweine zählen dabei nicht als Karo. Alle 4 gehen an den Partner, mindestens ein Trumpf kommt zurück. */
   armut4: boolean;
   /** Schmeißen bei mindestens 7 Vollen (Asse und Zehnen). */
   schmeissenVolle: boolean;
