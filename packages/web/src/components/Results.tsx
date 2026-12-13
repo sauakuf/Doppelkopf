@@ -19,7 +19,7 @@ import { Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
 import { computeReview } from '../bot-client';
-import { ShareButton, TextShareButton, shareFile } from './Share';
+import { DownloadButton, ShareButton, TextShareButton, canShareFiles, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
@@ -293,6 +293,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
 export function Final({ table, onRestart }: { table: Table; onRestart: () => void }) {
   const [stats, setStats] = useState(false);
   const s = table.session;
+  const csvName = () => `doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`;
   const rows = s.players.map((p, i) => ({ name: i === myPlayer(table) ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
   return (
     <>
@@ -309,7 +310,8 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
       <ServerUsage />
       <div className="row end">
         <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
-        <button onClick={() => void shareFile(`doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`, roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>
+        <DownloadButton label="Tabelle (CSV) herunterladen" filename={csvName} text={() => roundReportCsv(s, 'Ich', myPlayer(table))} />
+        {canShareFiles() && <button onClick={() => void shareFile(csvName(), roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>}
       </div>
       <div className="row end">
         <button onClick={() => setStats(true)}>Statistik</button>
