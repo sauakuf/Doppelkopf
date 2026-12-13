@@ -286,6 +286,9 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .demo.stage { height: 110px; display: grid; place-items: center; margin-top: 8px; }
 .demo.stage .banner { top: 50%; padding: 8px 14px; }
 .demo.stage .banner.i0 { --fs: 18px; } .demo.stage .banner.i1 { --fs: 21px; } .demo.stage .banner.i3 { --fs: 26px; } .demo.stage .banner.i5 { --fs: 32px; }
+.demo.sidesort { height: auto; display: flex; justify-content: center; padding: 8px 4px; }
+.demo.sidesort img { position: static; width: 34px; margin-right: -12px; animation: none; }
+.demo.sidesort img:last-child { margin-right: 0; }
 @media (prefers-reduced-motion: reduce) { .banner { animation: none !important; } }
 @media (max-width: 1000px) { .chat { margin-top: 0; } }
 

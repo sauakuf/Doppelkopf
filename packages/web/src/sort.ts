@@ -1,4 +1,4 @@
-import type { Card, Face, Rank, Suit } from '@doppelkopf/engine';
+import { type Card, type Face, type Rank, type Suit, type TrumpScheme, isTrump, sortHand } from '@doppelkopf/engine';
 
 /** Kartenbild ohne Exemplar, z. B. "herz-10". */
 export type FaceId = string;
@@ -36,6 +36,47 @@ export function sortByOrder(hand: readonly Card[], order: readonly FaceId[], pro
     return p >= 0 ? -100 + p : order.indexOf(faceId(c));
   };
   return hand.slice().sort((a, b) => key(a) - key(b) || a.copy - b.copy);
+}
+
+/**
+ * Wie die Fehlkarten (alles außer Trumpf) sortiert werden:
+ * `farbe` = Standard, nach Farben gruppiert; `wert` = farbenübergreifend nach Wert
+ * (erst alle Asse, dann alle Zehnen, Könige …). Trümpfe bleiben in beiden Fällen vorn.
+ */
+export type SideSort = 'farbe' | 'wert';
+export const SIDE_SORTS: readonly { id: SideSort; name: string; text: string }[] = [
+  { id: 'farbe', name: 'Nach Farbe', text: 'Fehlkarten nach Farben gruppiert (Standard)' },
+  { id: 'wert', name: 'Nach Wert', text: 'Fehlkarten farbenübergreifend: erst alle Asse, dann Zehnen, Könige …' },
+];
+
+/** Wertfolge der Fehlkarten, von hoch nach niedrig. */
+const SIDE_RANKS: readonly Rank[] = ['A', '10', 'K', 'D', 'B', '9'];
+
+/**
+ * Sortiert die Fehlkarten einer schon sortierten Hand farbenübergreifend nach Wert.
+ * Trümpfe (und Schweine) behalten Platz und Reihenfolge vorn; bei gleichem Wert
+ * entscheidet die Farbreihenfolge der bisherigen Sortierung.
+ */
+export function sideByRank(sorted: readonly Card[], scheme: TrumpScheme, promoted: readonly Face[]): Card[] {
+  const isFront = (c: Card) => isTrump(c, scheme) || promoted.some((p) => p.suit === c.suit && p.rank === c.rank);
+  const front = sorted.filter(isFront);
+  const side = sorted.filter((c) => !isFront(c));
+  const suits: Suit[] = [];
+  for (const c of side) if (!suits.includes(c.suit)) suits.push(c.suit);
+  const key = (c: Card) => SIDE_RANKS.indexOf(c.rank) * 10 + suits.indexOf(c.suit);
+  return [...front, ...side.slice().sort((a, b) => key(a) - key(b) || a.copy - b.copy)];
+}
+
+/**
+ * Eigene Hand sortieren: im Normalspiel (auch Hochzeit, Armut) nach der eigenen Reihenfolge,
+ * im Solo nach den Trümpfen des Solos; Fehlkarten je nach Einstellung nach Farbe oder Wert.
+ */
+export function sortOwnHand(
+  hand: readonly Card[],
+  opts: { solo: boolean; scheme: TrumpScheme; order: readonly FaceId[]; promoted: readonly Face[]; sideSort: SideSort },
+): Card[] {
+  const sorted = opts.solo ? sortHand(hand, opts.scheme, opts.promoted) : sortByOrder(hand, opts.order, opts.promoted);
+  return opts.sideSort === 'wert' ? sideByRank(sorted, opts.scheme, opts.promoted) : sorted;
 }
 
 /** Verschiebt `id` in `list` an die Stelle von `target`. */
