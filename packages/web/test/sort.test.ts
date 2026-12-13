@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Card, parseCardId } from '@doppelkopf/engine';
-import { DEFAULT_NORMAL_ORDER, moveTo, normalizeOrder, sortByOrder } from '../src/sort';
+import { DEFAULT_NORMAL_ORDER, moveTo, normalizeOrder, sortByOrder, sortOwnHand } from '../src/sort';
 
 const cards = (ids: string) => ids.split(' ').map(parseCardId);
 const ids = (cs: Card[]) => cs.map((c) => `${c.suit}-${c.rank}-${c.copy}`).join(' ');
@@ -57,5 +57,31 @@ describe('moveTo', () => {
     expect(moveTo(['a', 'b', 'c', 'd'], 'a', 'c')).toEqual(['b', 'c', 'a', 'd']);
     expect(moveTo(['a', 'b', 'c', 'd'], 'd', 'b')).toEqual(['a', 'd', 'b', 'c']);
     expect(moveTo(['a', 'b'], 'a', 'x')).toEqual(['a', 'b']);
+  });
+});
+
+describe('Sortierung nach Wert', () => {
+  it('Normalspiel: Trümpfe wie gewohnt vorn, Fehlkarten erst alle Asse, dann Zehnen, Könige, Neunen', () => {
+    const hand = cards('pik-9-1 herz-K-1 kreuz-10-1 pik-A-1 herz-A-1 kreuz-A-1 karo-A-1 kreuz-D-1 herz-10-1 pik-K-1 kreuz-9-1');
+    const out = sortOwnHand(hand, { solo: false, scheme: 'karo', order: DEFAULT_NORMAL_ORDER, promoted: [], sideSort: 'wert' });
+    expect(ids(out)).toBe('herz-10-1 kreuz-D-1 karo-A-1 kreuz-A-1 herz-A-1 pik-A-1 kreuz-10-1 herz-K-1 pik-K-1 kreuz-9-1 pik-9-1');
+  });
+
+  it('nach Farbe bleibt die bisherige Sortierung', () => {
+    const hand = cards('pik-9-1 herz-K-1 kreuz-A-1 pik-A-1');
+    const out = sortOwnHand(hand, { solo: false, scheme: 'karo', order: DEFAULT_NORMAL_ORDER, promoted: [], sideSort: 'farbe' });
+    expect(ids(out)).toBe(ids(sortByOrder(hand, DEFAULT_NORMAL_ORDER, [])));
+  });
+
+  it('Fleischlos: alles Fehl, also ganz nach Wert, Dame zwischen König und Bube', () => {
+    const hand = cards('kreuz-B-1 pik-D-1 herz-A-1 kreuz-A-1 karo-9-1 pik-K-1');
+    const out = sortOwnHand(hand, { solo: true, scheme: 'fleischlos', order: DEFAULT_NORMAL_ORDER, promoted: [], sideSort: 'wert' });
+    expect(ids(out)).toBe('kreuz-A-1 herz-A-1 pik-K-1 pik-D-1 kreuz-B-1 karo-9-1');
+  });
+
+  it('Schweine bleiben ganz vorn', () => {
+    const hand = cards('pik-A-1 karo-A-1 karo-A-2 kreuz-A-1');
+    const out = sortOwnHand(hand, { solo: false, scheme: 'karo', order: DEFAULT_NORMAL_ORDER, promoted: [{ suit: 'karo', rank: 'A' }], sideSort: 'wert' });
+    expect(ids(out)).toBe('karo-A-1 karo-A-2 kreuz-A-1 pik-A-1');
   });
 });

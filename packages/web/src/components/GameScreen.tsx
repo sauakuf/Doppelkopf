@@ -8,7 +8,6 @@ import {
   isTrump,
   legalAnnouncements,
   legalPlays,
-  sortHand,
   humanCount,
   BOT_LEVELS,
   type BotLevel,
@@ -22,7 +21,7 @@ import { announcementLabel } from '../labels';
 import { type Prefs } from '../prefs';
 import { usePrefsUpdate } from '../prefs-context';
 import { Settings } from './Settings';
-import { sortByOrder } from '../sort';
+import { sortOwnHand } from '../sort';
 import { useDragReorder } from '../drag';
 import { cardSrc, myPlayer, nameOf } from '../table-info';
 import { revealedSchweine, useAnnounceBanner, useReminder, useVibration } from '../hooks';
@@ -157,8 +156,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
 
   const scheme = g.contract ? trumpScheme(g) : 'karo';
   const sorted = useMemo(
-    () => (g.contract?.type === 'solo' ? sortHand(g.hands[h]!, scheme, g.schweine) : sortByOrder(g.hands[h]!, prefs.normalOrder, g.schweine)),
-    [g, h, scheme, prefs.normalOrder],
+    () =>
+      sortOwnHand(g.hands[h]!, { solo: g.contract?.type === 'solo', scheme, order: prefs.normalOrder, promoted: g.schweine, sideSort: prefs.sideSort }),
+    [g, h, scheme, prefs.normalOrder, prefs.sideSort],
   );
   // Von Hand umsortiert (per Ziehen): gilt bis zum nächsten Geben oder bis ein Solo die Trümpfe ändert.
   const gameKey = `${gameKeyOf(table)}|${g.contract?.type === 'solo' ? scheme : 'normal'}`;
