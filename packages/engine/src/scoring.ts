@@ -1,6 +1,6 @@
 import { sumEyes } from './cards.js';
 import { isKaroAss, isKreuzBube } from './rules.js';
-import type { Contract, GameResult, GameState, Party, Play, ScoreItem, SpecialKey } from './types.js';
+import type { Accusation, Contract, GameResult, GameState, Party, Play, ScoreItem, Seat, SpecialKey } from './types.js';
 import { levelIndex, otherParty } from './types.js';
 
 /** Augen, die eine Partei gegen eine gegnerische Absage der Stufe 1–4 mindestens braucht (TSR 7.1). */
@@ -66,7 +66,7 @@ function againstItems(own: PartyStats, opp: PartyStats, party: Party): ScoreItem
   return items;
 }
 
-function specialItems(state: GameState, parties: Party[], winner: Party | null, solo: boolean): ScoreItem[] {
+function specialItems(state: GameState, parties: Party[], winner: Party | null, solo: boolean, complete = true): ScoreItem[] {
   const items: ScoreItem[] = [];
   const scopes = state.config.rules.specials;
   const on = (key: SpecialKey) => scopes[key] === 'alle' || (scopes[key] === 'ohne-soli' && !solo);
@@ -76,7 +76,8 @@ function specialItems(state: GameState, parties: Party[], winner: Party | null, 
     const winnerParty = parties[t.winner]!;
     const trickNumber = i + 1;
     const add = (key: string, points = 1) => items.push({ key, party: winnerParty, points, special: true, trickNumber });
-    const last = trickNumber === state.tricks.length;
+    // Abgebrochenes Spiel: Es gab keinen letzten Stich (kein Karlchen, kein Fuchs am Schwanz).
+    const last = complete && trickNumber === state.tricks.length;
     const winningCard = t.plays.find((p) => p.seat === t.winner)!.card;
     const caught = (p: Play) => parties[p.seat] !== winnerParty;
 
@@ -195,3 +196,60 @@ export function scoreGame(state: GameState): GameResult {
   };
 }
 
+
+/**
+ * Strafwert W für ein Falschbedienen von `culprit` (oder einen falschen Ruf des Rufers), siehe `RevokePenalty`.
+ * Gerechnet mit dem Stand im Moment des Rufs.
+ */
+export function revokeValue(state: GameState, culprit: Seat): number {
+  const rules = state.config.rules;
+  const parties = state.parties.map((p) => p ?? 'kontra') as Party[];
+  const own = parties[culprit]!;
+  const opp = otherParty(own);
+  const level = (p: Party) => state.announcements.filter((a) => a.party === p).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
+  if (rules.revokePenalty === 'fest' || rules.revokePenalty === 'fest-weiter') return 1;
+  if (rules.revokePenalty === 'ddv') return 4 + Math.max(0, level(opp));
+  // „Verloren“: Die Gegenpartei bekommt, was sie für einen Sieg bekäme, ohne Augen-Punkte (unter 90 …).
+  let value = 1;
+  for (const p of ['re', 'kontra'] as const) {
+    const lvl = level(p);
+    if (lvl >= 0 && !rules.announcementsDouble) value += rules.onePointPerAnnouncement ? 1 : 2;
+    if (lvl >= 1) value += lvl;
+  }
+  if (rules.announcementsDouble) for (const p of ['re', 'kontra'] as const) if (level(p) >= 0) value *= 2;
+  const complete = state.tricks.length === (rules.withNines ? 12 : 10);
+  const solo = state.contract ? isSoloScoring(state.contract) : false;
+  for (const it of specialItems(state, parties, null, solo, complete)) value += it.party === opp ? it.points : -it.points;
+  value = Math.max(1, value) + 1;
+  return state.config.bock ? value * 2 : value;
+}
+
+/** Strafen der Rufe „Falsch bedient!“ in die Punkte einrechnen: Der Schuldige zahlt 3×W, die anderen bekommen je W. */
+export function withAccusations(result: GameResult, accusations: readonly Accusation[] | undefined): GameResult {
+  if (!accusations?.length) return result;
+  const scores = [...result.scores] as GameResult['scores'];
+  for (const a of accusations) for (let s = 0; s < 4; s++) scores[s] = scores[s]! + (s === a.culprit ? -3 * a.value : a.value);
+  return { ...result, scores, accusations: accusations.map((a) => ({ ...a })) };
+}
+
+/** Ergebnis eines Spiels, das nach einem berechtigten Ruf „Falsch bedient!“ abgebrochen wurde: Es zählen nur die Strafen. */
+export function abortedResult(state: GameState): GameResult {
+  const parties = state.parties.map((p) => p ?? 'kontra') as [Party, Party, Party, Party];
+  const base: GameResult = {
+    scoring: state.contract && isSoloScoring(state.contract) ? 'solo' : 'normal',
+    parties,
+    eyes: { re: 0, kontra: 0 },
+    tricks: { re: 0, kontra: 0 },
+    winner: null,
+    items: [],
+    reValue: 0,
+    scores: [0, 0, 0, 0],
+    aborted: true,
+  };
+  for (const t of state.tricks) {
+    const p = parties[t.winner]!;
+    base.eyes[p] += t.eyes;
+    base.tricks[p] += 1;
+  }
+  return withAccusations(base, state.accusations);
+}

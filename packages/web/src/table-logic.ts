@@ -21,6 +21,9 @@ import {
   type BotLevel,
   type BotStyle,
   type RuleSet,
+  type GameAction,
+  SEATS,
+  botAccusation,
 } from '@doppelkopf/engine';
 import { PRESETS, sanitizeRules } from './rules';
 import { randomBotNames } from './bot-names';
@@ -82,6 +85,20 @@ export interface RoundOptions {
 /** Sitzt auf diesem Spielsitz ein Computer? (Online: Menschen auf anderen Geräten ziehen selbst.) */
 export function isComputerSeat(t: Table, seat: Seat): boolean {
   return t.session.players[t.next.seatPlayers[seat]!]?.computer ?? true;
+}
+
+/**
+ * Ruft gerade ein Computer „Falsch bedient!“? (Nur an Tischen, die Falschbedienen erlauben; Mittel bemerkt es
+ * in der Hälfte der Fälle, Schwer immer, sobald es aus den gelegten Karten beweisbar ist.)
+ */
+export function botAccusationOf(t: Table): GameAction | null {
+  if (t.pendingVote || t.session.finished) return null;
+  for (const seat of SEATS) {
+    if (!isComputerSeat(t, seat)) continue;
+    const a = botAccusation(t.game, seat, levelOf(t, seat));
+    if (a) return a;
+  }
+  return null;
 }
 
 /** Stärke des Computers auf Spielsitz `seat` (alte Spielstände ohne Angabe: leicht). */

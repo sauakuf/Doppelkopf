@@ -839,3 +839,10 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .acc-body { padding: 0 12px 10px; border-top: 1px solid rgba(34, 29, 20, 0.1); }
 .setting-item + .setting-item { border-top: 1px solid rgba(34, 29, 20, 0.1); margin-top: 8px; padding-top: 2px; }
 .mute-icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Falsch bedient: Spieler und Farbe wählen */
+.accuse-scroll { max-height: 45vh; overflow: auto; }
+.accuse-who, .accuse-suit { margin: 8px 0; }
+.accuse-suit .suit-herz b span, .accuse-suit .suit-karo b span { color: #b3261e; }
+.accuse-btn { color: #b3261e; font-weight: 700; }
+.accusations { margin: 4px 0; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.85); color: #2b2418; font-size: 0.875rem; }

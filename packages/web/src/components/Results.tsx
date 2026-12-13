@@ -23,6 +23,7 @@ import { ShareButton, TextShareButton, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
+import { accusationText } from './Accuse';
 
 export interface ResultViewProps {
   result: GameResult;
@@ -59,7 +60,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
   };
   const mine = r.scores[human]!;
   const none = r.scoring === 'kein-spiel';
-  const title = none ? 'Kein Spiel' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
+  const title = none ? 'Kein Spiel' : r.aborted ? 'Falsch bedient: Spiel abgebrochen' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
   const members = (p: Party) => SEATS.filter((s) => r.parties[s] === p).map(name).join(', ');
   const sum = (p: Party) => r.items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
   const value = Math.abs(r.reValue);
@@ -86,6 +87,15 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
             {mine > 0 ? `+${mine}` : mine} für {name(human) === 'Du' ? 'dich' : name(human)}
           </p>
           <p className="small">{contractLabel(contract, name)}</p>
+          {(r.accusations ?? []).map((a, i) => (
+            <p key={i} className="accusations">
+              {accusationText(a, name)}
+            </p>
+          ))}
+          {r.aborted ? (
+            <p className="small">Das Spiel zählt nicht, es gilt nur die Strafe.</p>
+          ) : (
+          <>
           <div className="sides">
             {(['re', 'kontra'] as const).map((p) => (
               <div key={p} className={`side ${p} ${r.winner === p ? 'won' : ''}`}>
@@ -123,7 +133,10 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
             Spielwert: {sum('re')} − {sum('kontra')} = <b>{value}</b>
             {value > 0 && ` für ${partyLabel(ahead)}`}
             {r.scoring === 'solo' && ' (Solist zählt dreifach)'}
+            {(r.accusations?.length ?? 0) > 0 && ', dazu die Strafe für „Falsch bedient!“'}
           </p>
+          </>
+          )}
           {tricks && tricks.length > 0 && (
             <details>
               <summary>Alle Stiche ansehen</summary>
@@ -226,7 +239,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
   );
 }
 
-export function Result({ table, onNext, button, onToggleQuit }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void }) {
+export function Result({ table, onNext, button, onToggleQuit, onAccuse }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void }) {
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
   const info = button ? { next: null } : dealInfo(table);
@@ -243,6 +256,11 @@ export function Result({ table, onNext, button, onToggleQuit }: { table: Table; 
       onClose={onNext}
       extra={
         <>
+          {onAccuse && (
+            <button className="accuse-btn" onClick={onAccuse}>
+              Falsch bedient!
+            </button>
+          )}
           {!button && <ShareButton game={() => sharedFromTable(table)} />}
           {onToggleQuit && table.session.endAfterDeals == null && (
             <button
