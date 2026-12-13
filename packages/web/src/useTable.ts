@@ -24,6 +24,7 @@ import {
   undoLastPlay,
 } from './table-logic';
 export * from './table-logic';
+import type { LevelVote } from './net/protocol';
 
 /** Pause, bevor ein Computer „Falsch bedient!“ ruft (ms). */
 const DELAY_ACCUSE = 900;
@@ -162,4 +163,11 @@ export type TableControl = ReturnType<typeof useTable> & {
   voteWaiting?: string;
   /** Online als Mitspieler: Einstellungen des Tisches sind Sache des Gastgebers. */
   remote?: boolean;
+  /**
+   * Online mit mehreren Menschen: Spielstärke eines Computers (`target` -1 = alle) nicht sofort ändern,
+   * sondern zur Abstimmung stellen.
+   */
+  proposeLevel?: (target: number, level: BotLevel) => void;
+  /** Online: laufende Abstimmung über die Spielstärke. */
+  levelVote?: LevelVote | null;
 };

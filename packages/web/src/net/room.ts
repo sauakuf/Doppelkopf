@@ -1,7 +1,7 @@
-import { type BotLevel, type BotStyle, BOT_STYLES, type GameAction, type QuitChoice } from '@doppelkopf/engine';
+import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, type QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, QUICK_EMOJIS, type ToClient, type ToHost } from './protocol';
+import { type BotVote, type LevelVote, QUICK_EMOJIS, type ToClient, type ToHost } from './protocol';
 import type { PushKind } from './push-texts';
 
 export interface RoomPlayer {
@@ -44,6 +44,10 @@ export interface RoomHandlers {
   presence(player: number, online: boolean): void;
   /** Alle haben zugestimmt: Für diesen Spieler zieht ein Computer, bis er zurück ist. */
   replace?(player: number): void;
+  /** Computer, deren Spielstärke man ändern kann (keine Vertretungen für Menschen). */
+  computers?(): number[];
+  /** Alle haben zugestimmt: Spielstärke ändern (`target` -1 = alle Computer aus `computers()`). */
+  setLevel?(target: number, level: BotLevel): void;
 
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
   start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[]): void;
@@ -126,6 +130,8 @@ export class HostRoom {
           return this.emoji(player, String(m.e ?? ''));
         case 'botvote':
           return this.botVoteFrom(player, Number(m.target), !!m.yes);
+        case 'levelvote':
+          return this.levelVoteFrom(player, Number(m.target), m.level, !!m.yes);
         case 'away':
           return this.setAway(player, !!m.away);
         case 'push': {
@@ -151,6 +157,7 @@ export class HostRoom {
         this.players[player]!.link = null;
         // Wer geht, zählt bei einer laufenden Abstimmung nicht mehr mit.
         if (this.botVote) this.botVoteCheck();
+        if (this.levelVote) this.levelVoteCheck();
         this.handlers.presence(player, false);
         this.recheck(player);
       }
@@ -170,6 +177,8 @@ export class HostRoom {
       if (this.started) {
         if (this.botVote?.target === known) this.botVote = null;
         this.handlers.presence(known, true);
+        // Wer zurückkommt, stimmt bei einer laufenden Abstimmung über die Spielstärke mit.
+        if (this.levelVote) this.levelVoteCheck();
         const last = this.last.get(known);
         if (last) link.send(last);
       } else this.sendLobby();
@@ -211,7 +220,7 @@ export class HostRoom {
     const online = this.players.map((p, i) => (i === 0 && !this.remoteHost) || !!p.link);
     this.players.forEach((p, i) => {
       if (i < this.firstRemote) return;
-      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, ...(this.remoteHost ? { secret: true } : {}) };
+      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, ...(this.remoteHost ? { secret: true } : {}) };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
@@ -346,15 +355,59 @@ export class HostRoom {
         this.handlers.replace?.(v.target);
       } else this.botVote = { ...v, yes, needed };
     }
-    // Neuen Stand der Abstimmung an alle (mit dem zuletzt geschickten Spielstand).
+    this.sendMeta();
+  }
+
+  /** Neuen Stand der Abstimmungen an alle (mit dem zuletzt geschickten Spielstand). */
+  private sendMeta() {
     this.players.forEach((p, i) => {
       const last = this.last.get(i);
       if (last?.t !== 'state') return;
-      const msg: ToClient = { ...last, botVote: this.botVote };
+      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
     this.metaSubs.forEach((f) => f());
+  }
+
+  /** Laufende Abstimmung über die Spielstärke eines Computers. */
+  levelVote: LevelVote | null = null;
+
+  /**
+   * Spielstärke eines Computers (oder aller, `target` -1) per Abstimmung ändern. Ein Vorschlag (mit
+   * `level`) zählt als erste Ja-Stimme; stimmen alle verbundenen Menschen zu, gilt die neue Stärke ab
+   * dem nächsten Zug. Ein Nein beendet die Abstimmung. Es läuft immer nur ein Vorschlag; wer ihn
+   * gemacht hat, kann ihn durch einen neuen ersetzen.
+   */
+  levelVoteFrom(player: number, target: number, level: BotLevel | undefined, yes: boolean) {
+    if (!this.started || !this.isOnline(player)) return;
+    const v = this.levelVote;
+    if (!yes) {
+      if (v) this.levelVote = null;
+      return this.sendMeta();
+    }
+    const valid = (target === -1 || (Number.isInteger(target) && (this.handlers.computers?.() ?? []).includes(target))) && (this.handlers.computers?.() ?? []).length > 0;
+    if (!valid) return;
+    const proposal = level !== undefined && BOT_LEVELS.includes(level);
+    if (v && v.target === target && (!proposal || v.level === level)) {
+      if (!v.yes.includes(player)) this.levelVote = { ...v, yes: [...v.yes, player] };
+    } else if (proposal && (!v || v.by === player)) this.levelVote = { target, level: level!, by: player, yes: [player], needed: [] };
+    else return;
+    this.levelVoteCheck();
+  }
+
+  private levelVoteCheck() {
+    const v = this.levelVote;
+    if (v) {
+      const needed = this.players.map((_, i) => i).filter((i) => this.isOnline(i));
+      const yes = v.yes.filter((i) => needed.includes(i));
+      if (!yes.length) this.levelVote = null;
+      else if (needed.every((i) => yes.includes(i))) {
+        this.levelVote = null;
+        this.handlers.setLevel?.(v.target, v.level);
+      } else this.levelVote = { ...v, yes, needed };
+    }
+    this.sendMeta();
   }
 
   private lastEmoji = new Map<number, number>();

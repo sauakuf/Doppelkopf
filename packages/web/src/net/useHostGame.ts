@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
+import { type BotLevel, type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
-import { attentionOf, withComputer } from '../table-logic';
+import { applyLevelVote, attentionOf, levelTargets, withComputer } from '../table-logic';
 import { viewFor } from './redact';
 import type { HostRoom } from './room';
 
@@ -52,6 +52,8 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
         setPresenceTick((n) => n + 1);
       },
       replace: (p) => ctl.update((t) => withComputer(t, p, true)),
+      computers: () => levelTargets(ref.current),
+      setLevel: (target, level) => ctl.update((t) => applyLevelVote(t, target, level)),
     });
   });
 
@@ -93,8 +95,10 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       withdraw: () => withdraw(0),
       toggleQuitRequest: () => ctl.update((t) => ({ ...t, session: setQuitRequest(t.session, 0, !myQuit) })),
       nextLabel: ready.includes(0) && waitingFor.length ? `Warte auf ${names(waitingFor)}` : undefined,
+      proposeLevel: (target: number, level: BotLevel) => room.levelVoteFrom(0, target, level, true),
+      levelVote: room.levelVote,
       voteWaiting: votes[0] ? `Deine Stimme ist abgegeben. Warte auf ${names(humans.filter((h) => !votes[h]))}.` : undefined,
     }),
-    [ctl, ready, votes, myQuit, table],
+    [ctl, ready, votes, myQuit, table, room.levelVote],
   );
 }

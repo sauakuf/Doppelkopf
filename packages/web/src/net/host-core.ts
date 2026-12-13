@@ -1,5 +1,5 @@
 import { type BotLevel, type BotStyle, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
+import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
 
@@ -73,6 +73,8 @@ export class HostCore {
         else this.changed();
       },
       replace: (p) => this.set(withComputer(this.table, p, true)),
+      computers: () => levelTargets(this.table),
+      setLevel: (target, level) => this.set(applyLevelVote(this.table, target, level)),
     });
     this.changed();
   }

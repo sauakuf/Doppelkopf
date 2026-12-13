@@ -21,7 +21,7 @@ import {
   type AccuseSuit,
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
-import { type Speed, type TableControl, actorOf, gameKeyOf } from '../useTable';
+import { type Speed, type TableControl, actorOf, gameKeyOf, levelTargets } from '../useTable';
 import { computeBotAction } from '../bot-client';
 import { announcementLabel } from '../labels';
 import { type Prefs } from '../prefs';
@@ -305,7 +305,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </div>
       ) : null;
 
-  const bots = table.session.players.flatMap((p, i) => (p.computer ? [i] : []));
+  // Online mit anderen Menschen: Die Spielstärke ändert sich nur per Abstimmung (alle verbundenen Menschen dafür).
+  const byVote = !!ctl.proposeLevel && (ctl.remote || !alone);
+  const bots = byVote ? levelTargets(table) : table.session.players.flatMap((p, i) => (p.computer ? [i] : []));
+  const setLevel = (target: number, level: BotLevel) => (byVote ? ctl.proposeLevel!(target, level) : target === -1 ? bots.forEach((i) => changeLevel(i, level)) : changeLevel(target, level));
   const botLevels = new Set(bots.map((i) => table.session.players[i]!.level ?? 'mittel'));
   const sameLevel = botLevels.size === 1 ? [...botLevels][0]! : null;
   const gameSettings = (
@@ -318,15 +321,13 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           <option value="schnell">schnell</option>
         </select>
       </label>
-      {!tutorial && !ctl.remote && bots.length > 0 && (
+      {!tutorial && (byVote || !ctl.remote) && bots.length > 0 && (
         <>
           <label className="field">
             Spielstärke {bots.length > 1 ? '(alle Computer)' : `(${table.session.players[bots[0]!]!.name})`}
             <select
               value={sameLevel ?? ''}
-              onChange={(e) => {
-                for (const i of bots) changeLevel(i, e.target.value as BotLevel);
-              }}
+              onChange={(e) => e.target.value && setLevel(bots.length > 1 ? -1 : bots[0]!, e.target.value as BotLevel)}
             >
               {sameLevel === null && <option value="">gemischt</option>}
               {BOT_LEVELS.map((b) => (
@@ -342,7 +343,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               {bots.map((i) => (
                 <label key={i} className="field">
                   {table.session.players[i]!.name}
-                  <select value={table.session.players[i]!.level ?? 'mittel'} onChange={(e) => changeLevel(i, e.target.value as BotLevel)}>
+                  <select value={table.session.players[i]!.level ?? 'mittel'} onChange={(e) => setLevel(i, e.target.value as BotLevel)}>
                     {BOT_LEVELS.map((b) => (
                       <option key={b} value={b}>
                         {LEVEL_LABEL[b]}
@@ -352,6 +353,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 </label>
               ))}
             </details>
+          )}
+          {byVote && (
+            <p className="field-note">
+              {ctl.levelVote ? 'Eine Abstimmung über die Spielstärke läuft gerade.' : 'Am Online-Tisch wird abgestimmt: Die neue Spielstärke gilt, sobald alle verbundenen Mitspieler zustimmen.'}
+            </p>
           )}
         </>
       )}

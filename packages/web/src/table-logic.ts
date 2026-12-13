@@ -18,6 +18,7 @@ import {
   resolveTableSettings,
   setQuitRequest,
   setStandIn,
+  isStandingIn,
   type BotLevel,
   type BotStyle,
   type RuleSet,
@@ -191,6 +192,17 @@ export function setBotLevel(t: Table, player: number, level: BotLevel): Table {
   if (!p?.computer || p.level === level) return t;
   const players = t.session.players.map((q, i) => (i === player ? { ...q, level } : q));
   return { ...t, session: { ...t.session, players } };
+}
+
+/** Computergegner, deren Spielstärke man ändern kann (ohne Vertretungen für Menschen ohne Verbindung). */
+export function levelTargets(t: Table): number[] {
+  return t.session.players.flatMap((p, i) => (p.computer && !isStandingIn(t.session, i) ? [i] : []));
+}
+
+/** Abstimmung über die Spielstärke angenommen: einen Computer (oder alle, `target` -1) umstellen. */
+export function applyLevelVote(t: Table, target: number, level: BotLevel): Table {
+  const targets = levelTargets(t);
+  return (target === -1 ? targets : targets.filter((i) => i === target)).reduce((x, i) => setBotLevel(x, i, level), t);
 }
 
 /** Der Mensch (Teilnehmer 0) möchte aufhören oder nimmt den Wunsch zurück. */

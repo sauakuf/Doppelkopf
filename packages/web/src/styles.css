@@ -558,6 +558,8 @@ textarea.code { width: 100%; box-sizing: border-box; font: 0.75rem/1.4 ui-monosp
 .lobby li { margin: 4px 0; }
 .online-chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: #1d5537; color: #fff; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 .net-note { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: #7d5a18; color: #fff; padding: 8px 14px; border-radius: 10px; z-index: 60; font-size: 0.875rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+/* Ist ein Dialog offen, wandert der Hinweis nach oben und verdeckt die Knöpfe unten im Dialog nicht. */
+body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
 .hochzeit { margin-top: 12px; }
 .hochzeit .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .hochzeit button { flex: 1 1 140px; min-height: 46px; font-weight: 700; }
@@ -828,6 +830,7 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .levels-each { margin: 0 0 6px; }
 .levels-each summary { cursor: pointer; font-size: 0.875rem; color: #6a5f48; padding: 4px 0; }
 .levels-each .field { padding-left: 12px; }
+.field-note { margin: 0 0 6px; font-size: 0.8125rem; color: #6a5f48; line-height: 1.35; }
 .acc { border: 1px solid rgba(34, 29, 20, 0.12); border-radius: 12px; background: rgba(255, 255, 255, 0.55); margin-bottom: 8px; }
 .acc.dim { opacity: 0.45; }
 .dialog .acc-head { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; min-height: 56px; }

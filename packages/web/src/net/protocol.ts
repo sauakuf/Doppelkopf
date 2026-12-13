@@ -21,6 +21,11 @@ export type ToHost =
   | { t: 'withdraw' }
   /** Abstimmung: einen Spieler ohne Verbindung durch einen Computer ersetzen (yes) oder ablehnen. */
   | { t: 'botvote'; target: number; yes: boolean }
+  /**
+   * Abstimmung: Spielstärke eines Computers ändern (`target` = Teilnehmer, -1 = alle Computer).
+   * Mit `level` und yes: vorschlagen oder zustimmen; yes false: ablehnen (bzw. den eigenen Vorschlag zurückziehen).
+   */
+  | { t: 'levelvote'; target: number; level?: BotLevel; yes: boolean }
   /** Schnell-Emoji, erscheint kurz neben dem eigenen Namen. */
   | { t: 'emoji'; e: string }
   /** Nur am Server-Tisch, von Teilnehmer 0. */
@@ -30,7 +35,7 @@ export type ToHost =
 export type ToClient =
   | { t: 'welcome'; player: number }
   | { t: 'lobby'; names: string[] }
-  | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null }
+  | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null }
   | { t: 'emoji'; player: number; e: string }
   | { t: 'error'; text: string }
   /** Du wirst gebraucht (nur an Geräte ohne Web Push, die im Hintergrund sind): die App zeigt eine Meldung. */
@@ -54,5 +59,18 @@ export interface BotVote {
   /** Wer schon dafür ist. */
   yes: number[];
   /** Wer zustimmen muss (alle verbundenen Menschen außer dem Betroffenen). */
+  needed: number[];
+}
+
+/** Laufende Abstimmung, die Spielstärke eines Computers (oder aller) zu ändern. */
+export interface LevelVote {
+  /** Teilnehmer-Nummer des Computers, -1 für alle Computer. */
+  target: number;
+  level: BotLevel;
+  /** Wer den Vorschlag gemacht hat. */
+  by: number;
+  /** Wer schon dafür ist. */
+  yes: number[];
+  /** Wer zustimmen muss (alle verbundenen Menschen). */
   needed: number[];
 }
