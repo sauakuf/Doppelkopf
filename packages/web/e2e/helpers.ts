@@ -1,0 +1,36 @@
+import { type Page, expect } from '@playwright/test';
+
+/** Frischer Start: Tutorial-Angebot übersprungen, Animationen aus, keine Sperrzeit nach dem Stich. */
+export async function freshStart(page: Page, prefs: Record<string, unknown> = {}) {
+  await page.addInitScript((p) => {
+    if (!sessionStorage.getItem('e2e-init')) {
+      localStorage.clear();
+      localStorage.setItem('doppelkopf.prefs.v1', JSON.stringify({ animate: false, blockSeconds: 0, reportDelaySec: 0, ...p }));
+      sessionStorage.setItem('e2e-init', '1');
+    }
+  }, prefs);
+  await page.goto('/');
+  const skip = page.getByRole('button', { name: 'Ich kenne die Regeln' });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+}
+
+/** Spielt als Mensch weiter (gesund melden, erste spielbare Karte), bis die Bedingung erfüllt ist. */
+export async function playUntil(page: Page, done: () => Promise<boolean>, maxSteps = 400) {
+  for (let i = 0; i < maxSteps; i++) {
+    if (await done()) return;
+    const gesund = page.getByRole('button', { name: 'Gesund', exact: true });
+    if (await gesund.isVisible().catch(() => false)) {
+      await gesund.click();
+      continue;
+    }
+    const card = page.locator('button.card.playable').first();
+    if (await card.isVisible().catch(() => false)) {
+      // Über die Tastatur legen: auf dem Handy überdecken sich die Karten im Fächer.
+      await card.focus().catch(() => undefined);
+      await page.keyboard.press('Enter').catch(() => undefined);
+      continue;
+    }
+    await page.waitForTimeout(150);
+  }
+  expect(await done(), 'Spielende nicht erreicht').toBe(true);
+}

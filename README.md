@@ -197,6 +197,7 @@ Hintergrund liegt oder die Verbindung weg ist; danach erst wieder, wenn man zur√
 npm install
 npm test          # Vitest
 npm run typecheck
+npm run e2e -w @doppelkopf/web  # Browser-Tests mit Playwright (Desktop und Handy), vorher: npx playwright install chromium
 npm run coverage  # Testabdeckung (Spiellogik ~99 %, Oberfl√§che ~77 % der Anweisungen)
 ```
 
