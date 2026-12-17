@@ -63,10 +63,10 @@ Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spi
 spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
 Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
 
-`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet fünf Stärken, alle nur mit Tischwissen
+`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet sechs Stärken, alle nur mit Tischwissen
 (eigene Hand, gespielte Karten, Ansagen, offen bekannte Parteien):
 `random` (zufällige erlaubte Karte), `random+` (beliebige Karte, darf falsch bedienen; nur wenn
-`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel` und `schwer`.
+`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel`, `schwer` und `profi` (siehe unten).
 Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
 (wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
 Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
@@ -94,6 +94,25 @@ random+ +0,21 gegen random, mittel +0,23 gegen leicht, schwer +0,5 gegen mittel 
 verbesserten Probespiele). Die neue Ausspielweise bringt +0,07 gegenüber der alten. Soli von schwer: etwa 8 %
 der Spiele, davon rund 74 % gewonnen. tills Beispielhände (Dezember 2026, Punkte Solo minus gesund): A reines Pik-Solo +3,2,
 B Kreuz-Solo +5,4, C Kreuz-Solo +0,3 (gleichauf; Pik −4,6, Karo −2,3), D Bubensolo +4,8.
+
+**Profi** (`botAction(…, 'profi')`, Stellschrauben in `PROFI_TUNING`) ist die sechste, stärkste Stufe. Sie nutzt alles von
+„Schwer“ und ändert, was in Duplikatspielen gegen „Schwer“ gemessen besser war (`scripts/profi-run.sh`, Ergebnisse in
+`scripts/profi-results.txt`):
+
+- Nur noch die Faustregeln zu Fuchs und Ausspielen filtern vorab (`rulesOff`): Die Regeln „als Letzter“ und „Bedienen“
+  nahmen den Probespielen oft die beste Karte weg (je allein abgeschaltet +0,09 bzw. +0,10).
+- 120 statt 80 Stichproben, knappe Entscheidungen zwischen den zwei besten Karten werden mit 120 weiteren nachgerechnet.
+- Rückschluss aus dem Spielverlauf (`inference`, nach „Policy Based Inference“, Rebstock u. a. 2019): Jede fremde Karte,
+  die die schnelle Spielregel in einer Verteilung nicht gelegt hätte, halbiert deren Gewicht. Gilt auch für die
+  Gewinnchancen bei Ansagen. Stärker (0,3) schadet; der Rückschluss lohnt erst mit mehr Stichproben.
+- Re/Kontra nach Gewinnchance aus Probespielen (ab 70 %), entschieden im letzten erlaubten Moment (Kleine Dokoschule).
+- Schadensbegrenzung (till): Unter 10 % Gewinnchance wird nach Spielpunkten bewertet, also vor allem nicht unter 90/60.
+- Risiko nach Lage (till, `riskBelow`) und Absagen nach Wahrscheinlichkeit sind eingebaut, aber aus: Absagen kosteten
+  selbst ab 95 % Sicherheit Punkte (die Probespiele mit offenen Karten sind zu optimistisch).
+
+Ergebnis: Profi gegen Schwer **+0,18 ± 0,02** Punkte je Spieler und Spiel (4.800 Spiele), gegen Mittel +0,35 ± 0,04
+(Schwer gegen Mittel auf denselben Blättern: +0,20). Rechenzeit je Zug etwa 2,5-mal so viel wie Schwer
+(im Schnitt rund 50 ms auf einem Kern, höchstens etwa 0,25 s).
 
 Tutorial-Prüfung (`packages/web/test/tutorial-tree.test.ts`): Die Computer im Tutorial spielen deterministisch.
 Alle Wege mit bis zu zwei Abweichungen vom Tipp werden nachgespielt; jede Aussage wie „Damit holst du den Stich“
@@ -207,7 +226,7 @@ einer Runde (Vorlagen Hausregeln, Einsteiger, Turnier/DDV; `packages/web/src/rul
 
 1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
    Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
-2. **Computergegner weiter verbessern:** fünf Stärken gibt es (je Computer wählbar). Offen: Soli
+2. **Computergegner weiter verbessern:** sechs Stärken gibt es (Profi neu) (je Computer wählbar). Offen: Soli
    besser spielen (Gewinnquote der Solisten ~45 %), Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der
    Vorausschau bewerten, Absagen auch auf Verdacht. Tutorial um Vorbehalte (Hochzeit, Armut, Solo,
    Schweine) erweitern.

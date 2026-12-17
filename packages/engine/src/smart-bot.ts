@@ -57,7 +57,7 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
       const view = visibleSchweine(state, seat);
       const ann = chooseAnnouncement(view, seat, level, rng);
       if (ann) return ann;
-      if (level === 'profi') return { type: 'play', seat, card: cardId(lookahead(view, seat, rng, PROFI_TUNING.samples, profiOptions())) };
+      if (level === 'profi') return profiPlay(view, seat, rng);
       const samples = level === 'schwer' ? BOT_TUNING.samples : BOT_TUNING.mittelSamples;
       return { type: 'play', seat, card: cardId(lookahead(view, seat, rng, samples)) };
     }
@@ -418,7 +418,7 @@ function winsCurrentTrick(state: GameState, seat: Seat): boolean {
   });
 }
 
-function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: () => number): GameAction | null {
+function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: () => number, leadAce = false): GameAction | null {
   // Persönlichkeit: Der Ansager tut so, als hätte er einen Trumpf mehr, der Vorsichtige einen weniger.
   const style = state.config.botStyles?.[seat] ?? 'normal';
   const adj = style === 'ansager' ? 1 : style === 'vorsichtig' ? -1 : 0;
@@ -456,8 +456,9 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
 
   // Profi mit annTiming 'late': erst im letzten erlaubten Moment entscheiden (Kleine Dokoschule: „Ansage zum
   // letztmöglichen Zeitpunkt“), dann ist mehr über die Verteilung bekannt.
-  const lateOnly = level === 'profi' && PROFI_TUNING.annMode !== 'till' && PROFI_TUNING.annTiming === 'late';
-  const annNow = lateOnly ? !kontraLegalAfterNextCard(state, seat) : state.tricks.length === 0;
+  // Variante 'ace' (till): ebenfalls spät, aber auch vor dem Ausspielen eines Asses einer noch nicht gelaufenen Farbe.
+  const lateOnly = level === 'profi' && PROFI_TUNING.annMode !== 'till' && PROFI_TUNING.annTiming !== 'first';
+  const annNow = lateOnly ? !kontraLegalAfterNextCard(state, seat) || (leadAce && PROFI_TUNING.annTiming === 'ace') : state.tricks.length === 0;
   if (own.length === 0 && legal.includes('re-kontra') && annNow) {
     // Faustregel (till): mindestens 7 Trümpfe, Dulle oder eine weitere hohe Dame (Pik Dame,
     // zweite Kreuz Dame) bzw. ein Schwein, und Asse in zwei Fehlfarben. Mit 8 Trümpfen reicht die hohe
@@ -488,7 +489,7 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
   }
   if (!isStrongLevel(level)) return null;
   if (level === 'profi' && PROFI_TUNING.absage) {
-    const a = profiAbsage(state, seat, party, legal, rng);
+    const a = profiAbsage(state, seat, party, legal, rng, leadAce ? PROFI_TUNING.absageWinLead : PROFI_TUNING.absageWin);
     if (a) return a;
   }
   // Absage nur, wenn sie schon sicher ist: die Gegner können rechnerisch nicht mehr genug bekommen.
@@ -597,10 +598,12 @@ export const PROFI_TUNING = {
   annWin: 0.7,
   annSamples: 60,
   /** Wann Re/Kontra geprüft wird: im ersten Stich ('first', wie schwer) oder im letzten erlaubten Moment ('late'). */
-  annTiming: 'first' as 'first' | 'late',
+  annTiming: 'first' as 'first' | 'late' | 'ace',
   /** Absagen (keine 90/60/30) nach Wahrscheinlichkeit statt nur, wenn sie schon sicher sind. */
   absage: false,
   absageWin: 0.85,
+  /** Schwelle, wenn er gleich ein Ass einer noch nicht gelaufenen Farbe ausspielt (till: dann reicht weniger). */
+  absageWinLead: 0.85,
   /** Solo-Entscheidung: Verteilungen für die genaue Schätzung, nötiger Vorsprung für ein Lustsolo. */
   soloSamples: 30,
   soloMargin: 1,
@@ -618,13 +621,40 @@ export const PROFI_TUNING = {
 
 type ProfiOptions = Partial<PimcOptions> & { noRules?: boolean; rulesOff?: string[]; riskBelow?: number; riskFrom?: number; riskPointValue?: number; saveBelow?: number; savePointValue?: number };
 
+/** Zuletzt gewählte Karte, wenn Profi vor dem Ausspielen noch ansagt (dann wird sie danach gelegt). */
+let pendingLead: { key: string; card: Card } | null = null;
+
+function profiPlay(state: GameState, seat: Seat, rng: () => number): GameAction {
+  const key = `${seat}|${state.tricks.length}|${state.hands[seat]!.map(cardId).join(',')}`;
+  if (pendingLead?.key === key) {
+    const card = pendingLead.card;
+    pendingLead = null;
+    return { type: 'play', seat, card: cardId(card) };
+  }
+  const card = lookahead(state, seat, rng, PROFI_TUNING.samples, profiOptions());
+  // Till: Wer ein Ass einer noch nicht gelaufenen Farbe ausspielt, sagt vorher an, wenn es sich lohnt.
+  if ((PROFI_TUNING.annTiming === 'ace' || PROFI_TUNING.absage) && !state.currentTrick?.plays.length) {
+    const scheme = trumpScheme(state);
+    const trumpLike = (x: Card) => isTrump(x, scheme) || state.schweine.some((p) => p.suit === x.suit && p.rank === x.rank);
+    const ran = state.tricks.some((t) => !trumpLike(t.plays[0]!.card) && t.plays[0]!.card.suit === card.suit);
+    if (!trumpLike(card) && card.rank === 'A' && !ran) {
+      const ann = chooseAnnouncement(state, seat, 'profi', rng, true);
+      if (ann) {
+        pendingLead = { key, card };
+        return ann;
+      }
+    }
+  }
+  return { type: 'play', seat, card: cardId(card) };
+}
+
 function profiOptions(): ProfiOptions {
   const t = PROFI_TUNING;
   return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue };
 }
 
 /** Profi: Absage, wenn die Probespiele sie oft genug schaffen (eigene Partei mit 151/181/211 Augen). */
-function profiAbsage(state: GameState, seat: Seat, party: Party, legal: AnnouncementLevel[], rng: () => number): GameAction | null {
+function profiAbsage(state: GameState, seat: Seat, party: Party, legal: AnnouncementLevel[], rng: () => number, need: number): GameAction | null {
   const steps: [AnnouncementLevel, number][] = [
     ['keine90', 151],
     ['keine60', 181],
@@ -635,7 +665,7 @@ function profiAbsage(state: GameState, seat: Seat, party: Party, legal: Announce
   const eyesList = partyEyesSamples(state, seat, PROFI_TUNING.annSamples, rng);
   if (!eyesList || eyesList.length < 8) return null;
   const p = eyesList.filter((e) => e >= next[1]).length / eyesList.length;
-  return p >= PROFI_TUNING.absageWin ? { type: 'announce', seat, level: next[0] } : null;
+  return p >= need ? { type: 'announce', seat, level: next[0] } : null;
 }
 
 /**
