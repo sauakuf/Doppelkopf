@@ -587,6 +587,9 @@ export const PROFI_TUNING = {
   /** Faustregeln vor den Probespielen: alle aus (`noRules`) oder einzelne aus (Namen wie in `tableRules`). */
   noRules: false,
   rulesOff: [] as string[],
+  /** Knappe Entscheidungen zwischen den zwei besten Karten mit so vielen weiteren Stichproben nachrechnen (0 = aus). */
+  refine: 0,
+  refineDelta: 3,
   /** Rückschluss aus fremden Re/Kontra-Ansagen: Ansager mit unter 6 Trümpfen zählen mit diesem Faktor (1 = aus). */
   annInfer: 1,
   /** Re/Kontra: 'till' (Faustregel wie schwer), 'chance' (Gewinnchance), 'or' / 'and' (beides kombiniert). */
@@ -617,7 +620,7 @@ type ProfiOptions = Partial<PimcOptions> & { noRules?: boolean; rulesOff?: strin
 
 function profiOptions(): ProfiOptions {
   const t = PROFI_TUNING;
-  return { noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue };
+  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue };
 }
 
 /** Profi: Absage, wenn die Probespiele sie oft genug schaffen (eigene Partei mit 151/181/211 Augen). */

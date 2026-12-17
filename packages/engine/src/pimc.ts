@@ -45,6 +45,12 @@ export interface PimcOptions {
    * (samt gespielter Karten) weniger als 6 Trümpfe hat, zählen nur mit diesem Faktor (1 = aus).
    */
   annInfer?: number;
+  /**
+   * Profi: Liegen die zwei besten Karten näher als `refineDelta` Augen beieinander, werden beide mit `refine`
+   * weiteren Stichproben nachgerechnet (0 = aus).
+   */
+  refine?: number;
+  refineDelta?: number;
 }
 
 export const DEFAULT_PIMC: PimcOptions = { special: 10, careful: true };
@@ -78,8 +84,21 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
 }
 
 export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): Card {
-  const { totals, used } = evaluate(state, seat, candidates, samples, rng, opts);
+  let { totals, used } = evaluate(state, seat, candidates, samples, rng, opts);
   if (used === 0) return candidates[0]!;
+  if (opts.refine && candidates.length > 2) {
+    const order = candidates.map((_, i) => i).sort((a, b) => totals[b]! - totals[a]!);
+    const [i, j] = [order[0]!, order[1]!];
+    if ((totals[i]! - totals[j]!) / used < (opts.refineDelta ?? 3)) {
+      const more = evaluate(state, seat, [candidates[i]!, candidates[j]!], opts.refine, rng, opts);
+      if (more.used > 0) {
+        const a = (totals[i]! + more.totals[0]!) / (used + more.used);
+        const b = (totals[j]! + more.totals[1]!) / (used + more.used);
+        if (b > a + 1e-6) return candidates[j]!;
+        if (a > b + 1e-6) return candidates[i]!;
+      }
+    }
+  }
   // Bei Gleichstand die billigere Karte (weniger Augen, dann schwächer): Eine Dulle wirft man nicht
   // in einen verlorenen Stich, wenn ein Bube dieselbe Wirkung hat.
   const sc = trumpScheme(state);
