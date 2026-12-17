@@ -25,7 +25,9 @@ import { computeBotAction } from '../bot-client';
 import { announcementLabel } from '../labels';
 import { type Prefs } from '../prefs';
 import { usePrefsUpdate } from '../prefs-context';
-import { Settings } from './Settings';
+import { Loading, lazyNamed } from '../lazy';
+
+const Settings = lazyNamed(() => import('./Settings'), 'Settings');
 import { sortOwnHand } from '../sort';
 import { useDragReorder } from '../drag';
 import { cardSrc, myPlayer, nameOf } from '../table-info';
@@ -598,7 +600,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           }}
         />
       )}
-      {settingsOpen && <Settings prefs={prefs} update={updatePrefs} game={gameSettings} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && (
+        <Loading>
+          <Settings prefs={prefs} update={updatePrefs} game={gameSettings} onClose={() => setSettingsOpen(false)} />
+        </Loading>
+      )}
     </div>
     </>
   );

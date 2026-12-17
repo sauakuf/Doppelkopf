@@ -912,3 +912,4 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
   /* Eigene Sitzanzeige einzeilig: spart Höhe, damit sie nicht über Stich und Vorbehaltsauswahl rutscht. */
   .me > .seatinfo { flex-direction: row; padding: 2px 10px; }
 }
+.loading-part { margin: 40px auto; text-align: center; color: var(--muted); }

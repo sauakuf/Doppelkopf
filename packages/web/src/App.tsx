@@ -9,9 +9,16 @@ import { Dialog } from './components/Dialog';
 import { GameScreen } from './components/GameScreen';
 import { Setup } from './components/Setup';
 import { ImportGame } from './components/Share';
-import { type OnlineSession, OnlineClient, OnlineHost, OnlineStart } from './components/Online';
+import type { OnlineSession } from './components/Online';
 import { tableFromShared } from './share';
-import { Tutorial, TutorialOffer, tutorialOffered } from './components/Tutorial';
+import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
+import { Loading, lazyNamed } from './lazy';
+
+const loadOnline = () => import('./components/Online');
+const OnlineStart = lazyNamed(loadOnline, 'OnlineStart');
+const OnlineHost = lazyNamed(loadOnline, 'OnlineHost');
+const OnlineClient = lazyNamed(loadOnline, 'OnlineClient');
+const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
 
 export default function App() {
   const { prefs, update } = usePrefs();
@@ -59,6 +66,7 @@ export default function App() {
   return (
     <PrefsCtx.Provider value={prefs}>
       <PrefsUpdateCtx.Provider value={update}>
+      <Loading fallback={<p className="loading-part">Lädt …</p>}>
       {online?.kind === 'host' ? (
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={onlineMenu} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'client' ? (
@@ -115,6 +123,7 @@ export default function App() {
           }}
         />
       )}
+      </Loading>
       </PrefsUpdateCtx.Provider>
     </PrefsCtx.Provider>
   );
