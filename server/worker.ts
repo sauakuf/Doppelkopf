@@ -43,6 +43,12 @@ export interface Env {
   ASSETS: Fetcher;
   /** Beta-Passwort (Worker-Secret). Ohne Secret ist der Server offen. */
   BETA_PASSWORD?: string;
+  /** Schlüssel für die Übersichten /stats und /errors (Worker-Secret). Ohne Secret sind sie gesperrt. */
+  ADMIN_KEY?: string;
+  /** Begrenzung je IP-Adresse (Cloudflare Rate Limiting, siehe wrangler.toml). Fehlt: keine Begrenzung. */
+  LIMITER?: RateLimit;
+  /** Knappe Grenze für Anmeldungen und neue Konten. */
+  LOGIN_LIMITER?: RateLimit;
 }
 
 const COOKIE = 'dk_beta';
@@ -67,7 +73,7 @@ function cookieValue(req: Request, name: string): string {
   return '';
 }
 
-function loginPage(wrong: boolean): Response {
+function loginPage(wrong: boolean, admin = false): Response {
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Doppelkopf · Beta</title><meta name="theme-color" content="#efe7d6"><link rel="stylesheet" href="/fonts/fonts.css"><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 40%,#faf6ec 0%,#f1eadb 45%,#e2d7c0 100%) fixed;background-color:#f1eadb;font:17px/1.45 'Alegreya Sans','Segoe UI',system-ui,sans-serif;color:#2a2318}
@@ -76,8 +82,8 @@ h1{margin:0 0 6px;font:700 34px/1.05 'Alegreya SC',Georgia,serif;color:#8a6420}p
 input,button{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid rgba(34,29,20,.3)}
 input{background:#fff;color:#221d14;margin-bottom:12px}button{background:#1d5537;border-color:#1d5537;color:#f3ead7;font-weight:700;cursor:pointer}
 .err{color:#a5321f;margin:-4px 0 12px;font-size:15px}</style></head><body>
-<form method="post" action="/beta-login"><h1>Doppelkopf</h1><p>Geschlossene Beta. Bitte das Passwort eingeben, das gilt dann auf diesem Gerät.</p>
-${wrong ? '<div class="err">Falsches Passwort.</div>' : ''}<input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
+<form method="post" action="${admin ? '/admin-login' : '/beta-login'}"><h1>Doppelkopf</h1><p>${admin ? 'Übersicht für Betreiber. Bitte den Admin-Schlüssel eingeben.' : 'Geschlossene Beta. Bitte das Passwort eingeben, das gilt dann auf diesem Gerät.'}</p>
+${wrong ? `<div class="err">${admin ? 'Falscher Schlüssel.' : 'Falsches Passwort.'}</div>` : ''}<input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
 <button>Weiter</button></form></body></html>`;
   return new Response(html, { status: wrong ? 401 : 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
@@ -102,9 +108,13 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
       },
     });
   }
-  // Browser: Cookie (wird auch beim WebSocket mitgeschickt). Apps: ?key=<Passwort>.
+  // Browser: Cookie (wird auch beim WebSocket mitgeschickt). Apps: ?k=<Prüfwert des Passworts>, so steht das
+  // Passwort selbst in keiner Adresse. Ältere Apps schicken noch ?key=<Passwort>.
+  const token = url.searchParams.get('k');
   const key = url.searchParams.get('key');
-  if (sameText(cookieValue(req, COOKIE), want) || (key !== null && sameText(await passKey(key), want))) return null;
+  if (sameText(cookieValue(req, COOKIE), want) || (token !== null && sameText(token, want)) || (key !== null && sameText(await passKey(key), want))) return null;
+  // Vorabanfragen (CORS) tragen nie Zugangsdaten; sie verraten nichts.
+  if (req.method === 'OPTIONS') return null;
   if (req.headers.get('Upgrade') === 'websocket' || url.pathname === '/server-info') {
     return new Response('Passwort fehlt', { status: 401, headers: { 'access-control-allow-origin': '*' } });
   }
@@ -116,6 +126,8 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    const limited = await rateLimit(req, url, env);
+    if (limited) return limited;
     const denied = await betaGate(req, url, env);
     if (denied) return denied;
     const isRoom = url.pathname.startsWith('/room/');
@@ -127,9 +139,16 @@ export default {
     if (env.USAGE && !isRoom) ctx.waitUntil(reportUsage(env.USAGE, { w: 1 }).catch(() => undefined));
     // Die App erkennt daran, dass sie von diesem Server kommt, und trägt ihn als Serveradresse ein.
     if (url.pathname === '/server-info') return Response.json({ doppelkopf: 1 }, { headers: { 'access-control-allow-origin': '*' } });
-    if (url.pathname === '/errors' && env.ERRORS && (req.method === 'GET' || req.method === 'POST')) {
+    if (url.pathname === '/admin-login' && req.method === 'POST') return adminLogin(req, env);
+    if (url.pathname === '/errors' && env.ERRORS && req.method === 'GET') {
+      const denied = await adminGate(req, env);
+      if (denied) return denied;
+      return env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
+    }
+    if (url.pathname === '/errors' && env.ERRORS && req.method === 'POST') {
+      // Melden darf jede App (anderer Ursprung), lesen nur der Betreiber (oben, ohne CORS).
       const r = await env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
-      return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' } });
+      return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), ...postCors(req) } });
     }
     if (url.pathname.startsWith('/push/')) {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
@@ -151,17 +170,71 @@ export default {
   },
 };
 
+/** CORS für Meldungen der App (POST ohne Antwort von Belang). */
+const postCors = (req: Request) => ({ 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' });
+
+const ADMIN_COOKIE = 'dk_admin';
+const adminToken = (key: string) => passKey('admin:' + key);
+
+/**
+ * Übersichten (/stats, /errors) nur für den Betreiber: Worker-Secret ADMIN_KEY, eingegeben einmal je Gerät
+ * (Cookie). Ohne Secret bleiben sie gesperrt.
+ */
+async function adminGate(req: Request, env: Env): Promise<Response | null> {
+  if (!env.ADMIN_KEY) return new Response('Gesperrt: Worker-Secret ADMIN_KEY fehlt (npx wrangler secret put ADMIN_KEY).', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  if (sameText(cookieValue(req, ADMIN_COOKIE), await adminToken(env.ADMIN_KEY))) return null;
+  return loginPage(false, true);
+}
+
+async function adminLogin(req: Request, env: Env): Promise<Response> {
+  if (!env.ADMIN_KEY) return adminGate(req, env) as Promise<Response>;
+  const form = await req.formData().catch(() => null);
+  const want = await adminToken(env.ADMIN_KEY);
+  if (!sameText(await adminToken(String(form?.get('pw') ?? '')), want)) return loginPage(true, true);
+  const back = new URL(req.headers.get('referer') ?? '/stats', req.url).pathname;
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: back === '/errors' ? '/errors' : '/stats',
+      'set-cookie': `${ADMIN_COOKIE}=${want}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict`,
+      'cache-control': 'no-store',
+    },
+  });
+}
+
+/**
+ * Begrenzung je IP-Adresse und Minute für alles, was schreibt oder einen Tisch öffnet. Anmeldungen und neue
+ * Konten haben eine eigene, knappe Grenze (LOGIN_LIMITER), der Rest eine großzügige (LIMITER).
+ */
+function limitBucket(req: Request, url: URL, env: Env): { limiter: RateLimit; bucket: string } | null {
+  const p = url.pathname;
+  if (req.method === 'OPTIONS' || (req.method === 'GET' && !p.startsWith('/room/'))) return null;
+  if (p === '/liga/konto-neu' || p === '/admin-login' || p === '/beta-login') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'login' } : null;
+  const bucket = p.startsWith('/room/') ? 'room' : p.startsWith('/liga/') ? 'liga' : p.startsWith('/push/') ? 'push' : p === '/errors' || p === '/stats' ? 'report' : null;
+  return bucket && env.LIMITER ? { limiter: env.LIMITER, bucket } : null;
+}
+
+async function rateLimit(req: Request, url: URL, env: Env): Promise<Response | null> {
+  const b = limitBucket(req, url, env);
+  if (!b) return null;
+  const ip = req.headers.get('cf-connecting-ip') ?? 'unbekannt';
+  return (await b.limiter.limit({ key: `${b.bucket}:${ip}` })).success ? null : tooMany();
+}
+
+const tooMany = () => new Response('Zu viele Anfragen, bitte kurz warten.', { status: 429, headers: { 'retry-after': '60', 'access-control-allow-origin': '*', 'content-type': 'text/plain; charset=utf-8' } });
+
 const ratingsStub = (env: Env) => env.RATINGS.get(env.RATINGS.idFromName('global'));
 
 /** POST: Ereignis zählen (von der App, mit CORS). GET: Übersicht mit Fehlern der letzten Tage. */
 async function statsRoute(req: Request, url: URL, env: Env): Promise<Response> {
-  const cors = { 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' };
   const stub = env.STATS!.get(env.STATS!.idFromName('stats'));
   if (req.method === 'POST') {
     const r = await stub.fetch('https://stats/add', { method: 'POST', body: await req.text() });
-    return new Response(r.body, { status: r.status, headers: cors });
+    return new Response(r.body, { status: r.status, headers: postCors(req) });
   }
   if (req.method !== 'GET') return new Response('Nicht erlaubt', { status: 405 });
+  const denied = await adminGate(req, env);
+  if (denied) return denied;
   const data = (await (await stub.fetch('https://stats/days')).json()) as { days: StatsDay[]; totals: Record<string, number> };
   if (url.searchParams.get('format') === 'json') return Response.json(data, { headers: { 'cache-control': 'no-store' } });
   let errors: ErrorSummary[] | null = null;

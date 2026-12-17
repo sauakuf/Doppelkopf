@@ -100,7 +100,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 3000);
     fetch(new URL('./server-info', location.href), { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ doppelkopf?: number }>) : null))
       .then((j: { doppelkopf?: number } | null) => {
         if (j?.doppelkopf) update({ serverUrl: new URL('.', location.href).origin, way: 'server' });
       })

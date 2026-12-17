@@ -8,6 +8,7 @@ import { installErrorReporting } from './error-report';
 import { trackStart } from './usage-stats';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { consumeLoginLink } from './account';
+import { upgradeBeta } from './beta';
 
 // Alle Kartenbilder vorladen, damit gelegte Karten sofort erscheinen.
 for (const name of [...createDeck().map(cardId), 'back']) new Image().src = `${import.meta.env.BASE_URL}cards/${name}.webp`;
@@ -19,6 +20,8 @@ installErrorReporting();
 trackStart();
 // Anmeldelink eines Spielerkontos (…/?konto=CODE) übernehmen.
 void consumeLoginLink();
+// Beta-Passwort nur noch als Prüfwert speichern und senden.
+void upgradeBeta();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
