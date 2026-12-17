@@ -1,0 +1,151 @@
+import type { SessionState } from '@doppelkopf/skat-engine';
+import { Dialog } from '../../components/Dialog';
+import { type SkatDeck } from './cards';
+import { declarationLabel, minus, signed } from './labels';
+
+export interface SheetRow {
+  no: number;
+  label: string;
+  /** Eintrag je Tischspieler (null = kein Eintrag). */
+  entries: (number | null)[];
+  bock: number;
+}
+
+/** Zeilen der Spielliste: Eintrag beim Alleinspieler (Ramsch: bei den Verlierern), dazu laufende Summen. */
+export function sheetRows(s: SessionState, deck: SkatDeck): SheetRow[] {
+  return s.games.map((g, i) => {
+    const r = g.report.result;
+    const entries: (number | null)[] = s.players.map(() => null);
+    let label: string;
+    if (r.type === 'eingepasst') label = 'eingepasst';
+    else if (r.type === 'ramsch') {
+      label = r.ramsch?.durchmarsch != null ? 'Ramsch, Durchmarsch' : 'Ramsch';
+      g.seatPlayers.forEach((p, seat) => {
+        if (r.scores[seat]) entries[p] = r.scores[seat]!;
+      });
+    } else {
+      label = `${r.declaration ? declarationLabel(r.declaration, deck) : ''}${r.won ? '' : ' (verloren)'}`;
+      entries[g.seatPlayers[r.soloist!]!] = r.listValue;
+    }
+    return { no: i + 1, label, entries, bock: r.bockFactor };
+  });
+}
+
+/** Gewonnene und verlorene Spiele je Tischspieler (für Seeger-Fabian). */
+export function wonLost(s: SessionState): { won: number; lost: number }[] {
+  const out = s.players.map(() => ({ won: 0, lost: 0 }));
+  for (const g of s.games) {
+    const r = g.report.result;
+    if (r.type !== 'spiel') continue;
+    const p = g.seatPlayers[r.soloist!]!;
+    if (r.won) out[p]!.won++;
+    else out[p]!.lost++;
+  }
+  return out;
+}
+
+export function ScoreSheet({ session, deck, onClose }: { session: SessionState; deck: SkatDeck; onClose: () => void }) {
+  const rows = sheetRows(session, deck);
+  const sums = session.players.map(() => 0);
+  const wl = wonLost(session);
+  const sf = session.settings.rules.scoring === 'seeger-fabian';
+  const bonus = session.players.length === 4 ? 30 : 40;
+  return (
+    <Dialog title="Spielliste" wide onClose={onClose}>
+      {rows.length === 0 ? (
+        <p>Noch keine Spiele.</p>
+      ) : (
+        <div className="sheet-wrap">
+          <table className="sheet">
+            <thead>
+              <tr>
+                <th scope="col">Nr.</th>
+                <th scope="col">Spiel</th>
+                {session.players.map((p, i) => (
+                  <th key={i} scope="col">
+                    {p.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.no}>
+                  <td>{r.no}</td>
+                  <td>
+                    {r.label}
+                    {r.bock > 1 && <span className="small"> · Bock ×{r.bock}</span>}
+                  </td>
+                  {r.entries.map((e, i) => {
+                    if (e !== null) sums[i]! += e;
+                    return (
+                      <td key={i} className={e === null ? 'empty' : e < 0 ? 'minus' : 'plus'}>
+                        {e === null ? '' : minus(sums[i]!)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colSpan={2}>
+                  Summe Spielwerte
+                </th>
+                {sums.map((v, i) => (
+                  <td key={i}>{minus(v)}</td>
+                ))}
+              </tr>
+              {sf && (
+                <>
+                  <tr>
+                    <th scope="row" colSpan={2}>
+                      Gewonnen / verloren
+                    </th>
+                    {wl.map((x, i) => (
+                      <td key={i}>
+                        {x.won} / {x.lost}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row" colSpan={2}>
+                      (Gewonnen − verloren) × 50
+                    </th>
+                    {wl.map((x, i) => (
+                      <td key={i}>{signed((x.won - x.lost) * 50)}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row" colSpan={2}>
+                      Verlorene Spiele der anderen × {bonus}
+                    </th>
+                    {wl.map((_, i) => (
+                      <td key={i}>{signed(wl.reduce((s, x, j) => s + (j === i ? 0 : x.lost), 0) * bonus)}</td>
+                    ))}
+                  </tr>
+                </>
+              )}
+              <tr className="total">
+                <th scope="row" colSpan={2}>
+                  {sf ? 'Wertung (Seeger-Fabian)' : 'Wertung'}
+                </th>
+                {session.totals.map((v, i) => (
+                  <td key={i}>{minus(v)}</td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      <p className="small">
+        In der Liste steht beim Alleinspieler die laufende Summe seiner Spielwerte; verlorene Spiele zählen doppelt negativ. Beim Ramsch werden die Minuspunkte beim Verlierer eingetragen.
+      </p>
+      <div className="row end">
+        <button className="primary" onClick={onClose}>
+          Schließen
+        </button>
+      </div>
+    </Dialog>
+  );
+}

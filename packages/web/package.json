@@ -22,6 +22,7 @@
     "@capacitor/ios": "^9.1.0",
     "@capacitor/local-notifications": "^9.0.0",
     "@doppelkopf/engine": "*",
+    "@doppelkopf/skat-engine": "*",
     "peerjs": "^1.5.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

@@ -1,0 +1,490 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  type Card,
+  type Declaration,
+  type GameAction,
+  type GameState,
+  type Seat,
+  canSchieben,
+  cardId,
+  checkDeclaration,
+  currentWinningPlayIndex,
+  hinterhandOf,
+  legalBids,
+  legalKontra,
+  legalPlays,
+  maxBid,
+  mittelhandOf,
+  sameCard,
+  sortHand,
+  totalDeals,
+  vorhandOf,
+} from '@doppelkopf/skat-engine';
+import { BACK } from '../../table-info';
+import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
+import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, signed } from './labels';
+import { type SkatTable, humanSeat, skatAct, skatBotMove, skatName, skatNextGame } from './skat-table';
+import { useBotLoop } from './useBotLoop';
+
+export function CardImg({ card, deck, className }: { card: Card; deck: SkatDeck; className?: string }) {
+  return <img className={className} src={skatCardSrc(card, deck)} alt="" draggable={false} />;
+}
+
+/** Bildschirmposition eines Sitzes aus Sicht des Menschen bei drei Spielern. */
+const POS3 = ['bottom', 'left', 'right'] as const;
+const posOf3 = (seat: number, human: number) => POS3[(seat - human + 3) % 3]!;
+
+function roleOf(g: GameState, s: Seat): string {
+  if (s === vorhandOf(g)) return 'Vorhand';
+  if (s === mittelhandOf(g)) return 'Mittelhand';
+  if (s === hinterhandOf(g)) return 'Hinterhand';
+  return '';
+}
+
+/** Was ein Sitz beim Reizen zuletzt gesagt hat. */
+function bidStatus(g: GameState, s: Seat): string {
+  if (g.bidding.passed.includes(s)) return 'passe';
+  const last = [...g.actions].reverse().find((a) => (a.type === 'bid' || a.type === 'hold') && a.seat === s);
+  if (!last) return '';
+  return last.type === 'bid' ? `sagt ${last.value}` : `hält ${g.bidding.reached[s]}`;
+}
+
+export function botDelay(g: GameState): number {
+  if (g.phase === 'finished') return -1;
+  if (g.phase === 'playing' && g.tricks.length > 0 && (g.currentTrick?.plays.length ?? 0) === 0) return 1300;
+  if (g.phase === 'bidding') return 650;
+  return 750;
+}
+
+export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void }) {
+  const g = table.game;
+  const h = humanSeat(table);
+  const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [handDeclare, setHandDeclare] = useState(false);
+  useEffect(() => {
+    setPicked([]);
+    setHandDeclare(false);
+  }, [g.phase, g.initialSkat]);
+
+  const act = (a: GameAction) => setTable(skatAct(table, a));
+  useBotLoop(table, paused, skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
+
+  const myTurn = g.turn === h;
+  const legal = g.phase === 'playing' && myTurn ? legalPlays(g) : [];
+  const hand = sortHand(g.hands[h]!, g.kind);
+  const others = ([0, 1, 2] as Seat[]).filter((s) => s !== h);
+
+  const onCard = (c: Card) => {
+    if (g.phase === 'playing' && myTurn && legal.some((x) => sameCard(x, c))) act({ type: 'play', seat: h, card: cardId(c) });
+    else if (g.phase === 'discard' && myTurn) {
+      if (g.kind === 'ramsch' && !canSchieben(g, c)) return;
+      const id = cardId(c);
+      setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < 2 ? [...p, id] : [p[1]!, id]));
+    }
+  };
+
+  const ouvert = !!g.declaration?.ouvert && g.phase !== 'skat' && g.phase !== 'bidding';
+  const current = g.currentTrick?.plays ?? [];
+  const last = g.tricks[g.tricks.length - 1];
+  const showingLast = current.length === 0 && !!last;
+  const plays = showingLast ? last.plays : current;
+  const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : g.phase === 'playing' ? currentWinningPlayIndex(g) : null;
+
+  let status = '';
+  if (g.phase === 'playing') {
+    const who = myTurn ? 'Du bist dran' : g.turn !== null ? `${name(g.turn)} spielt …` : '';
+    status = showingLast ? `Stich an ${last.winner === h ? 'dich' : name(last.winner)} (${last.eyes} Augen). ${who}` : who;
+  } else if (g.phase !== 'finished' && !myTurn && g.turn !== null) status = `${name(g.turn)} überlegt …`;
+
+  const gameNo = Math.min(table.session.dealsDone + 1, totalDeals(table.session));
+  return (
+    <main className="layout skat-layout">
+      <section className="table skat3" aria-label="Spieltisch">
+        <div className="skat-info" aria-live="polite">
+          <span>
+            {table.session.finished ? `Liste beendet nach ${table.session.games.length} Spielen` : `Spiel ${gameNo} von ${totalDeals(table.session)}`}
+          </span>
+          {g.config.bockFactor > 1 && <span className="badge kontra">Bock ×{g.config.bockFactor}</span>}
+          {g.config.forceRamsch && <span className="badge">Ramschrunde</span>}
+          {g.declaration && g.soloist !== null && (
+            <span className="contract">
+              {name(g.soloist)} {g.soloist === h ? 'spielst' : 'spielt'} {declarationLabel(g.declaration, deck)}, gereizt bis {g.bid}
+            </span>
+          )}
+          {g.kind === 'ramsch' && <span className="contract">Ramsch{g.schieben.some((x) => x.geschoben) ? `, ${g.schieben.filter((x) => x.geschoben).length}× geschoben` : ''}</span>}
+          {g.kontra.map((k, i) => (
+            <span key={i} className={`badge ${k.level === 'kontra' || k.level === 'bock' ? 'kontra' : 're'}`}>
+              {name(k.seat)}: {KONTRA_LABEL[k.level]}
+            </span>
+          ))}
+        </div>
+        <div className="skat-pile" aria-label="Skat">
+          {g.phase === 'finished' ? (
+            <>
+              <span className="small">Skat</span>
+              {g.initialSkat.map((c) => (
+                <span key={cardId(c)} role="img" aria-label={skatCardLabel(c, deck)}>
+                  <CardImg card={c} deck={deck} />
+                </span>
+              ))}
+            </>
+          ) : g.skat.length > 0 ? (
+            <>
+              <span className="small">Skat</span>
+              {g.skat.map((_, i) => (
+                <img key={i} src={BACK} alt="" />
+              ))}
+            </>
+          ) : null}
+        </div>
+        {others.map((s) => (
+          <div key={s} className={`opp ${posOf3(s, h)}`}>
+            <div className={`seatinfo ${g.turn === s ? 'active' : ''}`}>
+              <b>{name(s)}</b>
+              <span className="badges">
+                <span className="badge quiet">{roleOf(g, s)}</span>
+                {s === hinterhandOf(g) && <span className="badge quiet">gibt</span>}
+                {g.phase === 'bidding' && bidStatus(g, s) && <span className="badge said">{bidStatus(g, s)}</span>}
+                {g.soloist === s && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
+              </span>
+              <span className="tricks">{g.tricks.filter((t) => t.winner === s).length} Stiche</span>
+            </div>
+            {ouvert && g.soloist === s ? (
+              <div className="open-hand">
+                {sortHand(g.hands[s]!, g.kind).map((c) => (
+                  <span key={cardId(c)} role="img" aria-label={skatCardLabel(c, deck)}>
+                    <CardImg card={c} deck={deck} />
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="backs" aria-label={`${g.hands[s]!.length} Karten`}>
+                {g.hands[s]!.map((_, i) => (
+                  <img key={i} src={BACK} alt="" />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="trickzone">
+          <div className={`trick three ${showingLast ? 'done' : ''}`} role="group" aria-label={showingLast ? 'Letzter Stich' : 'Stich'}>
+            {plays.map((p, i) => (
+              <span
+                key={cardId(p.card)}
+                role="img"
+                aria-label={`${name(p.seat)}: ${skatCardLabel(p.card, deck)}`}
+                className={`tc ${posOf3(p.seat, h)} ${i === best ? 'best' : ''}`}
+                style={{ zIndex: i + 1 }}
+              >
+                <CardImg card={p.card} deck={deck} />
+              </span>
+            ))}
+          </div>
+          <p className="status">
+            {status}
+            {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, 10)}</span>}
+          </p>
+        </div>
+        <div className="me">
+          <div className={`seatinfo ${myTurn ? 'active' : ''}`}>
+            <b>Du</b>
+            <span className="badges">
+              <span className="badge quiet">{roleOf(g, h)}</span>
+              {h === hinterhandOf(g) && <span className="badge quiet">gibst</span>}
+              {g.phase === 'bidding' && bidStatus(g, h) && <span className="badge said">{bidStatus(g, h).replace('sagt', 'sagst').replace('hält', 'hältst')}</span>}
+              {g.soloist === h && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
+            </span>
+            <span className="tricks">{g.tricks.filter((t) => t.winner === h).length} Stiche</span>
+          </div>
+          <ActionPanel table={table} act={act} setTable={setTable} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} />
+          <div className="hand skat-hand" role="group" aria-label="Deine Karten">
+            {hand.map((c) => {
+              const id = cardId(c);
+              const playable = legal.some((x) => sameCard(x, c));
+              const selectable = g.phase === 'discard' && myTurn && (g.kind !== 'ramsch' || canSchieben(g, c));
+              const isPicked = picked.includes(id);
+              const fromSkat = g.phase === 'discard' && g.initialSkat.some((x) => sameCard(x, c)) && g.kind !== 'ramsch';
+              return (
+                <button
+                  key={id}
+                  className={`card ${playable || selectable ? 'playable' : ''} ${isPicked ? 'picked' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
+                  aria-label={`${skatCardLabel(c, deck)}${fromSkat ? ', aus dem Skat' : ''}${isPicked ? ', ausgewählt' : ''}`}
+                  aria-pressed={selectable ? isPicked : undefined}
+                  disabled={!playable && !selectable}
+                  onClick={() => onCard(c)}
+                >
+                  <CardImg card={c} deck={deck} />
+                  {fromSkat && <span className="from-skat" aria-hidden="true">Skat</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+const KINDS: Declaration['kind'][] = ['kreuz', 'pik', 'herz', 'karo', 'grand', 'null'];
+
+function ActionPanel({
+  table,
+  act,
+  setTable,
+  picked,
+  handDeclare,
+  setHandDeclare,
+  deck,
+  name,
+  onNew,
+  onSheet,
+}: {
+  onNew: () => void;
+  onSheet: () => void;
+  table: SkatTable;
+  act: (a: GameAction) => void;
+  setTable: (t: SkatTable) => void;
+  picked: string[];
+  handDeclare: boolean;
+  setHandDeclare: (v: boolean) => void;
+  deck: SkatDeck;
+  name: (s: number) => string;
+}) {
+  const g = table.game;
+  const h = humanSeat(table);
+  const myTurn = g.turn === h;
+  const hand = g.hands[h]!;
+
+  if (g.phase === 'finished') {
+    const r = g.result!;
+    const mine = r.scores[h]!;
+    const done = table.session.finished;
+    return (
+      <div className="panel skat-result" role="status">
+        <p>
+          <b>{resultText(r, name, deck)}</b>
+        </p>
+        {r.type === 'spiel' && (
+          <p className="small">
+            Spielwert {r.value}
+            {r.kontraFactor > 1 ? ` (mit Kontra ×${r.kontraFactor})` : ''}
+            {r.bockFactor > 1 ? ` (Bock ×${r.bockFactor})` : ''}. Für dich: {signed(mine)}.
+          </p>
+        )}
+        {r.type === 'ramsch' && <p className="small">Für dich: {signed(mine)}.</p>}
+        {done ? (
+          <>
+            <p>
+              <b>Die Liste ist beendet.</b> {table.session.players.map((p, i) => `${i === 0 ? 'Du' : p.name} ${minus(table.session.totals[i]!)}`).join(' · ')}
+            </p>
+            <div className="row">
+              <button className="primary" autoFocus onClick={onSheet}>
+                Spielliste
+              </button>
+              <button onClick={onNew}>Neue Liste</button>
+            </div>
+          </>
+        ) : (
+          <div className="row">
+            <button className="primary" autoFocus onClick={() => setTable(skatNextGame(table))}>
+              {table.session.dealsDone + 1 >= totalDeals(table.session) ? 'Liste abschließen' : 'Nächstes Spiel'}
+            </button>
+            <button onClick={onSheet}>Spielliste</button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (g.phase === 'playing') {
+    const k = legalKontra(g, h);
+    if (k.length === 0) return null;
+    return (
+      <div className="announce">
+        {k.map((level) => (
+          <button key={level} className={`ann ${level === 'kontra' || level === 'bock' ? 'kontra' : 're'}`} onClick={() => act({ type: 'kontra', seat: h, level })}>
+            {KONTRA_LABEL[level]}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  if (!myTurn) return null;
+
+  if (g.phase === 'bidding') {
+    const b = g.bidding;
+    const est = maxBid(hand);
+    const tip = <p className="small">Schätzung für dein Blatt: {est >= 18 ? `bis etwa ${est}` : 'eher passen'}.</p>;
+    if (b.awaitingAnswer) {
+      return (
+        <div className="panel bid-panel">
+          <p>
+            {name(b.sayer!)} sagt <b>{b.value}</b>. Hältst du?
+          </p>
+          {tip}
+          <div className="row">
+            <button className="primary" onClick={() => act({ type: 'hold', seat: h })}>
+              Ja ({b.value})
+            </button>
+            <button onClick={() => act({ type: 'pass', seat: h })}>Passe</button>
+          </div>
+        </div>
+      );
+    }
+    if (b.stage === 3) {
+      return (
+        <div className="panel bid-panel">
+          <p>Die anderen haben gepasst. Möchtest du spielen?</p>
+          {tip}
+          <div className="row">
+            <button className="primary" onClick={() => act({ type: 'bid', seat: h, value: 18 })}>
+              Ich spiele (18)
+            </button>
+            <button onClick={() => act({ type: 'pass', seat: h })}>{g.config.rules.ramsch ? 'Passe (Ramsch)' : 'Passe (neu geben)'}</button>
+          </div>
+        </div>
+      );
+    }
+    const bids = legalBids(g).slice(0, 4);
+    return (
+      <div className="panel bid-panel">
+        <p>
+          Du reizt {name(b.listener)}
+          {b.value > 0 ? `, zuletzt ${b.value}` : ''}.
+        </p>
+        {tip}
+        <div className="row">
+          {bids.map((v, i) => (
+            <button key={v} className={i === 0 ? 'primary' : ''} onClick={() => act({ type: 'bid', seat: h, value: v })}>
+              {v}
+            </button>
+          ))}
+          <button onClick={() => act({ type: 'pass', seat: h })}>Passe</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (g.phase === 'skat' && !handDeclare) {
+    return (
+      <div className="panel">
+        <p>
+          Du spielst, gereizt bis <b>{g.bid}</b>. Skat aufnehmen oder Hand spielen?
+        </p>
+        <div className="row">
+          <button className="primary" onClick={() => act({ type: 'pickup', seat: h })}>
+            Skat aufnehmen
+          </button>
+          <button onClick={() => setHandDeclare(true)}>Hand spielen</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (g.phase === 'schieben') {
+    const n = g.schieben.filter((x) => x.geschoben).length;
+    return (
+      <div className="panel">
+        <p>
+          Schieberamsch{n ? ` (schon ${n}× geschoben)` : ''}: Skat aufnehmen und zwei Karten weiterschieben, oder ungesehen weitergeben?
+        </p>
+        <div className="row">
+          <button className="primary" onClick={() => act({ type: 'pickup', seat: h })}>
+            Aufnehmen
+          </button>
+          <button onClick={() => act({ type: 'schieben', seat: h })}>Weitergeben</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (g.phase === 'discard') {
+    const ramsch = g.kind === 'ramsch';
+    return (
+      <div className="panel">
+        <p>
+          {ramsch
+            ? `Wähle zwei Karten zum Weiterschieben${g.config.rules.schiebenBuben ? '' : ` (keine ${jackName(deck)})`}.`
+            : 'Wähle zwei Karten zum Drücken. Ihre Augen zählen für dich.'}
+        </p>
+        <div className="row">
+          <button
+            className="primary"
+            disabled={picked.length !== 2}
+            onClick={() => act({ type: 'discard', seat: h, cards: [picked[0]!, picked[1]!] })}
+          >
+            {ramsch ? 'Schieben' : 'Drücken'} ({picked.length}/2)
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return <DeclarePanel g={g} h={h} act={act} deck={deck} onBack={g.phase === 'skat' ? () => setHandDeclare(false) : undefined} />;
+}
+
+function DeclarePanel({ g, h, act, deck, onBack }: { g: GameState; h: Seat; act: (a: GameAction) => void; deck: SkatDeck; onBack?: () => void }) {
+  const hand = g.phase === 'skat';
+  const [kind, setKind] = useState<Declaration['kind']>('grand');
+  const [level, setLevel] = useState<'' | 'schneider' | 'schwarz'>('');
+  const [ouvert, setOuvert] = useState(false);
+  const isNull = kind === 'null';
+  const d: Declaration = {
+    kind,
+    hand,
+    schneider: !isNull && (level !== '' || ouvert),
+    schwarz: !isNull && (level === 'schwarz' || ouvert),
+    ouvert,
+  };
+  const err = checkDeclaration(g, h, d);
+  const cards = [...g.hands[h]!, ...g.discarded];
+  const min = minimumValue(d, cards);
+  return (
+    <div className="panel declare-panel">
+      <p>
+        Was spielst du{hand ? ' (Hand)' : ''}? Gereizt bis <b>{g.bid}</b>.
+      </p>
+      <div className="row" role="group" aria-label="Spielart">
+        {KINDS.map((k) => (
+          <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? 'primary' : ''} onClick={() => setKind(k)}>
+            {kindName(k, deck)}
+          </button>
+        ))}
+      </div>
+      {(hand || isNull) && (
+        <div className="row" role="group" aria-label="Zusätze">
+          {hand && !isNull && (
+            <select aria-label="Ansage" value={ouvert ? 'schwarz' : level} disabled={ouvert} onChange={(e) => setLevel(e.target.value as typeof level)}>
+              <option value="">ohne Ansage</option>
+              <option value="schneider">Schneider angesagt</option>
+              <option value="schwarz">Schwarz angesagt</option>
+            </select>
+          )}
+          <label className="check">
+            <input type="checkbox" checked={ouvert} onChange={(e) => setOuvert(e.target.checked)} />
+            <span>ouvert (offen)</span>
+          </label>
+        </div>
+      )}
+      <p className="small">
+        {isNull
+          ? `Null ist ${min} wert.`
+          : `Spielwert mindestens ${min}${hand ? ' (Spitzen im Skat können ihn ändern)' : ''}.`}
+        {min < g.bid && <b className="re"> Das reicht nicht für {g.bid}: überreizt.</b>}
+      </p>
+      {err && <p className="small">{err}</p>}
+      <div className="row">
+        {onBack && (
+          <button type="button" onClick={onBack}>
+            Zurück
+          </button>
+        )}
+        <button className="primary" disabled={!!err} onClick={() => act({ type: 'declare', seat: h, declaration: d })}>
+          {declarationLabel(d, deck)} ansagen
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -894,3 +894,37 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 
 /* Platzhaltertext in Eingabefeldern: Farbe der Umgebung statt Browser-Grau (das auf dunklem Tisch zu schwach ist). */
 ::placeholder { color: var(--muted); opacity: 0.85; }
+
+/* ---- Skat und Bauernskat ---- */
+.skat-layout { grid-template-columns: minmax(0, 1fr); }
+.table.skat3 { grid-template-areas: 'info info info' 'left pile right' 'left mid right' 'me me me'; grid-template-rows: auto auto 1fr auto; }
+.table.bauern { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'info' 'top' 'mid' 'me'; grid-template-rows: auto auto 1fr auto; }
+.skat-info { grid-area: info; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; align-items: center; color: var(--muted); }
+.skat-info .contract { color: var(--ink); font-weight: 700; }
+.skat-pile { grid-area: pile; display: flex; gap: 6px; justify-content: center; align-items: center; min-height: calc(var(--cw) * 0.6 * 1.423); color: var(--muted); }
+.skat-pile img { width: calc(var(--cw) * 0.6); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
+.trick.three { width: calc(var(--cw) * 3); height: calc(var(--ch) * 1.7); }
+.trick.two { width: calc(var(--cw) * 1.7); height: calc(var(--ch) * 1.8); }
+.open-hand { display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(var(--cw) * 3); padding-left: calc(var(--cw) * 0.2); }
+.open-hand img { width: calc(var(--cw) * 0.55); margin-left: calc(var(--cw) * -0.2); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
+.from-skat { position: absolute; top: 4px; left: 50%; transform: translate(-50%, -8px); font-size: 0.6875rem; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); pointer-events: none; }
+.skat-result, .bid-panel, .declare-panel { text-align: center; }
+.skat-result p, .bid-panel p, .declare-panel p { margin: 4px 0; }
+.skat-result .row, .bid-panel .row, .declare-panel .row { justify-content: center; }
+.stacks { --sw: min(calc(var(--cw) * 0.85), calc((100vw - 80px) / 8)); display: flex; gap: 6px; justify-content: center; }
+.stack { position: relative; width: var(--sw); height: calc(var(--sw) * 1.423 + 14px); flex: none; }
+.stack .under { position: absolute; top: 0; left: 0; width: 100%; border-radius: 5px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.stack .card { position: absolute; top: 14px; left: 0; width: 100%; margin: 0; display: block; }
+.stack .card img { width: 100%; display: block; border-radius: 5px; }
+.stacks.mine .card.playable img { transform: translateY(-6px); }
+.gear-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sheet-wrap { overflow: auto; max-height: 60vh; }
+.sheet { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
+.sheet th, .sheet td { padding: 4px 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.15); text-align: right; white-space: nowrap; }
+.sheet td:nth-child(2), .sheet thead th:nth-child(2), .sheet tfoot th { text-align: left; white-space: normal; }
+.sheet td.minus { color: #a5321f; }
+.sheet tr.total th, .sheet tr.total td { font-weight: 700; border-top: 2px solid rgba(34, 29, 20, 0.4); }
+.lesson-cards { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.lesson-cards img { width: 64px; border-radius: 5px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); display: block; }
+.game-pick { display: grid; gap: 8px; }
+.skat-hand .card:disabled, .stacks .card:disabled { opacity: 1; cursor: default; }

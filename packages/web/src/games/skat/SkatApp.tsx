@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react';
+import { GearMenu } from '../../components/GameScreen';
+import { SKAT_DECKS } from './cards';
+import { BauernScreen } from './BauernScreen';
+import { ScoreSheet } from './ScoreSheet';
+import { BauernSetup, SkatSetup } from './SkatSetup';
+import { SkatScreen } from './SkatScreen';
+import { BAUERN_TUTORIAL_PAGE, SkatTutorial } from './SkatTutorial';
+import { type GameChoice, TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
+import {
+  type BauernTable,
+  type SkatTable,
+  loadBauernTable,
+  loadSkatTable,
+  newBauernTable,
+  newSkatTable,
+  saveBauernTable,
+  saveSkatTable,
+} from './skat-table';
+
+const TUTORIAL_SEEN = 'skat.tutorial.v1';
+const seenTutorial = () => {
+  try {
+    return localStorage.getItem(TUTORIAL_SEEN) === '1';
+  } catch {
+    return true;
+  }
+};
+
+/** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
+export function SkatApp({ game, onSwitch, paused }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean }) {
+  const [prefs, updatePrefs] = useSkatPrefs();
+  const [skat, setSkat] = useState<SkatTable | null>(loadSkatTable);
+  const [bauern, setBauern] = useState<BauernTable | null>(loadBauernTable);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [tutorial, setTutorial] = useState<number | null>(() => (seenTutorial() ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
+  useEffect(() => saveSkatTable(skat), [skat]);
+  useEffect(() => saveBauernTable(bauern), [bauern]);
+  const closeTutorial = () => {
+    setTutorial(null);
+    try {
+      localStorage.setItem(TUTORIAL_SEEN, '1');
+    } catch {
+      // egal
+    }
+  };
+  const current = game === 'skat' ? skat : bauern;
+  // Ohne laufendes Spiel gleich die Einstellungen zeigen (nach dem Tutorial).
+  const needsSetup = !current && tutorial === null;
+  const dialogs = setupOpen || sheetOpen || tutorial !== null || needsSetup || paused;
+  const deck = prefs.deck;
+  const title = game === 'skat' ? 'Skat' : 'Bauernskat';
+
+  return (
+    <div className="app skat-app">
+      <header className="bar">
+        <h1>{title}</h1>
+        <div className="info" />
+        <div className="tools">
+          {game === 'skat' && skat && (
+            <button onClick={() => setSheetOpen(true)} title="Spielliste nach Seeger-Fabian">
+              Spielliste
+            </button>
+          )}
+          <GearMenu>
+            <button className="primary" onClick={onSwitch}>
+              Spiel wechseln
+            </button>
+            <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
+            <button onClick={() => setTutorial(game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0)}>Regeln lernen</button>
+            <div className="gear-row" role="group" aria-label="Blatt">
+              <span className="small">Blatt:</span>
+              {SKAT_DECKS.map((d) => (
+                <button key={d.id} aria-pressed={deck === d.id} onClick={() => updatePrefs({ deck: d.id })}>
+                  {d.name}
+                </button>
+              ))}
+            </div>
+            <div className="gear-row" role="group" aria-label="Tempo der Computer">
+              <span className="small">Tempo:</span>
+              {(['ruhig', 'normal', 'schnell'] as const).map((t) => (
+                <button key={t} aria-pressed={prefs.tempo === t} onClick={() => updatePrefs({ tempo: t })}>
+                  {t[0]!.toUpperCase() + t.slice(1)}
+                </button>
+              ))}
+            </div>
+          </GearMenu>
+        </div>
+      </header>
+      {game === 'skat' && skat && <SkatScreen table={skat} setTable={setSkat} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} />}
+      {game === 'bauernskat' && bauern && <BauernScreen table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
+      {tutorial !== null && <SkatTutorial deck={deck} start={tutorial} onClose={closeTutorial} />}
+      {(setupOpen || needsSetup) &&
+        (game === 'skat' ? (
+          <SkatSetup
+            onCancel={() => (current ? setSetupOpen(false) : onSwitch())}
+            onStart={(o) => {
+              setSkat(newSkatTable(o));
+              setSetupOpen(false);
+            }}
+          />
+        ) : (
+          <BauernSetup
+            onCancel={() => (current ? setSetupOpen(false) : onSwitch())}
+            onStart={(o) => {
+              setBauern(newBauernTable(o.rules, o.level, o.games));
+              setSetupOpen(false);
+            }}
+          />
+        ))}
+      {sheetOpen && skat && <ScoreSheet session={skat.session} deck={deck} onClose={() => setSheetOpen(false)} />}
+    </div>
+  );
+}
