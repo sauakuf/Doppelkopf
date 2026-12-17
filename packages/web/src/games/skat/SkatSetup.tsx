@@ -1,0 +1,290 @@
+import { useState } from 'react';
+import {
+  type BauernBotLevel,
+  type BauernRules,
+  type BockTrigger,
+  type RuleSet,
+  type SkatBotLevel,
+  BAUERN_BOT_LEVELS,
+  BAUERN_RULES,
+  BOCK_TRIGGERS,
+  ISKO_RULES,
+  KNEIPE_RULES,
+  SKAT_BOT_LEVELS,
+} from '@doppelkopf/skat-engine';
+import { Dialog } from '../../components/Dialog';
+import type { SkatTableOptions } from './skat-table';
+
+export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
+const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
+  random: 'legt irgendeine erlaubte Karte',
+  leicht: 'reizt nach Gefühl und spielt nach Faustregeln',
+  mittel: 'probiert mögliche Kartenverteilungen durch',
+  schwer: 'rechnet gründlicher, braucht etwas länger',
+};
+export const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel' };
+
+const BOCK_LABEL: Record<BockTrigger, string> = {
+  'kontra-verloren': 'verlorenes Kontra-Spiel',
+  re: 'Re gesagt',
+  sechzig: '60:60',
+  schneider: 'Schneider',
+  schwarz: 'Schwarz',
+  'grand-hand': 'Grand Hand',
+  ueberreizt: 'überreizt',
+};
+
+const PRESETS: { id: string; name: string; text: string; rules: RuleSet }[] = [
+  { id: 'isko', name: 'Turnier (ISkO)', text: 'Internationale Skatordnung: Seeger-Fabian, kein Ramsch, kein Kontra.', rules: ISKO_RULES },
+  { id: 'kneipe', name: 'Kneipe', text: 'Mit Ramsch, Kontra/Re und Bockrunden.', rules: KNEIPE_RULES },
+];
+
+const SETUP_KEY = 'skat.setup.v1';
+function loadSetup(): SkatTableOptions {
+  const d: SkatTableOptions = { rules: ISKO_RULES, rounds: 4, levels: ['mittel', 'mittel'] };
+  try {
+    const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SkatTableOptions>;
+    return {
+      rules: { ...ISKO_RULES, ...(r.rules ?? {}), bockTriggers: { ...ISKO_RULES.bockTriggers, ...(r.rules?.bockTriggers ?? {}) } },
+      rounds: [2, 4, 8, 12].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
+      levels: Array.isArray(r.levels) && r.levels.length === 2 && r.levels.every((l) => SKAT_BOT_LEVELS.includes(l)) ? (r.levels as [SkatBotLevel, SkatBotLevel]) : d.levels,
+    };
+  } catch {
+    return d;
+  }
+}
+
+function Check({ label, checked, onChange, disabled, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; hint?: string }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {label}
+        {hint && <span className="small"> ({hint})</span>}
+      </span>
+    </label>
+  );
+}
+
+export function SkatRulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r: RuleSet) => void }) {
+  const set = (p: Partial<RuleSet>) => onChange({ ...rules, ...p });
+  const preset = PRESETS.find((p) => JSON.stringify(p.rules) === JSON.stringify(rules));
+  return (
+    <>
+      <div className="row" role="group" aria-label="Regelvorlage">
+        {PRESETS.map((p) => (
+          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange(JSON.parse(JSON.stringify(p.rules)) as RuleSet)}>
+            <b>{p.name}</b>
+            <span className="small">{p.text}</span>
+          </button>
+        ))}
+      </div>
+      {!preset && <p className="small">Eigene Regeln (Hausregeln).</p>}
+      <label className="field">
+        Wertung
+        <select value={rules.scoring} onChange={(e) => set({ scoring: e.target.value as RuleSet['scoring'] })}>
+          <option value="seeger-fabian">Seeger-Fabian (±50, Gegenspieler-Prämie)</option>
+          <option value="einfach">Nur Spielwert</option>
+        </select>
+      </label>
+      <h4 className="sub">Ramsch</h4>
+      <Check label="Ramsch, wenn alle passen" hint="sonst neu geben" checked={rules.ramsch} onChange={(v) => set({ ramsch: v })} />
+      <Check label="Schieberamsch" hint="Skat aufnehmen und zwei Karten weiterschieben, jedes Schieben verdoppelt" checked={rules.schieberamsch} disabled={!rules.ramsch} onChange={(v) => set({ schieberamsch: v })} />
+      <Check label="Buben dürfen geschoben werden" checked={rules.schiebenBuben} disabled={!rules.ramsch || !rules.schieberamsch} onChange={(v) => set({ schiebenBuben: v })} />
+      <Check label="Jungfrau verdoppelt" hint="wer keinen Stich macht" checked={rules.ramschJungfrau} disabled={!rules.ramsch} onChange={(v) => set({ ramschJungfrau: v })} />
+      <Check label="Durchmarsch" hint="alle Stiche: +120" checked={rules.ramschDurchmarsch} disabled={!rules.ramsch} onChange={(v) => set({ ramschDurchmarsch: v })} />
+      <h4 className="sub">Kontra und Re</h4>
+      <Check label="Kontra/Re erlaubt" checked={rules.kontra} onChange={(v) => set({ kontra: v })} />
+      {rules.kontra && (
+        <>
+          <label className="field">
+            Wer darf Kontra sagen?
+            <select value={rules.kontraWho} onChange={(e) => set({ kontraWho: e.target.value as RuleSet['kontraWho'] })}>
+              <option value="gereizt">Nur wer mindestens 18 gereizt hat</option>
+              <option value="alle">Jeder Gegenspieler</option>
+            </select>
+          </label>
+          <label className="field">
+            Bis wann?
+            <select value={rules.kontraUntil} onChange={(e) => set({ kontraUntil: e.target.value as RuleSet['kontraUntil'] })}>
+              <option value="erste-karte">Bis zur ersten Karte</option>
+              <option value="eigene-karte">Bis zur eigenen ersten Karte</option>
+            </select>
+          </label>
+          <label className="field">
+            Stufen
+            <select value={rules.kontraMax} onChange={(e) => set({ kontraMax: e.target.value as RuleSet['kontraMax'] })}>
+              <option value="re">Kontra und Re</option>
+              <option value="hirsch">Auch Bock und Hirsch</option>
+            </select>
+          </label>
+        </>
+      )}
+      <h4 className="sub">Bockrunden</h4>
+      <Check label="Bockrunden" hint="jeder gibt einmal, alles zählt doppelt" checked={rules.bock} onChange={(v) => set({ bock: v })} />
+      {rules.bock && (
+        <>
+          <p className="small">Eine Bockrunde gibt es nach:</p>
+          {BOCK_TRIGGERS.map((t) => (
+            <Check key={t} label={BOCK_LABEL[t]} checked={rules.bockTriggers[t]} onChange={(v) => set({ bockTriggers: { ...rules.bockTriggers, [t]: v } })} />
+          ))}
+          <label className="field">
+            Mehrere Bockrunden
+            <select value={rules.bockStacking} onChange={(e) => set({ bockStacking: e.target.value as RuleSet['bockStacking'] })}>
+              <option value="nacheinander">nacheinander spielen</option>
+              <option value="gleichzeitig">gleichzeitig zählen (×4, ×8 …)</option>
+            </select>
+          </label>
+          <Check label="Nach jeder Bockrunde eine Ramschrunde" checked={rules.ramschAfterBock} disabled={!rules.ramsch} onChange={(v) => set({ ramschAfterBock: v })} />
+        </>
+      )}
+    </>
+  );
+}
+
+export function SkatSetup({ onStart, onCancel }: { onStart: (o: SkatTableOptions) => void; onCancel: () => void }) {
+  const [o, setO] = useState(loadSetup);
+  return (
+    <Dialog title="Neue Skatliste" onClose={onCancel}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          try {
+            localStorage.setItem(SETUP_KEY, JSON.stringify(o));
+          } catch {
+            // egal
+          }
+          onStart(o);
+        }}
+      >
+        <p>Du spielst zu dritt gegen zwei Computer. Eine Runde heißt: jeder gibt einmal.</p>
+        <label className="field">
+          Runden
+          <select value={o.rounds} onChange={(e) => setO({ ...o, rounds: Number(e.target.value) })}>
+            {[2, 4, 8, 12].map((n) => (
+              <option key={n} value={n}>
+                {n} ({n * 3} Spiele)
+              </option>
+            ))}
+          </select>
+        </label>
+        <h3 className="sub">Computergegner</h3>
+        {o.levels.map((l, i) => (
+          <label key={i} className="field">
+            {i === 0 ? 'Lotte' : 'Herbert'}
+            <select value={l} onChange={(e) => setO({ ...o, levels: o.levels.map((x, j) => (j === i ? e.target.value : x)) as [SkatBotLevel, SkatBotLevel] })}>
+              {SKAT_BOT_LEVELS.map((b) => (
+                <option key={b} value={b}>
+                  {SKAT_LEVEL_LABEL[b]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <details className="levels-help">
+          <summary>Was bedeuten die Stärken?</summary>
+          <ul className="small levels">
+            {SKAT_BOT_LEVELS.map((b) => (
+              <li key={b}>
+                <b>{SKAT_LEVEL_LABEL[b]}:</b> {SKAT_LEVEL_TEXT[b]}
+              </li>
+            ))}
+          </ul>
+        </details>
+        <h3 className="sub">Regeln</h3>
+        <SkatRulesEditor rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
+        <p className="small">Die laufende Liste wird dabei beendet.</p>
+        <div className="row end sticky-foot">
+          <button type="button" onClick={onCancel}>
+            Abbrechen
+          </button>
+          <button className="primary" type="submit">
+            Mischen und geben
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+export interface BauernOptions {
+  rules: BauernRules;
+  level: BauernBotLevel;
+  games: number;
+}
+const BAUERN_SETUP_KEY = 'skat.bauern.setup.v1';
+function loadBauernSetup(): BauernOptions {
+  const d: BauernOptions = { rules: BAUERN_RULES, level: 'mittel', games: 10 };
+  try {
+    const r = JSON.parse(localStorage.getItem(BAUERN_SETUP_KEY) ?? '{}') as Partial<BauernOptions>;
+    return {
+      rules: { ...BAUERN_RULES, ...(r.rules ?? {}) },
+      level: BAUERN_BOT_LEVELS.includes(r.level as BauernBotLevel) ? r.level! : d.level,
+      games: [6, 10, 20, 0].includes(r.games ?? -1) ? r.games! : d.games,
+    };
+  } catch {
+    return d;
+  }
+}
+
+export function BauernSetup({ onStart, onCancel }: { onStart: (o: BauernOptions) => void; onCancel: () => void }) {
+  const [o, setO] = useState(loadBauernSetup);
+  const set = (p: Partial<BauernRules>) => setO({ ...o, rules: { ...o.rules, ...p } });
+  return (
+    <Dialog title="Neue Partie Bauernskat" onClose={onCancel}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          try {
+            localStorage.setItem(BAUERN_SETUP_KEY, JSON.stringify(o));
+          } catch {
+            // egal
+          }
+          onStart(o);
+        }}
+      >
+        <p>Du spielst zu zweit gegen den Computer. Jeder hat acht Stapel: eine Karte verdeckt, eine offen darauf.</p>
+        <label className="field">
+          Spiele
+          <select value={o.games} onChange={(e) => setO({ ...o, games: Number(e.target.value) })}>
+            {[6, 10, 20, 0].map((n) => (
+              <option key={n} value={n}>
+                {n === 0 ? 'ohne Ende' : n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Computer
+          <select value={o.level} onChange={(e) => setO({ ...o, level: e.target.value as BauernBotLevel })}>
+            {BAUERN_BOT_LEVELS.map((b) => (
+              <option key={b} value={b}>
+                {BAUERN_LEVEL_LABEL[b]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <h3 className="sub">Regeln</h3>
+        <label className="field">
+          Wertung
+          <select value={o.rules.scoring} onChange={(e) => set({ scoring: e.target.value as BauernRules['scoring'] })}>
+            <option value="spielwert">Spielwert wie beim Skat</option>
+            <option value="einfach">Einfach (2, 3 oder 4 Punkte)</option>
+          </select>
+        </label>
+        <Check label="Kontra und Re" checked={o.rules.kontra} onChange={(v) => set({ kontra: v })} />
+        <Check label="Null als Ansage" checked={o.rules.nullspiel} onChange={(v) => set({ nullspiel: v })} />
+        <Check label="Passen erlaubt" hint="dann sagt der Geber an" checked={o.rules.passen} onChange={(v) => set({ passen: v, ramsch: v && o.rules.ramsch })} />
+        <Check label="Ramsch, wenn beide passen" checked={o.rules.ramsch} disabled={!o.rules.passen} onChange={(v) => set({ ramsch: v })} />
+        <div className="row end sticky-foot">
+          <button type="button" onClick={onCancel}>
+            Abbrechen
+          </button>
+          <button className="primary" type="submit">
+            Austeilen
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

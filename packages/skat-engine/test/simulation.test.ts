@@ -29,7 +29,7 @@ function playRandom(seed: number, rules: RuleSet): GameState {
 }
 
 const SEEDS = Array.from({ length: 1500 }, (_, i) => i + 1);
-const HIRSCH: RuleSet = { ...KNEIPE_RULES, kontraMax: 'hirsch', kontraWho: 'alle', kontraUntil: 'eigene-karte' };
+const HIRSCH: RuleSet = { ...KNEIPE_RULES, schieberamsch: true, kontraMax: 'hirsch', kontraWho: 'alle', kontraUntil: 'eigene-karte' };
 
 describe('Simulation vieler zufälliger Spiele', () => {
   const games = [...SEEDS.map((seed) => playRandom(seed, seed % 2 ? HIRSCH : ISKO_RULES))];
@@ -51,6 +51,7 @@ describe('Simulation vieler zufälliger Spiele', () => {
     expect(games.some((g) => g.kontra.length === 4)).toBe(true);
     expect(games.some((g) => g.result!.ueberreizt)).toBe(true);
     expect(games.some((g) => g.result!.won)).toBe(true);
+    expect(games.some((g) => (g.result!.ramsch?.geschoben ?? 0) > 0)).toBe(true);
   });
 
   it('Spielberichte lassen sich als JSON speichern und exakt nachspielen', () => {

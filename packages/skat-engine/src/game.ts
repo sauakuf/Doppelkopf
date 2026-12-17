@@ -1,3 +1,4 @@
+import { IllegalActionError } from '@doppelkopf/core';
 import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
 import { createRng, shuffle } from './random.js';
 import { BID_VALUES, legalCards, nullValue, trickWinnerIndex } from './rules.js';
@@ -14,12 +15,7 @@ import {
   nextSeat,
 } from './types.js';
 
-export class IllegalActionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'IllegalActionError';
-  }
-}
+export { IllegalActionError };
 
 const fail = (msg: string): never => {
   throw new IllegalActionError(msg);
@@ -71,6 +67,7 @@ export function createGame(config: GameConfig, hands: readonly (readonly Card[])
     declaration: null,
     kind: null,
     kontra: [],
+    schieben: [],
     tricks: [],
     currentTrick: null,
     turn: nextSeat(vh),
@@ -96,6 +93,9 @@ export function applyAction(state: GameState, action: GameAction): GameState {
       break;
     case 'pickup':
       pickup(s, action.seat);
+      break;
+    case 'schieben':
+      schiebenUnseen(s, action.seat);
       break;
     case 'discard':
       discard(s, action.seat, action.cards);
@@ -212,7 +212,35 @@ function allPassed(s: GameState): void {
 function startRamsch(s: GameState): void {
   s.kind = 'ramsch';
   s.bidding.sayer = null;
-  startPlay(s);
+  if (s.config.rules.schieberamsch) {
+    s.phase = 'schieben';
+    s.turn = vorhandOf(s);
+  } else startPlay(s);
+}
+
+// ---------------------------------------------------------------------------
+// Schieberamsch
+// ---------------------------------------------------------------------------
+
+/** Nach Vorhand, Mittelhand und Hinterhand beginnt das Spiel. */
+function nextSchieber(s: GameState): void {
+  if (s.schieben.length === 3) startPlay(s);
+  else {
+    s.phase = 'schieben';
+    s.turn = nextSeat(s.turn!);
+  }
+}
+
+function schiebenUnseen(s: GameState, seat: Seat): void {
+  if (s.phase !== 'schieben') fail('Jetzt wird nicht geschoben');
+  checkTurn(s, seat);
+  s.schieben.push({ seat, geschoben: false });
+  nextSchieber(s);
+}
+
+/** Karten, die beim Schieberamsch weitergeschoben werden dürfen. */
+export function canSchieben(state: GameState, card: Card): boolean {
+  return state.config.rules.schiebenBuben || card.rank !== 'B';
 }
 
 // ---------------------------------------------------------------------------
@@ -220,11 +248,11 @@ function startRamsch(s: GameState): void {
 // ---------------------------------------------------------------------------
 
 function pickup(s: GameState, seat: Seat): void {
-  if (s.phase !== 'skat') fail('Der Skat kann jetzt nicht aufgenommen werden');
+  if (s.phase !== 'skat' && s.phase !== 'schieben') fail('Der Skat kann jetzt nicht aufgenommen werden');
   checkTurn(s, seat);
   s.hands[seat]!.push(...s.skat);
   s.skat = [];
-  s.pickedUp = true;
+  if (s.phase === 'skat') s.pickedUp = true;
   s.phase = 'discard';
 }
 
@@ -233,12 +261,21 @@ function discard(s: GameState, seat: Seat, ids: readonly CardId[]): void {
   checkTurn(s, seat);
   if (ids.length !== 2 || ids[0] === ids[1]) fail('Es müssen genau zwei verschiedene Karten gedrückt werden');
   const hand = s.hands[seat]!;
-  for (const id of ids) {
+  const ramsch = s.kind === 'ramsch';
+  const cards = ids.map((id) => {
     const card = parseCardId(id);
-    const i = hand.findIndex((c) => sameCard(c, card));
-    if (i < 0) fail(`Spieler ${seat} hat die Karte ${id} nicht`);
-    s.discarded.push(hand.splice(i, 1)[0]!);
+    if (!hand.some((c) => sameCard(c, card))) fail(`Spieler ${seat} hat die Karte ${id} nicht`);
+    if (ramsch && !canSchieben(s, card)) fail('Buben dürfen nicht geschoben werden');
+    return card;
+  });
+  for (const card of cards) hand.splice(hand.findIndex((c) => sameCard(c, card)), 1);
+  if (ramsch) {
+    s.skat = cards;
+    s.schieben.push({ seat, geschoben: true });
+    nextSchieber(s);
+    return;
   }
+  s.discarded.push(...cards);
   s.phase = 'declare';
 }
 

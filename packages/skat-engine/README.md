@@ -16,6 +16,15 @@ Hausregeln sind einzeln schaltbar.
 - `report.ts` – Spielbericht (JSON), exakt nachspielbar mit `replayReport`
 - `session.ts` – Spielrunde mit 1–4 Menschen (Computer füllen auf 3 auf, bei 4 setzt der Geber aus),
   Bockrunden nacheinander oder gleichzeitig, Ramschrunde nach einer Bockrunde
+- `bauernskat.ts` – Bauernskat (Offiziersskat, Skat zu zweit): je 8 Stapel aus verdeckter und offener Karte,
+  Vorhand sieht vor der Ansage 4 offene Karten und sagt Farbe oder Grand an, gespielt wird nur offen, freigespielte
+  Karten werden nach dem Stich aufgedeckt. Optionen (`BauernRules`): Passen (dann sagt der Geber an), Ramsch wenn
+  beide passen, Nullspiel (23), Kontra/Re (an), Wertung nach Spielwert ((Spitzen + 1) × Grundwert, Schneider ×2,
+  Schwarz ×4, verloren doppelt) oder einfach (2/3/4, 60:60 je 1). Eigener Spielbericht und Zufallsbot.
+- `skat-bot.ts` – Computergegner `skatBotAction(state, seat, level, rng)` in vier Stärken: `random`, `leicht`
+  (Faustregeln: Handbewertung fürs Reizen, Drücken von blanken Zehnen und kurzen Farben, Trumpf ziehen, schmieren),
+  `mittel` und `schwer` (Kartenspiel mit 16 bzw. 48 Stichproben passend zum Tischwissen, wie `pimc.ts` bei Doppelkopf).
+  Messung (Duplikat, je Spieler und Spiel): leicht gegen random +58, mittel gegen leicht +14, schwer gegen mittel ±0.
 - `bot.ts` – `randomBotAction`: zufällig, aber regelkonform (Tests, Platzhalter-Computergegner)
 
 ## Regeln (`RuleSet`, Standard ISkO)
@@ -24,6 +33,7 @@ Hausregeln sind einzeln schaltbar.
 | --- | --- | --- |
 | `scoring` | Seeger-Fabian | `einfach` (nur Spielwert) |
 | `ramsch` | aus | Ramsch, wenn alle passen; `ramschJungfrau`, `ramschDurchmarsch` (beide an) |
+| `schieberamsch` | aus | reihum ab Vorhand Skat aufnehmen und zwei Karten weiterschieben (jedes Schieben verdoppelt) oder ungesehen weitergeben; `schiebenBuben` (aus): Buben dürfen mitgeschoben werden |
 | `kontra` | aus | `kontraWho`: `gereizt` (nur wer 18 gereizt hat) oder `alle`; `kontraUntil`: `erste-karte` oder `eigene-karte`; `kontraMax`: `re` oder `hirsch` (mit Bock/Supra ×8 und Hirsch/Zippe ×16) |
 | `bock` | aus | Auslöser einzeln: verlorenes Kontra-Spiel, Re, 60:60, Schneider, Schwarz, Grand Hand, überreizt; `bockStacking` nacheinander oder gleichzeitig; `ramschAfterBock` |
 
@@ -43,4 +53,4 @@ game = applyAction(game, { type: 'hold', seat: 0 });
 npm test -w @doppelkopf/skat-engine
 ```
 
-Noch offen: Schieberamsch, Bauernskat (2 Spieler), bessere Computergegner.
+Noch offen: Computer für Bauernskat über den Zufallsbot hinaus, Harlekin- und Admiralsskat (bei Bedarf).
