@@ -21,6 +21,10 @@ Hausregeln sind einzeln schaltbar.
   Karten werden nach dem Stich aufgedeckt. Optionen (`BauernRules`): Passen (dann sagt der Geber an), Ramsch wenn
   beide passen, Nullspiel (23), Kontra/Re (an), Wertung nach Spielwert ((Spitzen + 1) × Grundwert, Schneider ×2,
   Schwarz ×4, verloren doppelt) oder einfach (2/3/4, 60:60 je 1). Eigener Spielbericht und Zufallsbot.
+- `skat-bot.ts` – Computergegner `skatBotAction(state, seat, level, rng)` in vier Stärken: `random`, `leicht`
+  (Faustregeln: Handbewertung fürs Reizen, Drücken von blanken Zehnen und kurzen Farben, Trumpf ziehen, schmieren),
+  `mittel` und `schwer` (Kartenspiel mit 16 bzw. 48 Stichproben passend zum Tischwissen, wie `pimc.ts` bei Doppelkopf).
+  Messung (Duplikat, je Spieler und Spiel): leicht gegen random +58, mittel gegen leicht +14, schwer gegen mittel ±0.
 - `bot.ts` – `randomBotAction`: zufällig, aber regelkonform (Tests, Platzhalter-Computergegner)
 
 ## Regeln (`RuleSet`, Standard ISkO)
@@ -49,4 +53,4 @@ game = applyAction(game, { type: 'hold', seat: 0 });
 npm test -w @doppelkopf/skat-engine
 ```
 
-Noch offen: bessere Computergegner, Harlekin- und Admiralsskat (bei Bedarf).
+Noch offen: Computer für Bauernskat über den Zufallsbot hinaus, Harlekin- und Admiralsskat (bei Bedarf).

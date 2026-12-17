@@ -1,0 +1,491 @@
+/**
+ * Computergegner für Skat. Drei Stärken:
+ * - `leicht`: Faustregeln zum Reizen, Drücken und Ausspielen.
+ * - `mittel` / `schwer`: wie leicht beim Reizen und Drücken, beim Kartenspiel aber mit Stichproben
+ *   („Perfect Information Monte Carlo“, wie `pimc.ts` bei Doppelkopf): Die unbekannten Karten werden
+ *   mehrfach passend zum Tischwissen verteilt (wer eine Farbe nicht bedient hat, hat sie nicht), jede
+ *   erlaubte Karte wird mit offenen Karten schnell zu Ende gespielt, gewählt wird der beste Durchschnitt.
+ *   Mittel nimmt 16 Stichproben, schwer 48. Fremde Karten werden nie angeschaut.
+ */
+import { pick } from '@doppelkopf/core';
+import { type Card, type Suit, SUITS, cardId, createDeck, eyes, isJack, sameCard } from './cards.js';
+import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
+import { BASE_VALUE, isTrump, legalCards, matadors, nullValue, playSuit, trickWinnerIndex } from './rules.js';
+import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
+import { SEATS, nextSeat } from './types.js';
+
+export type SkatBotLevel = 'random' | 'leicht' | 'mittel' | 'schwer';
+export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['random', 'leicht', 'mittel', 'schwer'];
+
+const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, mittel: 16, schwer: 48 };
+
+// ---------------------------------------------------------------------------
+// Handbewertung
+// ---------------------------------------------------------------------------
+
+const NULL_POS: Record<Card['rank'], number> = { '7': 0, '8': 1, '9': 2, '10': 3, B: 4, D: 5, K: 6, A: 7 };
+
+/**
+ * Gefährliche Karten im Null: In jeder Farbe ist eine Karte sicher, wenn genug eigene kleinere Karten
+ * darunter liegen (Lücken höchstens so groß wie die Zahl der kleineren eigenen Karten).
+ */
+export function nullRisks(hand: readonly Card[]): Card[] {
+  const risky: Card[] = [];
+  for (const suit of SUITS) {
+    const cs = hand.filter((c) => c.suit === suit).sort((a, b) => NULL_POS[a.rank] - NULL_POS[b.rank]);
+    cs.forEach((c, i) => {
+      if (NULL_POS[c.rank] > 2 * i) risky.push(c);
+    });
+  }
+  return risky;
+}
+
+/** Grobe Stärke eines Farbspiels oder Grands mit dieser Hand (ungefähr: erwartete Stiche des Alleinspielers). */
+export function gameStrength(hand: readonly Card[], kind: Suit | 'grand'): number {
+  const jacks = hand.filter(isJack);
+  const jackScore = jacks.reduce((n, j) => n + [1.6, 1.4, 1.2, 1][SUITS.indexOf(j.suit)]!, 0);
+  let score = jackScore;
+  if (kind !== 'grand') {
+    const trumps = hand.filter((c) => !isJack(c) && c.suit === kind);
+    score += trumps.length * 0.75 + (trumps.some((c) => c.rank === 'A') ? 0.6 : 0) + (trumps.some((c) => c.rank === '10') ? 0.4 : 0);
+  }
+  for (const suit of SUITS) {
+    if (suit === kind) continue;
+    const side = hand.filter((c) => !isJack(c) && c.suit === suit);
+    const ace = side.some((c) => c.rank === 'A');
+    const ten = side.some((c) => c.rank === '10');
+    if (ace) score += kind === 'grand' ? 1.1 : 1;
+    if (ace && ten) score += kind === 'grand' ? 0.9 : 0.7;
+    if (kind === 'grand' && side.length >= 4 && ace) score += 0.6;
+    // Blanke Farben sind beim Farbspiel gut zum Stechen.
+    if (kind !== 'grand' && side.length === 0) score += 0.5;
+  }
+  return score;
+}
+
+/** Ab dieser Stärke gilt das Spiel als gewinnbar (mit Skat, ohne Skat eine Stufe vorsichtiger). */
+const PLAYABLE: Record<'suit' | 'grand', number> = { suit: 6.2, grand: 5.6 };
+
+export interface GameOption {
+  declaration: Declaration;
+  /** Spielwert bei Gewinn ohne Schneider (mit den Spitzen dieser Hand). */
+  value: number;
+  strength: number;
+}
+
+/** Spielbare Spiele mit dieser Hand (10 oder 12 Karten), bestes zuerst. */
+export function playableGames(hand: readonly Card[], hand10: boolean): GameOption[] {
+  const out: GameOption[] = [];
+  const handBonus = hand10 ? 1 : 0;
+  for (const kind of [...SUITS, 'grand'] as const) {
+    const strength = gameStrength(hand, kind);
+    const need = (kind === 'grand' ? PLAYABLE.grand : PLAYABLE.suit) + (hand10 ? 0.6 : 0);
+    if (strength < need) continue;
+    const m = matadors(hand, kind);
+    // Ohne-Spitzen nur zählen, wenn sie klein sind: Ein Bube im Skat würde sie zerstören.
+    const spitzen = m > 0 ? m : Math.min(-m, 2);
+    out.push({ declaration: { kind, hand: hand10, schneider: false, schwarz: false, ouvert: false }, value: BASE_VALUE[kind] * (spitzen + 1 + handBonus), strength });
+  }
+  const risks = nullRisks(hand).length;
+  if (risks === 0 || (!hand10 && hand.length === 10 && risks === 1)) {
+    const d = { kind: 'null' as const, hand: hand10, schneider: false, schwarz: false, ouvert: false };
+    out.push({ declaration: d, value: nullValue(d), strength: 10 - risks });
+  }
+  return out.sort((a, b) => b.value - a.value);
+}
+
+/** Höchster Reizwert, bis zu dem der Bot mitgeht (0 = passen). */
+export function maxBid(hand: readonly Card[]): number {
+  const games = [...playableGames(hand, false), ...playableGames(hand, true)];
+  return games.reduce((m, g) => Math.max(m, g.value), 0);
+}
+
+// ---------------------------------------------------------------------------
+// Drücken und Ansage
+// ---------------------------------------------------------------------------
+
+/** Zwei Karten drücken, passend zum gewählten Spiel. */
+export function chooseDiscard(hand: readonly Card[], kind: GameKind): [Card, Card] {
+  if (kind === 'null') {
+    const risks = nullRisks(hand).sort((a, b) => NULL_POS[b.rank] - NULL_POS[a.rank]);
+    const rest = hand.filter((c) => !risks.some((r) => sameCard(r, c))).sort((a, b) => NULL_POS[b.rank] - NULL_POS[a.rank]);
+    const order = [...risks, ...rest];
+    return [order[0]!, order[1]!];
+  }
+  const side = hand.filter((c) => !isTrump(c, kind));
+  const bySuit = (s: Suit) => side.filter((c) => c.suit === s);
+  // Kosten einer Karte im Skat: niedrig ist gut. Blanke Zehnen und Könige zuerst (Augen sichern),
+  // dann Karten aus kurzen Farben (Farbe frei machen), Asse zuletzt.
+  const cost = (c: Card) => {
+    const suitCards = bySuit(c.suit);
+    const hasAce = suitCards.some((x) => x.rank === 'A');
+    if (c.rank === 'A') return 100;
+    if (c.rank === '10' && !hasAce) return suitCards.length <= 2 ? 0 : 5;
+    if (c.rank === '10') return 60;
+    return 10 + suitCards.length * 3 + (hasAce ? 20 : 0) - eyes(c) * 0.5;
+  };
+  const sorted = (side.length >= 2 ? side : hand.slice()).slice().sort((a, b) => cost(a) - cost(b));
+  return [sorted[0]!, sorted[1]!];
+}
+
+/** Bestes Spiel für 12 Karten, das den Reizwert erreicht (sonst das wertvollste, auch wenn überreizt). */
+export function chooseDeclaration(state: GameState, hand12: readonly Card[], discard: readonly Card[]): Declaration {
+  const kept = hand12.filter((c) => !discard.some((d) => sameCard(c, d)));
+  const options = legalDeclarations(state);
+  const scored = options
+    .filter((d) => !d.schneider && !d.ouvert)
+    .map((d) => {
+      if (d.kind === 'null') return { d, value: nullValue(d), ok: nullRisks(kept).length === 0 };
+      const m = matadors(hand12, d.kind);
+      return { d, value: BASE_VALUE[d.kind] * (Math.abs(m) + 1 + Number(d.hand)), ok: gameStrength(kept, d.kind) >= (d.kind === 'grand' ? PLAYABLE.grand : PLAYABLE.suit) - 0.8 };
+    });
+  const reach = scored.filter((x) => x.value >= state.bid);
+  const pool = reach.filter((x) => x.ok).length ? reach.filter((x) => x.ok) : reach.length ? reach : scored;
+  // Unter den spielbaren das stärkste (nicht unbedingt das teuerste).
+  pool.sort((a, b) => Number(b.ok) - Number(a.ok) || strengthOf(kept, b.d) - strengthOf(kept, a.d) || b.value - a.value);
+  return pool[0]!.d;
+}
+
+const strengthOf = (hand: readonly Card[], d: Declaration) => (d.kind === 'null' ? 8 - nullRisks(hand).length : gameStrength(hand, d.kind));
+
+/** Welches Spiel passt am besten zu 12 Karten, und was wird dafür gedrückt? */
+function planAfterPickup(state: GameState, seat: Seat): { discard: [Card, Card]; declaration: Declaration } {
+  const hand = state.hands[seat]!;
+  let best: { discard: [Card, Card]; declaration: Declaration; score: number } | null = null;
+  for (const kind of [...SUITS, 'grand', 'null'] as const) {
+    const discard = chooseDiscard(hand, kind);
+    const kept = hand.filter((c) => !discard.some((d) => sameCard(c, d)));
+    const value = kind === 'null' ? 23 : BASE_VALUE[kind] * (Math.abs(matadors(hand, kind)) + 1);
+    if (value < state.bid) continue;
+    const s = kind === 'null' ? (nullRisks(kept).length === 0 ? 7 : 0) : gameStrength(kept, kind) + eyes(discard[0]) / 20 + eyes(discard[1]) / 20;
+    if (!best || s > best.score) best = { discard, declaration: { kind, hand: false, schneider: false, schwarz: false, ouvert: false }, score: s };
+  }
+  if (!best) {
+    const discard = chooseDiscard(hand, 'grand');
+    return { discard, declaration: chooseDeclaration(state, hand, discard) };
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------
+// Kartenspiel: Faustregeln (auch Politik in den Probespielen)
+// ---------------------------------------------------------------------------
+
+interface World {
+  kind: GameKind;
+  soloist: Seat | null;
+  hands: Card[][];
+  trick: { seat: Seat; card: Card }[];
+  leader: Seat;
+  eyes: number[];
+  tricks: number[];
+  tricksLeft: number;
+  /** Haben die Gegner noch Trumpf? Nur gesetzt, wenn ihre Karten unbekannt sind (Faustregel ohne Stichproben). */
+  oppTrumps?: boolean;
+}
+
+const sameSide = (w: Pick<World, 'soloist' | 'kind'>, a: Seat, b: Seat) =>
+  a === b || (w.kind !== 'ramsch' && w.soloist !== null && a !== w.soloist && b !== w.soloist);
+
+/** Karte nach Faustregeln für den Spieler am Zug in einer Welt mit bekannten Karten. */
+function heuristicCard(w: World, seat: Seat, legal: readonly Card[]): Card {
+  const kind = w.kind;
+  const plays = w.trick;
+  const cheap = (cs: readonly Card[]) => cs.slice().sort((a, b) => eyes(a) - eyes(b) || power(a, kind) - power(b, kind))[0]!;
+  const rich = (cs: readonly Card[]) => cs.slice().sort((a, b) => eyes(b) - eyes(a) || power(a, kind) - power(b, kind))[0]!;
+
+  if (kind === 'ramsch' || (kind === 'null' && seat === w.soloist)) {
+    // Stiche vermeiden: die höchste Karte, die nicht sticht, sonst die niedrigste.
+    if (plays.length === 0) return legal.slice().sort((a, b) => power(a, kind) - power(b, kind))[0]!;
+    const losing = legal.filter((c) => winnerIndex([...plays.map((p) => p.card), c], kind) !== plays.length);
+    if (losing.length) return kind === 'ramsch' ? rich(losing) : losing.sort((a, b) => power(b, kind) - power(a, kind))[0]!;
+    return legal.slice().sort((a, b) => power(a, kind) - power(b, kind))[0]!;
+  }
+  if (kind === 'null') {
+    // Gegenspieler: den Alleinspieler zum Stechen zwingen; kleine Karten ausspielen.
+    if (plays.length === 0) return legal.slice().sort((a, b) => power(a, kind) - power(b, kind))[0]!;
+    const soloWinning = plays.some((p, i) => p.seat === w.soloist && winnerIndex(plays.map((x) => x.card), kind) === i);
+    if (soloWinning) return legal.slice().sort((a, b) => power(b, kind) - power(a, kind))[0]!;
+    return legal.slice().sort((a, b) => power(b, kind) - power(a, kind))[0]!;
+  }
+
+  if (plays.length === 0) {
+    const trumps = legal.filter((c) => isTrump(c, kind));
+    if (seat === w.soloist && trumps.length > 0) {
+      // Alleinspieler zieht Trumpf, solange die Gegner noch welche haben.
+      const oppTrumps = w.oppTrumps ?? SEATS.some((s) => s !== seat && w.hands[s]!.some((c) => isTrump(c, kind)));
+      if (oppTrumps) return trumps.sort((a, b) => power(b, kind) - power(a, kind))[0]!;
+    }
+    const aces = legal.filter((c) => !isTrump(c, kind) && c.rank === 'A');
+    if (aces.length) return aces[0]!;
+    const side = legal.filter((c) => !isTrump(c, kind));
+    return cheap(side.length ? side : legal);
+  }
+  const cards = plays.map((p) => p.card);
+  const winSeat = plays[winnerIndex(cards, kind)]!.seat;
+  const partnerWins = sameSide(w, seat, winSeat);
+  const last = plays.length === 2;
+  if (partnerWins && (last || seat !== w.soloist)) return rich(legal);
+  const winners = legal.filter((c) => winnerIndex([...cards, c], kind) === cards.length);
+  if (winners.length && (last || eyes(cards[0]!) + eyes(cards[1] ?? cards[0]!) >= 10 || isTrump(cards[0]!, kind))) {
+    return winners.sort((a, b) => power(a, kind) - power(b, kind))[0]!;
+  }
+  return cheap(legal);
+}
+
+/** Rangwert einer Karte im Spiel (höher = stärker), Trümpfe über allem. */
+function power(c: Card, kind: GameKind): number {
+  if (kind === 'null') return NULL_POS[c.rank];
+  if (isJack(c)) return 100 - SUITS.indexOf(c.suit);
+  const plain = ['7', '8', '9', 'D', 'K', '10', 'A'].indexOf(c.rank);
+  return isTrump(c, kind) ? 50 + plain : plain;
+}
+
+const winnerIndex = (cards: readonly Card[], kind: GameKind) => trickWinnerIndex(cards, kind);
+
+function playCard(w: World, seat: Seat, card: Card): Seat {
+  const hand = w.hands[seat]!;
+  hand.splice(hand.findIndex((c) => sameCard(c, card)), 1);
+  w.trick.push({ seat, card });
+  if (w.trick.length < 3) return nextSeat(seat);
+  const winner = w.trick[winnerIndex(w.trick.map((p) => p.card), w.kind)]!.seat;
+  w.eyes[winner]! += w.trick.reduce((n, p) => n + eyes(p.card), 0);
+  w.tricks[winner]!++;
+  w.trick = [];
+  w.leader = winner;
+  w.tricksLeft--;
+  return winner;
+}
+
+/** Spielt eine Welt mit offenen Karten nach Faustregeln zu Ende. */
+function rollout(w: World, turn: Seat): void {
+  let t = turn;
+  while (w.tricksLeft > 0) {
+    if (w.kind === 'null' && w.soloist !== null && w.tricks[w.soloist]! > 0) return;
+    const legal = legalCards(w.hands[t]!, w.trick.map((p) => p.card), w.kind);
+    t = playCard(w, t, heuristicCard(w, t, legal));
+  }
+}
+
+/** Wert eines Ausgangs aus Sicht von `seat` (höher = besser). */
+function evaluate(w: World, seat: Seat, skatEyes: number): number {
+  if (w.kind === 'ramsch') return -w.eyes[seat]! - (w.tricks[seat] === 0 ? -15 : 0);
+  const solo = w.soloist!;
+  const mine = seat === solo;
+  if (w.kind === 'null') return (w.tricks[solo] === 0) === mine ? 100 : 0;
+  const soloEyes = w.eyes[solo]! + skatEyes;
+  const won = soloEyes >= 61;
+  const own = mine ? soloEyes : 120 - soloEyes;
+  // Augen zählen, Gewinnen zählt viel, Schneider etwas.
+  return own + ((mine ? won : !won) ? 60 : 0) + (mine ? (soloEyes >= 90 ? 15 : 0) : soloEyes <= 30 ? 15 : 0);
+}
+
+// ---------------------------------------------------------------------------
+// Stichproben
+// ---------------------------------------------------------------------------
+
+/** Farben (bzw. Trumpf), die ein Spieler nachweislich nicht mehr hat. */
+function voids(state: GameState): Map<Seat, Set<string>> {
+  const out = new Map<Seat, Set<string>>(SEATS.map((s) => [s, new Set<string>()]));
+  const kind = state.kind!;
+  const all = [...state.tricks.map((t) => t.plays), ...(state.currentTrick ? [state.currentTrick.plays] : [])];
+  for (const plays of all) {
+    const lead = plays[0];
+    if (!lead) continue;
+    const suit = playSuit(lead.card, kind);
+    for (const p of plays.slice(1)) if (playSuit(p.card, kind) !== suit) out.get(p.seat)!.add(suit);
+  }
+  return out;
+}
+
+/** Verteilt die unbekannten Karten zufällig passend zum Wissen von `seat`. Null, wenn es nicht gelingt. */
+function sampleWorld(state: GameState, seat: Seat, rng: () => number): { hands: Card[][]; skatEyes: number } | null {
+  const kind = state.kind!;
+  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])].map((p) => p.card);
+  const known: Card[] = [...state.hands[seat]!, ...played];
+  const soloKnowsSkat = seat === state.soloist && state.pickedUp;
+  if (soloKnowsSkat) known.push(...state.discarded);
+  const ouvert = state.declaration?.ouvert && state.soloist !== null && state.soloist !== seat;
+  if (ouvert) known.push(...state.hands[state.soloist!]!);
+  const unknown = createDeck().filter((c) => !known.some((k) => sameCard(k, c)));
+  const need = SEATS.map((s) => (s === seat || (ouvert && s === state.soloist) ? 0 : state.hands[s]!.length));
+  const v = voids(state);
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const pool = unknown.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+    }
+    const hands: Card[][] = SEATS.map((s) => (s === seat ? state.hands[s]!.slice() : ouvert && s === state.soloist ? state.hands[s]!.slice() : []));
+    // Erst die Spieler mit Fehlfarben bedienen, dann die anderen.
+    const order = SEATS.filter((s) => need[s]! > 0).sort((a, b) => v.get(b)!.size - v.get(a)!.size);
+    let ok = true;
+    for (const s of order) {
+      const fits = (c: Card) => !v.get(s)!.has(playSuit(c, kind));
+      for (let k = 0; k < need[s]!; k++) {
+        const i = pool.findIndex(fits);
+        if (i < 0) {
+          ok = false;
+          break;
+        }
+        hands[s]!.push(pool.splice(i, 1)[0]!);
+      }
+      if (!ok) break;
+    }
+    if (!ok) continue;
+    // Der Rest liegt im Skat bzw. wurde gedrückt.
+    const skatEyes = soloKnowsSkat ? state.discarded.reduce((n, c) => n + eyes(c), 0) : pool.reduce((n, c) => n + eyes(c), 0);
+    return { hands, skatEyes: kind === 'ramsch' ? 0 : skatEyes };
+  }
+  return null;
+}
+
+function worldFrom(state: GameState, hands: Card[][]): World {
+  const eyesBy = [0, 0, 0];
+  const tricksBy = [0, 0, 0];
+  for (const t of state.tricks) {
+    eyesBy[t.winner]! += t.eyes;
+    tricksBy[t.winner]!++;
+  }
+  return {
+    kind: state.kind!,
+    soloist: state.soloist,
+    hands: hands.map((h) => h.slice()),
+    trick: state.currentTrick!.plays.map((p) => ({ seat: p.seat, card: p.card })),
+    leader: state.currentTrick!.leader,
+    eyes: eyesBy,
+    tricks: tricksBy,
+    tricksLeft: 10 - state.tricks.length,
+  };
+}
+
+/** Durchschnittlicher Wert je erlaubter Karte über Stichproben. */
+export function skatPimcScores(state: GameState, seat: Seat, samples: number, rng: () => number): { card: Card; score: number }[] {
+  const legal = legalPlays(state);
+  const totals = legal.map(() => 0);
+  let used = 0;
+  for (let i = 0; i < samples * 2 && used < samples; i++) {
+    const deal = sampleWorld(state, seat, rng);
+    if (!deal) continue;
+    used++;
+    legal.forEach((card, ci) => {
+      const w = worldFrom(state, deal.hands);
+      const next = playCard(w, seat, card);
+      rollout(w, next);
+      totals[ci]! += evaluate(w, seat, deal.skatEyes);
+    });
+  }
+  return legal.map((card, i) => ({ card, score: used ? totals[i]! / used : 0 }));
+}
+
+// ---------------------------------------------------------------------------
+// Aktionen
+// ---------------------------------------------------------------------------
+
+/** Spielt der Bot mit diesem Blatt Kontra? Nur bei klar starkem Gegenblatt. */
+function wantsKontra(state: GameState, seat: Seat, level: SkatBotLevel): boolean {
+  if (level === 'random' || level === 'leicht') return false;
+  const kind = state.kind!;
+  if (kind === 'null' || kind === 'ramsch') return false;
+  const hand = state.hands[seat]!;
+  const trumps = hand.filter((c) => isTrump(c, kind)).length;
+  const aces = hand.filter((c) => c.rank === 'A' && !isTrump(c, kind)).length;
+  if (seat === state.soloist) return trumps >= 7;
+  return trumps >= 4 && aces >= 2;
+}
+
+/** Nächste Aktion des Computers für den Spieler am Zug (oder vorher ein Kontra/Re eines Computers auf `seats`). */
+export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel, rng: () => number): GameAction | null {
+  if (state.phase === 'playing') {
+    const k = legalKontra(state, seat);
+    if (k.length > 0 && wantsKontra(state, seat, level)) return { type: 'kontra', seat, level: k[0]! };
+  }
+  if (state.turn !== seat) return null;
+  if (level === 'random') {
+    return randomish(state, seat, rng);
+  }
+  const hand = state.hands[seat]!;
+  switch (state.phase) {
+    case 'bidding': {
+      const b = state.bidding;
+      const limit = maxBid(hand);
+      if (b.awaitingAnswer) return b.value <= limit ? { type: 'hold', seat } : { type: 'pass', seat };
+      if (b.stage === 3) return limit >= 18 ? { type: 'bid', seat, value: 18 } : { type: 'pass', seat };
+      const next = legalBids(state)[0];
+      return next !== undefined && next <= limit ? { type: 'bid', seat, value: next } : { type: 'pass', seat };
+    }
+    case 'skat': {
+      // Hand nur, wenn ein Handspiel nötig ist, um den Reizwert zu erreichen, oder ein sicheres Hand-Null.
+      const withSkat = playableGames(hand, false).filter((g) => g.value >= state.bid && g.declaration.kind !== 'null');
+      const handGames = playableGames(hand, true).filter((g) => g.value >= state.bid);
+      const sureNull = handGames.find((g) => g.declaration.kind === 'null');
+      if (sureNull && nullRisks(hand).length === 0 && !withSkat.length) return { type: 'declare', seat, declaration: sureNull.declaration };
+      if (!withSkat.length && handGames.length && handGames[0]!.strength >= 8) return { type: 'declare', seat, declaration: handGames[0]!.declaration };
+      return { type: 'pickup', seat };
+    }
+    case 'discard': {
+      if (state.kind === 'ramsch') {
+        // Schieben: die zwei augenreichsten Karten, die geschoben werden dürfen.
+        const allowed = hand.filter((c) => canSchieben(state, c)).sort((a, b) => eyes(b) - eyes(a));
+        return { type: 'discard', seat, cards: [cardId(allowed[0]!), cardId(allowed[1]!)] };
+      }
+      const plan = planAfterPickup(state, seat);
+      return { type: 'discard', seat, cards: [cardId(plan.discard[0]), cardId(plan.discard[1])] };
+    }
+    case 'declare': {
+      return { type: 'declare', seat, declaration: chooseDeclaration(state, [...hand, ...state.discarded], state.discarded) };
+    }
+    case 'schieben': {
+      // Mit vielen Augen lohnt das Aufnehmen und Wegschieben, sonst ungesehen weiter.
+      const rich = hand.filter((c) => eyes(c) >= 10 && c.rank !== 'B').length;
+      return rich >= 3 ? { type: 'pickup', seat } : { type: 'schieben', seat };
+    }
+    case 'playing': {
+      const legal = legalPlays(state);
+      if (legal.length === 1) return { type: 'play', seat, card: cardId(legal[0]!) };
+      const samples = SAMPLES[level];
+      if (samples > 0) {
+        const scores = skatPimcScores(state, seat, samples, rng);
+        const best = scores.reduce((a, b) => (b.score > a.score + 1e-6 || (Math.abs(b.score - a.score) <= 1e-6 && eyes(b.card) < eyes(a.card)) ? b : a));
+        return { type: 'play', seat, card: cardId(best.card) };
+      }
+      const w = worldFrom(state, state.hands.map((h, s) => (s === seat ? h : [])));
+      const kind = state.kind!;
+      const playedTrumps = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])].filter((p) => isTrump(p.card, kind)).length;
+      const allTrumps = createDeck().filter((c) => isTrump(c, kind)).length;
+      w.oppTrumps = allTrumps - playedTrumps - hand.filter((c) => isTrump(c, kind)).length - (state.pickedUp && seat === state.soloist ? state.discarded.filter((c) => isTrump(c, kind)).length : 0) > 0;
+      return { type: 'play', seat, card: cardId(heuristicCard(w, seat, legal)) };
+    }
+    default:
+      return null;
+  }
+}
+
+function randomish(state: GameState, seat: Seat, rng: () => number): GameAction | null {
+  switch (state.phase) {
+    case 'bidding': {
+      const b = state.bidding;
+      if (b.awaitingAnswer) return rng() < 0.5 ? { type: 'hold', seat } : { type: 'pass', seat };
+      if (b.stage === 3) return rng() < 0.5 ? { type: 'bid', seat, value: 18 } : { type: 'pass', seat };
+      const next = legalBids(state)[0];
+      return next !== undefined && rng() < 0.5 ? { type: 'bid', seat, value: next } : { type: 'pass', seat };
+    }
+    case 'skat':
+      return { type: 'pickup', seat };
+    case 'schieben':
+      return { type: 'schieben', seat };
+    case 'discard': {
+      const allowed = state.hands[seat]!.filter((c) => state.kind !== 'ramsch' || canSchieben(state, c));
+      const a = pick(allowed, rng);
+      const b = pick(allowed.filter((c) => !sameCard(c, a)), rng);
+      return { type: 'discard', seat, cards: [cardId(a), cardId(b)] };
+    }
+    case 'declare':
+      return { type: 'declare', seat, declaration: pick(legalDeclarations(state), rng) };
+    case 'playing':
+      return { type: 'play', seat, card: cardId(pick(legalPlays(state), rng)) };
+    default:
+      return null;
+  }
+}
+
