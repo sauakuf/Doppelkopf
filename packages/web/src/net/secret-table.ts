@@ -1,6 +1,6 @@
 import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey } from '@doppelkopf/engine';
-import { HostRoom, type RoomNotify } from './room';
-import { type CoreClock, HostCore } from './host-core';
+import { HostRoom, type RoomNotify, type SavedRoom } from './room';
+import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Link } from './transport';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
@@ -30,17 +30,33 @@ export interface FinishedGame {
   shares?: number[];
 }
 
+/** Gespeicherter Server-Tisch (nur laufende Spiele; die Wartephase wird nicht gespeichert). */
+export interface SavedSecret {
+  v: 1;
+  room: SavedRoom;
+  core: SavedCore;
+  /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
+  humans: string[];
+}
+
+/** So lange werden Änderungen gesammelt, bevor gespeichert wird. */
+const SAVE_DELAY_MS = 1500;
+
 export class SecretTable {
   readonly room: HostRoom;
   core: HostCore | null = null;
   private links = 0;
   lastSeen: number;
+  private humans = new Set<string>();
+  private saveTimer: unknown = null;
 
   constructor(
     private clock: CoreClock,
     private onGame?: (g: FinishedGame) => void,
     /** Benachrichtigungen (Web Push über den Server), siehe server/push.ts. */
     push?: RoomNotify['push'],
+    /** Stand speichern (gebündelt, höchstens alle 1,5 s), damit ein Update des Servers das Spiel nicht beendet. */
+    private save?: (s: SavedSecret) => void,
   ) {
     this.lastSeen = clock.now();
     this.room = new HostRoom(
@@ -57,19 +73,51 @@ export class SecretTable {
           if (this.core) return;
           const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style, rules, tips);
           // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
-          const humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
-          core.onSessionFinished = (t) => {
-            if (!this.onGame) return;
-            const s = t.session;
-            const keys = s.players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
-            const accounts = this.room.accounts();
-            this.onGame({ keys, computer: s.players.map((p) => !humans.has(p.name)), accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)), totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
-          };
-          this.core = core;
+          this.humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
+          this.wire(core);
         },
       },
       { remoteHost: true, notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
+  }
+
+  private wire(core: HostCore) {
+    core.onSessionFinished = (t) => {
+      if (!this.onGame) return;
+      const s = t.session;
+      const humans = this.humans;
+      const keys = s.players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
+      const accounts = this.room.accounts();
+      this.onGame({ keys, computer: s.players.map((p) => !humans.has(p.name)), accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)), totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
+    };
+    core.onChanged = () => this.scheduleSave();
+    this.core = core;
+    this.scheduleSave();
+  }
+
+  private scheduleSave() {
+    if (!this.save || this.saveTimer !== null) return;
+    this.saveTimer = this.clock.set(() => {
+      this.saveTimer = null;
+      const snap = this.snapshot();
+      if (snap) this.save?.(snap);
+    }, SAVE_DELAY_MS);
+  }
+
+  /** Stand zum Speichern, oder null, solange das Spiel noch nicht begonnen hat. */
+  snapshot(): SavedSecret | null {
+    if (!this.core) return null;
+    return { v: 1, room: this.room.snapshot(), core: this.core.snapshot(), humans: [...this.humans] };
+  }
+
+  /** Gespeicherten Tisch fortsetzen: Alle Teilnehmer kommen mit ihrem Kennzeichen an ihren Platz zurück. */
+  static restore(saved: SavedSecret, clock: CoreClock, onGame?: (g: FinishedGame) => void, push?: RoomNotify['push'], save?: (s: SavedSecret) => void): SecretTable {
+    if (saved?.v !== 1) throw new Error('Unbekannter Tischstand');
+    const t = new SecretTable(clock, onGame, push, save);
+    t.room.restore(saved.room);
+    t.humans = new Set(saved.humans);
+    t.wire(HostCore.restore(t.room, saved.core, clock));
+    return t;
   }
 
   /** Neue Verbindung: Nachrichten im Format {data} wie beim Weiterleitungs-Server. */
@@ -119,5 +167,8 @@ export class SecretTable {
 
   stop() {
     this.core?.stop();
+    if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
+    this.saveTimer = null;
+    this.save = undefined;
   }
 }
