@@ -126,8 +126,10 @@ function scoreRamsch(state: GameState): GameResult {
   const { eyes, tricks } = eyesAndTricks(state);
   // Der Skat gehört dem, der den letzten Stich macht.
   const last = state.tricks[state.tricks.length - 1]!;
-  eyes[last.winner] += sumEyes(state.initialSkat);
+  eyes[last.winner] += sumEyes(state.skat);
   const bockFactor = state.config.bockFactor;
+  const geschoben = state.schieben.filter((x) => x.geschoben).length;
+  const factor = bockFactor * 2 ** geschoben;
 
   const durchmarsch = rules.ramschDurchmarsch ? (SEATS.find((s) => tricks[s] === 10) ?? null) : null;
   let losers: Seat[] = [];
@@ -135,13 +137,13 @@ function scoreRamsch(state: GameState): GameResult {
   let listValue: number;
   let scores: [number, number, number];
   if (durchmarsch !== null) {
-    listValue = 120 * bockFactor;
+    listValue = 120 * factor;
     scores = triple((s) => (s === durchmarsch ? listValue : 0));
   } else {
     const max = Math.max(...eyes);
     losers = SEATS.filter((s) => eyes[s] === max);
     jungfrau = rules.ramschJungfrau ? SEATS.filter((s) => tricks[s] === 0) : [];
-    listValue = -max * 2 ** jungfrau.length * bockFactor;
+    listValue = -max * 2 ** jungfrau.length * factor;
     scores = triple((s) => (losers.includes(s) ? listValue : 0));
   }
   return {
@@ -162,7 +164,7 @@ function scoreRamsch(state: GameState): GameResult {
     scores,
     kontraFactor: 1,
     bockFactor,
-    ramsch: { losers, jungfrau, durchmarsch },
+    ramsch: { losers, jungfrau, durchmarsch, geschoben },
     bockEvents: [],
   };
 }

@@ -1,5 +1,5 @@
 import { cardId } from './cards.js';
-import { legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
+import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
 import type { GameAction, GameState, Seat } from './types.js';
 import { SEATS } from './types.js';
 
@@ -35,8 +35,10 @@ export function randomBotAction(state: GameState, rng: () => number, opts: Rando
       const options = legalDeclarations(state);
       return options.length > 0 ? { type: 'declare', seat, declaration: pick(options, rng) } : { type: 'pickup', seat };
     }
+    case 'schieben':
+      return rng() < pickupRate ? { type: 'pickup', seat } : { type: 'schieben', seat };
     case 'discard': {
-      const hand = state.hands[seat]!.slice();
+      const hand = state.hands[seat]!.filter((c) => state.kind !== 'ramsch' || canSchieben(state, c));
       const a = hand.splice(Math.floor(rng() * hand.length), 1)[0]!;
       const b = pick(hand, rng);
       return { type: 'discard', seat, cards: [cardId(a), cardId(b)] };

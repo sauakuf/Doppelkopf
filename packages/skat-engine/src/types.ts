@@ -40,6 +40,13 @@ export interface RuleSet {
   ramschJungfrau: boolean;
   /** Ramsch: Wer alle Stiche macht, gewinnt mit 120 Punkten. */
   ramschDurchmarsch: boolean;
+  /**
+   * Schieberamsch: Reihum ab Vorhand nimmt jeder den Skat auf und schiebt zwei Karten weiter
+   * (jedes Schieben verdoppelt) oder gibt ihn ungesehen weiter.
+   */
+  schieberamsch: boolean;
+  /** Schieberamsch: Buben dürfen mitgeschoben werden. */
+  schiebenBuben: boolean;
 
   /** Kontra/Re erlaubt. */
   kontra: boolean;
@@ -68,6 +75,8 @@ export const ISKO_RULES: RuleSet = {
   ramsch: false,
   ramschJungfrau: true,
   ramschDurchmarsch: true,
+  schieberamsch: false,
+  schiebenBuben: false,
   kontra: false,
   kontraWho: 'gereizt',
   kontraUntil: 'erste-karte',
@@ -101,9 +110,11 @@ export type GameAction =
   /** Reizen: der Hörende hält ("ja"). */
   | { type: 'hold'; seat: Seat }
   | { type: 'pass'; seat: Seat }
-  /** Alleinspieler nimmt den Skat auf. */
+  /** Alleinspieler (bzw. beim Schieberamsch der Spieler am Zug) nimmt den Skat auf. */
   | { type: 'pickup'; seat: Seat }
-  /** Alleinspieler drückt zwei Karten. */
+  /** Schieberamsch: den Skat ungesehen weitergeben. */
+  | { type: 'schieben'; seat: Seat }
+  /** Alleinspieler drückt zwei Karten (Schieberamsch: schiebt sie weiter). */
   | { type: 'discard'; seat: Seat; cards: [CardId, CardId] }
   | { type: 'declare'; seat: Seat; declaration: Declaration }
   | { type: 'kontra'; seat: Seat; level: KontraLevel }
@@ -121,7 +132,7 @@ export interface Trick {
   eyes: number;
 }
 
-export type Phase = 'bidding' | 'skat' | 'discard' | 'declare' | 'playing' | 'finished';
+export type Phase = 'bidding' | 'skat' | 'discard' | 'declare' | 'schieben' | 'playing' | 'finished';
 
 export interface BiddingState {
   /** Wer gerade sagt und wer hört. */
@@ -170,7 +181,7 @@ export interface GameResult {
   kontraFactor: number;
   bockFactor: number;
   /** Ramsch: Verlierer (bei Gleichstand mehrere), Jungfrauen und Durchmarsch. */
-  ramsch?: { losers: Seat[]; jungfrau: Seat[]; durchmarsch: Seat | null };
+  ramsch?: { losers: Seat[]; jungfrau: Seat[]; durchmarsch: Seat | null; geschoben: number };
   /** Ausgelöste Bockrunden-Ereignisse. */
   bockEvents: BockTrigger[];
 }
@@ -193,6 +204,8 @@ export interface GameState {
   declaration: Declaration | null;
   kind: GameKind | null;
   kontra: KontraRecord[];
+  /** Schieberamsch: wer schon dran war und ob er geschoben (true) oder ungesehen weitergegeben (false) hat. */
+  schieben: { seat: Seat; geschoben: boolean }[];
   tricks: Trick[];
   currentTrick: { leader: Seat; plays: Play[] } | null;
   turn: Seat | null;
