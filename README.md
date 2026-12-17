@@ -6,6 +6,10 @@ Doppelkopf für Browser, Android und iOS. Aufgebaut in drei Phasen:
 2. **Frontend** (`packages/web`) ← Browser-Oberfläche gegen 3 Computergegner
 3. Spielberichte speichern und Statistiken
 
+Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer,
+erreichbar über Zahnrad → „Spiel wechseln“. Spiellogik in `packages/skat-engine` (eigenes README),
+Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`.
+
 ## Spiellogik (`@doppelkopf/engine`)
 
 Reines TypeScript ohne Laufzeitabhängigkeiten, läuft im Browser, in Node und in
