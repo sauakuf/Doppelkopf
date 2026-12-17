@@ -9,3 +9,4 @@ export * from './session.js';
 export * from './bot.js';
 export * from './bauernskat.js';
 export * from './skat-bot.js';
+export * from './bauern-bot.js';
