@@ -112,7 +112,7 @@ function lookahead(state: GameState, seat: Seat, rng: () => number, samples: num
   // Gleiche Karten (zwei Exemplare) nur einmal bewerten.
   const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
   if (faces.length === 1) return faces[0]!;
-  let pool = BOT_TUNING.tableRules ? tableRules(state, seat, faces) : faces;
+  let pool = BOT_TUNING.tableRules && !extra.noRules ? tableRules(state, seat, faces, extra.rulesOff) : faces;
   // Profi, Risiko nach Lage (till): Steht das Spiel schlecht, fallen die vorsichtigen Faustregeln weg (etwa
   // „Fuchs nur in sichere Stiche“), und die Bewertung zählt den Sieg stärker. Dann darf er auf eine günstige
   // Verteilung hoffen, statt sicher, aber knapp zu verlieren.
@@ -128,7 +128,7 @@ function lookahead(state: GameState, seat: Seat, rng: () => number, samples: num
     }
   }
   if (pool.length === 1) return pool[0]!;
-  const { riskBelow: _r, riskFrom: _f, riskPointValue: _p, saveBelow: _s, savePointValue: _v, ...pimcExtra } = extra;
+  const { noRules: _n, rulesOff: _o, riskBelow: _r, riskFrom: _f, riskPointValue: _p, saveBelow: _s, savePointValue: _v, ...pimcExtra } = extra;
   return pimcChoose(state, seat, pool, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame, ...pimcExtra });
 }
 
@@ -189,7 +189,11 @@ function takesTrick(state: GameState, seat: Seat, card: Card): boolean {
  * - Die Dulle bleibt auf der Hand, solange die zweite (die sie schlägt) noch unterwegs ist und ein
  *   Gegner dahinter sitzt.
  */
-export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] {
+/** Faustregeln, die gerade ausgeschaltet sind (Namen wie in `tableRules`; Profi nutzt `PROFI_TUNING.rulesOff`). */
+let RULES_OFF: ReadonlySet<string> = new Set();
+
+export function tableRules(state: GameState, seat: Seat, faces: Card[], off: readonly string[] = []): Card[] {
+  RULES_OFF = new Set(off);
   const c = state.contract;
   if (!c || state.phase !== 'playing') return faces;
   const scheme = trumpScheme(state);
@@ -206,7 +210,8 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
   const allFriendsAfter = after.every(friend);
   let pool = faces;
   const playSuitOf = (x: Card) => (trumpLike(x) ? 'trumpf' : x.suit);
-  const keep = (f: (x: Card) => boolean) => {
+  const keep = (name: string, f: (x: Card) => boolean) => {
+    if (RULES_OFF.has(name)) return;
     const next = pool.filter(f);
     if (next.length) pool = next;
   };
@@ -220,14 +225,14 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
   // Ausnahme im vorletzten Stich, wenn im letzten die erste Dulle gewinnt: Wer sie bis zum Schluss hält,
   // verliert sie dort an jede früher gelegte. Dann entscheiden die Probespiele (till).
   const penultimateRisk = BOT_TUNING.dulleLate && state.hands[seat]!.length === 2 && state.config.rules.dulleExceptLastTrick;
-  if (secondBeats && dullenSeen < 2 && !allFriendsAfter && !penultimateRisk) keep((x) => !isDulle(x));
+  if (secondBeats && dullenSeen < 2 && !allFriendsAfter && !penultimateRisk) keep('dulle', (x) => !isDulle(x));
 
   if (plays.length > 0) {
     const w = plays[currentWinningPlayIndex(state)!]!.seat;
     const partnerHas = w !== seat && friend(w);
     // 1. Sicherer Partnerstich: nicht übernehmen.
     //    Ausnahme: Als Letzter mit einer Fehlkarte (etwa einem Ass) drüber ist kein Verlust, nur Augen mehr.
-    if (partnerHas && allFriendsAfter) keep((x) => !takesTrick(state, seat, x) || (BOT_TUNING.soloSmear && solo && after.length === 0 && !trumpLike(x)));
+    if (partnerHas && allFriendsAfter) keep('partner', (x) => !takesTrick(state, seat, x) || (BOT_TUNING.soloSmear && solo && after.length === 0 && !trumpLike(x)));
     // 2. Fuchs nur in sichere Stiche.
     //    Sicher heißt: nur noch Freunde dahinter, oder der Partner liegt mit einer Karte vorn, die keine
     //    noch unbekannte Karte mehr schlagen kann (etwa die letzte Kreuz Dame nach beiden Dullen).
@@ -241,12 +246,12 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     // In den letzten zwei Stichen rechnen die Probespiele genau: Dort darf der Fuchs auch in einen
     // unsicheren Stich, wenn er sonst im letzten ohnehin verloren geht.
     const fuchsEndgame = BOT_TUNING.fuchsSmear && BOT_TUNING.endgame && state.hands[seat]!.length <= 2;
-    if (!fuchsSafe && !fuchsEndgame) keep((x) => !isFuchs(x));
+    if (!fuchsSafe && !fuchsEndgame) keep('fuchsSafe', (x) => !isFuchs(x));
     // 2j. Fuchs schmieren (till: „warum heben beide ihren Fuchs bis zur letzten Runde auf?“): Liegt der
     //     Stich (fast) sicher beim Partner, kommt der Fuchs hinein und nicht eine andere Karte. Die
     //     Probespiele sehen in ihren Verteilungen alle Karten und finden darin später immer einen sicheren
     //     Stich für ihn; am echten Tisch kommt der oft nicht mehr, und der Fuchs fällt am Ende den Gegnern zu.
-    if (BOT_TUNING.fuchsSmear && fuchsSafe && partnerHas) keep((x) => isFuchs(x) && !takesTrick(state, seat, x));
+    if (BOT_TUNING.fuchsSmear && fuchsSafe && partnerHas) keep('fuchsSmear', (x) => isFuchs(x) && !takesTrick(state, seat, x));
     // 2b. Im vorletzten Stich den Fuchs lieber jetzt in den sicheren Stich als ihn im letzten zu
     //     verlieren. Behalten nur, wenn beide Dullen weg sind und der Re-Partner die zweite Kreuz Dame
     //     noch hat (dann gehört der höchste Trumpf sicher uns).
@@ -258,21 +263,21 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
         allPlays.filter((p) => isDulle(p.card)).length >= 2 &&
         state.hands[seat]!.filter(isKreuzDame).length === 1 &&
         !allPlays.some((p) => isKreuzDame(p.card));
-      if (!partnerHoldsTop) keep(isFuchs);
+      if (!partnerHoldsTop) keep('fuchsPenult', isFuchs);
     }
     // 2c. Als Letzter in einen Stich, der an die Gegner geht: nichts Wertvolles abwerfen (lieber
     //     selbst stechen oder eine kleine Karte geben).
-    if (BOT_TUNING.endgame && after.length === 0 && !partnerHas) keep((x) => takesTrick(state, seat, x) || eyes(x) < 10);
+    if (BOT_TUNING.endgame && after.length === 0 && !partnerHas) keep('lastNoValue', (x) => takesTrick(state, seat, x) || eyes(x) < 10);
     // 2d. Als Letzter den Stich mit der kleinsten Karte nehmen, die reicht (eine hohe bleibt für später).
     //     Ausnahme: Karten mit 10 oder mehr Augen (Fuchs, Karo 10), die so sicher heimkommen.
     if (BOT_TUNING.endgame && after.length === 0) {
       const winners = pool.filter((x) => takesTrick(state, seat, x));
       if (winners.length > 1) {
         const low = winners.reduce((a, b) => (power(state, b, scheme) < power(state, a, scheme) ? b : a));
-        keep((x) => !winners.includes(x) || x === low || eyes(x) >= 10);
+        keep('lastLow', (x) => !winners.includes(x) || x === low || eyes(x) >= 10);
         // Die eigene Dulle heimholen, solange die zweite noch unterwegs ist (till, Stich 10): Sie gewinnt
         // hier sicher, später schlägt sie die zweite, sobald die danach fällt.
-        if (BOT_TUNING.dulleHome && dullenSeen < 2 && state.hands[seat]!.length > 1) keep((x) => isDulle(x) && winners.includes(x));
+        if (BOT_TUNING.dulleHome && dullenSeen < 2 && state.hands[seat]!.length > 1) keep('dulleHome', (x) => isDulle(x) && winners.includes(x));
       }
     }
     // 2h. Als Letzter einen wertvollen Stich, der nicht sicher beim Partner liegt, mit einer billigen
@@ -281,13 +286,13 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     const trickEyes = plays.reduce((a, p) => a + eyes(p.card), 0);
     if (BOT_TUNING.ruffLast && !partnerHas && ((after.length === 0 && trickEyes >= 15) || (after.length > 0 && allFriendsAfter))) {
       const cheap = pool.filter((x) => takesTrick(state, seat, x) && eyes(x) < 10 && !isFuchs(x));
-      if (cheap.length) keep((x) => takesTrick(state, seat, x));
+      if (cheap.length) keep('ruffLast', (x) => takesTrick(state, seat, x));
     }
     // 2i. Gegen ein Solo als Letzter, der Stich gehört sicher einem Mitspieler: so viele Augen wie
     //     möglich dazugeben (till: Karo Ass schmieren, solange keine Volle im Stich liegt).
     if (BOT_TUNING.soloSmear && solo && c.soloist !== seat && after.length === 0 && w !== c.soloist) {
       const best = Math.max(...pool.map(eyes));
-      keep((x) => eyes(x) === best);
+      keep('soloSmear', (x) => eyes(x) === best);
     }
     // 2g. Nicht bedienen können und der Stich geht an einen Gegner: keine Zehn oder kein Ass abwerfen,
     //     solange dahinter kein bekannter Partner sitzt, der ihn noch holen kann (lieber Kleines abwerfen).
@@ -295,7 +300,7 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
       const led = plays[0]!.card;
       const following = pool.some((x) => playSuitOf(x) === playSuitOf(led));
       const friendAfter = after.some(friend);
-      if (BOT_TUNING.noSmear && !following && !partnerHas && !friendAfter) keep((x) => takesTrick(state, seat, x) || eyes(x) < 10);
+      if (BOT_TUNING.noSmear && !following && !partnerHas && !friendAfter) keep('noSmear', (x) => takesTrick(state, seat, x) || eyes(x) < 10);
     }
     // 2f. Läuft eine Fehlfarbe mit dem Ass, das eigene zweite Ass nicht dazulegen, wenn man noch eine
     //     andere Karte der Farbe hat (till): Es ist danach die höchste Karte und holt den nächsten Stich.
@@ -312,7 +317,7 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
       const seenSuit = state.hands[seat]!.filter(suitOf).length + allTricks.flat().filter((p) => suitOf(p.card)).length;
       const totalSuit = createDeck(state.config.rules.withNines).filter(suitOf).length;
       const stands = opponents.every((s) => !voidIn(s)) && totalSuit - seenSuit >= opponents.length;
-      if (BOT_TUNING.aceKeep && stands && !trumpLike(led) && plays.some((p) => isLedAce(p.card)) && pool.some(isLedAce) && pool.some((x) => !trumpLike(x) && x.suit === led.suit && x.rank !== 'A')) keep((x) => !isLedAce(x));
+      if (BOT_TUNING.aceKeep && stands && !trumpLike(led) && plays.some((p) => isLedAce(p.card)) && pool.some(isLedAce) && pool.some((x) => !trumpLike(x) && x.suit === led.suit && x.rank !== 'A')) keep('aceKeep', (x) => !isLedAce(x));
     }
     // 2e. Eine Fehlfarbe mit einem kleinen Karo abstechen: dann mit der Karo 10 statt Karo 9 oder König.
     //     Die Zehn ist nicht leichter zu überstechen, bringt aber 10 Augen mehr (till; Probespiele: deutlich besser).
@@ -320,7 +325,7 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
       const jackIdx = trumpIndex({ suit: 'karo', rank: 'B', copy: 1 }, scheme);
       const lowKaro = (x: Card) => x.suit === 'karo' && isTrump(x, scheme) && !promoted(x) && !isFuchs(x) && trumpIndex(x, scheme) > jackIdx && takesTrick(state, seat, x);
       const lows = pool.filter(lowKaro);
-      if (lows.some((x) => x.rank === '10') && lows.some((x) => x.rank !== '10')) keep((x) => !lowKaro(x) || x.rank === '10');
+      if (lows.some((x) => x.rank === '10') && lows.some((x) => x.rank !== '10')) keep('karo10', (x) => !lowKaro(x) || x.rank === '10');
     }
     // 3. Abstechen hoch genug, solange der Fuchs noch unterwegs ist.
     const led = plays[0]!.card;
@@ -330,27 +335,27 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[]): Card[] 
     if (!trumpLike(led) && !partnerHas && !allFriendsAfter && fuchsOut) {
       const jack = trumpIndex({ suit: 'karo', rank: 'B', copy: 1 }, scheme);
       const low = (x: Card) => trumpLike(x) && !promoted(x) && takesTrick(state, seat, x) && jack >= 0 && trumpIndex(x, scheme) > jack;
-      if (pool.some(low) && pool.some((x) => trumpLike(x) && !low(x) && !isFuchs(x) && takesTrick(state, seat, x))) keep((x) => !low(x));
+      if (pool.some(low) && pool.some((x) => trumpLike(x) && !low(x) && !isFuchs(x) && takesTrick(state, seat, x))) keep('ruffHigh', (x) => !low(x));
     }
   } else {
     // Fuchs nicht ausspielen. In den letzten zwei Stichen rechnen die Probespiele genau (Karlchen!),
     // da darf es sein.
-    if (pool.some(isFuchs) && state.hands[seat]!.length > (BOT_TUNING.endgame ? 2 : 1)) keep((x) => !isFuchs(x));
+    if (pool.some(isFuchs) && state.hands[seat]!.length > (BOT_TUNING.endgame ? 2 : 1)) keep('noFuchsLead', (x) => !isFuchs(x));
     // 3d. Gegen ein Solo keinen Trumpf ausspielen (till): Das zieht den Mitspielern die Trümpfe und
     //     gibt dem Solisten das Aufspiel zurück.
-    if (BOT_TUNING.soloNoTrumpLead && solo && c.soloist !== seat) keep((x) => !trumpLike(x));
+    if (BOT_TUNING.soloNoTrumpLead && solo && c.soloist !== seat) keep('soloNoTrumpLead', (x) => !trumpLike(x));
     // 3b. Keine Trumpf-Zehn (Karo 10 im Normalspiel) ausspielen: Sie gewinnt selten und verschenkt Augen.
-    if (BOT_TUNING.endgame && !solo && state.hands[seat]!.length > 2) keep((x) => !(trumpLike(x) && !isDulle(x) && !isFuchs(x) && eyes(x) >= 10));
+    if (BOT_TUNING.endgame && !solo && state.hands[seat]!.length > 2) keep('noTrump10Lead', (x) => !(trumpLike(x) && !isDulle(x) && !isFuchs(x) && eyes(x) >= 10));
     // 3c. Trumpf nicht von oben ziehen (till): Solange eine Dulle unterwegs ist, keine hohe Dame
     //     (Kreuz, Pik) ausspielen. Sie fällt sonst unter die Dulle oder fehlt später, um den Fuchs
     //     heimzuholen oder einen wertvollen Stich zu nehmen.
     //     In den letzten zwei Stichen nicht: Dann bliebe oft nur, die Dulle in die zweite hinein auszuspielen;
     //     dort rechnen die Probespiele genau.
-    if (BOT_TUNING.topLead && !solo && dullenSeen < 2 && !(BOT_TUNING.endgame && state.hands[seat]!.length <= 2)) keep((x) => !(x.rank === 'D' && (x.suit === 'kreuz' || x.suit === 'pik') && isTrump(x, scheme) && !promoted(x)));
+    if (BOT_TUNING.topLead && !solo && dullenSeen < 2 && !(BOT_TUNING.endgame && state.hands[seat]!.length <= 2)) keep('topLead', (x) => !(x.rank === 'D' && (x.suit === 'kreuz' || x.suit === 'pik') && isTrump(x, scheme) && !promoted(x)));
     // 4. Erst die Fehl-Asse, deren Farbe noch nicht lief (Herz nur, wenn keiner Herz-frei ist).
     if (!solo) {
       const ran = (suit: string) => state.tricks.some((t) => !trumpLike(t.plays[0]!.card) && t.plays[0]!.card.suit === suit);
-      keep((x) => !trumpLike(x) && x.rank === 'A' && !ran(x.suit));
+      keep('aces', (x) => !trumpLike(x) && x.rank === 'A' && !ran(x.suit));
     }
   }
   return pool;
@@ -579,6 +584,11 @@ export const PROFI_TUNING = {
   pointValue: 0,
   /** Rückschluss aus dem Spielverlauf (1 = aus). */
   inference: 1,
+  /** Faustregeln vor den Probespielen: alle aus (`noRules`) oder einzelne aus (Namen wie in `tableRules`). */
+  noRules: false,
+  rulesOff: [] as string[],
+  /** Rückschluss aus fremden Re/Kontra-Ansagen: Ansager mit unter 6 Trümpfen zählen mit diesem Faktor (1 = aus). */
+  annInfer: 1,
   /** Re/Kontra: 'till' (Faustregel wie schwer), 'chance' (Gewinnchance), 'or' / 'and' (beides kombiniert). */
   annMode: 'till' as 'till' | 'chance' | 'or' | 'and',
   annWin: 0.7,
@@ -603,11 +613,11 @@ export const PROFI_TUNING = {
   savePointValue: 30,
 };
 
-type ProfiOptions = Partial<PimcOptions> & { riskBelow?: number; riskFrom?: number; riskPointValue?: number; saveBelow?: number; savePointValue?: number };
+type ProfiOptions = Partial<PimcOptions> & { noRules?: boolean; rulesOff?: string[]; riskBelow?: number; riskFrom?: number; riskPointValue?: number; saveBelow?: number; savePointValue?: number };
 
 function profiOptions(): ProfiOptions {
   const t = PROFI_TUNING;
-  return { exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue };
+  return { noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue };
 }
 
 /** Profi: Absage, wenn die Probespiele sie oft genug schaffen (eigene Partei mit 151/181/211 Augen). */

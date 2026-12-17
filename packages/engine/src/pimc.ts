@@ -40,6 +40,11 @@ export interface PimcOptions {
    * (0 = aus, 1 = kein Einfluss).
    */
   inference?: number;
+  /**
+   * Profi: Wer im Normalspiel Re/Kontra angesagt hat, hat meist ein gutes Blatt. Verteilungen, in denen er
+   * (samt gespielter Karten) weniger als 6 Trümpfe hat, zählen nur mit diesem Faktor (1 = aus).
+   */
+  annInfer?: number;
 }
 
 export const DEFAULT_PIMC: PimcOptions = { special: 10, careful: true };
@@ -62,7 +67,7 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
     if (!fitsSignals(ctx, parties, rng)) continue;
     n++;
     const world = withSampledSchweine(state, seat, deal);
-    const w = opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1;
+    const w = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1);
     if (w <= 0) continue;
     used += w;
     candidates.forEach((c, ci) => {
@@ -86,6 +91,22 @@ export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], sam
     if (d > eps || (Math.abs(d) <= eps && weight(candidates[i]!) < weight(candidates[best]!))) best = i;
   }
   return candidates[best]!;
+}
+
+/** Faktor `annInfer` je fremdem Ansager im Normalspiel, der in dieser Verteilung unter 6 Trümpfe hätte. */
+function announcerWeight(state: GameState, ctx: Ctx, deal: Card[][], seat: Seat): number {
+  if (state.contract && state.contract.type !== 'normal') return 1;
+  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
+  let w = 1;
+  const seen = new Set<Seat>();
+  for (const a of state.announcements) {
+    if (a.seat === seat || seen.has(a.seat) || a.reply) continue;
+    seen.add(a.seat);
+    const cards = [...deal[a.seat]!, ...played.filter((p) => p.seat === a.seat).map((p) => p.card)];
+    const trumps = cards.filter((c) => isTrump(c, ctx.scheme) || state.schweine.some((p) => p.suit === c.suit && p.rank === c.rank)).length;
+    if (trumps < 6) w *= ctx.opts.annInfer!;
+  }
+  return w;
 }
 
 /**
