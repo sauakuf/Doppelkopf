@@ -1,14 +1,18 @@
 import { type Page, expect } from '@playwright/test';
 
-/** Frischer Start: Tutorial-Angebot übersprungen, Animationen aus, keine Sperrzeit nach dem Stich. */
-export async function freshStart(page: Page, prefs: Record<string, unknown> = {}) {
-  await page.addInitScript((p) => {
-    if (!sessionStorage.getItem('e2e-init')) {
-      localStorage.clear();
-      localStorage.setItem('doppelkopf.prefs.v1', JSON.stringify({ animate: false, blockSeconds: 0, reportDelaySec: 0, ...p }));
-      sessionStorage.setItem('e2e-init', '1');
-    }
-  }, prefs);
+/** Frischer Start: Tutorial-Angebot übersprungen, Animationen aus, keine Sperrzeit nach dem Stich; `storage` setzt weitere Einträge. */
+export async function freshStart(page: Page, prefs: Record<string, unknown> = {}, storage: Record<string, string> = {}) {
+  await page.addInitScript(
+    ([p, st]) => {
+      if (!sessionStorage.getItem('e2e-init')) {
+        localStorage.clear();
+        localStorage.setItem('doppelkopf.prefs.v1', JSON.stringify({ animate: false, blockSeconds: 0, reportDelaySec: 0, ...p }));
+        for (const [k, v] of Object.entries(st)) localStorage.setItem(k, v);
+        sessionStorage.setItem('e2e-init', '1');
+      }
+    },
+    [prefs, storage] as const,
+  );
   await page.goto('/');
   const skip = page.getByRole('button', { name: 'Ich kenne die Regeln' });
   if (await skip.isVisible().catch(() => false)) await skip.click();

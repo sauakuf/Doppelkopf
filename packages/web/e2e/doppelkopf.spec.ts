@@ -32,6 +32,7 @@ test.describe('Doppelkopf', () => {
     await freshStart(page);
     await page.getByLabel('Menü und Einstellungen').click();
     await page.getByRole('button', { name: 'Online spielen' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    // Liegt gerade ein Vorbehalt an, ist das Vorbehalt-Feld ebenfalls ein Dialog.
+    await expect(page.getByRole('dialog', { name: 'Online spielen' })).toBeVisible();
   });
 });
