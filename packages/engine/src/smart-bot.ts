@@ -3,13 +3,16 @@ import { createRng } from './random.js';
 import { applyAction, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, pigActivation, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction } from './simple-bot.js';
-import { gameEstimate, partyWinChance, pimcChoose, pimcScores, sampleDeal, soloEstimate } from './pimc.js';
+import { type PimcOptions, gameEstimate, partyEyesSamples, partyWinChance, pimcChoose, pimcScores, sampleDeal, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 import { SEATS } from './types.js';
 
 /** Spielstärke der Computergegner. */
-export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer';
-export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', 'mittel', 'schwer'];
+export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer' | 'profi';
+export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', 'mittel', 'schwer', 'profi'];
+
+/** Schwer und Profi teilen sich alles, was über Mittel hinausgeht. */
+export const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' || level === 'profi';
 
 /**
  * Computergegner in fünf Stufen. Alle sehen nur, was ein Spieler am Tisch sieht:
@@ -34,7 +37,7 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
   switch (state.phase) {
     case 'reservations':
       if (state.turn !== seat) return null;
-      return { type: 'declare', seat, reservation: level === 'schwer' ? chooseReservation(state, seat, rng) : basicReservation(state, seat) };
+      return { type: 'declare', seat, reservation: isStrongLevel(level) ? chooseReservation(state, seat, rng, level) : basicReservation(state, seat) };
     case 'armut-angebot': {
       if (state.turn !== seat) return null;
       const hand = state.hands[seat]!;
@@ -54,6 +57,7 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
       const view = visibleSchweine(state, seat);
       const ann = chooseAnnouncement(view, seat, level, rng);
       if (ann) return ann;
+      if (level === 'profi') return { type: 'play', seat, card: cardId(lookahead(view, seat, rng, PROFI_TUNING.samples, profiOptions())) };
       const samples = level === 'schwer' ? BOT_TUNING.samples : BOT_TUNING.mittelSamples;
       return { type: 'play', seat, card: cardId(lookahead(view, seat, rng, samples)) };
     }
@@ -103,14 +107,29 @@ function power(state: GameState, card: Card, scheme: TrumpScheme): number {
 }
 
 /** Jede eigene Karte in vielen möglichen Verteilungen der unbekannten Karten durchspielen (PIMC). */
-function lookahead(state: GameState, seat: Seat, rng: () => number, samples: number): Card {
+function lookahead(state: GameState, seat: Seat, rng: () => number, samples: number, extra: ProfiOptions = {}): Card {
   const legal = legalPlays(state);
   // Gleiche Karten (zwei Exemplare) nur einmal bewerten.
   const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
   if (faces.length === 1) return faces[0]!;
-  const pool = BOT_TUNING.tableRules ? tableRules(state, seat, faces) : faces;
+  let pool = BOT_TUNING.tableRules ? tableRules(state, seat, faces) : faces;
+  // Profi, Risiko nach Lage (till): Steht das Spiel schlecht, fallen die vorsichtigen Faustregeln weg (etwa
+  // „Fuchs nur in sichere Stiche“), und die Bewertung zählt den Sieg stärker. Dann darf er auf eine günstige
+  // Verteilung hoffen, statt sicher, aber knapp zu verlieren.
+  // Schadensbegrenzung (till): Ist das Spiel praktisch verloren (Chance unter `saveBelow`), zählt vor allem,
+  // nicht unter 90 bzw. 60 zu bleiben: Bewertung nach Spielpunkten mit `savePointValue`.
+  const riskCheck = extra.riskBelow && pool.length < faces.length && state.tricks.length >= (extra.riskFrom ?? 0);
+  if (riskCheck || extra.saveBelow) {
+    const chance = partyWinChance(state, seat, 24, rng, undefined, 72, extra.inference ?? 1);
+    if (chance !== null && extra.saveBelow && chance < extra.saveBelow) extra = { ...extra, pointValue: extra.savePointValue ?? 30 };
+    else if (chance !== null && riskCheck && chance < extra.riskBelow!) {
+      pool = faces;
+      extra = { ...extra, pointValue: extra.riskPointValue ?? extra.pointValue };
+    }
+  }
   if (pool.length === 1) return pool[0]!;
-  return pimcChoose(state, seat, pool, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame });
+  const { riskBelow: _r, riskFrom: _f, riskPointValue: _p, saveBelow: _s, savePointValue: _v, ...pimcExtra } = extra;
+  return pimcChoose(state, seat, pool, samples, rng, { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame, ...pimcExtra });
 }
 
 /** Gewinnt `seat` mit `card` den laufenden Stich (Stand jetzt)? */
@@ -411,7 +430,7 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     // ersten Stich bekommt. Ob es sich lohnt, entscheiden Probespiele aus der eigenen Hand heraus
     // (übrige Karten passend verteilt). Das passt sich der Solo-Art an: gegen ein reines Farbsolo
     // reichen andere Karten als gegen ein Buben- oder Damensolo.
-    if (!BOT_TUNING.soloKontra || own.length > 0 || !legal.includes('re-kontra') || level !== 'schwer') return null;
+    if (!BOT_TUNING.soloKontra || own.length > 0 || !legal.includes('re-kontra') || !isStrongLevel(level)) return null;
     const last = !kontraLegalAfterNextCard(state, seat);
     const signal = state.tricks.length === 0 && winsCurrentTrick(state, seat);
     if (!last && !signal) return null;
@@ -421,7 +440,7 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
   // Gegen eine Armut sitzt beim Mitnehmer ein Haufen Trümpfe: Kontra nur, wenn Probespiele aus der
   // eigenen Hand heraus sehr oft gewinnen (wie gegen ein Solo).
   if (state.contract?.type === 'armut' && party === 'kontra') {
-    if (own.length > 0 || !legal.includes('re-kontra') || level !== 'schwer') return null;
+    if (own.length > 0 || !legal.includes('re-kontra') || !isStrongLevel(level)) return null;
     if (state.tricks.length > 0 && kontraLegalAfterNextCard(state, seat)) return null;
     const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
     return chance !== null && chance >= BOT_TUNING.soloKontraWin - adj * 0.1 ? { type: 'announce', seat, level: 're-kontra' } : null;
@@ -430,7 +449,11 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
   const trumps = realTrumps + adj;
   const opponentsAnnounced = state.announcements.some((a) => a.party !== party);
 
-  if (own.length === 0 && legal.includes('re-kontra') && state.tricks.length === 0) {
+  // Profi mit annTiming 'late': erst im letzten erlaubten Moment entscheiden (Kleine Dokoschule: „Ansage zum
+  // letztmöglichen Zeitpunkt“), dann ist mehr über die Verteilung bekannt.
+  const lateOnly = level === 'profi' && PROFI_TUNING.annMode !== 'till' && PROFI_TUNING.annTiming === 'late';
+  const annNow = lateOnly ? !kontraLegalAfterNextCard(state, seat) : state.tricks.length === 0;
+  if (own.length === 0 && legal.includes('re-kontra') && annNow) {
     // Faustregel (till): mindestens 7 Trümpfe, Dulle oder eine weitere hohe Dame (Pik Dame,
     // zweite Kreuz Dame) bzw. ein Schwein, und Asse in zwei Fehlfarben. Mit 8 Trümpfen reicht die hohe
     // Karte auch ohne Asse (Simulation von tills Spiel: mit Ansage im Schnitt +0,6 bis +0,8 Punkte). Gilt für Re wie Kontra.
@@ -440,19 +463,29 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     const extraHigh = has('herz', '10') > 0 || has('pik', 'D') > 0 || has('kreuz', 'D') >= (party === 're' ? 2 : 1) || state.schweine.some((x) => x.holder === seat);
     const aceSuits = new Set(hand.filter((c) => c.rank === 'A' && !isTrump(c, scheme)).map((c) => c.suit)).size;
     const strong = soloist ? trumps >= 8 && high >= 3 : BOT_TUNING.annRule === 'till' ? extraHigh && ((trumps >= 7 && aceSuits >= 2) || trumps >= 8) : party === 're' ? trumps >= 7 && high >= 2 && trumps + aces >= 8 : trumps >= 7 && high >= 3;
-    if (strong) return { type: 'announce', seat, level: 're-kontra' };
+    if (level === 'profi' && PROFI_TUNING.annMode !== 'till' && !soloist) {
+      // Profi: Re/Kontra nach Gewinnchance aus Probespielen statt (nur) nach Faustregel.
+      const chance = partyWinChance(state, seat, PROFI_TUNING.annSamples, rng, undefined, PROFI_TUNING.annSamples * 3, PROFI_TUNING.inference);
+      const byChance = chance !== null && chance >= PROFI_TUNING.annWin - adj * 0.1;
+      const go = PROFI_TUNING.annMode === 'chance' ? byChance : PROFI_TUNING.annMode === 'or' ? strong || byChance : strong && byChance;
+      if (go) return { type: 'announce', seat, level: 're-kontra' };
+    } else if (strong) return { type: 'announce', seat, level: 're-kontra' };
     // Erwiderung auf eine Ansage der Gegner: verdoppelt den Einsatz, lohnt also nur mit guten Aussichten.
     // „Schwer“ rechnet die Gewinnchance aus Probespielen aus (till: 6 Trümpfe mit Dulle und Kreuz Dame,
     // aber ohne Aufspiel und ohne Fehl-Lücke waren zu wenig; Simulation: −0,9 Punkte durch die Erwiderung).
     if (opponentsAnnounced && trumps >= 6 && high >= 2) {
       // Auch „mittel“ rechnet nach (till: „warum wird auf Ansagen so oft erwidert?“): Die bloße
       // Faustregel erwiderte fast jede Ansage, bei der man selbst ordentlich Trumpf hatte.
-      if (!BOT_TUNING.replyChance || (level !== 'schwer' && !BOT_TUNING.replyMittel)) return { type: 'announce', seat, level: 're-kontra' };
+      if (!BOT_TUNING.replyChance || (!isStrongLevel(level) && !BOT_TUNING.replyMittel)) return { type: 'announce', seat, level: 're-kontra' };
       const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
       if (chance !== null && chance >= BOT_TUNING.replyWin - adj * 0.1) return { type: 'announce', seat, level: 're-kontra' };
     }
   }
-  if (level !== 'schwer') return null;
+  if (!isStrongLevel(level)) return null;
+  if (level === 'profi' && PROFI_TUNING.absage) {
+    const a = profiAbsage(state, seat, party, legal, rng);
+    if (a) return a;
+  }
   // Absage nur, wenn sie schon sicher ist: die Gegner können rechnerisch nicht mehr genug bekommen.
   const ours = partyEyes(state, party);
   const theirsMax = 240 - ours;
@@ -534,12 +567,73 @@ export const BOT_TUNING = { samples: 80, mittelSamples: 30, mittelLust: 10, pfli
 };
 
 /**
+ * Profi („noch stärker als schwer“): dieselben Faustregeln, dazu Stellschrauben, die per Simulation gegen
+ * schwer gemessen wurden (scripts/profi-arena.ts). Jede lässt sich einzeln abschalten, um sie zu messen.
+ */
+export const PROFI_TUNING = {
+  /** Stichproben je Zug. */
+  samples: 80,
+  /** So viele letzte Stiche je Stichprobe genau rechnen. */
+  exactTricks: 3,
+  /** Bewertung nach Spielpunkten (Wert eines Punkts in Augen; 0 = wie schwer). */
+  pointValue: 0,
+  /** Rückschluss aus dem Spielverlauf (1 = aus). */
+  inference: 1,
+  /** Re/Kontra: 'till' (Faustregel wie schwer), 'chance' (Gewinnchance), 'or' / 'and' (beides kombiniert). */
+  annMode: 'till' as 'till' | 'chance' | 'or' | 'and',
+  annWin: 0.7,
+  annSamples: 60,
+  /** Wann Re/Kontra geprüft wird: im ersten Stich ('first', wie schwer) oder im letzten erlaubten Moment ('late'). */
+  annTiming: 'first' as 'first' | 'late',
+  /** Absagen (keine 90/60/30) nach Wahrscheinlichkeit statt nur, wenn sie schon sicher sind. */
+  absage: false,
+  absageWin: 0.85,
+  /** Solo-Entscheidung: Verteilungen für die genaue Schätzung, nötiger Vorsprung für ein Lustsolo. */
+  soloSamples: 30,
+  soloMargin: 1,
+  /**
+   * Risiko nach Lage (tills Idee): Liegt die geschätzte Gewinnchance unter `riskBelow`, entscheiden allein die
+   * Probespiele (ohne vorsichtige Faustregeln), ab Stich `riskFrom`; `riskPointValue` > 0 gewichtet dann den Sieg.
+   */
+  riskBelow: 0,
+  riskFrom: 2,
+  riskPointValue: 0,
+  /** Schadensbegrenzung (tills Idee): Unter dieser Gewinnchance zählen unter 90/60/30 mit `savePointValue` Augen je Punkt. */
+  saveBelow: 0,
+  savePointValue: 30,
+};
+
+type ProfiOptions = Partial<PimcOptions> & { riskBelow?: number; riskFrom?: number; riskPointValue?: number; saveBelow?: number; savePointValue?: number };
+
+function profiOptions(): ProfiOptions {
+  const t = PROFI_TUNING;
+  return { exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue };
+}
+
+/** Profi: Absage, wenn die Probespiele sie oft genug schaffen (eigene Partei mit 151/181/211 Augen). */
+function profiAbsage(state: GameState, seat: Seat, party: Party, legal: AnnouncementLevel[], rng: () => number): GameAction | null {
+  const steps: [AnnouncementLevel, number][] = [
+    ['keine90', 151],
+    ['keine60', 181],
+    ['keine30', 211],
+  ];
+  const next = steps.find(([l]) => legal.includes(l));
+  if (!next) return null;
+  const eyesList = partyEyesSamples(state, seat, PROFI_TUNING.annSamples, rng);
+  if (!eyesList || eyesList.length < 8) return null;
+  const p = eyesList.filter((e) => e >= next[1]).length / eyesList.length;
+  return p >= PROFI_TUNING.absageWin ? { type: 'announce', seat, level: next[0] } : null;
+}
+
+/**
  * Schwer: Solo nur, wenn es mehr Spielpunkte erwarten lässt als ein gesundes Spiel mit derselben
  * Hand (`gameEstimate`: übrige Karten vielfach verteilen und durchspielen). Wie till abwägt: Eine Hand,
  * die auch im Normalspiel klar gewinnt, spielt man lieber gesund; ein offenes Pflichtsolo eher, je
  * weniger Spiele noch kommen.
  */
-function chooseReservation(state: GameState, seat: Seat, rng: () => number): Reservation {
+function chooseReservation(state: GameState, seat: Seat, rng: () => number, level: BotLevel = 'schwer'): Reservation {
+  const fineSamples = level === 'profi' ? PROFI_TUNING.soloSamples : BOT_TUNING.soloSamples;
+  const margin0 = level === 'profi' ? PROFI_TUNING.soloMargin : BOT_TUNING.soloMargin;
   const options = legalReservations(state, seat);
   const has = (t: Reservation['type']) => options.find((r) => r.type === t);
   const hand = state.hands[seat]!;
@@ -554,16 +648,16 @@ function chooseReservation(state: GameState, seat: Seat, rng: () => number): Res
     const rough = soli.map((r) => ({ r, win: soloEstimate(state, seat, r.kind, BOT_TUNING.soloRough, rng).win })).sort((x, y) => y.win - x.win);
     for (const { r, win } of rough.slice(0, 2)) {
       if (win < 0.3) continue;
-      const fine = gameEstimate(state, seat, r.kind, BOT_TUNING.soloSamples, rng).pts;
+      const fine = gameEstimate(state, seat, r.kind, fineSamples, rng).pts;
       if (!best || fine > best.pts) best = { r, pts: fine };
     }
   }
   if (best) {
-    const normal = gameEstimate(state, seat, 'gesund', BOT_TUNING.soloSamples, rng).pts;
+    const normal = gameEstimate(state, seat, 'gesund', fineSamples, rng).pts;
     // Vorsprung, den ein Lustsolo mindestens bringen muss (deckt Kontra-Risiko und Streuung ab).
     // Ein offenes Pflichtsolo darf etwas schlechter sein: später muss es ohnehin gespielt werden.
     const left = state.config.dealsLeft;
-    const margin = !owes ? BOT_TUNING.soloMargin : left !== undefined && left < BOT_TUNING.pflichtSoon ? BOT_TUNING.pflichtMarginLate : BOT_TUNING.pflichtMargin;
+    const margin = !owes ? margin0 : left !== undefined && left < BOT_TUNING.pflichtSoon ? BOT_TUNING.pflichtMarginLate : BOT_TUNING.pflichtMargin;
     if (best.pts - normal >= margin) return best.r;
   }
   if (has('hochzeit')) return has('hochzeit')!;

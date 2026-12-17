@@ -59,7 +59,7 @@ export function matches(item: { title: string; keys?: string; group?: SettingGro
 }
 
 const COMMON_SEARCH = { title: 'Häufig', keys: 'ton toene sound schrift schriftgroesse text gross' };
-const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer' };
+const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer profi' };
 
 const onOff = (on: boolean) => (on ? 'an' : 'aus');
 const secs = (s: number) => (s === 0 ? 'aus' : s < 60 ? `${s} s` : `${s / 60} min`);

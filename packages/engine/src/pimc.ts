@@ -5,7 +5,7 @@ import { goalEyes, isSoloScoring } from './scoring.js';
 import { knownParty } from './simple-bot.js';
 import type { GameState, Party, Schwein, Seat } from './types.js';
 import type { SoloKind } from './rules.js';
-import { SCHWEIN_LEVELS, SEATS, nextSeat } from './types.js';
+import { SCHWEIN_LEVELS, SEATS, levelIndex, nextSeat } from './types.js';
 
 /**
  * Stichspiel mit verdeckten Karten durch Stichproben („Perfect Information Monte Carlo“):
@@ -27,55 +27,106 @@ export interface PimcOptions {
   signals?: number;
   /** Die letzten drei Stiche je Stichprobe genau durchrechnen (Minimax mit offenen Karten). */
   exact?: boolean;
+  /** Profi: so viele letzte Stiche genau rechnen (Standard 3). */
+  exactTricks?: number;
+  /**
+   * Profi: Bewertung nach Spielpunkten statt nach Augen mit festen Zuschlägen. Wert eines Spielpunkts in
+   * Augen (0 = alte Bewertung). Ansagen, unter 90/60/30, gegen die Alten und das dreifache Solo zählen mit.
+   */
+  pointValue?: number;
+  /**
+   * Profi: Rückschluss aus dem Spielverlauf (Policy-Inferenz). Jede Stichprobe wird gewichtet: Für jede bisher
+   * gespielte fremde Karte, die die schnelle Spielregel in dieser Verteilung nicht gelegt hätte, mal `inference`
+   * (0 = aus, 1 = kein Einfluss).
+   */
+  inference?: number;
 }
 
 export const DEFAULT_PIMC: PimcOptions = { special: 10, careful: true };
 
 /** Durchschnittlicher Wert je Kandidat (Augen plus Gewinn- und Sonderpunkt-Zuschläge), wie pimcChoose rechnet. */
 export function pimcScores(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): number[] | null {
-  const ctx = context(state, seat, opts);
-  const totals = candidates.map(() => 0);
-  let used = 0;
-  for (let i = 0; i < samples * 3 && used < samples; i++) {
-    const deal = sampleHands(state, seat, ctx, rng);
-    if (!deal) continue;
-    const parties = partiesFor(state, deal);
-    if (!fitsSignals(ctx, parties, rng)) continue;
-    used++;
-    const world = withSampledSchweine(state, seat, deal);
-    candidates.forEach((c, ci) => {
-      totals[ci]! += playout(world, ctx, deal, parties, seat, c);
-    });
-  }
+  const { totals, used } = evaluate(state, seat, candidates, samples, rng, opts);
   return used ? totals.map((t) => t / used) : null;
 }
 
-export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): Card {
+function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): { totals: number[]; used: number } {
   const ctx = context(state, seat, opts);
   const totals = candidates.map(() => 0);
   let used = 0;
-  for (let i = 0; i < samples * 3 && used < samples; i++) {
+  let n = 0;
+  for (let i = 0; i < samples * 3 && n < samples; i++) {
     const deal = sampleHands(state, seat, ctx, rng);
     if (!deal) continue;
     const parties = partiesFor(state, deal);
     if (!fitsSignals(ctx, parties, rng)) continue;
-    used++;
+    n++;
     const world = withSampledSchweine(state, seat, deal);
+    const w = opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1;
+    if (w <= 0) continue;
+    used += w;
     candidates.forEach((c, ci) => {
-      totals[ci]! += playout(world, ctx, deal, parties, seat, c);
+      totals[ci]! += w * playout(world, ctx, deal, parties, seat, c);
     });
   }
+  return { totals, used };
+}
+
+export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): Card {
+  const { totals, used } = evaluate(state, seat, candidates, samples, rng, opts);
   if (used === 0) return candidates[0]!;
   // Bei Gleichstand die billigere Karte (weniger Augen, dann schwächer): Eine Dulle wirft man nicht
   // in einen verlorenen Stich, wenn ein Bube dieselbe Wirkung hat.
   const sc = trumpScheme(state);
   const weight = (c: Card) => eyes(c) * 100 + (isTrump(c, sc) ? 50 - trumpIndex(c, sc) : 0);
+  const eps = 1e-6 * used;
   let best = 0;
   for (let i = 1; i < candidates.length; i++) {
     const d = totals[i]! - totals[best]!;
-    if (d > 1e-6 || (Math.abs(d) <= 1e-6 && weight(candidates[i]!) < weight(candidates[best]!))) best = i;
+    if (d > eps || (Math.abs(d) <= eps && weight(candidates[i]!) < weight(candidates[best]!))) best = i;
   }
   return candidates[best]!;
+}
+
+/**
+ * Wie gut passt eine Stichprobe zum bisherigen Spiel? Die Karten werden von vorn nachgespielt: Jede fremde
+ * Karte, die die schnelle Spielregel mit den Händen dieser Stichprobe nicht gelegt hätte, macht die
+ * Verteilung unwahrscheinlicher (Faktor `inference`). So zählen Verteilungen mehr, in denen das, was am
+ * Tisch geschah, auch vernünftig war (nach „Policy Based Inference“, Rebstock u. a. 2019).
+ */
+function inferenceWeight(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat): number {
+  const eps = ctx.opts.inference!;
+  const all = [...state.tricks.map((t) => t.plays), ...(state.currentTrick ? [state.currentTrick.plays] : [])];
+  const hands = deal.map((h) => h.slice());
+  for (const ps of all) for (const p of ps) hands[p.seat]!.push(p.card);
+  const promoted = state.schweine;
+  const str = (c: Card) => {
+    const pi = promoted.findIndex((p) => p.suit === c.suit && p.rank === c.rank);
+    if (pi >= 0) return 2000 - pi;
+    const ti = trumpIndex(c, ctx.scheme);
+    return ti >= 0 ? 1000 - ti : eyes(c);
+  };
+  let w = 1;
+  all.forEach((ps, ti) => {
+    const trickNo = ti + 1;
+    const opts = { secondDulleBeatsFirst: ctx.secondDulle && !(ctx.dulleExceptLast && trickNo === ctx.totalTricks), promoted };
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i]!;
+      const hand = hands[p.seat]!;
+      const before = ps.slice(0, i);
+      if (p.seat !== seat) {
+        const legal = legalCards(hand, before.map((x) => x.card), ctx.scheme);
+        const faces = legal.filter((c, k) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === k);
+        if (faces.length > 1) {
+          const choice = policy(faces, before, p.seat, parties, ctx, opts, str, hands, hand.length);
+          if (choice.suit !== p.card.suit || choice.rank !== p.card.rank) w *= eps;
+        }
+      }
+      const idx = hand.findIndex((c) => sameCard(c, p.card));
+      if (idx >= 0) hand.splice(idx, 1);
+    }
+  });
+  return w;
 }
 
 interface Ctx {
@@ -307,16 +358,36 @@ function partiesFor(state: GameState, hands: Card[][]): Party[] {
 /** Schnelles Ausspielen bis zum Ende mit offenen Karten; Ergebnis aus Sicht von `seat`. */
 function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null): number {
   const value = (r: { eyes: number; specials: number; party?: Party }) => {
-    const goal = goalEyes(state, r.party ?? parties[seat]!);
+    const party = r.party ?? parties[seat]!;
+    const goal = goalEyes(state, party);
+    if (ctx.opts.pointValue) return ctx.opts.pointValue * gamePoints(state, party, r.eyes, parties) + r.eyes + r.specials * ctx.opts.special;
     return r.eyes + (r.eyes >= goal ? 40 : 0) + (r.eyes >= goal + 30 ? 10 : 0) + r.specials * ctx.opts.special;
   };
   // Die letzten drei Stiche mit offenen Karten genau durchrechnen (bestes Spiel aller): Da entscheiden
   // sich Fuchs und Karlchen, und die schnelle Spielregel übersieht solche Feinheiten.
-  if (ctx.opts.exact && Math.max(...deal.map((h) => h.length)) <= EXACT_TRICKS) return exactEndgame(state, ctx, deal, parties, seat, first, value);
+  if (ctx.opts.exact && Math.max(...deal.map((h) => h.length)) <= (ctx.opts.exactTricks ?? EXACT_TRICKS)) return exactEndgame(state, ctx, deal, parties, seat, first, value);
   return value(playoutRaw(state, ctx, deal, parties, seat, first));
 }
 
 const EXACT_TRICKS = 3;
+
+/**
+ * Spielpunkte (ohne Sonderpunkte) für einen Spieler der Partei `party`, wenn sie am Ende `eyes` Augen hat:
+ * gewonnen oder verloren, unter 90/60/30, An- und Absagen beider Parteien, gegen die Alten, Solo dreifach.
+ */
+export function gamePoints(state: GameState, party: Party, eyes: number, parties: readonly Party[]): number {
+  const won = eyes >= goalEyes(state, party);
+  const loser = won ? 240 - eyes : eyes;
+  let base = 1 + (loser < 90 ? 1 : 0) + (loser < 60 ? 1 : 0) + (loser < 30 ? 1 : 0);
+  for (const p of ['re', 'kontra'] as const) {
+    const lvl = state.announcements.filter((a) => a.party === p).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
+    if (lvl >= 0) base += 1 + lvl;
+  }
+  const solo = state.contract ? isSoloScoring(state.contract) : false;
+  if (!solo && ((won && party === 'kontra') || (!won && party === 're'))) base += 1;
+  const alone = parties.filter((p) => p === party).length === 1;
+  return (won ? 1 : -1) * base * (solo && alone ? 3 : 1);
+}
 
 /** Wertet einen fertigen Stich aus: Gewinner, Augen und Sonderpunkte (aus Sicht von `myParty`). */
 function scoreTrick(plays: { seat: Seat; card: Card }[], ctx: Ctx, parties: Party[], myParty: Party, trickNo: number, promoted: GameState['schweine']) {
@@ -604,21 +675,38 @@ export function soloGroup(kind: SoloKind): SoloGroup {
  * Aus Sicht von `seat` im laufenden Spiel: Wie oft erreicht die eigene Partei ihr Ziel? Die unbekannten
  * Karten werden passend zum Tischwissen verteilt und mit offenen Karten zu Ende gespielt.
  */
-export function partyWinChance(state: GameState, seat: Seat, samples: number, rng: () => number, accept?: (deal: readonly (readonly Card[])[]) => boolean, maxTries = samples * 3): number | null {
-  const ctx = context(state, seat, { special: 0, careful: true });
+export function partyWinChance(state: GameState, seat: Seat, samples: number, rng: () => number, accept?: (deal: readonly (readonly Card[])[]) => boolean, maxTries = samples * 3, inference = 1): number | null {
+  const ctx = context(state, seat, { special: 0, careful: true, inference });
   let wins = 0;
+  let wsum = 0;
   const goals = { re: goalEyes(state, 're'), kontra: goalEyes(state, 'kontra') };
   let used = 0;
   for (let i = 0; i < maxTries && used < samples; i++) {
     const deal = sampleHands(state, seat, ctx, rng);
     if (!deal || (accept && !accept(deal))) continue;
     const parties = partiesFor(state, deal);
-    const r = playoutRaw(withSampledSchweine(state, seat, deal), ctx, deal, parties, seat, null);
+    const world = withSampledSchweine(state, seat, deal);
+    const w = inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1;
+    const r = playoutRaw(world, ctx, deal, parties, seat, null);
     used++;
-    if (r.eyes >= goals[r.party]) wins++;
+    wsum += w;
+    if (r.eyes >= goals[r.party]) wins += w;
   }
-  if (used < Math.min(samples, 8)) return null;
-  return wins / used;
+  if (used < Math.min(samples, 8) || wsum <= 0) return null;
+  return wins / wsum;
+}
+
+/** Aus Sicht von `seat`: Augen der eigenen Partei am Spielende in passend verteilten Probespielen. */
+export function partyEyesSamples(state: GameState, seat: Seat, samples: number, rng: () => number): number[] | null {
+  const ctx = context(state, seat, { special: 0, careful: true });
+  const out: number[] = [];
+  for (let i = 0; i < samples * 3 && out.length < samples; i++) {
+    const deal = sampleHands(state, seat, ctx, rng);
+    if (!deal) continue;
+    const parties = partiesFor(state, deal);
+    out.push(playoutRaw(withSampledSchweine(state, seat, deal), ctx, deal, parties, seat, null).eyes);
+  }
+  return out.length ? out : null;
 }
 
 /** Für Analysen: eine zum Tischwissen von `seat` passende Verteilung der unbekannten Karten. */
