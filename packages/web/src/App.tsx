@@ -14,10 +14,10 @@ import { tableFromShared } from './share';
 import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
 import { Loading, lazyNamed } from './lazy';
 
-const loadOnline = () => import('./components/Online');
-const OnlineStart = lazyNamed(loadOnline, 'OnlineStart');
-const OnlineHost = lazyNamed(loadOnline, 'OnlineHost');
-const OnlineClient = lazyNamed(loadOnline, 'OnlineClient');
+const OnlineStart = lazyNamed(() => import('./components/Online'), 'OnlineStart');
+const loadOnlineGame = () => import('./components/OnlineGame');
+const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
+const OnlineClient = lazyNamed(loadOnlineGame, 'OnlineClient');
 const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
 
 export default function App() {
@@ -61,16 +61,14 @@ export default function App() {
     </>
   );
 
-  const onlineMenu = null;
-
   return (
     <PrefsCtx.Provider value={prefs}>
       <PrefsUpdateCtx.Provider value={update}>
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
       {online?.kind === 'host' ? (
-        <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={onlineMenu} onLeave={() => setOnline(null)} />
+        <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'client' ? (
-        <OnlineClient s={online} prefs={prefs} paused={dialogs} menu={onlineMenu} onLeave={() => setOnline(null)} />
+        <OnlineClient s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={() => setOnline(null)} />
       ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === 'puzzles' ? 'puzzles' : undefined} />
       ) : (
