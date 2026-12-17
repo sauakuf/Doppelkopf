@@ -894,3 +894,21 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 
 /* Platzhaltertext in Eingabefeldern: Farbe der Umgebung statt Browser-Grau (das auf dunklem Tisch zu schwach ist). */
 ::placeholder { color: var(--muted); opacity: 0.85; }
+
+/*
+ * Handy (hoch und quer): Die eigene Hand bleibt immer am unteren Bildschirmrand sichtbar, auch wenn der Tisch
+ * (lange Ansagen, Tiernamen, Hinweise) höher wird als der Bildschirm. Sie klebt nur innerhalb des Tisches;
+ * darunter (Punktestand, Chat) scrollt die Seite normal weiter.
+ */
+@media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+  .me { position: sticky; bottom: 0; z-index: 6; padding-bottom: env(safe-area-inset-bottom); }
+  .me .hands { pointer-events: none; }
+  .me .hands .card { pointer-events: auto; }
+}
+@media (max-width: 600px) {
+  /* Karten nach Breite und Höhe bemessen, damit auf kleinen Handys (360×640) Tisch und Hand zusammen passen. */
+  .hand.gross { --cw: clamp(46px, min(25vw, 12.5vh), 110px); }
+  .table { min-height: max(400px, calc(100dvh - 132px)); }
+  /* Eigene Sitzanzeige einzeilig: spart Höhe, damit sie nicht über Stich und Vorbehaltsauswahl rutscht. */
+  .me > .seatinfo { flex-direction: row; padding: 2px 10px; }
+}
