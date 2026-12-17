@@ -1,3 +1,4 @@
+import { IllegalActionError } from '@doppelkopf/core';
 import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
 import { createRng, shuffle } from './random.js';
 import { BID_VALUES, legalCards, nullValue, trickWinnerIndex } from './rules.js';
@@ -14,12 +15,7 @@ import {
   nextSeat,
 } from './types.js';
 
-export class IllegalActionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'IllegalActionError';
-  }
-}
+export { IllegalActionError };
 
 const fail = (msg: string): never => {
   throw new IllegalActionError(msg);

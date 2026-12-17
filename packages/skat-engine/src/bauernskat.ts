@@ -5,6 +5,7 @@
  * Trumpf-, Stich- und Bedienregeln wie beim Skat.
  */
 import { type Card, type CardId, type Suit, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
+import { IllegalActionError } from '@doppelkopf/core';
 import { createRng, shuffle } from './random.js';
 import { BASE_VALUE, legalCards, matadors, trickWinnerIndex } from './rules.js';
 
@@ -102,15 +103,8 @@ export interface BauernState {
   actions: BauernAction[];
 }
 
-export class BauernIllegalActionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'BauernIllegalActionError';
-  }
-}
-
 const fail = (msg: string): never => {
-  throw new BauernIllegalActionError(msg);
+  throw new IllegalActionError(msg);
 };
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 

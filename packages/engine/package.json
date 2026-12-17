@@ -5,6 +5,9 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "dependencies": {
+    "@doppelkopf/core": "*"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
