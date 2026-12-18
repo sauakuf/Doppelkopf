@@ -63,10 +63,10 @@ Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spi
 spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
 Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
 
-`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet sechs Stärken, alle nur mit Tischwissen
+`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet sieben Stärken, alle außer „Gott“ nur mit Tischwissen
 (eigene Hand, gespielte Karten, Ansagen, offen bekannte Parteien):
 `random` (zufällige erlaubte Karte), `random+` (beliebige Karte, darf falsch bedienen; nur wenn
-`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel`, `schwer` und `profi` (siehe unten).
+`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel`, `schwer`, `profi` und `gott` (kennt alle Karten; siehe unten).
 Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
 (wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
 Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
@@ -123,6 +123,26 @@ Ergebnis (Endeinstellung, auf neuen, beim Abstimmen nicht benutzten Blättern): 
 je Spieler und Spiel (4.800 Spiele), gegen Mittel **+0,48 ± 0,04** (2.400 Spiele); Schwer gegen Mittel schafft rund +0,20.
 Auf den Abstimm-Blättern: gegen Schwer +0,22 ± 0,03. Rechenzeit je Zug im Schnitt rund 60 ms, höchstens etwa
 0,3 s (Schwer: 17 ms / 0,17 s, gemessen auf einem ausgelasteten Server-Kern).
+
+Gemischter Tisch (`ONE=1 scripts/profi-run.sh …`): Ein Profi unter drei Schwer holt je Spiel +0,30 ± 0,04 Punkte mehr
+als ein Schwer auf demselben Platz, unter drei Mittel +0,73 ± 0,04 mehr als ein Mittel.
+
+Weitere Versuche am fertigen Profi (alle eingebaut, aber aus, weil ohne messbaren Gewinn; Basis +0,22 auf den Abstimm-Blättern):
+klügeres Bedienen in den Probespielen (`smartFollow`: +0,18 / +0,19), Rechenzeit auf knappe Karten (`halving`: +0,21),
+exaktes Endspiel ab 4 Stichen (+0,23, langsamer), doppelte Rechenzeit für Vorbehalte (+0,23), Absage mit Nachprüfung
+durch frische Stichproben (`absageConfirm`: +0,22; ohne Nachprüfung kosteten Absagen etwa 0,07), Baumsuche über
+Informationsmengen (`ismcts`, `ismctsLeaf`: je tiefer, desto schwächer; 1 Karte = bisherige Suche, 2 Karten +0,18,
+4 Karten +0,12) und ein gelernter Rückschluss (`learned`, `infer-model.ts`, trainiert mit `scripts/infer-data.ts` und
+`scripts/infer-train.py`: auf den Abstimm-Blättern +0,27, auf 2.400 neuen Blättern aber +0,25 wie ohne). Die Eichung
+(`scripts/profi-calib.ts`, 3.300 Schätzungen) zeigt: Gewinnchance und Augen-Schätzung treffen gut (95 % → 94 %).
+
+**Gott** (`botAction(…, 'gott')`, `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
+flachen Baumsuche über die echten Hände (4 Karten tief, danach Probespiel und die letzten 5 Stiche exakt), wählt Soli
+wie Profi, verwirft aber jedes, das mit den echten Karten verloren geht, und sagt an, wenn das offene Probespiel klar
+gewinnt. Gegen Profi: +0,34 ± 0,06 (1.200 Spiele). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
+spielte in 39 % der Spiele Solo und verlor deutlich (−0,42).
+
+Legeempfehlung (Tipp-Knopf): kommt standardmäßig von Profi (Einstellung „Tipps vom Computer ‚Profi‘“, aus: Schwer).
 
 Tutorial-Prüfung (`packages/web/test/tutorial-tree.test.ts`): Die Computer im Tutorial spielen deterministisch.
 Alle Wege mit bis zu zwei Abweichungen vom Tipp werden nachgespielt; jede Aussage wie „Damit holst du den Stich“
@@ -236,7 +256,7 @@ einer Runde (Vorlagen Hausregeln, Einsteiger, Turnier/DDV; `packages/web/src/rul
 
 1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
    Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
-2. **Computergegner weiter verbessern:** sechs Stärken gibt es (Profi neu) (je Computer wählbar). Offen: Soli
+2. **Computergegner weiter verbessern:** sieben Stärken gibt es (Profi und Gott neu) (je Computer wählbar). Offen: Soli
    besser spielen (Gewinnquote der Solisten ~45 %), Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der
    Vorausschau bewerten, Absagen auch auf Verdacht. Tutorial um Vorbehalte (Hochzeit, Armut, Solo,
    Schweine) erweitern.
