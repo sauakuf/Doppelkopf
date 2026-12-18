@@ -140,7 +140,10 @@ export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], sam
 }
 
 interface TreeNode {
+  /** Besuche (ungewichtet, für die Erkundung). */
   n: number;
+  /** Summe der Gewichte und der gewichteten Werte (für den Mittelwert). */
+  ws: number;
   w: number;
   avail: number;
   kids: Map<string, TreeNode>;
@@ -156,7 +159,7 @@ function ismctsChoose(state: GameState, seat: Seat, candidates: Card[], samples:
   const ctx = context(state, seat, opts);
   const face = (c: Card) => c.suit + c.rank;
   const allowed = new Set(candidates.map(face));
-  const root: TreeNode = { n: 0, w: 0, avail: 0, kids: new Map() };
+  const root: TreeNode = { n: 0, ws: 0, w: 0, avail: 0, kids: new Map() };
   const iters = Math.round(opts.ismcts! * samples * candidates.length);
   const depth = opts.ismctsDepth ?? 8;
   const C = opts.ismctsC ?? 0.7;
@@ -193,24 +196,24 @@ function ismctsChoose(state: GameState, seat: Seat, candidates: Card[], samples:
         seen.add(k);
         const kid = node.kids.get(k);
         if (!kid) {
-          const fresh: TreeNode = { n: 0, w: 0, avail: 0, kids: new Map() };
+          const fresh: TreeNode = { n: 0, ws: 0, w: 0, avail: 0, kids: new Map() };
           node.kids.set(k, fresh);
           for (const d of list) {
             const kk = node.kids.get(face(d));
-            if (kk) kk.avail += wt;
+            if (kk) kk.avail += 1;
           }
           path.push(fresh);
           node = null;
           return c;
         }
-        const mean = kid.w / kid.n;
+        const mean = kid.ws > 0 ? kid.w / kid.ws : 0;
         const v = (mine ? mean : -mean) + C * Math.sqrt(Math.log(Math.max(1, kid.avail)) / kid.n);
         if (v > bestV) {
           bestV = v;
           best = c;
         }
       }
-      for (const k of seen) node.kids.get(k)!.avail += wt;
+      for (const k of seen) node.kids.get(k)!.avail += 1;
       node = node.kids.get(face(best!))!;
       path.push(node);
       return best;
@@ -218,7 +221,8 @@ function ismctsChoose(state: GameState, seat: Seat, candidates: Card[], samples:
     const r = playoutRaw(world, ctx, deal, parties, seat, null, chooser);
     const v = value(r, parties) / 100;
     for (const nd of path) {
-      nd.n += wt;
+      nd.n += 1;
+      nd.ws += wt;
       nd.w += wt * v;
     }
   }
@@ -243,7 +247,7 @@ function ismctsLeafChoose(state: GameState, seat: Seat, candidates: Card[], samp
   const ctx = context(state, seat, opts);
   const face = (c: Card) => c.suit + c.rank;
   const allowed = new Set(candidates.map(face));
-  const root: TreeNode = { n: 0, w: 0, avail: 0, kids: new Map() };
+  const root: TreeNode = { n: 0, ws: 0, w: 0, avail: 0, kids: new Map() };
   const iters = Math.round(opts.ismcts! * samples * candidates.length);
   const depth = opts.ismctsDepth ?? 4;
   const C = opts.ismctsC ?? 0.7;
@@ -278,17 +282,17 @@ function ismctsLeafChoose(state: GameState, seat: Seat, candidates: Card[], samp
           fresh = true;
           break;
         }
-        const mean = kid.w / kid.n;
+        const mean = kid.ws > 0 ? kid.w / kid.ws : 0;
         const v = (mine ? mean : -mean) + C * Math.sqrt(Math.log(Math.max(1, kid.avail)) / kid.n);
         if (v > bestV) {
           bestV = v;
           pick = c;
         }
       }
-      if (fresh) node.kids.set(face(pick!), { n: 0, w: 0, avail: 0, kids: new Map() });
+      if (fresh) node.kids.set(face(pick!), { n: 0, ws: 0, w: 0, avail: 0, kids: new Map() });
       for (const k of seen.keys()) {
         const kid = node.kids.get(k);
-        if (kid) kid.avail += wt;
+        if (kid) kid.avail += 1;
       }
       try {
         g = applyAction(g, { type: 'play', seat: turn, card: cardId(pick!) });
@@ -308,7 +312,8 @@ function ismctsLeafChoose(state: GameState, seat: Seat, candidates: Card[], samp
       v = (opts.pointValue ? opts.pointValue * gamePoints(state, party, e, parties) + e : e + (e >= goal ? 40 : 0) + (e >= goal + 30 ? 10 : 0)) / 100;
     } else continue;
     for (const nd of path) {
-      nd.n += wt;
+      nd.n += 1;
+      nd.ws += wt;
       nd.w += wt * v;
     }
   }
