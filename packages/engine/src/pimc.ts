@@ -750,7 +750,23 @@ function policy(
     // Sichere Stiche zuerst abholen: Karten, die kein Gegner mehr übernehmen kann (offene Karten).
     if (careful) {
       const opponents = SEATS.filter((s) => s !== me && parties[s] !== parties[me]);
-      const sure = legal.filter((c) => opponents.every((s) => !legalCards(hands[s]!, [c], ctx.scheme).some((d) => trickWinnerIndex([c, d], ctx.scheme, opts) === 1)));
+      // Gleichwertig zu legalCards + trickWinnerIndex, aber ohne neue Listen: Wer die Farbe hat, muss bedienen
+      // und kann nur mit ihr übernehmen; wer frei ist, sticht eine Fehlkarte mit jedem Trumpf.
+      const ps = (c: Card) => playSuit(c, ctx.scheme);
+      const beats = (s: Seat, c: Card) => {
+        const led = ps(c);
+        const h = hands[s]!;
+        let follows = false;
+        for (const d of h) {
+          if (ps(d) !== led) continue;
+          follows = true;
+          if (trickWinnerIndex([c, d], ctx.scheme, opts) === 1) return true;
+        }
+        if (follows || led === 'trumpf') return false;
+        for (const d of h) if (trickWinnerIndex([c, d], ctx.scheme, opts) === 1) return true;
+        return false;
+      };
+      const sure = legal.filter((c) => opponents.every((s) => !beats(s, c)));
       const isT = (c: Card) => isTrump(c, ctx.scheme) || str(c) >= 2000 - 10;
       const sureSide = sure.filter((c) => !isT(c));
       if (sureSide.length) return sureSide.reduce((a, b) => (eyes(b) > eyes(a) || (eyes(b) === eyes(a) && str(b) < str(a)) ? b : a));
