@@ -26,6 +26,21 @@ export const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' ||
  * - schwer: mehr Stichproben, dazu Vorbehalte (Lustsolo, Hochzeit, Armut) und sichere Absagen.
  */
 export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mittel', rng: () => number = Math.random): GameAction | null {
+  // Profi darf Stellschrauben von schwer (BOT_TUNING) für sich ändern (`PROFI_TUNING.bot`).
+  const over = level === 'profi' ? PROFI_TUNING.bot : null;
+  if (over && Object.keys(over).length) {
+    const saved = { ...BOT_TUNING };
+    Object.assign(BOT_TUNING, over);
+    try {
+      return botActionInner(state, seat, level, rng);
+    } finally {
+      Object.assign(BOT_TUNING, saved);
+    }
+  }
+  return botActionInner(state, seat, level, rng);
+}
+
+function botActionInner(state: GameState, seat: Seat, level: BotLevel, rng: () => number): GameAction | null {
   if (level === 'random' || level === 'random+') return randomAction(state, seat, level === 'random+', rng);
   // Höheres Schwein: Das darunterliegende Schwein liegt im Stich, und man hält noch beide Karten. Jetzt
   // abstechen, sonst ist die Stufe für den Rest des Spiels verloren.
@@ -578,27 +593,31 @@ export const BOT_TUNING = { samples: 80, mittelSamples: 30, mittelLust: 10, pfli
  */
 export const PROFI_TUNING = {
   /** Stichproben je Zug. */
-  samples: 80,
+  samples: 160,
+  /** Stichproben nach Spielphase verteilen (Stich 1–4: 1,5×, 5–8: 1×, danach 0,5×). */
+  sampleCurve: false,
   /** So viele letzte Stiche je Stichprobe genau rechnen. */
   exactTricks: 3,
   /** Bewertung nach Spielpunkten (Wert eines Punkts in Augen; 0 = wie schwer). */
   pointValue: 0,
   /** Rückschluss aus dem Spielverlauf (1 = aus). */
-  inference: 1,
+  inference: 0.65,
   /** Faustregeln vor den Probespielen: alle aus (`noRules`) oder einzelne aus (Namen wie in `tableRules`). */
   noRules: false,
-  rulesOff: [] as string[],
+  rulesOff: ['lastNoValue', 'lastLow', 'ruffLast', 'dulleHome', 'soloSmear', 'dulle', 'partner', 'noSmear', 'aceKeep', 'karo10', 'ruffHigh'] as string[],
   /** Knappe Entscheidungen zwischen den zwei besten Karten mit so vielen weiteren Stichproben nachrechnen (0 = aus). */
-  refine: 0,
+  refine: 120,
   refineDelta: 3,
+  /** Abweichende Stellschrauben von schwer (BOT_TUNING), nur während Profi entscheidet. */
+  bot: {} as Partial<Record<string, unknown>>,
   /** Rückschluss aus fremden Re/Kontra-Ansagen: Ansager mit unter 6 Trümpfen zählen mit diesem Faktor (1 = aus). */
   annInfer: 1,
   /** Re/Kontra: 'till' (Faustregel wie schwer), 'chance' (Gewinnchance), 'or' / 'and' (beides kombiniert). */
-  annMode: 'till' as 'till' | 'chance' | 'or' | 'and',
+  annMode: 'chance' as 'till' | 'chance' | 'or' | 'and',
   annWin: 0.7,
   annSamples: 60,
   /** Wann Re/Kontra geprüft wird: im ersten Stich ('first', wie schwer) oder im letzten erlaubten Moment ('late'). */
-  annTiming: 'first' as 'first' | 'late' | 'ace',
+  annTiming: 'late' as 'first' | 'late' | 'ace',
   /** Absagen (keine 90/60/30) nach Wahrscheinlichkeit statt nur, wenn sie schon sicher sind. */
   absage: false,
   absageWin: 0.85,
@@ -615,7 +634,7 @@ export const PROFI_TUNING = {
   riskFrom: 2,
   riskPointValue: 0,
   /** Schadensbegrenzung (tills Idee): Unter dieser Gewinnchance zählen unter 90/60/30 mit `savePointValue` Augen je Punkt. */
-  saveBelow: 0,
+  saveBelow: 0.1,
   savePointValue: 30,
 };
 
@@ -631,7 +650,11 @@ function profiPlay(state: GameState, seat: Seat, rng: () => number): GameAction 
     pendingLead = null;
     return { type: 'play', seat, card: cardId(card) };
   }
-  const card = lookahead(state, seat, rng, PROFI_TUNING.samples, profiOptions());
+  // Stichproben nach Spielphase (`sampleCurve`): früh mehr (da entscheidet sich viel), spät weniger (dort rechnet
+  // das exakte Endspiel ohnehin genau). Im Mittel etwa gleich viel Rechenzeit.
+  const t = state.tricks.length;
+  const factor = PROFI_TUNING.sampleCurve ? (t < 4 ? 1.5 : t < 8 ? 1 : 0.5) : 1;
+  const card = lookahead(state, seat, rng, Math.round(PROFI_TUNING.samples * factor), profiOptions());
   // Till: Wer ein Ass einer noch nicht gelaufenen Farbe ausspielt, sagt vorher an, wenn es sich lohnt.
   if ((PROFI_TUNING.annTiming === 'ace' || PROFI_TUNING.absage) && !state.currentTrick?.plays.length) {
     const scheme = trumpScheme(state);

@@ -26,7 +26,7 @@ describe('Profi', () => {
 
   it('ohne Zusatzregeln spielt er genau wie Schwer', () => {
     const saved = { ...PROFI_TUNING };
-    Object.assign(PROFI_TUNING, { samples: 80, exactTricks: 3, pointValue: 0, inference: 1, annMode: 'till', absage: false, soloSamples: 30, soloMargin: 1, riskBelow: 0, saveBelow: 0 });
+    Object.assign(PROFI_TUNING, { samples: 80, sampleCurve: false, exactTricks: 3, pointValue: 0, inference: 1, annInfer: 1, noRules: false, rulesOff: [], refine: 0, bot: {}, annMode: 'till', annTiming: 'first', absage: false, soloSamples: 30, soloMargin: 1, riskBelow: 0, saveBelow: 0 });
     try {
       for (let seed = 1; seed <= 2; seed++) {
         const a = createRng(seed);

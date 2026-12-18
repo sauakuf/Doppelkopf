@@ -464,7 +464,8 @@ function exactEndgame(
   for (const t of state.tricks) if (parties[t.winner] === myParty) base += t.eyes;
   const hands = deal.map((h) => h.slice());
   const promoted = state.schweine;
-  const go = (plays: { seat: Seat; card: Card }[], turn: Seat, trickNo: number, mine: number, specials: number, forced: Card | null): number => {
+  // Alpha-Beta-Schnitt: gleiches Ergebnis wie volles Minimax, aber viel weniger Knoten.
+  const go = (plays: { seat: Seat; card: Card }[], turn: Seat, trickNo: number, mine: number, specials: number, forced: Card | null, alpha = -Infinity, beta = Infinity): number => {
     const hand = hands[turn]!;
     if (hand.length === 0) return value({ eyes: mine, specials });
     let options: Card[];
@@ -482,10 +483,17 @@ function exactEndgame(
       let v: number;
       if (next.length === 4) {
         const t = scoreTrick(next, ctx, parties, myParty, trickNo, promoted);
-        v = go([], t.w, trickNo + 1, mine + t.mine, specials + t.specials, null);
-      } else v = go(next, nextSeat(turn), trickNo, mine, specials, null);
+        v = go([], t.w, trickNo + 1, mine + t.mine, specials + t.specials, null, alpha, beta);
+      } else v = go(next, nextSeat(turn), trickNo, mine, specials, null, alpha, beta);
       hand.splice(idx, 0, card);
-      best = maximize ? Math.max(best, v) : Math.min(best, v);
+      if (maximize) {
+        best = Math.max(best, v);
+        alpha = Math.max(alpha, best);
+      } else {
+        best = Math.min(best, v);
+        beta = Math.min(beta, best);
+      }
+      if (alpha >= beta) break;
     }
     return best;
   };
