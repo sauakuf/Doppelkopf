@@ -246,13 +246,14 @@ function ismctsChoose(state: GameState, seat: Seat, candidates: Card[], samples:
 function ismctsLeafChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): Card {
   const ctx = context(state, seat, opts);
   const face = (c: Card) => c.suit + c.rank;
-  const allowed = new Set(candidates.map(face));
-  const root: TreeNode = { n: 0, ws: 0, w: 0, avail: 0, kids: new Map() };
-  const iters = Math.round(opts.ismcts! * samples * candidates.length);
+  // Je Kandidat ein eigener Teilbaum; jede Verteilung wird für alle Kandidaten gespielt (gepaarter Vergleich
+  // wie bei den einfachen Probespielen, sonst überdeckt das Rauschen der Verteilungen den Unterschied).
+  const roots = candidates.map((): TreeNode => ({ n: 0, ws: 0, w: 0, avail: 0, kids: new Map() }));
+  const deals = Math.round((opts.ismcts ?? 1) * samples);
   const depth = opts.ismctsDepth ?? 4;
   const C = opts.ismctsC ?? 0.7;
   let done = 0;
-  for (let i = 0; i < iters * 3 && done < iters; i++) {
+  for (let i = 0; i < deals * 3 && done < deals; i++) {
     const deal = sampleHands(state, seat, ctx, rng);
     if (!deal) continue;
     const parties = partiesFor(state, deal);
@@ -261,72 +262,72 @@ function ismctsLeafChoose(state: GameState, seat: Seat, candidates: Card[], samp
     const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal) ** opts.learned : 1);
     if (wt <= 0) continue;
     done++;
-    let g: GameState = { ...world, hands: deal.map((h) => h.slice()) as GameState['hands'] };
-    const path: TreeNode[] = [root];
-    let node = root;
-    for (let ply = 0; ply < depth && g.phase === 'playing'; ply++) {
-      const turn = g.turn as Seat;
-      const legal0 = legalCards(g.hands[turn]!, (g.currentTrick?.plays ?? []).map((p) => p.card), ctx.scheme);
-      const legal = ply === 0 ? legal0.filter((c) => allowed.has(face(c))) : legal0;
-      if (!legal.length) break;
-      const mine = parties[turn] === parties[seat];
-      const seen = new Map<string, Card>();
-      for (const c of legal) if (!seen.has(face(c))) seen.set(face(c), c);
-      let pick: Card | null = null;
-      let fresh = false;
-      let bestV = -Infinity;
-      for (const [k, c] of seen) {
-        const kid = node.kids.get(k);
-        if (!kid) {
-          pick = c;
-          fresh = true;
+    candidates.forEach((cand, ci) => {
+      let g: GameState = { ...world, hands: deal.map((h) => h.slice()) as GameState['hands'] };
+      try {
+        g = applyAction(g, { type: 'play', seat, card: cardId(cand) });
+      } catch {
+        return;
+      }
+      const path: TreeNode[] = [roots[ci]!];
+      let node = roots[ci]!;
+      for (let ply = 1; ply < depth && g.phase === 'playing'; ply++) {
+        const turn = g.turn as Seat;
+        const legal = legalCards(g.hands[turn]!, (g.currentTrick?.plays ?? []).map((p) => p.card), ctx.scheme);
+        if (!legal.length) break;
+        const mine = parties[turn] === parties[seat];
+        const seen = new Map<string, Card>();
+        for (const c of legal) if (!seen.has(face(c))) seen.set(face(c), c);
+        let pick: Card | null = null;
+        let fresh = false;
+        let bestV = -Infinity;
+        for (const [k, c] of seen) {
+          const kid = node.kids.get(k);
+          if (!kid) {
+            pick = c;
+            fresh = true;
+            break;
+          }
+          const mean = kid.ws > 0 ? kid.w / kid.ws : 0;
+          const v = (mine ? mean : -mean) + C * Math.sqrt(Math.log(Math.max(1, kid.avail)) / kid.n);
+          if (v > bestV) {
+            bestV = v;
+            pick = c;
+          }
+        }
+        if (fresh) node.kids.set(face(pick!), { n: 0, ws: 0, w: 0, avail: 0, kids: new Map() });
+        for (const k of seen.keys()) {
+          const kid = node.kids.get(k);
+          if (kid) kid.avail += 1;
+        }
+        try {
+          g = applyAction(g, { type: 'play', seat: turn, card: cardId(pick!) });
+        } catch {
           break;
         }
-        const mean = kid.ws > 0 ? kid.w / kid.ws : 0;
-        const v = (mine ? mean : -mean) + C * Math.sqrt(Math.log(Math.max(1, kid.avail)) / kid.n);
-        if (v > bestV) {
-          bestV = v;
-          pick = c;
-        }
+        node = node.kids.get(face(pick!))!;
+        path.push(node);
+        if (fresh) break;
       }
-      if (fresh) node.kids.set(face(pick!), { n: 0, ws: 0, w: 0, avail: 0, kids: new Map() });
-      for (const k of seen.keys()) {
-        const kid = node.kids.get(k);
-        if (kid) kid.avail += 1;
+      let v: number;
+      if (g.phase === 'playing') v = playout(g, ctx, g.hands.map((h) => h.slice()), parties, seat, null) / 100;
+      else if (g.result) {
+        const party = g.result.parties[seat];
+        const e = g.result.eyes[party];
+        const goal = goalEyes(state, party);
+        v = (opts.pointValue ? opts.pointValue * gamePoints(state, party, e, parties) + e : e + (e >= goal ? 40 : 0) + (e >= goal + 30 ? 10 : 0)) / 100;
+      } else return;
+      for (const nd of path) {
+        nd.n += 1;
+        nd.ws += wt;
+        nd.w += wt * v;
       }
-      try {
-        g = applyAction(g, { type: 'play', seat: turn, card: cardId(pick!) });
-      } catch {
-        break;
-      }
-      node = node.kids.get(face(pick!))!;
-      path.push(node);
-      if (fresh) break;
-    }
-    let v: number;
-    if (g.phase === 'playing') v = playout(g, ctx, g.hands.map((h) => h.slice()), parties, seat, null) / 100;
-    else if (g.result) {
-      const party = g.result.parties[seat];
-      const e = g.result.eyes[party];
-      const goal = goalEyes(state, party);
-      v = (opts.pointValue ? opts.pointValue * gamePoints(state, party, e, parties) + e : e + (e >= goal ? 40 : 0) + (e >= goal + 30 ? 10 : 0)) / 100;
-    } else continue;
-    for (const nd of path) {
-      nd.n += 1;
-      nd.ws += wt;
-      nd.w += wt * v;
-    }
+    });
   }
-  let best: Card = candidates[0]!;
-  let most = -1;
-  for (const c of candidates) {
-    const kid = root.kids.get(face(c));
-    if (kid && kid.n > most) {
-      most = kid.n;
-      best = c;
-    }
-  }
-  return best;
+  let best = 0;
+  const mean = (r: TreeNode) => (r.ws > 0 ? r.w / r.ws : -Infinity);
+  for (let i = 1; i < candidates.length; i++) if (mean(roots[i]!) > mean(roots[best]!) + 1e-9) best = i;
+  return candidates[best]!;
 }
 
 /** Erst alle Karten grob, dann die bessere Hälfte mit der übrigen Rechenzeit (siehe `halving`). */
