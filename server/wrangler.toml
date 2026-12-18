@@ -8,7 +8,7 @@ compatibility_date = "2026-11-01"
 directory = "../packages/web/dist"
 binding = "ASSETS"
 # Erst der Worker (Beta-Passwort) für Startseite und Server; Bilder und Skripte direkt (kostet keine Aufrufe).
-run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/usage", "/ratings", "/errors", "/stats", "/push/*", "/liga/*", "/room/*"]
+run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/admin-login", "/usage", "/ratings", "/errors", "/stats", "/push/*", "/liga/*", "/room/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -59,3 +59,24 @@ class_name = "Stats"
 [[migrations]]
 tag = "v6-stats"
 new_sqlite_classes = ["Stats"]
+
+# Begrenzung je IP-Adresse und Minute (Tische öffnen, Meldungen, Liga, Push), siehe rateLimit in worker.ts.
+# namespace_id: beliebige, im Cloudflare-Konto eindeutige Zahl.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "4711"
+
+  [ratelimits.simple]
+  limit = 120
+  period = 60
+
+# Knapp: Anmeldungen (Beta, Admin) und neue Spielerkonten.
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "4712"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+# Übersichten /stats und /errors: Schlüssel als Secret setzen (npx wrangler secret put ADMIN_KEY).

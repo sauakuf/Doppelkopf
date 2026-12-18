@@ -7,7 +7,6 @@ import { cardSrc, nameOf } from '../table-info';
 import { hintFor, tutorialTable } from '../tutorial';
 import { GameScreen } from './GameScreen';
 import { SettingsButton } from './Settings';
-import { Dialog } from './Dialog';
 import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, canSpeak, companionById, loadCompanion, saveCompanion, speak, stopSpeaking } from '../companions';
 
 /** Zeichnung einer Begleitfigur. Die SVG-Inhalte sind feste Daten aus companions.ts. */
@@ -65,40 +64,7 @@ function CompanionPicker({ choice, onPick }: { choice: CompanionChoice | null; o
   );
 }
 
-const OFFER_KEY = 'doppelkopf.tutorialOffered';
-
-/** Wurde das Tutorial in diesem Browser schon einmal angeboten? */
-export function tutorialOffered(): boolean {
-  try {
-    return localStorage.getItem(OFFER_KEY) === '1';
-  } catch {
-    return true;
-  }
-}
-
-function markOffered(): void {
-  try {
-    localStorage.setItem(OFFER_KEY, '1');
-  } catch {
-    // ignorieren
-  }
-}
-
-/** Beim ersten Besuch: Tutorial anbieten. */
-export function TutorialOffer({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
-  useEffect(markOffered, []);
-  return (
-    <Dialog title="Willkommen!" onClose={onSkip}>
-      <p>Neu bei Doppelkopf? Das Tutorial erklärt die Karten und führt dich durch zwei Übungsspiele. Es dauert etwa 15 Minuten.</p>
-      <div className="row end">
-        <button onClick={onSkip}>Ich kenne die Regeln</button>
-        <button className="primary" autoFocus onClick={onStart}>
-          Tutorial starten
-        </button>
-      </div>
-    </Dialog>
-  );
-}
+export { TutorialOffer, tutorialOffered } from './TutorialOffer';
 
 /** Kartenreihe aus IDs wie "kreuz-D-1"; optional mit Beschriftung darunter. */
 function Cards({ ids, labels }: { ids: string[]; labels?: string[] }) {

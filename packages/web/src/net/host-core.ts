@@ -2,6 +2,14 @@ import { type BotLevel, type BotStyle, type GameAction, type GameState, type Qui
 import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
+import { type SavedTable, restoreTable, serializeTable } from '../persist';
+
+/** Gespeicherter Server-Tisch: Spielstand plus „Weiter“ und Abstimmungen. */
+export interface SavedCore {
+  table: SavedTable;
+  ready: number[];
+  votes: Record<number, QuitChoice>;
+}
 
 export interface CoreClock {
   set(fn: () => void, ms: number): unknown;
@@ -25,6 +33,8 @@ export class HostCore {
   private ann = { key: -1, count: 0 };
   /** Wird einmal aufgerufen, wenn die ganze Spielrunde endet (z. B. für die Rangliste auf dem Server). */
   onSessionFinished: ((t: Table) => void) | null = null;
+  /** Nach jeder Änderung (z. B. um den Stand zu speichern). */
+  onChanged: (() => void) | null = null;
 
   constructor(
     private room: HostRoom,
@@ -87,6 +97,19 @@ export class HostCore {
     return new HostCore(room, newOnlineTable(room.names(), r, seed, { levels: [lv, lv, lv], styles: [style, style, style], rules: onlineRules(winChance, moveTime, rules ?? undefined, tips) }), clock);
   }
 
+  snapshot(): SavedCore {
+    return { table: serializeTable(this.table), ready: [...this.ready], votes: { ...this.votes } };
+  }
+
+  /** Gespeicherten Tisch fortsetzen (nach einem Neustart des Servers). Die Computer ziehen gleich weiter. */
+  static restore(room: HostRoom, saved: SavedCore, clock: CoreClock): HostCore {
+    const core = new HostCore(room, restoreTable(saved.table), clock);
+    core.ready = Array.isArray(saved.ready) ? saved.ready : [];
+    core.votes = saved.votes && typeof saved.votes === 'object' ? saved.votes : {};
+    core.changed();
+    return core;
+  }
+
   stop() {
     if (this.timer !== null) this.clock.clear(this.timer);
     this.timer = null;
@@ -123,6 +146,7 @@ export class HostCore {
     const votes = Object.keys(this.votes).map(Number);
     this.room.sendState((p) => viewFor(t, p), this.ready, votes, attentionOf(t, this.ready, votes));
     this.schedule();
+    this.onChanged?.();
   }
 
   private schedule() {

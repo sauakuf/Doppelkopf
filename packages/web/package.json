@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.1.0",
+    "@cloudflare/workers-types": "^4.20260702.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
