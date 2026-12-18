@@ -73,3 +73,9 @@ F_annTill | {"annMode":"till","annTiming":"first"} | vs schwer | A +0.123 ± 0.0
 F_noInf | {"inference":1} | vs schwer | A +0.203 ± 0.028 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":315,"soliB":315,"annA":1349,"annB":1123,"absA":0,"absB":0,"eyesA":0} | 962s
 F2_otherDeals | {"saveBelow":0} | vs schwer | A +0.255 ± 0.021 Punkte je Spieler und Spiel (2400 Blätter, 4800 Spiele) {"soliA":648,"soliB":648,"annA":2630,"annB":2261,"absA":0,"absB":0,"eyesA":0} | 2207s
 F2_vsMittel | {"saveBelow":0} | vs mittel | A +0.478 ± 0.036 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":317,"soliB":44,"annA":1319,"annB":927,"absA":0,"absB":0,"eyesA":0} | 948s
+G_ann65 | {"saveBelow":0,"annWin":0.65} | vs schwer | A +0.217 ± 0.028 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":315,"soliB":315,"annA":1477,"annB":1125,"absA":0,"absB":0,"eyesA":0} | 1218s
+G_ann75 | {"saveBelow":0,"annWin":0.75} | vs schwer | A +0.228 ± 0.027 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":315,"soliB":315,"annA":1206,"annB":1125,"absA":0,"absB":0,"eyesA":0} | 1202s
+G_annS120 | {"saveBelow":0,"annSamples":120} | vs schwer | A +0.230 ± 0.029 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":315,"soliB":315,"annA":1310,"annB":1126,"absA":0,"absB":0,"eyesA":0} | 1207s
+G_ace | {"saveBelow":0,"annTiming":"ace"} | vs schwer | A +0.216 ± 0.030 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":315,"soliB":315,"annA":1415,"annB":1119,"absA":0,"absB":0,"eyesA":0} | 1122s
+H_s240 | {"saveBelow":0,"samples":240} | vs schwer | A +0.185 ± 0.028 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":315,"soliB":315,"annA":1334,"annB":1135,"absA":0,"absB":0,"eyesA":0} | 1410s
+H_s120 | {"saveBelow":0,"samples":120} | vs schwer | A +0.198 ± 0.029 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":315,"soliB":315,"annA":1317,"annB":1119,"absA":0,"absB":0,"eyesA":0} | 1014s
