@@ -663,7 +663,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
           <label className="field">
             Computer
             <select value={level} onChange={(e) => setLevel(e.target.value as BotLevel)}>
-              {BOT_LEVELS.filter((b) => b === 'leicht' || b === 'mittel' || b === 'schwer').map((b) => (
+              {BOT_LEVELS.filter((b) => b === 'leicht' || b === 'mittel' || b === 'schwer' || b === 'profi' || b === 'gott').map((b) => (
                 <option key={b} value={b}>
                   {LEVEL_LABEL[b]}
                 </option>
@@ -678,7 +678,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
             </select>
           </label>
         )}
-        {names.length < 4 && <LevelHelp levels={['leicht', 'mittel', 'schwer']} />}
+        {names.length < 4 && <LevelHelp levels={['leicht', 'mittel', 'schwer', 'profi', 'gott']} />}
         <h3 className="sub">Regeln</h3>
         <RulesEditor rules={rules} onChange={setRules} />
         <div className="row end">

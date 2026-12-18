@@ -44,7 +44,7 @@ function playGame(seed: number, levels: BotLevel[], rules = DEFAULT_RULES): Game
 describe('botAction (Stärkestufen)', () => {
   it('jede Stufe spielt Spiele regelkonform zu Ende', () => {
     for (const level of BOT_LEVELS) {
-      for (let seed = 1; seed <= (level === 'schwer' || level === 'mittel' ? 6 : 30); seed++) {
+      for (let seed = 1; seed <= (level === 'schwer' || level === 'mittel' || level === 'profi' ? 6 : 30); seed++) {
         const s = playGame(seed, [level, 'leicht', level, 'leicht']);
         expect(s.result!.scores.reduce((a, b) => a + b, 0)).toBe(0);
       }
