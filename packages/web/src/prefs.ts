@@ -99,8 +99,10 @@ export interface Prefs {
   vibrate: boolean;
   /** Vierfarbenblatt: Karo blau, Kreuz grün. */
   fourColor: boolean;
-  /** Tipp-Knopf beim Spielen: zeigt, welche Karte „Schwer“ legen würde. */
+  /** Tipp-Knopf beim Spielen: zeigt, welche Karte der Computer legen würde. */
   tips: boolean;
+  /** Tipps vom Computer „Profi“ statt „Schwer“. */
+  tipsProfi: boolean;
   /** Falsch bedienen für mich sperren: auch an Tischen, die es erlauben, sind nur erlaubte Karten spielbar (gegen Vertipper). */
   revokeLock: boolean;
   /** Farbprofil für bessere Sichtbarkeit (Barrierefreiheit). */
@@ -150,7 +152,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -187,6 +189,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     tableLayout: pick(r.tableLayout, TABLE_LAYOUTS.map((x) => x.id), d.tableLayout),
     confirmPlay: bool('confirmPlay'),
     tips: bool('tips'),
+    tipsProfi: bool('tipsProfi'),
     revokeLock: bool('revokeLock'),
     vibrate: bool('vibrate'),
     fourColor: bool('fourColor'),

@@ -336,13 +336,24 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
       id: 'tips',
       group: 'bedienung',
       title: 'Tipps beim Spielen',
-      keys: 'tipp hilfe vorschlag computer schwer karte lernen',
-      body: check(
-        'tips',
+      keys: 'tipp hilfe vorschlag legeempfehlung computer schwer profi karte lernen',
+      body: (
         <>
-          Tipp-Knopf beim Spielen
-          <span className="small"> (zeigt, welche Karte der Computer „Schwer“ legen würde; einmal oder dauerhaft)</span>
-        </>,
+          {check(
+            'tips',
+            <>
+              Tipp-Knopf beim Spielen
+              <span className="small"> (zeigt, welche Karte der Computer legen würde; einmal oder dauerhaft)</span>
+            </>,
+          )}
+          {check(
+            'tipsProfi',
+            <>
+              Tipps vom Computer „Profi“
+              <span className="small"> (stärker; aus: „Schwer“, etwas schneller)</span>
+            </>,
+          )}
+        </>
       ),
     },
     {
