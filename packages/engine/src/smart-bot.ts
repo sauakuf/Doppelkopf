@@ -596,6 +596,14 @@ export const PROFI_TUNING = {
   samples: 160,
   /** Stichproben nach Spielphase verteilen (Stich 1–4: 1,5×, 5–8: 1×, danach 0,5×). */
   sampleCurve: false,
+  /** Klügeres Bedienen in den Probespielen (0 = aus, 1 = sicher übernehmen, 2 = dazu billige Stiche lassen). */
+  smartFollow: 0,
+  /** Rechenzeit auf knappe Karten: Anteil der Stichproben für die erste Runde über alle Karten (0 = aus). */
+  halving: 0,
+  /** Baumsuche über Informationsmengen: Durchläufe je Stichprobe und Kandidat (0 = aus), Tiefe, Erkundung. */
+  ismcts: 0,
+  ismctsDepth: 8,
+  ismctsC: 0.7,
   /** So viele letzte Stiche je Stichprobe genau rechnen. */
   exactTricks: 3,
   /** Bewertung nach Spielpunkten (Wert eines Punkts in Augen; 0 = wie schwer). */
@@ -673,7 +681,7 @@ function profiPlay(state: GameState, seat: Seat, rng: () => number): GameAction 
 
 function profiOptions(): ProfiOptions {
   const t = PROFI_TUNING;
-  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue };
+  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue, smartFollow: t.smartFollow || undefined, halving: t.halving || undefined, ismcts: t.ismcts || undefined, ismctsDepth: t.ismctsDepth, ismctsC: t.ismctsC };
 }
 
 /** Profi: Absage, wenn die Probespiele sie oft genug schaffen (eigene Partei mit 151/181/211 Augen). */

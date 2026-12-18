@@ -3,6 +3,7 @@
  * tauschen die Stufen. Ausgabe als JSON-Zeile (für scripts/profi-run.sh, das mehrere Prozesse zusammenfasst).
  * Aufruf: npx vite-node scripts/profi-arena.ts [A] [B] [Blätter] [Start]
  * Umgebung: PROFI_A / PROFI_B (JSON, Stellschrauben von PROFI_TUNING je Seite).
+ * ONE=1: A sitzt allein unter drei B (jeder Sitz einmal), verglichen mit demselben Blatt nur mit B.
  */
 import { DEFAULT_RULES, PROFI_TUNING, type BotLevel, type GameState, type Seat, applyAction, botAction, createGame, createRng, dealHands, defaultConfig } from '../packages/engine/src/index.ts';
 
@@ -32,6 +33,15 @@ const t0 = Date.now();
 for (let d = 0; d < Number(n); d++) {
   const seed = Number(start) + d + 1;
   let sumA = 0;
+  if (process.env.ONE) {
+    const base = play(seed, [b, b, b, b] as BotLevel[], () => 'B').result!.scores;
+    for (const k of [0, 1, 2, 3] as Seat[]) {
+      const s = play(seed, [0, 1, 2, 3].map((x) => (x === k ? a : b)) as BotLevel[], (x) => (x === k ? 'A' : 'B'));
+      sumA += s.result!.scores[k]! - base[k]!;
+    }
+    diffs.push(sumA / 4);
+    continue;
+  }
   for (const swap of [false, true]) {
     const sideOf = (seat: Seat) => ((seat % 2 === 0) !== swap ? 'A' : 'B');
     const levels = [0, 1, 2, 3].map((x) => (sideOf(x as Seat) === 'A' ? a : b)) as BotLevel[];

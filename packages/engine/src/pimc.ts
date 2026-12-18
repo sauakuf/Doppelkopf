@@ -46,6 +46,23 @@ export interface PimcOptions {
    */
   annInfer?: number;
   /**
+   * Profi: klügeres Bedienen in den Probespielen. 1 = beim Übernehmen die kleinste Karte, die kein Gegner
+   * mehr schlagen kann; 2 = dazu: Ist keine sichere Karte da und liegen unter 10 Augen, nicht übernehmen.
+   */
+  smartFollow?: number;
+  /**
+   * Profi: Rechenzeit auf die knappen Karten verteilen. Erst alle Karten mit dem Anteil `halving` der
+   * Stichproben, dann nur die bessere Hälfte mit dem Rest der Rechenzeit (gleiche Gesamtzahl Probespiele).
+   */
+  halving?: number;
+  /**
+   * Profi: Baumsuche über Informationsmengen (SO-ISMCTS) statt einzelner Probespiele je Karte. Zahl der
+   * Durchläufe = `ismcts` × Stichproben × Kandidaten; die Baumtiefe ist `ismctsDepth` Karten (0 = aus).
+   */
+  ismcts?: number;
+  ismctsDepth?: number;
+  ismctsC?: number;
+  /**
    * Profi: Liegen die zwei besten Karten näher als `refineDelta` Augen beieinander, werden beide mit `refine`
    * weiteren Stichproben nachgerechnet (0 = aus).
    */
@@ -84,6 +101,8 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
 }
 
 export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): Card {
+  if (opts.ismcts && candidates.length > 1 && Math.max(...state.hands.map((h) => h.length)) > (opts.exactTricks ?? EXACT_TRICKS) + 1) return ismctsChoose(state, seat, candidates, samples, rng, opts);
+  if (opts.halving && candidates.length > 2) return halvingChoose(state, seat, candidates, samples, rng, opts);
   let { totals, used } = evaluate(state, seat, candidates, samples, rng, opts);
   if (used === 0) return candidates[0]!;
   if (opts.refine && candidates.length > 2) {
@@ -110,6 +129,122 @@ export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], sam
     if (d > eps || (Math.abs(d) <= eps && weight(candidates[i]!) < weight(candidates[best]!))) best = i;
   }
   return candidates[best]!;
+}
+
+interface TreeNode {
+  n: number;
+  w: number;
+  avail: number;
+  kids: Map<string, TreeNode>;
+}
+
+/**
+ * Baumsuche über Informationsmengen (Single-Observer ISMCTS, Cowling u. a. 2012): Jeder Durchlauf zieht eine
+ * passende Verteilung, steigt im gemeinsamen Baum ab (UCB, nur Karten, die in dieser Verteilung erlaubt sind)
+ * und spielt mit der schnellen Regel zu Ende. Anders als einzelne Probespiele je Karte rechnet der Baum
+ * damit, dass Mitspieler ihre Karten nicht sehen: Statistik je Zugfolge, nicht je Verteilung.
+ */
+function ismctsChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): Card {
+  const ctx = context(state, seat, opts);
+  const face = (c: Card) => c.suit + c.rank;
+  const allowed = new Set(candidates.map(face));
+  const root: TreeNode = { n: 0, w: 0, avail: 0, kids: new Map() };
+  const iters = Math.round(opts.ismcts! * samples * candidates.length);
+  const depth = opts.ismctsDepth ?? 8;
+  const C = opts.ismctsC ?? 0.7;
+  const value = (r: { eyes: number; specials: number; party: Party }, parties: Party[]) => {
+    const goal = goalEyes(state, r.party);
+    if (opts.pointValue) return opts.pointValue * gamePoints(state, r.party, r.eyes, parties) + r.eyes + r.specials * opts.special;
+    return r.eyes + (r.eyes >= goal ? 40 : 0) + (r.eyes >= goal + 30 ? 10 : 0) + r.specials * opts.special;
+  };
+  let done = 0;
+  for (let i = 0; i < iters * 3 && done < iters; i++) {
+    const deal = sampleHands(state, seat, ctx, rng);
+    if (!deal) continue;
+    const parties = partiesFor(state, deal);
+    if (!fitsSignals(ctx, parties, rng)) continue;
+    const world = withSampledSchweine(state, seat, deal);
+    const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1);
+    if (wt <= 0) continue;
+    done++;
+    const path: TreeNode[] = [root];
+    let node: TreeNode | null = root;
+    let plies = 0;
+    const chooser: Chooser = (turn, legal) => {
+      if (!node || plies >= depth) return null;
+      const opts2 = plies === 0 ? legal.filter((c) => allowed.has(face(c))) : legal;
+      const list = opts2.length ? opts2 : legal;
+      plies++;
+      const mine = parties[turn] === parties[seat];
+      let best: Card | null = null;
+      let bestV = -Infinity;
+      const seen = new Set<string>();
+      for (const c of list) {
+        const k = face(c);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const kid = node.kids.get(k);
+        if (!kid) {
+          const fresh: TreeNode = { n: 0, w: 0, avail: 0, kids: new Map() };
+          node.kids.set(k, fresh);
+          for (const d of list) {
+            const kk = node.kids.get(face(d));
+            if (kk) kk.avail += wt;
+          }
+          path.push(fresh);
+          node = null;
+          return c;
+        }
+        const mean = kid.w / kid.n;
+        const v = (mine ? mean : -mean) + C * Math.sqrt(Math.log(Math.max(1, kid.avail)) / kid.n);
+        if (v > bestV) {
+          bestV = v;
+          best = c;
+        }
+      }
+      for (const k of seen) node.kids.get(k)!.avail += wt;
+      node = node.kids.get(face(best!))!;
+      path.push(node);
+      return best;
+    };
+    const r = playoutRaw(world, ctx, deal, parties, seat, null, chooser);
+    const v = value(r, parties) / 100;
+    for (const nd of path) {
+      nd.n += wt;
+      nd.w += wt * v;
+    }
+  }
+  let best: Card = candidates[0]!;
+  let most = -1;
+  for (const c of candidates) {
+    const kid = root.kids.get(face(c));
+    if (kid && kid.n > most) {
+      most = kid.n;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/** Erst alle Karten grob, dann die bessere Hälfte mit der übrigen Rechenzeit (siehe `halving`). */
+function halvingChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): Card {
+  const first = Math.max(8, Math.round(samples * opts.halving!));
+  const a = evaluate(state, seat, candidates, first, rng, opts);
+  if (a.used === 0) return candidates[0]!;
+  const order = candidates.map((_, i) => i).sort((x, y) => a.totals[y]! - a.totals[x]!);
+  const keep = order.slice(0, Math.max(2, Math.ceil(candidates.length / 2)));
+  const rest = Math.max(8, Math.round(((samples - first) * candidates.length) / keep.length));
+  const b = evaluate(state, seat, keep.map((i) => candidates[i]!), rest, rng, { ...opts, halving: undefined });
+  const sc = trumpScheme(state);
+  const weight = (c: Card) => eyes(c) * 100 + (isTrump(c, sc) ? 50 - trumpIndex(c, sc) : 0);
+  const avg = (k: number) => (a.totals[keep[k]!]! + b.totals[k]!) / (a.used + b.used);
+  const eps = 1e-6;
+  let best = 0;
+  for (let k = 1; k < keep.length; k++) {
+    const d = avg(k) - avg(best);
+    if (d > eps || (Math.abs(d) <= eps && weight(candidates[keep[k]!]!) < weight(candidates[keep[best]!]!))) best = k;
+  }
+  return candidates[keep[best]!]!;
 }
 
 /** Faktor `annInfer` je fremdem Ansager im Normalspiel, der in dieser Verteilung unter 6 Trümpfe hätte. */
@@ -502,7 +637,9 @@ function exactEndgame(
 }
 
 /** Spielt mit offenen Karten zu Ende; Augen der Partei von `seat` und Saldo der Sonderpunkte ab jetzt. */
-function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[], seat: Seat, first: Card | null): { eyes: number; specials: number; party: Party } {
+type Chooser = (turn: Seat, legal: Card[], parties: Party[]) => Card | null;
+
+function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[], seat: Seat, first: Card | null, chooser?: Chooser): { eyes: number; specials: number; party: Party } {
   const hands = deal.map((h) => h.slice());
   const promoted = state.schweine;
   // Offene Hochzeit: Wer den ersten passenden Stich macht, wird in der Probe Partner (bis Stich 3).
@@ -533,7 +670,7 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
       // Offene Hochzeit: Der Hochzeiter spielt so aus, dass ein anderer den Stich machen kann (sonst
       // spielt er nach Stich 3 allein). Das schnelle Ausspielen kennt das sonst nicht.
       const seek = pending && turn === pending.hochzeiter && plays.length === 0 && trickNo <= 3 && parties === parties0 ? hochzeitLead(legal, pending.finding ?? "erster", ctx, strengthOrder) : null;
-      card = seek ?? policy(legal, plays, turn, parties, ctx, opts, strengthOrder, hands, hand.length);
+      card = (chooser && chooser(turn, legal, parties)) || (seek ?? policy(legal, plays, turn, parties, ctx, opts, strengthOrder, hands, hand.length));
     }
     hand.splice(hand.findIndex((c) => sameCard(c, card)), 1);
     plays.push({ seat: turn, card });
@@ -644,6 +781,22 @@ function policy(
     });
   }
   const winners = legal.filter((c) => trickWinnerIndex([...cards, c], ctx.scheme, opts) === cards.length);
+  const sf = ctx.opts.smartFollow ?? 0;
+  if (sf > 0 && winners.length && plays.length < 3) {
+    const holds = (c: Card) => {
+      const now = [...cards, c];
+      let s = me;
+      for (let i = plays.length + 1; i < 4; i++) {
+        s = nextSeat(s);
+        if (parties[s] === parties[me]) continue;
+        if (legalCards(hands[s]!, now, ctx.scheme).some((d) => trickWinnerIndex([...now, d], ctx.scheme, opts) === now.length)) return false;
+      }
+      return true;
+    };
+    const sure = winners.filter(holds);
+    if (sure.length) return sure.reduce((a, b) => (str(b) < str(a) || (str(b) === str(a) && cost(b) < cost(a)) ? b : a));
+    if (sf >= 2 && !partnerWins && cards.reduce((n, c) => n + eyes(c), 0) < 10) return cheapest(legal);
+  }
   if (winners.length && !partnerWins) return winners.reduce((a, b) => (str(b) < str(a) || (str(b) === str(a) && cost(b) < cost(a)) ? b : a));
   return cheapest(legal);
 }
