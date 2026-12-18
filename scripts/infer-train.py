@@ -9,7 +9,6 @@ import sys
 
 import numpy as np
 
-F = 10
 rows = []
 for path in sys.argv[1:]:
     with open(path) as fh:
@@ -22,6 +21,7 @@ face = A[:, 0].astype(int)
 holder = A[:, 1].astype(int)
 slots = A[:, 2:5]
 can = A[:, 5:8]
+F = (A.shape[1] - 8) // 3
 X = A[:, 8:].reshape(-1, 3, F)
 n = len(A)
 rng = np.random.default_rng(1)

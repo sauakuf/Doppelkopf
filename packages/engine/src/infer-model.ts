@@ -11,7 +11,7 @@ import { SEATS } from './types.js';
  * Farben, Schmieren, Fehlfarben). Gewichte aus `scripts/infer-train.py` (Softmax-Regression je Kartenbild
  * über Spiele von Schwer gegen Schwer). Eine Verteilung wiegt exp(Summe der Werte jeder Karte bei ihrem Halter).
  */
-export const INFER_FEATS = 10;
+export const INFER_FEATS = 16;
 
 export const faceIndex = (c: Card): number => SUITS.indexOf(c.suit) * 6 + RANKS.indexOf(c.rank);
 
@@ -28,6 +28,8 @@ export function seatFeatures(state: GameState, me: Seat, s: Seat): number[] {
   let kd = 0;
   let highTrumps = 0;
   const voids = new Set<string>();
+  const ledBy: Record<string, number> = { kreuz: 0, pik: 0, herz: 0 };
+  const discards: Record<string, number> = { kreuz: 0, pik: 0, herz: 0 };
   for (const t of tricks) {
     const led = playSuit(t.plays[0]!.card, scheme);
     t.plays.forEach((p, i) => {
@@ -40,15 +42,20 @@ export function seatFeatures(state: GameState, me: Seat, s: Seat): number[] {
       if (isKreuzDame(p.card)) kd = 1;
       if (i === 0) {
         if (tr) ledTrump++;
-        else ledSide++;
+        else {
+          ledSide++;
+          if (p.card.suit in ledBy) ledBy[p.card.suit]!++;
+        }
       } else {
-        if (playSuit(p.card, scheme) !== led && led !== 'trumpf') voids.add(led);
+        const ps = playSuit(p.card, scheme);
+        if (ps !== led && !tr && p.card.suit in discards) discards[p.card.suit]!++;
+        if (ps !== led && led !== 'trumpf') voids.add(led);
         if (t.winner !== null && t.winner !== s && eyes(p.card) >= 10) smears++;
       }
     });
   }
   const announced = state.announcements.some((a) => a.seat === s && !a.reply) ? 1 : 0;
-  return [announced, mine && kp === mine ? 1 : 0, mine && kp && kp !== mine ? 1 : 0, trumpsPlayed / 4, ledTrump / 2, ledSide / 2, smears / 2, kd, voids.size / 3, highTrumps / 2];
+  return [announced, mine && kp === mine ? 1 : 0, mine && kp && kp !== mine ? 1 : 0, trumpsPlayed / 4, ledTrump / 2, ledSide / 2, smears / 2, kd, voids.size / 3, highTrumps / 2, ledBy.kreuz! / 2, ledBy.pik! / 2, ledBy.herz! / 2, discards.kreuz! / 2, discards.pik! / 2, discards.herz! / 2];
 }
 
 /** Gewichte [Kartenbild][Merkmal]; null = noch nicht trainiert. */
@@ -99,7 +106,7 @@ export function learnedWeight(state: GameState, me: Seat, deal: readonly (readon
     const xs = x.x[s]!;
     for (const card of deal[s]!) {
       const w = W[faceIndex(card)]!;
-      for (let k = 0; k < INFER_FEATS; k++) sum += w[k]! * xs[k]!;
+      for (let k = 0; k < w.length; k++) sum += w[k]! * xs[k]!;
     }
   }
   return Math.exp(sum);
