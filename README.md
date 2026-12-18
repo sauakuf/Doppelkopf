@@ -96,23 +96,31 @@ der Spiele, davon rund 74 % gewonnen. tills Beispielhände (Dezember 2026, Punkt
 B Kreuz-Solo +5,4, C Kreuz-Solo +0,3 (gleichauf; Pik −4,6, Karo −2,3), D Bubensolo +4,8.
 
 **Profi** (`botAction(…, 'profi')`, Stellschrauben in `PROFI_TUNING`) ist die sechste, stärkste Stufe. Sie nutzt alles von
-„Schwer“ und ändert, was in Duplikatspielen gegen „Schwer“ gemessen besser war (`scripts/profi-run.sh`, Ergebnisse in
-`scripts/profi-results.txt`):
+„Schwer“ und ändert, was in Duplikatspielen gegen „Schwer“ gemessen besser war (`scripts/profi-run.sh`, alle Messungen
+in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangspunkt):
 
 - Nur noch die Faustregeln zu Fuchs und Ausspielen filtern vorab (`rulesOff`): Die Regeln „als Letzter“ und „Bedienen“
-  nahmen den Probespielen oft die beste Karte weg (je allein abgeschaltet +0,09 bzw. +0,10).
-- 120 statt 80 Stichproben, knappe Entscheidungen zwischen den zwei besten Karten werden mit 120 weiteren nachgerechnet.
+  nahmen den Probespielen oft die beste Karte weg (je allein abgeschaltet +0,09 bzw. +0,10, alle Regeln aus +0,13 bis
+  +0,16). Fuchs- und Ausspielregeln zu behalten kostet nichts Messbares und hält das Spiel nachvollziehbar.
+- 160 statt 80 Stichproben (80/120/160/200: +0,13/+0,20/+0,22/+0,25 gegenüber Schwer), knappe Entscheidungen zwischen
+  den zwei besten Karten werden mit 120 weiteren nachgerechnet.
 - Rückschluss aus dem Spielverlauf (`inference`, nach „Policy Based Inference“, Rebstock u. a. 2019): Jede fremde Karte,
-  die die schnelle Spielregel in einer Verteilung nicht gelegt hätte, halbiert deren Gewicht. Gilt auch für die
-  Gewinnchancen bei Ansagen. Stärker (0,3) schadet; der Rückschluss lohnt erst mit mehr Stichproben.
+  die die schnelle Spielregel in einer Verteilung nicht gelegt hätte, macht die Verteilung unwahrscheinlicher (Faktor
+  0,65). Gilt auch für die Gewinnchancen bei Ansagen. Bei 120 Stichproben: 0,4 → +0,18, 0,5 → +0,20, 0,65 → +0,23,
+  0,8 → +0,22, aus → +0,20. Mit nur 80 Stichproben schadet ein starker Rückschluss eher.
 - Re/Kontra nach Gewinnchance aus Probespielen (ab 70 %), entschieden im letzten erlaubten Moment (Kleine Dokoschule).
 - Schadensbegrenzung (till): Unter 10 % Gewinnchance wird nach Spielpunkten bewertet, also vor allem nicht unter 90/60.
-- Risiko nach Lage (till, `riskBelow`) und Absagen nach Wahrscheinlichkeit sind eingebaut, aber aus: Absagen kosteten
-  selbst ab 95 % Sicherheit Punkte (die Probespiele mit offenen Karten sind zu optimistisch).
+- Eingebaut, aber aus, weil ohne messbaren Nutzen oder schädlich: Risiko nach Lage (`riskBelow`), Ansage vor dem
+  Ausspielen eines frischen Asses (`annTiming: 'ace'`), Absagen nach Wahrscheinlichkeit (`absage`, auch nur beim
+  Aufspielen eines frischen Asses: −0,07; die Probespiele mit offenen Karten sind zu optimistisch), Bewertung nach
+  Spielpunkten (`pointValue`), 4 Stiche exakt (`exactTricks`, +0,01 für 37 % mehr Rechenzeit), Stichproben nach Spielphase
+  (`sampleCurve`), Rückschluss aus fremden Ansagen (`annInfer`), geänderte Schwellen von Schwer (`bot`).
+- Das exakte Endspiel rechnet jetzt mit Alpha-Beta-Schnitt (gleiches Ergebnis, viel weniger Knoten); `trumpIndex` nutzt
+  eine Nachschlagetabelle (Probespiele rund 10 % schneller). Beides gilt für alle Stufen und ändert keinen Zug.
 
-Ergebnis: Profi gegen Schwer **+0,18 ± 0,02** Punkte je Spieler und Spiel (4.800 Spiele), gegen Mittel +0,35 ± 0,04
-(Schwer gegen Mittel auf denselben Blättern: +0,20). Rechenzeit je Zug etwa 2,5-mal so viel wie Schwer
-(im Schnitt rund 50 ms auf einem Kern, höchstens etwa 0,25 s).
+Ergebnis: Profi gegen Schwer **+0,18 ± 0,02** Punkte je Spieler und Spiel (4.800 Spiele), gegen Mittel ERG_MITTEL
+(Schwer gegen Mittel auf denselben Blättern: +0,20 ± 0,05). Rechenzeit je Zug im Schnitt rund 60 ms, höchstens etwa
+0,3 s (Schwer: 17 ms / 0,17 s, gemessen auf einem ausgelasteten Server-Kern).
 
 Tutorial-Prüfung (`packages/web/test/tutorial-tree.test.ts`): Die Computer im Tutorial spielen deterministisch.
 Alle Wege mit bis zu zwei Abweichungen vom Tipp werden nachgespielt; jede Aussage wie „Damit holst du den Stich“
