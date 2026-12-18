@@ -20,6 +20,7 @@
  */
 import { type FinishedGame, type SavedSecret, SecretTable } from '../packages/web/src/net/secret-table';
 import { League } from './league';
+import { Relay, type RelayTag } from './relay';
 import { RoomMeter, reportUsage } from './usage';
 
 export { Usage } from './usage';
@@ -266,11 +267,6 @@ export class RatingsStore {
   }
 }
 
-/** Was an einer Verbindung des Weiterleitungs-Raums hängt (übersteht den Ruhezustand des Objekts). */
-type RelayTag = { role: 'host' } | { role: 'client'; id: string };
-
-/** So lange warten die Mitspieler, wenn der Gastgeber (mit Schlüssel) kurz weg ist. */
-const HOST_AWAY_MS = 120_000;
 /** Verwaiste Server-Tische (niemand verbunden) werden danach geräumt. */
 const SECRET_IDLE_MS = 30 * 60_000;
 
@@ -288,14 +284,38 @@ const SECRET_IDLE_MS = 30 * 60_000;
 export class Room {
   private secret: SecretTable | null = null;
   private meter: RoomMeter;
-  /** Eingehende Nachrichten der Weiterleitung seit der letzten Meldung an den Zähler (ungefähr). */
-  private relayMsgs = 0;
+  private relay: Relay<WebSocket>;
 
   constructor(
     private state: DurableObjectState,
     private env: Env,
   ) {
     this.meter = new RoomMeter(env.USAGE);
+    const tagOf = (ws: WebSocket) => ws.deserializeAttachment() as RelayTag | null;
+    this.relay = new Relay<WebSocket>({
+      sockets: () =>
+        [...state.getWebSockets('host'), ...state.getWebSockets('client')].flatMap((ws) => {
+          const tag = tagOf(ws);
+          return tag ? [{ ws, tag }] : [];
+        }),
+      accept: (ws, tag) => {
+        state.acceptWebSocket(ws, [tag.role]);
+        ws.serializeAttachment(tag);
+      },
+      reject: (ws, text) => {
+        ws.accept();
+        ws.send(JSON.stringify({ type: 'error', text }));
+        ws.close(1008, 'abgelehnt');
+      },
+      forget: (ws) => ws.serializeAttachment(null),
+      get: (k) => state.storage.get(k),
+      put: (k, v) => state.storage.put(k, v),
+      delete: async (k) => void (await state.storage.delete(k)),
+      setAlarm: (at) => state.storage.setAlarm(at),
+      now: () => Date.now(),
+      // Zufällige Kennung: Auch nach einem Neustart bekommt kein Neuer die Kennung eines früheren Mitspielers.
+      newId: () => crypto.randomUUID().slice(0, 8),
+    });
     void state.blockConcurrencyWhile(async () => {
       const saved = await state.storage.get<{ code: string; origin: string; table: SavedSecret }>('secret');
       if (!saved) return;
@@ -361,15 +381,20 @@ export class Room {
       server.accept();
       this.meter.watch(server);
       await this.acceptSecret(server, role === 'secret', account, url);
-    } else if (role === 'host') await this.acceptHost(server, url.searchParams.get('hk') ?? '');
-    else await this.acceptClient(server);
+    } else if (role === 'host') {
+      await this.relay.acceptHost(server, url.searchParams.get('hk') ?? '');
+      this.meterRelay(1);
+    } else {
+      await this.relay.acceptClient(server);
+      this.meterRelay(1);
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
   private async acceptSecret(ws: WebSocket, create: boolean, account: string | null, url: URL) {
     // Verwaiste Server-Tische (seit 30 Minuten niemand verbunden) räumen.
     if (this.secret?.empty && Date.now() - this.secret.lastSeen > SECRET_IDLE_MS) await this.dropSecret();
-    if (create && (this.hostSocket() || this.secret)) {
+    if (create && (this.relay.hostSocket() || this.secret)) {
       ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
       ws.close(1008, 'vergeben');
       return;
@@ -402,104 +427,11 @@ export class Room {
     );
   }
 
-  // ---------- Weiterleitung (Hibernation) ----------
-
-  private sockets(role: 'host' | 'client'): WebSocket[] {
-    return this.state.getWebSockets(role);
-  }
-
-  private hostSocket(except?: WebSocket): WebSocket | null {
-    return this.sockets('host').find((w) => w !== except && (w.deserializeAttachment() as RelayTag | null)?.role === 'host') ?? null;
-  }
-
-  private clientSocket(id: string): WebSocket | null {
-    return (
-      this.sockets('client').find((w) => {
-        const t = w.deserializeAttachment() as RelayTag | null;
-        return t?.role === 'client' && t.id === id;
-      }) ?? null
-    );
-  }
-
-  /**
-   * Ist der Gastgeber kurz weg (Schlüssel gespeichert, keine Verbindung)? Nach einem Neustart des Objekts
-   * (Update des Servers) steht nur der Schlüssel im Speicher: Dann beginnt die Wartezeit jetzt.
-   */
-  private async hostAway(): Promise<boolean> {
-    if (this.hostSocket()) return false;
-    const key = await this.state.storage.get<string>('hostKey');
-    if (!key) return false;
-    let until = await this.state.storage.get<number>('awayUntil');
-    if (until === undefined) {
-      until = Date.now() + HOST_AWAY_MS;
-      await this.state.storage.put('awayUntil', until);
-      await this.state.storage.setAlarm(until);
-    }
-    if (until > Date.now()) return true;
-    await this.closeRelay();
-    return false;
-  }
-
-  private async acceptHost(ws: WebSocket, key: string) {
-    const away = await this.hostAway();
-    const stored = await this.state.storage.get<string>('hostKey');
-    if (this.hostSocket() || (away && (!key || key !== stored))) {
-      ws.accept();
-      ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
-      ws.close(1008, 'vergeben');
-      return;
-    }
-    this.state.acceptWebSocket(ws, ['host']);
-    ws.serializeAttachment({ role: 'host' } satisfies RelayTag);
-    await this.state.storage.delete('awayUntil');
-    if (key) await this.state.storage.put('hostKey', key);
-    else await this.state.storage.delete('hostKey');
-    // Wer in der Zwischenzeit gegangen ist (oder nach einem Neustart neue Kennungen hat), fehlt in der Liste.
-    if (away) ws.send(JSON.stringify({ type: 'sync', ids: this.clientIds() }));
-    this.meterRelay(1);
-  }
-
-  private clientIds(): string[] {
-    return this.sockets('client').flatMap((w) => {
-      const t = w.deserializeAttachment() as RelayTag | null;
-      return t?.role === 'client' ? [t.id] : [];
-    });
-  }
-
-  private async acceptClient(ws: WebSocket) {
-    const host = this.hostSocket();
-    if (!host) {
-      const text = (await this.hostAway()) ? 'Der Gastgeber ist gerade kurz nicht verbunden.' : 'Unter diesem Code ist kein Tisch offen.';
-      ws.accept();
-      ws.send(JSON.stringify({ type: 'error', text }));
-      ws.close(1008, 'kein Tisch');
-      return;
-    }
-    // Zufällige Kennung: Auch nach einem Neustart bekommt kein Neuer die Kennung eines früheren Mitspielers.
-    const id = crypto.randomUUID().slice(0, 8);
-    this.state.acceptWebSocket(ws, ['client']);
-    ws.serializeAttachment({ role: 'client', id } satisfies RelayTag);
-    ws.send(JSON.stringify({ type: 'ok' }));
-    host.send(JSON.stringify({ type: 'join', id }));
-    this.meterRelay(1);
-  }
+  // ---------- Weiterleitung (Hibernation, Logik in relay.ts) ----------
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const tag = ws.deserializeAttachment() as RelayTag | null;
-    if (!tag) return;
-    this.relayMsgs++;
-    let m: { to?: string; data?: unknown; kick?: string };
-    try {
-      m = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw));
-    } catch {
-      return;
-    }
-    if (tag.role === 'host') {
-      if (m.kick) this.clientSocket(m.kick)?.close(1000, 'raus');
-      else if (m.to) this.clientSocket(m.to)?.send(JSON.stringify({ data: m.data }));
-      return;
-    }
-    this.hostSocket()?.send(JSON.stringify({ type: 'msg', id: tag.id, data: m.data }));
+    if (tag) this.relay.message(ws, tag, typeof raw === 'string' ? raw : new TextDecoder().decode(raw));
   }
 
   async webSocketClose(ws: WebSocket, code: number) {
@@ -518,49 +450,23 @@ export class Room {
   private async relayGone(ws: WebSocket) {
     const tag = ws.deserializeAttachment() as RelayTag | null;
     if (!tag) return;
-    ws.serializeAttachment(null);
     this.meterRelay(0);
-    if (tag.role === 'client') {
-      this.hostSocket()?.send(JSON.stringify({ type: 'leave', id: tag.id }));
-      return;
-    }
-    if (this.hostSocket(ws)) return;
-    // Mit Schlüssel darf der Gastgeber binnen 2 Minuten zurückkommen; die Mitspieler warten solange.
-    if (await this.state.storage.get<string>('hostKey')) {
-      const until = Date.now() + HOST_AWAY_MS;
-      await this.state.storage.put('awayUntil', until);
-      await this.state.storage.setAlarm(until);
-    } else await this.closeRelay(ws);
-  }
-
-  /** Gastgeber endgültig weg: alle Mitspieler trennen. */
-  private async closeRelay(except?: WebSocket) {
-    for (const c of this.sockets('client')) {
-      if (c === except) continue;
-      c.serializeAttachment(null);
-      try {
-        c.close(1001, 'Gastgeber weg');
-      } catch {
-        // schon zu
-      }
-    }
-    await this.state.storage.delete(['hostKey', 'awayUntil']);
+    await this.relay.gone(ws, tag);
   }
 
   async alarm() {
-    const until = await this.state.storage.get<number>('awayUntil');
-    if (until !== undefined && until <= Date.now() && !this.hostSocket()) await this.closeRelay();
+    await this.relay.alarm();
     if (this.secret) {
       if (this.secret.empty && Date.now() - this.secret.lastSeen >= SECRET_IDLE_MS - 1000) await this.dropSecret();
       else await this.cleanupLater();
-    } else if (!this.secret && (await this.state.storage.get('secret'))) await this.state.storage.delete('secret');
+    } else if (await this.state.storage.get('secret')) await this.state.storage.delete('secret');
   }
 
   /** Zähler fürs Gratis-Kontingent (ohne Wecker, damit das Objekt ruhen kann). */
   private meterRelay(conns: number) {
     if (!this.env.USAGE) return;
-    const msgs = this.relayMsgs;
-    this.relayMsgs = 0;
+    const msgs = this.relay.messages;
+    this.relay.messages = 0;
     if (!conns && !msgs) return;
     reportUsage(this.env.USAGE, { w: conns, d: conns + msgs / 20 }).catch(() => {});
   }
