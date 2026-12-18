@@ -602,6 +602,10 @@ export const PROFI_TUNING = {
   smartFollow: 0,
   /** Rechenzeit auf knappe Karten: Anteil der Stichproben für die erste Runde über alle Karten (0 = aus). */
   halving: 0,
+  /** Absage erst, wenn so viele frische Stichproben sie bestätigen (0 = ohne Nachprüfung). */
+  absageConfirm: 0,
+  /** Gelernter Rückschluss (infer-model.ts): Exponent des Gewichts je Verteilung (0 = aus). */
+  learned: 0,
   /** Baumsuche über Informationsmengen: Durchläufe je Stichprobe und Kandidat (0 = aus), Tiefe, Erkundung. */
   ismcts: 0,
   ismctsDepth: 8,
@@ -728,7 +732,7 @@ function gottAnnouncement(state: GameState, seat: Seat): GameAction | null {
 
 function profiOptions(): ProfiOptions {
   const t = PROFI_TUNING;
-  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue, smartFollow: t.smartFollow || undefined, halving: t.halving || undefined, ismcts: t.ismcts || undefined, ismctsDepth: t.ismctsDepth, ismctsC: t.ismctsC };
+  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue, smartFollow: t.smartFollow || undefined, halving: t.halving || undefined, ismcts: t.ismcts || undefined, ismctsDepth: t.ismctsDepth, ismctsC: t.ismctsC, learned: t.learned || undefined };
 }
 
 /** Profi: Absage, wenn die Probespiele sie oft genug schaffen (eigene Partei mit 151/181/211 Augen). */
@@ -743,7 +747,14 @@ function profiAbsage(state: GameState, seat: Seat, party: Party, legal: Announce
   const eyesList = partyEyesSamples(state, seat, PROFI_TUNING.annSamples, rng);
   if (!eyesList || eyesList.length < 8) return null;
   const p = eyesList.filter((e) => e >= next[1]).length / eyesList.length;
-  return p >= need ? { type: 'announce', seat, level: next[0] } : null;
+  if (p < need) return null;
+  // Nachprüfen mit frischen Stichproben: Wer jeden Stich neu schätzt, sagt sonst beim ersten zufällig zu
+  // hohen Wert ab (Eichung: geschätzte 95 % treffen im Schnitt nur zu 94 % ein, an der Schwelle seltener).
+  if (PROFI_TUNING.absageConfirm > 0) {
+    const more = partyEyesSamples(state, seat, PROFI_TUNING.absageConfirm, rng);
+    if (!more || more.filter((e) => e >= next[1]).length / more.length < need) return null;
+  }
+  return { type: 'announce', seat, level: next[0] };
 }
 
 /**

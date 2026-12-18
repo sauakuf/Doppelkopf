@@ -5,6 +5,7 @@ import { goalEyes, isSoloScoring } from './scoring.js';
 import { knownParty } from './simple-bot.js';
 import type { GameState, Party, Schwein, Seat } from './types.js';
 import type { SoloKind } from './rules.js';
+import { learnedWeight } from './infer-model.js';
 import { SCHWEIN_LEVELS, SEATS, levelIndex, nextSeat } from './types.js';
 
 /**
@@ -64,6 +65,8 @@ export interface PimcOptions {
   ismctsC?: number;
   /** Gott: rechnet mit den echten Händen aller Spieler statt mit Stichproben. */
   omniscient?: boolean;
+  /** Profi: gelernter Rückschluss (`infer-model.ts`), Stärke als Exponent des Gewichts (0 = aus). */
+  learned?: number;
   /**
    * Profi: Liegen die zwei besten Karten näher als `refineDelta` Augen beieinander, werden beide mit `refine`
    * weiteren Stichproben nachgerechnet (0 = aus).
@@ -92,7 +95,7 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
     if (!fitsSignals(ctx, parties, rng)) continue;
     n++;
     const world = withSampledSchweine(state, seat, deal);
-    const w = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1);
+    const w = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal) ** opts.learned : 1);
     if (w <= 0) continue;
     used += w;
     candidates.forEach((c, ci) => {
@@ -167,7 +170,7 @@ function ismctsChoose(state: GameState, seat: Seat, candidates: Card[], samples:
     const parties = partiesFor(state, deal);
     if (!fitsSignals(ctx, parties, rng)) continue;
     const world = withSampledSchweine(state, seat, deal);
-    const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1);
+    const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal) ** opts.learned : 1);
     if (wt <= 0) continue;
     done++;
     const path: TreeNode[] = [root];
