@@ -606,6 +606,7 @@ export const PROFI_TUNING = {
   absageConfirm: 0,
   /** Gelernter Rückschluss (infer-model.ts): Exponent des Gewichts je Verteilung (0 = aus). */
   learned: 0,
+  learnedModel: 1,
   /** Baumsuche über Informationsmengen: Durchläufe je Stichprobe und Kandidat (0 = aus), Tiefe, Erkundung. */
   ismcts: 0,
   ismctsDepth: 8,
@@ -733,7 +734,7 @@ function gottAnnouncement(state: GameState, seat: Seat): GameAction | null {
 
 function profiOptions(): ProfiOptions {
   const t = PROFI_TUNING;
-  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue, smartFollow: t.smartFollow || undefined, halving: t.halving || undefined, ismcts: t.ismcts || undefined, ismctsDepth: t.ismctsDepth, ismctsC: t.ismctsC, ismctsLeaf: t.ismctsLeaf || undefined, learned: t.learned || undefined };
+  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue, smartFollow: t.smartFollow || undefined, halving: t.halving || undefined, ismcts: t.ismcts || undefined, ismctsDepth: t.ismctsDepth, ismctsC: t.ismctsC, ismctsLeaf: t.ismctsLeaf || undefined, learned: t.learned || undefined, learnedModel: t.learnedModel };
 }
 
 /** Profi: Absage, wenn die Probespiele sie oft genug schaffen (eigene Partei mit 151/181/211 Augen). */

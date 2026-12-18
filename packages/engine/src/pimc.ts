@@ -69,6 +69,8 @@ export interface PimcOptions {
   omniscient?: boolean;
   /** Profi: gelernter Rückschluss (`infer-model.ts`), Stärke als Exponent des Gewichts (0 = aus). */
   learned?: number;
+  /** Welches gelernte Modell (1 = 10 Merkmale, 2 = 16 Merkmale). */
+  learnedModel?: number;
   /**
    * Profi: Liegen die zwei besten Karten näher als `refineDelta` Augen beieinander, werden beide mit `refine`
    * weiteren Stichproben nachgerechnet (0 = aus).
@@ -97,7 +99,7 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
     if (!fitsSignals(ctx, parties, rng)) continue;
     n++;
     const world = withSampledSchweine(state, seat, deal);
-    const w = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal) ** opts.learned : 1);
+    const w = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal, opts.learnedModel) ** opts.learned : 1);
     if (w <= 0) continue;
     used += w;
     candidates.forEach((c, ci) => {
@@ -175,7 +177,7 @@ function ismctsChoose(state: GameState, seat: Seat, candidates: Card[], samples:
     const parties = partiesFor(state, deal);
     if (!fitsSignals(ctx, parties, rng)) continue;
     const world = withSampledSchweine(state, seat, deal);
-    const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal) ** opts.learned : 1);
+    const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal, opts.learnedModel) ** opts.learned : 1);
     if (wt <= 0) continue;
     done++;
     const path: TreeNode[] = [root];
@@ -259,7 +261,7 @@ function ismctsLeafChoose(state: GameState, seat: Seat, candidates: Card[], samp
     const parties = partiesFor(state, deal);
     if (!fitsSignals(ctx, parties, rng)) continue;
     const world = withSampledSchweine(state, seat, deal);
-    const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal) ** opts.learned : 1);
+    const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal, opts.learnedModel) ** opts.learned : 1);
     if (wt <= 0) continue;
     done++;
     candidates.forEach((cand, ci) => {
