@@ -634,7 +634,7 @@ export const PROFI_TUNING = {
   riskFrom: 2,
   riskPointValue: 0,
   /** Schadensbegrenzung (tills Idee): Unter dieser Gewinnchance zählen unter 90/60/30 mit `savePointValue` Augen je Punkt. */
-  saveBelow: 0.1,
+  saveBelow: 0,
   savePointValue: 30,
 };
 

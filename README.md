@@ -109,8 +109,9 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   0,65). Gilt auch für die Gewinnchancen bei Ansagen. Bei 120 Stichproben: 0,4 → +0,18, 0,5 → +0,20, 0,65 → +0,23,
   0,8 → +0,22, aus → +0,20. Mit nur 80 Stichproben schadet ein starker Rückschluss eher.
 - Re/Kontra nach Gewinnchance aus Probespielen (ab 70 %), entschieden im letzten erlaubten Moment (Kleine Dokoschule).
-- Schadensbegrenzung (till): Unter 10 % Gewinnchance wird nach Spielpunkten bewertet, also vor allem nicht unter 90/60.
-- Eingebaut, aber aus, weil ohne messbaren Nutzen oder schädlich: Risiko nach Lage (`riskBelow`), Ansage vor dem
+  Am fertigen Profi mit der alten Faustregel statt dessen: +0,12 statt rund +0,19, die Ansage bringt also etwa +0,07.
+- Eingebaut, aber aus, weil ohne messbaren Nutzen oder schädlich: Schadensbegrenzung (till, `saveBelow`: unter 10 %
+  Gewinnchance nach Spielpunkten bewerten; allein +0,08, am fertigen Profi aber eher schlechter), Risiko nach Lage (`riskBelow`), Ansage vor dem
   Ausspielen eines frischen Asses (`annTiming: 'ace'`), Absagen nach Wahrscheinlichkeit (`absage`, auch nur beim
   Aufspielen eines frischen Asses: −0,07; die Probespiele mit offenen Karten sind zu optimistisch), Bewertung nach
   Spielpunkten (`pointValue`), 4 Stiche exakt (`exactTricks`, +0,01 für 37 % mehr Rechenzeit), Stichproben nach Spielphase
