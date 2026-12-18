@@ -699,7 +699,9 @@ export const GOTT_TUNING = {
   /** Die letzten Stiche genau rechnen. */
   exactTricks: 5,
   /** Re/Kontra bzw. Absage, wenn offene Probespiele so viele Augen über der Grenze ergeben. */
-  annMargin: 10,
+  annMargin: 20,
+  /** 'tree': Baumsuche mit offenen Karten von Anfang an; 'profi': bis zum Endspiel wie Profi. */
+  mode: 'tree' as 'tree' | 'profi',
 };
 
 function gottPlay(state: GameState, seat: Seat, rng: () => number): GameAction {
@@ -709,6 +711,11 @@ function gottPlay(state: GameState, seat: Seat, rng: () => number): GameAction {
   const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
   if (faces.length === 1) return { type: 'play', seat, card: cardId(faces[0]!) };
   const t = GOTT_TUNING;
+  // Variante 'profi': bis zum Endspiel spielt Gott wie Profi (die Gegner kennen die Karten ja nicht),
+  // die letzten Stiche rechnet er mit den echten Händen exakt.
+  if (t.mode === 'profi' && Math.max(...state.hands.map((h) => h.length)) > t.exactTricks) {
+    return profiPlay(visibleSchweine(state, seat), seat, rng);
+  }
   const card = pimcChoose(state, seat, faces, t.iters, rng, { special: BOT_TUNING.special, careful: true, exact: true, exactTricks: t.exactTricks, omniscient: true, ismcts: 1, ismctsLeaf: true, ismctsDepth: t.depth });
   return { type: 'play', seat, card: cardId(card) };
 }
@@ -774,16 +781,6 @@ function chooseReservation(state: GameState, seat: Seat, rng: () => number, leve
   const soli = options.filter((r): r is Extract<Reservation, { type: 'solo' }> => r.type === 'solo');
   const owes = state.config.rules.pflichtsolo && state.config.owesPflichtsolo[seat];
   if (!has('gesund')) return bestSolo(state, seat, options)?.r ?? options[0]!; // Vorführung: ein Solo muss her.
-  // Gott kennt alle Hände: jedes erlaubte Solo und das gesunde Spiel einmal mit offenen Karten durchspielen.
-  if (level === 'gott') {
-    const normal = gameEstimate(state, seat, 'gesund', 1, rng, state.hands).pts;
-    let top: { r: Reservation; pts: number } | null = null;
-    for (const r of soli) {
-      const pts = gameEstimate(state, seat, r.kind, 1, rng, state.hands).pts;
-      if (!top || pts > top.pts) top = { r, pts };
-    }
-    if (top && top.pts - normal >= (owes ? 0 : 1)) return top.r;
-  }
   // Alle erlaubten Soli grob schätzen (wenige Verteilungen), die besten zwei genauer. Ein Faustwert
   // allein übersieht zu viel (z. B. Kreuz-Solo mit zehn Trümpfen, starke Bubensoli).
   // Entschieden wird nach erwarteten Spielpunkten: Solo gegen gesundes Spiel mit derselben Hand.
@@ -802,7 +799,8 @@ function chooseReservation(state: GameState, seat: Seat, rng: () => number, leve
     // Ein offenes Pflichtsolo darf etwas schlechter sein: später muss es ohnehin gespielt werden.
     const left = state.config.dealsLeft;
     const margin = !owes ? margin0 : left !== undefined && left < BOT_TUNING.pflichtSoon ? BOT_TUNING.pflichtMarginLate : BOT_TUNING.pflichtMargin;
-    if (best.pts - normal >= margin) return best.r;
+    // Gott: ein Solo nur, wenn es auch mit den echten Händen aufgeht (offene Probespiele sind sonst zu optimistisch).
+    if (best.pts - normal >= margin && (level !== 'gott' || gameEstimate(state, seat, (best.r as Extract<Reservation, { type: 'solo' }>).kind, 1, rng, state.hands).pts > 0)) return best.r;
   }
   if (has('hochzeit')) return has('hochzeit')!;
   if (has('armut')) return has('armut')!;
