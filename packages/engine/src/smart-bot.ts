@@ -695,9 +695,9 @@ export const GOTT_TUNING = {
   /** Durchläufe der Baumsuche je erlaubter Karte (mit offenen Karten). */
   iters: 100,
   /** Tiefe der Baumsuche in Karten (danach Probespiel mit offenen Karten und exaktem Endspiel). */
-  depth: 6,
+  depth: 4,
   /** Die letzten Stiche genau rechnen. */
-  exactTricks: 4,
+  exactTricks: 5,
   /** Re/Kontra bzw. Absage, wenn offene Probespiele so viele Augen über der Grenze ergeben. */
   annMargin: 10,
 };
@@ -774,6 +774,16 @@ function chooseReservation(state: GameState, seat: Seat, rng: () => number, leve
   const soli = options.filter((r): r is Extract<Reservation, { type: 'solo' }> => r.type === 'solo');
   const owes = state.config.rules.pflichtsolo && state.config.owesPflichtsolo[seat];
   if (!has('gesund')) return bestSolo(state, seat, options)?.r ?? options[0]!; // Vorführung: ein Solo muss her.
+  // Gott kennt alle Hände: jedes erlaubte Solo und das gesunde Spiel einmal mit offenen Karten durchspielen.
+  if (level === 'gott') {
+    const normal = gameEstimate(state, seat, 'gesund', 1, rng, state.hands).pts;
+    let top: { r: Reservation; pts: number } | null = null;
+    for (const r of soli) {
+      const pts = gameEstimate(state, seat, r.kind, 1, rng, state.hands).pts;
+      if (!top || pts > top.pts) top = { r, pts };
+    }
+    if (top && top.pts - normal >= (owes ? 0 : 1)) return top.r;
+  }
   // Alle erlaubten Soli grob schätzen (wenige Verteilungen), die besten zwei genauer. Ein Faustwert
   // allein übersieht zu viel (z. B. Kreuz-Solo mit zehn Trümpfen, starke Bubensoli).
   // Entschieden wird nach erwarteten Spielpunkten: Solo gegen gesundes Spiel mit derselben Hand.

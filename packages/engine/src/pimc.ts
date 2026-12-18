@@ -940,7 +940,7 @@ export function soloEstimate(state: GameState, seat: Seat, kind: SoloKind, sampl
  * Wie `soloEstimate`, aber auch für ein gesundes Spiel (`'gesund'`), und mit geschätzten Spielpunkten
  * für `seat` (ohne Ansagen und Sonderpunkte): Grundpunkt, unter 90/60/30, gegen die Alten; im Solo dreifach.
  */
-export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund', samples: number, rng: () => number): { win: number; eyes: number; pts: number } {
+export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund', samples: number, rng: () => number, known?: readonly (readonly Card[])[]): { win: number; eyes: number; pts: number } {
   const mine = state.hands[seat]!;
   const unseen = createDeck(state.config.rules.withNines).filter((c) => !mine.some((m) => sameCard(m, c)));
   let wins = 0;
@@ -949,7 +949,8 @@ export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'g
   let used = 0;
   for (let i = 0; i < samples; i++) {
     const pool = shuffle(unseen.slice(), rng);
-    const hands = SEATS.map((s) => (s === seat ? mine.slice() : pool.splice(0, state.hands[s]!.length)));
+    // Gott: mit den echten Händen (dann genügt ein Durchlauf).
+    const hands = known ? known.map((h) => h.slice()) : SEATS.map((s) => (s === seat ? mine.slice() : pool.splice(0, state.hands[s]!.length)));
     let g = createGame({ ...state.config, forcedSoloist: null }, hands);
     try {
       while (g.phase === 'reservations') {
