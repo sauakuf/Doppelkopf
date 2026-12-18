@@ -3,16 +3,16 @@ import { createRng } from './random.js';
 import { applyAction, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, pigActivation, trumpScheme } from './game.js';
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction } from './simple-bot.js';
-import { type PimcOptions, gameEstimate, partyEyesSamples, partyWinChance, pimcChoose, pimcScores, sampleDeal, soloEstimate } from './pimc.js';
+import { type PimcOptions, gameEstimate, openPlayoutEyes, partyEyesSamples, partyWinChance, pimcChoose, pimcScores, sampleDeal, soloEstimate } from './pimc.js';
 import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 import { SEATS } from './types.js';
 
 /** Spielstärke der Computergegner. */
-export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer' | 'profi';
-export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', 'mittel', 'schwer', 'profi'];
+export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer' | 'profi' | 'gott';
+export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', 'mittel', 'schwer', 'profi', 'gott'];
 
 /** Schwer und Profi teilen sich alles, was über Mittel hinausgeht. */
-export const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' || level === 'profi';
+export const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' || level === 'profi' || level === 'gott';
 
 /**
  * Computergegner in fünf Stufen. Alle sehen nur, was ein Spieler am Tisch sieht:
@@ -27,7 +27,7 @@ export const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' ||
  */
 export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mittel', rng: () => number = Math.random): GameAction | null {
   // Profi darf Stellschrauben von schwer (BOT_TUNING) für sich ändern (`PROFI_TUNING.bot`).
-  const over = level === 'profi' ? PROFI_TUNING.bot : null;
+  const over = level === 'profi' || level === 'gott' ? PROFI_TUNING.bot : null;
   if (over && Object.keys(over).length) {
     const saved = { ...BOT_TUNING };
     Object.assign(BOT_TUNING, over);
@@ -68,6 +68,8 @@ function botActionInner(state: GameState, seat: Seat, level: BotLevel, rng: () =
     }
     case 'playing': {
       if (state.turn !== seat) return null;
+      // Gott schummelt: kennt alle Hände (auch die Schweine).
+      if (level === 'gott') return gottPlay(state, seat, rng);
       // Nur Tischwissen: fremde Schweine zählen erst, wenn sie gelegt wurden.
       const view = visibleSchweine(state, seat);
       const ann = chooseAnnouncement(view, seat, level, rng);
@@ -679,6 +681,51 @@ function profiPlay(state: GameState, seat: Seat, rng: () => number): GameAction 
   return { type: 'play', seat, card: cardId(card) };
 }
 
+// ---------------------------------------------------------------------------
+// Gott: kennt alle Karten
+
+/** Stellschrauben der Stufe „gott“ (schummelt: sieht alle Hände). */
+export const GOTT_TUNING = {
+  /** Durchläufe der Baumsuche je erlaubter Karte (mit offenen Karten). */
+  iters: 100,
+  /** Tiefe der Baumsuche in Karten. */
+  depth: 12,
+  /** Die letzten Stiche genau rechnen. */
+  exactTricks: 4,
+  /** Re/Kontra bzw. Absage, wenn offene Probespiele so viele Augen über der Grenze ergeben. */
+  annMargin: 10,
+};
+
+function gottPlay(state: GameState, seat: Seat, rng: () => number): GameAction {
+  const ann = gottAnnouncement(state, seat);
+  if (ann) return ann;
+  const legal = legalPlays(state);
+  const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
+  if (faces.length === 1) return { type: 'play', seat, card: cardId(faces[0]!) };
+  const t = GOTT_TUNING;
+  const card = pimcChoose(state, seat, faces, t.iters, rng, { special: BOT_TUNING.special, careful: true, exact: true, exactTricks: t.exactTricks, omniscient: true, ismcts: 1, ismctsDepth: t.depth });
+  return { type: 'play', seat, card: cardId(card) };
+}
+
+/** Gott sagt an, wenn das Spiel mit offenen Karten klar ausgeht: Re/Kontra im letzten Moment, Absagen sofort. */
+function gottAnnouncement(state: GameState, seat: Seat): GameAction | null {
+  const party = state.parties[seat];
+  if (!party || !BOT_TUNING.announce) return null;
+  const legal = legalAnnouncements(state, seat);
+  if (!legal.length) return null;
+  const eyesNow = openPlayoutEyes(state, seat);
+  const m = GOTT_TUNING.annMargin;
+  const goal = party === 're' ? 121 : 120;
+  if (legal.includes('re-kontra') && eyesNow >= goal + m && !kontraLegalAfterNextCard(state, seat)) return { type: 'announce', seat, level: 're-kontra' };
+  const steps: [AnnouncementLevel, number][] = [
+    ['keine90', 151],
+    ['keine60', 181],
+    ['keine30', 211],
+  ];
+  for (const [l, need] of steps) if (legal.includes(l) && eyesNow >= need + m) return { type: 'announce', seat, level: l };
+  return null;
+}
+
 function profiOptions(): ProfiOptions {
   const t = PROFI_TUNING;
   return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue, smartFollow: t.smartFollow || undefined, halving: t.halving || undefined, ismcts: t.ismcts || undefined, ismctsDepth: t.ismctsDepth, ismctsC: t.ismctsC };
@@ -706,8 +753,8 @@ function profiAbsage(state: GameState, seat: Seat, party: Party, legal: Announce
  * weniger Spiele noch kommen.
  */
 function chooseReservation(state: GameState, seat: Seat, rng: () => number, level: BotLevel = 'schwer'): Reservation {
-  const fineSamples = level === 'profi' ? PROFI_TUNING.soloSamples : BOT_TUNING.soloSamples;
-  const margin0 = level === 'profi' ? PROFI_TUNING.soloMargin : BOT_TUNING.soloMargin;
+  const fineSamples = level === 'profi' || level === 'gott' ? PROFI_TUNING.soloSamples : BOT_TUNING.soloSamples;
+  const margin0 = level === 'profi' || level === 'gott' ? PROFI_TUNING.soloMargin : BOT_TUNING.soloMargin;
   const options = legalReservations(state, seat);
   const has = (t: Reservation['type']) => options.find((r) => r.type === t);
   const hand = state.hands[seat]!;

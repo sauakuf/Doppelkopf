@@ -14,6 +14,7 @@ export const LEVEL_LABEL: Record<BotLevel, string> = {
   mittel: 'Mittel',
   schwer: 'Schwer',
   profi: 'Profi',
+  gott: 'Gott',
 };
 const LEVEL_TEXT: Record<BotLevel, string> = {
   random: 'legt eine zufällige erlaubte Karte',
@@ -22,6 +23,7 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
   mittel: 'zählt Karten, merkt sich Fehlfarben, rechnet kurz nach, sagt Hochzeit an, Solo nur mit sehr klarer Hand',
   schwer: 'denkt gründlich voraus, spielt Soli, Hochzeit, Armut und sagt ab',
   profi: 'wie Schwer, liest dazu aus den gespielten Karten, wer was haben dürfte, und wägt Risiko nach Spielstand ab',
+  gott: 'schummelt: kennt die Karten aller Spieler und rechnet damit voraus',
 };
 
 export const STYLE_LABEL: Record<BotStyle, string> = { normal: 'Normal', ansager: 'Ansager', vorsichtig: 'Vorsichtig' };

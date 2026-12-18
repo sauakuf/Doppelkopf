@@ -8,12 +8,22 @@ function actorOf(s: GameState): Seat {
   return s.turn!;
 }
 
-function playUntil(seed: number, stop: (s: GameState) => boolean): GameState {
+function playUntil(seed: number, stop: (s: GameState) => boolean, level: 'profi' | 'gott' = 'profi'): GameState {
   const rng = createRng(seed);
   let s = createGame(defaultConfig((seed % 4) as Seat), dealHands(seed, DEFAULT_RULES));
-  while (s.phase !== 'finished' && !stop(s)) s = applyAction(s, botAction(s, actorOf(s), 'profi', rng)!);
+  while (s.phase !== 'finished' && !stop(s)) s = applyAction(s, botAction(s, actorOf(s), level, rng)!);
   return s;
 }
+
+describe('Gott', () => {
+  it('spielt mit offenen Karten regelkonform zu Ende', () => {
+    for (let seed = 1; seed <= 2; seed++) {
+      const s = playUntil(seed, () => false, 'gott');
+      expect(s.phase).toBe('finished');
+      expect(s.result!.scores.reduce((a, b) => a + b, 0)).toBe(0);
+    }
+  });
+});
 
 describe('Profi', () => {
   it('spielt mit allen Zusatzregeln regelkonform zu Ende', () => {

@@ -62,6 +62,8 @@ export interface PimcOptions {
   ismcts?: number;
   ismctsDepth?: number;
   ismctsC?: number;
+  /** Gott: rechnet mit den echten Händen aller Spieler statt mit Stichproben. */
+  omniscient?: boolean;
   /**
    * Profi: Liegen die zwei besten Karten näher als `refineDelta` Augen beieinander, werden beide mit `refine`
    * weiteren Stichproben nachgerechnet (0 = aus).
@@ -96,6 +98,7 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
     candidates.forEach((c, ci) => {
       totals[ci]! += w * playout(world, ctx, deal, parties, seat, c);
     });
+    if (opts.omniscient) break;
   }
   return { totals, used };
 }
@@ -388,6 +391,8 @@ function shuffle<T>(a: T[], rng: () => number): T[] {
 
 /** Verteilt die unbekannten Karten passend zum Tischwissen; null, wenn es nicht aufgeht. */
 function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number): Card[][] | null {
+  // Gott: kennt alle Hände.
+  if (ctx.opts.omniscient) return state.hands.map((h) => h.slice());
   const need = state.hands.map((h, s) => (s === seat ? 0 : h.length));
   const hands: Card[][] = SEATS.map((s) => (s === seat ? state.hands[seat]!.slice() : []));
   const normal = !state.contract || state.contract.type === 'normal';
