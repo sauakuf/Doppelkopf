@@ -120,7 +120,7 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   eine Nachschlagetabelle (Probespiele rund 10 % schneller). Beides gilt für alle Stufen und ändert keinen Zug.
 
 Ergebnis (Endeinstellung, auf neuen, beim Abstimmen nicht benutzten Blättern): Profi gegen Schwer **+0,26 ± 0,02** Punkte
-je Spieler und Spiel (9.600 Spiele), gegen Mittel **+0,48 ± 0,04** (4.800 Spiele); Schwer gegen Mittel schafft rund +0,20.
+je Spieler und Spiel (4.800 Spiele), gegen Mittel **+0,48 ± 0,04** (2.400 Spiele); Schwer gegen Mittel schafft rund +0,20.
 Auf den Abstimm-Blättern: gegen Schwer +0,22 ± 0,03. Rechenzeit je Zug im Schnitt rund 60 ms, höchstens etwa
 0,3 s (Schwer: 17 ms / 0,17 s, gemessen auf einem ausgelasteten Server-Kern).
 
