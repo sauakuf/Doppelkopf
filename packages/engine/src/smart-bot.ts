@@ -693,8 +693,8 @@ function profiPlay(state: GameState, seat: Seat, rng: () => number): GameAction 
 export const GOTT_TUNING = {
   /** Durchläufe der Baumsuche je erlaubter Karte (mit offenen Karten). */
   iters: 100,
-  /** Tiefe der Baumsuche in Karten. */
-  depth: 12,
+  /** Tiefe der Baumsuche in Karten (danach Probespiel mit offenen Karten und exaktem Endspiel). */
+  depth: 6,
   /** Die letzten Stiche genau rechnen. */
   exactTricks: 4,
   /** Re/Kontra bzw. Absage, wenn offene Probespiele so viele Augen über der Grenze ergeben. */
@@ -708,7 +708,7 @@ function gottPlay(state: GameState, seat: Seat, rng: () => number): GameAction {
   const faces = legal.filter((c, i) => legal.findIndex((d) => d.suit === c.suit && d.rank === c.rank) === i);
   if (faces.length === 1) return { type: 'play', seat, card: cardId(faces[0]!) };
   const t = GOTT_TUNING;
-  const card = pimcChoose(state, seat, faces, t.iters, rng, { special: BOT_TUNING.special, careful: true, exact: true, exactTricks: t.exactTricks, omniscient: true, ismcts: 1, ismctsDepth: t.depth });
+  const card = pimcChoose(state, seat, faces, t.iters, rng, { special: BOT_TUNING.special, careful: true, exact: true, exactTricks: t.exactTricks, omniscient: true, ismcts: 1, ismctsLeaf: true, ismctsDepth: t.depth });
   return { type: 'play', seat, card: cardId(card) };
 }
 
