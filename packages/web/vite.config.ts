@@ -32,7 +32,8 @@ function serviceWorker(): Plugin {
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)));
       const version = hash.digest('hex').slice(0, 12);
       const template = readFileSync(new URL('./src/sw-template.js', import.meta.url), 'utf8');
-      const urls = ['./', ...files.map((f) => `./${f}`)];
+      // Vierfarbenblatt (cards4/) nur bei Bedarf: Der Service Worker speichert es erst beim ersten Gebrauch.
+      const urls = ['./', ...files.filter((f) => !f.startsWith('cards4/')).map((f) => `./${f}`)];
       writeFileSync(join(outDir, 'sw.js'), template.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(urls)));
     },
   };
