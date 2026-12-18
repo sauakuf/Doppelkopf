@@ -610,6 +610,7 @@ export const PROFI_TUNING = {
   ismcts: 0,
   ismctsDepth: 8,
   ismctsC: 0.7,
+  ismctsLeaf: false,
   /** So viele letzte Stiche je Stichprobe genau rechnen. */
   exactTricks: 3,
   /** Bewertung nach Spielpunkten (Wert eines Punkts in Augen; 0 = wie schwer). */
@@ -732,7 +733,7 @@ function gottAnnouncement(state: GameState, seat: Seat): GameAction | null {
 
 function profiOptions(): ProfiOptions {
   const t = PROFI_TUNING;
-  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue, smartFollow: t.smartFollow || undefined, halving: t.halving || undefined, ismcts: t.ismcts || undefined, ismctsDepth: t.ismctsDepth, ismctsC: t.ismctsC, learned: t.learned || undefined };
+  return { refine: t.refine, refineDelta: t.refineDelta, noRules: t.noRules, rulesOff: t.rulesOff, exactTricks: t.exactTricks, pointValue: t.pointValue, inference: t.inference, annInfer: t.annInfer, riskBelow: t.riskBelow, riskFrom: t.riskFrom, riskPointValue: t.riskPointValue || undefined, saveBelow: t.saveBelow, savePointValue: t.savePointValue, smartFollow: t.smartFollow || undefined, halving: t.halving || undefined, ismcts: t.ismcts || undefined, ismctsDepth: t.ismctsDepth, ismctsC: t.ismctsC, ismctsLeaf: t.ismctsLeaf || undefined, learned: t.learned || undefined };
 }
 
 /** Profi: Absage, wenn die Probespiele sie oft genug schaffen (eigene Partei mit 151/181/211 Augen). */

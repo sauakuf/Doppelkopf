@@ -1,4 +1,4 @@
-import { type Card, createDeck, eyes, sameCard } from './cards.js';
+import { type Card, cardId, createDeck, eyes, sameCard } from './cards.js';
 import { applyAction, createGame, legalReservations, tricksPerGame, trumpScheme } from './game.js';
 import { isKaroAss, isKreuzBube, isKreuzDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, type TrumpScheme } from './rules.js';
 import { goalEyes, isSoloScoring } from './scoring.js';
@@ -63,6 +63,8 @@ export interface PimcOptions {
   ismcts?: number;
   ismctsDepth?: number;
   ismctsC?: number;
+  /** Baumsuche nur über die nächsten Karten (echte Spielzüge), Blätter mit Probespiel samt exaktem Endspiel. */
+  ismctsLeaf?: boolean;
   /** Gott: rechnet mit den echten Händen aller Spieler statt mit Stichproben. */
   omniscient?: boolean;
   /** Profi: gelernter Rückschluss (`infer-model.ts`), Stärke als Exponent des Gewichts (0 = aus). */
@@ -107,7 +109,7 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
 }
 
 export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): Card {
-  if (opts.ismcts && candidates.length > 1 && Math.max(...state.hands.map((h) => h.length)) > (opts.exactTricks ?? EXACT_TRICKS) + 1) return ismctsChoose(state, seat, candidates, samples, rng, opts);
+  if (opts.ismcts && candidates.length > 1 && Math.max(...state.hands.map((h) => h.length)) > (opts.exactTricks ?? EXACT_TRICKS) + 1) return opts.ismctsLeaf ? ismctsLeafChoose(state, seat, candidates, samples, rng, opts) : ismctsChoose(state, seat, candidates, samples, rng, opts);
   if (opts.halving && candidates.length > 2) return halvingChoose(state, seat, candidates, samples, rng, opts);
   let { totals, used } = evaluate(state, seat, candidates, samples, rng, opts);
   if (used === 0) return candidates[0]!;
@@ -215,6 +217,96 @@ function ismctsChoose(state: GameState, seat: Seat, candidates: Card[], samples:
     };
     const r = playoutRaw(world, ctx, deal, parties, seat, null, chooser);
     const v = value(r, parties) / 100;
+    for (const nd of path) {
+      nd.n += wt;
+      nd.w += wt * v;
+    }
+  }
+  let best: Card = candidates[0]!;
+  let most = -1;
+  for (const c of candidates) {
+    const kid = root.kids.get(face(c));
+    if (kid && kid.n > most) {
+      most = kid.n;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * Flache Baumsuche über Informationsmengen: Die nächsten `ismctsDepth` Karten werden im gemeinsamen Baum
+ * gewählt (UCB, je Verteilung nur erlaubte Karten), danach bewertet ein Probespiel mit exaktem Endspiel.
+ * So rechnet Profi damit, dass die Mitspieler auf seine Karte antworten, ohne seine Hand zu kennen.
+ */
+function ismctsLeafChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): Card {
+  const ctx = context(state, seat, opts);
+  const face = (c: Card) => c.suit + c.rank;
+  const allowed = new Set(candidates.map(face));
+  const root: TreeNode = { n: 0, w: 0, avail: 0, kids: new Map() };
+  const iters = Math.round(opts.ismcts! * samples * candidates.length);
+  const depth = opts.ismctsDepth ?? 4;
+  const C = opts.ismctsC ?? 0.7;
+  let done = 0;
+  for (let i = 0; i < iters * 3 && done < iters; i++) {
+    const deal = sampleHands(state, seat, ctx, rng);
+    if (!deal) continue;
+    const parties = partiesFor(state, deal);
+    if (!fitsSignals(ctx, parties, rng)) continue;
+    const world = withSampledSchweine(state, seat, deal);
+    const wt = (opts.inference && opts.inference < 1 ? inferenceWeight(world, ctx, deal, parties, seat) : 1) * (opts.annInfer && opts.annInfer < 1 ? announcerWeight(state, ctx, deal, seat) : 1) * (opts.learned ? learnedWeight(state, seat, deal) ** opts.learned : 1);
+    if (wt <= 0) continue;
+    done++;
+    let g: GameState = { ...world, hands: deal.map((h) => h.slice()) as GameState['hands'] };
+    const path: TreeNode[] = [root];
+    let node = root;
+    for (let ply = 0; ply < depth && g.phase === 'playing'; ply++) {
+      const turn = g.turn as Seat;
+      const legal0 = legalCards(g.hands[turn]!, (g.currentTrick?.plays ?? []).map((p) => p.card), ctx.scheme);
+      const legal = ply === 0 ? legal0.filter((c) => allowed.has(face(c))) : legal0;
+      if (!legal.length) break;
+      const mine = parties[turn] === parties[seat];
+      const seen = new Map<string, Card>();
+      for (const c of legal) if (!seen.has(face(c))) seen.set(face(c), c);
+      let pick: Card | null = null;
+      let fresh = false;
+      let bestV = -Infinity;
+      for (const [k, c] of seen) {
+        const kid = node.kids.get(k);
+        if (!kid) {
+          pick = c;
+          fresh = true;
+          break;
+        }
+        const mean = kid.w / kid.n;
+        const v = (mine ? mean : -mean) + C * Math.sqrt(Math.log(Math.max(1, kid.avail)) / kid.n);
+        if (v > bestV) {
+          bestV = v;
+          pick = c;
+        }
+      }
+      if (fresh) node.kids.set(face(pick!), { n: 0, w: 0, avail: 0, kids: new Map() });
+      for (const k of seen.keys()) {
+        const kid = node.kids.get(k);
+        if (kid) kid.avail += wt;
+      }
+      try {
+        g = applyAction(g, { type: 'play', seat: turn, card: cardId(pick!) });
+      } catch {
+        break;
+      }
+      node = node.kids.get(face(pick!))!;
+      path.push(node);
+      if (fresh) break;
+    }
+    let v: number;
+    if (g.phase === 'playing') v = playout(g, ctx, g.hands.map((h) => h.slice()), parties, seat, null) / 100;
+    else if (g.result) {
+      const party = g.result.parties[seat];
+      const e = g.result.eyes[party];
+      const goal = goalEyes(state, party);
+      v = (opts.pointValue ? opts.pointValue * gamePoints(state, party, e, parties) + e : e + (e >= goal ? 40 : 0) + (e >= goal + 30 ? 10 : 0)) / 100;
+    } else continue;
     for (const nd of path) {
       nd.n += wt;
       nd.w += wt * v;
