@@ -118,7 +118,7 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
 - Das exakte Endspiel rechnet jetzt mit Alpha-Beta-Schnitt (gleiches Ergebnis, viel weniger Knoten); `trumpIndex` nutzt
   eine Nachschlagetabelle (Probespiele rund 10 % schneller). Beides gilt für alle Stufen und ändert keinen Zug.
 
-Ergebnis: Profi gegen Schwer **+0,18 ± 0,02** Punkte je Spieler und Spiel (4.800 Spiele), gegen Mittel ERG_MITTEL
+Ergebnis: Profi gegen Schwer **+0,18 ± 0,02** Punkte je Spieler und Spiel (4.800 Spiele), gegen Mittel +0,39 ± 0,04 (2.400 Spiele)
 (Schwer gegen Mittel auf denselben Blättern: +0,20 ± 0,05). Rechenzeit je Zug im Schnitt rund 60 ms, höchstens etwa
 0,3 s (Schwer: 17 ms / 0,17 s, gemessen auf einem ausgelasteten Server-Kern).
 
