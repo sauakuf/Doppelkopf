@@ -112,6 +112,8 @@ export class Relay<S extends RelaySocket> {
       else if (m.to) this.clientSocket(m.to)?.send(JSON.stringify({ data: m.data }));
       return;
     }
+    // Nur Spielnachrichten gehen an den Gastgeber (z. B. nie ein Anmeldecode {konto}).
+    if (!('data' in m)) return;
     this.hostSocket()?.send(JSON.stringify({ type: 'msg', id: tag.id, data: m.data }));
   }
 

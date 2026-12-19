@@ -104,6 +104,9 @@ describe('Tisch-Objekt: Weiterleitung mit Ruhezustand', () => {
     expect(host.sent[0]).toEqual({ type: 'join', id });
     await send(room, guest, { data: { t: 'hello' } });
     expect(host.sent[1]).toEqual({ type: 'msg', id, data: { t: 'hello' } });
+    // Ein Anmeldecode geht nie an den Gastgeber.
+    await send(room, guest, { konto: 'GEHEIM' });
+    expect(JSON.stringify(host.sent)).not.toContain('GEHEIM');
     await send(room, host, { to: id, data: { t: 'welcome' } });
     expect(guest.sent[1]).toEqual({ data: { t: 'welcome' } });
 

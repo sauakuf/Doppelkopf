@@ -129,12 +129,18 @@ export class SecretTable {
     const closers: (() => void)[] = [];
     let closed = false;
     ws.onMessage((text) => {
-      let m: { data?: unknown };
+      let m: { data?: unknown; konto?: unknown };
       try {
-        m = JSON.parse(text) as { data?: unknown };
+        m = JSON.parse(text) as { data?: unknown; konto?: unknown };
       } catch {
         return;
       }
+      // Anmeldecode des Spielerkontos kommt als erste Nachricht (nicht in der Adresse, damit er in keinem Protokoll steht).
+      if (typeof m.konto === 'string') {
+        if (!link.account && m.konto) link.account = m.konto.slice(0, 64);
+        return;
+      }
+      if (!('data' in m)) return;
       if (msgs.length) msgs.forEach((f) => f(m.data));
       else queue.push(m.data);
     });
