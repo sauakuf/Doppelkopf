@@ -700,8 +700,12 @@ function profiPlay(state: GameState, seat: Seat, rng: () => number): GameAction 
 /**
  * Profi 2: Abweichungen von `PROFI_TUNING`, gefunden mit simulierten Spielen Profi 2 gegen Profi
  * (scripts/profi-arena.ts, je Stellschraube ein Schritt hoch und runter, dann kombiniert).
+ * - soloMargin 1.5: Solo nur mit etwas mehr erwartetem Vorsprung.
+ * - replyWin 0.5: auf eine Ansage der Gegner schon ab 50 % Gewinnchance antworten.
+ * Abstimm-Blätter: +0,022 ± 0,010, frische Blätter: +0,013 ± 0,013 Punkte je Spieler und Spiel
+ * gegen Profi (je 1200 Blätter) – also höchstens ein kleiner Vorteil.
  */
-export const PROFI2_TUNING: Partial<typeof PROFI_TUNING> = {};
+export const PROFI2_TUNING: Partial<typeof PROFI_TUNING> = { soloMargin: 1.5, bot: { replyWin: 0.5 } };
 
 // ---------------------------------------------------------------------------
 // Gott: kennt alle Karten
