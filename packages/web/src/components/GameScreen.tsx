@@ -185,6 +185,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
     () => new Set(actor === h && g.phase === 'playing' ? (freePlay ? g.hands[h]! : legalPlays(g)).map(cardId) : []),
     [g, actor, h, freePlay],
   );
+  // Tastatur: Die Hand ist ein Tab-Stopp (die zuletzt gewählte, sonst die erste spielbare Karte), Pfeile
+  // wechseln die Karte. Mit der Einstellung „Tab springt jede Handkarte an“ ist jede Karte ein Tab-Stopp.
+  const [tabCard, setTabCard] = useState<string | null>(null);
+  const tabStop = tabCard && handIds.includes(tabCard) ? tabCard : (handIds.find((id) => legal.has(id)) ?? handIds[0]);
   const [accusing, setAccusing] = useState(false);
   const mayAccuse = !tutorial && !table.session.replay && canAccuse(g, h);
   useEffect(() => {
@@ -520,6 +524,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                     key={id}
                     className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${back ? 'returned' : ''}`}
                     {...drag.handlers(id)}
+                    tabIndex={prefs.tabEachCard || id === tabStop ? 0 : -1}
+                    onFocus={() => setTabCard(id)}
                     onClick={() => onCard(c)}
                     aria-disabled={!(playable || selecting > 0)}
                     aria-label={`${cardLabel(c)}${back ? ' (aus der Armut zurück)' : ''}${suggested ? ', Tipp' : ''}${picked ? ', ausgewählt' : ''}${lifted === id ? ', angehoben: noch einmal drücken zum Legen' : ''}`}

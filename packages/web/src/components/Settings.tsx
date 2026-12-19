@@ -602,12 +602,15 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
       id: 'keyboard',
       group: 'barrierefreiheit',
       title: 'Bildschirmleser und Tastatur',
-      keys: 'talkback voiceover nvda tastatur tasten kuerzel blind',
+      keys: 'talkback voiceover nvda tastatur tasten kuerzel blind tab tabulator',
       body: (
-        <p className="small">
+        <>
+          <p className="small">
           Mit Bildschirmleser (TalkBack, VoiceOver, NVDA) werden gelegte Karten, Stiche und Ansagen auch ohne Sprachausgabe angesagt. Tastatur: <kbd>H</kbd> springt in die
           Hand, <kbd>←</kbd> <kbd>→</kbd> wählen die Karte, <kbd>Eingabe</kbd> legt sie, <kbd>T</kbd> sagt den Stich an, <kbd>W</kbd> wiederholt die letzte Meldung.
-        </p>
+          </p>
+          {check('tabEachCard', 'Tab springt jede Handkarte einzeln an (sonst ist die Hand ein Tab-Stopp, Karten wählst du mit den Pfeiltasten)')}
+        </>
       ),
     },
     // ---- Datenschutz
