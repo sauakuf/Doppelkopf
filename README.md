@@ -67,10 +67,10 @@ Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spi
 spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
 Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
 
-`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet fünf Stärken, alle nur mit Tischwissen
+`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet acht Stärken, alle außer „Gott“ nur mit Tischwissen
 (eigene Hand, gespielte Karten, Ansagen, offen bekannte Parteien):
 `random` (zufällige erlaubte Karte), `random+` (beliebige Karte, darf falsch bedienen; nur wenn
-`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel` und `schwer`.
+`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel`, `schwer`, `profi`, `profi2` und `gott` (kennt alle Karten; siehe unten).
 Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
 (wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
 Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
@@ -98,6 +98,65 @@ random+ +0,21 gegen random, mittel +0,23 gegen leicht, schwer +0,5 gegen mittel 
 verbesserten Probespiele). Die neue Ausspielweise bringt +0,07 gegenüber der alten. Soli von schwer: etwa 8 %
 der Spiele, davon rund 74 % gewonnen. tills Beispielhände (Dezember 2026, Punkte Solo minus gesund): A reines Pik-Solo +3,2,
 B Kreuz-Solo +5,4, C Kreuz-Solo +0,3 (gleichauf; Pik −4,6, Karo −2,3), D Bubensolo +4,8.
+
+**Profi** (`botAction(…, 'profi')`, Stellschrauben in `PROFI_TUNING`) ist die sechste, stärkste Stufe. Sie nutzt alles von
+„Schwer“ und ändert, was in Duplikatspielen gegen „Schwer“ gemessen besser war (`scripts/profi-run.sh`, alle Messungen
+in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangspunkt):
+
+- Nur noch die Faustregeln zu Fuchs und Ausspielen filtern vorab (`rulesOff`): Die Regeln „als Letzter“ und „Bedienen“
+  nahmen den Probespielen oft die beste Karte weg (je allein abgeschaltet +0,09 bzw. +0,10, alle Regeln aus +0,13 bis
+  +0,16). Fuchs- und Ausspielregeln zu behalten kostet nichts Messbares und hält das Spiel nachvollziehbar.
+- 160 statt 80 Stichproben (80/120/160/200: +0,13/+0,20/+0,22/+0,25 gegenüber Schwer), knappe Entscheidungen zwischen
+  den zwei besten Karten werden mit 120 weiteren nachgerechnet.
+- Rückschluss aus dem Spielverlauf (`inference`, nach „Policy Based Inference“, Rebstock u. a. 2019): Jede fremde Karte,
+  die die schnelle Spielregel in einer Verteilung nicht gelegt hätte, macht die Verteilung unwahrscheinlicher (Faktor
+  0,65). Gilt auch für die Gewinnchancen bei Ansagen. Bei 120 Stichproben: 0,4 → +0,18, 0,5 → +0,20, 0,65 → +0,23,
+  0,8 → +0,22, aus → +0,20. Mit nur 80 Stichproben schadet ein starker Rückschluss eher.
+- Re/Kontra nach Gewinnchance aus Probespielen (ab 70 %), entschieden im letzten erlaubten Moment (Kleine Dokoschule).
+  Am fertigen Profi mit der alten Faustregel statt dessen: +0,12 statt rund +0,19, die Ansage bringt also etwa +0,07.
+- Eingebaut, aber aus, weil ohne messbaren Nutzen oder schädlich: Schadensbegrenzung (till, `saveBelow`: unter 10 %
+  Gewinnchance nach Spielpunkten bewerten; allein +0,08, am fertigen Profi aber eher schlechter), Risiko nach Lage (`riskBelow`), Ansage vor dem
+  Ausspielen eines frischen Asses (`annTiming: 'ace'`), Absagen nach Wahrscheinlichkeit (`absage`, auch nur beim
+  Aufspielen eines frischen Asses: −0,07; die Probespiele mit offenen Karten sind zu optimistisch), Bewertung nach
+  Spielpunkten (`pointValue`), 4 Stiche exakt (`exactTricks`, +0,01 für 37 % mehr Rechenzeit), Stichproben nach Spielphase
+  (`sampleCurve`), Rückschluss aus fremden Ansagen (`annInfer`), geänderte Schwellen von Schwer (`bot`).
+- Das exakte Endspiel rechnet jetzt mit Alpha-Beta-Schnitt (gleiches Ergebnis, viel weniger Knoten); `trumpIndex` nutzt
+  eine Nachschlagetabelle (Probespiele rund 10 % schneller). Beides gilt für alle Stufen und ändert keinen Zug.
+
+Ergebnis (Endeinstellung, auf neuen, beim Abstimmen nicht benutzten Blättern): Profi gegen Schwer **+0,26 ± 0,02** Punkte
+je Spieler und Spiel (4.800 Spiele), gegen Mittel **+0,48 ± 0,04** (2.400 Spiele); Schwer gegen Mittel schafft rund +0,20.
+Auf den Abstimm-Blättern: gegen Schwer +0,22 ± 0,03. Rechenzeit je Zug im Schnitt rund 60 ms, höchstens etwa
+0,3 s (Schwer: 17 ms / 0,17 s, gemessen auf einem ausgelasteten Server-Kern).
+
+Gemischter Tisch (`ONE=1 scripts/profi-run.sh …`): Ein Profi unter drei Schwer holt je Spiel +0,30 ± 0,04 Punkte mehr
+als ein Schwer auf demselben Platz, unter drei Mittel +0,73 ± 0,04 mehr als ein Mittel.
+
+Weitere Versuche am fertigen Profi (alle eingebaut, aber aus, weil ohne messbaren Gewinn; Basis +0,22 auf den Abstimm-Blättern):
+klügeres Bedienen in den Probespielen (`smartFollow`: +0,18 / +0,19), Rechenzeit auf knappe Karten (`halving`: +0,21),
+exaktes Endspiel ab 4 Stichen (+0,23, langsamer), doppelte Rechenzeit für Vorbehalte (+0,23), Absage mit Nachprüfung
+durch frische Stichproben (`absageConfirm`: +0,22; ohne Nachprüfung kosteten Absagen etwa 0,07), Baumsuche über
+Informationsmengen (`ismcts`, `ismctsLeaf`: je tiefer, desto schwächer; 1 Karte = bisherige Suche, 2 Karten +0,18,
+4 Karten +0,12) und ein gelernter Rückschluss (`learned`, `infer-model.ts`, trainiert mit `scripts/infer-data.ts` und
+`scripts/infer-train.py`: auf den Abstimm-Blättern +0,27, auf 2.400 neuen Blättern aber +0,25 wie ohne). Die Eichung
+(`scripts/profi-calib.ts`, 3.300 Schätzungen) zeigt: Gewinnchance und Augen-Schätzung treffen gut (95 % → 94 %).
+
+**Profi 2** (`botAction(…, 'profi2')`, Abweichungen in `PROFI2_TUNING`) ist Profi mit zwei Stellschrauben, die in
+simulierten Spielen Profi 2 gegen Profi abgestimmt wurden: Solo erst ab 1,5 statt 1 Punkt erwartetem Vorsprung
+(`soloMargin`) und Antwort auf eine gegnerische Ansage schon ab 50 % statt 60 % Gewinnchance (`replyWin`).
+Runde 1 drehte 8 Stellschrauben je einen Schritt hoch und runter (je 600 Blätter gegen Profi, Messfehler ±0,01–0,03):
+klar schlechter waren Rückschluss 0,5 (−0,05), Sonderpunkt-Wert 15 (−0,06) und Risiko unter 30 % (−0,05); Ansage-Schwelle,
+Signale und Punktwert brachten nichts. Runde 2 kombinierte die leicht positiven: Solo 1,5 + Antwort 0,5 +0,022 ± 0,010,
+dazu Verfeinerungs-Schwelle 10 +0,030 ± 0,024, alle fünf zusammen nur +0,002. Auf 1.200 frischen Blättern blieb davon
+wenig: Solo 1,5 + Antwort 0,5 +0,013 ± 0,013, mit Verfeinerungs-Schwelle 10 −0,005 ± 0,023. Profi 2 ist also höchstens
+knapp stärker; er bleibt trotzdem drin, weil er sich gegen Menschen anders bewähren kann. Gegen Schwer auf 2.400 neuen Blättern: +0,245 ± 0,022 (Profi auf denselben Blättern: +0,255), also gleich auf.
+
+**Gott** (`botAction(…, 'gott')`, `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
+flachen Baumsuche über die echten Hände (4 Karten tief, danach Probespiel und die letzten 5 Stiche exakt), wählt Soli
+wie Profi, verwirft aber jedes, das mit den echten Karten verloren geht, und sagt an, wenn das offene Probespiel klar
+gewinnt. Gegen Profi: +0,34 ± 0,06 (1.200 Spiele). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
+spielte in 39 % der Spiele Solo und verlor deutlich (−0,42).
+
+Legeempfehlung (Tipp-Knopf): kommt standardmäßig von Profi (Einstellung „Tipps vom Computer ‚Profi‘“, aus: Schwer).
 
 Tutorial-Prüfung (`packages/web/test/tutorial-tree.test.ts`): Die Computer im Tutorial spielen deterministisch.
 Alle Wege mit bis zu zwei Abweichungen vom Tipp werden nachgespielt; jede Aussage wie „Damit holst du den Stich“
@@ -212,7 +271,7 @@ einer Runde (Vorlagen Hausregeln, Einsteiger, Turnier/DDV; `packages/web/src/rul
 
 1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
    Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
-2. **Computergegner weiter verbessern:** fünf Stärken gibt es (je Computer wählbar). Offen: Soli
+2. **Computergegner weiter verbessern:** acht Stärken gibt es (Profi, Profi 2 und Gott neu) (je Computer wählbar). Offen: Soli
    besser spielen (Gewinnquote der Solisten ~45 %), Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der
    Vorausschau bewerten, Absagen auch auf Verdacht. Tutorial um Vorbehalte (Hochzeit, Armut, Solo,
    Schweine) erweitern.
@@ -239,7 +298,7 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
 
 ## GitHub Actions (`.github/workflows/ci.yml`)
 
-- **Tests:** bei jedem Push und Pull Request `npm run typecheck` und `npm test`.
+- **Tests:** bei jedem Push und Pull Request `npm run typecheck` (auch `server/`, mit Cloudflare-Typen) und `npm test`.
 - **Android-Test-APK:** bei jedem Push nach bestandenen Tests eine Debug-APK. Download im Reiter
   „Actions“ → Lauf anklicken → unten unter „Artifacts“ (`doppelkopf-debug-apk-…`, 30 Tage aufbewahrt).
   Die ZIP-Datei entpacken und die APK auf dem Handy installieren („Unbekannte Quellen“ erlauben).
@@ -248,3 +307,9 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
   `CLOUDFLARE_ACCOUNT_ID` gesetzt sind, sonst wird der Schritt mit einem Hinweis übersprungen.
   Das Beta-Passwort bleibt ein Worker-Secret bei Cloudflare (`npx wrangler secret put BETA_PASSWORD`
   im Ordner `server/`) und gehört nicht ins Repo; ein Deploy lässt es unverändert.
+  Ebenso der Admin-Schlüssel für die Übersichten `/stats` und `/errors` (`npx wrangler secret put ADMIN_KEY`);
+  ohne ihn sind beide gesperrt. Laufende Online-Spiele überstehen ein Deploy: Server-Tische speichern ihren
+  Stand im Tisch-Objekt, bei Weiterleitungs-Tischen wartet der Server 2 Minuten auf den Gastgeber, und die
+  Apps verbinden sich von selbst neu.
+- **Begrenzung:** `[[ratelimits]]` in `server/wrangler.toml` (je IP-Adresse und Minute: 120 Anfragen für
+  Tische, Meldungen, Liga und Push, 10 für Anmeldungen und neue Konten).

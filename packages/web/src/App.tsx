@@ -9,12 +9,19 @@ import { Dialog } from './components/Dialog';
 import { GameScreen } from './components/GameScreen';
 import { Setup } from './components/Setup';
 import { ImportGame } from './components/Share';
-import { type OnlineSession, OnlineClient, OnlineHost, OnlineStart } from './components/Online';
+import type { OnlineSession } from './components/Online';
 import { tableFromShared } from './share';
-import { Tutorial, TutorialOffer, tutorialOffered } from './components/Tutorial';
 import { type GameChoice, loadGameChoice, saveGameChoice } from './games/skat/skat-prefs';
 import { GamePicker } from './games/skat/GamePicker';
-import { SkatApp } from './games/skat/SkatApp';
+import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
+import { Loading, lazyNamed } from './lazy';
+
+const OnlineStart = lazyNamed(() => import('./components/Online'), 'OnlineStart');
+const loadOnlineGame = () => import('./components/OnlineGame');
+const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
+const OnlineClient = lazyNamed(loadOnlineGame, 'OnlineClient');
+const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
+const SkatApp = lazyNamed(() => import('./games/skat/SkatApp'), 'SkatApp');
 
 export default function App() {
   const { prefs, update } = usePrefs();
@@ -60,17 +67,16 @@ export default function App() {
     </>
   );
 
-  const onlineMenu = null;
-
   return (
     <PrefsCtx.Provider value={prefs}>
       <PrefsUpdateCtx.Provider value={update}>
+      <Loading fallback={<p className="loading-part">Lädt …</p>}>
       {game !== 'doppelkopf' && !online ? (
         <SkatApp game={game} paused={pickerOpen} onSwitch={() => setPickerOpen(true)} />
       ) : online?.kind === 'host' ? (
-        <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={onlineMenu} onLeave={() => setOnline(null)} />
+        <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'client' ? (
-        <OnlineClient s={online} prefs={prefs} paused={dialogs} menu={onlineMenu} onLeave={() => setOnline(null)} />
+        <OnlineClient s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={() => setOnline(null)} />
       ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === 'puzzles' ? 'puzzles' : undefined} />
       ) : (
@@ -134,6 +140,7 @@ export default function App() {
           }}
         />
       )}
+      </Loading>
       </PrefsUpdateCtx.Provider>
     </PrefsCtx.Provider>
   );

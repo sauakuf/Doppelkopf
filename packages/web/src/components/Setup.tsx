@@ -13,6 +13,9 @@ export const LEVEL_LABEL: Record<BotLevel, string> = {
   leicht: 'Leicht',
   mittel: 'Mittel',
   schwer: 'Schwer',
+  profi: 'Profi',
+  profi2: 'Profi 2',
+  gott: 'Gott',
 };
 const LEVEL_TEXT: Record<BotLevel, string> = {
   random: 'legt eine zufällige erlaubte Karte',
@@ -20,6 +23,9 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
   leicht: 'Anfänger: zählt nicht mit, geht drüber, wenn er kann',
   mittel: 'zählt Karten, merkt sich Fehlfarben, rechnet kurz nach, sagt Hochzeit an, Solo nur mit sehr klarer Hand',
   schwer: 'denkt gründlich voraus, spielt Soli, Hochzeit, Armut und sagt ab',
+  profi: 'wie Schwer, liest dazu aus den gespielten Karten, wer was haben dürfte, und wägt Risiko nach Spielstand ab',
+  profi2: 'wie Profi, mit Stellschrauben, die in simulierten Spielen gegen Profi abgestimmt wurden',
+  gott: 'schummelt: kennt die Karten aller Spieler und rechnet damit voraus',
 };
 
 export const STYLE_LABEL: Record<BotStyle, string> = { normal: 'Normal', ansager: 'Ansager', vorsichtig: 'Vorsichtig' };
@@ -42,7 +48,7 @@ export function LevelHelp({ levels = BOT_LEVELS }: { levels?: readonly BotLevel[
         ))}
         {BOT_STYLES.map((s) => (
           <li key={s}>
-            <b>{STYLE_LABEL[s]}:</b> {STYLE_TEXT[s]} (nur bei Mittel und Schwer)
+            <b>{STYLE_LABEL[s]}:</b> {STYLE_TEXT[s]} (nur bei Mittel, Schwer und Profi)
           </li>
         ))}
       </ul>

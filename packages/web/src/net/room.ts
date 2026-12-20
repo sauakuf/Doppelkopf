@@ -55,6 +55,12 @@ export interface RoomHandlers {
 
 const MAX_GUESTS = 3;
 
+/** Gespeicherter Raum (ohne Verbindungen). */
+export interface SavedRoom {
+  players: Omit<RoomPlayer, 'link' | 'away' | 'notified'>[];
+  started: boolean;
+}
+
 /**
  * Der Raum des Gastgebers: wer am Tisch sitzt (Index 0 ist der Gastgeber), wer verbunden ist, und
  * das Weiterreichen der Nachrichten. Nach dem Start kommt nur noch zurück, wer schon mitspielt
@@ -85,6 +91,17 @@ export class HostRoom {
   /** Erster Platz, der über eine Verbindung besetzt werden kann. */
   private get firstRemote() {
     return this.remoteHost ? 0 : 1;
+  }
+
+  /** Teilnehmer und Stand des Raums zum Speichern (Server-Tisch übersteht so ein Update des Servers). */
+  snapshot(): SavedRoom {
+    return { players: this.players.map(({ name, token, account, push, nudge }) => ({ name, token, ...(account ? { account } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}) })), started: this.started };
+  }
+
+  /** Gespeicherten Raum übernehmen: alle Teilnehmer gelten als getrennt, bis sie sich mit ihrem Kennzeichen zurückmelden. */
+  restore(s: SavedRoom) {
+    this.players = s.players.map((p) => ({ ...p, link: null }));
+    this.started = s.started;
   }
 
   setHandlers(h: RoomHandlers) {

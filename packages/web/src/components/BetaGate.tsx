@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { DEFAULT_SERVER, checkBeta, isNativeApp, loadBeta, normServer, saveBeta } from '../beta';
+import { DEFAULT_SERVER, betaToken, checkBeta, isNativeApp, loadBeta, normServer, saveBeta } from '../beta';
 
 const ONLINE_KEY = 'doppelkopf.online.v1';
 
@@ -29,11 +29,12 @@ export function BetaGate({ children, native = isNativeApp() }: { children: React
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const res = await checkBeta(server, key);
+    const token = await betaToken(key);
+    const res = await checkBeta(server, token ?? key, fetch, !!token);
     setBusy(false);
     if (res === 'ok') {
       const s = normServer(server);
-      saveBeta({ server: s, key });
+      saveBeta(token ? { server: s, key: token, hashed: true } : { server: s, key });
       presetOnline(s);
       setOpen(true);
     } else setError(res === 'wrong' ? 'Falsches Passwort.' : 'Der Server ist nicht erreichbar. Stimmt die Adresse, und bist du online?');

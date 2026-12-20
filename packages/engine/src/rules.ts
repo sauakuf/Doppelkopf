@@ -81,7 +81,17 @@ export function trumpOrder(scheme: TrumpScheme): readonly Face[] {
 
 /** Position in der Trumpfreihenfolge (0 = höchster), oder -1 wenn kein Trumpf. */
 export function trumpIndex(card: Card, scheme: TrumpScheme): number {
-  return TRUMP_ORDER[scheme].findIndex((t) => t.suit === card.suit && t.rank === card.rank);
+  return TRUMP_INDEX[scheme]![card.suit]![card.rank] ?? -1;
+}
+
+/** Nachschlagetabelle zu TRUMP_ORDER: Schema → Farbe → Rang → Index (die Probespiele rufen das sehr oft auf). */
+const TRUMP_INDEX: Record<string, Record<string, Record<string, number>>> = {};
+for (const [scheme, order] of Object.entries(TRUMP_ORDER)) {
+  const bySuit: Record<string, Record<string, number>> = { kreuz: {}, pik: {}, herz: {}, karo: {} };
+  order.forEach((t, i) => {
+    bySuit[t.suit]![t.rank] = i;
+  });
+  TRUMP_INDEX[scheme] = bySuit;
 }
 
 export const isTrump = (card: Card, scheme: TrumpScheme): boolean => trumpIndex(card, scheme) >= 0;

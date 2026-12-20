@@ -20,7 +20,7 @@ export function ServerUsage() {
     if (!/^https?:$/.test(location.protocol)) return;
     const ctrl = new AbortController();
     fetch(new URL('/usage', location.href), { signal: ctrl.signal, cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => (r.ok ? (r.json() as Promise<UsageInfo>) : null))
       .then((j: UsageInfo | null) => {
         if (j && typeof j.workerRequests === 'number' && j.limits) setU(j);
       })
