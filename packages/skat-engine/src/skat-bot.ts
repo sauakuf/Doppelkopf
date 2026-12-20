@@ -6,6 +6,10 @@
  *   mehrfach passend zum Tischwissen verteilt (wer eine Farbe nicht bedient hat, hat sie nicht), jede
  *   erlaubte Karte wird mit offenen Karten schnell zu Ende gespielt, gewählt wird der beste Durchschnitt.
  *   Mittel nimmt 16 Stichproben, schwer 48. Fremde Karten werden nie angeschaut.
+ * - `schwer` zusätzlich: Ab sieben Stichen vor Schluss wird jede Stichprobe mit offenen Karten genau gelöst
+ *   (`skat-dd.ts`), und Drücken und Ansage werden mit Probespielen über viele mögliche Gegnerblätter gewählt.
+ *   In Doppelspielen gegen Mittel (gleiche Karten, Plätze getauscht) holt schwer so etwa 5 Punkte je Spiel
+ *   mehr als Mittel, vorher etwa 2,5.
  */
 import { pick } from '@doppelkopf/core';
 import { type Card, type Suit, SUITS, cardId, createDeck, eyes, isJack, sameCard } from './cards.js';
@@ -13,11 +17,26 @@ import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } fr
 import { BASE_VALUE, isTrump, legalCards, matadors, nullValue, playSuit, trickWinnerIndex } from './rules.js';
 import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
 import { SEATS, nextSeat } from './types.js';
+import { ddAtLeast } from './skat-dd.js';
 
 export type SkatBotLevel = 'random' | 'leicht' | 'mittel' | 'schwer';
 export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['random', 'leicht', 'mittel', 'schwer'];
 
 const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, mittel: 16, schwer: 48 };
+/** Stellschrauben des starken Computers (gemessen mit Doppelspielen gegen Mittel). */
+export const TUNING = {
+  /** Zusätzliche Kosten eines verlorenen Spiels in den Probespielen (die Gegner bekommen ja Punkte). */
+  lossPenalty: 40,
+  /** Stichproben je Plan beim Drücken und bei der Ansage. */
+  planSamples: 40,
+  /** Drücken und Ansage per Probespiele (sonst Faustregel). */
+  simPlan: true,
+};
+/** Stichproben, wenn jede genau gelöst wird (stark). */
+const EXACT_SAMPLES = 32;
+const EXACT_BUDGET = 500_000;
+/** Ab so wenigen Stichen wird genau gelöst, vorher reichen die schnellen Probespiele. */
+const EXACT_FROM = 7;
 
 // ---------------------------------------------------------------------------
 // Handbewertung
@@ -106,11 +125,16 @@ export function maxBid(hand: readonly Card[]): number {
 
 /** Zwei Karten drücken, passend zum gewählten Spiel. */
 export function chooseDiscard(hand: readonly Card[], kind: GameKind): [Card, Card] {
+  const order = discardOrder(hand, kind);
+  return [order[0]!, order[1]!];
+}
+
+/** Karten nach Eignung zum Drücken, beste zuerst. */
+function discardOrder(hand: readonly Card[], kind: GameKind): Card[] {
   if (kind === 'null') {
     const risks = nullRisks(hand).sort((a, b) => NULL_POS[b.rank] - NULL_POS[a.rank]);
     const rest = hand.filter((c) => !risks.some((r) => sameCard(r, c))).sort((a, b) => NULL_POS[b.rank] - NULL_POS[a.rank]);
-    const order = [...risks, ...rest];
-    return [order[0]!, order[1]!];
+    return [...risks, ...rest];
   }
   const side = hand.filter((c) => !isTrump(c, kind));
   const bySuit = (s: Suit) => side.filter((c) => c.suit === s);
@@ -124,8 +148,7 @@ export function chooseDiscard(hand: readonly Card[], kind: GameKind): [Card, Car
     if (c.rank === '10') return 60;
     return 10 + suitCards.length * 3 + (hasAce ? 20 : 0) - eyes(c) * 0.5;
   };
-  const sorted = (side.length >= 2 ? side : hand.slice()).slice().sort((a, b) => cost(a) - cost(b));
-  return [sorted[0]!, sorted[1]!];
+  return (side.length >= 2 ? side : hand.slice()).slice().sort((a, b) => cost(a) - cost(b));
 }
 
 /** Bestes Spiel für 12 Karten, das den Reizwert erreicht (sonst das wertvollste, auch wenn überreizt). */
@@ -161,8 +184,9 @@ function planAfterPickup(state: GameState, seat: Seat): { discard: [Card, Card];
     if (!best || s > best.score) best = { discard, declaration: { kind, hand: false, schneider: false, schwarz: false, ouvert: false }, score: s };
   }
   if (!best) {
+    // Überreizt: Die Ansage folgt erst nach dem Drücken (chooseDeclaration in der Ansage-Phase).
     const discard = chooseDiscard(hand, 'grand');
-    return { discard, declaration: chooseDeclaration(state, hand, discard) };
+    return { discard, declaration: { kind: 'grand', hand: false, schneider: false, schwarz: false, ouvert: false } };
   }
   return best;
 }
@@ -359,24 +383,169 @@ function worldFrom(state: GameState, hands: Card[][]): World {
   };
 }
 
-/** Durchschnittlicher Wert je erlaubter Karte über Stichproben. */
-export function skatPimcScores(state: GameState, seat: Seat, samples: number, rng: () => number): { card: Card; score: number }[] {
+/** Augen, die der Alleinspieler zum Gewinnen braucht (angesagter Schneider: 90, Schwarz: alle). */
+function winTarget(state: GameState): number {
+  const d = state.declaration;
+  return d?.schwarz ? 120 : d?.schneider ? 90 : 61;
+}
+
+/**
+ * Durchschnittlicher Wert je erlaubter Karte über Stichproben. Mit `exact` (stark) wird bei Farbspielen
+ * und Grand jede Stichprobe mit offenen Karten genau gelöst: Gewinnt der Alleinspieler bei bestem Spiel?
+ * Die schnelle Faustregel-Runde entscheidet dann nur noch zwischen gleich guten Karten.
+ */
+export function skatPimcScores(state: GameState, seat: Seat, samples: number, rng: () => number, exact = false): { card: Card; score: number }[] {
   const legal = legalPlays(state);
   const totals = legal.map(() => 0);
+  const kind = state.kind!;
+  const solve = exact && kind !== 'null' && kind !== 'ramsch' && state.soloist !== null;
+  const target = winTarget(state);
+  // Rechenbudget je Entscheidung (Suchknoten), damit auch ein langsames Handy nicht hängt.
+  const budget = { nodes: EXACT_BUDGET };
   let used = 0;
   for (let i = 0; i < samples * 2 && used < samples; i++) {
+    if (solve && budget.nodes <= 0 && used >= 8) break;
     const deal = sampleWorld(state, seat, rng);
     if (!deal) continue;
-    used++;
-    legal.forEach((card, ci) => {
+    const values: number[] = [];
+    for (const card of legal) {
       const w = worldFrom(state, deal.hands);
       const next = playCard(w, seat, card);
+      let win: boolean | null = null;
+      const solo = state.soloist!;
+      if (solve && budget.nodes > 0) {
+        const have = w.eyes[solo]! + deal.skatEyes;
+        win = ddAtLeast({ kind, soloist: solo, hands: w.hands, trick: w.trick, turn: next }, target - have, budget);
+      }
       rollout(w, next);
-      totals[ci]! += evaluate(w, seat, deal.skatEyes);
-    });
+      // Ohne genaue Lösung (Budget aufgebraucht) zählt der Ausgang des Probespiels.
+      if (solve && win === null) win = w.eyes[solo]! + deal.skatEyes >= target;
+      values.push(evaluate(w, seat, deal.skatEyes) + (solve && win === (seat === solo) ? 200 : 0));
+    }
+    if (values.length < legal.length) continue;
+    used++;
+    values.forEach((v, ci) => (totals[ci]! += v));
   }
   return legal.map((card, i) => ({ card, score: used ? totals[i]! / used : 0 }));
 }
+
+
+// ---------------------------------------------------------------------------
+// Stark: Reizen, Drücken und Ansage mit Probespielen
+// ---------------------------------------------------------------------------
+
+interface PlanContext {
+  soloist: Seat;
+  vorhand: Seat;
+  bid: number;
+  scoring: 'seeger-fabian' | 'einfach';
+}
+
+/** Listenwert für den Alleinspieler; ein verlorenes Spiel kostet zusätzlich die Punkte der Gegner. */
+function listScore(won: boolean, value: number, ctx: PlanContext): number {
+  if (ctx.scoring === 'einfach') return won ? value : -2 * value;
+  return won ? value + 50 : -2 * value - 50 - TUNING.lossPenalty;
+}
+
+const shuffled = <T>(xs: readonly T[], rng: () => number): T[] => {
+  const a = xs.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+};
+
+/** Spielt ein Spiel mit offenen Karten nach Faustregeln durch und gibt den Listenwert für den Alleinspieler. */
+function simulate(kind: GameKind, kept: readonly Card[], discard: readonly Card[], opp: readonly Card[][], cards12: readonly Card[], ctx: PlanContext): number {
+  const hands: Card[][] = [[], [], []];
+  hands[ctx.soloist] = kept.slice();
+  const others = SEATS.filter((x) => x !== ctx.soloist);
+  hands[others[0]!] = opp[0]!.slice();
+  hands[others[1]!] = opp[1]!.slice();
+  const w: World = { kind, soloist: ctx.soloist, hands, trick: [], leader: ctx.vorhand, eyes: [0, 0, 0], tricks: [0, 0, 0], tricksLeft: 10 };
+  rollout(w, ctx.vorhand);
+  if (kind === 'null') return listScore(w.tricks[ctx.soloist] === 0, 23, ctx);
+  if (kind === 'ramsch') return 0;
+  const soloEyes = w.eyes[ctx.soloist]! + eyes(discard[0]!) + eyes(discard[1]!);
+  const schneider = soloEyes >= 90 || soloEyes <= 30;
+  const schwarz = w.tricks[ctx.soloist] === 10 || w.tricks[ctx.soloist] === 0;
+  let value = BASE_VALUE[kind] * (Math.abs(matadors(cards12, kind)) + 1 + Number(schneider) + Number(schwarz));
+  let won = soloEyes >= 61;
+  if (value < ctx.bid) {
+    won = false;
+    value = Math.ceil(ctx.bid / BASE_VALUE[kind]) * BASE_VALUE[kind];
+  }
+  return listScore(won, value, ctx);
+}
+
+/** Zufällige Verteilung von Karten auf die beiden Gegner (je 10). */
+function splitOpponents(unknown: readonly Card[], rng: () => number): Card[][] {
+  const pool = shuffled(unknown, rng);
+  return [pool.slice(0, 10), pool.slice(10, 20)];
+}
+
+interface Candidate {
+  kind: Suit | 'grand' | 'null';
+  discard: [Card, Card];
+}
+
+/** Sinnvolle Paare zum Drücken je Spielart (aus den besten Kandidaten der Faustregel). */
+function candidates(hand12: readonly Card[], kinds: readonly (Suit | 'grand' | 'null')[]): Candidate[] {
+  const out: Candidate[] = [];
+  for (const kind of kinds) {
+    const order = discardOrder(hand12, kind).slice(0, 5);
+    for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) out.push({ kind, discard: [order[i]!, order[j]!] });
+  }
+  return out;
+}
+
+/** Bester Plan (Spielart und Drücken) für 12 Karten nach Probespielen, mit erwartetem Listenwert. */
+function bestPlan(hand12: readonly Card[], ctx: PlanContext, kinds: readonly (Suit | 'grand' | 'null')[], samples: number, rng: () => number): { plan: Candidate; ev: number } {
+  const unknown = createDeck().filter((c) => !hand12.some((h) => sameCard(h, c)));
+  const deals = Array.from({ length: samples }, () => splitOpponents(unknown, rng));
+  let best: { plan: Candidate; ev: number } | null = null;
+  for (const cand of candidates(hand12, kinds)) {
+    // Spiele, die den Reizwert sicher nicht erreichen, gar nicht erst probieren.
+    if (cand.kind === 'null' ? 23 < ctx.bid : BASE_VALUE[cand.kind] * (Math.abs(matadors(hand12, cand.kind)) + 3) < ctx.bid) continue;
+    const kept = hand12.filter((c) => !cand.discard.some((d) => sameCard(c, d)));
+    let sum = 0;
+    for (const opp of deals) sum += simulate(cand.kind, kept, cand.discard, opp, hand12, ctx);
+    const ev = sum / samples;
+    if (!best || ev > best.ev) best = { plan: cand, ev };
+  }
+  return best ?? { plan: { kind: 'grand', discard: chooseDiscard(hand12, 'grand') }, ev: -999 };
+}
+
+const ALL_KINDS = [...SUITS, 'grand', 'null'] as const;
+
+const planContext = (state: GameState, seat: Seat): PlanContext => ({
+  soloist: seat,
+  vorhand: nextSeat(state.config.dealer),
+  bid: state.bid,
+  scoring: state.config.rules.scoring,
+});
+
+/** Ansage nach dem Drücken: die Spielart mit dem besten erwarteten Listenwert für genau diese zwei Karten. */
+function simulatedDeclaration(state: GameState, seat: Seat, rng: () => number): Declaration | null {
+  const kept = state.hands[seat]!;
+  const discard = state.discarded;
+  const hand12 = [...kept, ...discard];
+  const ctx = planContext(state, seat);
+  const legal = legalDeclarations(state).filter((d) => !d.schneider && !d.schwarz && !d.ouvert);
+  if (!legal.length) return null;
+  const unknown = createDeck().filter((c) => !hand12.some((h) => sameCard(h, c)));
+  const deals = Array.from({ length: TUNING.planSamples }, () => splitOpponents(unknown, rng));
+  let best: { d: Declaration; ev: number } | null = null;
+  for (const d of legal) {
+    let sum = 0;
+    for (const opp of deals) sum += simulate(d.kind as Suit | 'grand' | 'null', kept, discard, opp, hand12, ctx);
+    const ev = sum / deals.length;
+    if (!best || ev > best.ev) best = { d, ev };
+  }
+  return best!.d;
+}
+
 
 // ---------------------------------------------------------------------------
 // Aktionen
@@ -429,10 +598,14 @@ export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel,
         const allowed = hand.filter((c) => canSchieben(state, c)).sort((a, b) => eyes(b) - eyes(a));
         return { type: 'discard', seat, cards: [cardId(allowed[0]!), cardId(allowed[1]!)] };
       }
-      const plan = planAfterPickup(state, seat);
+      const plan = level === 'schwer' && TUNING.simPlan ? bestPlan(hand, planContext(state, seat), ALL_KINDS, TUNING.planSamples, rng).plan : planAfterPickup(state, seat);
       return { type: 'discard', seat, cards: [cardId(plan.discard[0]), cardId(plan.discard[1])] };
     }
     case 'declare': {
+      if (level === 'schwer' && TUNING.simPlan && state.pickedUp) {
+        const d = simulatedDeclaration(state, seat, rng);
+        if (d) return { type: 'declare', seat, declaration: d };
+      }
       return { type: 'declare', seat, declaration: chooseDeclaration(state, [...hand, ...state.discarded], state.discarded) };
     }
     case 'schieben': {
@@ -445,7 +618,10 @@ export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel,
       if (legal.length === 1) return { type: 'play', seat, card: cardId(legal[0]!) };
       const samples = SAMPLES[level];
       if (samples > 0) {
-        const scores = skatPimcScores(state, seat, samples, rng);
+        const exact = level === 'schwer' && state.kind !== 'null' && state.kind !== 'ramsch' && 10 - state.tricks.length <= EXACT_FROM;
+        const scores = exact
+          ? skatPimcScores(state, seat, EXACT_SAMPLES, rng, true)
+          : skatPimcScores(state, seat, samples, rng);
         const best = scores.reduce((a, b) => (b.score > a.score + 1e-6 || (Math.abs(b.score - a.score) <= 1e-6 && eyes(b.card) < eyes(a.card)) ? b : a));
         return { type: 'play', seat, card: cardId(best.card) };
       }

@@ -44,7 +44,7 @@ export function trumpOrder(kind: GameKind): Card[] {
 }
 
 /** Stärke einer Karte innerhalb ihrer Spielfarbe: höher ist besser. */
-function strength(card: Card, kind: GameKind): number {
+export function strength(card: Card, kind: GameKind): number {
   if (kind === 'null') return NULL_ORDER.length - NULL_ORDER.indexOf(card.rank);
   if (isJack(card)) return 100 - JACK_ORDER.indexOf(card.suit);
   return PLAIN_ORDER.length - PLAIN_ORDER.indexOf(card.rank);

@@ -20,7 +20,7 @@ const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   random: 'legt irgendeine erlaubte Karte',
   leicht: 'reizt nach Gefühl und spielt nach Faustregeln',
   mittel: 'probiert mögliche Kartenverteilungen durch',
-  schwer: 'rechnet gründlicher, braucht etwas länger',
+  schwer: 'probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus',
 };
 export const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel' };
 
