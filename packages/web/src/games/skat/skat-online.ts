@@ -1,0 +1,230 @@
+/**
+ * Skat online zu dritt: Der Gastgeber spielt die Liste auf seinem Gerät, die Mitspieler schicken nur
+ * ihre Züge und bekommen nach jeder Änderung ihre eigene Sicht (nur die eigenen Karten sind echt).
+ * Freie Plätze übernehmen Computer. Wer die Verbindung verliert, behält seinen Platz; nach einer
+ * Abstimmung der anderen zieht ein Computer für ihn, bis er zurück ist.
+ *
+ * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
+ * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
+ */
+import { type Card, type GameAction, type GameState, type RuleSet, type Seat, type SkatBotLevel, createSession, sameCard } from '@doppelkopf/skat-engine';
+import type { HostRoom } from '../../net/room';
+import type { PushKind } from '../../net/push-texts';
+import { BOT_NAMES, type SkatTable, botDelay, humanSeat, playerAt, skatAct, skatBotMove, skatNextGame, startGame } from './skat-table';
+
+/** Kennung des Spiels in den Online-Nachrichten (Doppelkopf hat keine). */
+export const SKAT_GAME = 'skat' as const;
+/** Skat online: höchstens vier Menschen (zu viert setzt der Geber aus). Freie Plätze bis drei füllen Computer. */
+export const SKAT_MAX_PLAYERS = 4;
+
+export interface OnlineSkatTable extends SkatTable {
+  /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
+  standIns: number[];
+}
+
+export interface OnlineSkatOptions {
+  rules: RuleSet;
+  rounds: number;
+  /** Stärke der Computer auf freien Plätzen. */
+  level: SkatBotLevel;
+}
+
+const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
+
+/** Neue Liste für die Menschen im Raum (1–4); bei weniger als drei kommen Computer dazu. */
+export function newOnlineSkatTable(names: readonly string[], o: OnlineSkatOptions, seed = randomSeed(), firstDealer = Math.floor(Math.random() * Math.max(3, names.length))): OnlineSkatTable {
+  const humans = names.slice(0, SKAT_MAX_PLAYERS);
+  const session = createSession(humans, { playerCount: humans.length, rounds: o.rounds, rules: o.rules }, { firstDealer });
+  const taken = new Set(humans);
+  let bot = 0;
+  for (let i = humans.length; i < session.players.length; i++) {
+    while (taken.has(BOT_NAMES[bot % BOT_NAMES.length]!) && bot < 10) bot++;
+    session.players[i]!.name = BOT_NAMES[bot % BOT_NAMES.length]!;
+    taken.add(session.players[i]!.name);
+    bot++;
+  }
+  return { session, ...startGame(session, seed), levels: [o.level, o.level], seed, standIns: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Sicht eines Mitspielers
+// ---------------------------------------------------------------------------
+
+/** Platzhalter für Karten, die man nicht sehen darf (Rückseite). Sagt nichts über die echte Karte. */
+const HIDDEN: Card = { suit: 'karo', rank: '7' };
+const hide = (cards: readonly Card[]): Card[] => cards.map(() => HIDDEN);
+
+/**
+ * Was Tischspieler `p` vom Tisch sehen darf: eigene Karten, gespielte Karten und alles Öffentliche.
+ * Fremde Hände, Skat und gedrückte Karten sind Platzhalter, bis das Spiel beendet ist (ouvert: die
+ * Hand des Alleinspielers ist offen). Der Zufallswert fürs Mischen bleibt beim Gastgeber.
+ */
+export function skatViewFor(t: OnlineSkatTable, p: number): OnlineSkatTable {
+  const g = t.game;
+  const seat = t.next.seatPlayers.indexOf(p);
+  if (g.phase === 'finished') return { ...t, seed: 0 };
+  const ouvert = !!g.declaration?.ouvert;
+  const seesSkat = seat >= 0 && g.soloist === seat && g.pickedUp && g.kind !== 'ramsch';
+  const ownDiscard = seat >= 0 && g.soloist === seat;
+  const game: GameState = {
+    ...g,
+    initialHands: g.initialHands.map((h, s) => (s === seat ? h : [])),
+    initialSkat: seesSkat ? g.initialSkat : hide(g.initialSkat),
+    hands: g.hands.map((h, s) => (s === seat || (ouvert && s === g.soloist) ? h : hide(h))),
+    skat: hide(g.skat),
+    discarded: ownDiscard ? g.discarded : hide(g.discarded),
+    actions: g.actions.map((a) => (a.type === 'discard' && a.seat !== seat ? { ...a, cards: ['?', '?'] } : a)),
+  };
+  return { ...t, seed: 0, game };
+}
+
+/** Ein Zug, der nichts Verdecktes preisgibt? (Platzhalter-Karten dürfen nie in einem Zug stehen.) */
+export const isHiddenCard = (c: Card) => sameCard(c, HIDDEN);
+
+// ---------------------------------------------------------------------------
+// Ablauf beim Gastgeber
+// ---------------------------------------------------------------------------
+
+export interface SkatClock {
+  set(fn: () => void, ms: number): unknown;
+  clear(id: unknown): void;
+}
+
+const REAL_CLOCK: SkatClock = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
+
+/** Menschen am Tisch (ohne Computer auf freien Plätzen, mit vertretenen Menschen). */
+export const skatHumans = (t: OnlineSkatTable): number[] => t.session.players.flatMap((pl, i) => (!pl.computer || t.standIns.includes(i) ? [i] : []));
+
+/** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */
+export function skatAttention(t: OnlineSkatTable, ready: number[]): Map<number, PushKind> {
+  const m = new Map<number, PushKind>();
+  const g = t.game;
+  if (g.phase === 'finished') {
+    if (!t.session.finished) for (const p of skatHumans(t)) if (!ready.includes(p)) m.set(p, 'ready');
+  } else if (g.turn !== null) {
+    const p = playerAt(t, g.turn);
+    if (!t.session.players[p]?.computer) m.set(p, 'turn');
+  }
+  return m;
+}
+
+/**
+ * Der Tisch beim Gastgeber. Nimmt Züge vom eigenen Gerät (`act(0, …)`) und aus dem Raum an, lässt die
+ * Computer ziehen und schickt jedem nach jeder Änderung seine Sicht.
+ */
+export class SkatHostCore {
+  table: OnlineSkatTable;
+  ready: number[] = [];
+  private timer: unknown = null;
+  private subs: (() => void)[] = [];
+  /** Wartezeit der Computer (Faktor auf die Standard-Pausen, 0 in Tests). */
+  tempo = 1;
+
+  constructor(
+    private room: HostRoom,
+    table: OnlineSkatTable,
+    private clock: SkatClock = REAL_CLOCK,
+  ) {
+    this.table = table;
+    room.started = true;
+    room.setHandlers({
+      lobby: () => {},
+      act: (p, action) => this.act(p, action as unknown as GameAction),
+      ready: (p, game) => this.markReady(p, game),
+      quit: () => {},
+      vote: () => {},
+      withdraw: () => {},
+      presence: (p, online) => {
+        // Zurück: Der Computer gibt den Platz wieder ab.
+        if (online && this.table.standIns.includes(p)) this.setStandIn(p, false);
+        else this.changed();
+      },
+      replace: (p) => this.setStandIn(p, true),
+      computers: () => [],
+    });
+    this.changed();
+  }
+
+  /** Für die Anzeige beim Gastgeber. Liefert eine Abmeldung. */
+  subscribe(cb: () => void): () => void {
+    this.subs.push(cb);
+    return () => (this.subs = this.subs.filter((f) => f !== cb));
+  }
+
+  /** Zug eines Menschen: nur für den eigenen Sitz, ungültige Züge werden verworfen. */
+  act(p: number, a: GameAction): boolean {
+    const t = this.table;
+    if (!a || typeof a !== 'object' || a.seat !== t.next.seatPlayers.indexOf(p) || a.seat < 0) return false;
+    if (t.session.players[p]?.computer) return false;
+    try {
+      this.set({ ...skatAct(t, a), standIns: t.standIns });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** „Nächstes Spiel“ gedrückt (`game`: Nummer des Spiels, für das es gilt). */
+  markReady(p: number, game: number) {
+    if (game !== this.table.session.games.length || this.ready.includes(p)) return;
+    this.ready = [...this.ready, p];
+    this.changed();
+  }
+
+  /** Wer noch „weiter“ drücken muss (verbunden und Mensch). */
+  waitingFor(): number[] {
+    return skatHumans(this.table).filter((h) => !this.table.session.players[h]!.computer && this.room.isOnline(h) && !this.ready.includes(h));
+  }
+
+  stop() {
+    if (this.timer !== null) this.clock.clear(this.timer);
+    this.timer = null;
+  }
+
+  private setStandIn(p: number, on: boolean) {
+    const t = this.table;
+    const players = t.session.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl));
+    const standIns = on ? [...new Set([...t.standIns, p])] : t.standIns.filter((x) => x !== p);
+    this.set({ ...t, session: { ...t.session, players }, standIns });
+  }
+
+  private set(t: OnlineSkatTable) {
+    if (t.session.games.length !== this.table.session.games.length) this.ready = [];
+    this.table = t;
+    this.changed();
+  }
+
+  private changed() {
+    const t = this.table;
+    if (t.game.phase === 'finished' && !t.session.finished && this.waitingFor().length === 0) {
+      this.ready = [];
+      return this.set({ ...skatNextGame(t), standIns: t.standIns });
+    }
+    this.room.sendState((p) => skatViewFor(t, p) as never, this.ready, [], skatAttention(t, this.ready));
+    this.schedule();
+    this.subs.forEach((f) => f());
+  }
+
+  private schedule() {
+    this.stop();
+    const t = this.table;
+    const ms = botDelay(t.game);
+    if (ms < 0) return;
+    const move = skatBotMove(t);
+    if (!move) return;
+    const g = t.game;
+    this.timer = this.clock.set(() => {
+      this.timer = null;
+      const cur = this.table;
+      if (cur.game !== g) return;
+      try {
+        this.set({ ...skatAct(cur, move), standIns: cur.standIns });
+      } catch {
+        // sollte nicht vorkommen
+      }
+    }, ms * this.tempo);
+  }
+}
+
+/** Eigener Sitz am Online-Tisch (nur für die Anzeige). */
+export const mySeat = (t: SkatTable, me: number): Seat => humanSeat(t, me);

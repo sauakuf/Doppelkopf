@@ -69,11 +69,11 @@ function testPeerServer(): NetConfig['peerServer'] {
 }
 
 export type OnlineSession =
-  | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig }
+  | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig; game?: 'skat' }
   | { kind: 'client'; link: LiveLink; code: string; cfg: NetConfig; secret?: boolean };
 
 /** Einstieg: Name, Weg, Tisch eröffnen oder mit Code beitreten. */
-export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string }) {
+export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string; game?: 'skat' }) {
   const [c, setC] = useState(loadOnline);
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState<string | null>(null);
@@ -115,7 +115,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
     for (let attempt = 0; attempt < 3; attempt++) {
       const roomCode = newRoomCode();
       try {
-        if (c.way === 'server' && c.secret) {
+        if (c.way === 'server' && c.secret && !game) {
           const first = await joinHost(cfg, roomCode, true);
           const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, ...pushHello(cfg.serverUrl), away: hidden() }));
           onReady({ kind: 'client', link, code: roomCode, cfg, secret: true });
@@ -123,10 +123,11 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
         }
         const endpoint = await openHost(cfg, roomCode);
         const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, {
+          ...(game ? { game, maxPlayers: 4 } : {}),
           notify: { push: (id, kind) => sendPush(cfg.serverUrl, id, kind, roomCode), self: (kind) => void showLocalNotice(kind, roomCode) },
         });
         endpoint.onLink((l) => room.attach(l));
-        onReady({ kind: 'host', room, endpoint, code: roomCode, cfg });
+        onReady({ kind: 'host', room, endpoint, code: roomCode, cfg, ...(game ? { game } : {}) });
         return;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -153,7 +154,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
   };
   const serverMissing = c.way === 'server' && !c.serverUrl.trim();
   return (
-    <Dialog title="Online spielen" onClose={busy ? undefined : onClose}>
+    <Dialog title={game === 'skat' ? 'Skat online spielen' : 'Online spielen'} onClose={busy ? undefined : onClose}>
       {embedded && (
         <p className="small share-error">
           In der Vorschau auf claude.ai sind Verbindungen nach außen gesperrt. Online-Spielen klappt in der App oder unter der eigenen Webadresse.
@@ -187,7 +188,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
           <input value={c.serverUrl} onChange={(e) => update({ serverUrl: e.target.value })} placeholder="https://doppelkopf.….workers.dev" inputMode="url" />
         </label>
       )}
-      {c.way === 'server' && (
+      {c.way === 'server' && !game && (
         <>
           <h3 className="sub">Wer mischt und rechnet? (beim Eröffnen)</h3>
           <div className="choices">
@@ -203,6 +204,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
         </>
       )}
       <h3 className="sub">Tisch</h3>
+      {game === 'skat' && <p className="small">Du eröffnest einen Skat-Tisch für bis zu vier Spieler. Zum Beitreten ist es egal, welches Spiel gerade offen ist: Der Code führt an den richtigen Tisch.</p>}
       <div className="row">
         <button className="primary" disabled={!name || !!busy || serverMissing} onClick={() => void host()}>
           Tisch eröffnen
@@ -225,7 +227,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}
       <p className="small">
-        {c.way === 'server' && c.secret ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
+        {c.way === 'server' && c.secret && !game ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
         wird vertreten, bis er wieder da ist.
       </p>
       <div className="row end">

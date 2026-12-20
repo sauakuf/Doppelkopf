@@ -19,9 +19,17 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'handy', use: { ...devices['Pixel 7'] } },
   ],
-  webServer: {
-    command: 'npx vite preview --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: 'npx vite preview --port 4173 --strictPort',
+      url: 'http://localhost:4173',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // Testserver für das Online-Spiel (Weiterleitung und Server-Tisch wie im Worker).
+      command: 'node e2e/dev-server-runner.mjs 8799',
+      url: 'http://127.0.0.1:8799/server-info',
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });

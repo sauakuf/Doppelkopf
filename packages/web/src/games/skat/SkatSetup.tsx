@@ -40,7 +40,7 @@ const PRESETS: { id: string; name: string; text: string; rules: RuleSet }[] = [
 ];
 
 const SETUP_KEY = 'skat.setup.v1';
-function loadSetup(): SkatTableOptions {
+export function loadSetup(): SkatTableOptions {
   const d: SkatTableOptions = { rules: ISKO_RULES, rounds: 4, levels: ['mittel', 'mittel'] };
   try {
     const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SkatTableOptions>;

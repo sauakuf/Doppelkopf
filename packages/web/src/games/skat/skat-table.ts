@@ -56,7 +56,7 @@ export interface SkatTableOptions {
   levels: [SkatBotLevel, SkatBotLevel];
 }
 
-function startGame(session: SessionState, seed: number): { next: NextGame; game: GameState } {
+export function startGame(session: SessionState, seed: number): { next: NextGame; game: GameState } {
   const next = nextGame(session)!;
   const { hands, skat } = dealCards(seed);
   return { next, game: createGame(next.config, hands, skat) };
@@ -69,11 +69,19 @@ export function newSkatTable(o: SkatTableOptions, seed = randomSeed()): SkatTabl
   return { session, ...startGame(session, seed), levels: o.levels, seed };
 }
 
-/** Sitz (0–2) des Menschen im laufenden Spiel. */
-export const humanSeat = (t: Pick<SkatTable, 'next'>): Seat => t.next.seatPlayers.indexOf(0) as Seat;
+/** Sitz (0–2) eines Tischspielers im laufenden Spiel (Standard: der Mensch an diesem Gerät, Tischspieler 0). */
+export const humanSeat = (t: Pick<SkatTable, 'next'>, me = 0): Seat => t.next.seatPlayers.indexOf(me) as Seat;
 /** Tischspieler auf einem Sitz. */
 export const playerAt = (t: Pick<SkatTable, 'next'>, seat: number): number => t.next.seatPlayers[seat]!;
 export const skatName = (t: Pick<SkatTable, 'next' | 'session'>, seat: number): string => t.session.players[playerAt(t, seat)]!.name;
+
+/** Pause, bevor ein Computer zieht (negativ: niemand muss ziehen). */
+export function botDelay(g: GameState): number {
+  if (g.phase === 'finished') return -1;
+  if (g.phase === 'playing' && g.tricks.length > 0 && (g.currentTrick?.plays.length ?? 0) === 0) return 1300;
+  if (g.phase === 'bidding') return 650;
+  return 750;
+}
 
 export function skatAct(t: SkatTable, a: GameAction): SkatTable {
   return { ...t, game: applyAction(t.game, a) };
@@ -84,12 +92,12 @@ export function skatBotMove(t: SkatTable): GameAction | null {
   const g = t.game;
   if (g.phase === 'finished') return null;
   const rng = createRng(t.seed + g.actions.length * 7919);
-  const human = humanSeat(t);
-  const bots = ([0, 1, 2] as Seat[]).filter((s) => s !== human);
+  // Computer sind alle Tischspieler mit `computer` (am Online-Tisch auch Vertretungen für Menschen ohne Verbindung).
+  const bots = ([0, 1, 2] as Seat[]).filter((s) => t.session.players[playerAt(t, s)]?.computer);
   // Erst der Spieler am Zug, dann etwaiges Kontra der anderen.
   bots.sort((a, b) => Number(b === g.turn) - Number(a === g.turn));
   for (const s of bots) {
-    const a = skatBotAction(g, s, t.levels[playerAt(t, s) - 1]!, rng);
+    const a = skatBotAction(g, s, t.levels[playerAt(t, s) - 1] ?? 'mittel', rng);
     if (a) return a;
   }
   return null;

@@ -53,7 +53,6 @@ export interface RoomHandlers {
   start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[]): void;
 }
 
-const MAX_GUESTS = 3;
 
 /** Gespeicherter Raum (ohne Verbindungen). */
 export interface SavedRoom {
@@ -77,13 +76,19 @@ export class HostRoom {
    * nur verbunden und bekommt wie alle anderen nur seine eigene Sicht.
    */
   readonly remoteHost: boolean;
+  /** Plätze am Tisch (Doppelkopf 4, Skat 3). */
+  readonly maxPlayers: number;
+  /** Welches Spiel hier läuft (ohne Angabe: Doppelkopf). Geht mit an die Mitspieler. */
+  readonly game?: 'skat';
 
   constructor(
     hostName: string,
     private handlers: RoomHandlers,
-    opts: { remoteHost?: boolean; notify?: RoomNotify } = {},
+    opts: { remoteHost?: boolean; notify?: RoomNotify; maxPlayers?: number; game?: 'skat' } = {},
   ) {
     this.remoteHost = !!opts.remoteHost;
+    this.maxPlayers = opts.maxPlayers ?? 4;
+    this.game = opts.game;
     this.notify = opts.notify ?? {};
     this.players = this.remoteHost ? [] : [{ name: hostName, token: 'host', link: null }];
   }
@@ -168,7 +173,7 @@ export class HostRoom {
       if (!this.started) {
         // In der Wartephase einfach austragen; die anderen rücken nach.
         this.players.splice(player, 1);
-        this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i } satisfies ToClient));
+        this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i, ...this.gameTag() } satisfies ToClient));
         this.sendLobby();
       } else {
         this.players[player]!.link = null;
@@ -190,7 +195,7 @@ export class HostRoom {
       Object.assign(p, extra);
       if (!p.away) this.back(known);
       if (link.account) p.account = link.account;
-      link.send({ t: 'welcome', player: known } satisfies ToClient);
+      link.send({ t: 'welcome', player: known, ...this.gameTag() } satisfies ToClient);
       if (this.started) {
         if (this.botVote?.target === known) this.botVote = null;
         this.handlers.presence(known, true);
@@ -206,7 +211,7 @@ export class HostRoom {
       link.close();
       return;
     }
-    if (this.players.length > MAX_GUESTS) {
+    if (this.players.length >= this.maxPlayers) {
       link.send({ t: 'bye', text: 'Der Tisch ist voll.' } satisfies ToClient);
       link.close();
       return;
@@ -215,12 +220,16 @@ export class HostRoom {
     let unique = name;
     for (let i = 2; taken.has(unique); i++) unique = `${name} ${i}`;
     this.players.push({ name: unique, token, link, ...extra, ...(link.account ? { account: link.account } : {}) });
-    link.send({ t: 'welcome', player: this.players.length - 1 } satisfies ToClient);
+    link.send({ t: 'welcome', player: this.players.length - 1, ...this.gameTag() } satisfies ToClient);
     this.sendLobby();
   }
 
+  private gameTag(): { game?: 'skat' } {
+    return this.game ? { game: this.game } : {};
+  }
+
   private sendLobby() {
-    const msg: ToClient = { t: 'lobby', names: this.names() };
+    const msg: ToClient = { t: 'lobby', names: this.names(), ...this.gameTag() };
     this.broadcast(msg);
     this.handlers.lobby(this.names());
   }

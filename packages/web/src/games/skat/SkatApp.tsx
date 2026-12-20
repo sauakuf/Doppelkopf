@@ -28,7 +28,7 @@ const seenTutorial = () => {
 };
 
 /** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
-export function SkatApp({ game, onSwitch, paused }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean }) {
+export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean; onOnline?: () => void }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const [skat, setSkat] = useState<SkatTable | null>(loadSkatTable);
   const [bauern, setBauern] = useState<BauernTable | null>(loadBauernTable);
@@ -68,6 +68,7 @@ export function SkatApp({ game, onSwitch, paused }: { game: Exclude<GameChoice, 
               Spiel wechseln
             </button>
             <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
+            {onOnline && <button onClick={onOnline}>Online spielen</button>}
             <button onClick={() => setTutorial(game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0)}>Regeln lernen</button>
             <div className="gear-row" role="group" aria-label="Blatt">
               <span className="small">Blatt:</span>

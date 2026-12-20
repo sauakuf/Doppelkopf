@@ -33,8 +33,9 @@ export type ToHost =
 
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
 export type ToClient =
-  | { t: 'welcome'; player: number }
-  | { t: 'lobby'; names: string[] }
+  /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
+  | { t: 'welcome'; player: number; game?: 'skat' }
+  | { t: 'lobby'; names: string[]; game?: 'skat' }
   | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null }
   | { t: 'emoji'; player: number; e: string }
   | { t: 'error'; text: string }

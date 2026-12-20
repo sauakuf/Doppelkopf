@@ -20,6 +20,9 @@ import { useHostGame } from '../net/useHostGame';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
 import { type OnlineSession, hidden } from './Online';
+import { Loading, lazyNamed } from '../lazy';
+
+const SkatClientGame = lazyNamed(() => import('../games/skat/SkatOnline'), 'SkatClientGame');
 
 export function inviteText(code: string, cfg: NetConfig) {
   return cfg.way === 'server'
@@ -265,11 +268,17 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
         </Dialog>
       </div>
     );
+  if (st.game === 'skat' && st.skat && st.player != null)
+    return (
+      <Loading fallback={<p className="loading-part">Lädt …</p>}>
+        <SkatClientGame s={s} st={{ ...st, player: st.player }} onLeave={leave} />
+      </Loading>
+    );
   if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
   if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} onLeave={leave} />;
   return (
     <div className="app">
-      <Dialog title={`Tisch ${s.code}`}>
+      <Dialog title={`${st.game === 'skat' ? 'Skat-Tisch' : 'Tisch'} ${s.code}`}>
         <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">
