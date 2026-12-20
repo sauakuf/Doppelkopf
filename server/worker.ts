@@ -2,7 +2,7 @@
  * Kleiner Vermittlungsserver für Online-Doppelkopf (Cloudflare Worker mit Durable Objects).
  * Derselbe Worker liefert auch die Web-App aus (Ordner packages/web/dist), so dass eine Adresse reicht.
  * Er spielt nicht selbst: Je Tisch (Code) gibt es einen Raum, der Nachrichten zwischen dem
- * Gastgeber und den Mitspielern weiterreicht. Gespeichert wird nichts.
+ * Gastgeber und den Mitspielern weiterreicht. Gespeichert wird dabei nur der Schlüssel des Gastgebers.
  *
  * WebSocket-Adresse: /room/<CODE>?role=host | client
  * - Gastgeber erhält {type:'join'|'leave', id} und {type:'msg', id, data}; schickt {to, data} oder {kick}.
@@ -10,6 +10,7 @@
  *
  * Server-Tisch (role=secret): Hier spielt der Server selbst. Er mischt, verteilt, rechnet die Computer
  * und schickt jedem nur seine eigene Sicht; auch wer den Tisch eröffnet, ist ein normaler Mitspieler.
+ * Der Spielstand liegt im Speicher des Tisch-Objekts, so dass ein Update des Servers das Spiel nicht beendet.
  * Wer danach mit role=client kommt, sitzt am selben Tisch.
  *
  * Rangliste: Jedes beendete Spiel an einem Server-Tisch geht an das Durable Object `RatingsStore`
@@ -17,8 +18,9 @@
  * (siehe league.ts). Den Anmeldecode eines Kontos schickt die App beim Verbinden als ?konto=…; er wird nur
  * an Server-Tischen verwendet und nie an den Gastgeber weitergereicht.
  */
-import { type FinishedGame, SecretTable } from '../packages/web/src/net/secret-table';
+import { type FinishedGame, type SavedSecret, SecretTable } from '../packages/web/src/net/secret-table';
 import { League } from './league';
+import { Relay, type RelayTag } from './relay';
 import { RoomMeter, reportUsage } from './usage';
 
 export { Usage } from './usage';
@@ -43,6 +45,12 @@ export interface Env {
   ASSETS: Fetcher;
   /** Beta-Passwort (Worker-Secret). Ohne Secret ist der Server offen. */
   BETA_PASSWORD?: string;
+  /** Schlüssel für die Übersichten /stats und /errors (Worker-Secret). Ohne Secret sind sie gesperrt. */
+  ADMIN_KEY?: string;
+  /** Begrenzung je IP-Adresse (Cloudflare Rate Limiting, siehe wrangler.toml). Fehlt: keine Begrenzung. */
+  LIMITER?: RateLimit;
+  /** Knappe Grenze für Anmeldungen und neue Konten. */
+  LOGIN_LIMITER?: RateLimit;
 }
 
 const COOKIE = 'dk_beta';
@@ -67,7 +75,7 @@ function cookieValue(req: Request, name: string): string {
   return '';
 }
 
-function loginPage(wrong: boolean): Response {
+function loginPage(wrong: boolean, admin = false): Response {
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Doppelkopf · Beta</title><meta name="theme-color" content="#efe7d6"><link rel="stylesheet" href="/fonts/fonts.css"><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 40%,#faf6ec 0%,#f1eadb 45%,#e2d7c0 100%) fixed;background-color:#f1eadb;font:17px/1.45 'Alegreya Sans','Segoe UI',system-ui,sans-serif;color:#2a2318}
@@ -76,8 +84,8 @@ h1{margin:0 0 6px;font:700 34px/1.05 'Alegreya SC',Georgia,serif;color:#8a6420}p
 input,button{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid rgba(34,29,20,.3)}
 input{background:#fff;color:#221d14;margin-bottom:12px}button{background:#1d5537;border-color:#1d5537;color:#f3ead7;font-weight:700;cursor:pointer}
 .err{color:#a5321f;margin:-4px 0 12px;font-size:15px}</style></head><body>
-<form method="post" action="/beta-login"><h1>Doppelkopf</h1><p>Geschlossene Beta. Bitte das Passwort eingeben, das gilt dann auf diesem Gerät.</p>
-${wrong ? '<div class="err">Falsches Passwort.</div>' : ''}<input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
+<form method="post" action="${admin ? '/admin-login' : '/beta-login'}"><h1>Doppelkopf</h1><p>${admin ? 'Übersicht für Betreiber. Bitte den Admin-Schlüssel eingeben.' : 'Geschlossene Beta. Bitte das Passwort eingeben, das gilt dann auf diesem Gerät.'}</p>
+${wrong ? `<div class="err">${admin ? 'Falscher Schlüssel.' : 'Falsches Passwort.'}</div>` : ''}<input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
 <button>Weiter</button></form></body></html>`;
   return new Response(html, { status: wrong ? 401 : 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
@@ -102,9 +110,13 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
       },
     });
   }
-  // Browser: Cookie (wird auch beim WebSocket mitgeschickt). Apps: ?key=<Passwort>.
+  // Browser: Cookie (wird auch beim WebSocket mitgeschickt). Apps: ?k=<Prüfwert des Passworts>, so steht das
+  // Passwort selbst in keiner Adresse. Ältere Apps schicken noch ?key=<Passwort>.
+  const token = url.searchParams.get('k');
   const key = url.searchParams.get('key');
-  if (sameText(cookieValue(req, COOKIE), want) || (key !== null && sameText(await passKey(key), want))) return null;
+  if (sameText(cookieValue(req, COOKIE), want) || (token !== null && sameText(token, want)) || (key !== null && sameText(await passKey(key), want))) return null;
+  // Vorabanfragen (CORS) tragen nie Zugangsdaten; sie verraten nichts.
+  if (req.method === 'OPTIONS') return null;
   if (req.headers.get('Upgrade') === 'websocket' || url.pathname === '/server-info') {
     return new Response('Passwort fehlt', { status: 401, headers: { 'access-control-allow-origin': '*' } });
   }
@@ -116,6 +128,8 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    const limited = await rateLimit(req, url, env);
+    if (limited) return limited;
     const denied = await betaGate(req, url, env);
     if (denied) return denied;
     const isRoom = url.pathname.startsWith('/room/');
@@ -127,9 +141,16 @@ export default {
     if (env.USAGE && !isRoom) ctx.waitUntil(reportUsage(env.USAGE, { w: 1 }).catch(() => undefined));
     // Die App erkennt daran, dass sie von diesem Server kommt, und trägt ihn als Serveradresse ein.
     if (url.pathname === '/server-info') return Response.json({ doppelkopf: 1 }, { headers: { 'access-control-allow-origin': '*' } });
-    if (url.pathname === '/errors' && env.ERRORS && (req.method === 'GET' || req.method === 'POST')) {
+    if (url.pathname === '/admin-login' && req.method === 'POST') return adminLogin(req, env);
+    if (url.pathname === '/errors' && env.ERRORS && req.method === 'GET') {
+      const denied = await adminGate(req, env);
+      if (denied) return denied;
+      return env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
+    }
+    if (url.pathname === '/errors' && env.ERRORS && req.method === 'POST') {
+      // Melden darf jede App (anderer Ursprung), lesen nur der Betreiber (oben, ohne CORS).
       const r = await env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
-      return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' } });
+      return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), ...postCors(req) } });
     }
     if (url.pathname.startsWith('/push/')) {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
@@ -151,17 +172,71 @@ export default {
   },
 };
 
+/** CORS für Meldungen der App (POST ohne Antwort von Belang). */
+const postCors = (req: Request) => ({ 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' });
+
+const ADMIN_COOKIE = 'dk_admin';
+const adminToken = (key: string) => passKey('admin:' + key);
+
+/**
+ * Übersichten (/stats, /errors) nur für den Betreiber: Worker-Secret ADMIN_KEY, eingegeben einmal je Gerät
+ * (Cookie). Ohne Secret bleiben sie gesperrt.
+ */
+async function adminGate(req: Request, env: Env): Promise<Response | null> {
+  if (!env.ADMIN_KEY) return new Response('Gesperrt: Worker-Secret ADMIN_KEY fehlt (npx wrangler secret put ADMIN_KEY).', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  if (sameText(cookieValue(req, ADMIN_COOKIE), await adminToken(env.ADMIN_KEY))) return null;
+  return loginPage(false, true);
+}
+
+async function adminLogin(req: Request, env: Env): Promise<Response> {
+  if (!env.ADMIN_KEY) return adminGate(req, env) as Promise<Response>;
+  const form = await req.formData().catch(() => null);
+  const want = await adminToken(env.ADMIN_KEY);
+  if (!sameText(await adminToken(String(form?.get('pw') ?? '')), want)) return loginPage(true, true);
+  const back = new URL(req.headers.get('referer') ?? '/stats', req.url).pathname;
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: back === '/errors' ? '/errors' : '/stats',
+      'set-cookie': `${ADMIN_COOKIE}=${want}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict`,
+      'cache-control': 'no-store',
+    },
+  });
+}
+
+/**
+ * Begrenzung je IP-Adresse und Minute für alles, was schreibt oder einen Tisch öffnet. Anmeldungen und neue
+ * Konten haben eine eigene, knappe Grenze (LOGIN_LIMITER), der Rest eine großzügige (LIMITER).
+ */
+function limitBucket(req: Request, url: URL, env: Env): { limiter: RateLimit; bucket: string } | null {
+  const p = url.pathname;
+  if (req.method === 'OPTIONS' || (req.method === 'GET' && !p.startsWith('/room/'))) return null;
+  if (p === '/liga/konto-neu' || p === '/admin-login' || p === '/beta-login') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'login' } : null;
+  const bucket = p.startsWith('/room/') ? 'room' : p.startsWith('/liga/') ? 'liga' : p.startsWith('/push/') ? 'push' : p === '/errors' || p === '/stats' ? 'report' : null;
+  return bucket && env.LIMITER ? { limiter: env.LIMITER, bucket } : null;
+}
+
+async function rateLimit(req: Request, url: URL, env: Env): Promise<Response | null> {
+  const b = limitBucket(req, url, env);
+  if (!b) return null;
+  const ip = req.headers.get('cf-connecting-ip') ?? 'unbekannt';
+  return (await b.limiter.limit({ key: `${b.bucket}:${ip}` })).success ? null : tooMany();
+}
+
+const tooMany = () => new Response('Zu viele Anfragen, bitte kurz warten.', { status: 429, headers: { 'retry-after': '60', 'access-control-allow-origin': '*', 'content-type': 'text/plain; charset=utf-8' } });
+
 const ratingsStub = (env: Env) => env.RATINGS.get(env.RATINGS.idFromName('global'));
 
 /** POST: Ereignis zählen (von der App, mit CORS). GET: Übersicht mit Fehlern der letzten Tage. */
 async function statsRoute(req: Request, url: URL, env: Env): Promise<Response> {
-  const cors = { 'access-control-allow-origin': req.headers.get('origin') ?? '*', 'access-control-allow-credentials': 'true' };
   const stub = env.STATS!.get(env.STATS!.idFromName('stats'));
   if (req.method === 'POST') {
     const r = await stub.fetch('https://stats/add', { method: 'POST', body: await req.text() });
-    return new Response(r.body, { status: r.status, headers: cors });
+    return new Response(r.body, { status: r.status, headers: postCors(req) });
   }
   if (req.method !== 'GET') return new Response('Nicht erlaubt', { status: 405 });
+  const denied = await adminGate(req, env);
+  if (denied) return denied;
   const data = (await (await stub.fetch('https://stats/days')).json()) as { days: StatsDay[]; totals: Record<string, number> };
   if (url.searchParams.get('format') === 'json') return Response.json(data, { headers: { 'cache-control': 'no-store' } });
   let errors: ErrorSummary[] | null = null;
@@ -192,18 +267,67 @@ export class RatingsStore {
   }
 }
 
+/** Verwaiste Server-Tische (niemand verbunden) werden danach geräumt. */
+const SECRET_IDLE_MS = 30 * 60_000;
+
+/**
+ * Ein Tisch (je Spielcode ein Durable Object).
+ *
+ * Weiterleitung (Gastgeber spielt auf seinem Gerät): Die Verbindungen nutzen die Hibernation-API. Zwischen
+ * zwei Nachrichten darf das Objekt ruhen und kostet dann nichts; was es sich merken muss (Rolle und
+ * Kennung je Verbindung, Schlüssel des Gastgebers), steht an den Verbindungen und im Speicher.
+ *
+ * Server-Tisch: Der Spielstand wird laufend gespeichert (`secret` im Speicher des Objekts). Startet das Objekt
+ * neu, etwa nach einem Update des Servers, geht das Spiel weiter; die Apps verbinden sich von selbst neu und
+ * kommen mit ihrem Kennzeichen an ihren Platz zurück.
+ */
 export class Room {
-  private host: WebSocket | null = null;
-  private clients = new Map<string, WebSocket>();
-  private next = 1;
   private secret: SecretTable | null = null;
   private meter: RoomMeter;
+  private relay: Relay<WebSocket>;
 
   constructor(
-    _state: DurableObjectState,
+    private state: DurableObjectState,
     private env: Env,
   ) {
     this.meter = new RoomMeter(env.USAGE);
+    const tagOf = (ws: WebSocket) => ws.deserializeAttachment() as RelayTag | null;
+    this.relay = new Relay<WebSocket>({
+      sockets: () =>
+        [...state.getWebSockets('host'), ...state.getWebSockets('client')].flatMap((ws) => {
+          const tag = tagOf(ws);
+          return tag ? [{ ws, tag }] : [];
+        }),
+      accept: (ws, tag) => {
+        state.acceptWebSocket(ws, [tag.role]);
+        ws.serializeAttachment(tag);
+      },
+      reject: (ws, text) => {
+        ws.accept();
+        ws.send(JSON.stringify({ type: 'error', text }));
+        ws.close(1008, 'abgelehnt');
+      },
+      forget: (ws) => ws.serializeAttachment(null),
+      get: (k) => state.storage.get(k),
+      put: (k, v) => state.storage.put(k, v),
+      delete: async (k) => void (await state.storage.delete(k)),
+      setAlarm: (at) => state.storage.setAlarm(at),
+      now: () => Date.now(),
+      // Zufällige Kennung: Auch nach einem Neustart bekommt kein Neuer die Kennung eines früheren Mitspielers.
+      newId: () => crypto.randomUUID().slice(0, 8),
+    });
+    void state.blockConcurrencyWhile(async () => {
+      const saved = await state.storage.get<{ code: string; origin: string; table: SavedSecret }>('secret');
+      if (!saved) return;
+      try {
+        this.secret = this.newSecret(saved.code, saved.origin, saved.table);
+        await this.cleanupLater();
+      } catch (e) {
+        const err = e instanceof Error ? e : new Error(String(e));
+        logServerError(env.ERRORS, 'Server-Tisch nicht wiederhergestellt: ' + err.message, err.stack, 'Server-Tisch');
+        await state.storage.delete('secret');
+      }
+    });
   }
 
   /** Fehler am Server-Tisch abfangen und melden, statt den Tisch abstürzen zu lassen. */
@@ -225,27 +349,52 @@ export class Room {
       .catch(() => {});
   };
 
+  private newSecret(code: string, origin: string, saved?: SavedSecret): SecretTable {
+    const clock = { set: (f: () => void, ms: number) => setTimeout(() => this.guard(f), ms), clear: (id: unknown) => clearTimeout(id as number), now: () => Date.now() };
+    const push = (id: string, kind: PushKind) => serverPush(this.env.PUSH, origin, id, kind, code);
+    const save = (table: SavedSecret) => {
+      this.state.storage.put('secret', { code, origin, table }).catch((e: unknown) => logServerError(this.env.ERRORS, 'Tisch nicht gespeichert: ' + String(e), undefined, 'Server-Tisch'));
+    };
+    return saved ? SecretTable.restore(saved, clock, this.reportGame, push, save) : new SecretTable(clock, this.reportGame, push, save);
+  }
+
+  /** Wecker zum Aufräumen, falls niemand zurückkommt. */
+  private async cleanupLater() {
+    const at = Date.now() + SECRET_IDLE_MS;
+    const cur = await this.state.storage.getAlarm();
+    if (cur === null || cur > at) await this.state.storage.setAlarm(at);
+  }
+
+  private async dropSecret() {
+    this.secret?.stop();
+    this.secret = null;
+    await this.state.storage.delete('secret');
+  }
+
   async fetch(req: Request): Promise<Response> {
-    const role = new URL(req.url).searchParams.get('role');
+    const url = new URL(req.url);
+    const role = url.searchParams.get('role');
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    server.accept();
-    this.meter.watch(server);
-    const account = new URL(req.url).searchParams.get('konto');
-    if (role === 'secret') this.acceptSecret(server, true, account, new URL(req.url));
-    else if (this.secret) this.acceptSecret(server, false, account, new URL(req.url));
-    else if (role === 'host') this.acceptHost(server, new URL(req.url).searchParams.get('hk') ?? '');
-    else this.acceptClient(server);
+    const account = url.searchParams.get('konto');
+    if (role === 'secret' || this.secret) {
+      server.accept();
+      this.meter.watch(server);
+      await this.acceptSecret(server, role === 'secret', account, url);
+    } else if (role === 'host') {
+      await this.relay.acceptHost(server, url.searchParams.get('hk') ?? '');
+      this.meterRelay(1);
+    } else {
+      await this.relay.acceptClient(server);
+      this.meterRelay(1);
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  private acceptSecret(ws: WebSocket, create: boolean, account: string | null, url: URL) {
+  private async acceptSecret(ws: WebSocket, create: boolean, account: string | null, url: URL) {
     // Verwaiste Server-Tische (seit 30 Minuten niemand verbunden) räumen.
-    if (this.secret?.empty && Date.now() - this.secret.lastSeen > 30 * 60_000) {
-      this.secret.stop();
-      this.secret = null;
-    }
-    if (create && (this.host || this.secret)) {
+    if (this.secret?.empty && Date.now() - this.secret.lastSeen > SECRET_IDLE_MS) await this.dropSecret();
+    if (create && (this.relay.hostSocket() || this.secret)) {
       ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
       ws.close(1008, 'vergeben');
       return;
@@ -257,94 +406,68 @@ export class Room {
         return;
       }
       const code = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname)?.[1] ?? '';
-      const push = (id: string, kind: PushKind) => serverPush(this.env.PUSH, url.origin, id, kind, code);
-      this.secret = new SecretTable({ set: (f, ms) => setTimeout(() => this.guard(f), ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() }, this.reportGame, push);
+      this.secret = this.newSecret(code, url.origin);
     }
-    this.secret.connect({
-      send: (t) => ws.send(t),
-      close: () => ws.close(1000, 'raus'),
-      onMessage: (cb) => ws.addEventListener('message', (e) => this.guard(() => cb(String(e.data)))),
-      onClose: (cb) => {
-        ws.addEventListener('close', cb);
-        ws.addEventListener('error', cb);
+    const table = this.secret;
+    table.connect(
+      {
+        send: (t) => ws.send(t),
+        close: () => ws.close(1000, 'raus'),
+        onMessage: (cb) => ws.addEventListener('message', (e) => this.guard(() => cb(String(e.data)))),
+        onClose: (cb) => {
+          const gone = () => {
+            cb();
+            if (table === this.secret && table.empty) void this.cleanupLater();
+          };
+          ws.addEventListener('close', gone);
+          ws.addEventListener('error', gone);
+        },
       },
-    }, account);
+      account,
+    );
   }
 
-  /** Schlüssel des Gastgebers, solange er kurz weg ist (Wiederverbinden), und der Zeitpunkt, bis zu dem gewartet wird. */
-  private hostKey = '';
-  private hostAwayTimer: ReturnType<typeof setTimeout> | null = null;
+  // ---------- Weiterleitung (Hibernation, Logik in relay.ts) ----------
 
-  private acceptHost(ws: WebSocket, key: string) {
-    const away = !this.host && this.hostAwayTimer != null;
-    if (this.host || (away && (!key || key !== this.hostKey))) {
-      ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
-      ws.close(1008, 'vergeben');
-      return;
-    }
-    this.host = ws;
-    this.hostKey = key;
-    if (away) {
-      clearTimeout(this.hostAwayTimer!);
-      this.hostAwayTimer = null;
-      // Wer in der Zwischenzeit gegangen ist, fehlt in der Liste.
-      ws.send(JSON.stringify({ type: 'sync', ids: [...this.clients.keys()] }));
-    }
-    ws.addEventListener('message', (e) => {
-      let m: { to?: string; data?: unknown; kick?: string };
-      try {
-        m = JSON.parse(String(e.data));
-      } catch {
-        return;
-      }
-      if (m.kick) {
-        this.clients.get(m.kick)?.close(1000, 'raus');
-        return;
-      }
-      if (m.to) this.clients.get(m.to)?.send(JSON.stringify({ data: m.data }));
-    });
-    const gone = () => {
-      if (this.host !== ws) return;
-      this.host = null;
-      const closeAll = () => {
-        this.hostAwayTimer = null;
-        this.hostKey = '';
-        for (const c of this.clients.values()) c.close(1001, 'Gastgeber weg');
-        this.clients.clear();
-      };
-      // Mit Schlüssel darf der Gastgeber binnen 2 Minuten zurückkommen; die Mitspieler warten solange.
-      if (this.hostKey) this.hostAwayTimer = setTimeout(closeAll, 120_000);
-      else closeAll();
-    };
-    ws.addEventListener('close', gone);
-    ws.addEventListener('error', gone);
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    const tag = ws.deserializeAttachment() as RelayTag | null;
+    if (tag) this.relay.message(ws, tag, typeof raw === 'string' ? raw : new TextDecoder().decode(raw));
   }
 
-  private acceptClient(ws: WebSocket) {
-    if (!this.host) {
-      const text = this.hostAwayTimer ? 'Der Gastgeber ist gerade kurz nicht verbunden.' : 'Unter diesem Code ist kein Tisch offen.';
-      ws.send(JSON.stringify({ type: 'error', text }));
-      ws.close(1008, 'kein Tisch');
-      return;
+  async webSocketClose(ws: WebSocket, code: number) {
+    try {
+      ws.close(code === 1005 || code === 1006 ? 1000 : code, 'zu');
+    } catch {
+      // schon zu
     }
-    const id = String(this.next++);
-    this.clients.set(id, ws);
-    ws.send(JSON.stringify({ type: 'ok' }));
-    this.host.send(JSON.stringify({ type: 'join', id }));
-    ws.addEventListener('message', (e) => {
-      let m: { data?: unknown };
-      try {
-        m = JSON.parse(String(e.data));
-      } catch {
-        return;
-      }
-      this.host?.send(JSON.stringify({ type: 'msg', id, data: m.data }));
-    });
-    const gone = () => {
-      if (!this.clients.delete(id)) return;
-      this.host?.send(JSON.stringify({ type: 'leave', id }));
-    };
-    ws.addEventListener('close', gone);
-    ws.addEventListener('error', gone);
+    await this.relayGone(ws);
+  }
+
+  async webSocketError(ws: WebSocket) {
+    await this.relayGone(ws);
+  }
+
+  private async relayGone(ws: WebSocket) {
+    const tag = ws.deserializeAttachment() as RelayTag | null;
+    if (!tag) return;
+    this.meterRelay(0);
+    await this.relay.gone(ws, tag);
+  }
+
+  async alarm() {
+    await this.relay.alarm();
+    if (this.secret) {
+      if (this.secret.empty && Date.now() - this.secret.lastSeen >= SECRET_IDLE_MS - 1000) await this.dropSecret();
+      else await this.cleanupLater();
+    } else if (await this.state.storage.get('secret')) await this.state.storage.delete('secret');
+  }
+
+  /** Zähler fürs Gratis-Kontingent (ohne Wecker, damit das Objekt ruhen kann). */
+  private meterRelay(conns: number) {
+    if (!this.env.USAGE) return;
+    const msgs = this.relay.messages;
+    this.relay.messages = 0;
+    if (!conns && !msgs) return;
+    reportUsage(this.env.USAGE, { w: conns, d: conns + msgs / 20 }).catch(() => {});
   }
 }

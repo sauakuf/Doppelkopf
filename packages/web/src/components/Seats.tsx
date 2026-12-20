@@ -76,13 +76,13 @@ export function Opponent({ table, seat, active, open = false }: { table: Table; 
     <div className={`opp ${POS[posOf(seat, table.human)]}`}>
       <SeatInfo table={table} seat={seat} active={active} />
       {open ? (
-        <div className="openhand" aria-label={`Karten von ${nameOf(table, seat)}`}>
+        <div className="openhand" role="group" aria-label={`Karten von ${nameOf(table, seat)}`}>
           {sortHand(g.hands[seat]!, scheme, g.schweine).map((c) => (
             <img key={cardId(c)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />
           ))}
         </div>
       ) : (
-        <div className="backs" aria-label={`${n} Karten`}>
+        <div className="backs" role="img" aria-label={`${n} Karten`}>
           {Array.from({ length: n }, (_, i) => (
             <img key={i} src={BACK} alt="" />
           ))}

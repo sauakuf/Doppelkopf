@@ -1,16 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { cardId, createDeck } from '@doppelkopf/engine';
+import { createDeck } from '@doppelkopf/engine';
 import App from './App';
+import { BACK, cardSrc } from './table-info';
 import { BetaGate } from './components/BetaGate';
 import { setupPwa } from './pwa';
 import { installErrorReporting } from './error-report';
 import { trackStart } from './usage-stats';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { consumeLoginLink } from './account';
+import { upgradeBeta } from './beta';
 
 // Alle Kartenbilder vorladen, damit gelegte Karten sofort erscheinen.
-for (const name of [...createDeck().map(cardId), 'back']) new Image().src = `${import.meta.env.BASE_URL}cards/${name}.webp`;
+for (const src of new Set([...createDeck().map(cardSrc), BACK])) new Image().src = src;
 import './styles.css';
 
 setupPwa();
@@ -19,6 +21,8 @@ installErrorReporting();
 trackStart();
 // Anmeldelink eines Spielerkontos (…/?konto=CODE) übernehmen.
 void consumeLoginLink();
+// Beta-Passwort nur noch als Prüfwert speichern und senden.
+void upgradeBeta();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

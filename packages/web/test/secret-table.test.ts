@@ -128,3 +128,16 @@ describe('Server-Tisch (geheim)', () => {
     expect(board.history[tillAcc.id]).toHaveLength(1);
   });
 });
+
+describe('Server-Tisch: Anmeldecode', () => {
+  it('kommt als erste Nachricht statt in der Adresse und landet beim Teilnehmer', () => {
+    const { clock } = fakeClock();
+    const table = new SecretTable(clock);
+    const toServer: ((t: string) => void)[] = [];
+    table.connect({ send: () => {}, close: () => {}, onMessage: (cb) => toServer.push(cb), onClose: () => {} });
+    const send = (m: unknown) => toServer.forEach((f) => f(JSON.stringify(m)));
+    send({ konto: 'GEHEIM123' });
+    send({ data: { t: 'hello', name: 'Till', token: 't' } });
+    expect(table.room.accounts()).toEqual(['GEHEIM123']);
+  });
+});

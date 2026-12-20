@@ -227,8 +227,10 @@ export async function joinHost(cfg: NetConfig, code: string, secret = false): Pr
     });
     return wrapPeer(conn, () => peer.destroy());
   }
-  const acc = cfg.account ? `&konto=${encodeURIComponent(cfg.account)}` : '';
-  const ws = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}${acc}`));
+  const ws = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}`));
+  // Anmeldecode als erste Nachricht statt in der Adresse: So steht er in keinem Server-Protokoll. Ein
+  // Weiterleitungs-Tisch reicht ihn nicht an den Gastgeber weiter, nur ein Server-Tisch verwendet ihn.
+  if (cfg.account) ws.send(JSON.stringify({ konto: cfg.account }));
   const msg: ((m: unknown) => void)[] = [];
   const close: (() => void)[] = [];
   // Erst die Antwort des Servers abwarten: Gibt es den Tisch?

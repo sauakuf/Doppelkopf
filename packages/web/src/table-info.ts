@@ -13,7 +13,8 @@ let fourColor = false;
 export const setFourColor = (on: boolean) => {
   fourColor = on;
 };
-export const faceSrc = (id: string) => `${BASE}${fourColor && (id.startsWith('karo') || id.startsWith('kreuz')) ? 'cards4' : 'cards'}/${id}.webp`;
+/** Bild einer Karte. Beide Exemplare einer Karte sehen gleich aus und teilen sich ein Bild (…-1.webp). */
+export const faceSrc = (id: string) => `${BASE}${fourColor && (id.startsWith('karo') || id.startsWith('kreuz')) ? 'cards4' : 'cards'}/${id.replace(/-2$/, '-1')}.webp`;
 export const cardSrc = (c: Card) => faceSrc(cardId(c));
 
 export const BACK = `${BASE}cards/back.webp`;
