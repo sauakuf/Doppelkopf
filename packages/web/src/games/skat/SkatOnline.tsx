@@ -1,6 +1,6 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel } from '@doppelkopf/skat-engine';
+import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel, tablePlaces } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { GearMenu } from '../../components/GameScreen';
 import { AwayBar } from '../../components/AwayBar';
@@ -12,9 +12,9 @@ import { setErrorContext } from '../../error-report';
 import { SKAT_DECKS } from './cards';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
-import { SKAT_LEVEL_LABEL, SkatRulesEditor, loadSetup } from './SkatSetup';
+import { SKAT_LEVEL_LABEL, SKAT_VARIANTS, SkatRulesEditor, loadSetup } from './SkatSetup';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
-import { type OnlineSkatTable, SkatHostCore, newOnlineSkatTable } from './skat-online';
+import { type OnlineSkatTable, SkatHostCore, maxHumans, newOnlineSkatTable } from './skat-online';
 import { listId, recordSkatList } from './skat-stats';
 import { SkatStats } from './SkatStats';
 
@@ -74,8 +74,19 @@ function SkatOnlineFrame({ code, onSheet, leaveLabel, onLeave, children }: { cod
 
 /** Runden, Computer und Regeln im Warteraum (Gastgeber am eigenen Gerät und Server-Tisch). */
 function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips }: { names: string[]; setup: ReturnType<typeof loadSetup>; setSetup: (o: ReturnType<typeof loadSetup>) => void; level: SkatBotLevel; setLevel: (l: SkatBotLevel) => void; tips: boolean; setTips: (v: boolean) => void }) {
+  const variant = setup.variant ?? 'normal';
+  const places = tablePlaces(variant);
+  const seats = Math.max(places, names.length);
   return (
     <>
+      <div className="choices" role="group" aria-label="Tisch">
+        {SKAT_VARIANTS.map((v) => (
+          <button key={v.id} type="button" className="choice" aria-pressed={variant === v.id} onClick={() => setSetup({ ...setup, variant: v.id })}>
+            <b>{v.name}</b>
+            <span className="small">{v.text}</span>
+          </button>
+        ))}
+      </div>
       <h3 className="sub">Am Tisch</h3>
       <ol className="lobby">
         {names.map((n, i) => (
@@ -84,24 +95,25 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
             {i === 0 ? ' (du)' : ''}
           </li>
         ))}
-        {Array.from({ length: Math.max(0, 3 - names.length) }, (_, i) => (
+        {Array.from({ length: Math.max(0, places - names.length) }, (_, i) => (
           <li key={'c' + i} className="small">
             frei: Computer
           </li>
         ))}
-        {names.length === 3 && <li className="small">frei: noch ein Mensch (zu viert setzt der Geber aus)</li>}
+        {variant === 'normal' && names.length === 3 && <li className="small">frei: noch ein Mensch (zu viert setzt der Geber aus)</li>}
       </ol>
+      {names.length > maxHumans(variant) && <p className="small re">Zu dritt spielen höchstens vier Menschen. Wählt „Zu fünft“ oder einer geht.</p>}
       <label className="field">
         Runden
         <select value={setup.rounds} onChange={(e) => setSetup({ ...setup, rounds: Number(e.target.value) })}>
           {[2, 4, 8, 12].map((n) => (
             <option key={n} value={n}>
-              {n} ({n * Math.max(3, names.length)} Spiele)
+              {n} ({n * seats} Spiele)
             </option>
           ))}
         </select>
       </label>
-      {names.length < 3 && (
+      {names.length < places && (
         <label className="field">
           Computer
           <select value={level} onChange={(e) => setLevel(e.target.value as SkatBotLevel)}>
@@ -142,7 +154,7 @@ export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSessio
         <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
         <div className="row end sticky-foot">
           <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, tips: tips ? [0] : [] })}>
+          <button className="primary" disabled={names.length > maxHumans(setup.variant)} onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, tips: tips ? [0] : [], variant: setup.variant ?? 'normal' })}>
             Spiel starten
           </button>
         </div>
@@ -174,7 +186,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
     onLeave();
   };
   if (core) return <SkatHostGame s={s} core={core} netError={netError} onLeave={leave} />;
-  const start = () => setCore(new SkatHostCore(s.room, newOnlineSkatTable(s.room.names(), { rules: setup.rules, rounds: setup.rounds, level, tips })));
+  const start = () => setCore(new SkatHostCore(s.room, newOnlineSkatTable(s.room.names(), { rules: setup.rules, rounds: setup.rounds, level, tips, variant: setup.variant ?? 'normal' })));
   return (
     <div className="app skat-app">
       <Dialog title="Dein Skat-Tisch ist offen">
@@ -189,7 +201,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end sticky-foot">
           <button onClick={leave}>Tisch schließen</button>
-          <button className="primary" disabled={names.length < 2} onClick={start}>
+          <button className="primary" disabled={names.length < 2 || names.length > maxHumans(setup.variant)} onClick={start}>
             Spiel starten
           </button>
         </div>

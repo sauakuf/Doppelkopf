@@ -26,7 +26,7 @@ function playBots(seed: number, levels: [SkatBotLevel, SkatBotLevel, SkatBotLeve
   const rng = createRng(seed);
   for (let i = 0; g.phase !== 'finished'; i++) {
     if (i > 200) throw new Error('endet nicht');
-    const action = skatBotAction(g, g.turn!, levels[g.turn!], rng);
+    const action = skatBotAction(g, g.turn!, levels[g.turn!]!, rng);
     expect(action).not.toBeNull();
     g = applyAction(g, action!);
   }

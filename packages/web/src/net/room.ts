@@ -50,7 +50,7 @@ export interface RoomHandlers {
   setLevel?(target: number, level: BotLevel): void;
 
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
-  start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[]): void;
+  start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown): void;
 }
 
 
@@ -163,7 +163,7 @@ export class HostRoom {
           return this.recheck(player);
         }
         case 'start':
-          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal', m.rules, Array.isArray(m.tips) ? m.tips.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : []);
+          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal', m.rules, Array.isArray(m.tips) ? m.tips.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : [], m.variant);
           return;
       }
     });

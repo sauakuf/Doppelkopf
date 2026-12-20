@@ -96,6 +96,36 @@ test.describe('Skat', () => {
     await expect(page.getByText(/Du spielst Grand/)).toBeVisible();
     await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
   });
+
+  test('Skat zu fünft (alle spielen): Voll und Leer, drücken mit drei Karten, Spiel bis zum Ergebnis', async ({ page }) => {
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random', 'random', 'random'] }) }));
+    await page.getByRole('group', { name: 'Tisch' }).getByRole('button', { name: /Zu fünft, alle spielen/ }).click();
+    await expect(page.getByText('Ihr seid zu fünft')).toBeVisible();
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(9);
+    await expect(page.locator('.opp')).toHaveCount(4);
+    const pickup = page.getByRole('button', { name: 'Skat aufnehmen' });
+    for (let i = 0; i < 200 && !(await pickup.isVisible().catch(() => false)); i++) {
+      const bid = page.locator('.bid-panel button.primary');
+      if (await bid.isVisible().catch(() => false)) await bid.click();
+      else await page.waitForTimeout(100);
+    }
+    await pickup.click();
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(12);
+    const cards = page.locator('.skat-hand button.card.playable');
+    for (let i = 0; i < 3; i++) await cards.nth(i).click();
+    await page.getByRole('button', { name: 'Drücken (3/3)' }).click();
+    const kinds = page.getByRole('group', { name: 'Spielart' });
+    await expect(kinds.getByRole('button', { name: 'Voll' })).toBeVisible();
+    await expect(kinds.getByRole('button', { name: 'Leer' })).toBeVisible();
+    await kinds.getByRole('button', { name: 'Grand' }).click();
+    await page.getByRole('button', { name: 'Grand ansagen' }).click();
+    await expect(page.getByText(/Du spielst Grand/)).toBeVisible();
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(9);
+    const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+    await playSkat(page, () => next.isVisible());
+    await expect(page.locator('.skat-result')).toContainText(/Du (gewinnst|verlierst) Grand/);
+  });
 });
 
 test.describe('Bauernskat', () => {

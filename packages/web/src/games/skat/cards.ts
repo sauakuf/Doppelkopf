@@ -11,9 +11,9 @@ export const SKAT_DECKS: readonly { id: SkatDeck; name: string }[] = [
   { id: 'deutsch', name: 'Deutsch' },
 ];
 
-const GERMAN_SUIT: Record<Suit, string> = { kreuz: 'Eichel', pik: 'Grün', herz: 'Rot', karo: 'Schellen' };
+const GERMAN_SUIT: Record<Suit, string> = { voll: 'Voll', kreuz: 'Eichel', pik: 'Grün', herz: 'Rot', karo: 'Schellen', leer: 'Leer' };
 const GERMAN_RANK: Record<Rank, string> = { A: 'Daus', '10': 'Zehn', K: 'König', D: 'Ober', B: 'Unter', '9': 'Neun', '8': 'Acht', '7': 'Sieben' };
-const FRENCH_SUIT: Record<Suit, string> = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' };
+const FRENCH_SUIT: Record<Suit, string> = { voll: 'Voll', kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo', leer: 'Leer' };
 const FRENCH_RANK: Record<Rank, string> = { A: 'Ass', '10': '10', K: 'König', D: 'Dame', B: 'Bube', '9': '9', '8': '8', '7': '7' };
 
 export const suitName = (s: Suit, deck: SkatDeck) => (deck === 'deutsch' ? GERMAN_SUIT : FRENCH_SUIT)[s];
@@ -24,8 +24,12 @@ export const jackName = (deck: SkatDeck) => (deck === 'deutsch' ? 'Unter' : 'Bub
 
 // --- deutsches Blatt ---------------------------------------------------------
 
-/** Farbsymbole in einem 100×100-Feld. */
+/** Farbsymbole in einem 100×100-Feld. Voll und Leer (Skat zu fünft) sehen in beiden Blättern gleich aus. */
 const SYMBOL: Record<Suit, string> = {
+  // Voll: schwarzer ausgefüllter Kreis
+  voll: "<circle cx='50' cy='50' r='40' fill='#1d1d1d' stroke='#000' stroke-width='4'/>",
+  // Leer: roter leerer Kreis
+  leer: "<circle cx='50' cy='50' r='36' fill='none' stroke='#d22a2a' stroke-width='12'/>",
   // Eichel
   kreuz:
     "<path d='M50 6v10' stroke='#5a3a12' stroke-width='5' stroke-linecap='round'/>" +
@@ -48,6 +52,8 @@ const SYMBOL: Record<Suit, string> = {
 };
 
 const RANK_MARK: Record<Rank, string> = { A: 'A', '10': '10', K: 'K', D: 'O', B: 'U', '9': '9', '8': '8', '7': '7' };
+const FRENCH_MARK: Record<Rank, string> = { A: 'A', '10': '10', K: 'K', D: 'D', B: 'B', '9': '9', '8': '8', '7': '7' };
+const BAND: Record<Suit, string> = { voll: '#1d1d1d', kreuz: '#a8742a', pik: '#4f9a2e', herz: '#c62828', karo: '#d9a520', leer: '#c62828' };
 
 /** Lage der Symbole (Mittelpunkte) für Zahlenkarten im 208×296-Bild. */
 const PIPS: Partial<Record<Rank, [number, number][]>> = {
@@ -60,22 +66,23 @@ const PIPS: Partial<Record<Rank, [number, number][]>> = {
 const use = (suit: Suit, cx: number, cy: number, size: number) =>
   `<g transform='translate(${cx - size / 2} ${cy - size / 2}) scale(${size / 100})'>${SYMBOL[suit]}</g>`;
 
-function germanSvg(c: Card): string {
-  const mark = RANK_MARK[c.rank];
+function germanSvg(c: Card, french = false): string {
+  const mark = (french ? FRENCH_MARK : RANK_MARK)[c.rank];
+  const rankName = (french ? FRENCH_RANK : GERMAN_RANK)[c.rank];
   const corner = (rot: boolean) =>
     `<g${rot ? " transform='rotate(180 104 148)'" : ''}><text x='20' y='36' font-family='Georgia,serif' font-weight='700' font-size='30' text-anchor='middle' fill='#2a2118'>${mark}</text>${use(c.suit, 20, 56, 24)}</g>`;
   let body = '';
   const pips = PIPS[c.rank];
   if (pips) body = pips.map(([x, y]) => use(c.suit, x, y, 40)).join('');
-  else if (c.rank === 'A') body = use(c.suit, 104, 136, 110) + `<text x='104' y='240' font-family='Georgia,serif' font-size='26' text-anchor='middle' fill='#2a2118'>${GERMAN_RANK.A}</text>`;
+  else if (c.rank === 'A') body = use(c.suit, 104, 136, 110) + `<text x='104' y='240' font-family='Georgia,serif' font-size='26' text-anchor='middle' fill='#2a2118'>${rankName}</text>`;
   else {
     // Bildkarten: Rahmen mit großem Buchstaben, Farbsymbol oben und unten.
-    const band = { kreuz: '#a8742a', pik: '#4f9a2e', herz: '#c62828', karo: '#d9a520' }[c.suit];
+    const band = BAND[c.suit];
     body =
       `<rect x='42' y='40' width='124' height='216' rx='10' fill='#fbf3df' stroke='${band}' stroke-width='5'/>` +
       use(c.suit, 104, 82, 52) +
       `<text x='104' y='176' font-family='Georgia,serif' font-weight='700' font-size='72' text-anchor='middle' fill='${band}'>${mark}</text>` +
-      `<text x='104' y='206' font-family='Georgia,serif' font-size='20' text-anchor='middle' fill='#2a2118'>${GERMAN_RANK[c.rank]}</text>` +
+      `<text x='104' y='206' font-family='Georgia,serif' font-size='20' text-anchor='middle' fill='#2a2118'>${rankName}</text>` +
       `<g transform='rotate(180 104 228)'>${use(c.suit, 104, 228, 34)}</g>`;
   }
   return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 208 296' width='208' height='296'><rect x='1' y='1' width='206' height='294' rx='12' fill='#fffdf6' stroke='#9a8f78' stroke-width='2'/>${body}${corner(false)}${corner(true)}</svg>`;
@@ -83,13 +90,18 @@ function germanSvg(c: Card): string {
 
 const cache = new Map<string, string>();
 
-/** Bildquelle einer Skatkarte im gewählten Blatt. Französisch nutzt die Doppelkopf-Bilder (Variante 1). */
+const EXTRA_SUIT = (s: Suit) => s === 'voll' || s === 'leer';
+
+/**
+ * Bildquelle einer Skatkarte im gewählten Blatt. Französisch nutzt die Doppelkopf-Bilder (Variante 1);
+ * Voll und Leer gibt es dort nicht, sie werden wie das deutsche Blatt gezeichnet (mit Ass, Dame, Bube).
+ */
 export function skatCardSrc(c: Card, deck: SkatDeck): string {
-  if (deck === 'franzoesisch') return faceSrc(`${cardId(c)}-1`);
-  const id = cardId(c);
+  if (deck === 'franzoesisch' && !EXTRA_SUIT(c.suit)) return faceSrc(`${cardId(c)}-1`);
+  const id = `${deck}:${cardId(c)}`;
   let src = cache.get(id);
   if (!src) {
-    src = `data:image/svg+xml,${encodeURIComponent(germanSvg(c))}`;
+    src = `data:image/svg+xml,${encodeURIComponent(germanSvg(c, deck === 'franzoesisch'))}`;
     cache.set(id, src);
   }
   return src;

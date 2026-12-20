@@ -26,7 +26,7 @@ export function skatTip(g: GameState, seat: Seat, deck: SkatDeck): SkatTip | nul
   if (!a) return null;
   switch (a.type) {
     case 'bid':
-      return { action: a, cards: [], text: g.bidding.stage === 3 ? 'Spielen (18 sagen).' : `${a.value} sagen.` };
+      return { action: a, cards: [], text: g.bidding.stage === 3 ? `Spielen (${a.value} sagen).` : `${a.value} sagen.` };
     case 'hold':
       return { action: a, cards: [], text: `Halten (${g.bidding.value}).` };
     case 'pass':
@@ -36,7 +36,7 @@ export function skatTip(g: GameState, seat: Seat, deck: SkatDeck): SkatTip | nul
     case 'schieben':
       return { action: a, cards: [], text: 'Den Skat ungesehen weitergeben.' };
     case 'discard':
-      return { action: a, cards: [...a.cards], text: `${g.kind === 'ramsch' ? 'Schieben' : 'Drücken'}: ${label(a.cards[0], deck)} und ${label(a.cards[1], deck)}.` };
+      return { action: a, cards: [...a.cards], text: `${g.kind === 'ramsch' ? 'Schieben' : 'Drücken'}: ${listCards(a.cards.map((c) => label(c, deck)))}.` };
     case 'declare':
       return { action: a, cards: [], text: `${declarationLabel(a.declaration, deck)} ansagen${a.declaration.hand ? ' (Hand, ohne Skat)' : ''}.` };
     case 'kontra':
@@ -45,3 +45,6 @@ export function skatTip(g: GameState, seat: Seat, deck: SkatDeck): SkatTip | nul
       return { action: a, cards: [a.card], text: `${label(a.card, deck)} legen.` };
   }
 }
+
+/** „A, B und C“. */
+const listCards = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} und ${xs[xs.length - 1]}`);

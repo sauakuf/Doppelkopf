@@ -2,7 +2,7 @@ import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey } from 
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Link } from './transport';
-import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules } from '../games/skat/skat-online';
+import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -79,11 +79,11 @@ export class SecretTable {
         vote() {},
         withdraw() {},
         presence() {},
-        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[]) => {
+        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown) => {
           if (this.core || this.skat) return;
           if (this.game === 'skat') {
             const r = [2, 4, 8, 12].includes(rounds) ? rounds : 4;
-            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(rules), rounds: r, level: sanitizeSkatLevel(level), tips: Array.isArray(tips) && tips.length > 0 }), this.clock);
+            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(rules), rounds: r, level: sanitizeSkatLevel(level), tips: Array.isArray(tips) && tips.length > 0, variant: sanitizeSkatVariant(variant) }), this.clock);
             this.humans = new Set(skat.table.session.players.filter((p) => !p.computer).map((p) => p.name));
             this.wireSkat(skat);
             return;

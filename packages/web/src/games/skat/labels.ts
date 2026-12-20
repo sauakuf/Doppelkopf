@@ -1,4 +1,4 @@
-import { type BauernKind, type BauernResult, type Declaration, type GameKind, type GameResult, type KontraLevel, BASE_VALUE, matadors, nullValue, type Card } from '@doppelkopf/skat-engine';
+import { type BauernKind, type BauernResult, type Declaration, type GameKind, type GameResult, type KontraLevel, type Suit, BASE_VALUE, SUITS, matadors, nullValue, type Card } from '@doppelkopf/skat-engine';
 import { type SkatDeck, suitName } from './cards';
 
 export function kindName(k: GameKind | BauernKind, deck: SkatDeck): string {
@@ -25,9 +25,9 @@ export const KONTRA_LABEL: Record<KontraLevel, string> = { kontra: 'Kontra', re:
  * Mindestwert einer Ansage mit den Karten des Alleinspielers (inklusive Skat bzw. gedrückter Karten),
  * ohne Schneider/Schwarz, die erst im Spiel entstehen. Für die Überreizt-Warnung.
  */
-export function minimumValue(d: Declaration, cards: readonly Card[]): number {
+export function minimumValue(d: Declaration, cards: readonly Card[], suits: readonly Suit[] = SUITS): number {
   if (d.kind === 'null') return nullValue(d);
-  const m = Math.abs(matadors(cards, d.kind));
+  const m = Math.abs(matadors(cards, d.kind, suits));
   const level = m + 1 + (d.hand ? 1 : 0) + (d.schneider ? 1 : 0) + (d.schwarz ? 1 : 0) + (d.ouvert ? 1 : 0);
   return level * BASE_VALUE[d.kind];
 }

@@ -123,7 +123,8 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         }
         const endpoint = await openHost(cfg, roomCode);
         const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, {
-          ...(game ? { game, maxPlayers: 4 } : {}),
+          // Skat: bis zu fünf (Skat zu fünft); normales Skat startet nur mit höchstens vier.
+          ...(game ? { game, maxPlayers: 5 } : {}),
           notify: { push: (id, kind) => sendPush(cfg.serverUrl, id, kind, roomCode), self: (kind) => void showLocalNotice(kind, roomCode) },
         });
         endpoint.onLink((l) => room.attach(l));

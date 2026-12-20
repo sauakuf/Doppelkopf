@@ -47,7 +47,7 @@ function fakeClock() {
 const opts = { rules: ISKO_RULES, rounds: 1, level: 'leicht' as const };
 
 function room3(names = ['Till', 'Anna']) {
-  const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, { game: 'skat', maxPlayers: 4 });
+  const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, { game: 'skat', maxPlayers: 5 });
   const guests = names.slice(1).map((n, i) => {
     const p = pair();
     room.attach(p.host);
@@ -163,6 +163,48 @@ describe('Skat online: Ablauf beim Gastgeber', () => {
     expect(t.next.seatPlayers).not.toContain(dealer);
     const v = skatViewFor(t, dealer);
     expect(v.game.hands.every((h) => h.every(isHiddenCard))).toBe(true);
+  });
+
+  it.each(['fuenf-geber-setzt-aus', 'fuenf-alle-spielen'] as const)('Skat zu fünft (%s): drei Menschen, zwei Computer, eine ganze Runde', (variant) => {
+    const { room, guests } = room3(['Till', 'Anna', 'Ben']);
+    const clock = fakeClock();
+    const core = new SkatHostCore(room, newOnlineSkatTable(room.names(), { ...opts, rules: KNEIPE_RULES, variant }, 5, 0), clock);
+    core.tempo = 0;
+    expect(core.table.session.players).toHaveLength(5);
+    expect(core.table.levels).toHaveLength(4);
+    expect(core.table.game.hands).toHaveLength(variant === 'fuenf-alle-spielen' ? 5 : 4);
+    // Mitspieler sehen nur die eigenen Karten.
+    const v = skatViewFor(core.table, 1);
+    const mine = v.next.seatPlayers.indexOf(1);
+    v.game.hands.forEach((h, s) => {
+      if (s !== mine) expect(h.every(isHiddenCard)).toBe(true);
+    });
+    const rng = createRng(4);
+    const humanMove = () => {
+      const t = core.table;
+      for (const p of [0, 1, 2]) {
+        const seat = t.next.seatPlayers.indexOf(p);
+        if (seat < 0) continue;
+        const a = skatBotAction(t.game, seat, 'leicht', rng);
+        if (!a) continue;
+        if (p === 0) core.act(0, a);
+        else guests[p - 1]!.guest.send({ t: 'act', action: a });
+        return true;
+      }
+      return false;
+    };
+    let guard = 0;
+    while (!core.table.session.finished && guard++ < 20000) {
+      if (core.table.game.phase === 'finished') {
+        const n = core.table.session.games.length;
+        core.markReady(0, n);
+        guests.forEach((g) => g.guest.send({ t: 'ready', game: n }));
+        continue;
+      }
+      if (!humanMove()) clock.run(1);
+    }
+    expect(core.table.session.finished).toBe(true);
+    expect(core.table.session.games).toHaveLength(5);
   });
 
   it('wer die Verbindung verliert, wird nach Abstimmung vertreten und bekommt den Platz zurück', () => {

@@ -25,7 +25,10 @@ export function replayStates(r: GameReport): GameState[] {
 }
 
 function role(g: GameState, s: Seat): string {
-  return s === vorhandOf(g) ? 'Vorhand' : s === mittelhandOf(g) ? 'Mittelhand' : s === hinterhandOf(g) ? 'Hinterhand' : '';
+  if (s === vorhandOf(g)) return 'Vorhand';
+  if (s === mittelhandOf(g)) return 'Mittelhand';
+  if (s === hinterhandOf(g)) return 'Hinterhand';
+  return `${((s - vorhandOf(g) + g.hands.length) % g.hands.length) + 1}. Hand`;
 }
 
 /** Ein Zug in Worten. */
@@ -33,7 +36,7 @@ export function actionText(a: GameAction, before: GameState, name: (s: number) =
   const who = name(a.seat);
   switch (a.type) {
     case 'bid':
-      return before.bidding.stage === 3 ? `${who} spielt (18).` : `${who} sagt ${a.value}.`;
+      return before.bidding.stage === 3 ? `${who} spielt (${a.value}).` : `${who} sagt ${a.value}.`;
     case 'hold':
       return `${who} hält ${before.bidding.value}.`;
     case 'pass':
@@ -106,7 +109,7 @@ export function SkatReplay({ report, names, deck, title, onClose }: { report: Ga
         <p role="status" className="replay-said">
           <b>{said}</b>
         </p>
-        {([0, 1, 2] as Seat[]).map((s) => (
+        {g.hands.map((_, s) => (
           <div key={s} className={`replay-seat ${g.turn === s ? 'active' : ''}`}>
             <div className="replay-who">
               <b>{name(s)}</b> <span className="small">{role(g, s)}{g.soloist === s && g.phase !== 'bidding' ? ' · Alleinspieler' : ''} · {g.tricks.filter((t) => t.winner === s).length} Stiche</span>

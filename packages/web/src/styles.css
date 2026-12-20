@@ -969,3 +969,27 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 }
 .recent-lists li { justify-content: flex-start; align-items: center; }
 .recent-lists summary { cursor: pointer; padding: 4px 0; }
+
+/* ---- Skat zu fünft: vier oder fünf aktive Spieler ---- */
+.table.skat4 { grid-template-areas: 'info info info' 'pile top .' 'left mid right' 'me me me'; grid-template-rows: auto auto 1fr auto; }
+.table.skat5 { grid-template-columns: minmax(70px, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(70px, 1fr); grid-template-areas: 'info info info info' 'pile topl topr .' 'left mid mid right' 'me me me me'; grid-template-rows: auto auto 1fr auto; }
+.opp.topl { grid-area: topl; }
+.opp.topr { grid-area: topr; }
+.table.skat4 .skat-pile, .table.skat5 .skat-pile { flex-wrap: wrap; align-self: start; }
+.table.skat4 .skat-pile img, .table.skat5 .skat-pile img { width: calc(var(--cw) * 0.5); }
+.trick.four { width: calc(var(--cw) * 3); height: calc(var(--ch) * 2.05); }
+.trick.five { width: calc(var(--cw) * 4.2); height: calc(var(--ch) * 2.1); }
+.tc.topl { left: 30%; top: 0; transform: translateX(-50%) rotate(-5deg); }
+.tc.topr { left: 70%; top: 0; transform: translateX(-50%) rotate(4deg); }
+.trick.five .tc.left, .trick.five .tc.right { top: 58%; }
+.table.skat4 .opp .backs img, .table.skat5 .opp .backs img { width: calc(var(--cw) * 0.36); }
+.table.skat5 .opp.topl .backs img, .table.skat5 .opp.topr .backs img { margin-left: calc(var(--cw) * -0.28); }
+.table.skat4 .skat-hand .card, .table.skat5 .skat-hand .card { min-width: 0; }
+@media (max-width: 600px) {
+  .table.skat4, .table.skat5 { grid-template-columns: minmax(64px, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(64px, 1fr); }
+  .table.skat4 { grid-template-areas: 'info info info info' 'pile top top .' 'left mid mid right' 'me me me me'; }
+  .table.skat4 .opp .seatinfo, .table.skat5 .opp .seatinfo { padding: 3px 4px; font-size: min(0.8125rem, 3.6vw); }
+  .table.skat4 .opp .seatinfo .badge, .table.skat5 .opp .seatinfo .badge { padding: 1px 4px; font-size: min(0.7rem, 3.1vw); }
+  .table.skat5 .opp.topl .backs img, .table.skat5 .opp.topr .backs img { width: calc(var(--cw) * 0.26); margin-left: calc(var(--cw) * -0.2); }
+  .trick.four, .trick.five { width: min(calc(var(--cw) * 3), 100%); }
+}

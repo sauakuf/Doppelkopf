@@ -29,7 +29,7 @@ export type ToHost =
   /** Schnell-Emoji, erscheint kurz neben dem eigenen Namen. */
   | { t: 'emoji'; e: string }
   /** Nur am Server-Tisch, von Teilnehmer 0. */
-  | { t: 'start'; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[] };
+  | { t: 'start'; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[]; variant?: string };
 
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
 export type ToClient =

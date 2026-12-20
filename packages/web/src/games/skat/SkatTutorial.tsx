@@ -120,6 +120,24 @@ const PAGES: Page[] = [
     ),
   },
   {
+    title: 'Skat zu fünft',
+    body: (deck) => (
+      <>
+        <p>
+          Für fünf Leute kommen zwei Farben dazu: <b>Voll</b> (schwarzer Kreis, Grundwert 13, über Kreuz) und <b>Leer</b> (roter leerer Kreis, Grundwert 8, unter Karo). Das sind 48 Karten und <b>180 Augen</b>.
+        </p>
+        <Cards deck={deck} cards={[c('voll', 'B'), c('kreuz', 'B'), c('pik', 'B'), c('herz', 'B'), c('karo', 'B'), c('leer', 'B')]} />
+        <p>
+          Es gibt sechs Buben, der Voll-Bube ist der höchste. Spitzen zählen wie gewohnt, nur gibt es mehr davon. Gereizt wird ab <b>16</b> (Leer mit oder ohne 1). Gewonnen hat der Alleinspieler mit <b>91 Augen</b>, Schneider ist bei 45 Augen.
+        </p>
+        <p>
+          <b>Geber setzt aus:</b> Vier spielen mit je 11 Karten, 4 liegen im Skat. <b>Alle spielen:</b> Alle fünf spielen mit je 9 Karten, 3 liegen im Skat. Gedrückt werden so viele Karten, wie im Skat lagen. Bei Seeger-Fabian bekommt jeder Gegenspieler für ein verlorenes Spiel 30 Punkte, wenn vier spielen, und 20, wenn fünf spielen.
+        </p>
+        <p className="small">Feste Regeln gibt es dafür nicht. Diese Fassung überträgt die Skatordnung auf sechs Farben, ähnlich dem Spiel SCHALK.</p>
+      </>
+    ),
+  },
+  {
     title: 'Bauernskat',
     body: () => (
       <>

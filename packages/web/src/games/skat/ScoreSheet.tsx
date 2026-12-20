@@ -51,7 +51,19 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
   const sums = session.players.map(() => 0);
   const wl = wonLost(session);
   const sf = session.settings.rules.scoring === 'seeger-fabian';
-  const bonus = session.players.length === 4 ? 30 : 40;
+  // Prämie aus verlorenen Spielen der anderen, so wie sie je Spiel verbucht wurde (40, 30 oder 20 je Gegenspieler).
+  const bonusOf = session.players.map(() => 0);
+  const bonusValues = new Set<number>();
+  for (const g of session.games) {
+    const r = g.report.result;
+    if (r.type !== 'spiel' || r.won) continue;
+    g.seatPlayers.forEach((p, seat) => {
+      if (seat === r.soloist) return;
+      bonusOf[p]! += r.scores[seat] ?? 0;
+      if (r.scores[seat]) bonusValues.add(r.scores[seat]!);
+    });
+  }
+  const bonus = bonusValues.size === 1 ? [...bonusValues][0]! : session.players.length === 4 ? 30 : 40;
   const [replay, setReplay] = useState<number | null>(null);
   const shown = replay !== null ? session.games[replay] : undefined;
   if (shown)
@@ -142,8 +154,8 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
                     <th scope="row" colSpan={3}>
                       Verlorene Spiele der anderen × {bonus}
                     </th>
-                    {wl.map((_, i) => (
-                      <td key={i}>{signed(wl.reduce((s, x, j) => s + (j === i ? 0 : x.lost), 0) * bonus)}</td>
+                    {bonusOf.map((v, i) => (
+                      <td key={i}>{signed(v)}</td>
                     ))}
                   </tr>
                 </>

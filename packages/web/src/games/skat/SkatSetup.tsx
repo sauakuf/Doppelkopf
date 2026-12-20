@@ -5,15 +5,33 @@ import {
   type BockTrigger,
   type RuleSet,
   type SkatBotLevel,
+  type SkatVariant,
   BAUERN_BOT_LEVELS,
   BAUERN_RULES,
   BOCK_TRIGGERS,
   ISKO_RULES,
   KNEIPE_RULES,
   SKAT_BOT_LEVELS,
+  tablePlaces,
 } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
-import type { SkatTableOptions } from './skat-table';
+import { BOT_NAMES, type SkatTableOptions } from './skat-table';
+
+/** Tischformen zur Auswahl. */
+export const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = [
+  { id: 'normal', name: 'Zu dritt', text: 'Normales Skat mit 32 Karten.' },
+  {
+    id: 'fuenf-geber-setzt-aus',
+    name: 'Zu fünft, Geber setzt aus',
+    text: 'Mit Voll (13, über Kreuz) und Leer (8, unter Karo), 48 Karten. Vier spielen mit je 11 Karten, 4 liegen im Skat.',
+  },
+  {
+    id: 'fuenf-alle-spielen',
+    name: 'Zu fünft, alle spielen',
+    text: 'Mit Voll und Leer, 48 Karten. Alle fünf spielen mit je 9 Karten, 3 liegen im Skat.',
+  },
+];
+const VARIANT_IDS = SKAT_VARIANTS.map((v) => v.id);
 
 export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
 const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
@@ -41,13 +59,14 @@ const PRESETS: { id: string; name: string; text: string; rules: RuleSet }[] = [
 
 const SETUP_KEY = 'skat.setup.v1';
 export function loadSetup(): SkatTableOptions {
-  const d: SkatTableOptions = { rules: ISKO_RULES, rounds: 4, levels: ['mittel', 'mittel'] };
+  const d: SkatTableOptions = { rules: ISKO_RULES, rounds: 4, levels: ['mittel', 'mittel', 'mittel', 'mittel'], variant: 'normal' };
   try {
     const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SkatTableOptions>;
     return {
       rules: { ...ISKO_RULES, ...(r.rules ?? {}), bockTriggers: { ...ISKO_RULES.bockTriggers, ...(r.rules?.bockTriggers ?? {}) } },
       rounds: [2, 4, 8, 12].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
-      levels: Array.isArray(r.levels) && r.levels.length === 2 && r.levels.every((l) => SKAT_BOT_LEVELS.includes(l)) ? (r.levels as [SkatBotLevel, SkatBotLevel]) : d.levels,
+      levels: d.levels.map((l, i) => (Array.isArray(r.levels) && SKAT_BOT_LEVELS.includes(r.levels[i] as SkatBotLevel) ? r.levels[i]! : (r.levels?.[0] && SKAT_BOT_LEVELS.includes(r.levels[0]) ? r.levels[0] : l))),
+      variant: VARIANT_IDS.includes(r.variant as SkatVariant) ? r.variant : 'normal',
     };
   } catch {
     return d;
@@ -92,7 +111,7 @@ export function SkatRulesEditor({ rules, onChange }: { rules: RuleSet; onChange:
       <Check label="Schieberamsch" hint="Skat aufnehmen und zwei Karten weiterschieben, jedes Schieben verdoppelt" checked={rules.schieberamsch} disabled={!rules.ramsch} onChange={(v) => set({ schieberamsch: v })} />
       <Check label="Buben dürfen geschoben werden" checked={rules.schiebenBuben} disabled={!rules.ramsch || !rules.schieberamsch} onChange={(v) => set({ schiebenBuben: v })} />
       <Check label="Jungfrau verdoppelt" hint="wer keinen Stich macht" checked={rules.ramschJungfrau} disabled={!rules.ramsch} onChange={(v) => set({ ramschJungfrau: v })} />
-      <Check label="Durchmarsch" hint="alle Stiche: +120" checked={rules.ramschDurchmarsch} disabled={!rules.ramsch} onChange={(v) => set({ ramschDurchmarsch: v })} />
+       <Check label="Durchmarsch" hint="alle Stiche: alle Augen als Pluspunkte" checked={rules.ramschDurchmarsch} disabled={!rules.ramsch} onChange={(v) => set({ ramschDurchmarsch: v })} />
       <h4 className="sub">Kontra und Re</h4>
       <Check label="Kontra/Re erlaubt" checked={rules.kontra} onChange={(v) => set({ kontra: v })} />
       {rules.kontra && (
@@ -100,7 +119,7 @@ export function SkatRulesEditor({ rules, onChange }: { rules: RuleSet; onChange:
           <label className="field">
             Wer darf Kontra sagen?
             <select value={rules.kontraWho} onChange={(e) => set({ kontraWho: e.target.value as RuleSet['kontraWho'] })}>
-              <option value="gereizt">Nur wer mindestens 18 gereizt hat</option>
+              <option value="gereizt">Nur wer mitgereizt hat (mindestens 18, zu fünft 16)</option>
               <option value="alle">Jeder Gegenspieler</option>
             </select>
           </label>
@@ -144,6 +163,7 @@ export function SkatRulesEditor({ rules, onChange }: { rules: RuleSet; onChange:
 
 export function SkatSetup({ onStart, onCancel }: { onStart: (o: SkatTableOptions) => void; onCancel: () => void }) {
   const [o, setO] = useState(loadSetup);
+  const places = tablePlaces(o.variant ?? 'normal');
   return (
     <Dialog title="Neue Skatliste" onClose={onCancel}>
       <form
@@ -157,22 +177,32 @@ export function SkatSetup({ onStart, onCancel }: { onStart: (o: SkatTableOptions
           onStart(o);
         }}
       >
-        <p>Du spielst zu dritt gegen zwei Computer. Eine Runde heißt: jeder gibt einmal.</p>
+        <div className="choices" role="group" aria-label="Tisch">
+          {SKAT_VARIANTS.map((v) => (
+            <button key={v.id} type="button" className="choice" aria-pressed={(o.variant ?? 'normal') === v.id} onClick={() => setO({ ...o, variant: v.id })}>
+              <b>{v.name}</b>
+              <span className="small">{v.text}</span>
+            </button>
+          ))}
+        </div>
+        <p>
+          {places === 3 ? 'Du spielst zu dritt gegen zwei Computer.' : 'Ihr seid zu fünft: du und vier Computer.'} Eine Runde heißt: jeder gibt einmal.
+        </p>
         <label className="field">
           Runden
           <select value={o.rounds} onChange={(e) => setO({ ...o, rounds: Number(e.target.value) })}>
             {[2, 4, 8, 12].map((n) => (
               <option key={n} value={n}>
-                {n} ({n * 3} Spiele)
+                {n} ({n * places} Spiele)
               </option>
             ))}
           </select>
         </label>
         <h3 className="sub">Computergegner</h3>
-        {o.levels.map((l, i) => (
+        {o.levels.slice(0, places - 1).map((l, i) => (
           <label key={i} className="field">
-            {i === 0 ? 'Lotte' : 'Herbert'}
-            <select value={l} onChange={(e) => setO({ ...o, levels: o.levels.map((x, j) => (j === i ? e.target.value : x)) as [SkatBotLevel, SkatBotLevel] })}>
+            {BOT_NAMES[i]}
+            <select value={l} onChange={(e) => setO({ ...o, levels: o.levels.map((x, j) => (j === i ? (e.target.value as SkatBotLevel) : x)) })}>
               {SKAT_BOT_LEVELS.map((b) => (
                 <option key={b} value={b}>
                   {SKAT_LEVEL_LABEL[b]}

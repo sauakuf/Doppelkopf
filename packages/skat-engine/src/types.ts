@@ -1,9 +1,14 @@
 import type { Card, CardId, Suit } from './cards.js';
+import type { SkatVariant } from './format.js';
 
-/** Sitzplatz 0–2 im Uhrzeigersinn. Der linke Nachbar von Sitz s ist (s + 1) % 3. */
-export type Seat = 0 | 1 | 2;
+/**
+ * Sitzplatz im Uhrzeigersinn, 0 bis Spielerzahl − 1. Der linke Nachbar von Sitz s ist (s + 1) % n.
+ * Normales Skat hat drei Sitze (0–2).
+ */
+export type Seat = number;
 export const SEATS: readonly Seat[] = [0, 1, 2];
-export const nextSeat = (s: Seat): Seat => ((s + 1) % 3) as Seat;
+export const nextSeat = (s: Seat, players = 3): Seat => (s + 1) % players;
+export const seatsOf = (players: number): Seat[] => Array.from({ length: players }, (_, i) => i);
 
 /** Spielart. Ramsch wird nur gespielt, wenn alle passen (Hausregel) oder in einer Ramschrunde. */
 export type GameKind = Suit | 'grand' | 'null' | 'ramsch';
@@ -96,8 +101,13 @@ export const KNEIPE_RULES: RuleSet = { ...ISKO_RULES, ramsch: true, kontra: true
 export interface GameConfig {
   rules: RuleSet;
   dealer: Seat;
-  /** Spieler am Tisch (3 oder 4; bei 4 setzt der Geber aus). Bestimmt die Seeger-Fabian-Prämie (40 bzw. 30). */
-  tableSize: 3 | 4;
+  /**
+   * Spieler am Tisch (3 oder 4; bei 4 setzt der Geber aus; Skat zu fünft: 5). Bestimmt die
+   * Seeger-Fabian-Prämie je Gegenspieler.
+   */
+  tableSize: number;
+  /** Blatt und Spielerzahl (fehlt: normales Skat zu dritt). */
+  variant?: SkatVariant;
   /** Faktor aus Bockrunden (1 = keine). */
   bockFactor: number;
   /** Ramschrunde: Es wird ohne Reizen Ramsch gespielt. */
@@ -114,8 +124,8 @@ export type GameAction =
   | { type: 'pickup'; seat: Seat }
   /** Schieberamsch: den Skat ungesehen weitergeben. */
   | { type: 'schieben'; seat: Seat }
-  /** Alleinspieler drückt zwei Karten (Schieberamsch: schiebt sie weiter). */
-  | { type: 'discard'; seat: Seat; cards: [CardId, CardId] }
+  /** Alleinspieler drückt so viele Karten, wie im Skat lagen (Schieberamsch: schiebt sie weiter). */
+  | { type: 'discard'; seat: Seat; cards: CardId[] }
   | { type: 'declare'; seat: Seat; declaration: Declaration }
   | { type: 'kontra'; seat: Seat; level: KontraLevel }
   | { type: 'play'; seat: Seat; card: CardId };
@@ -140,13 +150,18 @@ export interface BiddingState {
   listener: Seat;
   /** Höchster gehaltener bzw. gesagter Wert (0 = noch keiner). */
   value: number;
-  /** 1: Mittelhand sagt Vorhand; 2: Hinterhand sagt dem Gewinner. 3: Vorhand allein nach zweimal Passe. */
+  /**
+   * 1: Mittelhand sagt Vorhand; 2: Hinterhand (und bei mehr Spielern jeder weitere) sagt dem Gewinner;
+   * 3: Vorhand allein, nachdem alle anderen gepasst haben.
+   */
   stage: 1 | 2 | 3;
+  /** Wie vielter Spieler ab Vorhand gerade sagt (fehlt bei alten Spielständen: aus `stage`). */
+  sayerIndex?: number;
   /** Wartet auf die Antwort des Hörenden. */
   awaitingAnswer: boolean;
   passed: Seat[];
   /** Höchster Wert, den jeder Sitz gesagt oder gehalten hat (für "Kontra nur ab 18"). */
-  reached: [number, number, number];
+  reached: number[];
 }
 
 export interface KontraRecord {
@@ -162,8 +177,8 @@ export interface GameResult {
   bid: number;
   won: boolean;
   /** Augen des Alleinspielers (inkl. Skat) bzw. je Sitz im Ramsch. */
-  eyes: [number, number, number];
-  tricks: [number, number, number];
+  eyes: number[];
+  tricks: number[];
   /** Spitzen: positiv "mit", negativ "ohne" (0 bei Null und Ramsch). */
   matadors: number;
   /** Gewinnstufen-Faktor (Spitzen + Spiel + Hand + Schneider …), bei Null und Ramsch 0. */
@@ -176,7 +191,7 @@ export interface GameResult {
   /** Eintrag in der Spielliste: +Spielwert oder −2 × Spielwert (Ramsch: Minuspunkte des Verlierers). */
   listValue: number;
   /** Punkte je Sitz nach der gewählten Wertung (Seeger-Fabian inklusive ±50 und Gegenspielerprämie). */
-  scores: [number, number, number];
+  scores: number[];
   /** Faktor aus Kontra/Re (1, 2, 4, 8, 16). */
   kontraFactor: number;
   bockFactor: number;
@@ -188,7 +203,7 @@ export interface GameResult {
 
 export interface GameState {
   config: GameConfig;
-  /** Starthände (je 10 Karten) und Skat, Grundlage für den Spielbericht. */
+  /** Starthände und Skat, Grundlage für den Spielbericht. */
   initialHands: Card[][];
   initialSkat: Card[];
   hands: Card[][];

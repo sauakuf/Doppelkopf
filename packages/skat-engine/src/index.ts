@@ -1,4 +1,5 @@
 export * from './cards.js';
+export * from './format.js';
 export * from './random.js';
 export * from './rules.js';
 export * from './types.js';

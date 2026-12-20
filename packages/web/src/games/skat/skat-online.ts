@@ -7,15 +7,20 @@
  * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
-import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type Seat, type SkatBotLevel, createSession, sameCard } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type Seat, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { BOT_NAMES, type SkatTable, botDelay, humanSeat, playerAt, skatAct, skatBotMove, skatNextGame, startGame } from './skat-table';
 
 /** Kennung des Spiels in den Online-Nachrichten (Doppelkopf hat keine). */
 export const SKAT_GAME = 'skat' as const;
-/** Skat online: höchstens vier Menschen (zu viert setzt der Geber aus). Freie Plätze bis drei füllen Computer. */
-export const SKAT_MAX_PLAYERS = 4;
+/**
+ * Skat online: höchstens vier Menschen (zu viert setzt der Geber aus), Skat zu fünft fünf. Freie Plätze
+ * füllen Computer. Der Raum lässt fünf herein; normales Skat startet nur mit höchstens vier.
+ */
+export const SKAT_MAX_PLAYERS = 5;
+/** Höchstzahl Menschen je Variante. */
+export const maxHumans = (v: SkatVariant = 'normal') => (v === 'normal' ? 4 : tablePlaces(v));
 
 export interface OnlineSkatTable extends SkatTable {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
@@ -39,6 +44,8 @@ export interface OnlineSkatOptions {
   level: SkatBotLevel;
   /** Tipps erlaubt. */
   tips?: boolean;
+  /** Skat zu fünft. */
+  variant?: SkatVariant;
 }
 
 /**
@@ -64,13 +71,17 @@ export function sanitizeSkatRules(raw: unknown): RuleSet {
 }
 
 export const sanitizeSkatLevel = (x: unknown): SkatBotLevel => (SKAT_BOT_LEVELS.includes(x as SkatBotLevel) ? (x as SkatBotLevel) : 'mittel');
+export const sanitizeSkatVariant = (x: unknown): SkatVariant => (typeof x === 'string' && x in FORMATS ? (x as SkatVariant) : 'normal');
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
-/** Neue Liste für die Menschen im Raum (1–4); bei weniger als drei kommen Computer dazu. */
-export function newOnlineSkatTable(names: readonly string[], o: OnlineSkatOptions, seed = randomSeed(), firstDealer = Math.floor(Math.random() * Math.max(3, names.length))): OnlineSkatTable {
-  const humans = names.slice(0, SKAT_MAX_PLAYERS);
-  const session = createSession(humans, { playerCount: humans.length, rounds: o.rounds, rules: o.rules }, { firstDealer });
+/** Neue Liste für die Menschen im Raum (1–4, zu fünft 1–5); freie Plätze bekommen Computer. */
+export function newOnlineSkatTable(names: readonly string[], o: OnlineSkatOptions, seed = randomSeed(), firstDealer?: number): OnlineSkatTable {
+  const variant = o.variant ?? 'normal';
+  const humans = names.slice(0, maxHumans(variant));
+  const places = Math.max(tablePlaces(variant), humans.length);
+  const settings = { playerCount: humans.length, rounds: o.rounds, rules: o.rules, ...(variant === 'normal' ? {} : { variant }) };
+  const session = createSession(humans, settings, { firstDealer: firstDealer ?? Math.floor(Math.random() * places) });
   const taken = new Set(humans);
   let bot = 0;
   for (let i = humans.length; i < session.players.length; i++) {
@@ -79,7 +90,7 @@ export function newOnlineSkatTable(names: readonly string[], o: OnlineSkatOption
     taken.add(session.players[i]!.name);
     bot++;
   }
-  return { session, ...startGame(session, seed), levels: [o.level, o.level], seed, standIns: [], ...(o.tips ? { tips: true } : {}) };
+  return { session, ...startGame(session, seed), levels: session.players.slice(1).map(() => o.level), seed, standIns: [], ...(o.tips ? { tips: true } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -109,7 +120,7 @@ export function skatViewFor(t: OnlineSkatTable, p: number): OnlineSkatTable {
     hands: g.hands.map((h, s) => (s === seat || (ouvert && s === g.soloist) ? h : hide(h))),
     skat: hide(g.skat),
     discarded: ownDiscard ? g.discarded : hide(g.discarded),
-    actions: g.actions.map((a) => (a.type === 'discard' && a.seat !== seat ? { ...a, cards: ['?', '?'] } : a)),
+    actions: g.actions.map((a) => (a.type === 'discard' && a.seat !== seat ? { ...a, cards: a.cards.map(() => '?') } : a)),
   };
   return { ...t, seed: 0, game };
 }

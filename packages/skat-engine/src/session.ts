@@ -1,12 +1,18 @@
 import { createReport, type GameReport } from './report.js';
-import { DEFAULT_RULES, type GameConfig, type GameState, type RuleSet, type Seat } from './types.js';
+import { type SkatVariant, FORMATS, tablePlaces } from './format.js';
+import { DEFAULT_RULES, type GameConfig, type GameState, type RuleSet } from './types.js';
 
 export interface SkatTableSettings {
-  /** Menschen am Tisch, 1–4. Bei weniger als 3 füllen Computer auf, bei 4 setzt der Geber aus. */
+  /**
+   * Menschen am Tisch. Normal 1–4: bei weniger als 3 füllen Computer auf, bei 4 setzt der Geber aus.
+   * Skat zu fünft: 1–5, Computer füllen auf 5 auf.
+   */
   playerCount: number;
   /** Runden; eine Runde = jeder hat einmal gegeben. */
   rounds: number;
   rules: RuleSet;
+  /** Blatt und Spielerzahl (fehlt: normales Skat). */
+  variant?: SkatVariant;
 }
 
 export const DEFAULT_SKAT_TABLE_SETTINGS: SkatTableSettings = { playerCount: 3, rounds: 12, rules: DEFAULT_RULES };
@@ -18,8 +24,8 @@ export interface SessionPlayer {
 
 export interface SessionGame {
   report: GameReport;
-  /** Welcher Tischspieler (Index in `players`) auf Spielsitz 0–2 saß. */
-  seatPlayers: [number, number, number];
+  /** Welcher Tischspieler (Index in `players`) auf Spielsitz 0, 1, 2 … saß. */
+  seatPlayers: number[];
 }
 
 export interface SessionState {
@@ -42,7 +48,7 @@ export interface SessionState {
 
 export interface NextGame {
   config: GameConfig;
-  seatPlayers: [number, number, number];
+  seatPlayers: number[];
 }
 
 export function createSession(
@@ -51,9 +57,11 @@ export function createSession(
   options: { firstDealer?: number } = {},
 ): SessionState {
   if (names.length !== settings.playerCount) throw new Error('Anzahl Namen passt nicht zur Spieleranzahl');
-  if (names.length < 1 || names.length > 4) throw new Error('Skat wird mit 1–4 Menschen gespielt');
+  const places = tablePlaces(settings.variant ?? 'normal');
+  const max = places === 3 ? 4 : places;
+  if (names.length < 1 || names.length > max) throw new Error(`Skat wird mit 1–${max} Menschen gespielt`);
   const players: SessionPlayer[] = names.map((name) => ({ name, computer: false }));
-  for (let i = 1; players.length < 3; i++) players.push({ name: `Computer ${i}`, computer: true });
+  for (let i = 1; players.length < places; i++) players.push({ name: `Computer ${i}`, computer: true });
   return {
     settings: JSON.parse(JSON.stringify(settings)) as SkatTableSettings,
     players,
@@ -79,16 +87,19 @@ export function bockFactorOf(s: SessionState): number {
 export function nextGame(s: SessionState): NextGame | null {
   if (s.finished || s.dealsDone >= totalDeals(s)) return null;
   const n = s.players.length;
-  // Die drei Spieler links vom Geber; bei 3 Spielern ist der Geber selbst Sitz 2 (Hinterhand).
-  const seatPlayers = [1, 2, 3].map((i) => (s.dealer + i) % n) as [number, number, number];
+  const variant = s.settings.variant ?? 'normal';
+  const active = FORMATS[variant].players;
+  // Die aktiven Spieler links vom Geber; spielt der Geber mit, ist er der letzte Sitz (Hinterhand).
+  const seatPlayers = Array.from({ length: active }, (_, i) => (s.dealer + i + 1) % n);
   return {
     seatPlayers,
     config: {
       rules: JSON.parse(JSON.stringify(s.settings.rules)) as RuleSet,
-      dealer: 2 as Seat,
-      tableSize: n === 4 ? 4 : 3,
+      dealer: active - 1,
+      tableSize: n,
       bockFactor: bockFactorOf(s),
       forceRamsch: s.ramschDeals > 0,
+      ...(variant === 'normal' ? {} : { variant }),
     },
   };
 }

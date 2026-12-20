@@ -9,11 +9,14 @@ import {
   cardId,
   checkDeclaration,
   currentWinningPlayIndex,
+  formatOf,
   hinterhandOf,
+  kindsOf,
   legalBids,
   legalKontra,
   legalPlays,
   maxBid,
+  minBidOf,
   mittelhandOf,
   sameCard,
   sortHand,
@@ -31,15 +34,23 @@ export function CardImg({ card, deck, className }: { card: Card; deck: SkatDeck;
   return <img className={className} src={skatCardSrc(card, deck)} alt="" draggable={false} />;
 }
 
-/** Bildschirmposition eines Sitzes aus Sicht des Menschen bei drei Spielern. */
-const POS3 = ['bottom', 'left', 'right'] as const;
-const posOf3 = (seat: number, human: number) => POS3[(seat - human + 3) % 3]!;
+/** Bildschirmposition eines Sitzes aus Sicht des Menschen, je nach Zahl der aktiven Spieler. */
+const POS: Record<number, readonly string[]> = {
+  3: ['bottom', 'left', 'right'],
+  4: ['bottom', 'left', 'top', 'right'],
+  5: ['bottom', 'left', 'topl', 'topr', 'right'],
+};
+const posOf = (seat: number, human: number, n: number) => POS[n]![(seat - human + n) % n]!;
+const TRICK_CLASS: Record<number, string> = { 3: 'three', 4: 'four', 5: 'five' };
+const NUM_WORD = ['null', 'eine', 'zwei', 'drei', 'vier', 'fünf'];
 
 function roleOf(g: GameState, s: Seat): string {
   if (s === vorhandOf(g)) return 'Vorhand';
   if (s === mittelhandOf(g)) return 'Mittelhand';
   if (s === hinterhandOf(g)) return 'Hinterhand';
-  return '';
+  // Mehr als drei Spieler (Skat zu fünft): die Plätze zwischen Mittelhand und Hinterhand.
+  const k = (s - vorhandOf(g) + g.hands.length) % g.hands.length;
+  return `${k + 1}. Hand`;
 }
 
 /** Was ein Sitz beim Reizen zuletzt gesagt hat. */
@@ -90,20 +101,23 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
   const [tip, setTip] = useState<SkatTip | null>(null);
   useEffect(() => setTip(null), [g.actions.length, table.session.dealsDone]);
 
-  // Zu viert setzt der Geber aus: Er schaut zu, unten sitzt dann Hinterhand.
+  const f = formatOf(g);
+  const n = f.players;
+  // Setzt der Geber aus (zu viert, Skat zu fünft mit vier Spielern), schaut er zu; unten sitzt dann Hinterhand.
   const watching = h < 0;
-  const pov = (watching ? 2 : h) as Seat;
+  const pov = (watching ? n - 1 : h) as Seat;
+  const dealerPlays = g.config.tableSize <= n;
   const myTurn = !watching && g.turn === h;
   const legal = g.phase === 'playing' && myTurn ? legalPlays(g) : [];
   const hand = watching ? [] : sortHand(g.hands[h]!, g.kind);
-  const others = ([0, 1, 2] as Seat[]).filter((s) => s !== pov);
+  const others = Array.from({ length: n }, (_, i) => i).filter((s) => s !== pov);
 
   const onCard = (c: Card) => {
     if (g.phase === 'playing' && myTurn && legal.some((x) => sameCard(x, c))) act({ type: 'play', seat: h, card: cardId(c) });
     else if (g.phase === 'discard' && myTurn) {
       if (g.kind === 'ramsch' && !canSchieben(g, c)) return;
       const id = cardId(c);
-      setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < 2 ? [...p, id] : [p[1]!, id]));
+      setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < f.skatSize ? [...p, id] : [...p.slice(1), id]));
     }
   };
 
@@ -123,12 +137,12 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
   const gameNo = Math.min(table.session.dealsDone + 1, totalDeals(table.session));
   return (
     <main className="layout skat-layout">
-      <section className="table skat3" aria-label="Spieltisch">
+      <section className={`table skat${n}`} aria-label="Spieltisch">
         <div className="skat-info" aria-live="polite">
           <span>
             {table.session.finished ? `Liste beendet nach ${table.session.games.length} Spielen` : `Spiel ${gameNo} von ${totalDeals(table.session)}`}
           </span>
-          {g.config.tableSize === 4 && !watching && <span>{table.session.players[table.session.dealer]?.name} gibt und setzt aus</span>}
+          {!dealerPlays && !watching && <span>{table.session.players[table.session.dealer]?.name} gibt und setzt aus</span>}
           {g.config.bockFactor > 1 && <span className="badge kontra">Bock ×{g.config.bockFactor}</span>}
           {g.config.forceRamsch && <span className="badge">Ramschrunde</span>}
           {g.declaration && g.soloist !== null && (
@@ -163,12 +177,12 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
           ) : null}
         </div>
         {others.map((s) => (
-          <div key={s} className={`opp ${posOf3(s, pov)}`}>
+          <div key={s} className={`opp ${posOf(s, pov, n)}`}>
             <div className={`seatinfo ${g.turn === s ? 'active' : ''}`}>
               <b>{name(s)}</b>
               <span className="badges">
                 <span className="badge quiet">{roleOf(g, s)}</span>
-                {s === hinterhandOf(g) && g.config.tableSize === 3 && <span className="badge quiet">gibt</span>}
+                {s === hinterhandOf(g) && dealerPlays && <span className="badge quiet">gibt</span>}
                 {g.phase === 'bidding' && bidStatus(g, s) && <span className="badge said">{bidStatus(g, s)}</span>}
                 {g.soloist === s && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
               </span>
@@ -192,13 +206,13 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
           </div>
         ))}
         <div className="trickzone">
-          <div className={`trick three ${showingLast ? 'done' : ''}`} role="group" aria-label={showingLast ? 'Letzter Stich' : 'Stich'}>
+          <div className={`trick ${TRICK_CLASS[n]} ${showingLast ? 'done' : ''}`} role="group" aria-label={showingLast ? 'Letzter Stich' : 'Stich'}>
             {plays.map((p, i) => (
               <span
                 key={cardId(p.card)}
                 role="img"
                 aria-label={`${name(p.seat)}: ${skatCardLabel(p.card, deck)}`}
-                className={`tc ${posOf3(p.seat, pov)} ${i === best ? 'best' : ''}`}
+                className={`tc ${posOf(p.seat, pov, n)} ${i === best ? 'best' : ''}`}
                 style={{ zIndex: i + 1 }}
               >
                 <CardImg card={p.card} deck={deck} />
@@ -207,7 +221,7 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
           </div>
           <p className="status">
             {status}
-            {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, 10)}</span>}
+            {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, f.handSize)}</span>}
           </p>
         </div>
         <div className="me">
@@ -235,7 +249,7 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
             <b>Du</b>
             <span className="badges">
               <span className="badge quiet">{roleOf(g, h)}</span>
-              {h === hinterhandOf(g) && g.config.tableSize === 3 && <span className="badge quiet">gibst</span>}
+              {h === hinterhandOf(g) && dealerPlays && <span className="badge quiet">gibst</span>}
               {g.phase === 'bidding' && bidStatus(g, h) && <span className="badge said">{bidStatus(g, h).replace('sagt', 'sagst').replace('hält', 'hältst')}</span>}
               {g.soloist === h && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
             </span>
@@ -277,8 +291,6 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
   );
 }
 
-const KINDS: Declaration['kind'][] = ['kreuz', 'pik', 'herz', 'karo', 'grand', 'null'];
-
 function ActionPanel({
   table,
   me,
@@ -307,6 +319,7 @@ function ActionPanel({
   name: (s: number) => string;
 }) {
   const g = table.game;
+  const f = formatOf(g);
   const h = humanSeat(table, me);
   const myTurn = h >= 0 && g.turn === h;
   const hand = g.hands[h] ?? [];
@@ -371,8 +384,9 @@ function ActionPanel({
 
   if (g.phase === 'bidding') {
     const b = g.bidding;
-    const est = maxBid(hand);
-    const tip = <p className="small">Schätzung für dein Blatt: {est >= 18 ? `bis etwa ${est}` : 'eher passen'}.</p>;
+    const est = maxBid(hand, f);
+    const min = minBidOf(f);
+    const tip = <p className="small">Schätzung für dein Blatt: {est >= min ? `bis etwa ${est}` : 'eher passen'}.</p>;
     if (b.awaitingAnswer) {
       return (
         <div className="panel bid-panel">
@@ -395,8 +409,8 @@ function ActionPanel({
           <p>Die anderen haben gepasst. Möchtest du spielen?</p>
           {tip}
           <div className="row">
-            <button className="primary" onClick={() => act({ type: 'bid', seat: h, value: 18 })}>
-              Ich spiele (18)
+            <button className="primary" onClick={() => act({ type: 'bid', seat: h, value: min })}>
+              Ich spiele ({min})
             </button>
             <button onClick={() => act({ type: 'pass', seat: h })}>{g.config.rules.ramsch ? 'Passe (Ramsch)' : 'Passe (neu geben)'}</button>
           </div>
@@ -444,7 +458,7 @@ function ActionPanel({
     return (
       <div className="panel">
         <p>
-          Schieberamsch{n ? ` (schon ${n}× geschoben)` : ''}: Skat aufnehmen und zwei Karten weiterschieben, oder ungesehen weitergeben?
+          Schieberamsch{n ? ` (schon ${n}× geschoben)` : ''}: Skat aufnehmen und {NUM_WORD[f.skatSize]} Karten weiterschieben, oder ungesehen weitergeben?
         </p>
         <div className="row">
           <button className="primary" onClick={() => act({ type: 'pickup', seat: h })}>
@@ -458,20 +472,21 @@ function ActionPanel({
 
   if (g.phase === 'discard') {
     const ramsch = g.kind === 'ramsch';
+    const k = f.skatSize;
     return (
       <div className="panel">
         <p>
           {ramsch
-            ? `Wähle zwei Karten zum Weiterschieben${g.config.rules.schiebenBuben ? '' : ` (keine ${jackName(deck)})`}.`
-            : 'Wähle zwei Karten zum Drücken. Ihre Augen zählen für dich.'}
+            ? `Wähle ${NUM_WORD[k]} Karten zum Weiterschieben${g.config.rules.schiebenBuben ? '' : ` (keine ${jackName(deck)})`}.`
+            : `Wähle ${NUM_WORD[k]} Karten zum Drücken. Ihre Augen zählen für dich.`}
         </p>
         <div className="row">
           <button
             className="primary"
-            disabled={picked.length !== 2}
-            onClick={() => act({ type: 'discard', seat: h, cards: [picked[0]!, picked[1]!] })}
+            disabled={picked.length !== k}
+            onClick={() => act({ type: 'discard', seat: h, cards: picked.slice() })}
           >
-            {ramsch ? 'Schieben' : 'Drücken'} ({picked.length}/2)
+            {ramsch ? 'Schieben' : 'Drücken'} ({picked.length}/{k})
           </button>
         </div>
       </div>
@@ -496,14 +511,14 @@ function DeclarePanel({ g, h, act, deck, onBack }: { g: GameState; h: Seat; act:
   };
   const err = checkDeclaration(g, h, d);
   const cards = [...g.hands[h]!, ...g.discarded];
-  const min = minimumValue(d, cards);
+  const min = minimumValue(d, cards, formatOf(g).suits);
   return (
     <div className="panel declare-panel">
       <p>
         Was spielst du{hand ? ' (Hand)' : ''}? Gereizt bis <b>{g.bid}</b>.
       </p>
       <div className="row" role="group" aria-label="Spielart">
-        {KINDS.map((k) => (
+        {kindsOf(formatOf(g)).map((k) => (
           <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? 'primary' : ''} onClick={() => setKind(k)}>
             {kindName(k, deck)}
           </button>
