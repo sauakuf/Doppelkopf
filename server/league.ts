@@ -37,6 +37,10 @@ export class LeagueError extends Error {
 export const SEASON_VOTES = 4;
 /** So viele Mitglieder müssen mindestens am Tisch sitzen, damit eine Gruppe wertet. */
 export const GROUP_MIN_PLAYERS = 4;
+/** Beim Skat genügen drei Mitglieder (es sitzen nur drei am Tisch). */
+export const GROUP_MIN_PLAYERS_SKAT = 3;
+/** Skat wird getrennt gewertet: eigene Wertungen mit diesem Vorsatz (z. B. `skat:global`). */
+const prefixOf = (game: unknown) => (game === 'skat' ? 'skat:' : '');
 const HISTORY_LIMIT = 500;
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -291,17 +295,18 @@ export class League {
     // Ein Konto zweimal am Tisch zählt nicht.
     const humans = who.filter((w) => !w.startsWith(BOT));
     if (new Set(humans).size !== humans.length) return;
-    this.rate('global', who, g, now, { keep: (w) => !w.startsWith('gast:') });
+    const pre = prefixOf(g.game);
+    this.rate(`${pre}global`, who, g, now, { keep: (w) => !w.startsWith('gast:') });
 
-    const allAccounts = who.length >= GROUP_MIN_PLAYERS && who.every((w) => !w.startsWith(BOT) && !w.startsWith('gast:'));
+    const allAccounts = who.length >= (g.game === 'skat' ? GROUP_MIN_PLAYERS_SKAT : GROUP_MIN_PLAYERS) && who.every((w) => !w.startsWith(BOT) && !w.startsWith('gast:'));
     if (!allAccounts) return;
     const candidates = this.rows(`SELECT gid, COUNT(*) AS n FROM members WHERE account IN (${who.map(() => '?').join(',')}) GROUP BY gid`, ...who).filter((r) => Number(r.n) === who.length);
     for (const c of candidates) {
       const gid = String(c.gid);
       const group = this.group(gid)!;
       const startOf = (w: string) => group.members.find((m) => m.id === w)?.start ?? RATING_START;
-      this.rate(`g:${gid}`, who, g, now, { start: startOf });
-      this.rate(`s:${gid}:${group.season}`, who, g, now, { start: startOf });
+      this.rate(`${pre}g:${gid}`, who, g, now, { start: startOf });
+      this.rate(`${pre}s:${gid}:${group.season}`, who, g, now, { start: startOf });
     }
   }
 
@@ -313,30 +318,31 @@ export class League {
   }
 
   /** Globale Rangliste (beste 100) mit dem eigenen Verlauf. */
-  globalBoard(me: string | null): Leaderboard {
-    const rows = this.rows(`SELECT who, rating, games FROM score WHERE scope = 'global' ORDER BY rating DESC LIMIT 100`);
+  globalBoard(me: string | null, game?: unknown): Leaderboard {
+    const scope = `${prefixOf(game)}global`;
+    const rows = this.rows(`SELECT who, rating, games FROM score WHERE scope = ? ORDER BY rating DESC LIMIT 100`, scope);
     const ids = rows.map((r) => String(r.who)).filter((w) => !w.startsWith(BOT));
     if (me && !ids.includes(me)) {
-      const mine = this.rows(`SELECT who, rating, games FROM score WHERE scope = 'global' AND who = ?`, me)[0];
+      const mine = this.rows(`SELECT who, rating, games FROM score WHERE scope = ? AND who = ?`, scope, me)[0];
       if (mine) rows.push(mine);
       ids.push(me);
     }
     const names = this.names(ids);
     return {
-      scope: 'global',
+      scope,
       players: rows.map((r) => {
         const w = String(r.who);
         return w.startsWith(BOT) ? { id: w, name: botName(w), rating: Number(r.rating), games: Number(r.games), computer: true } : { id: w, name: names.get(w) ?? '?', rating: Number(r.rating), games: Number(r.games) };
       }),
-      history: me ? { [me]: this.history('global', me) } : {},
+      history: me ? { [me]: this.history(scope, me) } : {},
     };
   }
 
   /** Rangliste einer Gruppe: Saison (Nummer, Standard die laufende) oder Dauerwertung („dauer“). */
-  groupBoard(account: string, gid: string, season?: number | 'dauer'): Leaderboard & { season: number } {
+  groupBoard(account: string, gid: string, season?: number | 'dauer', game?: unknown): Leaderboard & { season: number } {
     const g = this.mustMember(account, gid);
     const s = season === 'dauer' ? null : Number.isInteger(season) && season! >= 1 && season! <= g.season ? season! : g.season;
-    const scope = s === null ? `g:${gid}` : `s:${gid}:${s}`;
+    const scope = prefixOf(game) + (s === null ? `g:${gid}` : `s:${gid}:${s}`);
     const known = this.scores(
       scope,
       g.members.map((m) => m.id),
@@ -355,7 +361,7 @@ export class League {
   /** POST /liga/<op> mit JSON. Antwortet mit JSON; Fehler als { error } mit passendem Status. */
   async handle(op: string, body: Record<string, unknown>): Promise<unknown> {
     if (op === 'konto-neu') return this.createAccount(body.name);
-    if (op === 'rangliste' && body.scope !== 'gruppe') return this.globalBoard((await this.find(body.secret))?.id ?? null);
+    if (op === 'rangliste' && body.scope !== 'gruppe') return this.globalBoard((await this.find(body.secret))?.id ?? null, body.game);
     const me = await this.auth(body.secret);
     const gid = String(body.group ?? '');
     switch (op) {
@@ -375,7 +381,7 @@ export class League {
       case 'saison-ende':
         return this.voteSeasonEnd(me.id, gid, body.vote !== false);
       case 'rangliste':
-        return this.groupBoard(me.id, gid, body.season === 'dauer' ? 'dauer' : typeof body.season === 'number' ? body.season : undefined);
+        return this.groupBoard(me.id, gid, body.season === 'dauer' ? 'dauer' : typeof body.season === 'number' ? body.season : undefined, body.game);
       default:
         throw new LeagueError(404, 'Unbekannte Anfrage.');
     }

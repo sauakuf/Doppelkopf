@@ -15,6 +15,15 @@ import { SkatBoard } from './SkatScreen';
 import { SKAT_LEVEL_LABEL, SkatRulesEditor, loadSetup } from './SkatSetup';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 import { type OnlineSkatTable, SkatHostCore, newOnlineSkatTable } from './skat-online';
+import { listId, recordSkatList } from './skat-stats';
+import { SkatStats } from './SkatStats';
+
+/** Beendete Online-Liste in die eigene Statistik übernehmen (einmal je Liste). */
+function useRecordList(t: OnlineSkatTable, me: number, code: string) {
+  useEffect(() => {
+    if (t.session.finished) recordSkatList(t.session, me, t.levels, true, `online:${code}:${listId(t.session)}`);
+  }, [t.session.finished]);
+}
 
 export function skatInviteText(code: string, cfg: NetConfig) {
   return cfg.way === 'server'
@@ -34,6 +43,7 @@ async function share(text: string) {
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
 function SkatOnlineFrame({ code, onSheet, leaveLabel, onLeave, children }: { code: string; onSheet?: () => void; leaveLabel: string; onLeave: () => void; children: ReactNode }) {
   const [prefs, updatePrefs] = useSkatPrefs();
+  const [stats, setStats] = useState(false);
   return (
     <div className="app skat-app">
       <header className="bar">
@@ -51,11 +61,13 @@ function SkatOnlineFrame({ code, onSheet, leaveLabel, onLeave, children }: { cod
                 </button>
               ))}
             </div>
+            <button onClick={() => setStats(true)}>Statistik</button>
             <button onClick={onLeave}>{leaveLabel}</button>
           </GearMenu>
         </div>
       </header>
       {children}
+      {stats && <SkatStats onClose={() => setStats(false)} />}
     </div>
   );
 }
@@ -189,6 +201,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
   useEffect(() => s.room.onMeta(() => setTick((n) => n + 1)), [s.room]);
   core.tempo = TEMPO_FACTOR[prefs.tempo];
   const t = core.table;
+  useRecordList(t, 0, s.code);
   const names = t.session.players.map((p) => p.name);
   const waiting = core.waitingFor().filter((p) => p !== 0);
   const gone = names.map((_, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link);
@@ -228,6 +241,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
   const [sheet, setSheet] = useState(false);
   const t = st.skat as OnlineSkatTable;
   const send = (m: ToHost) => s.link.send(m);
+  useRecordList(t, st.player, s.code);
   useEffect(() => {
     setErrorContext(`Skat-Online-Tisch ${s.code}, Mitspieler`);
     return () => setErrorContext('');

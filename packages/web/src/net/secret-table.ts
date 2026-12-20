@@ -19,6 +19,8 @@ export interface SocketLike {
  */
 /** Eine beendete Spielrunde (ein ganzes Spiel) am Server-Tisch: je Teilnehmer Ranglisten-Schlüssel und Endstand. */
 export interface FinishedGame {
+  /** Skat (eigene Wertung); ohne Angabe Doppelkopf. */
+  game?: 'skat';
   keys: string[];
   /** War der Teilnehmer ein Computer (von Anfang an, nicht nur vertretungsweise)? */
   computer: boolean[];
@@ -98,6 +100,24 @@ export class SecretTable {
 
   private wireSkat(skat: SkatHostCore) {
     skat.subscribe(() => this.scheduleSave());
+    skat.onSessionFinished = (t) => {
+      if (!this.onGame) return;
+      const s = t.session;
+      const humans = this.humans;
+      const accounts = this.room.accounts();
+      const deals = s.games.filter((g) => g.report.result.type !== 'eingepasst').length;
+      const keys = s.players.map((p, i) => (humans.has(p.name) ? p.name : `Computer (${t.levels[i - 1] ?? 'mittel'})`));
+      const stood = t.standInGames ?? [];
+      this.onGame({
+        game: 'skat',
+        keys,
+        computer: s.players.map((p) => !humans.has(p.name)),
+        accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)),
+        totals: [...s.totals],
+        deals,
+        shares: s.players.map((_, i) => (s.games.length ? Math.max(0, s.games.length - (stood[i] ?? 0)) / s.games.length : 1)),
+      });
+    };
     this.skat = skat;
     this.scheduleSave();
   }

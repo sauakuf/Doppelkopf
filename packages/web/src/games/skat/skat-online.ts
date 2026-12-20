@@ -20,6 +20,8 @@ export const SKAT_MAX_PLAYERS = 4;
 export interface OnlineSkatTable extends SkatTable {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
+  /** Je Tischspieler: Spiele, die ein Computer für ihn gespielt hat (für die Rangliste). */
+  standInGames?: number[];
 }
 
 /** Gespeicherter Skat-Tisch am Server. */
@@ -147,6 +149,8 @@ export class SkatHostCore {
   ready: number[] = [];
   private timer: unknown = null;
   private subs: (() => void)[] = [];
+  /** Einmal, wenn die ganze Liste beendet ist (Server-Tisch: Rangliste). */
+  onSessionFinished: ((t: OnlineSkatTable) => void) | null = null;
   /** Wartezeit der Computer (Faktor auf die Standard-Pausen, 0 in Tests). */
   tempo = 1;
 
@@ -234,7 +238,15 @@ export class SkatHostCore {
 
   private set(t: OnlineSkatTable) {
     if (t.session.games.length !== this.table.session.games.length) this.ready = [];
+    const justFinished = t.session.finished && !this.table.session.finished;
     this.table = t;
+    if (justFinished) {
+      try {
+        this.onSessionFinished?.(t);
+      } catch {
+        // Die Rangliste darf das Spiel nie aufhalten.
+      }
+    }
     this.changed();
   }
 
@@ -242,7 +254,9 @@ export class SkatHostCore {
     const t = this.table;
     if (t.game.phase === 'finished' && !t.session.finished && this.waitingFor().length === 0) {
       this.ready = [];
-      return this.set({ ...skatNextGame(t), standIns: t.standIns });
+      // Wer gerade vertreten wird, hat dieses Spiel nicht selbst gespielt.
+      const standInGames = t.session.players.map((_, i) => (t.standInGames?.[i] ?? 0) + (t.standIns.includes(i) ? 1 : 0));
+      return this.set({ ...skatNextGame(t), standIns: t.standIns, standInGames });
     }
     this.room.sendState((p) => skatViewFor(t, p) as never, this.ready, [], skatAttention(t, this.ready));
     this.schedule();

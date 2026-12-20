@@ -36,12 +36,14 @@ interface Board {
 }
 
 /** Online-Rangliste mit Spielerkonto: global, je Gruppe, je Saison und als Dauerwertung. */
-export function LeagueView({ serverUrl, suggestedName }: { serverUrl: string; suggestedName: string }) {
+/** `game`: Skat wird getrennt gewertet (eigene Ranglisten, dasselbe Konto und dieselben Gruppen). */
+export function LeagueView({ serverUrl, suggestedName, game }: { serverUrl: string; suggestedName: string; game?: 'skat' }) {
   const [account, setAccount] = useState<Account | null>(() => loadAccount(serverUrl));
   if (!account) return <AccountSetup serverUrl={serverUrl} suggestedName={suggestedName} onDone={setAccount} />;
   return (
     <LoggedIn
       account={account}
+      game={game}
       onLogout={() => {
         saveAccount(null);
         setAccount(null);
@@ -96,13 +98,13 @@ function AccountSetup({ serverUrl, suggestedName, onDone }: { serverUrl: string;
   );
 }
 
-function LoggedIn({ account, onLogout }: { account: Account; onLogout: () => void }) {
+function LoggedIn({ account, onLogout, game }: { account: Account; onLogout: () => void; game?: 'skat' }) {
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [error, setError] = useState('');
   const [view, setView] = useState<string>('global');
   const [season, setSeason] = useState<number | 'dauer' | null>(null);
   const [showCode, setShowCode] = useState(false);
-  const call = useCallback(<T,>(op: string, body: Record<string, unknown> = {}) => liga<T>(account.server, op, { secret: account.secret, ...body }), [account]);
+  const call = useCallback(<T,>(op: string, body: Record<string, unknown> = {}) => liga<T>(account.server, op, { secret: account.secret, ...(game ? { game } : {}), ...body }), [account, game]);
   const reload = useCallback(() => {
     call<{ groups: Group[] }>('konto')
       .then((r) => setGroups(r.groups))
