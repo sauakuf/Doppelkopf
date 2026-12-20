@@ -293,7 +293,7 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
 
 ## GitHub Actions (`.github/workflows/ci.yml`)
 
-- **Tests:** bei jedem Push und Pull Request `npm run typecheck` und `npm test`.
+- **Tests:** bei jedem Push und Pull Request `npm run typecheck` (auch `server/`, mit Cloudflare-Typen) und `npm test`.
 - **Android-Test-APK:** bei jedem Push nach bestandenen Tests eine Debug-APK. Download im Reiter
   „Actions“ → Lauf anklicken → unten unter „Artifacts“ (`doppelkopf-debug-apk-…`, 30 Tage aufbewahrt).
   Die ZIP-Datei entpacken und die APK auf dem Handy installieren („Unbekannte Quellen“ erlauben).
@@ -302,3 +302,9 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
   `CLOUDFLARE_ACCOUNT_ID` gesetzt sind, sonst wird der Schritt mit einem Hinweis übersprungen.
   Das Beta-Passwort bleibt ein Worker-Secret bei Cloudflare (`npx wrangler secret put BETA_PASSWORD`
   im Ordner `server/`) und gehört nicht ins Repo; ein Deploy lässt es unverändert.
+  Ebenso der Admin-Schlüssel für die Übersichten `/stats` und `/errors` (`npx wrangler secret put ADMIN_KEY`);
+  ohne ihn sind beide gesperrt. Laufende Online-Spiele überstehen ein Deploy: Server-Tische speichern ihren
+  Stand im Tisch-Objekt, bei Weiterleitungs-Tischen wartet der Server 2 Minuten auf den Gastgeber, und die
+  Apps verbinden sich von selbst neu.
+- **Begrenzung:** `[[ratelimits]]` in `server/wrangler.toml` (je IP-Adresse und Minute: 120 Anfragen für
+  Tische, Meldungen, Liga und Push, 10 für Anmeldungen und neue Konten).

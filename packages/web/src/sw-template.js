@@ -30,8 +30,21 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(req).catch(() => caches.match('./', { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))));
     return;
   }
-  // Alles andere (Skripte, Karten, Schriften): aus dem Speicher, sonst aus dem Netz.
-  event.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r || fetch(req)));
+  // Alles andere (Skripte, Karten, Schriften): aus dem Speicher, sonst aus dem Netz. Was erst bei Bedarf
+  // kommt (Vierfarbenblatt), wird beim ersten Laden gespeichert und geht danach auch offline.
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then(
+      (r) =>
+        r ||
+        fetch(req).then((res) => {
+          if (res.ok && new URL(req.url).pathname.includes('/cards4/')) {
+            const copy = res.clone();
+            event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)));
+          }
+          return res;
+        }),
+    ),
+  );
 });
 
 // Benachrichtigungen (Web Push, nur wenn in den Einstellungen eingeschaltet; siehe src/push.ts und server/push.ts).

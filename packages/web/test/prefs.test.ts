@@ -49,3 +49,10 @@ describe('Neue Einstellungen', () => {
     expect(faceSrc('karo-A-1')).not.toContain('cards4');
   });
 });
+
+describe('Tastatur: Tab-Stopps der Hand', () => {
+  it('Standard ist ein Tab-Stopp für die ganze Hand, die alte Art bleibt einstellbar', () => {
+    expect(sanitizePrefs({}).tabEachCard).toBe(false);
+    expect(sanitizePrefs({ tabEachCard: true }).tabEachCard).toBe(true);
+  });
+});

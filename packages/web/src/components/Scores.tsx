@@ -1,8 +1,7 @@
 import { useContext, useState } from "react";
 import { type Party, SEATS, type SessionState, knownParty, mergeStats, sessionStats } from "@doppelkopf/engine";
 import { Dialog } from "./Dialog";
-import { HistoryView } from './HistoryView';
-import { RatingView } from './RatingView';
+import { Loading, lazyNamed } from '../lazy';
 import { StatsView } from "./StatsView";
 import { loadStats } from "../persist";
 import { type Table } from "../useTable";
@@ -12,6 +11,9 @@ import { contractLabel, dealInfo, myPlayer, nameOf } from "../table-info";
 import { rulesSummary } from "../rules";
 import { rulesName } from "../own-rules";
 import { formatPoints } from "../points";
+
+const HistoryView = lazyNamed(() => import("./HistoryView"), "HistoryView");
+const RatingView = lazyNamed(() => import("./RatingView"), "RatingView");
 
 /** Seitenleiste: dieses Spiel, Punktestand, Geber. Im Tutorial (`tutorial`) nur „Dieses Spiel“ und darunter `children` (die Tipps). */
 export function Scores({
@@ -205,9 +207,13 @@ export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: Sess
         </button>
       </div>
       {tab === "verlauf" ? (
-        <HistoryView />
+        <Loading fallback={<p className="small">Lädt …</p>}>
+          <HistoryView />
+        </Loading>
       ) : tab === "rang" ? (
-        <RatingView s={s} />
+        <Loading fallback={<p className="small">Lädt …</p>}>
+          <RatingView s={s} />
+        </Loading>
       ) : (
         <StatsView key={tab} stats={tab === "runde" ? sessionStats(s, "Du", me) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s, "Du", me))} />
       )}

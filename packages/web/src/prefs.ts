@@ -119,6 +119,8 @@ export interface Prefs {
   speechRate: number;
   /** Computer warten, bis die Sprachausgabe fertig ist (nur allein gegen Computer). */
   speechWait: boolean;
+  /** Tastatur: Tab springt jede Handkarte einzeln an (sonst ein Tab-Stopp für die ganze Hand, Karten mit Pfeilen). */
+  tabEachCard: boolean;
 }
 
 export type ColorProfile = 'standard' | 'kontrast' | 'farbenblind';
@@ -152,7 +154,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -200,6 +202,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     speechCards: bool('speechCards'),
     speechRate: pick(r.speechRate, SPEECH_RATES.map((x) => x.rate), d.speechRate),
     speechWait: bool('speechWait'),
+    tabEachCard: bool('tabEachCard'),
   };
 }
 

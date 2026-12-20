@@ -6,7 +6,7 @@
   ],
   "scripts": {
     "test": "npm run test --workspaces",
-    "typecheck": "npm run typecheck --workspaces",
+    "typecheck": "npm run typecheck --workspaces && tsc -p server",
     "coverage": "npm run coverage --workspaces",
     "deploy": "npm run build -w packages/web && cd server && npx -y wrangler@4 deploy"
   }
