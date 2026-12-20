@@ -23,6 +23,7 @@ import { type OnlineSession, hidden } from './Online';
 import { Loading, lazyNamed } from '../lazy';
 
 const SkatClientGame = lazyNamed(() => import('../games/skat/SkatOnline'), 'SkatClientGame');
+const SkatSecretLobby = lazyNamed(() => import('../games/skat/SkatOnline'), 'SkatSecretLobby');
 
 export function inviteText(code: string, cfg: NetConfig) {
   return cfg.way === 'server'
@@ -275,6 +276,12 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
       </Loading>
     );
   if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
+  if (s.secret && st.player === 0 && st.game === 'skat')
+    return (
+      <Loading fallback={<p className="loading-part">Lädt …</p>}>
+        <SkatSecretLobby s={s} names={st.lobby} onLeave={leave} />
+      </Loading>
+    );
   if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} onLeave={leave} />;
   return (
     <div className="app">

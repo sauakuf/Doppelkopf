@@ -205,7 +205,7 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
  * Einem Tisch beitreten. Mit `secret` eröffnet man einen Server-Tisch: Der Server spielt, und man
  * sitzt selbst als Mitspieler daran (sieht also auch nur die eigenen Karten).
  */
-export async function joinHost(cfg: NetConfig, code: string, secret = false): Promise<Link> {
+export async function joinHost(cfg: NetConfig, code: string, secret = false, game?: 'skat'): Promise<Link> {
   if (cfg.way === 'p2p') {
     const { Peer } = await import('peerjs');
     const peer = new Peer(peerOptions(cfg));
@@ -227,7 +227,7 @@ export async function joinHost(cfg: NetConfig, code: string, secret = false): Pr
     });
     return wrapPeer(conn, () => peer.destroy());
   }
-  const ws = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}`));
+  const ws = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}${secret && game ? `&game=${game}` : ''}`));
   // Anmeldecode als erste Nachricht statt in der Adresse: So steht er in keinem Server-Protokoll. Ein
   // Weiterleitungs-Tisch reicht ihn nicht an den Gastgeber weiter, nur ein Server-Tisch verwendet ihn.
   if (cfg.account) ws.send(JSON.stringify({ konto: cfg.account }));

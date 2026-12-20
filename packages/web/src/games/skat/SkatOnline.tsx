@@ -14,7 +14,7 @@ import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
 import { SKAT_LEVEL_LABEL, SkatRulesEditor, loadSetup } from './SkatSetup';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
-import { type OnlineSkatTable, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable } from './skat-online';
+import { type OnlineSkatTable, SkatHostCore, newOnlineSkatTable } from './skat-online';
 
 export function skatInviteText(code: string, cfg: NetConfig) {
   return cfg.way === 'server'
@@ -60,6 +60,80 @@ function SkatOnlineFrame({ code, onSheet, leaveLabel, onLeave, children }: { cod
   );
 }
 
+/** Runden, Computer und Regeln im Warteraum (Gastgeber am eigenen Gerät und Server-Tisch). */
+function LobbySettings({ names, setup, setSetup, level, setLevel }: { names: string[]; setup: ReturnType<typeof loadSetup>; setSetup: (o: ReturnType<typeof loadSetup>) => void; level: SkatBotLevel; setLevel: (l: SkatBotLevel) => void }) {
+  return (
+    <>
+      <h3 className="sub">Am Tisch</h3>
+      <ol className="lobby">
+        {names.map((n, i) => (
+          <li key={n + i}>
+            {n}
+            {i === 0 ? ' (du)' : ''}
+          </li>
+        ))}
+        {Array.from({ length: Math.max(0, 3 - names.length) }, (_, i) => (
+          <li key={'c' + i} className="small">
+            frei: Computer
+          </li>
+        ))}
+        {names.length === 3 && <li className="small">frei: noch ein Mensch (zu viert setzt der Geber aus)</li>}
+      </ol>
+      <label className="field">
+        Runden
+        <select value={setup.rounds} onChange={(e) => setSetup({ ...setup, rounds: Number(e.target.value) })}>
+          {[2, 4, 8, 12].map((n) => (
+            <option key={n} value={n}>
+              {n} ({n * Math.max(3, names.length)} Spiele)
+            </option>
+          ))}
+        </select>
+      </label>
+      {names.length < 3 && (
+        <label className="field">
+          Computer
+          <select value={level} onChange={(e) => setLevel(e.target.value as SkatBotLevel)}>
+            {SKAT_BOT_LEVELS.map((b) => (
+              <option key={b} value={b}>
+                {SKAT_LEVEL_LABEL[b]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <h3 className="sub">Regeln</h3>
+      <SkatRulesEditor rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
+    </>
+  );
+}
+
+/** Server-Tisch: Wer eröffnet hat, wartet hier auf die anderen und startet. Der Server mischt und rechnet. */
+export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; onLeave: () => void }) {
+  const [setup, setSetup] = useState(loadSetup);
+  const [level, setLevel] = useState<SkatBotLevel>('mittel');
+  return (
+    <div className="app skat-app">
+      <Dialog title="Dein Skat-Tisch ist offen (geheim)">
+        <p>Gib deinen Mitspielern diesen Code:</p>
+        <p className="room-code" aria-label="Spielcode">
+          {s.code}
+        </p>
+        <div className="row">
+          <button onClick={() => void share(skatInviteText(s.code, s.cfg))}>Einladung teilen</button>
+        </div>
+        <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
+        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} />
+        <div className="row end sticky-foot">
+          <button onClick={onLeave}>Tisch schließen</button>
+          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules })}>
+            Spiel starten
+          </button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
 /** Gastgeber: Warteraum (Code, wer da ist, Regeln), dann der Tisch. */
 export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; onLeave: () => void }) {
   const [names, setNames] = useState<string[]>(s.room.names());
@@ -93,44 +167,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
         <div className="row">
           <button onClick={() => void share(skatInviteText(s.code, s.cfg))}>Einladung teilen</button>
         </div>
-        <h3 className="sub">Am Tisch</h3>
-        <ol className="lobby">
-          {names.map((n, i) => (
-            <li key={n + i}>
-              {n}
-              {i === 0 ? ' (du)' : ''}
-            </li>
-          ))}
-          {Array.from({ length: Math.max(0, SKAT_MAX_PLAYERS - names.length) }, (_, i) => (
-            <li key={'c' + i} className="small">
-              frei: Computer
-            </li>
-          ))}
-        </ol>
-        <label className="field">
-          Runden
-          <select value={setup.rounds} onChange={(e) => setSetup({ ...setup, rounds: Number(e.target.value) })}>
-            {[2, 4, 8, 12].map((n) => (
-              <option key={n} value={n}>
-                {n} ({n * 3} Spiele)
-              </option>
-            ))}
-          </select>
-        </label>
-        {names.length < SKAT_MAX_PLAYERS && (
-          <label className="field">
-            Computer
-            <select value={level} onChange={(e) => setLevel(e.target.value as SkatBotLevel)}>
-              {SKAT_BOT_LEVELS.map((b) => (
-                <option key={b} value={b}>
-                  {SKAT_LEVEL_LABEL[b]}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <h3 className="sub">Regeln</h3>
-        <SkatRulesEditor rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
+        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end sticky-foot">
           <button onClick={leave}>Tisch schließen</button>
@@ -199,9 +236,10 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
   const humans = useMemo(() => t.session.players.flatMap((p, i) => (!p.computer ? [i] : [])), [t]);
   const waiting = humans.filter((h) => h !== st.player && st.online[h] !== false && !st.ready.includes(h));
   const gone = names.map((_, i) => i).filter((i) => i !== st.player && st.online[i] === false);
-  const hostGone = st.online.length > 0 && !st.online[0];
+  const secret = s.secret || st.secret;
+  const hostGone = !secret && st.online.length > 0 && !st.online[0];
   return (
-    <SkatOnlineFrame code={s.code} onSheet={() => setSheet(true)} leaveLabel="Online-Tisch verlassen" onLeave={onLeave}>
+    <SkatOnlineFrame code={secret ? `${s.code} · geheim` : s.code} onSheet={() => setSheet(true)} leaveLabel="Online-Tisch verlassen" onLeave={onLeave}>
       <SkatBoard
         table={t}
         me={st.player}

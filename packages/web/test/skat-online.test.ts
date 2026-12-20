@@ -206,3 +206,57 @@ describe('Skat online: Ablauf beim Gastgeber', () => {
     expect(core.act(p, { type: 'play', seat: g.turn!, card: cardId(ok) })).toBe(true);
   });
 });
+
+import { SecretTable, type SocketLike } from '../src/net/secret-table';
+
+function sock() {
+  const toServer: ((t: string) => void)[] = [];
+  const closers: (() => void)[] = [];
+  const got: ToClient[] = [];
+  const ws: SocketLike = {
+    send: (t) => {
+      const m = JSON.parse(t) as { data?: ToClient };
+      if (m.data) got.push(m.data);
+    },
+    close: () => closers.forEach((f) => f()),
+    onMessage: (cb) => toServer.push(cb),
+    onClose: (cb) => closers.push(cb),
+  };
+  return { ws, got, send: (data: unknown) => toServer.forEach((f) => f(JSON.stringify({ data }))) };
+}
+
+describe('Skat am Server-Tisch (geheim)', () => {
+  it('startet mit den Regeln von Teilnehmer 0, niemand sieht fremde Karten, Stand übersteht einen Neustart', () => {
+    const clock = { ...fakeClock(), now: () => 0 };
+    let saved: unknown = null;
+    const table = new SecretTable(clock, undefined, undefined, (s) => (saved = s), 'skat');
+    const till = sock();
+    const anna = sock();
+    table.connect(till.ws);
+    till.send({ t: 'hello', name: 'Till', token: 't' });
+    table.connect(anna.ws);
+    anna.send({ t: 'hello', name: 'Anna', token: 'a' });
+    expect(till.got).toContainEqual({ t: 'welcome', player: 0, game: 'skat' });
+    anna.send({ t: 'start', rounds: 2, level: 'leicht', rules: KNEIPE_RULES });
+    expect(table.skat).toBeNull();
+    till.send({ t: 'start', rounds: 2, level: 'quatsch', rules: { ...KNEIPE_RULES, kontraMax: 'unsinn', extra: 1 } });
+    const core = table.skat!;
+    expect(core.table.session.settings.rules.kontra).toBe(true);
+    expect(core.table.session.settings.rules.kontraMax).toBe('re');
+    expect(core.table.levels).toEqual(['mittel', 'mittel']);
+    const st = lastState(till.got)!;
+    expect(st.secret).toBe(true);
+    const view = st.table as unknown as OnlineSkatTable;
+    const mine = core.table.next.seatPlayers.indexOf(0);
+    expect(view.seed).toBe(0);
+    view.game.hands.forEach((h, s) => s !== mine && expect(h.every(isHiddenCard)).toBe(true));
+    // Speichern (gebündelt) und fortsetzen.
+    clock.run(3);
+    expect(saved).toBeTruthy();
+    const again = SecretTable.restore(saved as never, clock);
+    expect(again.game).toBe('skat');
+    expect(again.skat!.table.game.initialHands).toEqual(core.table.game.initialHands);
+    table.stop();
+    again.stop();
+  });
+});

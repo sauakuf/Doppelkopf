@@ -7,7 +7,7 @@
  * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
-import { type Card, type GameAction, type GameState, type RuleSet, type Seat, type SkatBotLevel, createSession, sameCard } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type Seat, type SkatBotLevel, createSession, sameCard } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { BOT_NAMES, type SkatTable, botDelay, humanSeat, playerAt, skatAct, skatBotMove, skatNextGame, startGame } from './skat-table';
@@ -22,12 +22,42 @@ export interface OnlineSkatTable extends SkatTable {
   standIns: number[];
 }
 
+/** Gespeicherter Skat-Tisch am Server. */
+export interface SavedSkatCore {
+  table: OnlineSkatTable;
+  ready: number[];
+}
+
 export interface OnlineSkatOptions {
   rules: RuleSet;
   rounds: number;
   /** Stärke der Computer auf freien Plätzen. */
   level: SkatBotLevel;
 }
+
+/**
+ * Regeln aus einer Nachricht übernehmen (Server-Tisch): nur bekannte Schalter mit gültigen Werten, alles
+ * andere wie in der Skatordnung.
+ */
+export function sanitizeSkatRules(raw: unknown): RuleSet {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: RuleSet = JSON.parse(JSON.stringify(ISKO_RULES)) as RuleSet;
+  const bools = ['ramsch', 'ramschJungfrau', 'ramschDurchmarsch', 'schieberamsch', 'schiebenBuben', 'kontra', 'bock', 'ramschAfterBock'] as const;
+  for (const k of bools) if (typeof r[k] === 'boolean') out[k] = r[k] as boolean;
+  const pick = <K extends keyof RuleSet>(k: K, allowed: readonly RuleSet[K][]) => {
+    if (allowed.includes(r[k] as RuleSet[K])) out[k] = r[k] as RuleSet[K];
+  };
+  pick('scoring', ['seeger-fabian', 'einfach']);
+  pick('kontraWho', ['alle', 'gereizt']);
+  pick('kontraUntil', ['erste-karte', 'eigene-karte']);
+  pick('kontraMax', ['re', 'hirsch']);
+  pick('bockStacking', ['nacheinander', 'gleichzeitig']);
+  const bt = r.bockTriggers && typeof r.bockTriggers === 'object' ? (r.bockTriggers as Record<string, unknown>) : {};
+  for (const k of Object.keys(out.bockTriggers) as (keyof RuleSet['bockTriggers'])[]) if (typeof bt[k] === 'boolean') out.bockTriggers[k] = bt[k] as boolean;
+  return out;
+}
+
+export const sanitizeSkatLevel = (x: unknown): SkatBotLevel => (SKAT_BOT_LEVELS.includes(x as SkatBotLevel) ? (x as SkatBotLevel) : 'mittel');
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
@@ -145,6 +175,20 @@ export class SkatHostCore {
     this.changed();
   }
 
+  /** Stand zum Speichern (Server-Tisch). */
+  snapshot(): SavedSkatCore {
+    return { table: this.table, ready: [...this.ready] };
+  }
+
+  /** Gespeicherten Tisch fortsetzen (nach einem Neustart des Servers). */
+  static restore(room: HostRoom, saved: SavedSkatCore, clock: SkatClock = REAL_CLOCK): SkatHostCore {
+    if (!saved?.table?.game || !saved.table.session) throw new Error('Unbekannter Skat-Stand');
+    const core = new SkatHostCore(room, { ...saved.table, standIns: Array.isArray(saved.table.standIns) ? saved.table.standIns : [] }, clock);
+    core.ready = Array.isArray(saved.ready) ? saved.ready.filter((x) => Number.isInteger(x)) : [];
+    core.changed();
+    return core;
+  }
+
   /** Für die Anzeige beim Gastgeber. Liefert eine Abmeldung. */
   subscribe(cb: () => void): () => void {
     this.subs.push(cb);
@@ -194,7 +238,7 @@ export class SkatHostCore {
     this.changed();
   }
 
-  private changed() {
+  changed() {
     const t = this.table;
     if (t.game.phase === 'finished' && !t.session.finished && this.waitingFor().length === 0) {
       this.ready = [];

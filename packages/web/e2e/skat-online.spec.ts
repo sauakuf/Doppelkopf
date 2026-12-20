@@ -40,14 +40,15 @@ async function step(page: Page, bidder = false): Promise<boolean> {
       const free = page.locator('.skat-hand button.card.playable:not(.picked)').first();
       return click(free);
     }
+    // Der Reizende passt nie, auch wenn sein Knopf gerade wechselt.
+    if (await page.locator('.bid-panel').isVisible().catch(() => false)) return false;
   }
   const pass = page.locator('.bid-panel').getByRole('button', { name: /^Passe/ });
   if (await pass.isVisible().catch(() => false)) return pass.click({ timeout: 2000 }).then(() => true, () => false);
   const card = page.locator('.skat-hand button.card.playable').first();
   if (await card.isVisible().catch(() => false)) {
-    await card.focus().catch(() => undefined);
-    await page.keyboard.press('Enter').catch(() => undefined);
-    return true;
+    // Auf die Karte selbst drücken (nicht blind Enter: Sonst träfe es nach Spielende „Nächstes Spiel“).
+    return card.press('Enter', { timeout: 2000 }).then(() => true, () => false);
   }
   const decl = page.locator('.declare-panel').getByRole('button', { name: / ansagen$/ });
   if (await decl.isVisible().catch(() => false)) return decl.click({ timeout: 2000 }).then(() => true, () => false);
@@ -64,14 +65,17 @@ async function newPage(browser: Browser) {
   return { page, errors };
 }
 
-test('Skat online: zwei Menschen und ein Computer spielen ein Spiel über den Server', async ({ browser }) => {
+for (const secret of [false, true])
+test(`Skat online${secret ? ' am Server-Tisch (geheim)' : ''}: zwei Menschen und ein Computer spielen ein Spiel über den Server`, async ({ browser }) => {
   const host = await newPage(browser);
   const guest = await newPage(browser);
   await freshStart(host.page, {}, skatStorage);
   // Ohne laufende Liste zeigt Skat erst die Einstellungen.
   await host.page.getByRole('button', { name: 'Mischen und geben' }).click();
   const hostDlg = await openOnline(host.page, 'Till');
+  if (secret) await hostDlg.getByRole('button', { name: /Der Server \(geheim\)/ }).click();
   await hostDlg.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  if (secret) await expect(host.page.getByRole('dialog', { name: /geheim/ })).toBeVisible();
   await expect(host.page.locator('.room-code')).toHaveText(/^[A-Z0-9]{6}$/);
   const code = (await host.page.locator('.room-code').textContent())!.trim();
   expect(code).toMatch(/^[A-Z0-9]{6}$/);
@@ -83,13 +87,18 @@ test('Skat online: zwei Menschen und ein Computer spielen ein Spiel über den Se
   await expect(guest.page.getByRole('dialog', { name: `Skat-Tisch ${code}` })).toBeVisible();
   await expect(host.page.locator('.lobby')).toContainText('Anna');
 
-  await shot(host.page, 'lobby-gastgeber');
+  if (secret) {
+    // Am Server-Tisch ist auch Till nur Mitspieler: Er weiß selbst nicht, welche Karten die anderen haben.
+    await expect(host.page.locator('.lobby')).toContainText('Anna');
+  }
+  await shot(host.page, `lobby-gastgeber${secret ? '-geheim' : ''}`);
   await shot(guest.page, 'lobby-gast');
   await host.page.getByRole('button', { name: 'Spiel starten' }).click();
   for (const p of [host.page, guest.page]) {
     await expect(p.locator('.skat-hand button.card')).toHaveCount(10);
     await expect(p.locator('.online-chip')).toContainText(code);
   }
+  if (secret) await expect(host.page.locator('.online-chip')).toContainText('geheim');
   // Jeder sieht genau einen Computer und den anderen Menschen mit Namen.
   await expect(host.page.locator('.opp').first()).toBeVisible();
   await expect(guest.page.locator('.skat-app')).toContainText('Till');

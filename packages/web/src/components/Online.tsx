@@ -115,8 +115,8 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
     for (let attempt = 0; attempt < 3; attempt++) {
       const roomCode = newRoomCode();
       try {
-        if (c.way === 'server' && c.secret && !game) {
-          const first = await joinHost(cfg, roomCode, true);
+        if (c.way === 'server' && c.secret) {
+          const first = await joinHost(cfg, roomCode, true, game);
           const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, ...pushHello(cfg.serverUrl), away: hidden() }));
           onReady({ kind: 'client', link, code: roomCode, cfg, secret: true });
           return;
@@ -188,7 +188,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
           <input value={c.serverUrl} onChange={(e) => update({ serverUrl: e.target.value })} placeholder="https://doppelkopf.….workers.dev" inputMode="url" />
         </label>
       )}
-      {c.way === 'server' && !game && (
+      {c.way === 'server' && (
         <>
           <h3 className="sub">Wer mischt und rechnet? (beim Eröffnen)</h3>
           <div className="choices">
@@ -227,7 +227,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}
       <p className="small">
-        {c.way === 'server' && c.secret && !game ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
+        {c.way === 'server' && c.secret ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
         wird vertreten, bis er wieder da ist.
       </p>
       <div className="row end">
