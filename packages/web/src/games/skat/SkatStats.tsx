@@ -4,7 +4,10 @@ import { RATING_START, RATING_TUNING } from '@doppelkopf/engine';
 import { Dialog } from '../../components/Dialog';
 import { RatingChart } from '../../components/RatingView';
 import { LeagueView } from '../../components/LeagueView';
-import { type SkatPlayerStats, ME, loadSkatArchive, loadSkatRatings, skatStats } from './skat-stats';
+import { type ArchivedList, type SkatPlayerStats, ME, loadSkatArchive, loadSkatRatings, skatStats } from './skat-stats';
+import { SkatReplay } from './SkatReplay';
+import { declarationLabel, minus } from './labels';
+import { useSkatPrefs } from './skat-prefs';
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
 const fmt = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -20,13 +23,27 @@ function onlineServer(): { name: string; serverUrl: string } | null {
   }
 }
 
-type Tab = 'uebersicht' | 'rangliste' | 'online';
+type Tab = 'uebersicht' | 'rangliste' | 'listen' | 'online';
 
 export function SkatStats({ onClose, running, extra }: { onClose: () => void; running?: boolean; extra?: ReactNode }) {
   const [tab, setTab] = useState<Tab>('uebersicht');
   const online = useMemo(onlineServer, []);
   const archive = useMemo(loadSkatArchive, []);
   const stats = useMemo(() => skatStats(archive), [archive]);
+  const [prefs] = useSkatPrefs();
+  const [replay, setReplay] = useState<{ list: ArchivedList; game: number } | null>(null);
+  if (replay) {
+    const g = replay.list.games[replay.game]!;
+    return (
+      <SkatReplay
+        report={replay.list.reports![replay.game]!}
+        names={g.seats.map((p) => replay.list.keys[p]!)}
+        deck={prefs.deck}
+        title={`Spiel ${replay.game + 1} ansehen`}
+        onClose={() => setReplay(null)}
+      />
+    );
+  }
   return (
     <Dialog title="Skat-Statistik" onClose={onClose} wide>
       <div className="row tabs" role="tablist">
@@ -34,6 +51,7 @@ export function SkatStats({ onClose, running, extra }: { onClose: () => void; ru
           [
             ['uebersicht', 'Übersicht'],
             ['rangliste', 'Rangliste'],
+            ['listen', 'Letzte Listen'],
             ...(online ? [['online', 'Online'] as const] : []),
           ] as [Tab, string][]
         ).map(([id, label]) => (
@@ -45,6 +63,7 @@ export function SkatStats({ onClose, running, extra }: { onClose: () => void; ru
       <div className="stats history rating">
         {tab === 'uebersicht' && <Overview stats={stats} running={running} />}
         {tab === 'rangliste' && <LocalRating running={running} />}
+        {tab === 'listen' && <RecentLists archive={archive} deck={prefs.deck} onReplay={(list, game) => setReplay({ list, game })} />}
         {tab === 'online' && online && <LeagueView serverUrl={online.serverUrl} suggestedName={online.name} game="skat" />}
       </div>
       {extra}
@@ -145,5 +164,39 @@ function LocalRating({ running }: { running?: boolean }) {
         {RATING_TUNING.k} je Liste), mehr gegen stärkere Gegner. Computer zählen je Stärke.
       </p>
     </>
+  );
+}
+
+const date = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** Die jüngsten Listen mit ihren Spielen; jedes Spiel lässt sich Zug für Zug ansehen. */
+function RecentLists({ archive, deck, onReplay }: { archive: readonly ArchivedList[]; deck: ReturnType<typeof useSkatPrefs>[0]['deck']; onReplay: (l: ArchivedList, game: number) => void }) {
+  const lists = archive.filter((l) => l.reports?.length);
+  if (!lists.length) return <p className="small">Noch keine Liste beendet. Hier stehen die letzten Listen, jedes Spiel lässt sich noch einmal ansehen.</p>;
+  return (
+    <div className="recent-lists">
+      {lists.map((l, li) => (
+        <details key={l.t + li} open={li === 0}>
+          <summary>
+            {date(l.t)}
+            {l.online ? ' · online' : ''}: {l.keys.map((k, i) => `${k} ${minus(l.totals[i] ?? 0)}`).join(' · ')}
+          </summary>
+          <ol className="small">
+            {l.games.map((g, gi) => (
+              <li key={gi}>
+                <button className="link replay-btn" aria-label={`Spiel ${gi + 1} ansehen`} title="Spiel ansehen" onClick={() => onReplay(l, gi)}>
+                  ▶
+                </button>{' '}
+                {g.type === 'eingepasst'
+                  ? 'eingepasst'
+                  : g.type === 'ramsch'
+                    ? 'Ramsch'
+                    : `${l.keys[g.soloist!]}: ${g.kind ? declarationLabel({ kind: g.kind, hand: g.hand, schneider: false, schwarz: false, ouvert: g.ouvert }, deck) : ''} ${g.won ? 'gewonnen' : 'verloren'}`}
+              </li>
+            ))}
+          </ol>
+        </details>
+      ))}
+    </div>
   );
 }

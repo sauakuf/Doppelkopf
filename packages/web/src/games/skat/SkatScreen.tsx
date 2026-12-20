@@ -25,6 +25,7 @@ import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, signed } from './labels';
 import { type SkatTable, botDelay, humanSeat, skatAct, skatBotMove, skatName, skatNextGame } from './skat-table';
 import { useBotLoop } from './useBotLoop';
+import { type SkatTip, skatTip } from './skat-tips';
 
 export function CardImg({ card, deck, className }: { card: Card; deck: SkatDeck; className?: string }) {
   return <img className={className} src={skatCardSrc(card, deck)} alt="" draggable={false} />;
@@ -52,9 +53,9 @@ function bidStatus(g: GameState, s: Seat): string {
 export { botDelay } from './skat-table';
 
 /** Skat gegen den Computer an diesem Gerät: Die Computer ziehen hier. */
-export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void }) {
+export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, tips }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void; tips?: boolean }) {
   useBotLoop(table, paused, skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
-  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} deck={deck} onNew={onNew} onSheet={onSheet} />;
+  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} deck={deck} onNew={onNew} onSheet={onSheet} tips={tips} />;
 }
 
 export interface SkatBoardProps {
@@ -71,10 +72,12 @@ export interface SkatBoardProps {
   /** Neue Liste nach dem Ende (lokal; online nicht). */
   onNew?: () => void;
   onSheet: () => void;
+  /** Knopf „💡 Tipp“ anbieten. */
+  tips?: boolean;
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, onSheet }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, onSheet, tips = false }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -84,6 +87,8 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
     setPicked([]);
     setHandDeclare(false);
   }, [g.phase, table.session.dealsDone, g.config.dealer]);
+  const [tip, setTip] = useState<SkatTip | null>(null);
+  useEffect(() => setTip(null), [g.actions.length, table.session.dealsDone]);
 
   // Zu viert setzt der Geber aus: Er schaut zu, unten sitzt dann Hinterhand.
   const watching = h < 0;
@@ -237,6 +242,12 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
             <span className="tricks">{g.tricks.filter((t) => t.winner === h).length} Stiche</span>
           </div>
           )}
+          {tips && myTurn && g.phase !== 'finished' && (
+            <div className="tipbar">
+              <button onClick={() => setTip(skatTip(g, h, deck))}>💡 Tipp</button>
+              {tip && <span className="small" role="status">{tip.text}</span>}
+            </div>
+          )}
           <ActionPanel table={table} me={me} act={act} onNext={onNext} nextLabel={nextLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} />
           <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {hand.map((c) => {
@@ -248,7 +259,7 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
               return (
                 <button
                   key={id}
-                  className={`card ${playable || selectable ? 'playable' : ''} ${isPicked ? 'picked' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
+                  className={`card ${playable || selectable ? 'playable' : ''} ${tip?.cards.includes(id) ? 'tip' : ''} ${isPicked ? 'picked' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
                   aria-label={`${skatCardLabel(c, deck)}${fromSkat ? ', aus dem Skat' : ''}${isPicked ? ', ausgewählt' : ''}`}
                   aria-pressed={selectable ? isPicked : undefined}
                   disabled={!playable && !selectable}

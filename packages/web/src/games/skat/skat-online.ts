@@ -20,6 +20,8 @@ export const SKAT_MAX_PLAYERS = 4;
 export interface OnlineSkatTable extends SkatTable {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
+  /** Der Gastgeber erlaubt den Knopf „💡 Tipp“. */
+  tips?: boolean;
   /** Je Tischspieler: Spiele, die ein Computer für ihn gespielt hat (für die Rangliste). */
   standInGames?: number[];
 }
@@ -35,6 +37,8 @@ export interface OnlineSkatOptions {
   rounds: number;
   /** Stärke der Computer auf freien Plätzen. */
   level: SkatBotLevel;
+  /** Tipps erlaubt. */
+  tips?: boolean;
 }
 
 /**
@@ -75,7 +79,7 @@ export function newOnlineSkatTable(names: readonly string[], o: OnlineSkatOption
     taken.add(session.players[i]!.name);
     bot++;
   }
-  return { session, ...startGame(session, seed), levels: [o.level, o.level], seed, standIns: [] };
+  return { session, ...startGame(session, seed), levels: [o.level, o.level], seed, standIns: [], ...(o.tips ? { tips: true } : {}) };
 }
 
 // ---------------------------------------------------------------------------

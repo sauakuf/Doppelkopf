@@ -86,6 +86,12 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
                 </button>
               ))}
             </div>
+            {game === 'skat' && (
+              <label className="check">
+                <input type="checkbox" checked={prefs.tips} onChange={(e) => updatePrefs({ tips: e.target.checked })} />
+                <span>Knopf „💡 Tipp“ zeigen</span>
+              </label>
+            )}
             <div className="gear-row" role="group" aria-label="Tempo der Computer">
               <span className="small">Tempo:</span>
               {(['ruhig', 'normal', 'schnell'] as const).map((t) => (
@@ -97,7 +103,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
           </GearMenu>
         </div>
       </header>
-      {game === 'skat' && skat && <SkatScreen table={skat} setTable={setSkat} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} />}
+      {game === 'skat' && skat && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} />}
       {game === 'bauernskat' && bauern && <BauernScreen table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
       {tutorial !== null && <SkatTutorial deck={deck} start={tutorial} onClose={closeTutorial} />}
       {(setupOpen || needsSetup) &&

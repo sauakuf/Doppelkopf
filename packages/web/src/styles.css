@@ -947,3 +947,25 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .lesson-cards img { width: 64px; border-radius: 5px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); display: block; }
 .game-pick { display: grid; gap: 8px; }
 .skat-hand .card:disabled, .stacks .card:disabled { opacity: 1; cursor: default; }
+/* Skat: vom Tipp gemeinte Karten */
+.skat-hand .card.tip img { outline: 3px solid var(--accent); outline-offset: -3px; }
+.skat-hand + .tipbar, .me .tipbar { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
+/* Skat: Wiederholung eines Spiels */
+.skat-replay .replay-said { min-height: 1.5em; margin: 4px 0 8px; }
+.skat-replay .replay-seat { padding: 4px 8px; border-radius: 8px; margin: 4px 0; }
+.skat-replay .replay-seat.active { background: rgba(0, 0, 0, 0.06); box-shadow: inset 3px 0 0 var(--accent); }
+.skat-replay .replay-who { margin-bottom: 2px; }
+.replay-cards { display: flex; flex-wrap: wrap; gap: 2px; min-height: calc(40px * 1.423); }
+.replay-cards img { width: 40px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); display: block; }
+.skat-replay .replay-mid { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0; }
+.replay-controls { justify-content: center; }
+.replay-btn { padding: 2px 6px; min-height: 0; }
+/* Skat auf schmalen Handys: Die Gegner sitzen nur links und rechts, dort ist mehr Platz für Namen und „Mittelhand“. */
+@media (max-width: 600px) {
+  .table.skat3 { grid-template-columns: minmax(80px, 1fr) minmax(0, 2.4fr) minmax(80px, 1fr); }
+  .table.skat3 .opp .seatinfo { padding: 4px 4px; }
+  .table.skat3 .opp .seatinfo .badge { padding: 1px 5px; font-size: min(0.75rem, 3.3vw); }
+  .table.skat3 .trick.three { width: min(calc(var(--cw) * 3), 100%); }
+}
+.recent-lists li { justify-content: flex-start; align-items: center; }
+.recent-lists summary { cursor: pointer; padding: 4px 0; }

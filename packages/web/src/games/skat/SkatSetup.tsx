@@ -71,7 +71,7 @@ export function SkatRulesEditor({ rules, onChange }: { rules: RuleSet; onChange:
   const preset = PRESETS.find((p) => JSON.stringify(p.rules) === JSON.stringify(rules));
   return (
     <>
-      <div className="row" role="group" aria-label="Regelvorlage">
+      <div className="choices" role="group" aria-label="Regelvorlage">
         {PRESETS.map((p) => (
           <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange(JSON.parse(JSON.stringify(p.rules)) as RuleSet)}>
             <b>{p.name}</b>

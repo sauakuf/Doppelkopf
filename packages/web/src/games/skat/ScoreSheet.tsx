@@ -2,6 +2,8 @@ import type { SessionState } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { type SkatDeck } from './cards';
 import { declarationLabel, minus, signed } from './labels';
+import { useState } from 'react';
+import { SkatReplay } from './SkatReplay';
 
 export interface SheetRow {
   no: number;
@@ -50,6 +52,18 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
   const wl = wonLost(session);
   const sf = session.settings.rules.scoring === 'seeger-fabian';
   const bonus = session.players.length === 4 ? 30 : 40;
+  const [replay, setReplay] = useState<number | null>(null);
+  const shown = replay !== null ? session.games[replay] : undefined;
+  if (shown)
+    return (
+      <SkatReplay
+        report={shown.report}
+        names={shown.seatPlayers.map((p) => session.players[p]!.name)}
+        deck={deck}
+        title={`Spiel ${replay! + 1} ansehen`}
+        onClose={() => setReplay(null)}
+      />
+    );
   return (
     <Dialog title="Spielliste" wide onClose={onClose}>
       {rows.length === 0 ? (
@@ -61,6 +75,9 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
               <tr>
                 <th scope="col">Nr.</th>
                 <th scope="col">Spiel</th>
+                <th scope="col">
+                  <span className="sr-only">Ansehen</span>
+                </th>
                 {session.players.map((p, i) => (
                   <th key={i} scope="col">
                     {p.name}
@@ -76,6 +93,11 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
                     {r.label}
                     {r.bock > 1 && <span className="small"> · Bock ×{r.bock}</span>}
                   </td>
+                  <td>
+                    <button className="link replay-btn" aria-label={`Spiel ${r.no} ansehen`} title="Spiel ansehen" onClick={() => setReplay(r.no - 1)}>
+                      ▶
+                    </button>
+                  </td>
                   {r.entries.map((e, i) => {
                     if (e !== null) sums[i]! += e;
                     return (
@@ -89,7 +111,7 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row" colSpan={2}>
+                <th scope="row" colSpan={3}>
                   Summe Spielwerte
                 </th>
                 {sums.map((v, i) => (
@@ -99,7 +121,7 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
               {sf && (
                 <>
                   <tr>
-                    <th scope="row" colSpan={2}>
+                    <th scope="row" colSpan={3}>
                       Gewonnen / verloren
                     </th>
                     {wl.map((x, i) => (
@@ -109,7 +131,7 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
                     ))}
                   </tr>
                   <tr>
-                    <th scope="row" colSpan={2}>
+                    <th scope="row" colSpan={3}>
                       (Gewonnen − verloren) × 50
                     </th>
                     {wl.map((x, i) => (
@@ -117,7 +139,7 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
                     ))}
                   </tr>
                   <tr>
-                    <th scope="row" colSpan={2}>
+                    <th scope="row" colSpan={3}>
                       Verlorene Spiele der anderen × {bonus}
                     </th>
                     {wl.map((_, i) => (
@@ -127,7 +149,7 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
                 </>
               )}
               <tr className="total">
-                <th scope="row" colSpan={2}>
+                <th scope="row" colSpan={3}>
                   {sf ? 'Wertung (Seeger-Fabian)' : 'Wertung'}
                 </th>
                 {session.totals.map((v, i) => (

@@ -73,7 +73,7 @@ function SkatOnlineFrame({ code, onSheet, leaveLabel, onLeave, children }: { cod
 }
 
 /** Runden, Computer und Regeln im Warteraum (Gastgeber am eigenen Gerät und Server-Tisch). */
-function LobbySettings({ names, setup, setSetup, level, setLevel }: { names: string[]; setup: ReturnType<typeof loadSetup>; setSetup: (o: ReturnType<typeof loadSetup>) => void; level: SkatBotLevel; setLevel: (l: SkatBotLevel) => void }) {
+function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips }: { names: string[]; setup: ReturnType<typeof loadSetup>; setSetup: (o: ReturnType<typeof loadSetup>) => void; level: SkatBotLevel; setLevel: (l: SkatBotLevel) => void; tips: boolean; setTips: (v: boolean) => void }) {
   return (
     <>
       <h3 className="sub">Am Tisch</h3>
@@ -113,6 +113,10 @@ function LobbySettings({ names, setup, setSetup, level, setLevel }: { names: str
           </select>
         </label>
       )}
+      <label className="check">
+        <input type="checkbox" checked={tips} onChange={(e) => setTips(e.target.checked)} />
+        <span>Tipps erlaubt (Knopf „💡 Tipp“ für alle)</span>
+      </label>
       <h3 className="sub">Regeln</h3>
       <SkatRulesEditor rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
     </>
@@ -123,6 +127,7 @@ function LobbySettings({ names, setup, setSetup, level, setLevel }: { names: str
 export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; onLeave: () => void }) {
   const [setup, setSetup] = useState(loadSetup);
   const [level, setLevel] = useState<SkatBotLevel>('mittel');
+  const [tips, setTips] = useState(false);
   return (
     <div className="app skat-app">
       <Dialog title="Dein Skat-Tisch ist offen (geheim)">
@@ -134,10 +139,10 @@ export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSessio
           <button onClick={() => void share(skatInviteText(s.code, s.cfg))}>Einladung teilen</button>
         </div>
         <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
-        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} />
+        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
         <div className="row end sticky-foot">
           <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules })}>
+          <button className="primary" onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, tips: tips ? [0] : [] })}>
             Spiel starten
           </button>
         </div>
@@ -153,6 +158,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
   const [netError, setNetError] = useState<string | null>(null);
   const [setup, setSetup] = useState(loadSetup);
   const [level, setLevel] = useState<SkatBotLevel>('mittel');
+  const [tips, setTips] = useState(false);
   useEffect(() => {
     s.room.setHandlers({ lobby: setNames, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
     s.endpoint.onError((t) => setNetError(t || null));
@@ -168,7 +174,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
     onLeave();
   };
   if (core) return <SkatHostGame s={s} core={core} netError={netError} onLeave={leave} />;
-  const start = () => setCore(new SkatHostCore(s.room, newOnlineSkatTable(s.room.names(), { rules: setup.rules, rounds: setup.rounds, level })));
+  const start = () => setCore(new SkatHostCore(s.room, newOnlineSkatTable(s.room.names(), { rules: setup.rules, rounds: setup.rounds, level, tips })));
   return (
     <div className="app skat-app">
       <Dialog title="Dein Skat-Tisch ist offen">
@@ -179,7 +185,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
         <div className="row">
           <button onClick={() => void share(skatInviteText(s.code, s.cfg))}>Einladung teilen</button>
         </div>
-        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} />
+        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end sticky-foot">
           <button onClick={leave}>Tisch schließen</button>
@@ -215,6 +221,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
         nextLabel={core.ready.includes(0) && waiting.length ? `Warte auf ${waiting.map((p) => names[p]).join(', ')}` : undefined}
         deck={prefs.deck}
         onSheet={() => setSheet(true)}
+        tips={!!t.tips}
       />
       {netError ? (
         <div className="net-note" role="status">
@@ -262,6 +269,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
         nextLabel={st.ready.includes(st.player) && waiting.length ? `Warte auf ${waiting.map((p) => names[p]).join(', ')}` : undefined}
         deck={prefs.deck}
         onSheet={() => setSheet(true)}
+        tips={!!t.tips}
       />
       {st.reconnecting ? (
         <div className="net-note" role="status">

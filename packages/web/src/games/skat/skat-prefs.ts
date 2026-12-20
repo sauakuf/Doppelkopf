@@ -31,15 +31,17 @@ export interface SkatPrefs {
   deck: SkatDeck;
   /** Wie schnell die Computer ziehen. */
   tempo: 'ruhig' | 'normal' | 'schnell';
+  /** Knopf „💡 Tipp“ am eigenen Zug (gegen den Computer; online entscheidet der Gastgeber). */
+  tips: boolean;
 }
 export const TEMPO_FACTOR: Record<SkatPrefs['tempo'], number> = { ruhig: 1.6, normal: 1, schnell: 0.35 };
 const PREFS_KEY = 'skat.prefs.v1';
-const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal' };
+const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true };
 
 function load(): SkatPrefs {
   try {
     const r = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<SkatPrefs>;
-    return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo };
+    return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false };
   } catch {
     return DEFAULT;
   }

@@ -83,7 +83,7 @@ export class SecretTable {
           if (this.core || this.skat) return;
           if (this.game === 'skat') {
             const r = [2, 4, 8, 12].includes(rounds) ? rounds : 4;
-            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(rules), rounds: r, level: sanitizeSkatLevel(level) }), this.clock);
+            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(rules), rounds: r, level: sanitizeSkatLevel(level), tips: Array.isArray(tips) && tips.length > 0 }), this.clock);
             this.humans = new Set(skat.table.session.players.filter((p) => !p.computer).map((p) => p.name));
             this.wireSkat(skat);
             return;
