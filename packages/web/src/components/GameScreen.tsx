@@ -211,7 +211,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   const layoutClass = prefs.handLayout === 'versetzt' ? 'zwei versetzt' : prefs.handLayout;
   // Zurücknehmen nur gegen Computer (ein Mensch am Tisch), lokal und nicht im Tutorial.
   const canUndo = !tutorial && !ctl.remote && !!ctl.undo && humanCount(table.session) === 1 && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
-  // Tipp (Einstellung „Tipp-Knopf“): Was würde „Schwer“ hier tun? Einmal auf Knopfdruck oder dauerhaft.
+  // Tipp (Einstellung „Tipp-Knopf“): Was würde „Profi“ (oder „Schwer“, Einstellung) hier tun? Einmal auf Knopfdruck oder dauerhaft.
   const [hint, setHint] = useState<{ key: string; action: GameAction | null; done?: boolean } | null>(null);
   const [hintAlways, setHintAlways] = useState(false);
   // Online legt der Gastgeber fest, wer Tipps bekommt; gegen Computer gilt die eigene Einstellung.
@@ -225,7 +225,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   const askHint = () => {
     const k = hintKey;
     setHint({ key: k, action: null });
-    void computeBotAction(g, h, 'schwer')
+    void computeBotAction(g, h, prefs.tipsProfi ? 'profi' : 'schwer')
       .catch(() => null)
       .then((a) => setHint((x) => (x?.key === k ? { key: k, action: a, done: true } : x)));
   };
