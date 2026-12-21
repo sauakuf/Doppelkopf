@@ -225,6 +225,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const [rulesSeen, setRulesSeen] = useState(false);
   const showRules = online && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
   const hintTurn = tipsOn && !tutorial && actor === h && g.phase === 'playing';
+  // Der Tisch erlaubt Tipps, die eigene Einstellung „Tipp-Knopf“ ist aber aus: Der Knopf bleibt, erklärt das aber nur.
+  const tipsOff = tipsOn && !prefs.tips;
+  const [tipsOffAsked, setTipsOffAsked] = useState(false);
   const hintKey = `${gameKeyOf(table)}:${g.actions.length}`;
   const askHint = () => {
     const k = hintKey;
@@ -234,10 +237,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       .then((a) => setHint((x) => (x?.key === k ? { key: k, action: a, done: true } : x)));
   };
   useEffect(() => {
-    if (hintAlways && hintTurn && hint?.key !== hintKey) askHint();
+    if (hintAlways && hintTurn && !tipsOff && hint?.key !== hintKey) askHint();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hintAlways, hintTurn, hintKey]);
-  const hintNow = hintTurn && hint?.key === hintKey ? hint : null;
+  }, [hintAlways, hintTurn, tipsOff, hintKey]);
+  const hintNow = hintTurn && !tipsOff && hint?.key === hintKey ? hint : null;
   const hintCard = hintNow?.action?.type === 'play' ? hintNow.action.card : null;
   const hintText = !hintNow
     ? null
@@ -491,11 +494,32 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             )}
             {hintTurn && (
               <div className="tipbar">
-                <button onClick={askHint}>💡 Tipp</button>
-                <button className={hintAlways ? 'on' : undefined} aria-pressed={hintAlways} onClick={() => setHintAlways(!hintAlways)} title="Tipps dauerhaft zeigen">
-                  {hintAlways ? 'Immer an' : 'Immer'}
-                </button>
-                {hintText && <span className="small">{hintText}</span>}
+                {tipsOff ? (
+                  <>
+                    <button aria-expanded={tipsOffAsked} onClick={() => setTipsOffAsked(!tipsOffAsked)}>💡 Tipp</button>
+                    {tipsOffAsked && (
+                      <>
+                        <span className="small" role="status">Tipps sind in deinen Einstellungen ausgeschaltet.</span>
+                        <button
+                          onClick={() => {
+                            setTipsOffAsked(false);
+                            updatePrefs({ tips: true });
+                          }}
+                        >
+                          Einschalten
+                        </button>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <button onClick={askHint}>💡 Tipp</button>
+                    <button className={hintAlways ? 'on' : undefined} aria-pressed={hintAlways} onClick={() => setHintAlways(!hintAlways)} title="Tipps dauerhaft zeigen">
+                      {hintAlways ? 'Immer an' : 'Immer'}
+                    </button>
+                    {hintText && <span className="small">{hintText}</span>}
+                  </>
+                )}
               </div>
             )}
             {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
