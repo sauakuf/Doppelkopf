@@ -67,10 +67,10 @@ Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spi
 spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
 Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
 
-`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet acht Stärken, alle außer „Gott“ nur mit Tischwissen
+`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet sieben Stärken, alle außer „Gott“ nur mit Tischwissen
 (eigene Hand, gespielte Karten, Ansagen, offen bekannte Parteien):
 `random` (zufällige erlaubte Karte), `random+` (beliebige Karte, darf falsch bedienen; nur wenn
-`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel`, `schwer`, `profi`, `profi2` und `gott` (kennt alle Karten; siehe unten).
+`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel`, `schwer`, `profi` und `gott` (kennt alle Karten; siehe unten).
 Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
 (wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
 Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
@@ -140,15 +140,18 @@ Informationsmengen (`ismcts`, `ismctsLeaf`: je tiefer, desto schwächer; 1 Karte
 `scripts/infer-train.py`: auf den Abstimm-Blättern +0,27, auf 2.400 neuen Blättern aber +0,25 wie ohne). Die Eichung
 (`scripts/profi-calib.ts`, 3.300 Schätzungen) zeigt: Gewinnchance und Augen-Schätzung treffen gut (95 % → 94 %).
 
-**Profi 2** (`botAction(…, 'profi2')`, Abweichungen in `PROFI2_TUNING`) ist Profi mit zwei Stellschrauben, die in
-simulierten Spielen Profi 2 gegen Profi abgestimmt wurden: Solo erst ab 1,5 statt 1 Punkt erwartetem Vorsprung
+**Profi 2** (entfernt) war Profi mit zwei Stellschrauben, die in simulierten Spielen gegen Profi abgestimmt wurden: Solo erst ab 1,5 statt 1 Punkt erwartetem Vorsprung
 (`soloMargin`) und Antwort auf eine gegnerische Ansage schon ab 50 % statt 60 % Gewinnchance (`replyWin`).
 Runde 1 drehte 8 Stellschrauben je einen Schritt hoch und runter (je 600 Blätter gegen Profi, Messfehler ±0,01–0,03):
 klar schlechter waren Rückschluss 0,5 (−0,05), Sonderpunkt-Wert 15 (−0,06) und Risiko unter 30 % (−0,05); Ansage-Schwelle,
 Signale und Punktwert brachten nichts. Runde 2 kombinierte die leicht positiven: Solo 1,5 + Antwort 0,5 +0,022 ± 0,010,
 dazu Verfeinerungs-Schwelle 10 +0,030 ± 0,024, alle fünf zusammen nur +0,002. Auf 1.200 frischen Blättern blieb davon
 wenig: Solo 1,5 + Antwort 0,5 +0,013 ± 0,013, mit Verfeinerungs-Schwelle 10 −0,005 ± 0,023. Profi 2 ist also höchstens
-knapp stärker; er bleibt trotzdem drin, weil er sich gegen Menschen anders bewähren kann. Gegen Schwer auf 2.400 neuen Blättern: +0,245 ± 0,022 (Profi auf denselben Blättern: +0,255), also gleich auf.
+knapp stärker. Auf 2.400 weiteren frischen Blättern lag er bei −0,003 ± 0,006, also gleich stark wie Profi; deshalb
+wurde er wieder herausgenommen (alte Spielstände und Einstellungen mit `profi2` spielen als Profi).
+
+Abstand jeder Stufe zur nächstschwächeren (Duplikat, neue Blätter, Punkte je Spieler und Spiel): Leicht–Zufall
++0,76 ± 0,03, Mittel–Leicht +0,52 ± 0,03, Schwer–Mittel +0,24 ± 0,04, Profi–Schwer +0,26 ± 0,02, Gott–Profi +0,34 ± 0,06.
 
 **Gott** (`botAction(…, 'gott')`, `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
 flachen Baumsuche über die echten Hände (4 Karten tief, danach Probespiel und die letzten 5 Stiche exakt), wählt Soli
@@ -271,7 +274,7 @@ einer Runde (Vorlagen Hausregeln, Einsteiger, Turnier/DDV; `packages/web/src/rul
 
 1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
    Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
-2. **Computergegner weiter verbessern:** acht Stärken gibt es (Profi, Profi 2 und Gott neu) (je Computer wählbar). Offen: Soli
+2. **Computergegner weiter verbessern:** sieben Stärken gibt es (Profi und Gott neu) (je Computer wählbar). Offen: Soli
    besser spielen (Gewinnquote der Solisten ~45 %), Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der
    Vorausschau bewerten, Absagen auch auf Verdacht. Tutorial um Vorbehalte (Hochzeit, Armut, Solo,
    Schweine) erweitern.

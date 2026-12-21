@@ -46,7 +46,7 @@ function coin(state: GameState, seat: Seat, accused: Seat, trick: number): boole
  * Sie rufen nur, wenn sie sicher sind, also nie zu Unrecht.
  */
 export function botAccusation(state: GameState, seat: Seat, level: BotLevel): GameAction | null {
-  if (level !== 'mittel' && level !== 'schwer' && level !== 'profi' && level !== 'profi2' && level !== 'gott') return null;
+  if (level !== 'mittel' && level !== 'schwer' && level !== 'profi' && level !== 'gott') return null;
   if (!canAccuse(state, seat)) return null;
   for (const r of provableRevokes(state)) {
     if (r.seat === seat) continue;

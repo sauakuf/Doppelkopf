@@ -10,6 +10,8 @@ import { SKAT_LEVEL_LABEL } from './games/skat/SkatSetup';
 export function computerLabel(name: string, game: 'doppelkopf' | 'skat' = 'doppelkopf'): string {
   return name.replace(/^Computer \((\w+\+?)\)$/, (m: string, lv: string) => {
     const table: Record<string, string> = game === 'skat' ? (SKAT_LEVEL_LABEL as Record<SkatBotLevel, string>) : (LEVEL_LABEL as Record<BotLevel, string>);
-    return lv in table ? `Computer (${table[lv]})` : m;
+    // Die entfallene Doppelkopf-Stufe „profi2“ war Profi mit anderen Stellschrauben: als Profi anzeigen.
+    const key = game === 'doppelkopf' && lv === 'profi2' ? 'profi' : lv;
+    return key in table ? `Computer (${table[key]})` : m;
   });
 }

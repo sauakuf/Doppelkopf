@@ -151,3 +151,7 @@ T2_comboC | {"soloMargin":1.5,"refineDelta":10,"bot":{"replyWin":0.5}} | vs prof
 V_comboC_neu | {"soloMargin":1.5,"refineDelta":10,"bot":{"replyWin":0.5}} | vs profi | A -0.005 ± 0.023 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":277,"soliB":341,"annA":1359,"annB":1338,"absA":0,"absB":0,"eyesA":0} | 1469s
 V_comboA_neu | {"soloMargin":1.5,"bot":{"replyWin":0.5}} | vs profi | A +0.013 ± 0.013 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":277,"soliB":341,"annA":1366,"annB":1335,"absA":0,"absB":0,"eyesA":0} | 1402s
 V_A_schwer | {"soloMargin":1.5,"bot":{"replyWin":0.5}} | vs schwer | A +0.245 ± 0.022 Punkte je Spieler und Spiel (2400 Blätter, 4800 Spiele) {"soliA":548,"soliB":653,"annA":2699,"annB":2273,"absA":0,"absB":0,"eyesA":0} | 1864s
+S_leicht_random | {} | leicht vs random | A +0.756 ± 0.025 Punkte je Spieler und Spiel (2400 Blätter, 4800 Spiele) {"soliA":0,"soliB":0,"annA":1371,"annB":0,"absA":0,"absB":0,"eyesA":0} | 7s
+S_mittel_leicht | {} | mittel vs leicht | A +0.523 ± 0.026 Punkte je Spieler und Spiel (2400 Blätter, 4800 Spiele) {"soliA":108,"soliB":0,"annA":2275,"annB":1285,"absA":0,"absB":0,"eyesA":0} | 134s
+S_schwer_mittel | {} | schwer vs mittel | A +0.240 ± 0.035 Punkte je Spieler und Spiel (1200 Blätter, 2400 Spiele) {"soliA":310,"soliB":53,"annA":1097,"annB":909,"absA":0,"absB":0,"eyesA":0} | 296s
+S_profi2_profi | {} | profi2 vs profi | A -0.003 ± 0.006 Punkte je Spieler und Spiel (2400 Blätter, 4800 Spiele) {"soliA":539,"soliB":624,"annA":2657,"annB":2600,"absA":0,"absB":0,"eyesA":0} | 3006s
