@@ -1,15 +1,17 @@
-import { type GameState, type PlayReview, type ReservationReview, type ReviewChoice, type Seat, reviewPlays, reviewReservation } from '@doppelkopf/engine';
+import { type ArmutReview, type CardId, type GameState, type PlayReview, type ReservationReview, type ReviewChoice, type Seat, cardLabel, parseCardId, reviewArmutReturn, reviewPlays, reviewReservation } from '@doppelkopf/engine';
 import { SOLO_LABEL } from './labels';
 import { formatPoints } from './points';
 
-/** Ergebnis von „Was hätte ich besser spielen können?“: teure Karten und die Spielwahl (Solo oder kein Solo). */
+/** Ergebnis von „Was hätte ich besser spielen können?“: teure Karten, die Spielwahl (Solo oder kein Solo) und die Rückgabe bei der Armut. */
 export interface GameReview {
   plays: PlayReview[];
   choice: ReservationReview | null;
+  /** null, wenn der Spieler keine Armut mitgenommen hat. */
+  armut: ArmutReview | null;
 }
 
 export function gameReview(state: GameState, seat: Seat): GameReview {
-  return { plays: reviewPlays(state, seat, 150), choice: reviewReservation(state, seat) };
+  return { plays: reviewPlays(state, seat, 150), choice: reviewReservation(state, seat), armut: reviewArmutReturn(state, seat) };
 }
 
 const choiceLabel = (c: ReviewChoice): string => (c === 'gesund' ? 'Gesund' : c === 'hochzeit' ? 'Hochzeit' : SOLO_LABEL[c]);
@@ -24,3 +26,19 @@ export const choiceMain = (x: ReservationReview): string =>
 const points = (v: number) => formatPoints(Math.round(v * 10) / 10);
 export const choiceGain = (x: ReservationReview): string =>
   `(im Schnitt etwa ${points(x.bestPts)} statt ${points(x.playedPts)} Spielpunkte, Gewinnchance ${Math.round(x.bestWin * 100)} statt ${Math.round(x.playedWin * 100)} %)`;
+
+const SUIT_NAME = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' } as const;
+const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words.at(-1)}`);
+
+/** Kartenliste, gleiche Karten zusammengefasst, z. B. „Kreuz König, beide Pik 9 und Karo 9“. */
+function cardList(ids: readonly CardId[]): string {
+  const labels = ids.map((id) => cardLabel(parseCardId(id)));
+  return list([...new Set(labels)].map((l) => (labels.filter((x) => x === l).length > 1 ? `beide ${l}` : l)));
+}
+
+/** Hinweis zur Armut-Rückgabe, z. B. „Pik 9 und Herz König zurückgegeben, besser Pik 9 und Pik König, dann bist du Pik frei“. */
+export const armutMain = (x: ArmutReview): string =>
+  x.best
+    ? `${cardList(x.returned)} zurückgegeben, besser ${cardList(x.best)}${x.frees.length ? `, dann bist du ${list(x.frees.map((s) => SUIT_NAME[s]))} frei` : ''}`
+    : `${cardList(x.returned)} zurückgegeben, das war in Ordnung`;
+export const armutGain = (x: ArmutReview): string => `(im Schnitt etwa ${Math.round(x.loss)} Augen-Wert mehr)`;
