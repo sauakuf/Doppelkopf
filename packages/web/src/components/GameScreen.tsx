@@ -20,7 +20,7 @@ import {
   type AccuseSuit,
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
-import { type Speed, type TableControl, actorOf, gameKeyOf, levelTargets } from '../useTable';
+import { type Speed, type TableControl, actorOf, gameKeyOf, levelTargets, nextLevelOf } from '../useTable';
 import { computeBotAction } from '../bot-client';
 import { SpeakerIcon } from './SpeakerIcon';
 import { announcementLabel } from '../labels';
@@ -315,9 +315,12 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
 
   // Online mit anderen Menschen: Die Spielstärke ändert sich nur per Abstimmung (alle verbundenen Menschen dafür).
   const byVote = !!ctl.proposeLevel && (ctl.remote || !alone);
-  const bots = byVote ? levelTargets(table) : table.session.players.flatMap((p, i) => (p.computer ? [i] : []));
-  const setLevel = (target: number, level: BotLevel) => (byVote ? ctl.proposeLevel!(target, level) : target === -1 ? bots.forEach((i) => changeLevel(i, level)) : changeLevel(target, level));
-  const botLevels = new Set(bots.map((i) => table.session.players[i]!.level ?? 'mittel'));
+  const bots = levelTargets(table);
+  // Allein gegen Computer: Die neue Stärke wird vorgemerkt und gilt ab dem nächsten Geben.
+  const setLevel = (target: number, level: BotLevel) => (byVote ? ctl.proposeLevel!(target, level) : changeLevel(target, level));
+  const shownLevel = (i: number): BotLevel => (byVote ? (table.session.players[i]!.level ?? 'mittel') : nextLevelOf(table, i));
+  const levelPending = !byVote && bots.some((i) => table.pendingLevels?.[i] !== undefined);
+  const botLevels = new Set(bots.map(shownLevel));
   const sameLevel = botLevels.size === 1 ? [...botLevels][0]! : null;
   const gameSettings = (
     <>
@@ -351,7 +354,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               {bots.map((i) => (
                 <label key={i} className="field">
                   {table.session.players[i]!.name}
-                  <select value={table.session.players[i]!.level ?? 'mittel'} onChange={(e) => setLevel(i, e.target.value as BotLevel)}>
+                  <select value={shownLevel(i)} onChange={(e) => setLevel(i, e.target.value as BotLevel)}>
                     {BOT_LEVELS.map((b) => (
                       <option key={b} value={b}>
                         {LEVEL_LABEL[b]}
@@ -361,6 +364,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
                 </label>
               ))}
             </details>
+          )}
+          {!byVote && (
+            <p className="field-note">
+              {levelPending ? 'Die neue Spielstärke gilt ab dem nächsten Geben; dieses Spiel läuft noch mit der bisherigen.' : 'Eine Änderung gilt ab dem nächsten Geben. Auch über die Stärke neben dem Namen am Tisch.'}
+            </p>
           )}
           {byVote && (
             <p className="field-note">
@@ -421,7 +429,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
             </div>
           )}
           {SEATS.filter((s) => s !== h).map((s) => (
-            <Opponent key={s} table={table} seat={s} active={actor === s} open={tutorial?.openCards} />
+            <Opponent key={s} table={table} seat={s} active={actor === s} open={tutorial?.openCards} onLevel={!tutorial && !byVote && !ctl.remote ? changeLevel : undefined} />
           ))}
           <Trick
             table={table}

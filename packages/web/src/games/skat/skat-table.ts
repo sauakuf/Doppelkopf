@@ -49,6 +49,11 @@ export interface SkatTable {
   game: GameState;
   /** Stärke der Computer (Tischspieler 1, 2 …). */
   levels: SkatBotLevel[];
+  /**
+   * Vorgemerkte Stärken (Tischspieler → Stärke), die erst ab dem nächsten Geben gelten: Ein Computer
+   * lässt sich nicht mitten im Spiel schwächer stellen, nachdem er ein schweres Spiel angesagt hat.
+   */
+  pendingLevels?: Record<number, SkatBotLevel>;
   seed: number;
 }
 
@@ -113,9 +118,21 @@ export function skatBotMove(t: SkatTable): GameAction | null {
 /** Beendetes Spiel in die Liste übernehmen und das nächste geben. */
 export function skatNextGame(t: SkatTable): SkatTable {
   const session = recordGame(t.session, t.game, t.next);
-  if (session.finished) return { ...t, session };
+  const { pendingLevels, ...rest } = t;
+  const levels = t.levels.map((l, i) => pendingLevels?.[i + 1] ?? l);
+  if (session.finished) return { ...rest, session, levels };
   const seed = randomSeed();
-  return { ...t, session, seed, ...startGame(session, seed) };
+  return { ...rest, session, levels, seed, ...startGame(session, seed) };
+}
+
+/** Stärke eines Computers (Tischspieler `player`, ab 1) für das nächste Geben vormerken; gleiche Stärke wie jetzt nimmt sie zurück. */
+export function queueSkatLevel(t: SkatTable, player: number, level: SkatBotLevel): SkatTable {
+  if (player < 1 || player > t.levels.length) return t;
+  const pendingLevels = { ...t.pendingLevels };
+  if (t.levels[player - 1] === level) delete pendingLevels[player];
+  else pendingLevels[player] = level;
+  const { pendingLevels: _, ...rest } = t;
+  return Object.keys(pendingLevels).length ? { ...rest, pendingLevels } : rest;
 }
 
 export function saveSkatTable(t: SkatTable | null): void {
@@ -146,6 +163,8 @@ export function loadSkatTable(): SkatTable | null {
 export interface BauernTable {
   rules: BauernRules;
   level: BauernBotLevel;
+  /** Vorgemerkte Stärke des Computers, gilt ab dem nächsten Geben. */
+  pendingLevel?: BauernBotLevel;
   /** Spiele je Partie (0 = ohne Ende). */
   games: number;
   /** Punkte von dir (0) und dem Computer (1). */
@@ -177,11 +196,18 @@ export function bauernNextGame(t: BauernTable): BauernTable {
   const r = t.game.result!;
   const history = [...t.history, { kind: t.game.kind, declarer: t.game.declarer, won: r.won, scores: r.scores }];
   const totals: [number, number] = [t.totals[0] + r.scores[0], t.totals[1] + r.scores[1]];
-  const done = { ...t, history, totals };
+  const { pendingLevel, ...rest } = t;
+  const done = { ...rest, history, totals, level: pendingLevel ?? t.level };
   if (bauernFinished(done)) return done;
   const seed = randomSeed();
   const dealer = (t.game.config.dealer === 0 ? 1 : 0) as BauernSeat;
   return { ...done, seed, game: createBauernGame(defaultBauernConfig(dealer, t.rules), dealBauern(seed)) };
+}
+
+/** Stärke des Computers für das nächste Geben vormerken; gleiche Stärke wie jetzt nimmt sie zurück. */
+export function queueBauernLevel(t: BauernTable, level: BauernBotLevel): BauernTable {
+  const { pendingLevel: _, ...rest } = t;
+  return level === t.level ? rest : { ...rest, pendingLevel: level };
 }
 
 export function saveBauernTable(t: BauernTable | null): void {

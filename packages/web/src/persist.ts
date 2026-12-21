@@ -1,4 +1,4 @@
-import { type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratingKey, sessionStats } from '@doppelkopf/engine';
+import { BOT_LEVELS, type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratingKey, sessionStats } from '@doppelkopf/engine';
 import type { Table } from './useTable';
 import { legacyLabel } from './legacy-report';
 
@@ -16,6 +16,8 @@ export interface SavedTable {
   initialHands: string[][];
   actions: GameAction[];
   pendingVote: boolean;
+  /** Vorgemerkte Spielstärken für das nächste Geben. */
+  pendingLevels?: Table['pendingLevels'];
 }
 
 /** Kurzfassung einer beendeten Spielrunde für die Liste früherer Runden. */
@@ -97,6 +99,7 @@ export function serializeTable(t: Table, now = new Date()): SavedTable {
     initialHands: t.game.initialHands.map((h) => h.map(cardId)),
     actions: t.game.actions,
     pendingVote: !!t.pendingVote,
+    ...(t.pendingLevels ? { pendingLevels: t.pendingLevels } : {}),
   };
 }
 
@@ -105,7 +108,8 @@ export function restoreTable(saved: SavedTable): Table {
   if (saved?.version !== 1) throw new Error('Unbekannte Version des Spielstands');
   const start = createGame(saved.next.config, saved.initialHands.map((h) => h.map(parseCardId)));
   const game = applyActions(start, saved.actions);
-  return { session: saved.session, next: saved.next, human: saved.human, game, pendingVote: saved.pendingVote };
+  const pendingLevels = saved.pendingLevels && typeof saved.pendingLevels === 'object' ? Object.fromEntries(Object.entries(saved.pendingLevels).filter(([, l]) => (BOT_LEVELS as readonly string[]).includes(l as string))) : {};
+  return { session: saved.session, next: saved.next, human: saved.human, game, pendingVote: saved.pendingVote, ...(Object.keys(pendingLevels).length ? { pendingLevels } : {}) };
 }
 
 /** Kurzfassung einer Runde für das Archiv. */

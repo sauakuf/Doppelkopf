@@ -6,6 +6,7 @@ import {
   type BauernState,
   type Card,
   type Stack,
+  BAUERN_BOT_LEVELS,
   bauernVorhand,
   cardId,
   cardsBeforeDeclaration,
@@ -17,7 +18,9 @@ import {
 import { BACK } from '../../table-info';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus, signed } from './labels';
-import { type BauernTable, BAUERN_BOT_NAME, bauernAct, bauernBotMove, bauernFinished, bauernNextGame } from './skat-table';
+import { type BauernTable, BAUERN_BOT_NAME, bauernAct, bauernBotMove, bauernFinished, bauernNextGame, queueBauernLevel } from './skat-table';
+import { BAUERN_LEVEL_LABEL } from './SkatSetup';
+import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
 import { useBotLoop } from './useBotLoop';
 
@@ -90,6 +93,8 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }
         <div className="opp top">
           <div className={`seatinfo ${g.turn === 1 ? 'active' : ''}`}>
             <b>{name(1)}</b>
+            {/* Neue Stärke gilt erst ab dem nächsten Geben. */}
+            <LevelMenu name={BAUERN_BOT_NAME} level={table.level} pending={table.pendingLevel} levels={BAUERN_BOT_LEVELS} labels={BAUERN_LEVEL_LABEL} onPick={(l) => setTable(queueBauernLevel(table, l))} />
             <span className="badges">{bauernVorhand(g) === 1 && <span className="badge quiet">Vorhand</span>}</span>
             <span className="tricks">{g.tricks.filter((t) => t.winner === 1).length} Stiche</span>
           </div>
