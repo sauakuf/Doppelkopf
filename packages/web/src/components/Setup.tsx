@@ -14,7 +14,6 @@ export const LEVEL_LABEL: Record<BotLevel, string> = {
   mittel: 'Mittel',
   schwer: 'Schwer',
   profi: 'Profi',
-  profi2: 'Profi 2',
   gott: 'Gott',
 };
 const LEVEL_TEXT: Record<BotLevel, string> = {
@@ -24,7 +23,6 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
   mittel: 'zählt Karten, merkt sich Fehlfarben, rechnet kurz nach, sagt Hochzeit an, Solo nur mit sehr klarer Hand',
   schwer: 'denkt gründlich voraus, spielt Soli, Hochzeit, Armut und sagt ab',
   profi: 'wie Schwer, liest dazu aus den gespielten Karten, wer was haben dürfte, und wägt Risiko nach Spielstand ab',
-  profi2: 'wie Profi, mit Stellschrauben, die in simulierten Spielen gegen Profi abgestimmt wurden',
   gott: 'schummelt: kennt die Karten aller Spieler und rechnet damit voraus',
 };
 
@@ -62,6 +60,8 @@ function loadChoice(): SetupChoice {
   const d: SetupChoice = { rounds: 4, levels: ['mittel', 'mittel', 'mittel'], styles: ['normal', 'normal', 'normal'], rules: JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet };
   try {
     const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SetupChoice> & { pflichtsolo?: string };
+    // „profi2“ gibt es nicht mehr: alte Auswahl wird zu Profi.
+    if (Array.isArray(r.levels)) r.levels = r.levels.map((l) => ((l as string) === 'profi2' ? 'profi' : l));
     let rules = r.rules ? sanitizeRules(r.rules) : d.rules;
     // Ältere Speicherstände kannten nur die Pflichtsolo-Wahl.
     if (!r.rules && (r.pflichtsolo === 'strafpunkte' || r.pflichtsolo === 'vorfuehrung')) rules = { ...rules, pflichtsolo: true, pflichtsoloMode: r.pflichtsolo };

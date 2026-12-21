@@ -92,7 +92,8 @@ export class HostCore {
   /** Startet einen Server-Tisch mit den Teilnehmern des Raums. */
   static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number, winChance: number[] = [], moveTime = 0, style: BotStyle = 'normal', rules: unknown = undefined, tips: number[] = []): HostCore {
     room.started = true;
-    const lv: BotLevel = (['leicht', 'mittel', 'schwer', 'profi', 'profi2', 'gott'] as BotLevel[]).includes(level) ? level : 'mittel';
+    // „profi2“ gibt es nicht mehr: alte Vorschläge spielen als Profi.
+    const lv: BotLevel = (level as string) === 'profi2' ? 'profi' : (['leicht', 'mittel', 'schwer', 'profi', 'gott'] as BotLevel[]).includes(level) ? level : 'mittel';
     const r = Math.max(1, Math.min(10, Math.round(rounds) || 4));
     return new HostCore(room, newOnlineTable(room.names(), r, seed, { levels: [lv, lv, lv], styles: [style, style, style], rules: onlineRules(winChance, moveTime, rules ?? undefined, tips) }), clock);
   }

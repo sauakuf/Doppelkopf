@@ -102,9 +102,10 @@ export function botAccusationOf(t: Table): GameAction | null {
   return null;
 }
 
-/** Stärke des Computers auf Spielsitz `seat` (alte Spielstände ohne Angabe: leicht). */
+/** Stärke des Computers auf Spielsitz `seat` (alte Spielstände ohne Angabe: leicht; das entfallene „profi2“: Profi). */
 export function levelOf(t: Table, seat: Seat): BotLevel {
-  return t.session.players[t.next.seatPlayers[seat]!]?.level ?? 'leicht';
+  const level = t.session.players[t.next.seatPlayers[seat]!]?.level ?? 'leicht';
+  return (level as string) === 'profi2' ? 'profi' : level;
 }
 
 export function newTable(name: string, rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {

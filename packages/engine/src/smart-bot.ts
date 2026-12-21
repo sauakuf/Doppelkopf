@@ -8,11 +8,11 @@ import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat
 import { SEATS } from './types.js';
 
 /** Spielstärke der Computergegner. */
-export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer' | 'profi' | 'profi2' | 'gott';
-export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', 'mittel', 'schwer', 'profi', 'profi2', 'gott'];
+export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer' | 'profi' | 'gott';
+export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', 'mittel', 'schwer', 'profi', 'gott'];
 
 /** Schwer und Profi teilen sich alles, was über Mittel hinausgeht. */
-export const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' || level === 'profi' || level === 'profi2' || level === 'gott';
+export const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' || level === 'profi' || level === 'gott';
 
 /**
  * Computergegner in fünf Stufen. Alle sehen nur, was ein Spieler am Tisch sieht:
@@ -26,16 +26,8 @@ export const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' ||
  * - schwer: mehr Stichproben, dazu Vorbehalte (Lustsolo, Hochzeit, Armut) und sichere Absagen.
  */
 export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mittel', rng: () => number = Math.random): GameAction | null {
-  // Profi 2: Profi mit den durch simulierte Spiele abgestimmten Stellschrauben (`PROFI2_TUNING`).
-  if (level === 'profi2') {
-    const saved = { ...PROFI_TUNING };
-    Object.assign(PROFI_TUNING, PROFI2_TUNING, { bot: { ...PROFI_TUNING.bot, ...(PROFI2_TUNING.bot ?? {}) } });
-    try {
-      return botAction(state, seat, 'profi', rng);
-    } finally {
-      Object.assign(PROFI_TUNING, saved);
-    }
-  }
+  // Profi 2 gibt es nicht mehr (war gleich stark wie Profi); alte Spielstände spielen damit als Profi weiter.
+  if ((level as string) === 'profi2') level = 'profi';
   // Profi darf Stellschrauben von schwer (BOT_TUNING) für sich ändern (`PROFI_TUNING.bot`).
   const over = level === 'profi' || level === 'gott' ? PROFI_TUNING.bot : null;
   if (over && Object.keys(over).length) {
@@ -696,16 +688,6 @@ function profiPlay(state: GameState, seat: Seat, rng: () => number): GameAction 
   }
   return { type: 'play', seat, card: cardId(card) };
 }
-
-/**
- * Profi 2: Abweichungen von `PROFI_TUNING`, gefunden mit simulierten Spielen Profi 2 gegen Profi
- * (scripts/profi-arena.ts, je Stellschraube ein Schritt hoch und runter, dann kombiniert).
- * - soloMargin 1.5: Solo nur mit etwas mehr erwartetem Vorsprung.
- * - replyWin 0.5: auf eine Ansage der Gegner schon ab 50 % Gewinnchance antworten.
- * Abstimm-Blätter: +0,022 ± 0,010, frische Blätter: +0,013 ± 0,013 Punkte je Spieler und Spiel
- * gegen Profi (je 1200 Blätter) – also höchstens ein kleiner Vorteil.
- */
-export const PROFI2_TUNING: Partial<typeof PROFI_TUNING> = { soloMargin: 1.5, bot: { replyWin: 0.5 } };
 
 // ---------------------------------------------------------------------------
 // Gott: kennt alle Karten
