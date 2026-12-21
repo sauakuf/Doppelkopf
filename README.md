@@ -114,6 +114,8 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   0,8 → +0,22, aus → +0,20. Mit nur 80 Stichproben schadet ein starker Rückschluss eher.
 - Re/Kontra nach Gewinnchance aus Probespielen (ab 70 %), entschieden im letzten erlaubten Moment (Kleine Dokoschule).
   Am fertigen Profi mit der alten Faustregel statt dessen: +0,12 statt rund +0,19, die Ansage bringt also etwa +0,07.
+- Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
+  Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
 - Eingebaut, aber aus, weil ohne messbaren Nutzen oder schädlich: Schadensbegrenzung (till, `saveBelow`: unter 10 %
   Gewinnchance nach Spielpunkten bewerten; allein +0,08, am fertigen Profi aber eher schlechter), Risiko nach Lage (`riskBelow`), Ansage vor dem
   Ausspielen eines frischen Asses (`annTiming: 'ace'`), Absagen nach Wahrscheinlichkeit (`absage`, auch nur beim

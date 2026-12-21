@@ -622,7 +622,9 @@ export const PROFI_TUNING = {
   inference: 0.65,
   /** Faustregeln vor den Probespielen: alle aus (`noRules`) oder einzelne aus (Namen wie in `tableRules`). */
   noRules: false,
-  rulesOff: ['lastNoValue', 'lastLow', 'ruffLast', 'dulleHome', 'soloSmear', 'dulle', 'partner', 'noSmear', 'aceKeep', 'karo10', 'ruffHigh'] as string[],
+  // Fuchs-Regeln aus (till): Ein Profi ohne sie unter drei normalen holt +0,068 ± 0,020 Punkte je Spiel
+  // (scripts/fuchs-rule-arena.ts, 600 Blätter); er legt den Fuchs dann öfter, statt ihn festzuhalten.
+  rulesOff: ['lastNoValue', 'lastLow', 'ruffLast', 'dulleHome', 'soloSmear', 'dulle', 'partner', 'noSmear', 'aceKeep', 'karo10', 'ruffHigh', 'fuchsSafe', 'fuchsSmear', 'fuchsPenult', 'noFuchsLead'] as string[],
   /** Knappe Entscheidungen zwischen den zwei besten Karten mit so vielen weiteren Stichproben nachrechnen (0 = aus). */
   refine: 120,
   refineDelta: 3,

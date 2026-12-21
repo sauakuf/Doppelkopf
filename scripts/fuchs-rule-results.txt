@@ -1,0 +1,12 @@
+Fuchs-Regeln des Meisters (fuchsSafe, fuchsSmear, fuchsPenult, noFuchsLead), Stand 2026-12-21.
+
+1. scripts/fuchs-rule-check.ts, 480 Blätter, alle vier Sitze Profi: An 588 von 5566 Zügen mit Fuchs auf der Hand
+   ändert die Regel die Karte (543-mal wäre ohne Regel der Fuchs gelegt worden). Beide Karten je 4-mal zu Ende
+   gespielt: ohne Regel +0,41 ± 0,07 Spielpunkte für den Spieler. Verzerrt nach oben, weil das Spiel danach mit
+   Regel weitergeht (wer den Fuchs behält, wird von ihr weiter eingeengt).
+2. scripts/fuchs-rule-arena.ts im Duplikat (2 gegen 2), 480 Blätter: +0,014 ± 0,022. Verwässert: Die Parteien
+   hängen an den Karten, nicht an den Plätzen; spielt ein Spieler ohne Regel mit einem normalen zusammen, hebt
+   sich der Vorteil auf.
+3. scripts/fuchs-rule-arena.ts, ein Spieler ohne Fuchs-Regeln unter drei normalen, 600 Blätter (2400 Spiele,
+   Sitze ohne Fuchs zählen 0): +0,068 ± 0,020 Spielpunkte je Spiel. In den 272 Spielen mit anderem Ergebnis
+   +0,60 ± 0,17 (168 besser, 104 schlechter).
