@@ -333,6 +333,82 @@ describe('Verbindung verloren: warten oder per Abstimmung Computer einsetzen', (
   });
 });
 
+describe('Kurz weg: Spieler bittet selbst um Vertretung durch den Computer', () => {
+  function table4() {
+    const log: string[] = [];
+    const h: RoomHandlers = { ...noop, presence: (p, o) => log.push(`presence ${p} ${o}`), replace: (p) => log.push(`replace ${p}`) };
+    const room = new HostRoom('Till', h);
+    const guests = ['Anna', 'Ben', 'Cem'].map((name) => {
+      const c = pair();
+      room.attach(c.host);
+      const got: ToClient[] = [];
+      c.guest.onMessage((m) => got.push(m as ToClient));
+      c.guest.send({ t: 'hello', name, token: name });
+      return { ...c, got, name };
+    });
+    room.started = true;
+    room.sendState(() => ({}) as never, [], []);
+    return { room, guests, log };
+  }
+
+  it('die anderen stimmen zu, dann spielt ein Computer; „Ich bin zurück“ gibt den Platz ohne Abstimmung zurück', () => {
+    const { room, guests, log } = table4();
+    guests[0]!.guest.send({ t: 'brb', on: true });
+    expect(room.botVote).toEqual({ target: 1, self: true, yes: [], needed: [0, 2, 3] });
+    const last = guests[1]!.got.at(-1) as Extract<ToClient, { t: 'state' }>;
+    expect(last.botVote?.self).toBe(true);
+    room.botVoteFrom(0, 1, true);
+    guests[1]!.guest.send({ t: 'botvote', target: 1, yes: true });
+    expect(log).not.toContain('replace 1');
+    guests[2]!.guest.send({ t: 'botvote', target: 1, yes: true });
+    expect(log).toContain('replace 1');
+    expect(room.botVote).toBeNull();
+    expect(room.players[1]!.brb).toBe(true);
+    // Neu verbinden ändert nichts: Der Computer spielt weiter, bis der Spieler sich zurückmeldet.
+    guests[0]!.host.close();
+    const again = pair();
+    room.attach(again.host);
+    again.guest.send({ t: 'hello', name: 'Anna', token: 'Anna' });
+    expect(log).not.toContain('presence 1 true');
+    expect(room.snapshot().players[1]).toMatchObject({ brb: true });
+    again.guest.send({ t: 'brb', on: false });
+    expect(log).toContain('presence 1 true');
+    expect(room.players[1]!.brb).toBe(false);
+  });
+
+  it('ein Nein oder das Zurückziehen beendet die Bitte; allein mit Computern gilt sie sofort', () => {
+    const { room, guests, log } = table4();
+    guests[0]!.guest.send({ t: 'brb', on: true });
+    guests[1]!.guest.send({ t: 'botvote', target: 1, yes: false });
+    expect(room.botVote).toBeNull();
+    guests[0]!.guest.send({ t: 'brb', on: true });
+    guests[0]!.guest.send({ t: 'brb', on: false });
+    expect(room.botVote).toBeNull();
+    expect(log).not.toContain('replace 1');
+
+    const solo: string[] = [];
+    const r = new HostRoom('Till', { ...noop, replace: (p) => solo.push(`replace ${p}`) });
+    r.started = true;
+    r.brbFrom(0, true);
+    expect(solo).toEqual(['replace 0']);
+    expect(r.players[0]!.brb).toBe(true);
+  });
+
+  it('wer kurz weg ist, stimmt nicht mit und hält keine Abstimmung auf', () => {
+    const { room, guests, log } = table4();
+    room.brbFrom(0, true);
+    for (const g of guests) g.guest.send({ t: 'botvote', target: 0, yes: true });
+    expect(log).toContain('replace 0');
+    guests[2]!.host.close();
+    guests[0]!.guest.send({ t: 'botvote', target: 3, yes: true });
+    expect(room.botVote?.needed).toEqual([1, 2]);
+    room.botVoteFrom(0, 3, true);
+    expect(room.botVote?.yes).toEqual([1]);
+    guests[1]!.guest.send({ t: 'botvote', target: 3, yes: true });
+    expect(log).toContain('replace 3');
+  });
+});
+
 describe('Spielstärke eines Computers per Abstimmung ändern', () => {
   function table2(computers = [2, 3]) {
     const log: string[] = [];
