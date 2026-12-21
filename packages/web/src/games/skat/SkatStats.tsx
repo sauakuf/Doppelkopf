@@ -8,6 +8,8 @@ import { type ArchivedList, type SkatPlayerStats, ME, loadSkatArchive, loadSkatR
 import { SkatReplay } from './SkatReplay';
 import { declarationLabel, minus } from './labels';
 import { useSkatPrefs } from './skat-prefs';
+import { computerLabel } from '../../level-names';
+
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
 const fmt = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -101,7 +103,7 @@ function Overview({ stats, running }: { stats: SkatPlayerStats[]; running?: bool
           <tbody>
             {stats.map((s) => (
               <tr key={s.key} className={s.key === ME ? 'mine' : ''}>
-                <td>{s.key}</td>
+                <td>{computerLabel(s.key, 'skat')}</td>
                 <td className="num">{s.lists}</td>
                 <td className="num">{s.listWins}</td>
                 <td className="num">{s.games}</td>
@@ -151,7 +153,7 @@ function LocalRating({ running }: { running?: boolean }) {
             {rows.map((r, i) => (
               <tr key={r.key} className={r.key === ME ? 'mine' : ''}>
                 <td className="num">{i + 1}.</td>
-                <td>{r.key}</td>
+                <td>{computerLabel(r.key, 'skat')}</td>
                 <td className="num">{fmt(r.rating)}</td>
                 <td className="num">{r.lists}</td>
               </tr>

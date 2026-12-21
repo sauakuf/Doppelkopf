@@ -348,8 +348,8 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
           {check(
             'tipsProfi',
             <>
-              Tipps vom Computer „Profi“
-              <span className="small"> (stärker; aus: „Schwer“, etwas schneller)</span>
+              Tipps vom Computer „Meister“
+              <span className="small"> (stärker; aus: „Könner“, etwas schneller)</span>
             </>,
           )}
         </>

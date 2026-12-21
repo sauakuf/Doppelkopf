@@ -52,7 +52,7 @@ describe('Oberfläche baut sich auf', () => {
     t = { ...t, game: g };
     saveTable(t);
     const out = renderToStaticMarkup(<App />);
-    expect(out).toContain('Schwer');
+    expect(out).toContain('Könner');
     expect(out).toContain('Random+');
     expect(out).not.toContain('Tutorial starten');
   });

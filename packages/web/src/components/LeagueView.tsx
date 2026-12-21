@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { computerLabel } from '../level-names';
 import { RATING_START } from '@doppelkopf/engine';
 import { type Account, liga, loadAccount, login, loginLink, saveAccount } from '../account';
 import { RatingChart } from './RatingView';
@@ -37,18 +38,23 @@ interface Board {
 
 /** Online-Rangliste mit Spielerkonto: global, je Gruppe, je Saison und als Dauerwertung. */
 /** `game`: Skat wird getrennt gewertet (eigene Ranglisten, dasselbe Konto und dieselben Gruppen). */
+/** Welches Spiel die Ranglisten zeigen (für die Namen der Computerstufen). */
+const GameCtx = createContext<'doppelkopf' | 'skat'>('doppelkopf');
+
 export function LeagueView({ serverUrl, suggestedName, game }: { serverUrl: string; suggestedName: string; game?: 'skat' }) {
   const [account, setAccount] = useState<Account | null>(() => loadAccount(serverUrl));
   if (!account) return <AccountSetup serverUrl={serverUrl} suggestedName={suggestedName} onDone={setAccount} />;
   return (
-    <LoggedIn
-      account={account}
-      game={game}
-      onLogout={() => {
-        saveAccount(null);
-        setAccount(null);
-      }}
-    />
+    <GameCtx.Provider value={game ?? 'doppelkopf'}>
+      <LoggedIn
+        account={account}
+        game={game}
+        onLogout={() => {
+          saveAccount(null);
+          setAccount(null);
+        }}
+      />
+    </GameCtx.Provider>
   );
 }
 
@@ -232,6 +238,7 @@ function GroupBoard({ call, group, season, me }: { call: <T>(op: string, body?: 
 }
 
 function StandingTable({ rows, me, styleOf }: { rows: Standing[]; me: string; styleOf?: Map<string, SeriesStyle> }) {
+  const game = useContext(GameCtx);
   return (
     <div className="stats-scroll">
       <table>
@@ -249,7 +256,7 @@ function StandingTable({ rows, me, styleOf }: { rows: Standing[]; me: string; st
               <td className="num">{i + 1}.</td>
               <td>
                 {styleOf?.has(r.id) && <SeriesKey style={styleOf.get(r.id)!} />}
-                {r.name}
+                {computerLabel(r.name, game)}
               </td>
               <td className="num">{fmt(r.rating)}</td>
               <td className="num">{r.games}</td>
