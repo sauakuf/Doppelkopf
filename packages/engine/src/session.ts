@@ -202,10 +202,9 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   if (pflicht) owes[next.seatPlayers[c.soloist]!] = false;
 
   const regular = s.dealsDone < totalDeals(s);
-  // Geschmissen zählt nicht, derselbe Spieler gibt neu. Ein Pflichtsolo zählt als Spiel der Runde, und das
-  // Geben wandert weiter. Nur mit Vorführung (Turnierregeln) gibt danach derselbe Spieler noch einmal.
+  // Nach Schmeißen und nach einem Pflichtsolo gibt derselbe Spieler noch einmal. Geschmissen zählt nicht,
+  // ein Pflichtsolo zählt als Spiel der Runde.
   const counts = regular && c.type !== 'geschmissen';
-  const sameDealer = pflicht && s.settings.rules.pflichtsoloMode === 'vorfuehrung';
   // Bock: ein gespieltes Bockspiel verbraucht eins; verlorenes Solo, 120:120 oder Re und Kontra
   // im selben Spiel bringen eine Runde Bockspiele (je Spieler eins) dazu.
   let bockLeft = s.bockLeft ?? 0;
@@ -227,7 +226,7 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
     bockLeft,
     owesPflichtsolo: owes,
     totals,
-    dealer: counts && !sameDealer ? (s.dealer + 1) % s.players.length : s.dealer,
+    dealer: counts && !pflicht ? (s.dealer + 1) % s.players.length : s.dealer,
     dealsDone: counts ? s.dealsDone + 1 : s.dealsDone,
     games: [...s.games, { report, seatPlayers: next.seatPlayers }],
   };
@@ -249,7 +248,7 @@ export function quitVoteDue(s: SessionState): boolean {
 
 /**
  * Wertet die Abstimmung aus: Mehrheit entscheidet, bei Gleichstand wird bis zum Ende der
- * laufenden Runde gespielt (jeder hat gleich oft gegeben). Liefert die Spielrunde, die
+ * laufenden Runde gespielt (Spielzahl durch Teilnehmer teilbar). Liefert die Spielrunde, die
  * entweder sofort beendet ist oder nach der passenden Zahl Gaben endet.
  */
 export function resolveQuitVote(s: SessionState, votes: readonly QuitChoice[]): SessionState {

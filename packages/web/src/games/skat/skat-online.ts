@@ -9,8 +9,9 @@
  */
 import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
+import { LAST_CARD_MS } from '../../table-logic';
 import type { PushKind } from '../../net/push-texts';
-import { BOT_NAMES, type SkatTable, botDelay, playerAt, skatAct, skatBotMove, skatNextGame, startGame } from './skat-table';
+import { BOT_NAMES, type SkatTable, botDelay, playerAt, skatAct, skatBotMove, skatLastCard, skatNextGame, startGame } from './skat-table';
 
 /**
  * Skat online: höchstens vier Menschen (zu viert setzt der Geber aus), Skat zu fünft fünf. Freie Plätze
@@ -281,7 +282,9 @@ export class SkatHostCore {
     const t = this.table;
     const ms = botDelay(t.game);
     if (ms < 0) return;
-    const move = skatBotMove(t);
+    // Zieht kein Computer, wird nach kurzer Wartezeit die letzte Karte eines Menschen von selbst gelegt.
+    const botMove = skatBotMove(t);
+    const move = botMove ?? skatLastCard(t);
     if (!move) return;
     const g = t.game;
     this.timer = this.clock.set(() => {
@@ -293,6 +296,6 @@ export class SkatHostCore {
       } catch {
         // sollte nicht vorkommen
       }
-    }, ms * this.tempo);
+    }, botMove ? ms * this.tempo : LAST_CARD_MS);
   }
 }

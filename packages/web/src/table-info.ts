@@ -61,7 +61,9 @@ export function dealInfo(t: Table): { now: string; next: string | null } {
     const ng = nextGame(recordGame(t.session, g, t.next));
     if (ng) next = `${verb(playerName(t, dealerOf(n, ng.seatPlayers)), 'gibst', 'gibt')}, ${verb(playerName(t, ng.seatPlayers[ng.config.forcedSoloist ?? 0]), 'kommst', 'kommt')} raus.${sitText(t, ng.seatPlayers)}`;
   } else if (!t.session.finished) {
-    const d = (t.session.dealer + 1) % n;
+    // Nach einem Pflichtsolo gibt derselbe noch einmal.
+    const again = g.config.forcedSoloist !== null || (g.contract?.type === 'solo' && g.contract.pflicht);
+    const d = (t.session.dealer + (again ? 0 : 1)) % n;
     next = `${verb(playerName(t, d), 'gibst', 'gibt')}, ${verb(playerName(t, (d + 1) % n), 'kommst', 'kommt')} raus.${sitText(t, [1, 2, 3, 4].map((i) => (d + i) % n))}`;
   }
   return { now, next };
