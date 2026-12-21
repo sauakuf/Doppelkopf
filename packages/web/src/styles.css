@@ -993,3 +993,11 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.skat5 .opp.topl .backs img, .table.skat5 .opp.topr .backs img { width: calc(var(--cw) * 0.26); margin-left: calc(var(--cw) * -0.2); }
   .trick.four, .trick.five { width: min(calc(var(--cw) * 3), 100%); }
 }
+
+/* Knopf „Spiel wechseln“ in der Kopfzeile */
+.switch-game { white-space: nowrap; }
+.switch-game .switch-short { display: none; }
+@media (max-width: 560px) {
+  .switch-game .switch-long { display: none; }
+  .switch-game .switch-short { display: inline; }
+}

@@ -9,7 +9,6 @@ const skatStorage = (extra: Record<string, string> = {}, deck = 'franzoesisch') 
 });
 
 async function switchGame(page: Page, name: 'Skat' | 'Bauernskat' | 'Doppelkopf') {
-  await page.getByLabel('Menü und Einstellungen').click();
   await page.getByRole('button', { name: 'Spiel wechseln' }).click();
   await page.getByRole('group', { name: 'Spiele' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
 }

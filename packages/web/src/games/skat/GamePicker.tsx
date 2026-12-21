@@ -20,3 +20,13 @@ export function GamePicker({ current, onPick, onClose }: { current: GameChoice; 
     </Dialog>
   );
 }
+
+/** Knopf „Spiel wechseln“ in der Kopfzeile (auf schmalen Bildschirmen nur „Spiel“). */
+export function SwitchGameButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="switch-game" onClick={onClick} aria-label="Spiel wechseln" title="Spiel wechseln">
+      🃏 <span className="switch-long">Spiel wechseln</span>
+      <span className="switch-short">Spiel</span>
+    </button>
+  );
+}

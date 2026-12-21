@@ -12,7 +12,7 @@ import { ImportGame } from './components/Share';
 import type { OnlineSession } from './components/Online';
 import { tableFromShared } from './share';
 import { type GameChoice, loadGameChoice, saveGameChoice } from './games/skat/skat-prefs';
-import { GamePicker } from './games/skat/GamePicker';
+import { GamePicker, SwitchGameButton } from './games/skat/GamePicker';
 import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
 import { Loading, lazyNamed } from './lazy';
 
@@ -48,6 +48,7 @@ export default function App() {
   // danach wandert es mit den übrigen Einträgen hinter das Zahnrad.
   const [early] = useState(() => loadArchive().length === 0);
   const tutorialBtn = <button onClick={() => setInTutorial(true)}>Tutorial</button>;
+  const switchBtn = <SwitchGameButton onClick={() => setPickerOpen(true)} />;
   const pwa = usePwa();
   const [iosHelp, setIosHelp] = useState(false);
   const menu = (
@@ -60,7 +61,6 @@ export default function App() {
       {pwa.canInstall && <button onClick={() => void pwa.install()}>Als App installieren</button>}
       {!pwa.canInstall && pwa.iosHint && <button onClick={() => setIosHelp(true)}>Als App installieren</button>}
       {!early && tutorialBtn}
-      <button onClick={() => setPickerOpen(true)}>Spiel wechseln</button>
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
       <button onClick={() => setImportOpen(true)}>Spiel einfügen</button>
@@ -83,7 +83,13 @@ export default function App() {
       ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === 'puzzles' ? 'puzzles' : undefined} />
       ) : (
-        <GameScreen ctl={ctl} prefs={prefs} paused={dialogs} tools={early ? tutorialBtn : null} menu={menu} onNewRound={() => setSetupOpen(true)} />
+        <GameScreen ctl={ctl} prefs={prefs} paused={dialogs} tools={
+            <>
+              {switchBtn}
+              {early && tutorialBtn}
+            </>
+          }
+          menu={menu} onNewRound={() => setSetupOpen(true)} />
       )}
       {pickerOpen && (
         <GamePicker

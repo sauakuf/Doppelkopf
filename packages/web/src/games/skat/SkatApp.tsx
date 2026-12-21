@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SwitchGameButton } from './GamePicker';
 import { GearMenu } from '../../components/GameScreen';
 import { SKAT_DECKS } from './cards';
 import { BauernScreen } from './BauernScreen';
@@ -65,15 +66,13 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
         <h1>{title}</h1>
         <div className="info" />
         <div className="tools">
+          <SwitchGameButton onClick={onSwitch} />
           {game === 'skat' && skat && (
             <button onClick={() => setSheetOpen(true)} title="Spielliste nach Seeger-Fabian">
               Spielliste
             </button>
           )}
           <GearMenu>
-            <button className="primary" onClick={onSwitch}>
-              Spiel wechseln
-            </button>
             <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
             {onOnline && <button onClick={onOnline}>Online spielen</button>}
             {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
