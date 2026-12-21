@@ -34,7 +34,7 @@ const seenTutorial = () => {
 
 /** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
 /** Einstellungen aus Doppelkopf, die bei Skat wirken (die zweireihige Hand etwa lohnt bei zehn Karten nicht). */
-const SKAT_SETTINGS = ['theme', 'fourColor', 'animate', 'colorProfile', 'textScale', 'stats', 'errors'] as const;
+const SKAT_SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
 
 export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean; onOnline?: () => void }) {
   const [prefs, updatePrefs] = useSkatPrefs();

@@ -92,7 +92,7 @@ test.describe('Skat', () => {
     await page.getByRole('button', { name: 'Drücken (2/2)' }).click();
     await page.getByRole('group', { name: 'Spielart' }).getByRole('button', { name: 'Grand' }).click();
     await page.getByRole('button', { name: 'Grand ansagen' }).click();
-    await expect(page.getByText(/Du spielst Grand/)).toBeVisible();
+    await expect(page.locator('.contract', { hasText: /Du spielst Grand/ })).toBeVisible();
     await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
   });
 
@@ -110,6 +110,19 @@ test.describe('Skat', () => {
     await dlg.getByPlaceholder('Einstellung suchen …').fill('Hintergrund');
     await dlg.getByRole('button', { name: /Billardblau/ }).click();
     await expect(page.locator('html')).toHaveAttribute('data-tone', 'dark');
+  });
+
+  test('Karte legen mit Bestätigung: erster Tipp hebt an, zweiter legt', async ({ page }) => {
+    await freshStart(page, { confirmPlay: true }, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    const playable = page.locator('.skat-hand button.card.playable');
+    await playSkat(page, () => playable.first().isVisible().catch(() => false));
+    const before = await page.locator('.skat-hand button.card').count();
+    await playable.first().click();
+    await expect(page.locator('.skat-hand button.card.lifted')).toHaveCount(1);
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(before);
+    await page.locator('.skat-hand button.card.lifted').click();
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(before - 1);
   });
 
   test('Reizen: weitere Reizwerte aufklappen und eine Reizzahl eintippen', async ({ page }) => {
@@ -162,7 +175,7 @@ test.describe('Skat', () => {
     await expect(kinds.getByRole('button', { name: 'Leer' })).toBeVisible();
     await kinds.getByRole('button', { name: 'Grand' }).click();
     await page.getByRole('button', { name: 'Grand ansagen' }).click();
-    await expect(page.getByText(/Du spielst Grand/)).toBeVisible();
+    await expect(page.locator('.contract', { hasText: /Du spielst Grand/ })).toBeVisible();
     await expect(page.locator('.skat-hand button.card')).toHaveCount(9);
     const next = page.getByRole('button', { name: 'Nächstes Spiel' });
     await playSkat(page, () => next.isVisible());
