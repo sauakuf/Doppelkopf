@@ -139,7 +139,7 @@ export function canShareFiles(): boolean {
  * kann die WebView keine Downloads, dort landet die Datei im Ordner „Dokumente“ (Android) bzw. im
  * App-Ordner unter „Dateien → Auf meinem iPhone → Doppelkopf“ (iOS). Gibt zurück, wo sie liegt.
  */
-export async function saveFile(filename: string, text: string, type = 'text/csv;charset=utf-8'): Promise<string> {
+export async function saveFile(filename: string, text: string, type = 'text/csv;charset=utf-8', bom = true): Promise<string> {
   let native = false;
   try {
     native = Capacitor.isNativePlatform();
@@ -147,17 +147,17 @@ export async function saveFile(filename: string, text: string, type = 'text/csv;
     native = false;
   }
   if (!native) {
-    downloadText(filename, text, type);
+    downloadText(filename, text, type, bom);
     return 'Downloads';
   }
   const ios = Capacitor.getPlatform() === 'ios';
   const path = ios ? filename : `Doppelkopf/${filename}`;
-  await Filesystem.writeFile({ path, data: '\ufeff' + text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
+  await Filesystem.writeFile({ path, data: (bom ? '\ufeff' : '') + text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
   return ios ? 'Dateien → Auf meinem iPhone → Doppelkopf' : 'Dokumente/Doppelkopf';
 }
 
 /** Knopf „herunterladen“ mit kurzer Rückmeldung, wohin die Datei ging. */
-export function DownloadButton({ filename, text, label }: { filename: () => string; text: () => string; label: string }) {
+export function DownloadButton({ filename, text, label, type, bom = true }: { filename: () => string; text: () => string; label: string; type?: string; /** Byte-Order-Mark voranstellen (Excel braucht sie für Umlaute). */ bom?: boolean }) {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     if (!msg) return;
@@ -166,7 +166,7 @@ export function DownloadButton({ filename, text, label }: { filename: () => stri
   }, [msg]);
   const save = async () => {
     try {
-      const where = await saveFile(filename(), text());
+      const where = await saveFile(filename(), text(), type, bom);
       setMsg(`Gespeichert: ${where}`);
     } catch (e) {
       setMsg(`Speichern ging nicht: ${e instanceof Error ? e.message : String(e)}`);
@@ -185,8 +185,8 @@ export function DownloadButton({ filename, text, label }: { filename: () => stri
 }
 
 /** Lädt einen Text als Datei herunter. */
-export function downloadText(filename: string, text: string, type = 'text/csv;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob(['\ufeff' + text], { type }));
+export function downloadText(filename: string, text: string, type = 'text/csv;charset=utf-8', bom = true) {
+  const url = URL.createObjectURL(new Blob([(bom ? '\ufeff' : '') + text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
