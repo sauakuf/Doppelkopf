@@ -8,7 +8,7 @@ const c = (suit: Suit, rank: Rank): Card => ({ suit, rank });
 
 function Cards({ cards, deck }: { cards: Card[]; deck: SkatDeck }) {
   return (
-    <div className="lesson-cards">
+    <div className={cards.length > 6 ? 'lesson-cards fan' : 'lesson-cards'}>
       {cards.map((x) => (
         <span key={`${x.suit}-${x.rank}`} role="img" aria-label={skatCardLabel(x, deck)}>
           <CardImg card={x} deck={deck} />
@@ -29,7 +29,7 @@ const PAGES: Page[] = [
     body: (deck) => (
       <>
         <p>Skat wird mit 32 Karten gespielt: vier Farben mit je Ass, Zehn, König, Dame, Bube, Neun, Acht und Sieben. Jeder bekommt zehn Karten, zwei liegen verdeckt als <b>Skat</b> in der Mitte.</p>
-        <Cards deck={deck} cards={[c('herz', 'A'), c('herz', '10'), c('herz', 'K'), c('herz', 'D'), c('herz', 'B'), c('herz', '9')]} />
+        <Cards deck={deck} cards={[c('herz', 'A'), c('herz', '10'), c('herz', 'K'), c('herz', 'D'), c('herz', 'B'), c('herz', '9'), c('herz', '8'), c('herz', '7')]} />
         <p>
           Die Augen: Ass 11, Zehn 10, König 4, Dame 3, Bube 2, Neun, Acht und Sieben 0. Zusammen sind es <b>120 Augen</b>.
           {deck === 'deutsch' && ' Im deutschen Blatt heißen die Farben Eichel, Grün, Rot und Schellen, Dame und Bube heißen Ober und Unter.'}
@@ -41,7 +41,7 @@ const PAGES: Page[] = [
     title: 'Wer gegen wen?',
     body: () => (
       <>
-        <p>In jedem Spiel spielt einer, der <b>Alleinspieler</b>, gegen die beiden anderen. Wer Alleinspieler wird, entscheidet das Reizen.</p>
+        <p>In jedem Spiel spielt einer, der <b>Alleinspieler</b>, gegen die beiden anderen. Wer Alleinspieler wird, entscheidet das <b>Reizen</b>.</p>
         <p>Der Alleinspieler gewinnt mit <b>mindestens 61 Augen</b>. Bekommen die Gegner höchstens 30 Augen, sind sie <b>Schneider</b>; machen sie keinen Stich, sind sie <b>schwarz</b>. Beides erhöht den Spielwert.</p>
       </>
     ),
