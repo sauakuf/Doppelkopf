@@ -24,6 +24,11 @@ export type ToHost =
   /** Abstimmung: einen Spieler ohne Verbindung durch einen Computer ersetzen (yes) oder ablehnen. */
   | { t: 'botvote'; target: number; yes: boolean }
   /**
+   * „Kurz weg“: on true bittet darum, dass ein Computer für einen spielt, bis man zurück ist (die anderen stimmen zu);
+   * on false zieht die Bitte zurück bzw. meldet „Ich bin zurück“.
+   */
+  | { t: 'brb'; on: boolean }
+  /**
    * Abstimmung: Spielstärke eines Computers ändern (`target` = Teilnehmer, -1 = alle Computer).
    * Mit `level` und yes: vorschlagen oder zustimmen; yes false: ablehnen (bzw. den eigenen Vorschlag zurückziehen).
    */
@@ -89,9 +94,14 @@ export function mergeChat(old: ChatMsg[] | undefined, add: ChatMsg[]): ChatMsg[]
 /** Erlaubte Schnell-Emojis (alles andere wird verworfen). */
 export const QUICK_EMOJIS = ['👍', '👏', '😂', '😮', '🤔', '😬', '😡', '🙈', '🍀', '🔥', '😴', '☕'] as const;
 
-/** Laufende Abstimmung, einen Spieler ohne Verbindung durch einen Computer zu ersetzen. */
+/**
+ * Laufende Abstimmung, einen Spieler durch einen Computer zu ersetzen: einen ohne Verbindung, oder (`self`)
+ * einen, der selbst darum bittet, weil er kurz weg muss.
+ */
 export interface BotVote {
   target: number;
+  /** Der Spieler hat selbst darum gebeten („Kurz weg“). */
+  self?: boolean;
   /** Wer schon dafür ist. */
   yes: number[];
   /** Wer zustimmen muss (alle verbundenen Menschen außer dem Betroffenen). */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { simpleBotAction } from '@doppelkopf/engine';
 import { HostCore } from '../src/net/host-core';
 import type { HostRoom } from '../src/net/room';
 import { actorOf, isComputerSeat, newOnlineTable, onlineRules } from '../src/table-logic';
@@ -91,5 +92,29 @@ describe('Verbindung verloren (Server-Tisch)', () => {
     h!.presence(1, true);
     expect(core.table.session.players[1]!.computer).toBe(false);
     flush(5);
+  });
+});
+
+describe('Kurz weg (Server-Tisch)', () => {
+  it('der Computer spielt für den Vertretenen, eigene Züge werden solange verworfen; danach zieht er wieder selbst', () => {
+    const { clock, flush } = fakeClock();
+    let h: Parameters<HostRoom['setHandlers']>[0] | null = null;
+    const r = { names: () => ['A', 'B'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, isOnline: () => true, started: true } as unknown as HostRoom;
+    const core = new HostCore(r, newOnlineTable(['A', 'B'], 1, 5), clock);
+    flush();
+    const before = core.table.game;
+    const seat = actorOf(before)!;
+    const p = core.table.next.seatPlayers[seat]!;
+    expect(isComputerSeat(core.table, seat)).toBe(false);
+    h!.replace!(p);
+    h!.act(p, simpleBotAction(before, seat)!);
+    expect(core.table.game.reservations).toEqual(before.reservations);
+    expect(core.table.game.tricks).toEqual(before.tricks);
+    flush();
+    // Der Computer hat für ihn gezogen; jetzt wartet der Tisch auf den anderen Menschen (oder das Spiel ist aus).
+    const now = actorOf(core.table.game);
+    expect(now === null || core.table.next.seatPlayers[now] !== p).toBe(true);
+    h!.presence(p, true);
+    expect(core.table.session.players[p]!.computer).toBe(false);
   });
 });
