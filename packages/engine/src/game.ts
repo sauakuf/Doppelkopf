@@ -451,11 +451,6 @@ function play(s: GameState, seat: Seat, card: Card): void {
   }
 }
 
-/**
- * Höhere Schweine (till): Legt der Besitzer die erste seiner beiden Karten in einen Stich, in dem schon ein
- * aktives Schwein der Stufe darunter liegt, sticht er es ab und die Stufe gilt ab sofort. Legt er sie anders,
- * bleiben beide Karten normale Karo-Karten, und Stufen darüber entfallen auch.
- */
 /** Darf dieser Sitz falsch bedienen (Tischregel „Falsch bedienen erlaubt“ oder Computerstufe „random+“)? */
 export function revokeAllowedFor(state: GameState, seat: Seat): boolean {
   return !!state.config.rules.revoke || !!state.config.revokeAllowed?.[seat];
@@ -530,12 +525,20 @@ function accuse(s: GameState, seat: Seat, accused: Seat, suit: AccuseSuit): void
   if (s.phase === 'finished') s.result = withAccusations(scoreGame(s), s.accusations);
 }
 
+/**
+ * Höhere Schweine (till): Legt der Besitzer die erste seiner beiden Karten in einen Stich, in dem schon das
+ * erste Schwein der Stufe darunter liegt (nicht das zweite), sticht er es ab und die Stufe gilt ab sofort. So
+ * liegen alle niedrigeren Stufen der Reihe nach im selben Stich. Legt er sie anders, bleiben beide Karten
+ * normale Karo-Karten, und Stufen darüber entfallen auch.
+ */
 export function pigActivation(s: GameState, seat: Seat, card: Card): 'activate' | 'drop' | null {
   const p = s.pendingSchweine?.find((x) => x.holder === seat && x.suit === card.suit && x.rank === card.rank);
   if (!p) return null;
   const lower = SCHWEIN_LEVELS[SCHWEIN_LEVELS.indexOf(p.level) - 1];
   const plays = s.currentTrick?.plays ?? [];
-  const beats = plays.some((x) => s.schweine.some((q) => q.level === lower && q.suit === x.card.suit && q.rank === x.card.rank));
+  const q = s.schweine.find((x) => x.level === lower);
+  const isLower = (x: { card: Card }) => q !== undefined && x.card.suit === q.suit && x.card.rank === q.rank;
+  const beats = plays.some(isLower) && !s.tricks.some((t) => t.plays.some(isLower));
   return beats ? 'activate' : 'drop';
 }
 

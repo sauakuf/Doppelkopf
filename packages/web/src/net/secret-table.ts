@@ -1,4 +1,5 @@
 import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey, unbookedPart } from '@doppelkopf/engine';
+import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Link } from './transport';
@@ -102,12 +103,13 @@ export class SecretTable {
     skat.subscribe(() => this.scheduleSave());
     skat.onSessionFinished = (t) => {
       if (!this.onGame) return;
-      const s = t.session;
+      // Nach „Doch weiterspielen“ nur die neuen Spiele werten.
+      const s = unbookedSkat(t.session);
       const humans = this.humans;
       const accounts = this.room.accounts();
       const deals = s.games.filter((g) => g.report.result.type !== 'eingepasst').length;
       const keys = s.players.map((p, i) => (humans.has(p.name) ? p.name : `Computer (${t.levels[i - 1] ?? 'mittel'})`));
-      const stood = t.standInGames ?? [];
+      const stood = (t.standInGames ?? []).map((n, i) => n - (t.bookedStandInGames?.[i] ?? 0));
       this.onGame({
         game: 'skat',
         keys,

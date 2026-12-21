@@ -359,7 +359,7 @@ export interface GameState {
   schweine: Schwein[];
   /**
    * Höhere Stufen (z. B. Superschwein), die erst gelten, wenn ihr Besitzer mit der ersten seiner beiden
-   * Karten ein Schwein der Stufe darunter absticht (till). Bis dahin normale Karo-Karten. Von hoch nach niedrig.
+   * Karten das erste Schwein der Stufe darunter absticht (till). Bis dahin normale Karo-Karten. Von hoch nach niedrig.
    */
   pendingSchweine?: Schwein[];
   /** Parteizugehörigkeit je Sitz; null, solange unklar (Hochzeit vor dem Klärungsstich). */

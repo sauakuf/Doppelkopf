@@ -8,6 +8,8 @@ import {
   defaultConfig,
   isTrump,
   legalReservations,
+  parseCardId,
+  pigActivation,
   trumpOrder,
   botAction,
   visibleSchweine,
@@ -99,6 +101,37 @@ describe('Schweine', () => {
       s = playId(s, 'karo-K-1');
       s = playId(s, 'karo-A-1');
       for (const level of ['leicht', 'mittel', 'schwer'] as const) expect(botAction(s, 3, level, () => 0.5)).toEqual({ type: 'play', seat: 3, card: 'karo-10-1' });
+    });
+
+    it('erste Zehn auf das zweite Schwein: kein Superschwein', () => {
+      let s = start();
+      for (const id of ['karo-K-1', 'karo-A-1', 'kreuz-D-1', 'karo-9-1', 'karo-A-2']) s = playId(s, id);
+      expect(s.turn).toBe(3);
+      expect(pigActivation(s, 3, parseCardId('karo-10-1'))).toBe('drop');
+      s = playId(s, 'karo-10-1');
+      expect(s.schweine.map((x) => x.level)).toEqual(['schwein']);
+      expect(s.pendingSchweine).toEqual([]);
+      s = playId(s, 'karo-9-2');
+      s = playId(s, 'karo-K-2');
+      expect(s.tricks[1]!.winner).toBe(2);
+    });
+
+    it('Hyperschwein und Wildsau: alle Stufen der Reihe nach im selben Stich, jeweils die erste Karte', () => {
+      const chain = handsWith({ 1: 'karo-A-1 karo-A-2', 2: 'karo-10-1 karo-10-2 karo-B-1', 3: 'karo-K-1 karo-K-2 kreuz-D-1', 0: 'karo-9-1 karo-9-2 kreuz-D-2' });
+      const deal = () => declareAll(createGame(cfg(), chain));
+      let s = deal();
+      for (const id of ['karo-A-1', 'karo-10-1', 'karo-K-1', 'karo-9-1']) s = playId(s, id);
+      expect(s.schweine.map((x) => x.level)).toEqual(['wildsau', 'hyperschwein', 'superschwein', 'schwein']);
+      expect(s.tricks[0]!.winner).toBe(0);
+      // Fehlt im Stich eine Stufe, gibt es auch die darüber nicht.
+      s = deal();
+      for (const id of ['karo-A-1', 'karo-B-1', 'karo-K-1', 'karo-9-1']) s = playId(s, id);
+      expect(s.schweine.map((x) => x.level)).toEqual(['schwein']);
+      expect(s.tricks[0]!.winner).toBe(1);
+      // Superschwein gilt schon aus dem ersten Stich: Der König auf die zweite Zehn ist kein Hyperschwein.
+      s = deal();
+      for (const id of ['karo-A-1', 'karo-10-1', 'kreuz-D-1', 'kreuz-D-2', 'karo-10-2', 'karo-K-1']) s = playId(s, id);
+      expect(s.schweine.map((x) => x.level)).toEqual(['superschwein', 'schwein']);
     });
 
     it('andere sehen das wartende Superschwein nicht', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BAUERN_RULES, ISKO_RULES, KNEIPE_RULES, bauernBotAction, createRng, randomBotAction, type Card } from '@doppelkopf/skat-engine';
-import { bauernBotMove, bauernAct, bauernNextGame, bauernFinished, humanSeat, newBauernTable, newSkatTable, skatAct, skatBotMove, skatNextGame, type SkatTable } from '../src/games/skat/skat-table';
+import { BAUERN_RULES, ISKO_RULES, KNEIPE_RULES, bauernBotAction, createRng, randomBotAction, type Card, unbookedPart } from '@doppelkopf/skat-engine';
+import { bauernBotMove, bauernAct, bauernNextGame, bauernFinished, bauernPlayOn, humanSeat, newBauernTable, newSkatTable, skatAct, skatBotMove, skatNextGame, skatPlayOn, type SkatTable } from '../src/games/skat/skat-table';
 import { sheetRows, wonLost } from '../src/games/skat/ScoreSheet';
 import { minimumValue } from '../src/games/skat/labels';
 
@@ -51,6 +51,39 @@ describe('Skat-Tisch', () => {
     expect(minimumValue({ kind: 'herz', hand: false, schneider: false, schwarz: false, ouvert: false }, herz)).toBe(30);
     expect(minimumValue({ kind: 'grand', hand: true, schneider: false, schwarz: false, ouvert: false }, ['herz-A'].map(c))).toBe(144);
     expect(minimumValue({ kind: 'null', hand: true, schneider: false, schwarz: false, ouvert: true }, [])).toBe(59);
+  });
+});
+
+describe('Doch weiterspielen', () => {
+  it('Skat: die Liste geht mit Stand, Geber und offenen Bockrunden weiter', () => {
+    const rules = { ...KNEIPE_RULES, bock: true };
+    const first = playList(newSkatTable({ rules, rounds: 1, levels: ['leicht', 'random'] }, 3), 3);
+    expect(skatPlayOn(first, 3)).toBe(first);
+    const t = skatPlayOn(first, 2);
+    expect(t.session).toMatchObject({ finished: false, totals: first.session.totals, dealer: first.session.dealer, bockRounds: first.session.bockRounds });
+    expect(t.game.phase).not.toBe('finished');
+    const end = playList(t, 4);
+    expect(end.session.games).toHaveLength(9);
+    const part = unbookedPart(end.session);
+    expect(part.games).toHaveLength(6);
+    expect(part.totals.map((x, i) => x + first.session.totals[i]!)).toEqual(end.session.totals);
+    expect(skatPlayOn(t, 2)).toBe(t);
+  });
+
+  it('Bauernskat: noch ein paar Spiele, der Stand läuft weiter', () => {
+    const play = (t: ReturnType<typeof newBauernTable>) => {
+      for (let i = 0; i < 1000 && !bauernFinished(t); i++) t = t.game.phase === 'finished' ? bauernNextGame(t) : bauernAct(t, bauernBotMove(t) ?? bauernBotAction(t.game, 0, 'leicht')!);
+      return t;
+    };
+    const first = play(newBauernTable({ ...BAUERN_RULES }, 'leicht', 2, 11));
+    const t = bauernPlayOn(first, 2);
+    expect(bauernFinished(t)).toBe(false);
+    expect(t.totals).toEqual(first.totals);
+    expect(t.game.phase).not.toBe('finished');
+    expect(t.game.config.dealer).not.toBe(first.game.config.dealer);
+    const end = play(t);
+    expect(end.history).toHaveLength(4);
+    expect(bauernPlayOn(t, 2)).toBe(t);
   });
 });
 
