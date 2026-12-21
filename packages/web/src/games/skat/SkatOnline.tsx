@@ -61,6 +61,10 @@ function SkatOnlineFrame({ code, onSheet, leaveLabel, onLeave, children }: { cod
                 </button>
               ))}
             </div>
+            <label className="check">
+              <input type="checkbox" checked={prefs.bidInput} onChange={(e) => updatePrefs({ bidInput: e.target.checked })} />
+              <span>Beim Reizen Zahl eintippen</span>
+            </label>
             <button onClick={() => setStats(true)}>Statistik</button>
             <button onClick={onLeave}>{leaveLabel}</button>
           </GearMenu>

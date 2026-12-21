@@ -91,6 +91,12 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
                 <span>Knopf „💡 Tipp“ zeigen</span>
               </label>
             )}
+            {game === 'skat' && (
+              <label className="check">
+                <input type="checkbox" checked={prefs.bidInput} onChange={(e) => updatePrefs({ bidInput: e.target.checked })} />
+                <span>Beim Reizen Zahl eintippen</span>
+              </label>
+            )}
             <div className="gear-row" role="group" aria-label="Tempo der Computer">
               <span className="small">Tempo:</span>
               {(['ruhig', 'normal', 'schnell'] as const).map((t) => (

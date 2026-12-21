@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { loadSkatPrefs } from './skat-prefs';
 import {
   type Card,
   type Declaration,
@@ -417,7 +418,6 @@ function ActionPanel({
         </div>
       );
     }
-    const bids = legalBids(g).slice(0, 4);
     return (
       <div className="panel bid-panel">
         <p>
@@ -425,14 +425,7 @@ function ActionPanel({
           {b.value > 0 ? `, zuletzt ${b.value}` : ''}.
         </p>
         {tip}
-        <div className="row">
-          {bids.map((v, i) => (
-            <button key={v} className={i === 0 ? 'primary' : ''} onClick={() => act({ type: 'bid', seat: h, value: v })}>
-              {v}
-            </button>
-          ))}
-          <button onClick={() => act({ type: 'pass', seat: h })}>Passe</button>
-        </div>
+        <BidChoice values={legalBids(g)} bid={(v) => act({ type: 'bid', seat: h, value: v })} pass={() => act({ type: 'pass', seat: h })} />
       </div>
     );
   }
@@ -557,5 +550,54 @@ function DeclarePanel({ g, h, act, deck, onBack }: { g: GameState; h: Seat; act:
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Reizwerte zum Sagen: die nächsten vier als Knöpfe, „Mehr …“ klappt alle übrigen auf. Mit der Einstellung
+ * „Beim Reizen Zahl eintippen“ gibt es dazu ein Feld für eine beliebige Reizzahl (ungültige Zahlen werden auf
+ * den nächsten erlaubten Wert gehoben, der Knopf zeigt ihn an).
+ */
+function BidChoice({ values, bid, pass }: { values: number[]; bid: (v: number) => void; pass: () => void }) {
+  const [more, setMore] = useState(false);
+  const [typed, setTyped] = useState('');
+  const withInput = loadSkatPrefs().bidInput;
+  const n = Number.parseInt(typed, 10);
+  const target = Number.isFinite(n) ? values.find((v) => v >= n) : undefined;
+  const shown = more ? values : values.slice(0, 4);
+  return (
+    <>
+      <div className="row bid-values">
+        {shown.map((v, i) => (
+          <button key={v} className={i === 0 ? 'primary' : ''} onClick={() => bid(v)}>
+            {v}
+          </button>
+        ))}
+        {values.length > 4 && (
+          <button aria-expanded={more} onClick={() => setMore(!more)}>
+            {more ? 'Weniger' : 'Mehr …'}
+          </button>
+        )}
+        <button onClick={pass}>Passe</button>
+      </div>
+      {withInput && (
+        <form
+          className="row bid-input"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (target !== undefined) bid(target);
+          }}
+        >
+          <label>
+            Reizzahl{' '}
+            <input type="number" inputMode="numeric" min={values[0]} max={values[values.length - 1]} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={String(values[0] ?? '')} aria-label="Reizzahl eingeben" />
+          </label>
+          <button type="submit" className="primary" disabled={target === undefined}>
+            {target === undefined ? (typed ? 'zu hoch' : 'Sagen') : `${target} sagen`}
+          </button>
+          {target !== undefined && target !== n && <span className="small">{n} ist kein Reizwert, nächster ist {target}.</span>}
+        </form>
+      )}
+    </>
   );
 }

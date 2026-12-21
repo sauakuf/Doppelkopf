@@ -930,6 +930,9 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .skat-result, .bid-panel, .declare-panel { text-align: center; }
 .skat-result p, .bid-panel p, .declare-panel p { margin: 4px 0; }
 .skat-result .row, .bid-panel .row, .declare-panel .row { justify-content: center; }
+.bid-panel .bid-values { flex-wrap: wrap; }
+.bid-panel .bid-input { align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.bid-panel .bid-input input { width: 5.5em; }
 .stacks { --sw: min(calc(var(--cw) * 0.85), calc((100vw - 80px) / 8)); display: flex; gap: 6px; justify-content: center; }
 .stack { position: relative; width: var(--sw); height: calc(var(--sw) * 1.423 + 14px); flex: none; }
 .stack .under { position: absolute; top: 0; left: 0; width: 100%; border-radius: 5px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
