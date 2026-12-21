@@ -21,11 +21,54 @@ export function GamePicker({ current, onPick, onClose }: { current: GameChoice; 
   );
 }
 
-/** Knopf „Spiel wechseln“ in der Kopfzeile (auf schmalen Bildschirmen nur „Spiel“). */
-export function SwitchGameButton({ onClick }: { onClick: () => void }) {
+const CLUB = 'M0 -30 a15 15 0 1 1 0.1 0 Z M-17 0 a15 15 0 1 1 0.1 0 Z M17 0 a15 15 0 1 1 0.1 0 Z M-5 0 L5 0 L10 34 L-10 34 Z';
+
+/** Kleine Spielkarte fürs Symbol: Buchstabe oben links, Farbzeichen in der Mitte. */
+function MiniCard({ x, y, rot, mark, red }: { x: number; y: number; rot: number; mark: string; red: boolean }) {
+  const ink = red ? '#c8312b' : '#1f1a14';
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${rot})`}>
+      <rect x="-40" y="-58" width="80" height="116" rx="9" fill="#fffaf0" stroke="#8a7a5e" strokeWidth="3" />
+      <text x="-30" y="-30" fontFamily="Georgia, serif" fontWeight="700" fontSize="30" fill={ink}>
+        {mark}
+      </text>
+      {red ? (
+        <path d="M0 -8 C-8 -24 -32 -21 -32 -3 C-32 14 -10 25 0 38 C10 25 32 14 32 -3 C32 -21 8 -24 0 -8Z" fill={ink} />
+      ) : (
+        <path d={CLUB} fill={ink} transform="translate(0 4) scale(0.8)" />
+      )}
+    </g>
+  );
+}
+
+/** Symbol für Skat: französischer Kreuz-Bube. */
+export function SkatIcon() {
+  return (
+    <svg className="game-icon" viewBox="8 0 104 132" aria-hidden="true">
+      <MiniCard x={60} y={66} rot={8} mark="B" red={false} />
+    </svg>
+  );
+}
+
+/** Symbol für Doppelkopf: Herz-Zehn und Kreuz-Dame wie im Browser-Tab. */
+export function DoppelkopfIcon() {
+  return (
+    <svg className="game-icon" viewBox="0 0 170 140" aria-hidden="true">
+      <MiniCard x={58} y={74} rot={-14} mark="10" red />
+      <MiniCard x={112} y={68} rot={10} mark="D" red={false} />
+    </svg>
+  );
+}
+
+/**
+ * Knopf „Spiel wechseln“ in der Kopfzeile (auf schmalen Bildschirmen nur „Spiel“). Das Symbol zeigt das andere
+ * Spiel: bei Doppelkopf den Kreuz-Buben für Skat, bei Skat die Doppelkopf-Karten.
+ */
+export function SwitchGameButton({ onClick, to }: { onClick: () => void; to: 'skat' | 'doppelkopf' }) {
   return (
     <button className="switch-game" onClick={onClick} aria-label="Spiel wechseln" title="Spiel wechseln">
-      🃏 <span className="switch-long">Spiel wechseln</span>
+      {to === 'skat' ? <SkatIcon /> : <DoppelkopfIcon />}
+      <span className="switch-long">Spiel wechseln</span>
       <span className="switch-short">Spiel</span>
     </button>
   );

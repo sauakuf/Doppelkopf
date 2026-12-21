@@ -48,7 +48,7 @@ export default function App() {
   // danach wandert es mit den übrigen Einträgen hinter das Zahnrad.
   const [early] = useState(() => loadArchive().length === 0);
   const tutorialBtn = <button onClick={() => setInTutorial(true)}>Tutorial</button>;
-  const switchBtn = <SwitchGameButton onClick={() => setPickerOpen(true)} />;
+  const switchBtn = <SwitchGameButton to="skat" onClick={() => setPickerOpen(true)} />;
   const pwa = usePwa();
   const [iosHelp, setIosHelp] = useState(false);
   const menu = (

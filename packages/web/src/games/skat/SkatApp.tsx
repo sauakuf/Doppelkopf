@@ -66,7 +66,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
         <h1>{title}</h1>
         <div className="info" />
         <div className="tools">
-          <SwitchGameButton onClick={onSwitch} />
+          <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {game === 'skat' && skat && (
             <button onClick={() => setSheetOpen(true)} title="Spielliste nach Seeger-Fabian">
               Spielliste
