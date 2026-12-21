@@ -122,12 +122,8 @@ function HostGame({
         statsMode="gastgeber"
         prefs={prefs}
         paused={paused}
-        tools={
-          <>
-            <span className="online-chip">Online · {s.code}</span>
-            <EmojiButton onPick={(e) => s.room.emoji(0, e)} />
-          </>
-        }
+        tools={<span className="online-chip">Online · {s.code}</span>}
+        seatTools={<EmojiButton onPick={(e) => s.room.emoji(0, e)} />}
         menu={
           <>
             {menu}
@@ -254,12 +250,8 @@ function ClientGame({
         statsMode={secret ? 'server' : 'mitspieler'}
         prefs={prefs}
         paused={paused}
-        tools={
-          <>
-            <span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>
-            <EmojiButton onPick={(e) => s.link.send({ t: 'emoji', e })} />
-          </>
-        }
+        tools={<span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>}
+        seatTools={<EmojiButton onPick={(e) => s.link.send({ t: 'emoji', e })} />}
         menu={
           <>
             {menu}
