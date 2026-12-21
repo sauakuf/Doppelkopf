@@ -40,7 +40,8 @@ describe('Skat-Statistik', () => {
   });
 
   it('Rangliste: Erster gewinnt Rangpunkte; dieselbe Liste zählt nur einmal', () => {
-    const t = playList(newSkatTable({ rules: ISKO_RULES, rounds: 1, levels: ['random', 'random'] }, 9), 9);
+    // Zwei verschiedene Stufen: zwei gleiche Computer teilen sich sonst einen Ranglisten-Eintrag.
+    const t = playList(newSkatTable({ rules: ISKO_RULES, rounds: 1, levels: ['random', 'leicht'] }, 9), 9);
     const id = listId(t.session);
     recordSkatList(t.session, 0, t.levels, false, id);
     recordSkatList(t.session, 0, t.levels, false, id);
