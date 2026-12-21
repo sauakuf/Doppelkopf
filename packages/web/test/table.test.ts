@@ -91,7 +91,7 @@ describe('Bezeichnungen', () => {
     const name = (s: number) => (s === 0 ? 'Du' : 'Computer 1');
     expect(contractLabel({ type: 'solo', soloist: 0, kind: 'karo', pflicht: false, vorgefuehrt: false }, name)).toBe('Karo-Solo von dir');
     expect(contractLabel({ type: 'geschmissen', seat: 0, reason: 'schmeissen' }, name)).toBe('Du hast geschmissen');
-    expect(contractLabel({ type: 'armut', poor: 1, partner: 0, cardCount: 3 }, name)).toBe('Armut: Computer 1 mit dir');
+    expect(contractLabel({ type: 'armut', poor: 1, partner: 0, cardCount: 3 }, name)).toBe('Armut mit 3: Computer 1 mit dir');
   });
 
   it('benennt alle Wertungspunkte der Spiellogik', () => {
