@@ -7,13 +7,13 @@ import {
   type Party,
   type Trick as TrickData,
   SEATS,
-  humanCount,
   replayReport,
 } from '@doppelkopf/engine';
-import { MORE_ROUNDS, type Table } from '../useTable';
+import { type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
+import { PlayOn } from './PlayOn';
 import { ChoiceLine, Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
@@ -274,62 +274,6 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
   );
 }
 
-/**
- * Am Rundenende: noch ein paar Runden dranhängen. Allein geht es sofort weiter; online erst, wenn alle
- * verbundenen Menschen derselben Anzahl zugestimmt haben.
- */
-function PlayOn({ table, onMore }: { table: Table; onMore: (rounds: number) => void }) {
-  const [rounds, setRounds] = useState(4);
-  const s = table.session;
-  // Nach vorzeitigem Ende: Spiele, bis die angebrochene Runde voll ist.
-  const rest = Math.ceil(s.dealsDone / s.players.length) * s.players.length - s.dealsDone;
-  const me = myPlayer(table);
-  const more = s.more;
-  const label = (n: number) => `${n} ${n === 1 ? 'Runde' : 'Runden'}`;
-  const yes = !!more?.yes.includes(me);
-  const others = (more?.yes ?? []).filter((p) => p !== me).map((p) => s.players[p]!.name);
-  const waiting = s.players.flatMap((p, i) => (p.computer || i === me || more?.yes.includes(i) ? [] : [p.name]));
-  if (more && yes)
-    return (
-      <div className="more">
-        <p>
-          Du möchtest noch {label(more.rounds)} weiterspielen.{waiting.length > 0 && ` Warte auf ${waiting.join(', ')}.`}
-        </p>
-        <button onClick={() => onMore(0)}>Doch nicht</button>
-      </div>
-    );
-  return (
-    <div className="more">
-      {more && (
-        <div className="row">
-          <p>
-            {others.join(', ')} {others.length === 1 ? 'möchte' : 'möchten'} noch {label(more.rounds)} weiterspielen.
-          </p>
-          <button className="primary" onClick={() => onMore(more.rounds)}>
-            Mitspielen
-          </button>
-        </div>
-      )}
-      <div className="row">
-        <label>
-          Noch{' '}
-          <select aria-label="Weitere Runden" value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
-            {MORE_ROUNDS.map((n) => (
-              <option key={n} value={n}>
-                {label(n)} ({n * s.players.length + rest} Spiele)
-              </option>
-            ))}
-          </select>
-        </label>
-        <button onClick={() => onMore(rounds)}>Doch weiterspielen</button>
-      </div>
-      <p className="small">
-        Der Punktestand läuft weiter.{humanCount(s) > 1 && ' Es geht los, sobald alle am Tisch zustimmen.'}
-      </p>
-    </div>
-  );
-}
-
 export function Final({ table, onRestart, onMore }: { table: Table; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState(false);
   const s = table.session;
@@ -347,7 +291,9 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
           </li>
         ))}
       </ol>
-      {onMore && <PlayOn table={table} onMore={onMore} />}
+      {onMore && (
+        <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={Math.ceil(s.dealsDone / s.players.length) * s.players.length - s.dealsDone} onMore={onMore} />
+      )}
       <ServerUsage />
       <div className="row end">
         <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />

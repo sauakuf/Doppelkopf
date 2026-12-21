@@ -954,6 +954,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .open-hand img { width: calc(var(--cw) * 0.55); margin-left: calc(var(--cw) * -0.2); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
 .from-skat { position: absolute; top: 4px; left: 50%; transform: translate(-50%, -8px); font-size: 0.6875rem; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); pointer-events: none; }
 .skat-result, .bid-panel, .declare-panel { text-align: center; }
+.skat-result .more { margin: 0; }
 .skat-result p, .bid-panel p, .declare-panel p { margin: 4px 0; }
 .skat-result .row, .bid-panel .row, .declare-panel .row { justify-content: center; }
 .bid-panel .bid-values { flex-wrap: wrap; }
