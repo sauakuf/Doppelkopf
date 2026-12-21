@@ -29,6 +29,7 @@ import {
   totalDeals,
   vorhandOf,
 } from '@doppelkopf/skat-engine';
+import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
 import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, signed } from './labels';
@@ -168,6 +169,7 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
           <span>
             {table.session.finished ? `Liste beendet nach ${table.session.games.length} Spielen` : `Spiel ${gameNo} von ${totalDeals(table.session)}`}
           </span>
+          <UpdateHint />
           {!dealerPlays && !watching && <span>{table.session.players[table.session.dealer]?.name} gibt und setzt aus</span>}
           {g.config.bockFactor > 1 && <span className="badge kontra">Bock ×{g.config.bockFactor}</span>}
           {g.config.forceRamsch && <span className="badge">Ramschrunde</span>}

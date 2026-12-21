@@ -46,6 +46,7 @@ import { LEVEL_LABEL } from './Setup';
 import { ShareButton } from './Share';
 import { sharedFromTable } from '../share';
 import { Trick } from './TrickArea';
+import { UpdateHint } from './UpdateHint';
 import { TableRulesIntro } from './TableRules';
 import { CardMark } from './CardMark';
 import { useTableNews } from '../a11y';
@@ -400,6 +401,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               ? `Runde beendet nach ${table.session.games.length} ${table.session.games.length === 1 ? 'Spiel' : 'Spielen'}`
               : `Spiel ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
           </span>}
+          {!tutorial && <UpdateHint />}
           {revealedSchweine(g).length > 0 && <span>Schweine: {revealedSchweine(g).map((s) => `${name(s.holder)} (Karo ${s.rank === 'A' ? 'Ass' : s.rank === 'K' ? 'König' : s.rank})`).join(', ')}</span>}
         </div>
         <div className="tools">

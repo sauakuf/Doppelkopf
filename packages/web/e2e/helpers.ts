@@ -1,7 +1,7 @@
 import { type Page, expect } from '@playwright/test';
 
 /** Frischer Start: Tutorial-Angebot übersprungen, Animationen aus, keine Sperrzeit nach dem Stich; `storage` setzt weitere Einträge. */
-export async function freshStart(page: Page, prefs: Record<string, unknown> = {}, storage: Record<string, string> = {}) {
+export async function freshStart(page: Page, prefs: Record<string, unknown> = {}, storage: Record<string, string> = {}, url = '/') {
   await page.addInitScript(
     ([p, st]) => {
       if (!sessionStorage.getItem('e2e-init')) {
@@ -13,7 +13,7 @@ export async function freshStart(page: Page, prefs: Record<string, unknown> = {}
     },
     [prefs, storage] as const,
   );
-  await page.goto('/');
+  await page.goto(url);
   const skip = page.getByRole('button', { name: 'Ich kenne die Regeln' });
   if (await skip.isVisible().catch(() => false)) await skip.click();
 }
