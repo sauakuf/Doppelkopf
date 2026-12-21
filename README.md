@@ -225,7 +225,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
   teure Karten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
-  geschätzt nur mit dem eigenen Blatt).
+  geschätzt nur mit dem eigenen Blatt; `reviewArmutReturn`: ob bei einer mitgenommenen Armut die Rückgabe der starken
+  Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
+  schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
+  +2,1 ± 0,3 Punkte je Spiel, zwischen 10 und 20 nur +0,2 ± 0,3.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).

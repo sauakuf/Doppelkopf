@@ -1039,6 +1039,14 @@ export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'g
   return used ? { win: wins / used, eyes: eyesSum / used, pts: ptsSum / used } : { win: 0, eyes: 0, pts: 0 };
 }
 
+/**
+ * Wert eines Spielstands mit offenen Karten aus Sicht von `seat`, einmal zu Ende gespielt: Augen der eigenen
+ * Partei plus Zuschläge für Gewinn und Sonderpunkte, im selben Maß wie `pimcScores`.
+ */
+export function openPlayoutValue(state: GameState, seat: Seat, opts: PimcOptions = DEFAULT_PIMC): number {
+  return playout(state, context(state, seat, opts), state.hands.map((h) => h.slice()), state.parties as Party[], seat, null);
+}
+
 /** Nur für Auswertungen: spielt ein Spiel mit offenen Karten zu Ende; Augen der Partei von `seat`. */
 export function openPlayoutEyes(state: GameState, seat: Seat, careful = true): number {
   const ctx = context(state, seat, { special: 0, careful });

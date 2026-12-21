@@ -25,6 +25,7 @@ import { formatLegacy, legacyFilename, sessionToLegacy } from '../legacy-report'
 import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
 import { accusationText } from './Accuse';
+import { ArmutLine } from './ArmutLine';
 import { TrickTable } from './TrickTable';
 
 export interface ResultViewProps {
@@ -58,7 +59,7 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
     setReview(null);
     void computeReview(game, human as Seat)
       .catch(() => null)
-      .then((r) => setReview(r ?? { plays: [], choice: null }));
+      .then((r) => setReview(r ?? { plays: [], choice: null, armut: null }));
   };
   const mine = r.scores[human]!;
   const none = r.scoring === 'kein-spiel';
@@ -165,6 +166,24 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
               {review.choice && (
                 <p>
                   <ChoiceLine x={review.choice} />
+                </p>
+              )}
+              {review.armut && (
+                <p>
+                  {review.armut.best ? (
+                    <button
+                      className="link"
+                      title="Im Replay ansehen"
+                      onClick={() => {
+                        setStartTrick(0);
+                        setReplay(true);
+                      }}
+                    >
+                      <ArmutLine x={review.armut} />
+                    </button>
+                  ) : (
+                    <ArmutLine x={review.armut} />
+                  )}
                 </p>
               )}
               {review.plays.length === 0 ? (

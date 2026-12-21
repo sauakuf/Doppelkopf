@@ -705,7 +705,7 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .replay-tip { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: rgba(47, 122, 58, 0.12); text-align: center; }
 .replay-tips { justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
 .replay-tips button.on { border-color: #2f7a3a; box-shadow: 0 0 0 2px rgba(47, 122, 58, 0.35); }
-.review li button.link { display: block; width: 100%; text-align: left; font: inherit; color: inherit; text-decoration: underline dotted; padding: 0; background: none; border: 0; cursor: pointer; }
+.review li button.link, .review p button.link { display: block; width: 100%; text-align: left; font: inherit; color: inherit; text-decoration: underline dotted; padding: 0; background: none; border: 0; cursor: pointer; }
 .nowrap { white-space: nowrap; display: inline-block; }
 .levels-help { margin: 4px 0 10px; }
 .levels-help summary { cursor: pointer; font-size: 0.875rem; }
