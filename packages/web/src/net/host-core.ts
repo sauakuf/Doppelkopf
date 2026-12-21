@@ -1,5 +1,5 @@
 import { type BotLevel, type BotStyle, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, isComputerSeat, levelOf, moreAgreed, newOnlineTable, onlineRules, playOn, resolveVote, voteMore, withComputer, withdrawVote } from '../table-logic';
+import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, LAST_CARD_MS, isComputerSeat, lastCardPlay, levelOf, moreAgreed, newOnlineTable, onlineRules, playOn, resolveVote, voteMore, withComputer, withdrawVote } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
 import { type SavedTable, restoreTable, serializeTable } from '../persist';
@@ -178,6 +178,21 @@ export class HostCore {
     const actor = actorOf(g);
     if (actor === null) return;
     if (!isComputerSeat(t, actor)) {
+      // Letzte Karte: nichts mehr zu entscheiden, nach kurzer Wartezeit von selbst legen.
+      const last = lastCardPlay(g);
+      if (last) {
+        this.timer = this.clock.set(() => {
+          this.timer = null;
+          const cur = this.table;
+          if (cur.game !== g) return;
+          try {
+            this.set({ ...cur, game: applyAction(cur.game, last) });
+          } catch {
+            // sollte nicht vorkommen
+          }
+        }, LAST_CARD_MS);
+        return;
+      }
       // Zeitlimit je Zug: danach zieht ein Computer (Mittel) für den Spieler.
       const limit = g.config.rules.moveTimeSec ?? 0;
       if (limit <= 0 || g.phase === 'finished' || humansOf(t).length < 2) return;

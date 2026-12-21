@@ -431,7 +431,7 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
   // Nach jedem Stich warten die Computer, bis du die Erklärung gelesen hast.
   const [readTricks, setReadTricks] = useState(0);
   const [waiting, setWaiting] = useState(false);
-  const ctl = useTable(() => tutorialTable(stage), { blockMs: stage === 2 ? prefs.blockSeconds * 1000 : 0, paused: paused || waiting, persist: false });
+  const ctl = useTable(() => tutorialTable(stage), { blockMs: stage === 2 ? prefs.blockSeconds * 1000 : 0, paused: paused || waiting, persist: false, autoLastCard: false });
   const { table, act } = ctl;
   const g = table.game;
   const mustRead = showTips && g.phase === 'playing' && g.tricks.length > readTricks && (g.currentTrick?.plays.length ?? 0) === 0 && g.turn !== table.human;

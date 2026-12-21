@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type GameState, type Play, type PlayReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
+import { type GameState, type Play, type PlayReview, type ReservationReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
 import { Badges } from './Seats';
 import { cardSrc } from '../table-info';
+import { type GameReview, choiceGain, choiceMain } from '../review';
 
 /** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs. */
 const CARD_MS = 500;
@@ -41,9 +42,18 @@ export function ReviewLine({ x }: { x: PlayReview }) {
   );
 }
 
+/** Hinweis zur Spielwahl: besser ein Solo, ein anderes oder keins. */
+export function ChoiceLine({ x }: { x: ReservationReview }) {
+  return (
+    <>
+      <b>Spielwahl:</b> {choiceMain(x)} {choiceGain(x)}
+    </>
+  );
+}
+
 /** Tipps aus der Spielanalyse fürs Replay: undefined nicht angefragt, null wird gerechnet. */
 export interface ReplayTips {
-  review: PlayReview[] | null | undefined;
+  review: GameReview | null | undefined;
   ask: () => void;
   /** Bei einer Tipp-Stelle automatisch anhalten. */
   autoPause: boolean;
@@ -79,7 +89,7 @@ export function Replay({
   // Tipp-Stellen: Zwischenstand vor der Karte → Tipp.
   const tipAt = useMemo(() => {
     const m = new Map<number, PlayReview>();
-    for (const x of tips?.review ?? []) {
+    for (const x of tips?.review?.plays ?? []) {
       const i = tipStep(game, human, x.trick);
       if (i >= 0) m.set(i, x);
     }
@@ -89,6 +99,8 @@ export function Replay({
   const pausedAt = useRef(start);
   // Den Tipp zeigen, solange die Karte noch nicht liegt und kurz danach (dann sieht man, was gelegt wurde).
   const tip = tipAt.get(k) ?? tipAt.get(k - 1) ?? null;
+  // Der Hinweis zur Spielwahl gehört vor die erste Karte.
+  const choice = k === 0 ? (tips?.review?.choice ?? null) : null;
   const tipBefore = tipAt.has(k);
   const s = steps[k]!;
   // Nach der 4. Karte bleibt der fertige Stich liegen, bis die nächste Karte kommt.
@@ -187,6 +199,11 @@ export function Replay({
             ))}
           </div>
         </div>
+        {choice && (
+          <p className="replay-tip">
+            💡 <ChoiceLine x={choice} />
+          </p>
+        )}
         {tip && (
           <p className="replay-tip">
             💡 <ReviewLine x={tip} />
@@ -205,13 +222,24 @@ export function Replay({
           <div className="row replay-tips">
             {tips.review === undefined && <button onClick={tips.ask}>💡 Tipps berechnen</button>}
             {tips.review === null && <span className="small">Tipps werden gerechnet …</span>}
-            {tips.review?.length === 0 && <span className="small">Keine Stelle, an der eine andere Karte klar mehr gebracht hätte.</span>}
-            {tips.review?.map((x) => (
+            {tips.review?.plays.length === 0 && <span className="small">Keine Stelle, an der eine andere Karte klar mehr gebracht hätte.</span>}
+            {tips.review?.choice && (
+              <button
+                className={choice ? 'on' : undefined}
+                onClick={() => {
+                  setPlaying(false);
+                  setK(0);
+                }}
+              >
+                💡 Spielwahl
+              </button>
+            )}
+            {tips.review?.plays.map((x) => (
               <button key={x.trick} className={tip === x ? 'on' : undefined} onClick={() => jumpTo(x)} title={reviewText(x)}>
                 💡 Stich {x.trick}
               </button>
             ))}
-            {!!tips.review?.length && (
+            {!!tips.review?.plays.length && (
               <label className="check">
                 <input type="checkbox" checked={tips.autoPause} onChange={(e) => tips.setAutoPause(e.target.checked)} /> Bei Tipp anhalten
               </label>

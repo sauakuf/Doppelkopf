@@ -44,6 +44,8 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - maximales Schwein (Wildsau) und Karte je Stufe; Stufen bauen aufeinander auf (an: keine Wildsau ohne Schwein, Super- und Hyperschwein) (Schwein Asse, Superschwein Zehnen, Hyperschwein Könige, Wildsau Neunen)
 - Soli einzeln an/aus (Standard: Solo, Farbsolo, reines Farbsolo, Damen, Buben, Fleischloser).
   Schweine gelten im Normalspiel, bei Hochzeit und Armut und im normalen Solo, nicht im Farbsolo Karo.
+  Keine zusammengesetzten Schweine: Auf allen Stufen zählt ein Paar nur, wenn sein Halter beide Karten schon beim
+  Geben hatte, nicht wenn sie erst durch die Armut (hin oder zurück) zu ihm kommen.
 - Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
 - Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus)
 - Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespielter Runde, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung
@@ -217,10 +219,14 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Punkte, Platz, Siegquote, Ansagen und Soli (Kurzform je Spiel in `ArchivedRound.me`).
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
-  am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei teure Karten).
+  am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
+  teure Karten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
+  geschätzt nur mit dem eigenen Blatt).
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
+- Letzte Karte: Hat ein Mensch nur noch eine Karte und legt sie 10 Sekunden lang nicht, wird sie von selbst gelegt
+  (`LAST_CARD_MS`, `lastCardPlay`; gegen Computer und online, nicht im Tutorial; am eigenen Gerät nicht, solange ein Dialog offen ist).
 - Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
   schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
   beendet die Abstimmung (`HostRoom.levelVoteFrom`, `applyLevelVote`). Vertretungen für Spieler ohne Verbindung bleiben „Mittel“.

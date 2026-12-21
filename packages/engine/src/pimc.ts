@@ -591,6 +591,8 @@ function fitsSignals(ctx: Ctx, parties: Party[], rng: () => number): boolean {
  * Schwein, und es sticht auch dort. Ohne das hielt die Vorausschau ein verdecktes Schwein für einen Fuchs, den
  * eine Pik Dame fangen kann (till: Tipp „Pik Dame statt Pik abwerfen“, gestochen hat das Schwein).
  * Wartende höhere Stufen (erst durch Abstechen gültig) bleiben wie bisher normale Karten.
+ * Hatte `seat` selbst beim Geben eine der Karten (und gab sie bei der Armut weiter), ist es kein Schwein:
+ * Zusammengesetzte Schweine gibt es nicht.
  */
 function withSampledSchweine(state: GameState, seat: Seat, deal: Card[][]): GameState {
   const rules = state.config.rules;
@@ -612,7 +614,7 @@ function withSampledSchweine(state: GameState, seat: Seat, deal: Card[][]): Game
     const face = { suit: 'karo' as const, rank };
     const isFace = (x: Card) => x.suit === face.suit && x.rank === face.rank;
     const holder =
-      (rank === '9' && !rules.withNines) || played.some((p) => isFace(p.card))
+      (rank === '9' && !rules.withNines) || played.some((p) => isFace(p.card)) || state.initialHands[seat]?.some(isFace)
         ? undefined
         : SEATS.find((s) => s !== seat && deal[s]!.filter(isFace).length === 2);
     if (holder === undefined) {
@@ -747,7 +749,7 @@ function exactEndgame(
 /** Spielt mit offenen Karten zu Ende; Augen der Partei von `seat` und Saldo der Sonderpunkte ab jetzt. */
 type Chooser = (turn: Seat, legal: Card[], parties: Party[]) => Card | null;
 
-function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[], seat: Seat, first: Card | null, chooser?: Chooser): { eyes: number; specials: number; party: Party } {
+function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[], seat: Seat, first: Card | null, chooser?: Chooser): { eyes: number; specials: number; party: Party; parties: Party[] } {
   const hands = deal.map((h) => h.slice());
   const promoted = state.schweine;
   // Offene Hochzeit: Wer den ersten passenden Stich macht, wird in der Probe Partner (bis Stich 3).
@@ -805,7 +807,7 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
     mineEyes += r.mine;
     specials += r.specials;
   }
-  return { eyes: mineEyes, specials, party: myParty };
+  return { eyes: mineEyes, specials, party: myParty, parties };
 }
 
 /** Ausspielen des Hochzeiters, solange der Partner noch gesucht wird: die kleinste passende Karte. */
@@ -937,10 +939,10 @@ export function soloEstimate(state: GameState, seat: Seat, kind: SoloKind, sampl
 }
 
 /**
- * Wie `soloEstimate`, aber auch für ein gesundes Spiel (`'gesund'`), und mit geschätzten Spielpunkten
+ * Wie `soloEstimate`, aber auch für ein gesundes Spiel (`'gesund'`) oder eine Hochzeit, und mit geschätzten Spielpunkten
  * für `seat` (ohne Ansagen und Sonderpunkte): Grundpunkt, unter 90/60/30, gegen die Alten; im Solo dreifach.
  */
-export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund', samples: number, rng: () => number, known?: readonly (readonly Card[])[]): { win: number; eyes: number; pts: number } {
+export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund' | 'hochzeit', samples: number, rng: () => number, known?: readonly (readonly Card[])[]): { win: number; eyes: number; pts: number } {
   const mine = state.hands[seat]!;
   const unseen = createDeck(state.config.rules.withNines).filter((c) => !mine.some((m) => sameCard(m, c)));
   let wins = 0;
@@ -955,7 +957,8 @@ export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'g
     try {
       while (g.phase === 'reservations') {
         const t = g.turn!;
-        const r = t === seat && choice !== 'gesund' ? ({ type: 'solo', kind: choice } as const) : (legalReservations(g, t).find((x) => x.type === 'gesund') ?? null);
+        const own = choice === 'hochzeit' ? ({ type: 'hochzeit' } as const) : choice !== 'gesund' ? ({ type: 'solo', kind: choice } as const) : null;
+        const r = t === seat && own ? own : (legalReservations(g, t).find((x) => x.type === 'gesund') ?? null);
         if (!r) throw new Error('kein gesund');
         g = applyAction(g, { type: 'declare', seat: t, reservation: r });
       }
@@ -963,17 +966,18 @@ export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'g
       continue;
     }
     if (g.phase !== 'playing' || !g.contract) continue;
-    if (choice !== 'gesund' && (g.contract.type !== 'solo' || g.contract.soloist !== seat)) continue;
+    if (choice !== 'gesund' && choice !== 'hochzeit' && (g.contract.type !== 'solo' || g.contract.soloist !== seat)) continue;
     const parties = SEATS.map((s) => g.parties[s] ?? 'kontra') as Party[];
     const ctx = context(g, seat, { special: 0, careful: true });
     const r = playoutRaw(g, ctx, g.hands.map((h) => h.slice()), parties, seat, null);
-    const my = parties[seat]!;
+    // Bei der Hochzeit stehen die Parteien erst nach dem Klärungsstich fest.
+    const my = r.parties[seat]!;
+    const alone = r.parties.filter((p) => p === my).length === 1;
     const won = r.eyes >= (my === 're' ? 121 : 120);
     const loserEyes = won ? 240 - r.eyes : r.eyes;
-    const solo = isSoloScoring(g.contract);
+    const solo = g.contract.type === 'hochzeit' ? alone : isSoloScoring(g.contract);
     let base = 1 + (loserEyes < 90 ? 1 : 0) + (loserEyes < 60 ? 1 : 0) + (loserEyes < 30 ? 1 : 0);
     if (!solo && ((won && my === 'kontra') || (!won && my === 're'))) base += 1; // gegen die Alten
-    const alone = parties.filter((p) => p === my).length === 1;
     const pts = (won ? 1 : -1) * base * (solo && alone ? 3 : 1);
     used++;
     eyesSum += r.eyes;

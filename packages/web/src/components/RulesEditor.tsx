@@ -156,7 +156,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
 
         <fieldset>
           <legend>Schweine</legend>
-          <p className="small">Wer beide Exemplare einer Karte hat, hat das Schwein: die Karte wird höchster Trumpf.</p>
+          <p className="small">Wer beide Exemplare einer Karte hat, hat das Schwein: die Karte wird höchster Trumpf. Karten, die erst durch eine Armut zusammenkommen, werden nicht zum Schwein.</p>
           <label className="field">
             Erlaubt bis
             <select value={rules.maxSchwein ?? 'aus'} onChange={(e) => set('maxSchwein', e.target.value === 'aus' ? null : (e.target.value as RuleSet['maxSchwein']))}>

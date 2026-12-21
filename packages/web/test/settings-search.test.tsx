@@ -37,6 +37,14 @@ describe('Einstellungen durchsuchen', () => {
     }
     expect(html).not.toContain('aria-expanded="true"');
   });
+  it('Tipp-Einstellungen sind ausgegraut, wenn der Tisch keine Tipps gibt', () => {
+    const tips = (blocked: boolean) => renderToStaticMarkup(<>{settingItems(DEFAULT_PREFS, () => {}, blocked).find((it) => it.id === 'tips')!.body}</>);
+    expect(tips(false)).not.toContain('disabled');
+    expect(tips(false)).not.toContain('An diesem Tisch');
+    expect(tips(true).match(/disabled=""/g)).toHaveLength(2);
+    expect(tips(true)).toContain('An diesem Tisch sind Tipps für dich ausgeschaltet');
+    expect(groupSummary('bedienung', DEFAULT_PREFS, true)).toContain('Tipps am Tisch aus');
+  });
   it('Zusammenfassung folgt den Einstellungen', () => {
     expect(groupSummary('barrierefreiheit', { ...DEFAULT_PREFS, textScale: 150, speech: true })).toContain('Schrift 150 %');
     expect(groupSummary('barrierefreiheit', { ...DEFAULT_PREFS, speech: true })).toContain('Vorlesen an');

@@ -1,5 +1,5 @@
 import { IllegalActionError } from '@doppelkopf/core';
-import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
+import { type Card, type CardId, type Rank, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
 import { createRng, shuffle } from './random.js';
 import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex, isKaroAss } from './rules.js';
 import { abortedResult, noGameResult, revokeValue, scoreGame, withAccusations } from './scoring.js';
@@ -332,11 +332,17 @@ function armutReturn(s: GameState, seat: Seat, ids: readonly CardId[]): void {
 // Spielbeginn
 // ---------------------------------------------------------------------------
 
-/** Schweine: wer beide Exemplare der Karo-Karte hat, deren Karten werden höchste Trümpfe. */
+/**
+ * Schweine: wer beide Exemplare der Karo-Karte hat, deren Karten werden höchste Trümpfe.
+ * Zusammengesetzte Schweine gibt es auf keiner Stufe (till): Der Halter muss beide Karten schon beim Geben
+ * gehabt haben. Was erst durch die Armut (hin oder zurück) zusammenkommt oder als Paar den Besitzer wechselt,
+ * bleibt normales Karo.
+ */
 function findSchweine(s: GameState): Schwein[] {
   const rules = s.config.rules;
   if (rules.maxSchwein === null) return [];
   const levels = SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1);
+  const hasBoth = (hand: readonly Card[], rank: Rank) => hand.filter((c) => c.suit === 'karo' && c.rank === rank).length === 2;
   const out: Schwein[] = [];
   // Von unten nach oben; bei aufeinander aufbauenden Stufen endet die Kette an der ersten fehlenden.
   for (const level of levels) {
@@ -345,7 +351,7 @@ function findSchweine(s: GameState): Schwein[] {
     const holder =
       rank === '9' && !rules.withNines
         ? undefined
-        : SEATS.find((seat) => s.hands[seat]!.filter((c) => c.suit === 'karo' && c.rank === rank).length === 2);
+        : SEATS.find((seat) => hasBoth(s.hands[seat]!, rank) && hasBoth(s.initialHands[seat]!, rank));
     if (holder !== undefined) out.push({ suit: 'karo', rank, level, holder });
     else if (rules.schweineStacked) break;
   }
