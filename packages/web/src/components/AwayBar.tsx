@@ -5,15 +5,18 @@ import { LEVEL_LABEL } from './Setup';
 /**
  * Hinweis, wenn Mitspieler die Verbindung verloren haben. Standard: Der Tisch wartet auf sie. Wer will,
  * startet eine Abstimmung, den Spieler durch einen Computer zu ersetzen; stimmen alle anderen zu,
- * zieht ein Computer, bis er zurück ist.
+ * zieht ein Computer, bis er zurück ist. Ebenso, wenn jemand selbst kurz weg muss („Kurz weg“ im Menü):
+ * Die anderen stimmen zu, ein Computer spielt, bis er „Ich bin zurück“ drückt.
  */
 export function AwayBar({
   names,
   me,
   away,
   replaced,
+  brb = [],
   botVote,
   onVote,
+  onBrb,
   levelVote,
   onLevelVote,
 }: {
@@ -23,17 +26,38 @@ export function AwayBar({
   away: number[];
   /** Ohne Verbindung, ein Computer zieht für sie. */
   replaced: number[];
+  /** Verbunden, aber „kurz weg“: Ein Computer spielt auf eigenen Wunsch für sie. */
+  brb?: number[];
   botVote: BotVote | null | undefined;
   onVote: (target: number, yes: boolean) => void;
+  /** „Kurz weg“ zurückziehen bzw. „Ich bin zurück“ (false). */
+  onBrb?: (on: boolean) => void;
   /** Laufende Abstimmung über die Spielstärke eines Computers. */
   levelVote?: LevelVote | null;
   onLevelVote?: (yes: boolean) => void;
 }) {
-  if (!away.length && !replaced.length && !levelVote) return null;
+  const selfVote = botVote?.self ? botVote : null;
+  if (!away.length && !replaced.length && !brb.length && !selfVote && !levelVote) return null;
   const list = (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
-  const vote = botVote && away.includes(botVote.target) ? botVote : null;
+  const vote = botVote && !botVote.self && away.includes(botVote.target) ? botVote : null;
+  const others = brb.filter((p) => p !== me);
+  const back = () => onBrb?.(false);
   return (
     <div className="net-note away-bar" role="status">
+      {brb.includes(me) && (
+        <div className="away-row">
+          <span>Ein Computer spielt für dich, solange du weg bist.</span>
+          <button className="primary" onClick={back}>
+            Ich bin zurück
+          </button>
+        </div>
+      )}
+      {others.length > 0 && (
+        <div>
+          {list(others)} {others.length === 1 ? 'ist' : 'sind'} kurz weg, ein Computer spielt solange.
+        </div>
+      )}
+      {selfVote && <BrbVoteRow names={names} me={me} vote={selfVote} onVote={onVote} onWithdraw={back} />}
       {replaced.length > 0 && <div>{list(replaced)} {replaced.length === 1 ? 'ist' : 'sind'} nicht verbunden, ein Computer spielt solange.</div>}
       {away
         .filter((p) => p !== vote?.target)
@@ -68,6 +92,38 @@ export function AwayBar({
         </div>
       )}
       {levelVote && <LevelVoteRow names={names} me={me} vote={levelVote} onVote={onLevelVote ?? (() => {})} />}
+    </div>
+  );
+}
+
+/** „Kurz weg“: Ein Spieler bittet, dass ein Computer für ihn spielt; alle anderen verbundenen Menschen stimmen zu. */
+function BrbVoteRow({ names, me, vote, onVote, onWithdraw }: { names: string[]; me: number; vote: BotVote; onVote: (target: number, yes: boolean) => void; onWithdraw: () => void }) {
+  const list = (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
+  const open = vote.needed.filter((p) => !vote.yes.includes(p));
+  if (vote.target === me)
+    return (
+      <div className="away-row">
+        <span>
+          Du hast gefragt, ob ein Computer kurz für dich spielen darf.{open.length > 0 && ` Warte auf ${list(open)}.`}
+        </span>
+        <button onClick={onWithdraw}>Zurückziehen</button>
+      </div>
+    );
+  return (
+    <div className="away-row">
+      <span>
+        {names[vote.target]} muss kurz weg und fragt, ob solange ein Computer für {names[vote.target]} spielen darf.
+        {vote.yes.length > 0 && ` Dafür: ${list(vote.yes)}`}
+        {open.length > 0 && ` · offen: ${list(open)}`}
+      </span>
+      {!vote.yes.includes(me) && (
+        <span className="away-buttons">
+          <button className="primary" onClick={() => onVote(vote.target, true)}>
+            Einverstanden
+          </button>
+          <button onClick={() => onVote(vote.target, false)}>Nein</button>
+        </span>
+      )}
     </div>
   );
 }

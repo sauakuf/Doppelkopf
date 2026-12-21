@@ -18,6 +18,8 @@ export interface RoomPlayer {
   away?: boolean;
   /** Schon benachrichtigt; erst wieder, wenn der Spieler zurück am Tisch war. */
   notified?: boolean;
+  /** „Kurz weg“: Ein Computer spielt auf eigenen Wunsch für ihn, bis er „Ich bin zurück“ drückt. */
+  brb?: boolean;
 }
 
 /** Benachrichtigungen vom Tisch aus (alles freiwillig, ohne Angabe passiert nichts). */
@@ -102,7 +104,10 @@ export class HostRoom {
 
   /** Teilnehmer und Stand des Raums zum Speichern (Server-Tisch übersteht so ein Update des Servers). */
   snapshot(): SavedRoom {
-    return { players: this.players.map(({ name, token, account, push, nudge }) => ({ name, token, ...(account ? { account } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}) })), started: this.started };
+    return {
+      players: this.players.map(({ name, token, account, push, nudge, brb }) => ({ name, token, ...(account ? { account } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}), ...(brb ? { brb } : {}) })),
+      started: this.started,
+    };
   }
 
   /** Gespeicherten Raum übernehmen: alle Teilnehmer gelten als getrennt, bis sie sich mit ihrem Kennzeichen zurückmelden. */
@@ -158,6 +163,8 @@ export class HostRoom {
           return this.chat(player, m.text);
         case 'botvote':
           return this.botVoteFrom(player, Number(m.target), !!m.yes);
+        case 'brb':
+          return this.brbFrom(player, !!m.on);
         case 'levelvote':
           return this.levelVoteFrom(player, Number(m.target), m.level, !!m.yes);
         case 'away':
@@ -203,8 +210,10 @@ export class HostRoom {
       if (link.account) p.account = link.account;
       link.send({ t: 'welcome', player: known, ...this.gameTag() } satisfies ToClient);
       if (this.started) {
-        if (this.botVote?.target === known) this.botVote = null;
-        this.handlers.presence(known, true);
+        if (this.botVote?.target === known && !this.botVote.self) this.botVote = null;
+        // Wer „kurz weg“ ist, bleibt vertreten, auch wenn die Verbindung zwischendurch neu aufgebaut wird.
+        if (p.brb) this.sendMeta();
+        else this.handlers.presence(known, true);
         // Wer zurückkommt, stimmt bei einer laufenden Abstimmung über die Spielstärke mit.
         if (this.levelVote) this.levelVoteCheck();
         const last = this.last.get(known);
@@ -362,30 +371,65 @@ export class HostRoom {
     return () => (this.metaSubs = this.metaSubs.filter((f) => f !== cb));
   }
 
+  /** Darf mitstimmen: verbunden und nicht gerade „kurz weg“. */
+  private isVoter(player: number): boolean {
+    return this.isOnline(player) && !this.players[player]?.brb;
+  }
+
   /**
-   * Stimme für oder gegen das Ersetzen eines Spielers ohne Verbindung. Die erste Ja-Stimme startet die
-   * Abstimmung; ein Nein beendet sie. Stimmen alle verbundenen Menschen (außer dem Betroffenen) zu,
-   * übernimmt ein Computer, bis der Spieler zurück ist.
+   * Stimme für oder gegen das Ersetzen eines Spielers durch einen Computer: eines Spielers ohne Verbindung,
+   * oder eines, der selbst darum gebeten hat („Kurz weg“, `brbFrom`). Die erste Ja-Stimme startet die
+   * Abstimmung über einen Spieler ohne Verbindung; ein Nein beendet sie. Stimmen alle verbundenen Menschen
+   * (außer dem Betroffenen) zu, übernimmt ein Computer, bis der Spieler zurück ist.
    */
   botVoteFrom(player: number, target: number, yes: boolean) {
-    if (!this.started || !Number.isInteger(target) || !this.players[target] || target === player || this.isOnline(target) || !this.isOnline(player)) return;
+    if (!this.started || !Number.isInteger(target) || !this.players[target] || target === player || !this.isVoter(player)) return;
+    const self = !!this.botVote?.self && this.botVote.target === target;
+    if (!self && this.isOnline(target)) return;
     if (!yes) {
       if (this.botVote?.target === target) this.botVote = null;
     } else if (this.botVote?.target === target) {
       if (!this.botVote.yes.includes(player)) this.botVote = { ...this.botVote, yes: [...this.botVote.yes, player] };
-    } else this.botVote = { target, yes: [player], needed: [] };
+    } else if (!this.botVote?.self) this.botVote = { target, yes: [player], needed: [] };
+    this.botVoteCheck();
+  }
+
+  /**
+   * „Kurz weg“: Ein verbundener Spieler bittet darum, dass ein Computer für ihn spielt (on), zieht die Bitte
+   * zurück oder meldet sich zurück (off). Die anderen verbundenen Menschen müssen zustimmen; sitzt sonst
+   * niemand am Tisch, übernimmt der Computer sofort. Zurück geht es jederzeit ohne Abstimmung.
+   */
+  brbFrom(player: number, on: boolean) {
+    const p = this.players[player];
+    if (!this.started || !p || !this.isOnline(player)) return;
+    if (!on) {
+      if (this.botVote?.self && this.botVote.target === player) this.botVote = null;
+      else if (p.brb) {
+        p.brb = false;
+        this.handlers.presence(player, true);
+        if (this.botVote) return this.botVoteCheck();
+        if (this.levelVote) return this.levelVoteCheck();
+      } else return;
+      return this.sendMeta();
+    }
+    if (p.brb || this.botVote) return;
+    this.botVote = { target: player, self: true, yes: [], needed: [] };
     this.botVoteCheck();
   }
 
   private botVoteCheck() {
     const v = this.botVote;
     if (v) {
-      const needed = this.players.map((_, i) => i).filter((i) => i !== v.target && this.isOnline(i));
+      const needed = this.players.map((_, i) => i).filter((i) => i !== v.target && this.isVoter(i));
       const yes = v.yes.filter((i) => needed.includes(i));
-      if (this.isOnline(v.target)) this.botVote = null;
+      // Wer ohne Verbindung war, ist zurück; wer selbst gefragt hat, ist inzwischen ohne Verbindung (dann gilt die andere Abstimmung).
+      if (this.isOnline(v.target) !== !!v.self) this.botVote = null;
       else if (needed.every((i) => yes.includes(i))) {
         this.botVote = null;
+        if (v.self) this.players[v.target]!.brb = true;
         this.handlers.replace?.(v.target);
+        // Wer jetzt vertreten wird, stimmt über die Spielstärke nicht mehr mit.
+        if (v.self && this.levelVote) return this.levelVoteCheck();
       } else this.botVote = { ...v, yes, needed };
     }
     this.sendMeta();
@@ -432,7 +476,7 @@ export class HostRoom {
   private levelVoteCheck() {
     const v = this.levelVote;
     if (v) {
-      const needed = this.players.map((_, i) => i).filter((i) => this.isOnline(i));
+      const needed = this.players.map((_, i) => i).filter((i) => this.isVoter(i));
       const yes = v.yes.filter((i) => needed.includes(i));
       if (!yes.length) this.levelVote = null;
       else if (needed.every((i) => yes.includes(i))) {
