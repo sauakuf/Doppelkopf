@@ -115,8 +115,9 @@ test(`Skat online${secret ? ' am Server-Tisch (geheim)' : ''}: zwei Menschen und
   await expect(guest.page.locator('.skat-result')).toBeVisible();
 
   await shot(guest.page, 'ergebnis-gast');
-  // Till hat gereizt und gespielt (oder überreizt verloren): ein echtes Spiel, kein Einpassen.
-  await expect(guest.page.locator('.skat-result')).toContainText('Till');
+  // Ein echtes Spiel, kein Einpassen. Wer es spielt, hängt vom Reizen ab: Till reizt mit, ein Computer kann ihn überbieten.
+  await expect(guest.page.locator('.skat-result')).toContainText(/gewinn|verlier/);
+  await expect(guest.page.locator('.skat-result')).not.toContainText('gepasst');
   // Weiter erst, wenn beide bereit sind.
   await host.page.getByRole('button', { name: 'Nächstes Spiel' }).click();
   await expect(host.page.getByRole('button', { name: /Warte auf Anna/ })).toBeVisible();
