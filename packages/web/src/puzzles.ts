@@ -42,7 +42,7 @@ export const PUZZLES: Puzzle[] = [
     explain: 'Der Gegner hinter dir ist frei und sticht über, wenn er kann. Mit Karo 9 oder König geht er einfach mit dem Fuchs drüber, bekommt das Ass und bringt seinen Fuchs nach Hause. Karo Bube und Herz Dame halten fast immer, der Meister rechnet beide etwa gleich gut: Der Bube spart dir die Dame für später, die Dame ist noch ein Stück sicherer. Gar nicht zu stechen und den Herz König abzuwerfen ist auch nicht schlimm, kostet aber die Augen im Stich.',
   },
   {
-    title: 'Erster Kreuz-Durchgang: Fuchs drauf',
+    title: 'Erster Kreuz-Durchgang: Fuchs oder Neun?',
     situation: 'Ein Gegner spielt im ersten Kreuz-Durchgang das Kreuz Ass aus, dein Partner bedient. Du hast kein Kreuz. Bisher hat niemand Kreuz abgeworfen, und hinter dir sitzt noch ein Gegner.',
     trick: [
       ['Gegner', 'kreuz-A-1'],
