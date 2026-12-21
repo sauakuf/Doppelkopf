@@ -11,6 +11,7 @@ import { usePrefsUpdate } from '../prefs-context';
 import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
 import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, MARK_DEMO, OrderEditor, PushSettings, StatsToggle } from './SettingsParts';
+import { GearIcon } from './icons';
 
 type Update = (p: Partial<Prefs>) => void;
 
@@ -649,7 +650,7 @@ export function SettingsButton({ prefs }: { prefs: Prefs }) {
   return (
     <>
       <button className="icon-btn" aria-label="Einstellungen" title="Einstellungen" onClick={() => setOpen(true)}>
-        ⚙
+        <GearIcon />
       </button>
       {open && <Settings prefs={prefs} update={update} onClose={() => setOpen(false)} />}
     </>

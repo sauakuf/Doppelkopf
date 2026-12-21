@@ -1003,3 +1003,4 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 }
 .switch-game { display: inline-flex; align-items: center; gap: 6px; }
 .switch-game .game-icon { height: 1.5em; width: auto; flex: none; }
+.gear-icon { display: block; width: 24px; height: 24px; }

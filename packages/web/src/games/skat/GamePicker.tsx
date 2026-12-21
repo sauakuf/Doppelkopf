@@ -1,5 +1,6 @@
 import { Dialog } from '../../components/Dialog';
 import { type GameChoice, GAMES } from './skat-prefs';
+import { CLUB } from '../../components/icons';
 
 /** Auswahl des Spiels. Jedes Spiel behält seinen eigenen Spielstand. */
 export function GamePicker({ current, onPick, onClose }: { current: GameChoice; onPick: (g: GameChoice) => void; onClose: () => void }) {
@@ -21,9 +22,6 @@ export function GamePicker({ current, onPick, onClose }: { current: GameChoice; 
   );
 }
 
-/** Kreuz-Zeichen in derselben Größe wie das Herz (Breite −27…27, Höhe −19…37). */
-const CLUB =
-  'M-13 -6 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z M-27 12 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z M1 12 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z M3 6 L-3 6 C-4 22 -7 31 -12 37 L12 37 C7 31 4 22 3 6 Z';
 
 /** Kleine Spielkarte fürs Symbol: Buchstabe oben links, Farbzeichen in der Mitte. */
 function MiniCard({ x, y, rot, mark, red }: { x: number; y: number; rot: number; mark: string; red: boolean }) {
