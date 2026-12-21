@@ -50,7 +50,9 @@ export function dealInfo(t: Table): { now: string; next: string | null } {
     if (n) next = `${verb(playerName(t, n.seatPlayers[3]), 'gibst', 'gibt')}, ${verb(playerName(t, n.seatPlayers[n.config.forcedSoloist ?? 0]), 'kommst', 'kommt')} raus.`;
   } else if (!t.session.finished) {
     const n = t.session.players.length;
-    const d = (t.session.dealer + 1) % n;
+    // Nach einem Pflichtsolo gibt derselbe noch einmal.
+    const again = g.config.forcedSoloist !== null || (g.contract?.type === 'solo' && g.contract.pflicht);
+    const d = (t.session.dealer + (again ? 0 : 1)) % n;
     next = `${verb(playerName(t, d), 'gibst', 'gibt')}, ${verb(playerName(t, (d + 1) % n), 'kommst', 'kommt')} raus.`;
   }
   return { now, next };
