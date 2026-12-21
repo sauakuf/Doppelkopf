@@ -8,7 +8,8 @@ import { DEFAULT_RULES, PROFI_TUNING, type GameState, type Seat, applyAction, bo
 const [n = '50', start = '0'] = process.argv.slice(2);
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
 const FUCHS = (process.env.RULES ?? 'fuchsSafe,fuchsSmear,fuchsPenult,noFuchsLead').split(',');
-const BASE_OFF = [...PROFI_TUNING.rulesOff];
+// Vergleich: Profi mit Fuchs-Regeln (BASE_OFF) gegen Profi ohne (heute Standard).
+const BASE_OFF = PROFI_TUNING.rulesOff.filter((r) => !FUCHS.includes(r));
 const actor = (s: GameState) => (s.turn ?? (s.contract?.type === 'armut' ? (s.phase === 'armut-geben' ? s.contract.poor : s.contract.partner) : 0)) as Seat;
 
 function play(seed: number, offSeat: (s: Seat) => boolean): GameState {

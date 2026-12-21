@@ -9,7 +9,8 @@ import { DEFAULT_RULES, PROFI_TUNING, type GameState, type Seat, applyAction, bo
 const [n = '50', start = '0', reps = '3'] = process.argv.slice(2);
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
 const FUCHS = ['fuchsSafe', 'fuchsSmear', 'fuchsPenult', 'noFuchsLead'];
-const BASE_OFF = [...PROFI_TUNING.rulesOff];
+// Vergleich: Profi mit Fuchs-Regeln (BASE_OFF) gegen Profi ohne (heute Standard).
+const BASE_OFF = PROFI_TUNING.rulesOff.filter((r) => !FUCHS.includes(r));
 
 function act(s: GameState, seat: Seat, rng: () => number, noFuchs = false) {
   PROFI_TUNING.rulesOff = noFuchs ? [...BASE_OFF, ...FUCHS] : BASE_OFF;

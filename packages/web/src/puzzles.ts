@@ -51,7 +51,7 @@ export const PUZZLES: Puzzle[] = [
     hand: ['karo-A-1', 'karo-9-1', 'karo-B-1', 'herz-D-1', 'pik-A-1', 'herz-K-1'],
     best: ['karo-A', 'karo-9'],
     ok: ['karo-B', 'herz-D'],
-    explain: 'Hier ist nicht klar, was besser ist. Für den Fuchs spricht: Im ersten Kreuz-Durchgang muss der Gegner hinter dir fast immer noch bedienen und kann nicht überstechen. Dann holt dein Fuchs das Ass mit 11 Augen plus seine eigenen 11 nach Hause, und du bist ihn los. Für die Karo 9 spricht: Sie gewinnt den Stich genauso, und hat der Gegner doch kein Kreuz mehr, verlierst du nur eine Neun statt des Fuchses und eines Sonderpunkts. Der Meister rechnet den Fuchs etwas besser, legt aber selbst lieber die Neun. Bube oder Dame gewinnen auch, kosten dich aber einen hohen Trumpf.',
+    explain: 'Hier ist nicht klar, was besser ist. Für den Fuchs spricht: Im ersten Kreuz-Durchgang muss der Gegner hinter dir fast immer noch bedienen und kann nicht überstechen. Dann holt dein Fuchs das Ass mit 11 Augen plus seine eigenen 11 nach Hause, und du bist ihn los. Für die Karo 9 spricht: Sie gewinnt den Stich genauso, und hat der Gegner doch kein Kreuz mehr, verlierst du nur eine Neun statt des Fuchses und eines Sonderpunkts. Der Meister rechnet den Fuchs etwas besser. Bube oder Dame gewinnen auch, kosten dich aber einen hohen Trumpf.',
   },
   {
     title: 'Den Fuchs nicht verschenken',
