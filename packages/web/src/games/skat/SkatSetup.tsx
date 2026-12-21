@@ -41,7 +41,7 @@ const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   mittel: 'probiert viele mögliche Kartenverteilungen durch',
   schwer: 'probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus',
 };
-const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel' };
+export const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel' };
 
 const BOCK_LABEL: Record<BockTrigger, string> = {
   'kontra-verloren': 'verlorenes Kontra-Spiel',
