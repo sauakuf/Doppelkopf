@@ -31,13 +31,19 @@ async function newPage(browser: Browser) {
   return { page, errors };
 }
 
-/** Spielt als Mensch weiter (gesund melden, erste spielbare Karte anklicken), bis die Bedingung erfüllt ist. */
+/** Spielt als Mensch weiter (gesund melden, Armut ablehnen, erste spielbare Karte anklicken), bis die Bedingung erfüllt ist. */
 async function playByClick(page: Page, done: () => Promise<boolean>) {
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 400; i++) {
     if (await done()) return;
     const gesund = page.getByRole('button', { name: 'Gesund', exact: true });
     if (await gesund.isVisible().catch(() => false)) {
       await gesund.click({ timeout: 1000 }).catch(() => undefined);
+      continue;
+    }
+    // Armut eines Computers: nicht mitnehmen.
+    const decline = page.getByRole('dialog', { name: 'Armut mitnehmen?' }).getByRole('button', { name: 'Ablehnen' });
+    if (await decline.isVisible().catch(() => false)) {
+      await decline.click({ timeout: 1000 }).catch(() => undefined);
       continue;
     }
     const card = page.locator('button.card.playable').first();
@@ -49,6 +55,12 @@ async function playByClick(page: Page, done: () => Promise<boolean>) {
     await page.waitForTimeout(150);
   }
   expect(await done(), 'Spielende nicht erreicht').toBe(true);
+}
+
+/** Spiel aus: Die Abrechnung kommt gleich („Abrechnung zeigen“) oder ist schon offen („Nächstes Spiel“). */
+async function gameOver(page: Page) {
+  const shown = page.getByRole('button', { name: 'Abrechnung zeigen' }).or(page.getByRole('button', { name: 'Nächstes Spiel' }));
+  return (await shown.count()) > 0;
 }
 
 async function askBrb(page: Page) {
@@ -89,9 +101,8 @@ test('Kurz weg: Computer spielt nach Zustimmung für den Spieler, bis er zurück
   await shot(guest.page, 'vertreten-gast');
 
   // Till spielt das Spiel allein mit den Computern zu Ende; Anna muss nichts tun.
-  const result = host.page.getByRole('button', { name: 'Abrechnung zeigen' });
-  await playByClick(host.page, () => result.isVisible());
-  await expect(guest.page.getByRole('button', { name: 'Abrechnung zeigen' })).toBeVisible();
+  await playByClick(host.page, () => gameOver(host.page));
+  await expect.poll(() => gameOver(guest.page)).toBe(true);
 
   // Anna ist zurück: kein Computer mehr, der Hinweis verschwindet.
   await guest.page.getByRole('button', { name: 'Ich bin zurück' }).click();
@@ -110,8 +121,14 @@ test('Kurz weg: Computer spielt nach Zustimmung für den Spieler, bis er zurück
   // Der Computer meldet für Till; Anna sieht den Hinweis.
   await expect(guest.page.locator('.away-bar')).toContainText('Till ist kurz weg');
   await shot(guest.page, 'spiel2-gast');
-  const result2 = guest.page.getByRole('button', { name: 'Abrechnung zeigen' });
-  await playByClick(guest.page, () => result2.isVisible());
+  try {
+    await playByClick(guest.page, () => gameOver(guest.page));
+  } catch (e) {
+    // Bei einem Hänger: beide Seiten festhalten (landen bei den Testergebnissen).
+    await host.page.screenshot({ path: test.info().outputPath('haenger-gastgeber.png') }).catch(() => undefined);
+    await guest.page.screenshot({ path: test.info().outputPath('haenger-gast.png') }).catch(() => undefined);
+    throw e;
+  }
   await host.page.getByRole('button', { name: 'Ich bin zurück' }).click();
   await expect(host.page.locator('.away-bar')).toHaveCount(0);
 
