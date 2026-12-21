@@ -33,7 +33,7 @@ export const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = 
 ];
 const VARIANT_IDS = SKAT_VARIANTS.map((v) => v.id);
 
-export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Einsteiger', geuebt: 'Fortgeschritten', mittel: 'Könner', schwer: 'Meister' };
+export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Einsteiger', geuebt: 'Geübt', mittel: 'Könner', schwer: 'Meister' };
 const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   random: 'legt irgendeine erlaubte Karte',
   leicht: 'reizt nach Gefühl und spielt nach Faustregeln',
