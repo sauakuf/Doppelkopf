@@ -591,6 +591,8 @@ function fitsSignals(ctx: Ctx, parties: Party[], rng: () => number): boolean {
  * Schwein, und es sticht auch dort. Ohne das hielt die Vorausschau ein verdecktes Schwein für einen Fuchs, den
  * eine Pik Dame fangen kann (till: Tipp „Pik Dame statt Pik abwerfen“, gestochen hat das Schwein).
  * Wartende höhere Stufen (erst durch Abstechen gültig) bleiben wie bisher normale Karten.
+ * Hatte `seat` selbst beim Geben eine der Karten (und gab sie bei der Armut weiter), ist es kein Schwein:
+ * Zusammengesetzte Schweine gibt es nicht.
  */
 function withSampledSchweine(state: GameState, seat: Seat, deal: Card[][]): GameState {
   const rules = state.config.rules;
@@ -612,7 +614,7 @@ function withSampledSchweine(state: GameState, seat: Seat, deal: Card[][]): Game
     const face = { suit: 'karo' as const, rank };
     const isFace = (x: Card) => x.suit === face.suit && x.rank === face.rank;
     const holder =
-      (rank === '9' && !rules.withNines) || played.some((p) => isFace(p.card))
+      (rank === '9' && !rules.withNines) || played.some((p) => isFace(p.card)) || state.initialHands[seat]?.some(isFace)
         ? undefined
         : SEATS.find((s) => s !== seat && deal[s]!.filter(isFace).length === 2);
     if (holder === undefined) {

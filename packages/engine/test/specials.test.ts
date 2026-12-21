@@ -261,6 +261,62 @@ describe('Armut', () => {
     expect(s.phase).toBe('playing');
   });
 
+  describe('Keine zusammengesetzten Schweine (till)', () => {
+    /** Sitz 1 meldet Armut und gibt `give`, Sitz 2 nimmt an und gibt `back` zurück. */
+    const armut = (hands: Parameters<typeof handsWith>[0], give: string, back: string, rules: Partial<RuleSet> = {}) => {
+      let s = declareAll(createGame(cfg(rules), handsWith(hands)), { 1: { type: 'armut' } });
+      s = act(s, { type: 'armut-give', seat: 1, cards: give.split(' ') });
+      s = act(s, { type: 'armut-answer', seat: 2, accept: true });
+      s = act(s, { type: 'armut-return', seat: 2, cards: back.split(' ') });
+      expect(s.phase).toBe('playing');
+      return s;
+    };
+    const pigs = (s: ReturnType<typeof armut>) => [...s.schweine, ...s.pendingSchweine!].map((p) => `${p.level}@${p.holder}`).sort();
+    const fehl = 'kreuz-A-1 kreuz-K-1 kreuz-9-1 pik-A-1 pik-K-1 pik-9-1 herz-A-1 herz-K-1';
+    const levels = [['A', 'schwein'], ['10', 'superschwein'], ['K', 'hyperschwein'], ['9', 'wildsau']] as const;
+
+    it.each(levels)('Karo %s je einmal bei Armem und Partner: kein %s', (rank, level) => {
+      const give = `karo-${rank}-1 herz-B-1 pik-B-1 karo-B-1`;
+      const hands = { 1: `${give} ${fehl}`, 2: `karo-${rank}-2 kreuz-D-1 kreuz-D-2 pik-D-1` };
+      // Ohne Aufbau der Stufen, damit jede Stufe für sich geprüft wird.
+      const s = armut(hands, give, 'pik-D-1 herz-B-1 pik-B-1 karo-B-1', { schweineStacked: false });
+      expect(s.hands[2]!.filter((c) => c.suit === 'karo' && c.rank === rank)).toHaveLength(2);
+      expect(pigs(s).filter((p) => p.startsWith(`${level}@`))).toEqual([]);
+    });
+
+    it.each(levels)('Karo %s kommt durch die Rückgabe beim Armen zusammen: kein %s', (rank, level) => {
+      // Der Partner hatte beide und gibt beide ab.
+      const give = 'herz-B-1 pik-B-1 karo-B-1 ' + (rank === 'A' ? 'karo-10-1' : 'karo-A-1');
+      const hands = { 1: `${give} ${fehl}`, 2: `karo-${rank}-1 karo-${rank}-2 kreuz-D-1 kreuz-D-2 pik-D-1` };
+      const s = armut(hands, give, `karo-${rank}-1 karo-${rank}-2 herz-B-1 pik-B-1`, { schweineStacked: false });
+      expect(s.hands[1]!.filter((c) => c.suit === 'karo' && c.rank === rank)).toHaveLength(2);
+      expect(pigs(s).filter((p) => p.startsWith(`${level}@`))).toEqual([]);
+    });
+
+    it('Partner behält beide Füchse und gibt beide Karo Zehnen ab: Schwein ja, Superschwein nein', () => {
+      const give = 'karo-K-1 herz-B-1 pik-B-1 karo-B-1';
+      const hands = { 1: `${give} ${fehl}`, 2: 'karo-A-1 karo-A-2 karo-10-1 karo-10-2 kreuz-D-1 kreuz-D-2' };
+      expect(pigs(armut(hands, give, 'karo-10-1 karo-10-2 herz-B-1 pik-B-1'))).toEqual(['schwein@2']);
+      // Behält er alles selbst, gelten beide Stufen weiter.
+      expect(pigs(armut(hands, give, give))).toEqual(['schwein@2', 'superschwein@2']);
+    });
+
+    it('Der Arme gibt beide Füchse ab: kein Schwein beim Partner; bekommt er beide zurück, ist es wieder seins', () => {
+      const give = 'karo-A-1 karo-A-2 karo-K-1 herz-B-1';
+      const hands = { 1: `${give} ${fehl}`, 2: 'kreuz-D-1 kreuz-D-2 pik-D-1 pik-D-2', 3: 'karo-10-1', 0: 'karo-10-2' };
+      expect(pigs(armut(hands, give, 'karo-K-1 herz-B-1 pik-D-1 pik-D-2'))).toEqual([]);
+      expect(pigs(armut(hands, give, give))).toEqual(['schwein@1']);
+    });
+
+    it('Ein zusammengesetzter Fuchs wird von einer Pik Dame gestochen', () => {
+      const give = 'karo-A-1 herz-B-1 pik-B-1 karo-B-1';
+      const hands = { 1: `${give} ${fehl}`, 2: 'karo-A-2 kreuz-D-1 kreuz-D-2 pik-D-1', 3: 'pik-D-2', 0: 'karo-9-1' };
+      let s = armut(hands, give, 'pik-D-1 herz-B-1 pik-B-1 karo-B-1');
+      for (const id of ['herz-B-1', 'karo-A-1', 'pik-D-2', 'karo-9-1']) s = playId(s, id);
+      expect(s.tricks[0]!.winner).toBe(3);
+    });
+  });
+
   it('Nimmt niemand mit, wird neu gegeben', () => {
     let s = declareAll(createGame(cfg({ armutFill: true }), handsWith({ 1: poor3 })), { 1: { type: 'armut' } });
     s = act(s, { type: 'armut-give', seat: 1, cards: ['karo-9-1', 'karo-9-2', 'pik-K-1'] });
