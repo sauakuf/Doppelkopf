@@ -14,7 +14,7 @@ test('gegen Computer zu siebt: aussetzen, zuschauen, vorspulen', async ({ page }
   await page.addInitScript(() => {
     const real = crypto.getRandomValues.bind(crypto);
     crypto.getRandomValues = ((a: Uint8Array) => {
-      real(a);
+      real(a as Uint8Array<ArrayBuffer>);
       if ((a as unknown) instanceof Uint32Array && a.length === 1) a[0] = 7;
       return a;
     }) as typeof crypto.getRandomValues;
