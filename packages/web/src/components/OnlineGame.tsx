@@ -1,6 +1,5 @@
 /** Laufender Online-Tisch: Gastgeber (spielt auf diesem Gerät) und Mitspieler (aus Online.tsx ausgelagert). */
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import type { BotLevel } from '@doppelkopf/engine';
 import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
 import { DokoLobbySettings, RoomCode, useDokoLobbyChoice } from './Lobby';
@@ -14,6 +13,7 @@ import { AwayBar, ClientNetNote } from './AwayBar';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { type NetConfig } from '../net/transport';
 import { useHostGame } from '../net/useHostGame';
+import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
 import { type OnlineSession, hidden } from './Online';
@@ -40,6 +40,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
     // Nach einer kurzen Unterbrechung bekommen alle den letzten Stand noch einmal.
     s.endpoint.onResume?.(() => s.room.resend());
     setErrorContext(`Online-Tisch ${s.code}, Gastgeber`);
+    return () => setErrorContext('');
   }, [s]);
   // Benachrichtigungen für den Gastgeber selbst: eingeschaltet? Seite im Hintergrund?
   useEffect(() => {
@@ -275,9 +276,6 @@ function ClientGame({
   );
 }
 
-/** Stufen, die der Server selbst rechnen kann. */
-const SERVER_LEVELS: readonly BotLevel[] = ['leicht', 'mittel', 'schwer', 'profi', 'gott'];
-
 /** Server-Tisch: Wer eröffnet hat, wartet hier auf die anderen und startet. */
 function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; onLeave: () => void }) {
   const [choice, setChoice] = useDokoLobbyChoice();
@@ -291,7 +289,7 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
         <RoomCode code={s.code} invite={inviteText(s.code, s.cfg)}>
           <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
         </RoomCode>
-        <DokoLobbySettings names={names} choice={choice} onChange={setChoice} levels={SERVER_LEVELS} />
+        <DokoLobbySettings names={names} choice={choice} onChange={setChoice} levels={SERVER_BOT_LEVELS} />
         <div className="row end">
           <button onClick={onLeave}>Tisch schließen</button>
           <button className="primary" disabled={ruleErrors(choice.rules).length > 0} onClick={start}>
