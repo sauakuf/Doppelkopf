@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { betaFetchInit, isNativeApp, withKey } from './beta';
+import { betaFetchInit, isNativeApp, loadBeta, withKey } from './beta';
+import { savedServerUrl } from './online-choice';
 import { type PushKind, pushMessage } from './net/push-texts';
 
 /**
@@ -209,17 +210,9 @@ export function sendPush(server: string, id: string, kind: PushKind, code: strin
 
 /** Der eigene Server für das Abo: wie unter „Online spielen“ eingetragen, sonst der Beta-Server, sonst diese Seite. */
 export function pushServerGuess(): string {
-  try {
-    const o = JSON.parse(localStorage.getItem('doppelkopf.online.v1') ?? '{}') as { serverUrl?: string };
-    if (o.serverUrl && /^(https?|wss?):\/\//.test(o.serverUrl)) return norm(o.serverUrl);
-  } catch {
-    // weiter unten
-  }
-  try {
-    const b = JSON.parse(localStorage.getItem('doppelkopf.beta.v1') ?? 'null') as { server?: string } | null;
-    if (b?.server && /^https?:\/\//.test(b.server)) return norm(b.server);
-  } catch {
-    // weiter unten
-  }
+  const own = savedServerUrl();
+  if (/^(https?|wss?):\/\//.test(own)) return norm(own);
+  const beta = loadBeta();
+  if (beta && /^https?:\/\//.test(beta.server)) return norm(beta.server);
   return typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.origin : '';
 }

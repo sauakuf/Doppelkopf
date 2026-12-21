@@ -5,60 +5,13 @@ import { loadAccount } from '../account';
 import { HostRoom } from '../net/room';
 import { type LiveLink, reconnecting } from '../net/reconnect';
 
-import { type HostEndpoint, type NetConfig, type Way, joinHost, openHost } from '../net/transport';
+import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
+import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
 import { newRoomCode, normalizeCode } from '../net/protocol';
 
 import { pushHello, sendPush, showLocalNotice } from '../push';
 
 export const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
-
-const KEY = 'doppelkopf.online.v1';
-interface OnlineChoice {
-  name: string;
-  way: Way;
-  serverUrl: string;
-  token: string;
-  /** Über den Server: der Server spielt, niemand (auch nicht der Gastgeber) kann fremde Karten sehen. */
-  secret: boolean;
-}
-export function loadOnline(): OnlineChoice {
-  let r: Partial<OnlineChoice> = {};
-  try {
-    r = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<OnlineChoice>;
-  } catch {
-    r = {};
-  }
-  return {
-    name: typeof r.name === 'string' ? r.name : '',
-    way: r.way === 'server' ? 'server' : 'p2p',
-    serverUrl: typeof r.serverUrl === 'string' ? r.serverUrl : '',
-    token: tabToken(),
-    secret: r.secret === true,
-  };
-}
-/**
- * Erkennungszeichen für den Tisch, je Browser-Tab: So kommen mehrere Tabs am selben Rechner als
- * verschiedene Spieler an einen Tisch, und ein neu geladener Tab bekommt seinen Platz zurück.
- */
-function tabToken(): string {
-  const k = 'doppelkopf.online.tab';
-  try {
-    const t = sessionStorage.getItem(k);
-    if (t) return t;
-    const n = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    sessionStorage.setItem(k, n);
-    return n;
-  } catch {
-    return Math.random().toString(36).slice(2) + Date.now().toString(36);
-  }
-}
-function saveOnline(c: OnlineChoice) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(c));
-  } catch {
-    // egal
-  }
-}
 
 /** Testhilfe: eigener PeerJS-Vermittler über ?peer=host:port */
 function testPeerServer(): NetConfig['peerServer'] {

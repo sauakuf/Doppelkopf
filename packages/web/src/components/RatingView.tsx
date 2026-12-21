@@ -4,16 +4,7 @@ import { RATING_START, RATING_TUNING, type SessionState } from '@doppelkopf/engi
 import { type RatingPoint, loadRatings } from '../persist';
 import { LineChart, type ChartSeries, SeriesKey, type SeriesStyle } from './LineChart';
 import { computerLabel } from '../level-names';
-
-/** Name und Server aus den Online-Einstellungen (wie in Online.tsx gespeichert). */
-function onlineChoice(): { name: string; serverUrl: string; way: string } {
-  try {
-    const r = JSON.parse(localStorage.getItem('doppelkopf.online.v1') ?? '{}') as { name?: unknown; serverUrl?: unknown; way?: unknown };
-    return { name: typeof r.name === 'string' ? r.name : '', serverUrl: typeof r.serverUrl === 'string' ? r.serverUrl : '', way: String(r.way ?? '') };
-  } catch {
-    return { name: '', serverUrl: '', way: '' };
-  }
-}
+import { loadOnline } from '../online-choice';
 
 export const fmtRating = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const signed = (n: number) => (n > 0 ? `+${fmtRating(n)}` : n < 0 ? `−${fmtRating(-n)}` : fmtRating(0));
@@ -21,7 +12,7 @@ const date = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: '
 
 /** Rangliste mit Verlauf: auf diesem Gerät (gegen die Computer) oder vom Server (Server-Tische). */
 export function RatingView({ s }: { s?: SessionState }) {
-  const online = useMemo(onlineChoice, []);
+  const online = useMemo(loadOnline, []);
   const canOnline = online.way === 'server' && !!online.serverUrl.trim();
   const [where, setWhere] = useState<'lokal' | 'online'>('lokal');
   return (

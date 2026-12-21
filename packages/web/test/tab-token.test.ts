@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadOnline } from '../src/components/Online';
+import { loadOnline } from '../src/online-choice';
 
 class Mem {
   data = new Map<string, string>();

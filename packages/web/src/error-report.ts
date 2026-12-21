@@ -1,4 +1,5 @@
 import { betaFetchInit, loadBeta, normServer, withKey } from './beta';
+import { savedServerUrl } from './online-choice';
 
 /**
  * Fehlerberichte: Abstürze und unerwartete Fehler gehen (ohne Karten oder sonstige Spieldaten) an den
@@ -29,12 +30,8 @@ export function setErrorContext(c: string) {
 export function serverBase(): string | null {
   const beta = loadBeta();
   if (beta?.server && /^https?:\/\//.test(beta.server)) return normServer(beta.server);
-  try {
-    const o = JSON.parse(localStorage.getItem('doppelkopf.online.v1') ?? '{}') as { serverUrl?: string };
-    if (o.serverUrl && /^https?:\/\//.test(o.serverUrl)) return o.serverUrl.replace(/\/+$/, '');
-  } catch {
-    // ignorieren
-  }
+  const own = savedServerUrl();
+  if (/^https?:\/\//.test(own)) return own.replace(/\/+$/, '');
   if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) return location.origin;
   return null;
 }

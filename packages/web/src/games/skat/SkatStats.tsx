@@ -9,20 +9,11 @@ import { SkatReplay } from './SkatReplay';
 import { declarationLabel, minus } from './labels';
 import { useSkatPrefs } from './skat-prefs';
 import { computerLabel } from '../../level-names';
+import { onlineServer } from '../../online-choice';
 
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
-
-function onlineServer(): { name: string; serverUrl: string } | null {
-  try {
-    const r = JSON.parse(localStorage.getItem('doppelkopf.online.v1') ?? '{}') as { name?: unknown; serverUrl?: unknown; way?: unknown };
-    const url = typeof r.serverUrl === 'string' ? r.serverUrl.trim() : '';
-    return r.way === 'server' && url ? { name: typeof r.name === 'string' ? r.name : '', serverUrl: url } : null;
-  } catch {
-    return null;
-  }
-}
 
 type Tab = 'uebersicht' | 'rangliste' | 'listen' | 'online';
 
