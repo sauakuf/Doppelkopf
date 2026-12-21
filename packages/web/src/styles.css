@@ -945,6 +945,10 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .sheet tr.total th, .sheet tr.total td { font-weight: 700; border-top: 2px solid rgba(34, 29, 20, 0.4); }
 .lesson-cards { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .lesson-cards img { width: 64px; border-radius: 5px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); display: block; }
+/* Viele Karten (das ganze Blatt einer Farbe) überlappen wie auf der Hand, damit sie in eine Reihe passen. */
+.lesson-cards.fan { flex-wrap: nowrap; }
+.lesson-cards.fan > span + span { margin-left: -22px; }
+@media (max-width: 520px) { .lesson-cards.fan > span + span { margin-left: -40px; } }
 .game-pick { display: grid; gap: 8px; }
 .skat-hand .card:disabled, .stacks .card:disabled { opacity: 1; cursor: default; }
 /* Skat: vom Tipp gemeinte Karten */
