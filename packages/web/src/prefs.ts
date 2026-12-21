@@ -1,3 +1,4 @@
+import { setFaviconColor } from './favicon';
 import { useEffect, useState } from 'react';
 import { DEFAULT_NORMAL_ORDER, type FaceId, SIDE_SORTS, type SideSort, normalizeOrder } from './sort';
 import { REMINDER_SOUNDS } from './notify';
@@ -243,7 +244,9 @@ export function usePrefs() {
     if (prefs.colorProfile === 'kontrast') root.dataset.tone = 'dark';
     root.style.setProperty('--page', t.bg);
     root.style.setProperty('--accent', t.accent);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', prefs.colorProfile === 'kontrast' ? '#000000' : t.swatch);
+    const pageColor = prefs.colorProfile === 'kontrast' ? '#000000' : t.swatch;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pageColor);
+    setFaviconColor(pageColor);
   }, [prefs]);
   const update = (p: Partial<Prefs>) => setPrefs((old) => ({ ...old, ...p }));
   return { prefs, update };
