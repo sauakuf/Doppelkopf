@@ -237,6 +237,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Worker entsteht beim Build aus `src/sw-template.js` (Plugin in `vite.config.ts`): alle Dateien werden vorab
   gespeichert, das Spiel läuft danach ohne Internet. Er wird nur auf einer eigenen https-Seite aktiv, nicht im Artifact.
   Handy quer: eigene Anordnung für niedrige Bildschirme (Gegner seitlich, Hand unten, alles ohne Scrollen).
+  Liegt eine neue Version bereit (Prüfung alle 10 Minuten und beim Zurückkehren zur Seite), steht neben der Rundenanzeige
+  der Knopf „Update“ (`UpdateHint.tsx`). Am Online-Tisch lädt er nicht neu, weil ein Neuladen beim Gastgeber das Spiel beendet.
 - Kopfleiste im Spiel: Das Zahnrad öffnet ein Menü mit „Einstellungen“ ganz oben, darunter Neue Runde, Online spielen, Teilen
   und „Ich möchte aufhören“. Die Einstellungen stehen auf einer Seite: oben „Häufig“ (Tempo, Spielstärke, Ton, Schriftgröße),
   darunter die Themen zum Aufklappen mit einer Zeile, was gerade eingestellt ist. Die Suche klappt passende Themen auf;

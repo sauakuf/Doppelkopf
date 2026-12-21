@@ -15,6 +15,7 @@ import {
   legalBauernPlays,
   sameCard,
 } from '@doppelkopf/skat-engine';
+import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus, signed } from './labels';
@@ -78,6 +79,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }
           <span>
             {bauernFinished(table) ? `Partie beendet nach ${table.history.length} Spielen` : `Spiel ${table.history.length + 1}${table.games ? ` von ${table.games}` : ''}`}
           </span>
+          <UpdateHint />
           <span>
             Stand: Du {minus(table.totals[0])} · {name(1)} {minus(table.totals[1])}
           </span>
