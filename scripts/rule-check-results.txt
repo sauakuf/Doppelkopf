@@ -1,0 +1,20 @@
+Faustregeln des Profi (Meister) einzeln geprüft, nur wo sie die gewählte Karte ändern (scripts/rule-check.ts).
+Ein Spieler mit umgeschalteter Regel unter drei normalen Meistern, fester Zufall je Entscheidung, Stand 2026-12-21.
+„je Fall“ = Spielpunkte des umgeschalteten Spielers in Spielen, in denen die Regel eingreift; „je Spiel“ = über alle Spiele.
+
+Blätter 600 aktiv aces,noTrump10Lead,topLead,soloNoTrumpLead
+AKTIV→aus aces             Fälle  250  je Fall -0.15 ± 0.18  je Spiel -0.016 ± 0.019  besser/schlechter 76/89
+AKTIV→aus noTrump10Lead    Fälle  171  je Fall +0.04 ± 0.15  je Spiel +0.003 ± 0.011  besser/schlechter 40/42
+AKTIV→aus topLead          Fälle  282  je Fall +0.00 ± 0.14  je Spiel +0.000 ± 0.016  besser/schlechter 80/86
+AKTIV→aus soloNoTrumpLead  Fälle  105  je Fall -0.52 ± 0.21  je Spiel -0.023 ± 0.009  besser/schlechter 23/44
+aus→an   lastNoValue      Fälle  242  je Fall -0.22 ± 0.16  je Spiel -0.022 ± 0.016  besser/schlechter 65/87
+aus→an   lastLow          Fälle  199  je Fall -0.29 ± 0.17  je Spiel -0.024 ± 0.014  besser/schlechter 32/49
+aus→an   ruffLast         Fälle  198  je Fall -0.57 ± 0.22  je Spiel -0.047 ± 0.018  besser/schlechter 42/76
+aus→an   dulleHome        Fälle  312  je Fall -0.74 ± 0.16  je Spiel -0.096 ± 0.021  besser/schlechter 59/133
+soloSmear greift nie
+aus→an   dulle            Fälle  152  je Fall -0.07 ± 0.20  je Spiel -0.005 ± 0.013  besser/schlechter 44/40
+aus→an   partner          Fälle  128  je Fall -0.22 ± 0.15  je Spiel -0.012 ± 0.008  besser/schlechter 20/34
+aus→an   noSmear          Fälle  216  je Fall -0.49 ± 0.22  je Spiel -0.044 ± 0.020  besser/schlechter 42/79
+aus→an   aceKeep          Fälle  104  je Fall +0.29 ± 0.23  je Spiel +0.013 ± 0.010  besser/schlechter 36/25
+aus→an   karo10           Fälle   41  je Fall +0.22 ± 0.34  je Spiel +0.004 ± 0.006  besser/schlechter 13/10
+aus→an   ruffHigh         Fälle  261  je Fall -0.25 ± 0.15  je Spiel -0.027 ± 0.017  besser/schlechter 64/104
