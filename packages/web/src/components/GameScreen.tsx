@@ -498,6 +498,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               {announcements.length > 0 && myParty && (
                 <AnnounceBar
                   mode={prefs.announceMode}
+                  nextOnly={prefs.announceNextOnly}
                   levels={announcements}
                   party={myParty}
                   onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}

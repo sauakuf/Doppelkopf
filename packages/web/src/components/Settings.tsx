@@ -70,7 +70,7 @@ export function groupSummary(g: SettingGroup, p: Prefs): string {
     case 'aussehen':
       return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch'].join(' · ');
     case 'bedienung':
-      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
+      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', ...(p.announceNextOnly ? ['nur nächste Stufe'] : []), `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
     case 'ansagen':
       return [`Einblendung ${onOff(p.notifyVisual)}`, `Ton ${onOff(p.notifySound)}`, p.blockSeconds ? `${p.blockSeconds} s Sperre` : 'keine Sperre', ...(p.vibrate ? ['Vibrieren'] : [])].join(' · ');
     case 'erinnerungen':
@@ -307,16 +307,19 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
       id: 'announceMode',
       group: 'bedienung',
       title: 'An- und Absagen',
-      keys: 'ansage absage re kontra keine 90 knopf zeile aufklappen',
+      keys: 'ansage absage re kontra keine 90 knopf zeile aufklappen naechste stufe nur eine',
       body: (
-        <div className="choices">
-          {(['klappe', 'zeile'] as const).map((m) => (
-            <button key={m} className="choice" aria-pressed={prefs.announceMode === m} onClick={() => update({ announceMode: m })}>
-              <DemoAnnounce mode={m} />
-              {m === 'klappe' ? 'Aufklappen über Knopf' : 'Immer als Zeile'}
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="choices">
+            {(['klappe', 'zeile'] as const).map((m) => (
+              <button key={m} className="choice" aria-pressed={prefs.announceMode === m} onClick={() => update({ announceMode: m })}>
+                <DemoAnnounce mode={m} nextOnly={prefs.announceNextOnly} />
+                {m === 'klappe' ? 'Aufklappen über Knopf' : 'Immer als Zeile'}
+              </button>
+            ))}
+          </div>
+          {check('announceNextOnly', 'Nur die nächste Stufe zeigen (erst „Re“ oder „Kontra“, danach „keine 90“ und so weiter)')}
+        </>
       ),
     },
     {
