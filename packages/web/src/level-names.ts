@@ -5,7 +5,7 @@ import { SKAT_LEVEL_LABEL } from './games/skat/SkatSetup';
 
 /**
  * Ranglisten speichern Computer als „Computer (mittel)“ mit dem internen Namen der Stufe. Angezeigt wird der
- * heutige Name, z. B. „Computer (Fortgeschritten)“ bei Doppelkopf und „Computer (Könner)“ bei Skat.
+ * heutige Name, z. B. „Computer (Geübt)“ bei Doppelkopf und „Computer (Könner)“ bei Skat.
  */
 export function computerLabel(name: string, game: 'doppelkopf' | 'skat' = 'doppelkopf'): string {
   return name.replace(/^Computer \((\w+\+?)\)$/, (m: string, lv: string) => {

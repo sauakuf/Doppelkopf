@@ -11,7 +11,7 @@ export const LEVEL_LABEL: Record<BotLevel, string> = {
   random: 'Random',
   'random+': 'Random+',
   leicht: 'Einsteiger',
-  mittel: 'Fortgeschritten',
+  mittel: 'Geübt',
   schwer: 'Könner',
   profi: 'Meister',
   gott: 'Gott',
@@ -46,7 +46,7 @@ export function LevelHelp({ levels = BOT_LEVELS }: { levels?: readonly BotLevel[
         ))}
         {BOT_STYLES.map((s) => (
           <li key={s}>
-            <b>{STYLE_LABEL[s]}:</b> {STYLE_TEXT[s]} (nur bei Fortgeschritten, Könner und Meister)
+            <b>{STYLE_LABEL[s]}:</b> {STYLE_TEXT[s]} (nur bei Geübt, Könner und Meister)
           </li>
         ))}
       </ul>
