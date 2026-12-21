@@ -81,6 +81,34 @@ for (const secret of [false, true])
     await expect(guestChat.locator('li')).toHaveCount(2);
     await expect(guestChat.locator('li').first()).toHaveText('Till Servus Anna!');
 
+    // Der Emoji-Knopf steht rechts neben der eigenen Sitzanzeige, die Auswahl bleibt im Bild.
+    // Auf dem Handy liegt der Chat unter dem Tisch: zurück nach oben.
+    await host.page.evaluate(() => window.scrollTo(0, 0));
+    const bar = (await host.page.locator('.me-head .seatinfo').boundingBox())!;
+    const emoji = host.page.getByRole('button', { name: 'Emoji schicken' });
+    const btn = (await emoji.boundingBox())!;
+    expect(btn.x).toBeGreaterThanOrEqual(bar.x + bar.width);
+    expect(Math.abs(btn.y + btn.height / 2 - (bar.y + bar.height / 2))).toBeLessThan(4);
+    await emoji.click();
+    await expect(host.page.locator('.emoji-grid')).toBeInViewport({ ratio: 1 });
+    if (process.env.SHOTS) await host.page.screenshot({ path: `${process.env.SHOTS}/emoji-${test.info().project.name}${secret ? '-geheim' : ''}.png` });
+    // Auch auf dem Handy quer, wo die Sitzanzeige ganz links steht.
+    const size = host.page.viewportSize()!;
+    await host.page.setViewportSize({ width: 740, height: 360 });
+    await expect(host.page.locator('.emoji-grid')).toBeInViewport({ ratio: 1 });
+    if (process.env.SHOTS) await host.page.screenshot({ path: `${process.env.SHOTS}/emoji-quer.png` });
+    await host.page.setViewportSize(size);
+    await host.page.locator('.emoji-grid button').first().click();
+    await expect(guest.page.locator('.opp .seat-emoji')).toBeVisible();
+
+    // Der Tisch gibt niemandem Tipps: Die beiden Tipp-Einstellungen sind ausgegraut.
+    await host.page.getByLabel('Menü und Einstellungen').click();
+    await host.page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await host.page.getByLabel('Einstellung suchen').fill('legeempfehlung');
+    await expect(host.page.getByRole('checkbox', { name: /Tipp-Knopf beim Spielen/ })).toBeDisabled();
+    await expect(host.page.getByRole('checkbox', { name: /Tipps vom Computer/ })).toBeDisabled();
+    if (process.env.SHOTS) await host.page.screenshot({ path: `${process.env.SHOTS}/tipps-${test.info().project.name}${secret ? '-geheim' : ''}.png` });
+
     expect(host.errors).toEqual([]);
     expect(guest.errors).toEqual([]);
   });

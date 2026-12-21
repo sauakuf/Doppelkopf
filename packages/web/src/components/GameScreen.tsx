@@ -77,6 +77,8 @@ interface GameScreenProps {
   paused: boolean;
   /** Zusätzliche Knöpfe, die in der Kopfzeile sichtbar bleiben. */
   tools: ReactNode;
+  /** Rechts neben der eigenen Sitzanzeige (Name, Stiche, Partei), z. B. der Emoji-Knopf. */
+  seatTools?: ReactNode;
   /** Einträge für das Zahnrad-Menü unter „Einstellungen“ (Neue Runde, Online spielen …). */
   menu?: ReactNode;
   /** Neue Runde einrichten (nach dem Rundenende). */
@@ -87,7 +89,7 @@ interface GameScreenProps {
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
   const { table, act, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Allein mit Computern gibt es keine Abstimmung: Der Mensch entscheidet sofort.
   const alone = humanCount(table.session) === 1;
@@ -447,7 +449,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           </Trick>
           {tutorial?.hint && !hintInMiddle && <div className="hint inline">{tutorial.hint}</div>}
           <div className={`me ${nudge ? 'nudge' : ''}`}>
-            <SeatInfo table={table} seat={h} active={actor === h} />
+            <div className="me-head">
+              <SeatInfo table={table} seat={h} active={actor === h} />
+              {seatTools}
+            </div>
             {selecting > 0 && !autoGive && (
               <div className="selectbar">
                 <span>
@@ -619,7 +624,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
       )}
       {settingsOpen && (
         <Loading>
-          <Settings prefs={prefs} update={updatePrefs} game={gameSettings} onClose={() => setSettingsOpen(false)} />
+          <Settings prefs={prefs} update={updatePrefs} game={gameSettings} tipsBlocked={online && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
         </Loading>
       )}
     </div>
