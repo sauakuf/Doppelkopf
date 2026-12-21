@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { type Plugin, defineConfig } from 'vite';
+import { type Plugin, type UserConfig, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
@@ -44,4 +44,6 @@ export default defineConfig({
   base: './',
   plugins: [react(), serviceWorker()],
   build: { target: 'es2020' },
-});
+  // Vitest: die Browser-Tests in e2e/ laufen mit Playwright, nicht mit Vitest.
+  test: { exclude: ['**/node_modules/**', 'e2e/**'] },
+} as UserConfig);

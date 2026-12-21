@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+import { freshStart, playUntil } from './helpers';
+
+test.describe('Doppelkopf', () => {
+  test('Startseite: Tisch mit vier Spielern und 12 Karten auf der Hand', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await freshStart(page);
+    await expect(page.getByRole('region', { name: 'Spieltisch' })).toBeVisible();
+    await expect(page.getByText('Spiel 1 von 16')).toBeVisible();
+    await expect(page.locator('button.card')).toHaveCount(12);
+    expect(errors).toEqual([]);
+  });
+
+  test('ein ganzes Spiel gegen drei Computer bis zur Abrechnung', async ({ page }) => {
+    await freshStart(page);
+    const result = page.getByRole('button', { name: 'Abrechnung zeigen' });
+    await playUntil(page, () => result.isVisible());
+    await result.click();
+    await expect(page.getByText(/Weiter|Nächstes Spiel/).first()).toBeVisible();
+  });
+
+  test('Spielstand bleibt nach dem Neuladen erhalten', async ({ page }) => {
+    await freshStart(page);
+    await playUntil(page, async () => (await page.locator('button.card').count()) <= 10);
+    const before = await page.locator('button.card').count();
+    await page.reload();
+    await expect(page.locator('button.card')).toHaveCount(before);
+  });
+
+  test('Zahnrad-Menü: Einstellungen und Online-Dialog öffnen sich', async ({ page }) => {
+    await freshStart(page);
+    await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Online spielen' }).click();
+    // Liegt gerade ein Vorbehalt an, ist das Vorbehalt-Feld ebenfalls ein Dialog.
+    await expect(page.getByRole('dialog', { name: 'Online spielen' })).toBeVisible();
+  });
+});

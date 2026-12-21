@@ -913,3 +913,94 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .loading-part { margin: 40px auto; text-align: center; color: var(--muted); }
 /* Kartenbilder haben vor dem Laden schon ihre Höhe (208×296), damit der Tisch beim Laden nicht springt. */
 img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
+
+/* ---- Skat und Bauernskat ---- */
+.skat-layout { grid-template-columns: minmax(0, 1fr); }
+.table.skat3 { grid-template-areas: 'info info info' 'left pile right' 'left mid right' 'me me me'; grid-template-rows: auto auto 1fr auto; }
+.table.bauern { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'info' 'top' 'mid' 'me'; grid-template-rows: auto auto 1fr auto; }
+.skat-info { grid-area: info; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; align-items: center; color: var(--muted); }
+.skat-info .contract { color: var(--ink); font-weight: 700; }
+.skat-pile { grid-area: pile; display: flex; gap: 6px; justify-content: center; align-items: center; min-height: calc(var(--cw) * 0.6 * 1.423); color: var(--muted); }
+.skat-pile img { width: calc(var(--cw) * 0.6); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
+.trick.three { width: calc(var(--cw) * 3); height: calc(var(--ch) * 1.7); }
+.trick.two { width: calc(var(--cw) * 1.7); height: calc(var(--ch) * 1.8); }
+.open-hand { display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(var(--cw) * 3); padding-left: calc(var(--cw) * 0.2); }
+.open-hand img { width: calc(var(--cw) * 0.55); margin-left: calc(var(--cw) * -0.2); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
+.from-skat { position: absolute; top: 4px; left: 50%; transform: translate(-50%, -8px); font-size: 0.6875rem; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); pointer-events: none; }
+.skat-result, .bid-panel, .declare-panel { text-align: center; }
+.skat-result p, .bid-panel p, .declare-panel p { margin: 4px 0; }
+.skat-result .row, .bid-panel .row, .declare-panel .row { justify-content: center; }
+.stacks { --sw: min(calc(var(--cw) * 0.85), calc((100vw - 80px) / 8)); display: flex; gap: 6px; justify-content: center; }
+.stack { position: relative; width: var(--sw); height: calc(var(--sw) * 1.423 + 14px); flex: none; }
+.stack .under { position: absolute; top: 0; left: 0; width: 100%; border-radius: 5px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.stack .card { position: absolute; top: 14px; left: 0; width: 100%; margin: 0; display: block; }
+.stack .card img { width: 100%; display: block; border-radius: 5px; }
+.stacks.mine .card.playable img { transform: translateY(-6px); }
+.gear-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sheet-wrap { overflow: auto; max-height: 60vh; }
+.sheet { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
+.sheet th, .sheet td { padding: 4px 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.15); text-align: right; white-space: nowrap; }
+.sheet td:nth-child(2), .sheet thead th:nth-child(2), .sheet tfoot th { text-align: left; white-space: normal; }
+.sheet td.minus { color: #a5321f; }
+.sheet tr.total th, .sheet tr.total td { font-weight: 700; border-top: 2px solid rgba(34, 29, 20, 0.4); }
+.lesson-cards { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.lesson-cards img { width: 64px; border-radius: 5px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); display: block; }
+.game-pick { display: grid; gap: 8px; }
+.skat-hand .card:disabled, .stacks .card:disabled { opacity: 1; cursor: default; }
+/* Skat: vom Tipp gemeinte Karten */
+.skat-hand .card.tip img { outline: 3px solid var(--accent); outline-offset: -3px; }
+.skat-hand + .tipbar, .me .tipbar { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
+/* Skat: Wiederholung eines Spiels */
+.skat-replay .replay-said { min-height: 1.5em; margin: 4px 0 8px; }
+.skat-replay .replay-seat { padding: 4px 8px; border-radius: 8px; margin: 4px 0; }
+.skat-replay .replay-seat.active { background: rgba(0, 0, 0, 0.06); box-shadow: inset 3px 0 0 var(--accent); }
+.skat-replay .replay-who { margin-bottom: 2px; }
+.replay-cards { display: flex; flex-wrap: wrap; gap: 2px; min-height: calc(40px * 1.423); }
+.replay-cards img { width: 40px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); display: block; }
+.skat-replay .replay-mid { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0; }
+.replay-controls { justify-content: center; }
+.replay-btn { padding: 2px 6px; min-height: 0; }
+/* Skat auf schmalen Handys: Die Gegner sitzen nur links und rechts, dort ist mehr Platz für Namen und „Mittelhand“. */
+@media (max-width: 600px) {
+  .table.skat3 { grid-template-columns: minmax(80px, 1fr) minmax(0, 2.4fr) minmax(80px, 1fr); }
+  .table.skat3 .opp .seatinfo { padding: 4px 4px; }
+  .table.skat3 .opp .seatinfo .badge { padding: 1px 5px; font-size: min(0.75rem, 3.3vw); }
+  .table.skat3 .trick.three { width: min(calc(var(--cw) * 3), 100%); }
+}
+.recent-lists li { justify-content: flex-start; align-items: center; }
+.recent-lists summary { cursor: pointer; padding: 4px 0; }
+
+/* ---- Skat zu fünft: vier oder fünf aktive Spieler ---- */
+.table.skat4 { grid-template-areas: 'info info info' 'pile top .' 'left mid right' 'me me me'; grid-template-rows: auto auto 1fr auto; }
+.table.skat5 { grid-template-columns: minmax(70px, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(70px, 1fr); grid-template-areas: 'info info info info' 'pile topl topr .' 'left mid mid right' 'me me me me'; grid-template-rows: auto auto 1fr auto; }
+.opp.topl { grid-area: topl; }
+.opp.topr { grid-area: topr; }
+.table.skat4 .skat-pile, .table.skat5 .skat-pile { flex-wrap: wrap; align-self: start; }
+.table.skat4 .skat-pile img, .table.skat5 .skat-pile img { width: calc(var(--cw) * 0.5); }
+.trick.four { width: calc(var(--cw) * 3); height: calc(var(--ch) * 2.05); }
+.trick.five { width: calc(var(--cw) * 4.2); height: calc(var(--ch) * 2.1); }
+.tc.topl { left: 30%; top: 0; transform: translateX(-50%) rotate(-5deg); }
+.tc.topr { left: 70%; top: 0; transform: translateX(-50%) rotate(4deg); }
+.trick.five .tc.left, .trick.five .tc.right { top: 58%; }
+.table.skat4 .opp .backs img, .table.skat5 .opp .backs img { width: calc(var(--cw) * 0.36); }
+.table.skat5 .opp.topl .backs img, .table.skat5 .opp.topr .backs img { margin-left: calc(var(--cw) * -0.28); }
+.table.skat4 .skat-hand .card, .table.skat5 .skat-hand .card { min-width: 0; }
+@media (max-width: 600px) {
+  .table.skat4, .table.skat5 { grid-template-columns: minmax(64px, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(64px, 1fr); }
+  .table.skat4 { grid-template-areas: 'info info info info' 'pile top top .' 'left mid mid right' 'me me me me'; }
+  .table.skat4 .opp .seatinfo, .table.skat5 .opp .seatinfo { padding: 3px 4px; font-size: min(0.8125rem, 3.6vw); }
+  .table.skat4 .opp .seatinfo .badge, .table.skat5 .opp .seatinfo .badge { padding: 1px 4px; font-size: min(0.7rem, 3.1vw); }
+  .table.skat5 .opp.topl .backs img, .table.skat5 .opp.topr .backs img { width: calc(var(--cw) * 0.26); margin-left: calc(var(--cw) * -0.2); }
+  .trick.four, .trick.five { width: min(calc(var(--cw) * 3), 100%); }
+}
+
+/* Knopf „Spiel wechseln“ in der Kopfzeile */
+.switch-game { white-space: nowrap; }
+.switch-game .switch-short { display: none; }
+@media (max-width: 560px) {
+  .switch-game .switch-long { display: none; }
+  .switch-game .switch-short { display: inline; }
+}
+.switch-game { display: inline-flex; align-items: center; gap: 6px; }
+.switch-game .game-icon { height: 1.5em; width: auto; flex: none; }
+.gear-icon { display: block; width: 24px; height: 24px; }

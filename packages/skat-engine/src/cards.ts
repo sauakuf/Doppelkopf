@@ -1,9 +1,15 @@
-/** Farben im französischen Blatt, von hoch nach niedrig (Reihenfolge beim Reizen und bei den Buben). */
-export type Suit = 'kreuz' | 'pik' | 'herz' | 'karo';
+/**
+ * Farben, von hoch nach niedrig (Reihenfolge beim Reizen und bei den Buben). Das normale Blatt hat Kreuz bis
+ * Karo; Skat zu fünft hat dazu „Voll“ (schwarzer Kreis, über Kreuz) und „Leer“ (roter leerer Kreis, unter Karo).
+ */
+export type Suit = 'voll' | 'kreuz' | 'pik' | 'herz' | 'karo' | 'leer';
 /** Kartenwerte eines Skatblatts. */
 export type Rank = 'A' | '10' | 'K' | 'D' | 'B' | '9' | '8' | '7';
 
+/** Die vier Farben des normalen Skatblatts. */
 export const SUITS: readonly Suit[] = ['kreuz', 'pik', 'herz', 'karo'];
+/** Alle sechs Farben (Skat zu fünft), von hoch nach niedrig. */
+export const SUITS6: readonly Suit[] = ['voll', 'kreuz', 'pik', 'herz', 'karo', 'leer'];
 export const RANKS: readonly Rank[] = ['A', '10', 'K', 'D', 'B', '9', '8', '7'];
 
 /** Eine Karte. Im Skatblatt gibt es jede Karte genau einmal. */
@@ -19,7 +25,7 @@ export const cardId = (c: Card): CardId => `${c.suit}-${c.rank}`;
 
 export function parseCardId(id: CardId): Card {
   const [suit, rank, extra] = id.split('-');
-  if (extra !== undefined || !SUITS.includes(suit as Suit) || !RANKS.includes(rank as Rank)) {
+  if (extra !== undefined || !SUITS6.includes(suit as Suit) || !RANKS.includes(rank as Rank)) {
     throw new Error(`Ungültige Karten-ID: ${id}`);
   }
   return { suit: suit as Suit, rank: rank as Rank };
@@ -34,14 +40,14 @@ export const eyes = (c: Card): number => EYES[c.rank];
 
 export const sumEyes = (cards: readonly Card[]): number => cards.reduce((s, c) => s + eyes(c), 0);
 
-/** Alle 32 Karten in fester Reihenfolge. */
-export function createDeck(): Card[] {
-  return SUITS.flatMap((suit) => RANKS.map((rank) => ({ suit, rank })));
+/** Alle Karten in fester Reihenfolge: 32 im normalen Blatt, 48 mit sechs Farben. */
+export function createDeck(suits: readonly Suit[] = SUITS): Card[] {
+  return suits.flatMap((suit) => RANKS.map((rank) => ({ suit, rank })));
 }
 
 export const isJack = (c: Card): boolean => c.rank === 'B';
 
-const SUIT_LABEL: Record<Suit, string> = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' };
+const SUIT_LABEL: Record<Suit, string> = { voll: 'Voll', kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo', leer: 'Leer' };
 const RANK_LABEL: Record<Rank, string> = { A: 'Ass', '10': '10', K: 'König', D: 'Dame', B: 'Bube', '9': '9', '8': '8', '7': '7' };
 
 export const suitLabel = (s: Suit): string => SUIT_LABEL[s];

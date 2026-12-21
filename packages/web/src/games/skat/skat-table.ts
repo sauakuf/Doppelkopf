@@ -1,0 +1,205 @@
+/**
+ * Skat- und Bauernskat-Tisch für das Spiel gegen den Computer: Spielrunde, laufendes Spiel, Speichern.
+ * Der Mensch ist immer Tischspieler 0. Gespeichert wird unter eigenen Schlüsseln, getrennt vom Doppelkopf.
+ */
+import {
+  type BauernAction,
+  type BauernBotLevel,
+  type BauernRules,
+  type BauernSeat,
+  type BauernState,
+  type GameAction,
+  type GameState,
+  type NextGame,
+  type RuleSet,
+  type Seat,
+  type SessionState,
+  type SkatBotLevel,
+  type SkatVariant,
+  applyAction,
+  applyBauernAction,
+  bauernBotAction,
+  createBauernGame,
+  createGame,
+  createRng,
+  createSession,
+  dealBauern,
+  dealCards,
+  defaultBauernConfig,
+  nextGame,
+  recordGame,
+  skatBotAction,
+  tablePlaces,
+} from '@doppelkopf/skat-engine';
+
+export const SKAT_TABLE_KEY = 'skat.table.v1';
+export const BAUERN_TABLE_KEY = 'skat.bauern.v1';
+
+export const BOT_NAMES = ['Lotte', 'Herbert', 'Erna', 'Willi'] as const;
+
+const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
+
+// ---------------------------------------------------------------------------
+// Skat zu dritt
+// ---------------------------------------------------------------------------
+
+export interface SkatTable {
+  session: SessionState;
+  next: NextGame;
+  game: GameState;
+  /** Stärke der Computer (Tischspieler 1, 2 …). */
+  levels: SkatBotLevel[];
+  seed: number;
+}
+
+export interface SkatTableOptions {
+  rules: RuleSet;
+  rounds: number;
+  levels: SkatBotLevel[];
+  /** Skat zu fünft (fehlt: normal zu dritt). */
+  variant?: SkatVariant;
+}
+
+export function startGame(session: SessionState, seed: number): { next: NextGame; game: GameState } {
+  const next = nextGame(session)!;
+  const { hands, skat } = dealCards(seed, session.settings.variant ?? 'normal');
+  return { next, game: createGame(next.config, hands, skat) };
+}
+
+export function newSkatTable(o: SkatTableOptions, seed = randomSeed()): SkatTable {
+  const variant = o.variant ?? 'normal';
+  const places = tablePlaces(variant);
+  const settings = { playerCount: 1, rounds: o.rounds, rules: o.rules, ...(variant === 'normal' ? {} : { variant }) };
+  const session = createSession(['Du'], settings, { firstDealer: Math.floor(Math.random() * places) });
+  for (let i = 1; i < places; i++) session.players[i]!.name = BOT_NAMES[i - 1]!;
+  const levels = Array.from({ length: places - 1 }, (_, i) => o.levels[i] ?? o.levels[o.levels.length - 1] ?? 'mittel');
+  return { session, ...startGame(session, seed), levels, seed };
+}
+
+/** Sitz (0, 1, 2 …) eines Tischspielers im laufenden Spiel (Standard: der Mensch an diesem Gerät, Tischspieler 0). */
+export const humanSeat = (t: Pick<SkatTable, 'next'>, me = 0): Seat => t.next.seatPlayers.indexOf(me) as Seat;
+/** Tischspieler auf einem Sitz. */
+export const playerAt = (t: Pick<SkatTable, 'next'>, seat: number): number => t.next.seatPlayers[seat]!;
+export const skatName = (t: Pick<SkatTable, 'next' | 'session'>, seat: number): string => t.session.players[playerAt(t, seat)]!.name;
+
+/** Pause, bevor ein Computer zieht (negativ: niemand muss ziehen). */
+export function botDelay(g: GameState): number {
+  if (g.phase === 'finished') return -1;
+  if (g.phase === 'playing' && g.tricks.length > 0 && (g.currentTrick?.plays.length ?? 0) === 0) return 1300;
+  if (g.phase === 'bidding') return 650;
+  return 750;
+}
+
+export function skatAct(t: SkatTable, a: GameAction): SkatTable {
+  return { ...t, game: applyAction(t.game, a) };
+}
+
+/** Nächster Zug eines Computers, falls einer dran ist (auch Kontra/Re außer der Reihe). */
+export function skatBotMove(t: SkatTable): GameAction | null {
+  const g = t.game;
+  if (g.phase === 'finished') return null;
+  const rng = createRng(t.seed + g.actions.length * 7919);
+  // Computer sind alle Tischspieler mit `computer` (am Online-Tisch auch Vertretungen für Menschen ohne Verbindung).
+  const bots = t.next.seatPlayers.map((_, s) => s as Seat).filter((s) => t.session.players[playerAt(t, s)]?.computer);
+  // Erst der Spieler am Zug, dann etwaiges Kontra der anderen.
+  bots.sort((a, b) => Number(b === g.turn) - Number(a === g.turn));
+  for (const s of bots) {
+    const a = skatBotAction(g, s, t.levels[playerAt(t, s) - 1] ?? 'mittel', rng);
+    if (a) return a;
+  }
+  return null;
+}
+
+/** Beendetes Spiel in die Liste übernehmen und das nächste geben. */
+export function skatNextGame(t: SkatTable): SkatTable {
+  const session = recordGame(t.session, t.game, t.next);
+  if (session.finished) return { ...t, session };
+  const seed = randomSeed();
+  return { ...t, session, seed, ...startGame(session, seed) };
+}
+
+export function saveSkatTable(t: SkatTable | null): void {
+  try {
+    if (t) localStorage.setItem(SKAT_TABLE_KEY, JSON.stringify(t));
+    else localStorage.removeItem(SKAT_TABLE_KEY);
+  } catch {
+    // Speicher voll oder gesperrt: dann eben nicht.
+  }
+}
+
+export function loadSkatTable(): SkatTable | null {
+  try {
+    const raw = localStorage.getItem(SKAT_TABLE_KEY);
+    if (!raw) return null;
+    const t = JSON.parse(raw) as SkatTable;
+    if (!t.session || !t.game || !t.next) return null;
+    return t;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bauernskat zu zweit
+// ---------------------------------------------------------------------------
+
+export interface BauernTable {
+  rules: BauernRules;
+  level: BauernBotLevel;
+  /** Spiele je Partie (0 = ohne Ende). */
+  games: number;
+  /** Punkte von dir (0) und dem Computer (1). */
+  totals: [number, number];
+  history: { kind: BauernState['kind']; declarer: BauernSeat | null; won: boolean; scores: [number, number] }[];
+  game: BauernState;
+  seed: number;
+}
+
+export const BAUERN_BOT_NAME = 'Herbert';
+
+export function newBauernTable(rules: BauernRules, level: BauernBotLevel, games: number, seed = randomSeed()): BauernTable {
+  const dealer = (seed % 2) as BauernSeat;
+  return { rules, level, games, totals: [0, 0], history: [], seed, game: createBauernGame(defaultBauernConfig(dealer, rules), dealBauern(seed)) };
+}
+
+export const bauernFinished = (t: BauernTable) => t.games > 0 && t.history.length >= t.games;
+
+export function bauernAct(t: BauernTable, a: BauernAction): BauernTable {
+  return { ...t, game: applyBauernAction(t.game, a) };
+}
+
+export function bauernBotMove(t: BauernTable): BauernAction | null {
+  if (t.game.phase === 'finished') return null;
+  return bauernBotAction(t.game, 1, t.level, createRng(t.seed + t.game.actions.length * 7919));
+}
+
+export function bauernNextGame(t: BauernTable): BauernTable {
+  const r = t.game.result!;
+  const history = [...t.history, { kind: t.game.kind, declarer: t.game.declarer, won: r.won, scores: r.scores }];
+  const totals: [number, number] = [t.totals[0] + r.scores[0], t.totals[1] + r.scores[1]];
+  const done = { ...t, history, totals };
+  if (bauernFinished(done)) return done;
+  const seed = randomSeed();
+  const dealer = (t.game.config.dealer === 0 ? 1 : 0) as BauernSeat;
+  return { ...done, seed, game: createBauernGame(defaultBauernConfig(dealer, t.rules), dealBauern(seed)) };
+}
+
+export function saveBauernTable(t: BauernTable | null): void {
+  try {
+    if (t) localStorage.setItem(BAUERN_TABLE_KEY, JSON.stringify(t));
+    else localStorage.removeItem(BAUERN_TABLE_KEY);
+  } catch {
+    // egal
+  }
+}
+
+export function loadBauernTable(): BauernTable | null {
+  try {
+    const raw = localStorage.getItem(BAUERN_TABLE_KEY);
+    if (!raw) return null;
+    const t = JSON.parse(raw) as BauernTable;
+    return t.game && t.totals ? t : null;
+  } catch {
+    return null;
+  }
+}

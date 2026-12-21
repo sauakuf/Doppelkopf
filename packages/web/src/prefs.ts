@@ -101,7 +101,7 @@ export interface Prefs {
   fourColor: boolean;
   /** Tipp-Knopf beim Spielen: zeigt, welche Karte der Computer legen würde. */
   tips: boolean;
-  /** Tipps vom Computer „Profi“ statt „Schwer“. */
+  /** Tipps vom Computer „Meister“ (profi) statt „Könner“ (schwer). */
   tipsProfi: boolean;
   /** Falsch bedienen für mich sperren: auch an Tischen, die es erlauben, sind nur erlaubte Karten spielbar (gegen Vertipper). */
   revokeLock: boolean;

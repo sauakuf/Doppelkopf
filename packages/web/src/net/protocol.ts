@@ -29,12 +29,13 @@ export type ToHost =
   /** Schnell-Emoji, erscheint kurz neben dem eigenen Namen. */
   | { t: 'emoji'; e: string }
   /** Nur am Server-Tisch, von Teilnehmer 0. */
-  | { t: 'start'; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[] };
+  | { t: 'start'; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[]; variant?: string };
 
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
 export type ToClient =
-  | { t: 'welcome'; player: number }
-  | { t: 'lobby'; names: string[] }
+  /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
+  | { t: 'welcome'; player: number; game?: 'skat' }
+  | { t: 'lobby'; names: string[]; game?: 'skat' }
   | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null }
   | { t: 'emoji'; player: number; e: string }
   | { t: 'error'; text: string }

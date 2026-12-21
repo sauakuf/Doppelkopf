@@ -1,18 +1,23 @@
 import { sumEyes } from './cards.js';
+import { formatOf } from './format.js';
 import { BASE_VALUE, matadors, nullValue } from './rules.js';
 import type { BockTrigger, GameResult, GameState, Seat } from './types.js';
-import { SEATS } from './types.js';
+import { seatsOf } from './types.js';
 
-const triple = <T>(f: (s: Seat) => T): [T, T, T] => [f(0), f(1), f(2)];
+const perSeat = <T>(state: GameState, f: (s: Seat) => T): T[] => seatsOf(formatOf(state).players).map(f);
 
-function eyesAndTricks(state: GameState): { eyes: [number, number, number]; tricks: [number, number, number] } {
-  const eyes = triple((seat) => state.tricks.filter((t) => t.winner === seat).reduce((n, t) => n + t.eyes, 0));
-  const tricks = triple((seat) => state.tricks.filter((t) => t.winner === seat).length);
+function eyesAndTricks(state: GameState): { eyes: number[]; tricks: number[] } {
+  const eyes = perSeat(state, (seat) => state.tricks.filter((t) => t.winner === seat).reduce((n, t) => n + t.eyes, 0));
+  const tricks = perSeat(state, (seat) => state.tricks.filter((t) => t.winner === seat).length);
   return { eyes, tricks };
 }
 
-/** Prämie je Gegenspieler bei verlorenem Spiel nach Seeger-Fabian. */
-export const defenderBonus = (tableSize: 3 | 4): number => (tableSize === 4 ? 30 : 40);
+/**
+ * Prämie je Gegenspieler bei verlorenem Spiel nach Seeger-Fabian: 40 zu dritt, 30 zu viert (ISkO).
+ * Skat zu fünft: 30, wenn vier spielen, 20, wenn alle fünf spielen.
+ */
+export const defenderBonus = (tableSize: number, activePlayers = 3): number =>
+  activePlayers >= 5 ? 20 : activePlayers === 4 || tableSize === 4 ? 30 : 40;
 
 export function eingepasstResult(state: GameState): GameResult {
   return {
@@ -21,8 +26,8 @@ export function eingepasstResult(state: GameState): GameResult {
     declaration: null,
     bid: 0,
     won: false,
-    eyes: [0, 0, 0],
-    tricks: [0, 0, 0],
+    eyes: perSeat(state, () => 0),
+    tricks: perSeat(state, () => 0),
     matadors: 0,
     multiplier: 0,
     schneider: false,
@@ -30,7 +35,7 @@ export function eingepasstResult(state: GameState): GameResult {
     ueberreizt: false,
     value: 0,
     listValue: 0,
-    scores: [0, 0, 0],
+    scores: perSeat(state, () => 0),
     kontraFactor: 1,
     bockFactor: state.config.bockFactor,
     bockEvents: [],
@@ -44,12 +49,13 @@ export function scoreGame(state: GameState): GameResult {
 
 function scoreSoloGame(state: GameState): GameResult {
   const rules = state.config.rules;
+  const f = formatOf(state);
   const soloist = state.soloist!;
   const d = state.declaration!;
   const { eyes, tricks } = eyesAndTricks(state);
-  eyes[soloist] += sumEyes(state.discarded);
-  const soloEyes = eyes[soloist];
-  const soloTricks = tricks[soloist];
+  eyes[soloist]! += sumEyes(state.discarded);
+  const soloEyes = eyes[soloist]!;
+  const soloTricks = tricks[soloist]!;
   const kontraFactor = 2 ** state.kontra.length;
   const bockFactor = state.config.bockFactor;
 
@@ -64,14 +70,14 @@ function scoreSoloGame(state: GameState): GameResult {
     base = nullValue(d);
   } else {
     const cards12 = [...state.initialHands[soloist]!, ...state.initialSkat];
-    m = matadors(cards12, d.kind);
-    schneider = soloEyes >= 90 || soloEyes <= 30;
-    // Schwarz: eine Partei ohne Stich. Endet ein Null vorzeitig, gibt es das nicht; hier werden immer 10 Stiche gespielt.
-    schwarz = soloTricks === 10 || soloTricks === 0;
+    m = matadors(cards12, d.kind, f.suits);
+    schneider = soloEyes >= f.totalEyes - f.schneiderAt || soloEyes <= f.schneiderAt;
+    // Schwarz: eine Partei ohne Stich. Endet ein Null vorzeitig, gibt es das nicht; hier werden immer alle Stiche gespielt.
+    schwarz = soloTricks === f.handSize || soloTricks === 0;
     multiplier =
       Math.abs(m) + 1 + Number(d.hand) + Number(schneider) + Number(d.schneider) + Number(schwarz) + Number(d.schwarz) + Number(d.ouvert);
     base = BASE_VALUE[d.kind] * multiplier;
-    won = soloEyes >= 61 && (!d.schneider || soloEyes >= 90) && (!d.schwarz || soloTricks === 10);
+    won = soloEyes >= f.winAt && (!d.schneider || soloEyes >= f.totalEyes - f.schneiderAt) && (!d.schwarz || soloTricks === f.handSize);
   }
   let gameValue = base;
   let ueberreizt = false;
@@ -84,16 +90,16 @@ function scoreSoloGame(state: GameState): GameResult {
   }
   const value = gameValue * kontraFactor * bockFactor;
   const listValue = won ? value : -2 * value;
-  const scores = triple((seat) => {
+  const scores = perSeat(state, (seat) => {
     if (rules.scoring === 'einfach') return seat === soloist ? listValue : 0;
     if (seat === soloist) return listValue + (won ? 50 : -50);
-    return won ? 0 : defenderBonus(state.config.tableSize);
+    return won ? 0 : defenderBonus(state.config.tableSize, f.players);
   });
 
   const events: BockTrigger[] = [];
   if (state.kontra.length >= 1 && !won) events.push('kontra-verloren');
   if (state.kontra.length >= 2) events.push('re');
-  if (d.kind !== 'null' && soloEyes === 60) events.push('sechzig');
+  if (d.kind !== 'null' && soloEyes === f.totalEyes / 2) events.push('sechzig');
   if (schneider) events.push('schneider');
   if (schwarz) events.push('schwarz');
   if (d.kind === 'grand' && d.hand) events.push('grand-hand');
@@ -123,26 +129,30 @@ function scoreSoloGame(state: GameState): GameResult {
 
 function scoreRamsch(state: GameState): GameResult {
   const rules = state.config.rules;
+  const f = formatOf(state);
+  const seats = seatsOf(f.players);
   const { eyes, tricks } = eyesAndTricks(state);
   // Der Skat gehört dem, der den letzten Stich macht.
   const last = state.tricks[state.tricks.length - 1]!;
-  eyes[last.winner] += sumEyes(state.initialSkat);
+  eyes[last.winner]! += sumEyes(state.skat);
   const bockFactor = state.config.bockFactor;
+  const geschoben = state.schieben.filter((x) => x.geschoben).length;
+  const factor = bockFactor * 2 ** geschoben;
 
-  const durchmarsch = rules.ramschDurchmarsch ? (SEATS.find((s) => tricks[s] === 10) ?? null) : null;
+  const durchmarsch = rules.ramschDurchmarsch ? (seats.find((s) => tricks[s] === f.handSize) ?? null) : null;
   let losers: Seat[] = [];
   let jungfrau: Seat[] = [];
   let listValue: number;
-  let scores: [number, number, number];
+  let scores: number[];
   if (durchmarsch !== null) {
-    listValue = 120 * bockFactor;
-    scores = triple((s) => (s === durchmarsch ? listValue : 0));
+    listValue = f.totalEyes * factor;
+    scores = perSeat(state, (s) => (s === durchmarsch ? listValue : 0));
   } else {
     const max = Math.max(...eyes);
-    losers = SEATS.filter((s) => eyes[s] === max);
-    jungfrau = rules.ramschJungfrau ? SEATS.filter((s) => tricks[s] === 0) : [];
-    listValue = -max * 2 ** jungfrau.length * bockFactor;
-    scores = triple((s) => (losers.includes(s) ? listValue : 0));
+    losers = seats.filter((s) => eyes[s] === max);
+    jungfrau = rules.ramschJungfrau ? seats.filter((s) => tricks[s] === 0) : [];
+    listValue = -max * 2 ** jungfrau.length * factor;
+    scores = perSeat(state, (s) => (losers.includes(s) ? listValue : 0));
   }
   return {
     type: 'ramsch',
@@ -162,7 +172,7 @@ function scoreRamsch(state: GameState): GameResult {
     scores,
     kontraFactor: 1,
     bockFactor,
-    ramsch: { losers, jungfrau, durchmarsch },
+    ramsch: { losers, jungfrau, durchmarsch, geschoben },
     bockEvents: [],
   };
 }

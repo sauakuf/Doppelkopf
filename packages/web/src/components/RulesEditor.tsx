@@ -237,7 +237,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
                 {' '}
                 (die Bedienpflicht wird nicht erzwungen. Wer es bemerkt, ruft „Falsch bedient!“ und nennt Spieler und Farbe, die der Karte oder die des Stichs; das geht bis
                 zum Ende der Abrechnung. Wer zu Unrecht ruft, bekommt −3, die anderen je +1, und kann in diesem Spiel nicht mehr rufen. Computer bedienen nie falsch;
-                Mittel bemerkt es in der Hälfte der Fälle, Schwer immer.)
+                Fortgeschritten bemerkt es in der Hälfte der Fälle, Könner immer.)
               </span>
             </span>
           </label>

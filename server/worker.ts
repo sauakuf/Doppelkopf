@@ -349,13 +349,13 @@ export class Room {
       .catch(() => {});
   };
 
-  private newSecret(code: string, origin: string, saved?: SavedSecret): SecretTable {
+  private newSecret(code: string, origin: string, saved?: SavedSecret, game?: 'skat'): SecretTable {
     const clock = { set: (f: () => void, ms: number) => setTimeout(() => this.guard(f), ms), clear: (id: unknown) => clearTimeout(id as number), now: () => Date.now() };
     const push = (id: string, kind: PushKind) => serverPush(this.env.PUSH, origin, id, kind, code);
     const save = (table: SavedSecret) => {
       this.state.storage.put('secret', { code, origin, table }).catch((e: unknown) => logServerError(this.env.ERRORS, 'Tisch nicht gespeichert: ' + String(e), undefined, 'Server-Tisch'));
     };
-    return saved ? SecretTable.restore(saved, clock, this.reportGame, push, save) : new SecretTable(clock, this.reportGame, push, save);
+    return saved ? SecretTable.restore(saved, clock, this.reportGame, push, save) : new SecretTable(clock, this.reportGame, push, save, game);
   }
 
   /** Wecker zum Aufräumen, falls niemand zurückkommt. */
@@ -406,7 +406,7 @@ export class Room {
         return;
       }
       const code = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname)?.[1] ?? '';
-      this.secret = this.newSecret(code, url.origin);
+      this.secret = this.newSecret(code, url.origin, undefined, url.searchParams.get('game') === 'skat' ? 'skat' : undefined);
     }
     const table = this.secret;
     table.connect(

@@ -1,6 +1,8 @@
+import { IllegalActionError } from '@doppelkopf/core';
 import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
+import { type SkatFormat, type SkatVariant, FORMATS, formatOf } from './format.js';
 import { createRng, shuffle } from './random.js';
-import { BID_VALUES, legalCards, nullValue, trickWinnerIndex } from './rules.js';
+import { bidValuesOf, legalCards, nullValue, trickWinnerIndex } from './rules.js';
 import { eingepasstResult, scoreGame } from './scoring.js';
 import {
   type Declaration,
@@ -11,15 +13,9 @@ import {
   type Seat,
   DEFAULT_RULES,
   KONTRA_LEVELS,
-  nextSeat,
 } from './types.js';
 
-export class IllegalActionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'IllegalActionError';
-  }
-}
+export { IllegalActionError };
 
 const fail = (msg: string): never => {
   throw new IllegalActionError(msg);
@@ -27,35 +23,50 @@ const fail = (msg: string): never => {
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
+/** Karten je Spieler und Stiche je Spiel im normalen Skat. */
 export const HAND_SIZE = 10;
 export const TRICKS_PER_GAME = 10;
 
-/** Mischt per Seed reproduzierbar und gibt je 10 Karten an 3 Spieler; die letzten 2 bilden den Skat. */
-export function dealCards(seed: number): { hands: Card[][]; skat: Card[] } {
-  const deck = shuffle(createDeck(), createRng(seed));
-  return { hands: [0, 1, 2].map((s) => deck.slice(s * 10, s * 10 + 10)), skat: deck.slice(30) };
+/**
+ * Mischt per Seed reproduzierbar und gibt die Karten aus (normal je 10 an 3 Spieler); die letzten bilden den Skat.
+ */
+export function dealCards(seed: number, variant: SkatVariant = 'normal'): { hands: Card[][]; skat: Card[] } {
+  const f = FORMATS[variant];
+  const deck = shuffle(createDeck(f.suits), createRng(seed));
+  const n = f.players * f.handSize;
+  return { hands: Array.from({ length: f.players }, (_, s) => deck.slice(s * f.handSize, (s + 1) * f.handSize)), skat: deck.slice(n) };
 }
 
-export const defaultConfig = (dealer: Seat = 0, rules = DEFAULT_RULES): GameConfig => ({
+export const defaultConfig = (dealer: Seat = 0, rules = DEFAULT_RULES, variant: SkatVariant = 'normal'): GameConfig => ({
   rules: clone(rules),
   dealer,
-  tableSize: 3,
+  tableSize: variant === 'normal' ? 3 : 5,
   bockFactor: 1,
   forceRamsch: false,
+  ...(variant === 'normal' ? {} : { variant }),
 });
 
-export const vorhandOf = (s: Pick<GameState, 'config'>): Seat => nextSeat(s.config.dealer);
-export const mittelhandOf = (s: Pick<GameState, 'config'>): Seat => nextSeat(vorhandOf(s));
+/** Aktive Spieler eines Spiels. */
+export const playersOf = (s: Pick<GameState, 'config'>): number => formatOf(s).players;
+const next = (s: Pick<GameState, 'config'>, seat: Seat): Seat => (seat + 1) % playersOf(s);
+
+export const vorhandOf = (s: Pick<GameState, 'config'>): Seat => next(s, s.config.dealer);
+export const mittelhandOf = (s: Pick<GameState, 'config'>): Seat => next(s, vorhandOf(s));
 export const hinterhandOf = (s: Pick<GameState, 'config'>): Seat => s.config.dealer;
+/** Der k-te Spieler ab Vorhand (0 = Vorhand). */
+export const seatFromVorhand = (s: Pick<GameState, 'config'>, k: number): Seat => (vorhandOf(s) + k) % playersOf(s);
 
 /** Erstellt ein neues Spiel mit gegebenen Händen und Skat. */
 export function createGame(config: GameConfig, hands: readonly (readonly Card[])[], skat: readonly Card[]): GameState {
-  if (hands.length !== 3 || hands.some((h) => h.length !== HAND_SIZE) || skat.length !== 2) {
-    fail('Es werden 3 Hände zu je 10 Karten und 2 Karten Skat benötigt');
+  const f = formatOf(config);
+  if (hands.length !== f.players || hands.some((h) => h.length !== f.handSize) || skat.length !== f.skatSize) {
+    fail(`Es werden ${f.players} Hände zu je ${f.handSize} Karten und ${f.skatSize} Karten Skat benötigt`);
   }
   const all = new Set([...hands.flat(), ...skat].map(cardId));
-  if (all.size !== 32) fail('Hände und Skat müssen genau die 32 Karten des Blatts enthalten');
-  const vh = nextSeat(config.dealer);
+  const deck = createDeck(f.suits).map(cardId);
+  if (all.size !== deck.length || deck.some((id) => !all.has(id))) fail(`Hände und Skat müssen genau die ${deck.length} Karten des Blatts enthalten`);
+  const vh = (config.dealer + 1) % f.players;
+  const mh = (vh + 1) % f.players;
   const state: GameState = {
     config: clone(config),
     initialHands: clone(hands as Card[][]),
@@ -63,7 +74,7 @@ export function createGame(config: GameConfig, hands: readonly (readonly Card[])
     hands: clone(hands as Card[][]),
     skat: clone(skat as Card[]),
     phase: 'bidding',
-    bidding: { sayer: nextSeat(vh), listener: vh, value: 0, stage: 1, awaitingAnswer: false, passed: [], reached: [0, 0, 0] },
+    bidding: { sayer: mh, listener: vh, value: 0, stage: 1, sayerIndex: 1, awaitingAnswer: false, passed: [], reached: hands.map(() => 0) },
     soloist: null,
     bid: 0,
     pickedUp: false,
@@ -71,9 +82,10 @@ export function createGame(config: GameConfig, hands: readonly (readonly Card[])
     declaration: null,
     kind: null,
     kontra: [],
+    schieben: [],
     tricks: [],
     currentTrick: null,
-    turn: nextSeat(vh),
+    turn: mh,
     result: null,
     actions: [],
   };
@@ -96,6 +108,9 @@ export function applyAction(state: GameState, action: GameAction): GameState {
       break;
     case 'pickup':
       pickup(s, action.seat);
+      break;
+    case 'schieben':
+      schiebenUnseen(s, action.seat);
       break;
     case 'discard':
       discard(s, action.seat, action.cards);
@@ -132,8 +147,9 @@ const checkTurn = (s: GameState, seat: Seat) => {
 export function legalBids(state: GameState): number[] {
   const b = state.bidding;
   if (state.phase !== 'bidding' || b.awaitingAnswer) return [];
-  if (b.stage === 3) return BID_VALUES.slice();
-  return BID_VALUES.filter((v) => v > b.value);
+  const values = bidValuesOf(formatOf(state));
+  if (b.stage === 3) return values.slice();
+  return values.filter((v) => v > b.value);
 }
 
 function bid(s: GameState, seat: Seat, value: number): void {
@@ -142,7 +158,7 @@ function bid(s: GameState, seat: Seat, value: number): void {
   const b = s.bidding;
   if (b.awaitingAnswer) fail('Erst muss der Hörende antworten');
   if (!legalBids(s).includes(value)) fail(`Ungültiger Reizwert ${value}`);
-  b.reached[seat] = Math.max(b.reached[seat], value);
+  b.reached[seat] = Math.max(b.reached[seat]!, value);
   if (b.stage === 3) {
     // Vorhand spielt nach zweimal Passe selbst.
     b.value = value;
@@ -158,7 +174,7 @@ function hold(s: GameState, seat: Seat): void {
   if (s.phase !== 'bidding' || !s.bidding.awaitingAnswer) fail('Gerade ist nichts zu halten');
   checkTurn(s, seat);
   const b = s.bidding;
-  b.reached[seat] = Math.max(b.reached[seat], b.value);
+  b.reached[seat] = Math.max(b.reached[seat]!, b.value);
   b.awaitingAnswer = false;
   s.turn = b.sayer;
 }
@@ -174,9 +190,12 @@ function pass(s: GameState, seat: Seat): void {
   }
   const winner = b.awaitingAnswer ? b.sayer! : b.listener;
   b.awaitingAnswer = false;
-  if (b.stage === 1) {
+  // Der nächste Spieler ab Vorhand sagt dem bisherigen Gewinner (normal: Hinterhand nach Mittelhand).
+  const k = (b.sayerIndex ?? b.stage) + 1;
+  if (k < playersOf(s)) {
     b.stage = 2;
-    b.sayer = hinterhandOf(s);
+    b.sayerIndex = k;
+    b.sayer = seatFromVorhand(s, k);
     b.listener = winner;
     s.turn = b.sayer;
     return;
@@ -212,7 +231,35 @@ function allPassed(s: GameState): void {
 function startRamsch(s: GameState): void {
   s.kind = 'ramsch';
   s.bidding.sayer = null;
-  startPlay(s);
+  if (s.config.rules.schieberamsch) {
+    s.phase = 'schieben';
+    s.turn = vorhandOf(s);
+  } else startPlay(s);
+}
+
+// ---------------------------------------------------------------------------
+// Schieberamsch
+// ---------------------------------------------------------------------------
+
+/** Wenn jeder einmal dran war (Vorhand, Mittelhand, Hinterhand …), beginnt das Spiel. */
+function nextSchieber(s: GameState): void {
+  if (s.schieben.length === playersOf(s)) startPlay(s);
+  else {
+    s.phase = 'schieben';
+    s.turn = next(s, s.turn!);
+  }
+}
+
+function schiebenUnseen(s: GameState, seat: Seat): void {
+  if (s.phase !== 'schieben') fail('Jetzt wird nicht geschoben');
+  checkTurn(s, seat);
+  s.schieben.push({ seat, geschoben: false });
+  nextSchieber(s);
+}
+
+/** Karten, die beim Schieberamsch weitergeschoben werden dürfen. */
+export function canSchieben(state: GameState, card: Card): boolean {
+  return state.config.rules.schiebenBuben || card.rank !== 'B';
 }
 
 // ---------------------------------------------------------------------------
@@ -220,25 +267,35 @@ function startRamsch(s: GameState): void {
 // ---------------------------------------------------------------------------
 
 function pickup(s: GameState, seat: Seat): void {
-  if (s.phase !== 'skat') fail('Der Skat kann jetzt nicht aufgenommen werden');
+  if (s.phase !== 'skat' && s.phase !== 'schieben') fail('Der Skat kann jetzt nicht aufgenommen werden');
   checkTurn(s, seat);
   s.hands[seat]!.push(...s.skat);
   s.skat = [];
-  s.pickedUp = true;
+  if (s.phase === 'skat') s.pickedUp = true;
   s.phase = 'discard';
 }
 
 function discard(s: GameState, seat: Seat, ids: readonly CardId[]): void {
   if (s.phase !== 'discard') fail('Jetzt wird nicht gedrückt');
   checkTurn(s, seat);
-  if (ids.length !== 2 || ids[0] === ids[1]) fail('Es müssen genau zwei verschiedene Karten gedrückt werden');
+  const size = formatOf(s).skatSize;
+  if (ids.length !== size || new Set(ids).size !== size) fail(size === 2 ? 'Es müssen genau zwei verschiedene Karten gedrückt werden' : `Es müssen genau ${size} verschiedene Karten gedrückt werden`);
   const hand = s.hands[seat]!;
-  for (const id of ids) {
+  const ramsch = s.kind === 'ramsch';
+  const cards = ids.map((id) => {
     const card = parseCardId(id);
-    const i = hand.findIndex((c) => sameCard(c, card));
-    if (i < 0) fail(`Spieler ${seat} hat die Karte ${id} nicht`);
-    s.discarded.push(hand.splice(i, 1)[0]!);
+    if (!hand.some((c) => sameCard(c, card))) fail(`Spieler ${seat} hat die Karte ${id} nicht`);
+    if (ramsch && !canSchieben(s, card)) fail('Buben dürfen nicht geschoben werden');
+    return card;
+  });
+  for (const card of cards) hand.splice(hand.findIndex((c) => sameCard(c, card)), 1);
+  if (ramsch) {
+    s.skat = cards;
+    s.schieben.push({ seat, geschoben: true });
+    nextSchieber(s);
+    return;
   }
+  s.discarded.push(...cards);
   s.phase = 'declare';
 }
 
@@ -252,7 +309,7 @@ export function checkDeclaration(state: GameState, seat: Seat, d: Declaration): 
     if (nullValue(d) < state.bid) return `Überreizt: dieses Nullspiel ist nur ${nullValue(d)} wert`;
     return null;
   }
-  if (!['kreuz', 'pik', 'herz', 'karo', 'grand'].includes(d.kind)) return 'Unbekannte Spielart';
+  if (d.kind !== 'grand' && !formatOf(state).suits.includes(d.kind)) return 'Unbekannte Spielart';
   if ((d.schneider || d.schwarz || d.ouvert) && !d.hand) return 'Schneider, Schwarz und Ouvert nur beim Handspiel';
   if (d.schwarz && !d.schneider) return 'Schwarz angesagt schließt Schneider angesagt ein';
   if (d.ouvert && !d.schwarz) return 'Ouvert schließt Schwarz angesagt ein';
@@ -282,7 +339,7 @@ function startPlay(s: GameState): void {
 // Kontra/Re
 // ---------------------------------------------------------------------------
 
-const cardsPlayed = (s: GameState) => s.tricks.length * 3 + (s.currentTrick?.plays.length ?? 0);
+const cardsPlayed = (s: GameState) => s.tricks.length * playersOf(s) + (s.currentTrick?.plays.length ?? 0);
 const hasPlayed = (s: GameState, seat: Seat) =>
   s.tricks.some((t) => t.plays.some((p) => p.seat === seat)) || (s.currentTrick?.plays.some((p) => p.seat === seat) ?? false);
 
@@ -296,8 +353,9 @@ export function checkKontra(state: GameState, seat: Seat, level: KontraLevel): s
   if (i >= (rules.kontraMax === 're' ? 2 : 4)) return 'Höher wird nicht gesteigert';
   const defenderTurn = i % 2 === 0;
   if ((seat !== state.soloist) !== defenderTurn) return defenderTurn ? 'Nur Gegenspieler steigern hier' : 'Nur der Alleinspieler steigert hier';
-  if (level === 'kontra' && rules.kontraWho === 'gereizt' && state.bidding.reached[seat] < 18) {
-    return 'Kontra nur, wer mindestens 18 gereizt hat';
+  const min = bidValuesOf(formatOf(state))[0]!;
+  if (level === 'kontra' && rules.kontraWho === 'gereizt' && state.bidding.reached[seat]! < min) {
+    return `Kontra nur, wer mindestens ${min} gereizt hat`;
   }
   const late = rules.kontraUntil === 'erste-karte' ? cardsPlayed(state) > 0 : hasPlayed(state, seat);
   if (late) return 'Die Frist für Kontra/Re ist abgelaufen';
@@ -343,15 +401,15 @@ function play(s: GameState, seat: Seat, card: Card): void {
   hand.splice(idx, 1);
   const trick = s.currentTrick!;
   trick.plays.push({ seat, card });
-  if (trick.plays.length < 3) {
-    s.turn = nextSeat(seat);
+  if (trick.plays.length < playersOf(s)) {
+    s.turn = next(s, seat);
     return;
   }
   const winner = trick.plays[currentWinningPlayIndex(s)!]!.seat;
   s.tricks.push({ leader: trick.leader, plays: trick.plays, winner, eyes: sumEyes(trick.plays.map((p) => p.card)) });
   // Null ist verloren, sobald der Alleinspieler einen Stich bekommt.
   const nullLost = s.kind === 'null' && winner === s.soloist;
-  if (nullLost || s.tricks.length === TRICKS_PER_GAME) {
+  if (nullLost || s.tricks.length === formatOf(s).handSize) {
     s.currentTrick = null;
     s.turn = null;
     s.phase = 'finished';
@@ -366,14 +424,15 @@ export function cardsOf(state: GameState, seat: Seat): CardId[] {
   return state.hands[seat]!.map(cardId);
 }
 
-const KINDS: Declaration['kind'][] = ['kreuz', 'pik', 'herz', 'karo', 'grand', 'null'];
+/** Spielarten eines Formats in Reizfolge: Farben, Grand, Null. */
+export const kindsOf = (f: SkatFormat): Declaration['kind'][] => [...f.suits, 'grand', 'null'];
 
 /** Alle Ansagen, die der Alleinspieler jetzt machen darf. */
 export function legalDeclarations(state: GameState): Declaration[] {
   if (state.turn === null) return [];
   const hand = state.phase === 'skat';
   const out: Declaration[] = [];
-  for (const kind of KINDS) {
+  for (const kind of kindsOf(formatOf(state))) {
     for (const [schneider, schwarz, ouvert] of [
       [false, false, false],
       [true, false, false],

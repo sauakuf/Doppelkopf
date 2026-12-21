@@ -1,7 +1,9 @@
 import { cardId } from './cards.js';
-import { legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
-import type { GameAction, GameState, Seat } from './types.js';
-import { SEATS } from './types.js';
+import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
+import type { GameAction, GameState } from './types.js';
+import { seatsOf } from './types.js';
+import { formatOf } from './format.js';
+import { minBidOf } from './rules.js';
 
 export interface RandomBotOptions {
   /** Wahrscheinlichkeit, beim Reizen weiterzugehen bzw. zu halten. */
@@ -27,7 +29,7 @@ export function randomBotAction(state: GameState, rng: () => number, opts: Rando
       const b = state.bidding;
       if (b.awaitingAnswer) return rng() < bidRate ? { type: 'hold', seat } : { type: 'pass', seat };
       const bids = legalBids(state);
-      if (b.stage === 3) return rng() < bidRate ? { type: 'bid', seat, value: 18 } : { type: 'pass', seat };
+      if (b.stage === 3) return rng() < bidRate ? { type: 'bid', seat, value: minBidOf(formatOf(state)) } : { type: 'pass', seat };
       return bids.length > 0 && rng() < bidRate ? { type: 'bid', seat, value: bids[0]! } : { type: 'pass', seat };
     }
     case 'skat': {
@@ -35,16 +37,18 @@ export function randomBotAction(state: GameState, rng: () => number, opts: Rando
       const options = legalDeclarations(state);
       return options.length > 0 ? { type: 'declare', seat, declaration: pick(options, rng) } : { type: 'pickup', seat };
     }
+    case 'schieben':
+      return rng() < pickupRate ? { type: 'pickup', seat } : { type: 'schieben', seat };
     case 'discard': {
-      const hand = state.hands[seat]!.slice();
-      const a = hand.splice(Math.floor(rng() * hand.length), 1)[0]!;
-      const b = pick(hand, rng);
-      return { type: 'discard', seat, cards: [cardId(a), cardId(b)] };
+      const hand = state.hands[seat]!.filter((c) => state.kind !== 'ramsch' || canSchieben(state, c));
+      const ids: string[] = [];
+      for (let i = 0; i < formatOf(state).skatSize; i++) ids.push(cardId(hand.splice(Math.floor(rng() * hand.length), 1)[0]!));
+      return { type: 'discard', seat, cards: ids };
     }
     case 'declare':
       return { type: 'declare', seat, declaration: pick(legalDeclarations(state), rng) };
     case 'playing': {
-      for (const s of SEATS as readonly Seat[]) {
+      for (const s of seatsOf(formatOf(state).players)) {
         const options = legalKontra(state, s);
         if (options.length > 0 && rng() < kontraRate) return { type: 'kontra', seat: s, level: options[0]! };
       }

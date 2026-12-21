@@ -12,7 +12,8 @@
     "app:ios": "npm run app:sync && cap open ios",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "coverage": "vitest run --coverage --coverage.include='src/**'"
+    "coverage": "vitest run --coverage --coverage.include='src/**'",
+    "e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -21,6 +22,7 @@
     "@capacitor/ios": "^9.2.0",
     "@capacitor/local-notifications": "^9.0.1",
     "@doppelkopf/engine": "*",
+    "@doppelkopf/skat-engine": "*",
     "peerjs": "^1.5.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
@@ -28,6 +30,7 @@
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
     "@cloudflare/workers-types": "^4.20260702.1",
+    "@playwright/test": "^1.63.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.1",

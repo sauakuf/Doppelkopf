@@ -50,6 +50,7 @@ import { CardMark } from './CardMark';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
+import { GearIcon } from './icons';
 
 /** Besonderheiten am Tisch während des Tutorials. */
 export interface TutorialTableOptions {
@@ -651,7 +652,7 @@ export function GearMenu({ children }: { children: ReactNode }) {
   return (
     <details className="gear" ref={ref}>
       <summary aria-label="Menü und Einstellungen" title="Menü und Einstellungen">
-        ⚙
+        <GearIcon />
       </summary>
       <div
         className="gear-pop"
