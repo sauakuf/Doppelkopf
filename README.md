@@ -200,6 +200,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Gemeinsam für Doppelkopf und Skat: `src/components/Lobby.tsx` (Online-Warteraum, Einladung teilen),
   `src/components/AwayBar.tsx` (Verbindungshinweise, Abstimmung „Computer übernimmt“), `src/components/RatingView.tsx`
   (`RatingTable`, `RatingChart`), `src/online-choice.ts` (Name und Server aus „Online spielen“)
+- `src/chat-size.ts` – Chat neben dem Tisch an der oberen linken Ecke größer ziehen (je Gerät gemerkt)
 - `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
 - `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
 - `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und

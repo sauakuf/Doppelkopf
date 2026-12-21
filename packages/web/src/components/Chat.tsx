@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { type Table } from '../useTable';
+import { useChatSize, useStickToEnd } from '../chat-size';
 import { CHAT_MAX, type ChatMsg } from '../net/protocol';
 
 export interface ChatLine {
@@ -32,6 +33,9 @@ export function Chat({ table }: { table: Table }) {
     : local;
   const [text, setText] = useState('');
   const list = useRef<HTMLOListElement>(null);
+  const box = useRef<HTMLElement>(null);
+  const sizeHandle = useChatSize(box);
+  useStickToEnd(list);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [lines.length]);
@@ -53,7 +57,12 @@ export function Chat({ table }: { table: Table }) {
     }
   };
   return (
-    <section className="chat" aria-label="Chat">
+    <section ref={box} className="chat" aria-label="Chat">
+      <button type="button" className="chat-grip" {...sizeHandle} aria-label="Chatgröße ändern (ziehen oder Pfeiltasten)" title="Ziehen: Chat größer oder kleiner. Doppelklick: normale Größe.">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+          <path d="M1 11 11 1M1 6 6 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      </button>
       <h2>Chat</h2>
       <ol ref={list} aria-live="polite" aria-relevant="additions">
         {lines.map((l, i) => (
