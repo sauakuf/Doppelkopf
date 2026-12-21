@@ -180,7 +180,7 @@ export function DownloadButton({ filename, text, label, type, bom = true }: { fi
 }
 
 /** Lädt einen Text als Datei herunter. */
-export function downloadText(filename: string, text: string, type = 'text/csv;charset=utf-8', bom = true) {
+function downloadText(filename: string, text: string, type = 'text/csv;charset=utf-8', bom = true) {
   const url = URL.createObjectURL(new Blob([(bom ? '\ufeff' : '') + text], { type }));
   const a = document.createElement('a');
   a.href = url;

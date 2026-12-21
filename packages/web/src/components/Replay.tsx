@@ -28,9 +28,9 @@ export function tipStep(game: GameState, seat: number, trick: number): number {
 }
 
 /** Text eines Analyse-Tipps, wie im Spielbericht. */
-export const reviewMain = (x: PlayReview) => `${cardLabel(parseCardId(x.played))} gelegt, besser ${cardLabel(parseCardId(x.best))}`;
-export const reviewGain = (x: PlayReview) => `(im Schnitt etwa ${Math.round(x.loss)} Augen-Wert mehr)`;
-export const reviewText = (x: PlayReview) => `${reviewMain(x)} ${reviewGain(x)}`;
+const reviewMain = (x: PlayReview) => `${cardLabel(parseCardId(x.played))} gelegt, besser ${cardLabel(parseCardId(x.best))}`;
+const reviewGain = (x: PlayReview) => `(im Schnitt etwa ${Math.round(x.loss)} Augen-Wert mehr)`;
+const reviewText = (x: PlayReview) => `${reviewMain(x)} ${reviewGain(x)}`;
 
 /** Tipptext zum Anzeigen: Passt er nicht in eine Zeile, rutscht die Klammer geschlossen in die nächste. */
 export function ReviewLine({ x }: { x: PlayReview }) {

@@ -12,7 +12,7 @@ import { setStatsEnabled, statsEnabled } from '../usage-stats';
 import { errorReportsEnabled, setErrorReportsEnabled } from '../error-report';
 
 
-export const DEMO_CARDS = ['kreuz-D-1', 'herz-10-1', 'karo-A-1'];
+const DEMO_CARDS = ['kreuz-D-1', 'herz-10-1', 'karo-A-1'];
 
 /** Kleine Vorschau: Karten fallen nacheinander in den Stich, mit oder ohne Animation. */
 export function DemoTrick({ animate }: { animate: boolean }) {
@@ -119,7 +119,7 @@ export function OrderEditor({ order, onChange }: { order: string[]; onChange: (o
   );
 }
 
-export const parseFace = (f: string) => {
+const parseFace = (f: string) => {
   const [suit, rank] = f.split('-') as [Card['suit'], Card['rank']];
   return { suit, rank };
 };

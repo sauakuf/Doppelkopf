@@ -45,7 +45,7 @@ export interface ResultViewProps {
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-export function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
+function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
   const [replay, setReplay] = useState(false);
   // undefined: nicht angefragt, null: wird gerechnet.
   const [review, setReview] = useState<PlayReview[] | null | undefined>(undefined);

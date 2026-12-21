@@ -6,7 +6,7 @@ import { RulesEditor } from './RulesEditor';
 import { PRESETS } from '../rules';
 
 /** Einladung teilen: auf Handys über das Teilen-Menü, sonst in die Zwischenablage. */
-export async function shareInvite(text: string): Promise<void> {
+async function shareInvite(text: string): Promise<void> {
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
     else await navigator.clipboard.writeText(text);

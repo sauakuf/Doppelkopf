@@ -7,13 +7,11 @@
  * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
-import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type Seat, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
-import { BOT_NAMES, type SkatTable, botDelay, humanSeat, playerAt, skatAct, skatBotMove, skatNextGame, startGame } from './skat-table';
+import { BOT_NAMES, type SkatTable, botDelay, playerAt, skatAct, skatBotMove, skatNextGame, startGame } from './skat-table';
 
-/** Kennung des Spiels in den Online-Nachrichten (Doppelkopf hat keine). */
-export const SKAT_GAME = 'skat' as const;
 /**
  * Skat online: höchstens vier Menschen (zu viert setzt der Geber aus), Skat zu fünft fünf. Freie Plätze
  * füllen Computer. Der Raum lässt fünf herein; normales Skat startet nur mit höchstens vier.
@@ -140,10 +138,10 @@ export interface SkatClock {
 const REAL_CLOCK: SkatClock = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
 
 /** Menschen am Tisch (ohne Computer auf freien Plätzen, mit vertretenen Menschen). */
-export const skatHumans = (t: OnlineSkatTable): number[] => t.session.players.flatMap((pl, i) => (!pl.computer || t.standIns.includes(i) ? [i] : []));
+const skatHumans = (t: OnlineSkatTable): number[] => t.session.players.flatMap((pl, i) => (!pl.computer || t.standIns.includes(i) ? [i] : []));
 
 /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */
-export function skatAttention(t: OnlineSkatTable, ready: number[]): Map<number, PushKind> {
+function skatAttention(t: OnlineSkatTable, ready: number[]): Map<number, PushKind> {
   const m = new Map<number, PushKind>();
   const g = t.game;
   if (g.phase === 'finished') {
@@ -298,6 +296,3 @@ export class SkatHostCore {
     }, ms * this.tempo);
   }
 }
-
-/** Eigener Sitz am Online-Tisch (nur für die Anzeige). */
-export const mySeat = (t: SkatTable, me: number): Seat => humanSeat(t, me);

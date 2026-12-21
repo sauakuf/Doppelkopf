@@ -22,7 +22,7 @@ import { CardImg } from './SkatScreen';
 import { TrickZone, shownTrick } from './TrickZone';
 import { useBotLoop } from './useBotLoop';
 
-export function bauernDelay(g: BauernState): number {
+function bauernDelay(g: BauernState): number {
   if (g.phase === 'finished') return -1;
   if (g.phase === 'playing' && g.tricks.length > 0 && (g.currentTrick?.plays.length ?? 0) === 0) return 1300;
   return 750;

@@ -32,8 +32,8 @@ import {
   tablePlaces,
 } from '@doppelkopf/skat-engine';
 
-export const SKAT_TABLE_KEY = 'skat.table.v1';
-export const BAUERN_TABLE_KEY = 'skat.bauern.v1';
+const SKAT_TABLE_KEY = 'skat.table.v1';
+const BAUERN_TABLE_KEY = 'skat.bauern.v1';
 
 export const BOT_NAMES = ['Lotte', 'Herbert', 'Erna', 'Willi'] as const;
 

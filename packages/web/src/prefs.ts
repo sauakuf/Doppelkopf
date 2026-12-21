@@ -222,7 +222,7 @@ function load(): Prefs {
   return DEFAULT_PREFS;
 }
 
-export const themeOf = (id: string): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
+const themeOf = (id: string): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
 
 /** Einstellungen des Spielers, im Browser gemerkt. Setzt das Farbschema auf das Wurzelelement. */
 export function usePrefs() {

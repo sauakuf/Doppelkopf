@@ -28,7 +28,7 @@ import {
 import type { Table } from './useTable';
 
 /** Übungsspiel 1: nur das Grundspiel, ohne Schweine und Sonderpunkte. */
-export const TUTORIAL_RULES_1: RuleSet = {
+const TUTORIAL_RULES_1: RuleSet = {
   ...DEFAULT_RULES,
   pflichtsolo: false,
   maxSchwein: null,
@@ -36,14 +36,14 @@ export const TUTORIAL_RULES_1: RuleSet = {
 };
 
 /** Übungsspiel 2: mit Sonderpunkten (Fuchs, Karlchen, Doppelkopf), weiter ohne Schweine. */
-export const TUTORIAL_RULES_2: RuleSet = { ...DEFAULT_RULES, pflichtsolo: false, maxSchwein: null };
+const TUTORIAL_RULES_2: RuleSet = { ...DEFAULT_RULES, pflichtsolo: false, maxSchwein: null };
 
 /**
  * Feste Blätter, ausgesucht für den Unterricht: Du sitzt auf Platz 0 und spielst auf.
  * Spiel 1: Du bist Re mit Computer 2 als Partner, die Computer sagen nichts an.
  * Spiel 2: Du hast Fuchs (Karo Ass) und Karlchen (Kreuz Bube), es fallen Sonderpunkte.
  */
-export const TUTORIAL_GAMES = {
+const TUTORIAL_GAMES = {
   1: { seed: 6, rules: TUTORIAL_RULES_1 },
   2: { seed: 36, rules: TUTORIAL_RULES_2 },
 } as const;
@@ -114,7 +114,7 @@ export function announceNotes(g: GameState, name: (s: number) => string): string
  * Warum sich eine Karte zum Aufspielen eignet. Die Karte selbst wählt der Computer „Meister“ (`profi`);
  * hier steht nur die passende Begründung in Worten.
  */
-export function leadWhy(g: GameState, hand: readonly Card[], card: Card): string {
+function leadWhy(g: GameState, hand: readonly Card[], card: Card): string {
   const s = scheme(g);
   const ledSuits = new Set(g.tricks.map((t) => t.plays[0]!.card).filter((c) => !isTrump(c, s)).map((c) => c.suit));
   if (!isTrump(card, s)) {

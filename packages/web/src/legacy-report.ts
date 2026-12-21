@@ -51,7 +51,7 @@ const SOLO: Record<SoloKind, string> = {
   neunen: 'Neunensolo',
 };
 
-export const PENALTY_LABEL = 'Pflichtsolo-Ausgleich';
+const PENALTY_LABEL = 'Pflichtsolo-Ausgleich';
 
 /** Spielart im Legacy-Format; '' für Gaben ohne Spiel. */
 export function legacyLabel(c: Contract): string {
@@ -72,7 +72,7 @@ export function legacyLabel(c: Contract): string {
 }
 
 /** Spielwert eines Spiels: was ein Gegenspieler bekommt bzw. zahlt (kleinster Betrag ungleich 0). */
-export function legacyValue(scores: readonly number[]): number {
+function legacyValue(scores: readonly number[]): number {
   const abs = scores.map((n) => Math.abs(n)).filter((n) => n > 0);
   return abs.length ? Math.min(...abs) : 0;
 }

@@ -48,7 +48,7 @@ function turnText(g: GameState, h: number): string | null {
   }
 }
 
-export function skatSnapshot(g: GameState, key: number, h: number): SkatNewsSnapshot {
+function skatSnapshot(g: GameState, key: number, h: number): SkatNewsSnapshot {
   return { key, actions: g.actions.length, myTurn: turnText(g, h), finished: g.phase === 'finished' };
 }
 

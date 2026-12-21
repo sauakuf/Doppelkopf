@@ -3,7 +3,7 @@ import { type Accusation, type AccuseSuit, type GameState, type Seat, ACCUSE_SUI
 import { Dialog } from './Dialog';
 import { TrickTable } from './TrickTable';
 
-export const SUIT_NAME: Record<AccuseSuit, string> = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo', trumpf: 'Trumpf' };
+const SUIT_NAME: Record<AccuseSuit, string> = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo', trumpf: 'Trumpf' };
 const SUIT_SIGN: Record<AccuseSuit, string> = { kreuz: '♣', pik: '♠', herz: '♥', karo: '♦', trumpf: '★' };
 
 /**

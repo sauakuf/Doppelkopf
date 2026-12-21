@@ -2,7 +2,7 @@ import { type Card, type Face, type Rank, type Suit, type TrumpScheme, isTrump, 
 
 /** Kartenbild ohne Exemplar, z. B. "herz-10". */
 export type FaceId = string;
-export const faceId = (c: Face): FaceId => `${c.suit}-${c.rank}`;
+const faceId = (c: Face): FaceId => `${c.suit}-${c.rank}`;
 
 const QUEENS_JACKS_SUITS: Suit[] = ['kreuz', 'pik', 'herz', 'karo'];
 const side = (suit: Suit, ranks: Rank[]): FaceId[] => ranks.map((r) => `${suit}-${r}`);
@@ -57,7 +57,7 @@ const SIDE_RANKS: readonly Rank[] = ['A', '10', 'K', 'D', 'B', '9'];
  * Trümpfe (und Schweine) behalten Platz und Reihenfolge vorn; bei gleichem Wert
  * entscheidet die Farbreihenfolge der bisherigen Sortierung.
  */
-export function sideByRank(sorted: readonly Card[], scheme: TrumpScheme, promoted: readonly Face[]): Card[] {
+function sideByRank(sorted: readonly Card[], scheme: TrumpScheme, promoted: readonly Face[]): Card[] {
   const isFront = (c: Card) => isTrump(c, scheme) || promoted.some((p) => p.suit === c.suit && p.rank === c.rank);
   const front = sorted.filter(isFront);
   const side = sorted.filter((c) => !isFront(c));

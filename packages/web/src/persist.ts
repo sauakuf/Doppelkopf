@@ -46,7 +46,7 @@ export interface GameDigest {
 }
 
 /** Deine Spiele einer Runde (Spieler 0) in Kurzform. */
-export function gameDigests(s: SessionState): GameDigest[] {
+function gameDigests(s: SessionState): GameDigest[] {
   return s.games.map((g) => {
     const mine = sessionStats({ ...s, games: [g] })[0]!;
     const mode = STAT_MODES.find((m) => mine.modes[m].games > 0) ?? null;
@@ -76,7 +76,7 @@ export interface RatingBook {
 }
 
 /** Schlüssel eines Teilnehmers einer lokalen Runde (Teilnehmer 0 bist du). */
-export const localRatingKey = (s: SessionState, i: number) => (i === 0 ? 'Du' : ratingKey(s.players[i]!));
+const localRatingKey = (s: SessionState, i: number) => (i === 0 ? 'Du' : ratingKey(s.players[i]!));
 
 /** Rechnet eine beendete Spielrunde (ein ganzes Spiel) in die Rangliste ein (reine Funktion, für Tests). */
 export function addRoundToBook(book: RatingBook, s: SessionState, now = new Date()): RatingBook {

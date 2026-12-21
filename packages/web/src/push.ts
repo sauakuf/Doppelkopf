@@ -52,14 +52,13 @@ const norm = (u: string) => u.trim().replace(/\/+$/, '').replace(/^ws/, 'http');
 export type PushMode = 'web' | 'app' | null;
 
 /** Was dieses Gerät kann: Web Push (Browser), Meldungen der App selbst (Android) oder nichts. */
-export function pushMode(): PushMode {
+function pushMode(): PushMode {
   if (isNativeApp()) return 'app';
   if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return null;
   const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   return secure && import.meta.env.PROD ? 'web' : null;
 }
 
-export const pushOn = (): boolean => load().on;
 
 /** Angaben für `hello` und `{t:'push'}` am Tisch auf diesem Server. */
 export function pushHello(serverUrl: string): { push?: string; nudge?: boolean } {
@@ -107,7 +106,7 @@ async function subscribe(server: string): Promise<string> {
  * Einschalten: fragt nach der Erlaubnis und meldet das Gerät an. `server`: Adresse des eigenen Servers
  * (für Web Push nötig). Liefert einen Fehlertext oder null.
  */
-export async function enablePush(server: string): Promise<string | null> {
+async function enablePush(server: string): Promise<string | null> {
   const mode = pushMode();
   if (!mode) return 'Dieses Gerät oder dieser Browser kann keine Benachrichtigungen.';
   try {
@@ -134,7 +133,7 @@ export async function enablePush(server: string): Promise<string | null> {
 }
 
 /** Ausschalten: Abo beim Server und im Browser löschen. */
-export async function disablePush(): Promise<void> {
+async function disablePush(): Promise<void> {
   const s = load();
   save({ on: false });
   if (pushMode() !== 'web') return;

@@ -17,9 +17,9 @@ import type { SqlLike } from './league';
 /** So lange bleiben Tageszähler liegen. */
 const KEEP_DAYS = 400;
 
-export const PLATFORMS = ['web', 'pwa', 'android', 'ios'] as const;
-export const MODES = ['computer', 'gastgeber', 'mitspieler', 'server', 'tutorial'] as const;
-export const CONTRACTS = ['normal', 'hochzeit', 'stille-hochzeit', 'armut', 'solo', 'geschmissen'] as const;
+const PLATFORMS = ['web', 'pwa', 'android', 'ios'] as const;
+const MODES = ['computer', 'gastgeber', 'mitspieler', 'server', 'tutorial'] as const;
+const CONTRACTS = ['normal', 'hochzeit', 'stille-hochzeit', 'armut', 'solo', 'geschmissen'] as const;
 
 const has = <T extends string>(list: readonly T[], x: unknown): x is T => typeof x === 'string' && (list as readonly string[]).includes(x);
 

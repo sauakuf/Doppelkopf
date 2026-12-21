@@ -4,7 +4,7 @@
  * (`@doppelkopf/core`), wird aber getrennt geführt. Die Spielberichte der letzten Listen bleiben für die
  * Wiederholung erhalten.
  */
-import { RATING_START, type RatingEntry, type Ratings, applyRating, rateTable } from '@doppelkopf/engine';
+import { type RatingEntry, type Ratings, applyRating, rateTable } from '@doppelkopf/engine';
 import type { Declaration, GameReport, SessionState, SkatBotLevel } from '@doppelkopf/skat-engine';
 
 const ARCHIVE_KEY = 'skat.archive.v1';
@@ -214,4 +214,3 @@ export function skatStats(archive: readonly ArchivedList[]): SkatPlayerStats[] {
   return [...m.values()].sort((a, b) => Number(b.key === ME) - Number(a.key === ME) || Number(a.key.startsWith('Computer')) - Number(b.key.startsWith('Computer')) || b.lists - a.lists);
 }
 
-export { RATING_START };

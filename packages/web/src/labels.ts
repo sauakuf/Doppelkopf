@@ -37,12 +37,12 @@ export function reservationLabel(r: Reservation): string {
 }
 
 /** Wie der Partner einer Hochzeit gefunden wird. */
-export const FINDING_LABEL: Record<HochzeitFinding, string> = {
+const FINDING_LABEL: Record<HochzeitFinding, string> = {
   erster: 'erster fremder Stich',
   fehl: 'erster Fehlstich',
   trumpf: 'erster Trumpfstich',
 };
-export const findingLabel = (f: HochzeitFinding | undefined): string => FINDING_LABEL[f ?? 'erster'];
+const findingLabel = (f: HochzeitFinding | undefined): string => FINDING_LABEL[f ?? 'erster'];
 
 export const partyLabel = (p: Party): string => (p === 're' ? 'Re' : 'Kontra');
 

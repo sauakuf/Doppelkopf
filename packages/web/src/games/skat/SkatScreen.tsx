@@ -66,7 +66,6 @@ function bidStatus(g: GameState, s: Seat): string {
   return last.type === 'bid' ? `sagt ${last.value}` : `hält ${g.bidding.reached[s]}`;
 }
 
-export { botDelay } from './skat-table';
 
 /** Skat gegen den Computer an diesem Gerät: Die Computer ziehen hier. */
 export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, tips }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void; tips?: boolean }) {

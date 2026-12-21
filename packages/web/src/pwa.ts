@@ -25,11 +25,11 @@ const topLevel = (): boolean => {
 };
 
 /** Läuft die Seite als installierte App (ohne Browserleiste)? */
-export const isStandalone = (): boolean =>
+const isStandalone = (): boolean =>
   typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true);
 
 /** iPhone/iPad: dort gibt es keinen Installieren-Dialog, nur „Teilen → Zum Home-Bildschirm“. */
-export const isIOS = (): boolean => typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isIOS = (): boolean => typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 export function setupPwa(): void {
   // In der Android-/iOS-App (Capacitor) liegt alles schon im Paket: kein Service Worker, kein Installieren.

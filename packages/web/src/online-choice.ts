@@ -1,7 +1,7 @@
 /** Was unter „Online spielen“ eingetragen ist (Name, Weg, eigener Server), gespeichert auf dem Gerät. */
 import type { Way } from './net/transport';
 
-export const ONLINE_KEY = 'doppelkopf.online.v1';
+const ONLINE_KEY = 'doppelkopf.online.v1';
 
 export interface OnlineChoice {
   name: string;
