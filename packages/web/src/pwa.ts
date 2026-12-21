@@ -13,6 +13,8 @@ interface InstallPromptEvent extends Event {
 
 let deferred: InstallPromptEvent | null = null;
 let waiting: ServiceWorker | null = null;
+/** Sitzt dieser Tab gerade an einem Online-Tisch? Dann nie neu laden: Beim Gastgeber wäre das Spiel weg. */
+let onlineTable = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -23,6 +25,16 @@ const topLevel = (): boolean => {
     return false;
   }
 };
+
+/** So oft fragt eine offene Seite nach einer neuen Version (sw.js, eine kleine Datei ohne Worker-Aufruf). */
+const UPDATE_CHECK_MS = 10 * 60_000;
+
+/** Vom App-Rahmen gemeldet: Online-Tisch offen (auch im Warteraum) oder wieder verlassen. */
+export function setOnlineTable(on: boolean): void {
+  if (onlineTable === on) return;
+  onlineTable = on;
+  emit();
+}
 
 /** Läuft die Seite als installierte App (ohne Browserleiste)? */
 const isStandalone = (): boolean =>
@@ -62,13 +74,18 @@ export function setupPwa(): void {
       };
       track(reg.waiting);
       reg.addEventListener('updatefound', () => track(reg.installing));
+      // Von selbst prüft der Browser nur beim Laden der Seite; wer lange spielt, erführe sonst nichts.
+      const look = () => void reg.update().catch(() => undefined);
+      setInterval(look, UPDATE_CHECK_MS);
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && look());
     })
     .catch(() => {
       // Ohne Service Worker läuft die Seite einfach online weiter.
     });
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded || !waiting) return;
+    // Auch ein anderer Tab kann die neue Version aktiviert haben: Ein Online-Tisch läuft dann hier weiter.
+    if (reloaded || !waiting || onlineTable) return;
     reloaded = true;
     location.reload();
   });
@@ -94,6 +111,11 @@ export function usePwa() {
       emit();
     },
     updateReady: waiting !== null,
-    applyUpdate: () => waiting?.postMessage('skipWaiting'),
+    onlineTable,
+    applyUpdate: () => {
+      // Schon aktiv (über einen anderen Tab): Dann genügt neu laden.
+      if (waiting && waiting.state !== 'installed') location.reload();
+      else waiting?.postMessage('skipWaiting');
+    },
   };
 }
