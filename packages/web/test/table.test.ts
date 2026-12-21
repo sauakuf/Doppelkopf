@@ -53,6 +53,16 @@ describe('Spielrunde an der Oberfläche', () => {
       expect(info.next).toBe(`${n(dealer)} ${dealer === 0 ? 'gibst' : 'gibt'}, ${n(lead)} ${lead === 0 ? 'kommst' : 'kommt'} raus.`);
     }
   });
+
+  it('im Pflichtsolo steht schon während des Spiels: derselbe gibt noch einmal', () => {
+    const t = newTable('Du', 4, 3);
+    const dealer = t.session.dealer;
+    const giver = (p: number) => (p === 0 ? 'Du gibst' : `${t.session.players[p]!.name} gibt`);
+    const during = (pflicht: boolean) =>
+      dealInfo({ ...t, game: { ...t.game, phase: 'playing', contract: { type: 'solo', soloist: 0, kind: 'buben', pflicht, vorgefuehrt: false } } }).next;
+    expect(during(true)).toContain(giver(dealer));
+    expect(during(false)).toContain(giver((dealer + 1) % 4));
+  });
 });
 
 describe('Ansagen erkennen', () => {
