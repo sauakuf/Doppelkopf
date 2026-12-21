@@ -5,6 +5,7 @@ import { goalEyes, isSoloScoring } from './scoring.js';
 import { knownParty } from './simple-bot.js';
 import type { GameState, Party, Schwein, Seat } from './types.js';
 import type { SoloKind } from './rules.js';
+import { createRng } from './random.js';
 import { learnedWeight } from './infer-model.js';
 import { SCHWEIN_LEVELS, SEATS, levelIndex, nextSeat } from './types.js';
 
@@ -77,17 +78,61 @@ export interface PimcOptions {
    */
   refine?: number;
   refineDelta?: number;
+  /** Beim Ausspielen auch bewerten, was die Karte bringt, wenn danach der beste Plan der anderen folgt (bis zu vierfache Rechenzeit). */
+  plan?: boolean;
 }
 
 export const DEFAULT_PIMC: PimcOptions = { special: 10, careful: true };
 
 /** Durchschnittlicher Wert je Kandidat (Augen plus Gewinn- und Sonderpunkt-Zuschläge), wie pimcChoose rechnet. */
 export function pimcScores(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): number[] | null {
-  const { totals, used } = evaluate(state, seat, candidates, samples, rng, opts);
+  const { totals, used } = evaluatePlanned(state, seat, candidates, samples, rng, opts);
   return used ? totals.map((t) => t / used) : null;
 }
 
-function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): { totals: number[]; used: number } {
+/** So oft verlängert `evaluatePlanned` die Pläne höchstens. */
+const PLAN_ROUNDS = 3;
+
+/**
+ * Wie `evaluate`, beim Ausspielen mit `opts.plan` aber mit eigener Fortsetzung: Zu jeder Karte wird auch
+ * bewertet, dass danach der beste Plan der anderen Karten folgt (erst eine Karte, dann bis zu drei). Die
+ * schnelle Regel findet solche Züge nicht (etwa den König aus langer Farbe, um die Asse herauszuholen). Ohne
+ * das sah „jetzt König“ besser aus als „erst das blanke Ass, dann König“ (till, Bubensolo).
+ */
+function evaluatePlanned(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): { totals: number[]; used: number } {
+  const leading = !state.currentTrick?.plays.length;
+  if (!opts.plan || !leading || candidates.length < 2 || state.hands[seat]!.length <= EXACT_TRICKS + 1) return evaluate(state, seat, candidates, samples, rng, opts);
+  // Alle Durchgänge mit denselben Verteilungen: Sonst entscheidet das Rauschen zwischen ihnen mit.
+  const seed = Math.floor(rng() * 2 ** 31);
+  const { totals, used } = evaluate(state, seat, candidates, samples, createRng(seed), opts);
+  if (used === 0) return { totals, used };
+  const plans: Card[][] = candidates.map((c) => [c]);
+  const seen = new Set<string>();
+  for (let round = 0; round < PLAN_ROUNDS; round++) {
+    const order = candidates.map((_, i) => i).sort((a, b) => totals[b]! - totals[a]!);
+    // Nur Pläne rechnen, die es noch nicht gab.
+    const tried = candidates
+      .map((c, i) => ({ i, plan: [c, ...plans[i === order[0] ? order[1]! : order[0]!]!.filter((x) => !sameCard(x, c))] }))
+      .filter(({ plan }) => {
+        const key = plan.map(cardId).join(' ');
+        return !seen.has(key) && !!seen.add(key);
+      });
+    if (!tried.length) break;
+    const next = evaluate(state, seat, tried.map((t) => t.plan[0]!), samples, createRng(seed), opts, tried.map((t) => t.plan.slice(1)));
+    let better = false;
+    tried.forEach(({ i, plan }, k) => {
+      if (next.totals[k]! <= totals[i]! + 1e-6 * used) return;
+      totals[i] = next.totals[k]!;
+      plans[i] = plan;
+      better = true;
+    });
+    if (!better) break;
+  }
+  return { totals, used };
+}
+
+/** `next`: je Kandidat die Karten für die nächsten eigenen Anspiele (danach entscheidet die schnelle Regel). */
+function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions, next?: Card[][]): { totals: number[]; used: number } {
   const ctx = context(state, seat, opts);
   const totals = candidates.map(() => 0);
   let used = 0;
@@ -103,7 +148,7 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
     if (w <= 0) continue;
     used += w;
     candidates.forEach((c, ci) => {
-      totals[ci]! += w * playout(world, ctx, deal, parties, seat, c);
+      totals[ci]! += w * playout(world, ctx, deal, parties, seat, c, next?.[ci]);
     });
     if (opts.omniscient) break;
   }
@@ -113,13 +158,13 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
 export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): Card {
   if (opts.ismcts && candidates.length > 1 && Math.max(...state.hands.map((h) => h.length)) > (opts.exactTricks ?? EXACT_TRICKS) + 1) return opts.ismctsLeaf ? ismctsLeafChoose(state, seat, candidates, samples, rng, opts) : ismctsChoose(state, seat, candidates, samples, rng, opts);
   if (opts.halving && candidates.length > 2) return halvingChoose(state, seat, candidates, samples, rng, opts);
-  let { totals, used } = evaluate(state, seat, candidates, samples, rng, opts);
+  const { totals, used } = evaluatePlanned(state, seat, candidates, samples, rng, opts);
   if (used === 0) return candidates[0]!;
   if (opts.refine && candidates.length > 2) {
     const order = candidates.map((_, i) => i).sort((a, b) => totals[b]! - totals[a]!);
     const [i, j] = [order[0]!, order[1]!];
     if ((totals[i]! - totals[j]!) / used < (opts.refineDelta ?? 3)) {
-      const more = evaluate(state, seat, [candidates[i]!, candidates[j]!], opts.refine, rng, opts);
+      const more = evaluatePlanned(state, seat, [candidates[i]!, candidates[j]!], opts.refine, rng, opts);
       if (more.used > 0) {
         const a = (totals[i]! + more.totals[0]!) / (used + more.used);
         const b = (totals[j]! + more.totals[1]!) / (used + more.used);
@@ -641,7 +686,7 @@ function partiesFor(state: GameState, hands: Card[][]): Party[] {
 }
 
 /** Schnelles Ausspielen bis zum Ende mit offenen Karten; Ergebnis aus Sicht von `seat`. */
-function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null): number {
+function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, next?: Card[]): number {
   const value = (r: { eyes: number; specials: number; party?: Party }) => {
     const party = r.party ?? parties[seat]!;
     const goal = goalEyes(state, party);
@@ -651,7 +696,7 @@ function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], s
   // Die letzten drei Stiche mit offenen Karten genau durchrechnen (bestes Spiel aller): Da entscheiden
   // sich Fuchs und Karlchen, und die schnelle Spielregel übersieht solche Feinheiten.
   if (ctx.opts.exact && Math.max(...deal.map((h) => h.length)) <= (ctx.opts.exactTricks ?? EXACT_TRICKS)) return exactEndgame(state, ctx, deal, parties, seat, first, value);
-  return value(playoutRaw(state, ctx, deal, parties, seat, first));
+  return value(playoutRaw(state, ctx, deal, parties, seat, first, undefined, next));
 }
 
 const EXACT_TRICKS = 3;
@@ -749,7 +794,7 @@ function exactEndgame(
 /** Spielt mit offenen Karten zu Ende; Augen der Partei von `seat` und Saldo der Sonderpunkte ab jetzt. */
 type Chooser = (turn: Seat, legal: Card[], parties: Party[]) => Card | null;
 
-function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[], seat: Seat, first: Card | null, chooser?: Chooser): { eyes: number; specials: number; party: Party; parties: Party[] } {
+function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[], seat: Seat, first: Card | null, chooser?: Chooser, next?: Card[]): { eyes: number; specials: number; party: Party; parties: Party[] } {
   const hands = deal.map((h) => h.slice());
   const promoted = state.schweine;
   // Offene Hochzeit: Wer den ersten passenden Stich macht, wird in der Probe Partner (bis Stich 3).
@@ -761,6 +806,8 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
   let turn: Seat = first ? seat : state.turn!;
   let trickNo = state.tricks.length + 1;
   let forced: Card | null = first;
+  // Geplante Karten für die nächsten eigenen Anspiele; schon gelegte werden übersprungen.
+  const planned = next?.slice() ?? [];
   const strengthOrder = (c: Card) => {
     const pi = promoted.findIndex((p) => p.suit === c.suit && p.rank === c.rank);
     if (pi >= 0) return 2000 - pi;
@@ -775,6 +822,11 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
     if (forced) {
       card = forced;
       forced = null;
+    } else if (planned.length && turn === seat && plays.length === 0) {
+      const plan = planned.shift()!;
+      const held = hand.find((c) => sameCard(c, plan));
+      if (!held) continue;
+      card = held;
     } else {
       const legal = legalCards(hand, plays.map((p) => p.card), ctx.scheme);
       // Offene Hochzeit: Der Hochzeiter spielt so aus, dass ein anderer den Stich machen kann (sonst
