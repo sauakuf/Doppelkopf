@@ -6,6 +6,7 @@ import {
   type SessionState,
   createGame,
   applyAction,
+  cardId,
   createSession,
   createRng,
   dealHands,
@@ -60,6 +61,16 @@ export function actorOf(g: GameState): Seat | null {
   if (g.phase === 'armut-rueckgabe' && c?.type === 'armut') return c.partner;
   if (g.phase === 'finished') return null;
   return g.turn;
+}
+
+/** So lange wartet der Tisch auf die letzte Handkarte eines Menschen, dann wird sie von selbst gelegt (ms). */
+export const LAST_CARD_MS = 10_000;
+
+/** Wer am Zug ist, hat nur noch eine Karte: der einzig mögliche Zug. Sonst null. */
+export function lastCardPlay(g: GameState): GameAction | null {
+  if (g.phase !== 'playing' || g.turn === null) return null;
+  const hand = g.hands[g.turn]!;
+  return hand.length === 1 ? { type: 'play', seat: g.turn, card: cardId(hand[0]!) } : null;
 }
 
 function randomSeed(): number {
