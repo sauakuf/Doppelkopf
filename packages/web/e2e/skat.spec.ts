@@ -84,6 +84,44 @@ test.describe('Skat', () => {
     await expect(sheet.getByText(/Wertung/)).toBeVisible();
   });
 
+  test('Bauernskat: nach dem Ende der Partie doch weiterspielen', async ({ page }) => {
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'bauernskat' }));
+    await page.getByRole('button', { name: 'Austeilen' }).click();
+    // Partie auf ein Spiel kürzen, damit der Test nicht sechs Spiele braucht.
+    await expect(page.locator('.stacks.mine')).toBeVisible();
+    await page.evaluate(() => {
+      const t = JSON.parse(localStorage.getItem('skat.bauern.v1')!);
+      localStorage.setItem('skat.bauern.v1', JSON.stringify({ ...t, games: 1 }));
+    });
+    await page.reload();
+    const close = page.getByRole('button', { name: 'Partie abschließen' });
+    await playSkat(page, () => close.isVisible());
+    await close.click();
+    await page.getByLabel('Weitere Spiele').selectOption('2');
+    await page.getByRole('button', { name: 'Doch weiterspielen' }).click();
+    await expect(page.getByText('Spiel 2 von 3')).toBeVisible();
+  });
+
+  test('Skat: nach dem Ende der Liste doch weiterspielen', async ({ page }) => {
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    // Vorspulen: Das laufende Spiel ist das letzte der Liste.
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
+    await page.evaluate(() => {
+      const t = JSON.parse(localStorage.getItem('skat.table.v1')!);
+      t.session.dealsDone = 5;
+      localStorage.setItem('skat.table.v1', JSON.stringify(t));
+    });
+    await page.reload();
+    const close = page.getByRole('button', { name: 'Liste abschließen' });
+    await playSkat(page, () => close.isVisible());
+    await close.click();
+    await page.getByLabel('Weitere Runden').selectOption('1');
+    await page.getByRole('button', { name: 'Doch weiterspielen' }).click();
+    await expect(page.getByText('Spiel 7 von 9')).toBeVisible();
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
+  });
+
   test('Alleinspieler: reizen, Skat aufnehmen, drücken und ansagen', async ({ page }) => {
     await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
     await page.getByRole('button', { name: 'Mischen und geben' }).click();

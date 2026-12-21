@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import {
   type BauernAction,
   type BauernKind,
@@ -18,7 +18,7 @@ import {
 import { BACK } from '../../table-info';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus, signed } from './labels';
-import { type BauernTable, BAUERN_BOT_NAME, bauernAct, bauernBotMove, bauernFinished, bauernNextGame, queueBauernLevel } from './skat-table';
+import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernBotMove, bauernFinished, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
 import { BAUERN_LEVEL_LABEL } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
@@ -145,6 +145,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }
 
 function BauernPanel({ table, act, setTable, deck, name, onNew }: { table: BauernTable; act: (a: BauernAction) => void; setTable: (t: BauernTable) => void; deck: SkatDeck; name: (s: number) => string; onNew: () => void }) {
   const g = table.game;
+  const [more, setMore] = useState(6);
   if (bauernFinished(table)) {
     const [a, b] = table.totals;
     return (
@@ -156,6 +157,17 @@ function BauernPanel({ table, act, setTable, deck, name, onNew }: { table: Bauer
           <button className="primary" autoFocus onClick={onNew}>
             Neue Partie
           </button>
+          <label>
+            Noch{' '}
+            <select aria-label="Weitere Spiele" value={more} onChange={(e) => setMore(Number(e.target.value))}>
+              {BAUERN_MORE_GAMES.map((n) => (
+                <option key={n} value={n}>
+                  {n} Spiele
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={() => setTable(bauernPlayOn(table, more))}>Doch weiterspielen</button>
         </div>
       </div>
     );

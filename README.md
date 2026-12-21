@@ -14,7 +14,8 @@ Aufbau:
 
 Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer,
 erreichbar über Zahnrad → „Spiel wechseln“. Spiellogik in `packages/skat-engine` (eigenes README),
-Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`.
+Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`. Nach dem Ende der Liste oder
+Partie geht es mit „Doch weiterspielen“ weiter; Skat online stimmt ab wie Doppelkopf (`src/more-rounds.ts`).
 
 ## Spiellogik (`@doppelkopf/engine`)
 

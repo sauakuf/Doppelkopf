@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ISKO_RULES, KNEIPE_RULES, createRng, randomBotAction } from '@doppelkopf/skat-engine';
-import { newSkatTable, skatAct, skatBotMove, skatNextGame, type SkatTable } from '../src/games/skat/skat-table';
+import { newSkatTable, skatAct, skatBotMove, skatNextGame, skatPlayOn, type SkatTable } from '../src/games/skat/skat-table';
 import { addListToBook, archiveEntry, listId, loadSkatArchive, loadSkatRatings, recordSkatList, skatKeys, skatStats } from '../src/games/skat/skat-stats';
 import { League } from '../../../server/league';
 import { openSqlite } from '../../../server/sqlite-node';
@@ -53,6 +53,16 @@ describe('Skat-Statistik', () => {
     expect(book.history.Du).toHaveLength(1);
     const again = addListToBook(book, archiveEntry(t.session, skatKeys(t.session, 0, t.levels), false));
     expect(again.book.history.Du).toHaveLength(2);
+  });
+
+  it('nach „Doch weiterspielen“ zählen nur die neuen Spiele, als eigene Liste', () => {
+    const first = playList(newSkatTable({ rules: ISKO_RULES, rounds: 1, levels: ['random', 'leicht'] }, 9), 9);
+    recordSkatList(first.session, 0, first.levels, false, listId(first.session));
+    const end = playList(skatPlayOn(first, 1), 10);
+    recordSkatList(end.session, 0, end.levels, false, listId(end.session));
+    const archive = loadSkatArchive();
+    expect(archive.map((l) => l.games.length)).toEqual([3, 3]);
+    expect(archive[0]!.totals.map((x, i) => x + archive[1]!.totals[i]!)).toEqual(end.session.totals);
   });
 });
 

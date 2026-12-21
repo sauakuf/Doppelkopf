@@ -10,7 +10,8 @@
 import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
-import { BOT_NAMES, type SkatTable, botDelay, playerAt, skatAct, skatBotMove, skatNextGame, startGame } from './skat-table';
+import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
+import { BOT_NAMES, type SkatTable, botDelay, playerAt, skatAct, skatBotMove, skatNextGame, skatPlayOn, startGame } from './skat-table';
 
 /**
  * Skat online: höchstens vier Menschen (zu viert setzt der Geber aus), Skat zu fünft fünf. Freie Plätze
@@ -27,6 +28,8 @@ export interface OnlineSkatTable extends SkatTable {
   tips?: boolean;
   /** Je Tischspieler: Spiele, die ein Computer für ihn gespielt hat (für die Rangliste). */
   standInGames?: number[];
+  /** Nach „Doch weiterspielen“: `standInGames` beim letzten Ende der Liste (schon gewertet). */
+  bookedStandInGames?: number[];
 }
 
 /** Gespeicherter Skat-Tisch am Server. */
@@ -181,6 +184,7 @@ export class SkatHostCore {
       quit: () => {},
       vote: () => {},
       withdraw: () => {},
+      more: (p, rounds) => this.more(p, rounds),
       presence: (p, online) => {
         // Zurück: Der Computer gibt den Platz wieder ab.
         if (online && this.table.standIns.includes(p)) this.setStandIn(p, false);
@@ -232,6 +236,11 @@ export class SkatHostCore {
     this.changed();
   }
 
+  /** Nach dem Ende der Liste: Tischspieler `p` möchte noch `rounds` Runden weiterspielen (0 = doch nicht). */
+  more(p: number, rounds: number) {
+    this.set({ ...this.table, session: voteMoreIn(this.table.session, p, rounds) });
+  }
+
   /** Wer noch „weiter“ drücken muss (verbunden und Mensch). */
   waitingFor(): number[] {
     return skatHumans(this.table).filter((h) => !this.table.session.players[h]!.computer && this.room.isOnline(h) && !this.ready.includes(h));
@@ -270,6 +279,10 @@ export class SkatHostCore {
       // Wer gerade vertreten wird, hat dieses Spiel nicht selbst gespielt.
       const standInGames = t.session.players.map((_, i) => (t.standInGames?.[i] ?? 0) + (t.standIns.includes(i) ? 1 : 0));
       return this.set({ ...skatNextGame(t), standIns: t.standIns, standInGames });
+    }
+    if (t.session.more && moreAgreedIn(t.session, skatHumans(t).filter((h) => !t.session.players[h]!.computer && this.room.isOnline(h)))) {
+      this.ready = [];
+      return this.set({ ...skatPlayOn(t, t.session.more.rounds), ...(t.standInGames ? { bookedStandInGames: t.standInGames } : {}) });
     }
     this.room.sendState((p) => skatViewFor(t, p) as never, this.ready, [], skatAttention(t, this.ready));
     this.schedule();

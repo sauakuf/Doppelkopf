@@ -215,6 +215,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
         me={0}
         act={(a) => core.act(0, a)}
         onNext={() => core.markReady(0, t.session.games.length)}
+        onMore={(rounds) => core.more(0, rounds)}
         nextLabel={core.ready.includes(0) && waiting.length ? `Warte auf ${waiting.map((p) => names[p]).join(', ')}` : undefined}
         deck={prefs.deck}
         onSheet={() => setSheet(true)}
@@ -263,6 +264,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
         me={st.player}
         act={(action: GameAction) => send({ t: 'act', action: action as never })}
         onNext={() => send({ t: 'ready', game: t.session.games.length })}
+        onMore={(rounds) => send({ t: 'more', rounds })}
         nextLabel={st.ready.includes(st.player) && waiting.length ? `Warte auf ${waiting.map((p) => names[p]).join(', ')}` : undefined}
         deck={prefs.deck}
         onSheet={() => setSheet(true)}

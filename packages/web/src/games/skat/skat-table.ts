@@ -26,11 +26,14 @@ import {
   dealBauern,
   dealCards,
   defaultBauernConfig,
+  extendSession,
   nextGame,
   recordGame,
   skatBotAction,
   tablePlaces,
 } from '@doppelkopf/skat-engine';
+
+import { isMoreRounds } from '../../more-rounds';
 
 const SKAT_TABLE_KEY = 'skat.table.v1';
 const BAUERN_TABLE_KEY = 'skat.bauern.v1';
@@ -125,6 +128,14 @@ export function skatNextGame(t: SkatTable): SkatTable {
   return { ...rest, session, levels, seed, ...startGame(session, seed) };
 }
 
+/** Nach dem Ende der Liste doch weiterspielen: noch `rounds` Runden, gleich das nächste Spiel geben. */
+export function skatPlayOn<T extends SkatTable>(t: T, rounds: number): T {
+  if (!t.session.finished || !isMoreRounds(rounds)) return t;
+  const session = extendSession(t.session, rounds);
+  const seed = randomSeed();
+  return { ...t, session, seed, ...startGame(session, seed) };
+}
+
 /** Stärke eines Computers (Tischspieler `player`, ab 1) für das nächste Geben vormerken; gleiche Stärke wie jetzt nimmt sie zurück. */
 export function queueSkatLevel(t: SkatTable, player: number, level: SkatBotLevel): SkatTable {
   if (player < 1 || player > t.levels.length) return t;
@@ -198,10 +209,23 @@ export function bauernNextGame(t: BauernTable): BauernTable {
   const totals: [number, number] = [t.totals[0] + r.scores[0], t.totals[1] + r.scores[1]];
   const { pendingLevel, ...rest } = t;
   const done = { ...rest, history, totals, level: pendingLevel ?? t.level };
-  if (bauernFinished(done)) return done;
+  return bauernFinished(done) ? done : bauernDeal(done);
+}
+
+/** Das nächste Spiel geben; der andere ist Geber. */
+function bauernDeal(t: BauernTable): BauernTable {
   const seed = randomSeed();
   const dealer = (t.game.config.dealer === 0 ? 1 : 0) as BauernSeat;
-  return { ...done, seed, game: createBauernGame(defaultBauernConfig(dealer, t.rules), dealBauern(seed)) };
+  return { ...t, seed, game: createBauernGame(defaultBauernConfig(dealer, t.rules), dealBauern(seed)) };
+}
+
+/** Auswahl beim Weiterspielen nach dem Ende der Partie (Anzahl weiterer Spiele). */
+export const BAUERN_MORE_GAMES = [2, 6, 10, 20] as const;
+
+/** Nach dem Ende der Partie doch weiterspielen: noch `games` Spiele, der Stand läuft weiter. */
+export function bauernPlayOn(t: BauernTable, games: number): BauernTable {
+  if (!bauernFinished(t) || !(BAUERN_MORE_GAMES as readonly number[]).includes(games)) return t;
+  return bauernDeal({ ...t, games: t.history.length + games });
 }
 
 /** Stärke des Computers für das nächste Geben vormerken; gleiche Stärke wie jetzt nimmt sie zurück. */
