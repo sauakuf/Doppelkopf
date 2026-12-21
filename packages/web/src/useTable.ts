@@ -18,7 +18,7 @@ import {
   newTable,
   quitAlone,
   resolveVote,
-  setBotLevel,
+  queueBotLevel,
   toggleQuit,
   withdrawVote,
   undoLastPlay,
@@ -147,7 +147,8 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const vote = useCallback((choice: QuitChoice) => setTable((t) => resolveVote(t, [choice])), []);
   const withdraw = useCallback(() => setTable((t) => withdrawVote(t)), []);
   const toggleQuitRequest = useCallback(() => setTable(toggleQuit), []);
-  const changeLevel = useCallback((player: number, level: BotLevel) => setTable((t) => setBotLevel(t, player, level)), []);
+  // Gegen Computer gilt eine neue Spielstärke erst ab dem nächsten Geben (`player` -1 = alle).
+  const changeLevel = useCallback((player: number, level: BotLevel) => setTable((t) => queueBotLevel(t, player, level)), []);
   const quitNow = useCallback((choice: QuitChoice) => setTable((t) => quitAlone(t, choice)), []);
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);

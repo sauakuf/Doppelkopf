@@ -416,6 +416,17 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .levels { margin: 4px 0 10px; padding-left: 18px; }
 .levels li { margin-bottom: 2px; }
 .lvl { font-size: 0.6875rem; color: var(--muted); font-weight: 400; }
+.lvl-wrap { position: relative; display: inline-block; }
+.lvl-btn { background: none; border: 1px dashed transparent; border-radius: 6px; padding: 1px 4px; cursor: pointer; font: inherit; font-size: 0.6875rem; color: var(--muted); }
+.lvl-btn:hover, .lvl-btn:focus-visible, .lvl-btn[aria-expanded="true"] { border-color: currentColor; }
+.lvl-btn.pending { color: inherit; font-weight: 600; }
+.lvl-caret { margin-left: 2px; font-size: 0.625rem; }
+.lvl-menu { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 45; display: flex; flex-direction: column; gap: 4px; width: max-content; min-width: 180px; max-width: min(260px, 90vw); padding: 10px; border-radius: 12px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); text-align: left; font-weight: 400; }
+.lvl-menu-head { font-size: 0.8125rem; font-weight: 700; margin-bottom: 2px; }
+.lvl-menu button { font: inherit; font-size: 0.875rem; text-align: left; padding: 6px 10px; min-height: 36px; border-radius: 8px; border: 1px solid rgba(34, 29, 20, 0.18); background: transparent; color: inherit; cursor: pointer; }
+.lvl-menu button.on { border-color: #1d5537; background: #1d5537; color: #fff; font-weight: 600; }
+.lvl-now { opacity: 0.75; }
+.lvl-menu-note { font-size: 0.75rem; line-height: 1.35; opacity: 0.85; margin-top: 2px; white-space: normal; }
 
 /* Regelwahl in „Neue Runde“ */
 .rules .rule-details { margin: 8px 0; }

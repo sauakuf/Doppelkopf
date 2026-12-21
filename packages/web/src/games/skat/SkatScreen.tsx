@@ -9,6 +9,8 @@ import {
   type GameAction,
   type GameState,
   type Seat,
+  type SkatBotLevel,
+  SKAT_BOT_LEVELS,
   canSchieben,
   cardId,
   checkDeclaration,
@@ -30,7 +32,9 @@ import {
 import { BACK } from '../../table-info';
 import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, signed } from './labels';
-import { type SkatTable, botDelay, humanSeat, skatAct, skatBotMove, skatName, skatNextGame } from './skat-table';
+import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, skatBotMove, skatName, skatNextGame } from './skat-table';
+import { SKAT_LEVEL_LABEL } from './SkatSetup';
+import { LevelMenu } from '../../components/LevelMenu';
 import { useBotLoop } from './useBotLoop';
 import { TrickZone, shownTrick } from './TrickZone';
 import { type SkatTip, skatTip } from './skat-tips';
@@ -73,7 +77,8 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(table, paused || (prefs.speech && prefs.speechWait && speaking), skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
-  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} deck={deck} onNew={onNew} onSheet={onSheet} tips={tips} />;
+  // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
+  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} deck={deck} onNew={onNew} onSheet={onSheet} tips={tips} onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
 }
 
 export interface SkatBoardProps {
@@ -92,10 +97,12 @@ export interface SkatBoardProps {
   onSheet: () => void;
   /** Knopf „💡 Tipp“ anbieten. */
   tips?: boolean;
+  /** Gegen Computer: Stärke eines Computers für das nächste Geben vormerken (Menü neben dem Namen). */
+  onLevel?: (player: number, level: SkatBotLevel) => void;
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, onSheet, tips = false }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, onSheet, tips = false, onLevel }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -197,6 +204,16 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
           <div key={s} className={`opp ${posOf(s, pov, n)}`}>
             <div className={`seatinfo ${g.turn === s ? 'active' : ''}`}>
               <b>{name(s)}</b>
+              {onLevel && table.session.players[playerAt(table, s)]?.computer && table.levels[playerAt(table, s) - 1] && (
+                <LevelMenu
+                  name={name(s)}
+                  level={table.levels[playerAt(table, s) - 1]!}
+                  pending={table.pendingLevels?.[playerAt(table, s)]}
+                  levels={SKAT_BOT_LEVELS}
+                  labels={SKAT_LEVEL_LABEL}
+                  onPick={(l) => onLevel(playerAt(table, s), l)}
+                />
+              )}
               <span className="badges">
                 <span className="badge quiet">{roleOf(g, s)}</span>
                 {s === hinterhandOf(g) && dealerPlays && <span className="badge quiet">gibt</span>}

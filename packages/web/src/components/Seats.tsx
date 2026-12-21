@@ -1,6 +1,8 @@
 import { type GameState, type Seat, cardId, cardLabel, knownParty, sortHand } from '@doppelkopf/engine';
 import { LEVEL_LABEL } from './Setup';
-import { type Table, levelOf } from '../useTable';
+import { type Table, levelOf, levelTargets } from '../useTable';
+import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
+import { LevelMenu } from './LevelMenu';
 import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
 
 const FINDING_SHORT = { erster: 'erster Stich', fehl: 'Fehlstich', trumpf: 'Trumpfstich' } as const;
@@ -42,7 +44,9 @@ export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: 
   );
 }
 
-export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; active: boolean }) {
+export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat: Seat; active: boolean; onLevel?: (player: number, level: BotLevel) => void }) {
+  const player = table.next.seatPlayers[seat]!;
+  const canPick = !!onLevel && seat !== table.human && levelTargets(table).includes(player);
   const g = table.game;
   const won = g.tricks.filter((t) => t.winner === seat);
   const showTricks = g.config.rules.showTrickCount !== false;
@@ -51,8 +55,10 @@ export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; ac
     <div className={`seatinfo ${active ? 'active' : ''}`}>
       <strong>{nameOf(table, seat)}</strong>
       <SeatEmoji player={table.next.seatPlayers[seat]} />
-      {seat !== table.human && table.session.players[table.next.seatPlayers[seat]!]?.level && (
-        <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
+      {canPick ? (
+        <LevelMenu name={nameOf(table, seat)} level={levelOf(table, seat)} pending={table.pendingLevels?.[player]} levels={BOT_LEVELS} labels={LEVEL_LABEL} onPick={(l) => onLevel!(player, l)} />
+      ) : (
+        seat !== table.human && table.session.players[player]?.level && <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
       )}
       {g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
       {(showTricks || (showEyes && seat === table.human && won.length > 0)) && (
@@ -68,13 +74,13 @@ export function SeatInfo({ table, seat, active }: { table: Table; seat: Seat; ac
 }
 
 /** Gegner mit verdeckten Karten, im Tutorial auf Wunsch mit offenen. */
-export function Opponent({ table, seat, active, open = false }: { table: Table; seat: Seat; active: boolean; open?: boolean }) {
+export function Opponent({ table, seat, active, open = false, onLevel }: { table: Table; seat: Seat; active: boolean; open?: boolean; onLevel?: (player: number, level: BotLevel) => void }) {
   const g = table.game;
   const n = g.hands[seat]!.length;
   const scheme = g.contract?.type === 'solo' ? g.contract.kind : 'karo';
   return (
     <div className={`opp ${POS[posOf(seat, table.human)]}`}>
-      <SeatInfo table={table} seat={seat} active={active} />
+      <SeatInfo table={table} seat={seat} active={active} onLevel={onLevel} />
       {open ? (
         <div className="openhand" role="group" aria-label={`Karten von ${nameOf(table, seat)}`}>
           {sortHand(g.hands[seat]!, scheme, g.schweine).map((c) => (

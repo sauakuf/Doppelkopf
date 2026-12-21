@@ -45,6 +45,12 @@ export interface Table {
   human: Seat;
   /** Vor dem nächsten Geben wird abgestimmt, ob und wie die Runde vorzeitig endet. */
   pendingVote?: boolean;
+  /**
+   * Allein gegen Computer: vorgemerkte Spielstärken (Teilnehmer → Stärke), die erst ab dem nächsten
+   * Geben gelten. So lässt sich ein Computer nicht mitten im Spiel schwächer stellen, nachdem er ein
+   * Solo oder eine Absage gemacht hat.
+   */
+  pendingLevels?: Record<number, BotLevel>;
 }
 
 /** Wer gerade handeln muss (auch in den Armut-Phasen), oder null. */
@@ -156,10 +162,36 @@ export function newOnlineTable(names: string[], rounds: number, seed = randomSee
  */
 export function advance(t: Table, seed = randomSeed()): Table {
   if (t.game.phase !== 'finished' || t.pendingVote) return t;
-  const session = recordGame(t.session, t.game, t.next);
-  if (quitVoteDue(session)) return { ...t, session, pendingVote: true };
-  return startGame(session, seed) ?? { ...t, session };
+  // Vorgemerkte Spielstärken erst nach dem Verbuchen übernehmen: Das beendete Spiel lief noch mit den alten.
+  const session = withPendingLevels(recordGame(t.session, t.game, t.next), t.pendingLevels);
+  const { pendingLevels: _, ...rest } = t;
+  if (quitVoteDue(session)) return { ...rest, session, pendingVote: true };
+  return startGame(session, seed) ?? { ...rest, session };
 }
+
+function withPendingLevels(s: SessionState, pending: Record<number, BotLevel> | undefined): SessionState {
+  if (!pending || !Object.keys(pending).length) return s;
+  return { ...s, players: s.players.map((p, i) => (p.computer && pending[i] ? { ...p, level: pending[i] } : p)) };
+}
+
+/**
+ * Allein gegen Computer: Spielstärke für das nächste Geben vormerken (`player` -1 = alle Computer).
+ * Die gleiche Stärke wie jetzt nimmt eine Vormerkung zurück.
+ */
+export function queueBotLevel(t: Table, player: number, level: BotLevel): Table {
+  const targets = levelTargets(t).filter((i) => player === -1 || i === player);
+  if (!targets.length) return t;
+  const pendingLevels = { ...t.pendingLevels };
+  for (const i of targets) {
+    if ((t.session.players[i]!.level ?? 'mittel') === level) delete pendingLevels[i];
+    else pendingLevels[i] = level;
+  }
+  const { pendingLevels: _, ...rest } = t;
+  return Object.keys(pendingLevels).length ? { ...rest, pendingLevels } : rest;
+}
+
+/** Stärke, die ein Computer ab dem nächsten Geben hat (vorgemerkt oder unverändert). */
+export const nextLevelOf = (t: Table, player: number): BotLevel => t.pendingLevels?.[player] ?? t.session.players[player]?.level ?? 'mittel';
 
 /** Abstimmung auswerten und danach geben oder die Runde beenden. */
 export function resolveVote(t: Table, votes: readonly QuitChoice[], seed = randomSeed()): Table {
