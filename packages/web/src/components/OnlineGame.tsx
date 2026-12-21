@@ -10,6 +10,7 @@ import { ruleErrors } from '../rules';
 import { withOwnTag } from '../own-rules';
 import { setErrorContext } from '../error-report';
 import { AwayBar, ClientNetNote } from './AwayBar';
+import { ReloadCards, reloadAsHost } from './ReloadCards';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { ChatContext, type OnlineChat } from './Chat';
 import type { ChatMsg } from '../net/protocol';
@@ -122,7 +123,12 @@ function HostGame({
         statsMode="gastgeber"
         prefs={prefs}
         paused={paused}
-        tools={<span className="online-chip">Online · {s.code}</span>}
+        tools={
+          <>
+            <span className="online-chip">Online · {s.code}</span>
+            <ReloadCards onReload={() => reloadAsHost(s)} />
+          </>
+        }
         seatTools={<EmojiButton onPick={(e) => s.room.emoji(0, e)} />}
         menu={
           <>
@@ -250,7 +256,12 @@ function ClientGame({
         statsMode={secret ? 'server' : 'mitspieler'}
         prefs={prefs}
         paused={paused}
-        tools={<span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>}
+        tools={
+          <>
+            <span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>
+            <ReloadCards onReload={() => s.link.refresh()} />
+          </>
+        }
         seatTools={<EmojiButton onPick={(e) => s.link.send({ t: 'emoji', e })} />}
         menu={
           <>

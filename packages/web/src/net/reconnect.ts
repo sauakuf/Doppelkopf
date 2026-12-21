@@ -6,8 +6,13 @@ export type LinkState = 'online' | 'reconnecting';
 export interface LiveLink extends Link {
   /** Verbindung weg (reconnecting) oder wieder da (online). */
   onStatus(cb: (s: LinkState) => void): void;
-  /** Sofort neu verbinden versuchen (z. B. wenn das Gerät wieder online ist). */
+  /** Gerät wieder online oder App wieder vorn: sofort neu verbinden, oder prüfen, ob die Verbindung noch lebt. */
   retryNow(): void;
+  /**
+   * Alles neu holen („Karten neu laden“): Der Tisch schickt den letzten Stand noch einmal. Kommt keine
+   * Antwort, wird die Verbindung neu aufgebaut. Liefert, ob ein frischer Stand angekommen ist.
+   */
+  refresh(): Promise<boolean>;
 }
 
 export interface ReconnectOptions {
@@ -18,6 +23,11 @@ export interface ReconnectOptions {
   timer?: { set(f: () => void, ms: number): unknown; clear(id: unknown): void; now(): number };
 }
 
+/** So lange darf der Tisch für eine Antwort brauchen, bevor die Verbindung als tot gilt. */
+const ANSWER_MS = 4000;
+/** So lange wartet „Karten neu laden“ insgesamt (auch auf eine neue Verbindung). */
+const REFRESH_MS = 15_000;
+
 const DEFAULT_TIMER = { set: (f: () => void, ms: number) => setTimeout(f, ms), clear: (id: unknown) => clearTimeout(id as number), now: () => Date.now() };
 
 /**
@@ -25,6 +35,10 @@ const DEFAULT_TIMER = { set: (f: () => void, ms: number) => setTimeout(f, ms), c
  * demselben Erkennungszeichen) erneut geschickt. Der Tisch erkennt den Spieler daran und gibt ihm
  * seinen Platz und seinen letzten Stand zurück. Beendet ist die Verbindung erst, wenn man selbst
  * schließt, der Tisch „bye“ schickt oder es zu lange nicht klappt.
+ *
+ * Eine Verbindung kann auch tot sein, ohne dass das Gerät es merkt (Netzwechsel, Handy war gesperrt): Dann
+ * kommt kein neuer Stand mehr, und eigene Züge gehen ins Leere. Deshalb wird nach jedem eigenen Zug und beim
+ * Zurückkommen in die App geprüft, ob der Tisch noch antwortet; wenn nicht, wird neu verbunden.
  */
 export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: unknown, opts: ReconnectOptions = {}): LiveLink {
   // `hello` darf eine Funktion sein: Dann wird es bei jedem Verbinden neu gebildet (z. B. „liegt im Hintergrund“).
@@ -44,16 +58,59 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
   let attempt = 0;
   let pending: unknown = null;
   let trying = false;
+  let check: unknown = null;
+  /** Wer auf den nächsten Stand wartet (`refresh`). */
+  let waiting: ((ok: boolean) => void)[] = [];
 
   const deliver = (m: unknown) => {
-    if (m && typeof m === 'object' && (m as { t?: string }).t === 'bye') final = true;
+    const kind = m && typeof m === 'object' ? (m as { t?: string }).t : undefined;
+    if (kind === 'bye') final = true;
+    const fresh = kind === 'state' || kind === 'lobby';
+    if (fresh) stopCheck();
     if (subs.length) subs.forEach((f) => f(m));
     else queue.push(m);
+    if (fresh) settle(true);
+  };
+  const settle = (ok: boolean) => {
+    const w = waiting;
+    waiting = [];
+    w.forEach((f) => f(ok));
+  };
+  const stopCheck = () => {
+    if (check != null) timer.clear(check);
+    check = null;
+  };
+  /** Kommt in dieser Zeit kein Stand, `then` ausführen. */
+  const expectAnswer = (then: () => void) => {
+    stopCheck();
+    check = timer.set(() => {
+      check = null;
+      then();
+    }, ANSWER_MS);
+  };
+  /** Den Tisch nach dem letzten Stand fragen; ohne Antwort ist die Verbindung tot und wird ersetzt. */
+  const verify = () => {
+    if (!cur || done) return;
+    // Erst die Uhr stellen: Die Antwort kann sofort kommen.
+    expectAnswer(replace);
+    cur.send({ t: 'sync' });
+  };
+  const replace = () => {
+    const old = cur;
+    if (!old || done) return;
+    cur = null;
+    old.close();
+    lostAt = timer.now();
+    attempt = 0;
+    status.forEach((f) => f('reconnecting'));
+    void tryOnce();
   };
   const finish = () => {
     if (done) return;
     done = true;
     if (pending != null) timer.clear(pending);
+    stopCheck();
+    settle(false);
     closers.forEach((f) => f());
   };
   const use = (l: Link) => {
@@ -62,6 +119,7 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
     l.onClose(() => {
       if (cur !== l) return;
       cur = null;
+      stopCheck();
       if (byUser || final || done) return finish();
       lostAt = timer.now();
       attempt = 0;
@@ -95,10 +153,23 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
     }
   };
 
+  const retryNow = () => {
+    if (done) return;
+    if (cur) return verify();
+    if (pending != null) timer.clear(pending);
+    pending = null;
+    void tryOnce();
+  };
+
   use(first);
   first.send(greet());
   return {
-    send: (m) => cur?.send(m),
+    send: (m) => {
+      if (!cur) return;
+      // Auf jeden Zug folgt ein neuer Stand. Bleibt er aus, nachfragen.
+      if (m && typeof m === 'object' && (m as { t?: string }).t === 'act' && check == null) expectAnswer(verify);
+      cur.send(m);
+    },
     onMessage: (cb) => {
       subs.push(cb);
       while (queue.length) cb(queue.shift());
@@ -110,11 +181,20 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
       if (cur) cur.close();
       else finish();
     },
-    retryNow: () => {
-      if (done || cur) return;
-      if (pending != null) timer.clear(pending);
-      pending = null;
-      void tryOnce();
-    },
+    retryNow,
+    refresh: () =>
+      new Promise<boolean>((resolve) => {
+        if (done) return resolve(false);
+        const limit = timer.set(() => {
+          waiting = waiting.filter((f) => f !== finished);
+          resolve(false);
+        }, REFRESH_MS);
+        const finished = (ok: boolean) => {
+          timer.clear(limit);
+          resolve(ok);
+        };
+        waiting.push(finished);
+        retryNow();
+      }),
   };
 }

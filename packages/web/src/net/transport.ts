@@ -22,6 +22,8 @@ export interface HostEndpoint {
   onError(cb: (text: string) => void): void;
   /** Nach einer Unterbrechung wieder verbunden (dann den letzten Stand neu schicken). */
   onResume?(cb: () => void): void;
+  /** Verbindung zum Server vorsorglich erneuern („Karten neu laden“). Liefert, ob es geklappt hat (danach kommt `onResume`). */
+  refresh?(): Promise<boolean>;
   close(): void;
 }
 
@@ -136,6 +138,7 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
   const clients = new Map<string, { msg: ((m: unknown) => void)[]; close: (() => void)[] }>();
   let ws: WebSocket = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=host&hk=${key}`));
   let closedByUser = false;
+  let renewing = false;
   const dropClient = (id: string) => {
     clients.get(id)?.close.forEach((f) => f());
     clients.delete(id);
@@ -166,7 +169,8 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
       else clients.get(id)?.msg.forEach((f) => f(m.data));
     };
     sock.onclose = () => {
-      if (closedByUser || sock !== ws) return;
+      // Beim Erneuern schließt der Server die alte Verbindung selbst.
+      if (closedByUser || renewing || sock !== ws) return;
       void resume();
     };
   };
@@ -189,8 +193,42 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
     emitError('Die Verbindung zum Server ist abgebrochen.');
     for (const id of [...clients.keys()]) dropClient(id);
   };
+  /** Neue Verbindung öffnen und erst wechseln, wenn der Server sie als Gastgeber angenommen hat. */
+  const refresh = async (): Promise<boolean> => {
+    if (closedByUser || renewing || ws.readyState !== WebSocket.OPEN) return false;
+    renewing = true;
+    const old = ws;
+    let next: WebSocket | null = null;
+    try {
+      const sock = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=host&hk=${key}`));
+      next = sock;
+      await new Promise<void>((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error('Der Server antwortet nicht.')), 5000);
+        sock.onclose = () => reject(new Error('Der Server hat abgelehnt.'));
+        sock.onmessage = (e) => {
+          clearTimeout(t);
+          if ((JSON.parse(String(e.data)) as { type?: string }).type !== 'sync') return reject(new Error('Der Server hat abgelehnt.'));
+          ws = sock;
+          wire(sock);
+          sock.onmessage?.(e);
+          resolve();
+        };
+      });
+      old.close();
+      if (closedByUser) sock.close();
+      return true;
+    } catch {
+      // Ein älterer Server nimmt keine zweite Verbindung an: dann bleibt die alte.
+      next?.close();
+      return false;
+    } finally {
+      renewing = false;
+      if (!closedByUser && ws.readyState !== WebSocket.OPEN && ws.readyState !== WebSocket.CONNECTING) void resume();
+    }
+  };
   wire(ws);
   return {
+    refresh,
     onLink: (cb) => links.push(cb),
     onError: (cb) => errors.push(cb),
     onResume: (cb) => resumed.push(cb),
