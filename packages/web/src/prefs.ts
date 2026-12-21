@@ -1,3 +1,4 @@
+import { setFaviconColor } from './favicon';
 import { useEffect, useState } from 'react';
 import { DEFAULT_NORMAL_ORDER, type FaceId, SIDE_SORTS, type SideSort, normalizeOrder } from './sort';
 import { REMINDER_SOUNDS } from './notify';
@@ -71,6 +72,8 @@ export interface Prefs {
   animate: boolean;
   /** Ansagen: hinter einem Knopf aufklappen oder immer als Zeile zeigen. */
   announceMode: 'klappe' | 'zeile';
+  /** Ansagen: nur die nächste erlaubte Stufe zeigen (z. B. erst „Re“, danach „keine 90“), in beiden Varianten. */
+  announceNextOnly: boolean;
   /** Sekunden (0–5), die nach einer An- oder Absage keine Karte gelegt werden kann. */
   blockSeconds: number;
   /** Sekunden (1–30) zwischen der letzten Karte eines Spiels und dem Öffnen der Abrechnung. */
@@ -154,7 +157,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -178,6 +181,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     highlightHighest: bool('highlightHighest'),
     animate: bool('animate'),
     announceMode: pick(r.announceMode, ['klappe', 'zeile'] as const, d.announceMode),
+    announceNextOnly: bool('announceNextOnly'),
     blockSeconds: pick(r.blockSeconds, [0, 1, 2, 3, 4, 5], d.blockSeconds),
     reportDelaySec: pick(r.reportDelaySec, REPORT_DELAYS, d.reportDelaySec),
     notifyVisual: bool('notifyVisual'),
@@ -243,7 +247,9 @@ export function usePrefs() {
     if (prefs.colorProfile === 'kontrast') root.dataset.tone = 'dark';
     root.style.setProperty('--page', t.bg);
     root.style.setProperty('--accent', t.accent);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', prefs.colorProfile === 'kontrast' ? '#000000' : t.swatch);
+    const pageColor = prefs.colorProfile === 'kontrast' ? '#000000' : t.swatch;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pageColor);
+    setFaviconColor(pageColor);
   }, [prefs]);
   const update = (p: Partial<Prefs>) => setPrefs((old) => ({ ...old, ...p }));
   return { prefs, update };

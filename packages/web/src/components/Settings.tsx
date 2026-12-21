@@ -64,13 +64,13 @@ const onOff = (on: boolean) => (on ? 'an' : 'aus');
 const secs = (s: number) => (s === 0 ? 'aus' : s < 60 ? `${s} s` : `${s / 60} min`);
 
 /** Eine Zeile je Thema: was gerade eingestellt ist (zugeklappt sichtbar). */
-export function groupSummary(g: SettingGroup, p: Prefs): string {
+export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): string {
   const name = <T extends { id: string; name: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.name ?? id;
   switch (g) {
     case 'aussehen':
       return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch'].join(' · ');
     case 'bedienung':
-      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
+      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', ...(p.announceNextOnly ? ['nur nächste Stufe'] : []), tipsBlocked ? 'Tipps am Tisch aus' : `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
     case 'ansagen':
       return [`Einblendung ${onOff(p.notifyVisual)}`, `Ton ${onOff(p.notifySound)}`, p.blockSeconds ? `${p.blockSeconds} s Sperre` : 'keine Sperre', ...(p.vibrate ? ['Vibrieren'] : [])].join(' · ');
     case 'erinnerungen':
@@ -86,11 +86,12 @@ export function groupSummary(g: SettingGroup, p: Prefs): string {
 /**
  * `only`: nur diese Einstellungen zeigen (Skat nutzt die, die dort wirken: Hintergrund, Kartenbild, Schrift …).
  * Dann fehlen auch die Doppelkopf-Zeilen unter „Häufig“, dort steht nur `game`.
+ * `tipsBlocked`: Der Online-Tisch gibt einem keine Tipps; die Tipp-Einstellungen sind dann ausgegraut.
  */
-export function Settings({ prefs, update, onClose, game, only }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; only?: readonly string[] }) {
+export function Settings({ prefs, update, onClose, game, only, tipsBlocked = false }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; only?: readonly string[]; tipsBlocked?: boolean }) {
   const [open, setOpen] = useState<SettingGroup | null>(null);
   const [query, setQuery] = useState('');
-  const items = settingItems(prefs, update).filter((it) => !only || only.includes(it.id));
+  const items = settingItems(prefs, update, tipsBlocked).filter((it) => !only || only.includes(it.id));
   const searching = query.trim() !== '';
   const hits = searching ? items.filter((it) => matches(it, query)) : items;
   const gameHit = !searching || (!!game && matches(GAME_SEARCH, query)) || matches(COMMON_SEARCH, query);
@@ -147,7 +148,7 @@ export function Settings({ prefs, update, onClose, game, only }: { prefs: Prefs;
             >
               <span className="gt">
                 <b>{g.name}</b>
-                <span className="small">{searching ? (empty ? 'kein Treffer' : `${mine.length} Treffer`) : only ? items.filter((it) => it.group === g.id).map((it) => it.title).join(' · ') : groupSummary(g.id, prefs)}</span>
+                <span className="small">{searching ? (empty ? 'kein Treffer' : `${mine.length} Treffer`) : only ? items.filter((it) => it.group === g.id).map((it) => it.title).join(' · ') : groupSummary(g.id, prefs, tipsBlocked)}</span>
               </span>
               <span className="chev" aria-hidden="true">
                 {expanded ? '▴' : '▾'}
@@ -177,10 +178,10 @@ export function Settings({ prefs, update, onClose, game, only }: { prefs: Prefs;
 }
 
 /** Alle Einstellungen als Liste; die Reihenfolge innerhalb eines Themas ist die Anzeigereihenfolge. */
-export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
-  const check = (key: keyof Prefs, label: ReactNode) => (
-    <label className="check">
-      <input type="checkbox" checked={prefs[key] as boolean} onChange={(e) => update({ [key]: e.target.checked })} />
+export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false): SettingItem[] {
+  const check = (key: keyof Prefs, label: ReactNode, disabled = false) => (
+    <label className={disabled ? 'check off' : 'check'}>
+      <input type="checkbox" disabled={disabled} checked={prefs[key] as boolean} onChange={(e) => update({ [key]: e.target.checked })} />
       <span>{label}</span>
     </label>
   );
@@ -307,16 +308,19 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
       id: 'announceMode',
       group: 'bedienung',
       title: 'An- und Absagen',
-      keys: 'ansage absage re kontra keine 90 knopf zeile aufklappen',
+      keys: 'ansage absage re kontra keine 90 knopf zeile aufklappen naechste stufe nur eine',
       body: (
-        <div className="choices">
-          {(['klappe', 'zeile'] as const).map((m) => (
-            <button key={m} className="choice" aria-pressed={prefs.announceMode === m} onClick={() => update({ announceMode: m })}>
-              <DemoAnnounce mode={m} />
-              {m === 'klappe' ? 'Aufklappen über Knopf' : 'Immer als Zeile'}
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="choices">
+            {(['klappe', 'zeile'] as const).map((m) => (
+              <button key={m} className="choice" aria-pressed={prefs.announceMode === m} onClick={() => update({ announceMode: m })}>
+                <DemoAnnounce mode={m} nextOnly={prefs.announceNextOnly} />
+                {m === 'klappe' ? 'Aufklappen über Knopf' : 'Immer als Zeile'}
+              </button>
+            ))}
+          </div>
+          {check('announceNextOnly', 'Nur die nächste Stufe zeigen (erst „Re“ oder „Kontra“, danach „keine 90“ und so weiter)')}
+        </>
       ),
     },
     {
@@ -345,19 +349,22 @@ export function settingItems(prefs: Prefs, update: Update): SettingItem[] {
       keys: 'tipp hilfe vorschlag legeempfehlung computer schwer profi karte lernen',
       body: (
         <>
+          {tipsBlocked && <p className="small">An diesem Tisch sind Tipps für dich ausgeschaltet. Das wurde beim Eröffnen des Tisches festgelegt.</p>}
           {check(
             'tips',
             <>
               Tipp-Knopf beim Spielen
               <span className="small"> (zeigt, welche Karte der Computer legen würde; einmal oder dauerhaft)</span>
             </>,
+            tipsBlocked,
           )}
           {check(
             'tipsProfi',
             <>
               Tipps vom Computer „Meister“
-              <span className="small"> (stärker; aus: „Könner“, etwas schneller)</span>
+              <span className="small"> (mit Häkchen: bessere Tipps, dauern etwas länger; ohne Häkchen: Tipps von der schwächeren Stufe „Könner“, dafür schneller)</span>
             </>,
+            tipsBlocked,
           )}
         </>
       ),

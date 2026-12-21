@@ -78,6 +78,8 @@ interface GameScreenProps {
   paused: boolean;
   /** Zusätzliche Knöpfe, die in der Kopfzeile sichtbar bleiben. */
   tools: ReactNode;
+  /** Rechts neben der eigenen Sitzanzeige (Name, Stiche, Partei), z. B. der Emoji-Knopf. */
+  seatTools?: ReactNode;
   /** Einträge für das Zahnrad-Menü unter „Einstellungen“ (Neue Runde, Online spielen …). */
   menu?: ReactNode;
   /** Neue Runde einrichten (nach dem Rundenende). */
@@ -88,7 +90,7 @@ interface GameScreenProps {
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
   const { table, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
   const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
@@ -292,7 +294,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
 
   const myParty = g.parties[h] ?? null;
   const announcements = !standIn && g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
-  // Gezählt werden Gaben: nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
+  // Gezählt wird jedes Spiel, auch ein Pflichtsolo: nur nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
@@ -452,7 +454,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           </Trick>
           {tutorial?.hint && !hintInMiddle && <div className="hint inline">{tutorial.hint}</div>}
           <div className={`me ${nudge ? 'nudge' : ''}`}>
-            <SeatInfo table={table} seat={h} active={actor === h} />
+            <div className="me-head">
+              <SeatInfo table={table} seat={h} active={actor === h} />
+              {seatTools}
+            </div>
             {selecting > 0 && !autoGive && (
               <div className="selectbar">
                 <span>
@@ -503,6 +508,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
               {announcements.length > 0 && myParty && (
                 <AnnounceBar
                   mode={prefs.announceMode}
+                  nextOnly={prefs.announceNextOnly}
                   levels={announcements}
                   party={myParty}
                   onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
@@ -607,7 +613,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
           onWithdraw={withdraw}
         />
       )}
-      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} />}
+      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay ? undefined : ctl.more} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog
@@ -623,7 +629,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
       )}
       {settingsOpen && (
         <Loading>
-          <Settings prefs={prefs} update={updatePrefs} game={gameSettings} onClose={() => setSettingsOpen(false)} />
+          <Settings prefs={prefs} update={updatePrefs} game={gameSettings} tipsBlocked={online && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
         </Loading>
       )}
     </div>

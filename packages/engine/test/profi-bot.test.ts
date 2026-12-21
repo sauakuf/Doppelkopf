@@ -32,7 +32,7 @@ describe('Profi', () => {
       expect(s.phase).toBe('finished');
       expect(s.result!.scores.reduce((a, b) => a + b, 0)).toBe(0);
     }
-  });
+  }, 60000); // Als Solist rechnet Profi beim Ausspielen länger (`soloPlan`).
 
   it('ohne Zusatzregeln spielt er genau wie Schwer', () => {
     const saved = { ...PROFI_TUNING };

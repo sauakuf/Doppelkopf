@@ -32,10 +32,10 @@ import {
 import { BACK } from '../../table-info';
 import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, signed } from './labels';
-import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, skatBotMove, skatName, skatNextGame } from './skat-table';
+import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, skatBotMove, skatLastCard, skatName, skatNextGame } from './skat-table';
 import { SKAT_LEVEL_LABEL } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
-import { useBotLoop } from './useBotLoop';
+import { useBotLoop, useLastCard } from './useBotLoop';
 import { TrickZone, shownTrick } from './TrickZone';
 import { type SkatTip, skatTip } from './skat-tips';
 
@@ -76,7 +76,9 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
   const prefs = useContext(PrefsCtx);
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(table, paused || (prefs.speech && prefs.speechWait && speaking), skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
+  const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
+  useBotLoop(table, waiting, skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
+  useLastCard(table, waiting, skatLastCard, (a) => setTable(skatAct(table, a)));
   // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
   return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} deck={deck} onNew={onNew} onSheet={onSheet} tips={tips} onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
 }

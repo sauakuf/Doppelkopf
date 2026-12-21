@@ -127,6 +127,76 @@ describe('Server-Tisch (geheim)', () => {
     expect(board.players.map((p) => p.name).sort()).toEqual(['Computer (leicht)', 'Till']);
     expect(board.history[tillAcc.id]).toHaveLength(1);
   });
+
+  it('spielt nach dem Rundenende weiter, sobald alle zustimmen, und wertet nur die neuen Spiele', () => {
+    const { clock, flush } = fakeClock();
+    const finished: FinishedGame[] = [];
+    const table = new SecretTable(clock, (g) => finished.push(g));
+    const players = [socket(), socket()];
+    players.forEach((p, i) => {
+      table.connect(p.ws);
+      p.send({ t: 'hello', name: ['Till', 'Anna'][i], token: `t${i}` });
+    });
+    const [till, anna] = players as [ReturnType<typeof socket>, ReturnType<typeof socket>];
+    till.send({ t: 'start', rounds: 1, level: 'leicht' });
+    const session = () => table.core!.table.session;
+    const playToEnd = () => {
+      for (let i = 0; i < 5000 && !session().finished; i++) {
+        flush();
+        const full = table.core!.table;
+        if (full.session.finished) break;
+        if (full.game.phase === 'finished') {
+          players.forEach((p) => p.send({ t: 'ready', game: full.session.games.length }));
+          continue;
+        }
+        const p = full.next.seatPlayers[actorOf(full.game)!]!;
+        if (p > 1) continue;
+        players[p]!.send({ t: 'act', action: botAction(players[p]!.last()!.table.game, full.next.seatPlayers.indexOf(p) as Seat, 'leicht') });
+      }
+      expect(session().finished).toBe(true);
+    };
+    // Vor dem Ende bewirkt der Wunsch nichts.
+    till.send({ t: 'more', rounds: 1 });
+    expect(session().more).toBeUndefined();
+    playToEnd();
+    const before = session();
+    till.send({ t: 'more', rounds: 99 });
+    expect(session().more).toBeUndefined();
+    till.send({ t: 'more', rounds: 4 });
+    expect(anna.last()!.table.session.more).toEqual({ rounds: 4, yes: [0] });
+    till.send({ t: 'more', rounds: 0 });
+    expect(session().more).toBeUndefined();
+    till.send({ t: 'more', rounds: 4 });
+    // Andere Anzahl: neuer Vorschlag, Till muss neu zustimmen.
+    anna.send({ t: 'more', rounds: 1 });
+    expect(session().finished).toBe(true);
+    till.send({ t: 'more', rounds: 1 });
+    expect(session().finished).toBe(false);
+    expect(session().more).toBeUndefined();
+    expect(anna.last()!.table.game.phase).not.toBe('finished');
+    playToEnd();
+    expect(finished).toHaveLength(2);
+    expect(finished[1]!.totals.map((x, p) => Math.round((x + finished[0]!.totals[p]!) * 100) / 100)).toEqual(session().totals);
+    expect(finished[1]!.deals).toBeLessThanOrEqual(session().games.length - before.games.length);
+  });
+
+  it('wer nicht weiterspielen will und geht, hält die anderen nicht auf', () => {
+    const { clock } = fakeClock();
+    const table = new SecretTable(clock);
+    const till = socket();
+    const anna = socket();
+    table.connect(till.ws);
+    till.send({ t: 'hello', name: 'Till', token: 't' });
+    table.connect(anna.ws);
+    anna.send({ t: 'hello', name: 'Anna', token: 'a' });
+    till.send({ t: 'start', rounds: 1, level: 'leicht' });
+    const core = table.core!;
+    core.table = { ...core.table, session: { ...core.table.session, finished: true, dealsDone: 4 } };
+    till.send({ t: 'more', rounds: 1 });
+    expect(core.table.session.finished).toBe(true);
+    anna.ws.close();
+    expect(core.table.session.finished).toBe(false);
+  });
 });
 
 describe('Server-Tisch: Anmeldecode', () => {

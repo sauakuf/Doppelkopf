@@ -1,7 +1,7 @@
 import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, type QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type LevelVote, QUICK_EMOJIS, type ToClient, type ToHost } from './protocol';
+import { type BotVote, type ChatMsg, type LevelVote, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 
 export interface RoomPlayer {
@@ -42,6 +42,8 @@ export interface RoomHandlers {
   quit(player: number, wanted: boolean): void;
   vote(player: number, choice: QuitChoice): void;
   withdraw(player: number): void;
+  /** Nach dem Rundenende: Teilnehmer möchte noch so viele Runden weiterspielen (0 = doch nicht). */
+  more?(player: number, rounds: number): void;
   /** Verbindung eines Mitspielers ist weg (false) oder wieder da (true). */
   presence(player: number, online: boolean): void;
   /** Alle haben zugestimmt: Für diesen Spieler zieht ein Computer, bis er zurück ist. */
@@ -153,8 +155,12 @@ export class HostRoom {
           return this.handlers.vote(player, m.choice === 'sofort' ? 'sofort' : 'volle-runden');
         case 'withdraw':
           return this.handlers.withdraw(player);
+        case 'more':
+          return this.handlers.more?.(player, Number(m.rounds) || 0);
         case 'emoji':
           return this.emoji(player, String(m.e ?? ''));
+        case 'chat':
+          return this.chat(player, m.text);
         case 'botvote':
           return this.botVoteFrom(player, Number(m.target), !!m.yes);
         case 'brb':
@@ -213,6 +219,7 @@ export class HostRoom {
         const last = this.last.get(known);
         if (last) link.send(last);
       } else this.sendLobby();
+      if (this.chatLog.length) link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
       return;
     }
     if (this.started) {
@@ -496,6 +503,38 @@ export class HostRoom {
   onEmoji(cb: (player: number, e: string) => void): () => void {
     this.emojiSubs.push(cb);
     return () => (this.emojiSubs = this.emojiSubs.filter((f) => f !== cb));
+  }
+
+  // ---------- Chat ----------
+
+  /** Die letzten Chatzeilen, für Rückkehrer. */
+  private chatLog: ChatMsg[] = [];
+  private chatId = 0;
+  private chatTimes = new Map<number, number[]>();
+  private chatSubs: ((line: ChatMsg) => void)[] = [];
+
+  /** Chatnachricht an alle (bereinigt; höchstens fünf in zehn Sekunden je Teilnehmer). */
+  chat(player: number, raw: unknown, now = Date.now()) {
+    const text = cleanChat(raw);
+    if (!text || !this.players[player]) return;
+    const recent = (this.chatTimes.get(player) ?? []).filter((t) => now - t < 10_000);
+    if (recent.length >= 5) return;
+    this.chatTimes.set(player, [...recent, now]);
+    const line: ChatMsg = { id: ++this.chatId, player, text };
+    this.chatLog = [...this.chatLog, line].slice(-50);
+    this.broadcast({ t: 'chat', lines: [line] });
+    this.chatSubs.forEach((f) => f(line));
+  }
+
+  /** Für die eigene Anzeige des Gastgebers. Liefert eine Abmeldung. */
+  onChat(cb: (line: ChatMsg) => void): () => void {
+    this.chatSubs.push(cb);
+    return () => (this.chatSubs = this.chatSubs.filter((f) => f !== cb));
+  }
+
+  /** Bisherige Chatzeilen (für die Anzeige des Gastgebers beim Einstieg). */
+  chatLines(): ChatMsg[] {
+    return this.chatLog;
   }
 
   /** Letzten Stand noch einmal an alle Verbundenen (nach einer Unterbrechung des Gastgebers). */

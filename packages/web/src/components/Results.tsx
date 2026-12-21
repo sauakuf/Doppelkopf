@@ -1,23 +1,24 @@
 import { useMemo, useState } from 'react';
 import {
   type Contract,
-  type PlayReview,
   type Seat,
   type GameState,
   type GameResult,
   type Party,
   type Trick as TrickData,
   SEATS,
+  humanCount,
   replayReport,
 } from '@doppelkopf/engine';
-import { type Table } from '../useTable';
+import { MORE_ROUNDS, type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
-import { Replay, ReviewLine } from './Replay';
+import { ChoiceLine, Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
 import { computeReview } from '../bot-client';
+import { type GameReview } from '../review';
 import { DownloadButton, ShareButton, TextShareButton, canShareFiles, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
 import { formatLegacy, legacyFilename, sessionToLegacy } from '../legacy-report';
@@ -48,7 +49,7 @@ export interface ResultViewProps {
 function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
   const [replay, setReplay] = useState(false);
   // undefined: nicht angefragt, null: wird gerechnet.
-  const [review, setReview] = useState<PlayReview[] | null | undefined>(undefined);
+  const [review, setReview] = useState<GameReview | null | undefined>(undefined);
   // Replay: an diesem Stich starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
   const [startTrick, setStartTrick] = useState<number | undefined>(undefined);
   const [autoPause, setAutoPause] = useState(false);
@@ -57,7 +58,7 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
     setReview(null);
     void computeReview(game, human as Seat)
       .catch(() => null)
-      .then((r) => setReview(r ?? []));
+      .then((r) => setReview(r ?? { plays: [], choice: null }));
   };
   const mine = r.scores[human]!;
   const none = r.scoring === 'kein-spiel';
@@ -161,11 +162,16 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
           {review === null && <p className="small">Wird gerechnet …</p>}
           {review && (
             <div className="review">
-              {review.length === 0 ? (
+              {review.choice && (
+                <p>
+                  <ChoiceLine x={review.choice} />
+                </p>
+              )}
+              {review.plays.length === 0 ? (
                 <p className="small">Keine Stelle gefunden, an der eine andere Karte klar mehr gebracht hätte.</p>
               ) : (
                 <ul>
-                  {review.map((x) => (
+                  {review.plays.map((x) => (
                     <li key={x.trick}>
                       <button
                         className="link"
@@ -182,8 +188,8 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
                   ))}
                 </ul>
               )}
-              {review.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
-              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt. Augen-Wert heißt Augen plus Zuschläge für Sieg und Sonderpunkte.</p>
+              {review.plays.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
+              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt. Augen-Wert heißt Augen plus Zuschläge für Sieg und Sonderpunkte.{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
             </div>
           )}
         </>
@@ -268,7 +274,63 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
   );
 }
 
-export function Final({ table, onRestart }: { table: Table; onRestart: () => void }) {
+/**
+ * Am Rundenende: noch ein paar Runden dranhängen. Allein geht es sofort weiter; online erst, wenn alle
+ * verbundenen Menschen derselben Anzahl zugestimmt haben.
+ */
+function PlayOn({ table, onMore }: { table: Table; onMore: (rounds: number) => void }) {
+  const [rounds, setRounds] = useState(4);
+  const s = table.session;
+  // Nach vorzeitigem Ende: Spiele, bis die angebrochene Runde voll ist.
+  const rest = Math.ceil(s.dealsDone / s.players.length) * s.players.length - s.dealsDone;
+  const me = myPlayer(table);
+  const more = s.more;
+  const label = (n: number) => `${n} ${n === 1 ? 'Runde' : 'Runden'}`;
+  const yes = !!more?.yes.includes(me);
+  const others = (more?.yes ?? []).filter((p) => p !== me).map((p) => s.players[p]!.name);
+  const waiting = s.players.flatMap((p, i) => (p.computer || i === me || more?.yes.includes(i) ? [] : [p.name]));
+  if (more && yes)
+    return (
+      <div className="more">
+        <p>
+          Du möchtest noch {label(more.rounds)} weiterspielen.{waiting.length > 0 && ` Warte auf ${waiting.join(', ')}.`}
+        </p>
+        <button onClick={() => onMore(0)}>Doch nicht</button>
+      </div>
+    );
+  return (
+    <div className="more">
+      {more && (
+        <div className="row">
+          <p>
+            {others.join(', ')} {others.length === 1 ? 'möchte' : 'möchten'} noch {label(more.rounds)} weiterspielen.
+          </p>
+          <button className="primary" onClick={() => onMore(more.rounds)}>
+            Mitspielen
+          </button>
+        </div>
+      )}
+      <div className="row">
+        <label>
+          Noch{' '}
+          <select aria-label="Weitere Runden" value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
+            {MORE_ROUNDS.map((n) => (
+              <option key={n} value={n}>
+                {label(n)} ({n * s.players.length + rest} Spiele)
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={() => onMore(rounds)}>Doch weiterspielen</button>
+      </div>
+      <p className="small">
+        Der Punktestand läuft weiter.{humanCount(s) > 1 && ' Es geht los, sobald alle am Tisch zustimmen.'}
+      </p>
+    </div>
+  );
+}
+
+export function Final({ table, onRestart, onMore }: { table: Table; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState(false);
   const s = table.session;
   const csvName = () => `doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -285,6 +347,7 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
           </li>
         ))}
       </ol>
+      {onMore && <PlayOn table={table} onMore={onMore} />}
       <ServerUsage />
       <div className="row end">
         <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />

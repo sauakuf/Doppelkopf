@@ -199,6 +199,10 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .items tr.sum td { font-weight: 700; border-bottom: 0; }
 .final { padding-left: 24px; font-size: 1.125rem; }
 .final li { display: flex; justify-content: space-between; padding: 4px 0; }
+/* Rundenende: Doch weiterspielen */
+.more { margin: 12px 0; }
+.more .row { justify-content: space-between; align-items: center; }
+.more p { margin: 6px 0; }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0; }
 .res { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 10px; }
 .res button { min-height: 52px; font-weight: 700; }
@@ -208,7 +212,8 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .themes i { width: 100%; aspect-ratio: 4 / 3; border-radius: 6px; border: 1px solid rgba(0, 0, 0, 0.2); }
 .dialog .themes button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
-.check input { width: 20px; height: 20px; accent-color: #1d5537; }
+.check.off { opacity: 0.5; cursor: default; }
+.check input { flex: none; width: 20px; height: 20px; accent-color: #1d5537; }
 .scores th { text-align: left; font-weight: 500; font-size: 0.8125rem; color: var(--muted); padding: 2px 0; }
 .scores .solo { text-align: center; font-size: 0.8125rem; color: var(--muted); }
 .next { font-size: 0.875rem; color: var(--muted); margin: 8px 0 0; }
@@ -271,6 +276,8 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 
 /* Rechte Spalte: Punkte oben, Chat unten */
 .sidecol { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+/* Neben dem Tisch bestimmt die Seitenspalte die Zeilenhöhe nicht mit: sonst wird der Tisch beim Ausklappen der Hausregeln höher und die Nachbarn rutschen nach unten. Was nicht passt, scrollt in der Spalte. */
+@media (min-width: 1001px) { .sidecol { contain: size; overflow-y: auto; overscroll-behavior: contain; } }
 .chat { margin-top: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .chat ol { list-style: none; margin: 0; padding: 0; height: 160px; overflow: auto; font-size: 0.875rem; }
 .chat li { padding: 2px 0; }
@@ -553,7 +560,7 @@ button, select, summary, label { touch-action: manipulation; }
   .trickzone { gap: 2px; }
   .trick { width: calc(var(--cw) * 3); height: calc(var(--ch) * 1.75); }
   .me { gap: 2px; }
-  .me > .seatinfo { position: absolute; left: 0; bottom: calc(var(--ch) * 1.35 + 12px); }
+  .me > .seatinfo, .me > .me-head { position: absolute; left: 0; bottom: calc(var(--ch) * 1.35 + 12px); }
   .handrow > .announce { position: absolute; right: 0; bottom: calc(var(--ch) * 1.35 + 12px); z-index: 2; }
   .handrow.zwei { display: contents; }
   .hand.gross, .hand.zwei, .hand.reihe, .compact .hand.gross, .compact .hand.zwei { --cw: clamp(44px, min(9vw, 19vh), 90px); }
@@ -789,10 +796,14 @@ input[type='checkbox'] { color-scheme: light; }
 kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; }
 .card:focus-visible { z-index: 4; }
 
-/* Schnell-Emojis: Knopf in der Leiste, Auswahl darunter, kurze Einblendung neben dem Namen. */
-.emoji-pick { position: relative; }
-.tools .emoji-pick > button.icon { font-size: 1.25rem; line-height: 1; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
-.emoji-grid { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: grid; grid-template-columns: repeat(4, 44px); gap: 4px; padding: 8px; border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+/* Schnell-Emojis: Knopf rechts neben der eigenen Sitzanzeige, Auswahl mittig darüber, kurze Einblendung neben dem Namen. */
+.me-head { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
+.me-head > .seatinfo { min-width: 0; }
+.emoji-pick { flex: none; }
+.emoji-pick > button.icon { font-size: 1.25rem; line-height: 1; width: 40px; height: 40px; margin: -3px 0; padding: 0; display: grid; place-items: center; border-radius: 999px; }
+.emoji-grid { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 6px); z-index: 40; display: grid; grid-template-columns: repeat(4, 44px); gap: 4px; padding: 8px; border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+/* Handy quer: Die Sitzanzeige steht ganz links, mittig ragte die Auswahl über den Rand. */
+@media (max-height: 500px) and (orientation: landscape) { .emoji-grid { left: 0; transform: none; } }
 .emoji-grid button { font-size: 1.5rem; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
 .emoji-grid button:hover, .emoji-grid button:focus-visible { background: rgba(34, 29, 20, 0.1); }
 .seat-emoji { display: inline-block; font-size: 1.6rem; line-height: 1; margin: 0 4px; animation: emoji-pop 4s ease-out forwards; }
@@ -919,7 +930,7 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
   .hand.gross { --cw: clamp(46px, min(25vw, 12.5vh), 110px); }
   .table { min-height: max(400px, calc(100dvh - 132px)); }
   /* Eigene Sitzanzeige einzeilig: spart Höhe, damit sie nicht über Stich und Vorbehaltsauswahl rutscht. */
-  .me > .seatinfo { flex-direction: row; padding: 2px 10px; }
+  .me > .seatinfo, .me > .me-head > .seatinfo { flex-direction: row; padding: 2px 10px; }
 }
 .loading-part { margin: 40px auto; text-align: center; color: var(--muted); }
 /* Kartenbilder haben vor dem Laden schon ihre Höhe (208×296), damit der Tisch beim Laden nicht springt. */

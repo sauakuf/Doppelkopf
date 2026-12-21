@@ -1,4 +1,4 @@
-import { BOT_LEVELS, type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratingKey, sessionStats } from '@doppelkopf/engine';
+import { BOT_LEVELS, type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratingKey, sessionStats, unbookedPart } from '@doppelkopf/engine';
 import type { Table } from './useTable';
 import { legacyLabel } from './legacy-report';
 
@@ -175,7 +175,10 @@ export function loadRatings(): RatingBook {
   };
 }
 
-export function archiveRound(s: SessionState): void {
+/** Beendete Runde speichern. Nach „Doch weiterspielen“ kommen nur die neuen Spiele dazu, als eigene Runde. */
+export function archiveRound(session: SessionState): void {
+  const s = unbookedPart(session);
+  if (!s.games.length) return;
   write(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
   write(STATS_KEY, mergeStats(loadStats(), sessionStats(s)));
   write(RATING_KEY, addRoundToBook(loadRatings(), s));

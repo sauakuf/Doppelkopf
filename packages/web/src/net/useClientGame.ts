@@ -4,7 +4,7 @@ import { type Speed, type Table, type TableControl, announcementTracker, gameKey
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import type { BotVote, LevelVote, ToClient, ToHost } from './protocol';
+import { type BotVote, type ChatMsg, type LevelVote, type ToClient, type ToHost, mergeChat } from './protocol';
 import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
@@ -31,6 +31,8 @@ export interface ClientStatus {
   skat?: unknown;
   /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
   emojis?: Record<number, { e: string; n: number }>;
+  /** Chatzeilen am Tisch. */
+  chat?: ChatMsg[];
 }
 
 /** Online als Mitspieler: Stand vom Gastgeber anzeigen, eigene Züge hinschicken. */
@@ -53,6 +55,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         const t = toTable(m.table, player.current ?? 0);
         if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
+      else if (m.t === 'chat' && Array.isArray(m.lines)) setS((x) => ({ ...x, chat: mergeChat(x.chat, m.lines) }));
       else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
       // Der Tisch braucht uns, die Seite/App liegt im Hintergrund: selbst eine Meldung zeigen.
       else if (m.t === 'nudge') void showLocalNotice(m.kind, code);
@@ -110,6 +113,7 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
         speed,
         setSpeed,
         continueSession: () => send({ t: 'ready', game: table.session.games.length }),
+        more: (rounds: number) => send({ t: 'more', rounds }),
         restart: noop,
         blockUntil,
         vote: (choice: QuitChoice) => send({ t: 'vote', choice }),

@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { type Party, SEATS, type SessionState, knownParty, mergeStats, sessionStats } from "@doppelkopf/engine";
+import { type Party, SEATS, type SessionState, knownParty, mergeStats, sessionStats, unbookedPart } from "@doppelkopf/engine";
 import { Dialog } from "./Dialog";
 import { Loading, lazyNamed } from '../lazy';
 import { StatsView } from "./StatsView";
@@ -215,7 +215,7 @@ export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: Sess
           <RatingView s={s} />
         </Loading>
       ) : (
-        <StatsView key={tab} stats={tab === "runde" ? sessionStats(s, "Du", me) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(s, "Du", me))} />
+        <StatsView key={tab} stats={tab === "runde" ? sessionStats(s, "Du", me) : s.finished ? loadStats() : mergeStats(loadStats(), sessionStats(unbookedPart(s), "Du", me))} />
       )}
       <div className="row end">
         <button className="primary" onClick={onClose}>

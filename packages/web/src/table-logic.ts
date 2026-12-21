@@ -6,6 +6,7 @@ import {
   type SessionState,
   createGame,
   applyAction,
+  cardId,
   createSession,
   createRng,
   dealHands,
@@ -13,6 +14,7 @@ import {
   recordGame,
   type QuitChoice,
   endEarly,
+  extendSession,
   quitVoteDue,
   resolveQuitVote,
   resolveTableSettings,
@@ -60,6 +62,16 @@ export function actorOf(g: GameState): Seat | null {
   if (g.phase === 'armut-rueckgabe' && c?.type === 'armut') return c.partner;
   if (g.phase === 'finished') return null;
   return g.turn;
+}
+
+/** So lange wartet der Tisch auf die letzte Handkarte eines Menschen, dann wird sie von selbst gelegt (ms). */
+export const LAST_CARD_MS = 10_000;
+
+/** Wer am Zug ist, hat nur noch eine Karte: der einzig mögliche Zug. Sonst null. */
+export function lastCardPlay(g: GameState): GameAction | null {
+  if (g.phase !== 'playing' || g.turn === null) return null;
+  const hand = g.hands[g.turn]!;
+  return hand.length === 1 ? { type: 'play', seat: g.turn, card: cardId(hand[0]!) } : null;
 }
 
 function randomSeed(): number {
@@ -218,6 +230,38 @@ export function quitAlone(t: Table, choice: QuitChoice): Table {
   const out = { ...t, session };
   return t.game.phase === 'finished' && nextGame(recordGame(session, t.game, t.next)) === null ? advance(out) : out;
 }
+
+/** Auswahl beim Weiterspielen nach dem Rundenende (Anzahl weiterer Runden). */
+export const MORE_ROUNDS = [1, 2, 4, 8, 16] as const;
+
+/** Nach dem Rundenende doch weiterspielen: noch `rounds` Runden, gleich das nächste Spiel geben. */
+export function playOn(t: Table, rounds: number, seed = randomSeed()): Table {
+  if (!t.session.finished || t.session.replay || !(MORE_ROUNDS as readonly number[]).includes(rounds)) return t;
+  return startGame(extendSession(t.session, rounds), seed) ?? t;
+}
+
+/**
+ * Online: Teilnehmer `p` möchte noch `rounds` Runden weiterspielen (0 = doch nicht). Eine andere Anzahl
+ * ist ein neuer Vorschlag, dem die anderen neu zustimmen müssen.
+ */
+export function voteMore(t: Table, p: number, rounds: number): Table {
+  const s = t.session;
+  if (!s.finished || s.replay || !s.players[p] || s.players[p]!.computer) return t;
+  const { more, ...rest } = s;
+  if (rounds === 0) {
+    const yes = (more?.yes ?? []).filter((x) => x !== p);
+    return { ...t, session: more && yes.length ? { ...rest, more: { ...more, yes } } : rest };
+  }
+  if (!(MORE_ROUNDS as readonly number[]).includes(rounds)) return t;
+  const yes = more?.rounds === rounds ? [...new Set([...more.yes, p])] : [p];
+  return { ...t, session: { ...rest, more: { rounds, yes } } };
+}
+
+/** Sind alle verbundenen Menschen fürs Weiterspielen? */
+export const moreAgreed = (t: Table, humans: readonly number[]): boolean => {
+  const more = t.session.finished ? t.session.more : undefined;
+  return !!more && humans.length > 0 && humans.every((h) => more.yes.includes(h));
+};
 
 /** Spielstärke eines Computers in der laufenden Runde ändern; gilt ab dem nächsten Zug. */
 export function setBotLevel(t: Table, player: number, level: BotLevel): Table {

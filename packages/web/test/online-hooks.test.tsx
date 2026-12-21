@@ -110,6 +110,18 @@ describe('Online in der Oberfläche (useHostGame, useClientGame)', () => {
     expect(room.isOnline(1)).toBe(true);
   });
 
+  it('„Doch weiterspielen“ gilt erst, wenn Gastgeber und Mitspielerin zustimmen', () => {
+    const { out } = setup();
+    act(() => out.host!.update((t) => ({ ...t, session: { ...t.session, finished: true, dealsDone: 4 } })));
+    act(() => out.clientCtl!.more(4));
+    expect(out.host!.table.session.more).toEqual({ rounds: 4, yes: [1] });
+    expect(out.client!.table!.session.finished).toBe(true);
+    act(() => out.host!.more(4));
+    expect(out.host!.table.session.finished).toBe(false);
+    expect(out.client!.table!.session.finished).toBe(false);
+    expect(out.client!.table!.session.settings.rounds).toBe(5);
+  });
+
   it('Verbindungsabbruch: Mitspielerin sieht „neu verbinden“ bzw. das Ende, der Gastgeber hält ihren Platz', () => {
     const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
     const { atHost, guest, shut } = pair();

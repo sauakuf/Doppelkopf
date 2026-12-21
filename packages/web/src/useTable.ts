@@ -13,9 +13,12 @@ import {
   announcementTracker,
   botDelay,
   gameKeyOf,
+  LAST_CARD_MS,
   isComputerSeat,
+  lastCardPlay,
   levelOf,
   newTable,
+  playOn,
   quitAlone,
   resolveVote,
   queueBotLevel,
@@ -36,9 +39,11 @@ export interface TableOptions {
   paused: boolean;
   /** Spielstand speichern und beendete Runden archivieren (aus für das Tutorial). */
   persist?: boolean;
+  /** Die letzte Handkarte eines Menschen nach `LAST_CARD_MS` von selbst legen (aus für das Tutorial). */
+  autoLastCard?: boolean;
 }
 
-export function useTable(initial: () => Table, { blockMs, paused, persist = true }: TableOptions) {
+export function useTable(initial: () => Table, { blockMs, paused, persist = true, autoLastCard = true }: TableOptions) {
   const [table, setTable] = useState<Table>(initial);
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
@@ -104,6 +109,16 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table.game, paused]);
 
+  // Letzte Karte: Es gibt nichts mehr zu entscheiden, also nach kurzer Wartezeit von selbst legen.
+  useEffect(() => {
+    const g = table.game;
+    const action = autoLastCard && !paused && !hold ? lastCardPlay(g) : null;
+    if (!action || isComputerSeat(table, action.seat)) return;
+    const id = window.setTimeout(() => act(action), LAST_CARD_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.game, paused, hold, autoLastCard, act]);
+
   // Computergegner ziehen lassen, mit kleiner Pause, damit man folgen kann.
   useEffect(() => {
     const g = table.game;
@@ -151,11 +166,12 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   // Gegen Computer gilt eine neue Spielstärke erst ab dem nächsten Geben (`player` -1 = alle).
   const changeLevel = useCallback((player: number, level: BotLevel) => setTable((t) => queueBotLevel(t, player, level)), []);
   const quitNow = useCallback((choice: QuitChoice) => setTable((t) => quitAlone(t, choice)), []);
+  const more = useCallback((rounds: number) => setTable((t) => playOn(t, rounds)), []);
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
   const undo = useCallback(() => setTable((t) => undoLastPlay(t) ?? t), []);
 
-  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo };
+  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, more, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo };
 }
 
 export type TableControl = ReturnType<typeof useTable> & {

@@ -29,7 +29,7 @@ export interface SessionState {
   players: SessionPlayer[];
   /** Index des aktuellen Gebers in `players`. */
   dealer: number;
-  /** Bisherige Gaben, die den Geber weitergeschoben haben. */
+  /** Bisherige gezählte Spiele der Runde (auch Pflichtsoli, aber kein Schmeißen und keine angehängten Soli). */
   dealsDone: number;
   owesPflichtsolo: boolean[];
   totals: number[];
@@ -56,6 +56,10 @@ export interface SessionState {
   standInGames?: number[];
   /** Online: wurde in dieser Runde einmal vom Computer vertreten (kein Strafpunkt für ein fehlendes Pflichtsolo). */
   excused?: boolean[];
+  /** Nach dem Rundenende weitergespielt: Was bis dahin schon gewertet wurde (Archiv, Statistik, Rangliste). */
+  booked?: { games: number; totals: number[]; penalties: number; standInGames?: number[] };
+  /** Nach dem Rundenende: Vorschlag, noch so viele Runden zu spielen, und welche Teilnehmer dafür sind. */
+  more?: { rounds: number; yes: number[] };
 }
 
 /** Spielt gerade ein Computer vertretungsweise für diesen (menschlichen) Teilnehmer? */
@@ -106,7 +110,7 @@ export function createSession(
   };
 }
 
-/** Anzahl Gaben der Runde: Runden × Teilnehmer. Pflichtsoli und Schmeißen zählen nicht mit. */
+/** Anzahl Gaben der Runde: Runden × Teilnehmer. Pflichtsoli zählen mit, Schmeißen und angehängte Pflichtsoli nicht. */
 export const totalDeals = (s: SessionState): number => s.settings.rounds * s.players.length;
 
 /** Die 4 Mitspieler links vom Geber. Bei mehr als 4 Teilnehmern setzt der Geber (und ggf. seine Nachbarn rechts) aus. */
@@ -180,8 +184,10 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   if (pflicht) owes[next.seatPlayers[c.soloist]!] = false;
 
   const regular = s.dealsDone < totalDeals(s);
-  // Nach Pflichtsolo oder Schmeißen gibt derselbe Spieler erneut.
-  const sameDealer = pflicht || c.type === 'geschmissen';
+  // Geschmissen zählt nicht, derselbe Spieler gibt neu. Ein Pflichtsolo zählt als Spiel der Runde, und das
+  // Geben wandert weiter. Nur mit Vorführung (Turnierregeln) gibt danach derselbe Spieler noch einmal.
+  const counts = regular && c.type !== 'geschmissen';
+  const sameDealer = pflicht && s.settings.rules.pflichtsoloMode === 'vorfuehrung';
   // Bock: ein gespieltes Bockspiel verbraucht eins; verlorenes Solo, 120:120 oder Re und Kontra
   // im selben Spiel bringen eine Runde Bockspiele (je Spieler eins) dazu.
   let bockLeft = s.bockLeft ?? 0;
@@ -203,8 +209,8 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
     bockLeft,
     owesPflichtsolo: owes,
     totals,
-    dealer: regular && !sameDealer ? (s.dealer + 1) % s.players.length : s.dealer,
-    dealsDone: regular && !sameDealer ? s.dealsDone + 1 : s.dealsDone,
+    dealer: counts && !sameDealer ? (s.dealer + 1) % s.players.length : s.dealer,
+    dealsDone: counts ? s.dealsDone + 1 : s.dealsDone,
     games: [...s.games, { report, seatPlayers: next.seatPlayers }],
   };
   if (nextGame(out) === null) out = finishSession(out);
@@ -261,6 +267,44 @@ export function quitVoteOutcome(votes: readonly QuitChoice[]): QuitChoice {
  */
 export const roundPoints = (n: number): number => Math.round(n * 100) / 100 + 0;
 
+/**
+ * Doch weiterspielen: Eine beendete Runde geht um `rounds` Runden weiter, der Punktestand läuft durch.
+ * Eine angebrochene Runde (vorzeitiges Ende) wird vorher noch voll gespielt. Wer für ein fehlendes
+ * Pflichtsolo schon Strafpunkte bekommen hat, schuldet keins mehr.
+ */
+export function extendSession(s: SessionState, rounds: number): SessionState {
+  if (!s.finished) throw new Error('Die Runde ist noch nicht beendet');
+  if (!Number.isInteger(rounds) || rounds < 1) throw new Error('Ungültige Rundenzahl');
+  const { more: _, ...rest } = s;
+  const paid = new Set(s.penalties.filter((p) => p.reason === 'pflichtsolo-fehlt').map((p) => p.player));
+  return {
+    ...rest,
+    settings: { ...s.settings, rounds: Math.ceil(s.dealsDone / s.players.length) + rounds },
+    owesPflichtsolo: s.owesPflichtsolo.map((owes, p) => owes && !paid.has(p)),
+    finished: false,
+    quitRequested: s.players.map(() => false),
+    endAfterDeals: null,
+    endedEarly: false,
+    booked: { games: s.games.length, totals: s.totals.slice(), penalties: s.penalties.length, ...(s.standInGames ? { standInGames: s.standInGames.slice() } : {}) },
+  };
+}
+
+/**
+ * Der noch nicht gewertete Teil einer Runde: ohne Weiterspielen die ganze Runde, sonst nur die Spiele
+ * und Punkte seit dem letzten Rundenende. So zählt kein Spiel doppelt.
+ */
+export function unbookedPart(s: SessionState): SessionState {
+  if (!s.booked) return s;
+  const { booked, ...rest } = s;
+  return {
+    ...rest,
+    games: s.games.slice(booked.games),
+    totals: s.totals.map((t, p) => roundPoints(t - booked.totals[p]!)),
+    penalties: s.penalties.slice(booked.penalties),
+    ...(s.standInGames ? { standInGames: s.standInGames.map((n, p) => n - (booked.standInGames?.[p] ?? 0)) } : {}),
+  };
+}
+
 function finishSession(s: SessionState): SessionState {
   const rules = s.settings.rules;
   const penalties: SessionState['penalties'] = [];
@@ -282,5 +326,5 @@ function finishSession(s: SessionState): SessionState {
   const totals = s.totals.slice();
   for (const p of penalties) totals[p.player]! += p.points;
   // Anteile wie 1/3 summieren sich in Gleitkomma nicht exakt (z. B. 3.0000000000000004): auf Hundertstel runden.
-  return { ...s, totals: totals.map(roundPoints), penalties, finished: true };
+  return { ...s, totals: totals.map(roundPoints), penalties: [...s.penalties, ...penalties], finished: true };
 }

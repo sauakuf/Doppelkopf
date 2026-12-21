@@ -1,5 +1,5 @@
 import { type BotLevel, type BotStyle, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, isComputerSeat, levelOf, newOnlineTable, onlineRules, resolveVote, withComputer, withdrawVote } from '../table-logic';
+import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, LAST_CARD_MS, isComputerSeat, lastCardPlay, levelOf, moreAgreed, newOnlineTable, onlineRules, playOn, resolveVote, voteMore, withComputer, withdrawVote } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
 import { type SavedTable, restoreTable, serializeTable } from '../persist';
@@ -79,6 +79,7 @@ export class HostCore {
         const next = { ...t, session: { ...t.session, quitRequested } };
         this.set(t.pendingVote && !quitRequested.some(Boolean) ? withdrawVote(next) : next);
       },
+      more: (p, rounds) => this.set(voteMore(this.table, p, rounds)),
       // Wer die Verbindung verliert, behält seinen Platz: Der Tisch wartet. Erst nach einer Abstimmung
       // (alle anderen dafür) zieht ein Computer für ihn, bis er zurück ist.
       presence: (p, online) => {
@@ -123,6 +124,7 @@ export class HostCore {
   private set(t: Table) {
     const gameChanged = gameKeyOf(t) !== gameKeyOf(this.table);
     const justFinished = t.session.finished && !this.table.session.finished;
+    const playsOn = !t.session.finished && this.table.session.finished;
     this.table = t;
     if (justFinished && !t.session.replay) {
       try {
@@ -131,7 +133,7 @@ export class HostCore {
         // Rangliste darf das Spiel nie aufhalten.
       }
     }
-    if (gameChanged) this.ready = [];
+    if (gameChanged || playsOn) this.ready = [];
     if (!t.pendingVote) this.votes = {};
     this.changed();
   }
@@ -148,6 +150,7 @@ export class HostCore {
     const humans = humansOf(t).filter((h) => this.room.isOnline(h));
     if (humans.length > 0 && t.game.phase === 'finished' && !t.pendingVote && !t.session.finished && humans.every((h) => this.ready.includes(h))) return this.set(advance(t));
     if (t.pendingVote && humans.length > 0 && humans.every((h) => this.votes[h])) return this.set(resolveVote(t, humans.map((h) => this.votes[h]!)));
+    if (moreAgreed(t, humans)) return this.set(playOn(t, t.session.more!.rounds));
     const votes = Object.keys(this.votes).map(Number);
     this.room.sendState((p) => viewFor(t, p), this.ready, votes, attentionOf(t, this.ready, votes));
     this.schedule();
@@ -176,6 +179,21 @@ export class HostCore {
     const actor = actorOf(g);
     if (actor === null) return;
     if (!isComputerSeat(t, actor)) {
+      // Letzte Karte: nichts mehr zu entscheiden, nach kurzer Wartezeit von selbst legen.
+      const last = lastCardPlay(g);
+      if (last) {
+        this.timer = this.clock.set(() => {
+          this.timer = null;
+          const cur = this.table;
+          if (cur.game !== g) return;
+          try {
+            this.set({ ...cur, game: applyAction(cur.game, last) });
+          } catch {
+            // sollte nicht vorkommen
+          }
+        }, LAST_CARD_MS);
+        return;
+      }
       // Zeitlimit je Zug: danach zieht ein Computer (Mittel) für den Spieler.
       const limit = g.config.rules.moveTimeSec ?? 0;
       if (limit <= 0 || g.phase === 'finished' || humansOf(t).length < 2) return;

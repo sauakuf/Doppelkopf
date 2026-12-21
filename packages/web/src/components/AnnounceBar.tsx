@@ -5,11 +5,14 @@ import { announcementLabel } from '../labels';
 
 export function AnnounceBar({
   mode,
+  nextOnly = false,
   levels,
   party,
   onAnnounce,
 }: {
   mode: Prefs['announceMode'];
+  /** Nur die nächste erlaubte Stufe zeigen (die Stufen sind aufsteigend sortiert). */
+  nextOnly?: boolean;
   levels: AnnouncementLevel[];
   party: Party;
   onAnnounce: (l: AnnouncementLevel) => void;
@@ -17,7 +20,7 @@ export function AnnounceBar({
   const [open, setOpen] = useState(false);
   const row = (
     <div className="announce" role="group" aria-label="Ansagen">
-      {levels.map((l) => (
+      {(nextOnly ? levels.slice(0, 1) : levels).map((l) => (
         <button
           key={l}
           className={`ann ${l === 're-kontra' ? party : ''}`}

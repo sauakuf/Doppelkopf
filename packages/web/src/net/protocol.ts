@@ -19,6 +19,8 @@ export type ToHost =
   | { t: 'quit'; wanted: boolean }
   | { t: 'vote'; choice: QuitChoice }
   | { t: 'withdraw' }
+  /** Nach dem Rundenende: noch so viele Runden weiterspielen (0 = doch nicht). */
+  | { t: 'more'; rounds: number }
   /** Abstimmung: einen Spieler ohne Verbindung durch einen Computer ersetzen (yes) oder ablehnen. */
   | { t: 'botvote'; target: number; yes: boolean }
   /**
@@ -33,6 +35,8 @@ export type ToHost =
   | { t: 'levelvote'; target: number; level?: BotLevel; yes: boolean }
   /** Schnell-Emoji, erscheint kurz neben dem eigenen Namen. */
   | { t: 'emoji'; e: string }
+  /** Chatnachricht an den Tisch. */
+  | { t: 'chat'; text: string }
   /** Nur am Server-Tisch, von Teilnehmer 0. */
   | { t: 'start'; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[]; variant?: string };
 
@@ -43,6 +47,8 @@ export type ToClient =
   | { t: 'lobby'; names: string[]; game?: 'skat' }
   | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null }
   | { t: 'emoji'; player: number; e: string }
+  /** Chatzeilen (neue einzeln, nach dem Zurückkommen die letzten zusammen); `id` zählt hoch, doppelte werden verworfen. */
+  | { t: 'chat'; lines: ChatMsg[] }
   | { t: 'error'; text: string }
   /** Du wirst gebraucht (nur an Geräte ohne Web Push, die im Hintergrund sind): die App zeigt eine Meldung. */
   | { t: 'nudge'; kind: PushKind }
@@ -55,6 +61,34 @@ export function newRoomCode(rng = Math.random): string {
 }
 
 export const normalizeCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+
+/** Eine Chatzeile am Online-Tisch. */
+export interface ChatMsg {
+  id: number;
+  player: number;
+  text: string;
+}
+
+/** Höchstlänge einer Chatnachricht. */
+export const CHAT_MAX = 200;
+
+/** Chattext bereinigen: Steuerzeichen raus, Leerraum zusammen, gekürzt. Leer heißt: verwerfen. */
+export const cleanChat = (x: unknown): string =>
+  typeof x === 'string'
+    ? x
+        .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, CHAT_MAX)
+    : '';
+
+/** Neue Chatzeilen anhängen (ohne doppelte, nach Nummer sortiert, höchstens die letzten 100). */
+export function mergeChat(old: ChatMsg[] | undefined, add: ChatMsg[]): ChatMsg[] {
+  const seen = new Set((old ?? []).map((l) => l.id));
+  const fresh = add.filter((l) => l && Number.isInteger(l.id) && !seen.has(l.id));
+  if (!fresh.length) return old ?? [];
+  return [...(old ?? []), ...fresh].sort((a, b) => a.id - b.id).slice(-100);
+}
 
 /** Erlaubte Schnell-Emojis (alles andere wird verworfen). */
 export const QUICK_EMOJIS = ['👍', '👏', '😂', '😮', '🤔', '😬', '😡', '🙈', '🍀', '🔥', '😴', '☕'] as const;
