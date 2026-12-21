@@ -43,6 +43,16 @@ async function playSkat(page: Page, done: () => Promise<boolean>, maxSteps = 600
   expect(await done(), 'Spielende nicht erreicht').toBe(true);
 }
 
+/** Spielt (passend) weiter, auch über mehrere Spiele, bis `ready` eintritt, z. B. eine spielbare Karte in der eigenen Hand. */
+async function playUntil(page: Page, ready: () => Promise<boolean>, deals = 12) {
+  const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+  for (let deal = 0; deal < deals && !(await ready()); deal++) {
+    await playSkat(page, async () => (await ready()) || (await page.locator('.skat-result').isVisible().catch(() => false)));
+    if (!(await ready()) && (await next.isVisible().catch(() => false))) await next.click();
+  }
+  expect(await ready(), 'Zustand nicht erreicht').toBe(true);
+}
+
 test.describe('Skat', () => {
   test('Spielauswahl: von Doppelkopf zu Skat und zurück, jeder Spielstand bleibt', async ({ page }) => {
     const errors: string[] = [];
@@ -92,7 +102,7 @@ test.describe('Skat', () => {
     await page.getByRole('button', { name: 'Drücken (2/2)' }).click();
     await page.getByRole('group', { name: 'Spielart' }).getByRole('button', { name: 'Grand' }).click();
     await page.getByRole('button', { name: 'Grand ansagen' }).click();
-    await expect(page.getByText(/Du spielst Grand/)).toBeVisible();
+    await expect(page.locator('.contract', { hasText: /Du spielst Grand/ })).toBeVisible();
     await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
   });
 
@@ -112,6 +122,21 @@ test.describe('Skat', () => {
     await expect(page.locator('html')).toHaveAttribute('data-tone', 'dark');
   });
 
+  test('Karte legen mit Bestätigung: erster Tipp hebt an, zweiter legt', async ({ page }) => {
+    await freshStart(page, { confirmPlay: true }, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    const playable = page.locator('.skat-hand button.card.playable');
+    // Passen alle, wird neu gegeben: dann im nächsten Spiel weiter.
+    await playUntil(page, () => playable.first().isVisible().catch(() => false));
+    const before = await page.locator('.skat-hand button.card').count();
+    // Die Hilfsschleife tippt selbst Karten an: Ist schon eine angehoben, prüfen wir mit ihr weiter.
+    if ((await page.locator('.skat-hand button.card.lifted').count()) === 0) await playable.first().click();
+    await expect(page.locator('.skat-hand button.card.lifted')).toHaveCount(1);
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(before);
+    await page.locator('.skat-hand button.card.lifted').click();
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(before - 1);
+  });
+
   test('Reizen: weitere Reizwerte aufklappen und eine Reizzahl eintippen', async ({ page }) => {
     const storage = skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 8, levels: ['random', 'random'] }) });
     storage['skat.prefs.v1'] = JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell', bidInput: true });
@@ -119,11 +144,7 @@ test.describe('Skat', () => {
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
     // Bis wir selbst reizen dürfen (und nicht nur hören): sonst passen und weiterspielen.
     const more = page.locator('.bid-panel').getByRole('button', { name: 'Mehr …' });
-    for (let deal = 0; deal < 12 && !(await more.isVisible().catch(() => false)); deal++) {
-      await playSkat(page, async () => (await more.isVisible().catch(() => false)) || (await page.locator('.skat-result').isVisible().catch(() => false)));
-      const next = page.getByRole('button', { name: 'Nächstes Spiel' });
-      if (!(await more.isVisible().catch(() => false)) && (await next.isVisible().catch(() => false))) await next.click();
-    }
+    await playUntil(page, () => more.isVisible().catch(() => false));
     await expect(page.locator('.bid-values button')).toHaveCount(6);
     await more.click();
     expect(await page.locator('.bid-values button').count()).toBeGreaterThan(10);
@@ -162,7 +183,7 @@ test.describe('Skat', () => {
     await expect(kinds.getByRole('button', { name: 'Leer' })).toBeVisible();
     await kinds.getByRole('button', { name: 'Grand' }).click();
     await page.getByRole('button', { name: 'Grand ansagen' }).click();
-    await expect(page.getByText(/Du spielst Grand/)).toBeVisible();
+    await expect(page.locator('.contract', { hasText: /Du spielst Grand/ })).toBeVisible();
     await expect(page.locator('.skat-hand button.card')).toHaveCount(9);
     const next = page.getByRole('button', { name: 'Nächstes Spiel' });
     await playSkat(page, () => next.isVisible());

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { PrefsCtx } from '../../prefs-context';
+import { useSpeaking } from '../../speech';
+import { useSkatNews } from './skat-news';
 import { loadSkatPrefs } from './skat-prefs';
 import {
   type Card,
@@ -66,7 +69,10 @@ export { botDelay } from './skat-table';
 
 /** Skat gegen den Computer an diesem Gerät: Die Computer ziehen hier. */
 export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, tips }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void; tips?: boolean }) {
-  useBotLoop(table, paused, skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
+  const prefs = useContext(PrefsCtx);
+  const speaking = useSpeaking();
+  // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
+  useBotLoop(table, paused || (prefs.speech && prefs.speechWait && speaking), skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
   return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} deck={deck} onNew={onNew} onSheet={onSheet} tips={tips} />;
 }
 
@@ -93,7 +99,12 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
+  const prefs = useContext(PrefsCtx);
+  const news = useSkatNews(g, table.session.dealsDone, h, name, deck, prefs);
   const [picked, setPicked] = useState<string[]>([]);
+  // „Karte legen mit Bestätigung“: erster Tipp hebt die Karte an, zweiter legt sie.
+  const [lifted, setLifted] = useState<string | null>(null);
+  useEffect(() => setLifted(null), [g.actions.length]);
   const [handDeclare, setHandDeclare] = useState(false);
   useEffect(() => {
     setPicked([]);
@@ -114,7 +125,15 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
   const others = Array.from({ length: n }, (_, i) => i).filter((s) => s !== pov);
 
   const onCard = (c: Card) => {
-    if (g.phase === 'playing' && myTurn && legal.some((x) => sameCard(x, c))) act({ type: 'play', seat: h, card: cardId(c) });
+    if (g.phase === 'playing' && myTurn && legal.some((x) => sameCard(x, c))) {
+      const id = cardId(c);
+      if (prefs.confirmPlay && lifted !== id) {
+        setLifted(id);
+        return;
+      }
+      setLifted(null);
+      act({ type: 'play', seat: h, card: id });
+    }
     else if (g.phase === 'discard' && myTurn) {
       if (g.kind === 'ramsch' && !canSchieben(g, c)) return;
       const id = cardId(c);
@@ -274,8 +293,8 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
               return (
                 <button
                   key={id}
-                  className={`card ${playable || selectable ? 'playable' : ''} ${tip?.cards.includes(id) ? 'tip' : ''} ${isPicked ? 'picked' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
-                  aria-label={`${skatCardLabel(c, deck)}${fromSkat ? ', aus dem Skat' : ''}${isPicked ? ', ausgewählt' : ''}`}
+                  className={`card ${playable || selectable ? 'playable' : ''} ${lifted === id && playable ? 'lifted' : ''} ${tip?.cards.includes(id) ? 'tip' : ''} ${isPicked ? 'picked' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
+                  aria-label={`${skatCardLabel(c, deck)}${fromSkat ? ', aus dem Skat' : ''}${isPicked ? ', ausgewählt' : ''}${lifted === id && playable ? ', angehoben: noch einmal tippen zum Legen' : ''}`}
                   aria-pressed={selectable ? isPicked : undefined}
                   disabled={!playable && !selectable}
                   onClick={() => onCard(c)}
@@ -288,6 +307,11 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
           </div>
         </div>
       </section>
+      <div className="sr-only" aria-live="polite" aria-relevant="additions">
+        {news.map((l) => (
+          <p key={l.id}>{l.text}</p>
+        ))}
+      </div>
     </main>
   );
 }
