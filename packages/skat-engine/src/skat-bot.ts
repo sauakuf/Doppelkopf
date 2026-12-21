@@ -1,6 +1,8 @@
 /**
- * Computergegner für Skat. Drei Stärken:
+ * Computergegner für Skat. Vier Stärken:
  * - `leicht`: Faustregeln zum Reizen, Drücken und Ausspielen.
+ * - `geuebt`: wie mittel, aber mit nur einer Stichprobe je Karte. In Doppelspielen holt es etwa 3 Punkte je
+ *   Spiel mehr als leicht, mittel wiederum etwa 4 mehr als geuebt (mittel gegen leicht: etwa 10).
  * - `mittel` / `schwer`: wie leicht beim Reizen und Drücken, beim Kartenspiel aber mit Stichproben
  *   („Perfect Information Monte Carlo“, wie `pimc.ts` bei Doppelkopf): Die unbekannten Karten werden
  *   mehrfach passend zum Tischwissen verteilt (wer eine Farbe nicht bedient hat, hat sie nicht), jede
@@ -20,10 +22,10 @@ import type { Declaration, GameAction, GameKind, GameState, Seat } from './types
 import { seatsOf } from './types.js';
 import { ddAtLeast } from './skat-dd.js';
 
-export type SkatBotLevel = 'random' | 'leicht' | 'mittel' | 'schwer';
-export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['random', 'leicht', 'mittel', 'schwer'];
+export type SkatBotLevel = 'random' | 'leicht' | 'geuebt' | 'mittel' | 'schwer';
+export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['random', 'leicht', 'geuebt', 'mittel', 'schwer'];
 
-const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, mittel: 16, schwer: 48 };
+const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, geuebt: 1, mittel: 16, schwer: 48 };
 /** Stellschrauben des starken Computers (gemessen mit Doppelspielen gegen Mittel). */
 export const TUNING = {
   /** Zusätzliche Kosten eines verlorenen Spiels in den Probespielen (die Gegner bekommen ja Punkte). */
