@@ -113,6 +113,7 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
         speed,
         setSpeed,
         continueSession: () => send({ t: 'ready', game: table.session.games.length }),
+        more: (rounds: number) => send({ t: 'more', rounds }),
         restart: noop,
         blockUntil,
         vote: (choice: QuitChoice) => send({ t: 'vote', choice }),

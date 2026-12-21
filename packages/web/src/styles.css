@@ -199,6 +199,10 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .items tr.sum td { font-weight: 700; border-bottom: 0; }
 .final { padding-left: 24px; font-size: 1.125rem; }
 .final li { display: flex; justify-content: space-between; padding: 4px 0; }
+/* Rundenende: Doch weiterspielen */
+.more { margin: 12px 0; }
+.more .row { justify-content: space-between; align-items: center; }
+.more p { margin: 6px 0; }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0; }
 .res { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 10px; }
 .res button { min-height: 52px; font-weight: 700; }

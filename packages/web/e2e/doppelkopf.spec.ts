@@ -20,6 +20,23 @@ test.describe('Doppelkopf', () => {
     await expect(page.getByText(/Weiter|Nächstes Spiel/).first()).toBeVisible();
   });
 
+  test('nach dem Rundenende doch weiterspielen', async ({ page }) => {
+    await freshStart(page);
+    await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Ich möchte aufhören' }).click();
+    await page.getByRole('button', { name: /Nach diesem Spiel/ }).click();
+    const toEnd = page.getByRole('button', { name: 'Zum Rundenende' });
+    await playUntil(page, () => toEnd.isVisible());
+    await toEnd.click();
+    const end = page.getByRole('dialog', { name: 'Rundenende' });
+    await expect(end).toBeVisible();
+    await end.getByLabel('Weitere Runden').selectOption('2');
+    await end.getByRole('button', { name: 'Doch weiterspielen' }).click();
+    await expect(end).toBeHidden();
+    await expect(page.locator('button.card')).toHaveCount(12);
+    await expect(page.getByText(/Spiel [12] von (8|12)/)).toBeVisible();
+  });
+
   test('Spielstand bleibt nach dem Neuladen erhalten', async ({ page }) => {
     await freshStart(page);
     await playUntil(page, async () => (await page.locator('button.card').count()) <= 10);

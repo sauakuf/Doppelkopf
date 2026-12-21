@@ -18,6 +18,7 @@ import {
   lastCardPlay,
   levelOf,
   newTable,
+  playOn,
   quitAlone,
   resolveVote,
   queueBotLevel,
@@ -164,11 +165,12 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   // Gegen Computer gilt eine neue Spielstärke erst ab dem nächsten Geben (`player` -1 = alle).
   const changeLevel = useCallback((player: number, level: BotLevel) => setTable((t) => queueBotLevel(t, player, level)), []);
   const quitNow = useCallback((choice: QuitChoice) => setTable((t) => quitAlone(t, choice)), []);
+  const more = useCallback((rounds: number) => setTable((t) => playOn(t, rounds)), []);
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
   const undo = useCallback(() => setTable((t) => undoLastPlay(t) ?? t), []);
 
-  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo };
+  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, more, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo };
 }
 
 export type TableControl = ReturnType<typeof useTable> & {

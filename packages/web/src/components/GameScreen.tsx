@@ -608,7 +608,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onWithdraw={withdraw}
         />
       )}
-      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} />}
+      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay ? undefined : ctl.more} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog
