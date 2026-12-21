@@ -1,22 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { type Card, applyAction, cardId, legalPlays, simpleBotAction } from '@doppelkopf/engine';
+import { type Card, type GameState, type Seat, applyAction, botAction, cardId, createRng, legalPlays, simpleBotAction } from '@doppelkopf/engine';
 
 const isRe = (h: readonly Card[]) => h.some((c) => c.suit === 'kreuz' && c.rank === 'D');
 import { actorOf } from '../src/useTable';
-import { FUNNY_NAMES, announceNotes, explainTrick, hintFor, pickNames, tutorialTable } from '../src/tutorial';
+import { FUNNY_NAMES, type ProTip, announceNotes, explainTrick, hintFor, pickNames, proTip, tutorialTable } from '../src/tutorial';
 import { nameOf } from '../src/table-info';
 
 const name = (s: number) => (s === 0 ? 'Du' : `Computer ${s}`);
 
-function playOut(stage: 1 | 2) {
+/** Vorschlag vom Computer „Meister“, wie ihn die App im Hintergrund rechnet (hier direkt, mit festem Zufall). */
+async function meister(g: GameState, seat: Seat): Promise<ProTip | null> {
+  const rng = createRng(7 + g.actions.length);
+  return proTip(g, seat, async (s, x) => botAction(s, x, 'profi', rng));
+}
+
+const played = new Map<number, Promise<{ t: ReturnType<typeof tutorialTable>; g: GameState; hints: string[]; tips: (ProTip | null)[] }>>();
+const playOut = (stage: 1 | 2) => {
+  if (!played.has(stage)) played.set(stage, playOutNow(stage));
+  return played.get(stage)!;
+};
+
+async function playOutNow(stage: 1 | 2) {
   const t = tutorialTable(stage);
   let g = t.game;
   const hints: string[] = [];
+  const tips: (ProTip | null)[] = [];
   let guard = 0;
   while (g.phase !== 'finished' && guard++ < 200) {
     const seat = actorOf(g)!;
     if (seat === t.human && g.phase === 'playing') {
-      const h = hintFor(g, t.human, name, stage);
+      const tip = await meister(g, t.human);
+      tips.push(tip);
+      const h = hintFor(g, t.human, name, stage, tip);
+      if (tip) expect(h.suggest).toBe(tip.card);
       hints.push(h.text);
       if (h.suggest) expect(legalPlays(g).map(cardId)).toContain(h.suggest);
       if (h.suggest) {
@@ -26,7 +42,7 @@ function playOut(stage: 1 | 2) {
     }
     g = applyAction(g, simpleBotAction(g, seat)!);
   }
-  return { t, g, hints };
+  return { t, g, hints, tips };
 }
 
 describe('Tutorial', () => {
@@ -48,16 +64,16 @@ describe('Tutorial', () => {
     expect(ids).toContain('kreuz-B');
   });
 
-  it('Tipps schlagen nur erlaubte Karten vor, Spiel 2 warnt vor dem Fuchs', () => {
-    const one = playOut(1);
+  it('Tipps schlagen nur erlaubte Karten vor, Spiel 2 warnt vor dem Fuchs', async () => {
+    const one = await playOut(1);
     expect(one.g.phase).toBe('finished');
     expect(one.hints.every((h) => h.length > 0)).toBe(true);
-    const two = playOut(2);
+    const two = await playOut(2);
     expect(two.hints.some((h) => /Fuchs|Karlchen/.test(h))).toBe(true);
   });
 
-  it('erklärt jeden Stich', () => {
-    const { g } = playOut(1);
+  it('erklärt jeden Stich', async () => {
+    const { g } = await playOut(1);
     for (const tr of g.tricks) expect(explainTrick(g, tr, name)).toMatch(/Computer|Du/);
   });
 
@@ -69,18 +85,36 @@ describe('Tutorial', () => {
     expect([1, 2, 3].map((s) => nameOf(t, s))).toEqual(['A', 'B', 'C']);
   });
 
-  it('richtiges Deutsch für dich: „Du gewinnst“, „Du spielst auf“', () => {
-    const all = [...playOut(1).hints, ...playOut(2).hints].join(' ');
+  it('richtiges Deutsch für dich: „Du gewinnst“, „Du spielst auf“', async () => {
+    const all = [...(await playOut(1)).hints, ...(await playOut(2)).hints].join(' ');
     expect(all).not.toMatch(/Du (gewinnt|sticht)|spielst aus|Augen/);
     expect(all).toMatch(/Du spielst auf/);
   });
 
-  it('schlägt beim Aufspielen ohne neues Fehl-Ass die letzte Karte einer Farbe vor', () => {
-    expect(playOut(1).hints.concat(playOut(2).hints).some((h) => /frei: Wird .* noch einmal aufgespielt/.test(h))).toBe(true);
+  it('begründet auch beim Aufspielen, etwa die letzte Karte einer Farbe', async () => {
+    expect((await playOut(1)).hints.concat((await playOut(2)).hints).some((h) => /frei: Wird .* noch einmal aufgespielt/.test(h))).toBe(true);
   });
 
-  it('erklärt Ansagen', () => {
-    const { g } = playOut(2);
+  it('der Meister schlägt jede Karte vor; solange er rechnet, steht nur die Lage da', async () => {
+    const one = await playOut(1);
+    expect(one.tips.every((x) => x !== null)).toBe(true);
+    expect(one.hints.every((h) => h.includes('Vorschlag vom Meister'))).toBe(true);
+    const t = tutorialTable(1);
+    let g = t.game;
+    while (actorOf(g) !== t.human || g.phase !== 'playing') g = applyAction(g, simpleBotAction(g, actorOf(g)!)!);
+    const wait = hintFor(g, t.human, name, 1);
+    expect(wait.suggest).toBeNull();
+    expect(wait.text).toMatch(/überlegt noch/);
+  });
+
+  it('Spiel 2: der Meister rät zur Ansage, wenn er selbst ansagen würde', async () => {
+    const two = await playOut(2);
+    const i = two.tips.findIndex((x) => x?.announce);
+    if (i >= 0) expect(two.hints[i]).toMatch(/Der Meister würde jetzt „(Re|Kontra|keine \d+)“/);
+  });
+
+  it('erklärt Ansagen', async () => {
+    const { g } = await playOut(2);
     const fake = { ...g, tricks: g.tricks.slice(0, 2), announcements: [{ seat: 1, party: 'kontra', level: 're-kontra', handSize: 11, trickNumber: 2, reply: false }] } as typeof g;
     const [note] = announceNotes(fake, name);
     expect(note).toMatch(/Computer 1 hat „Kontra“ angesagt.*keine Kreuz Dame/);

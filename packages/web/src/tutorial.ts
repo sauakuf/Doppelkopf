@@ -1,6 +1,8 @@
 import { BOT_NAMES, randomBotNames } from './bot-names';
 import {
+  type AnnouncementLevel,
   type Card,
+  type GameAction,
   type GameState,
   type RuleSet,
   type Seat,
@@ -10,10 +12,10 @@ import {
   cardLabel,
   createDeck,
   createGame,
+  applyAction,
   createSession,
   currentWinningPlayIndex,
   dealHands,
-  eyes,
   isTrump,
   knownParty,
   partnerIsSafe,
@@ -108,20 +110,28 @@ export function announceNotes(g: GameState, name: (s: number) => string): string
     });
 }
 
-/** Für das Aufspiel: Fehl-Ass einer neuen Farbe, sonst die letzte Karte einer Fehlfarbe (dann frei zum Stechen). */
-function leadAdvice(g: GameState, hand: readonly Card[]): { card: Card; why: string } | null {
+/**
+ * Warum sich eine Karte zum Aufspielen eignet. Die Karte selbst wählt der Computer „Meister“ (`profi`);
+ * hier steht nur die passende Begründung in Worten.
+ */
+export function leadWhy(g: GameState, hand: readonly Card[], card: Card): string {
   const s = scheme(g);
-  const fehl = hand.filter((c) => !isTrump(c, s));
   const ledSuits = new Set(g.tricks.map((t) => t.plays[0]!.card).filter((c) => !isTrump(c, s)).map((c) => c.suit));
-  const ace = fehl.find((c) => c.rank === 'A' && !ledSuits.has(c.suit));
-  if (ace) return { card: ace, why: `Ein Ass in einer Farbe, die noch nicht gespielt wurde, geht oft durch und holt sicher Punkte.` };
-  const singles = fehl.filter((c) => fehl.filter((d) => d.suit === c.suit).length === 1 && c.rank !== 'A');
-  if (singles.length) {
-    const c = [...singles].sort((a, b) => eyes(a) - eyes(b))[0]!;
-    const suit = SUIT_NAME[c.suit];
-    return { card: c, why: `Das ist deine letzte ${suit}-Karte. Danach bist du in ${suit} frei: Wird ${suit} noch einmal aufgespielt, darfst du mit Trumpf stechen.` };
+  if (!isTrump(card, s)) {
+    const suit = SUIT_NAME[card.suit];
+    const mine = hand.filter((c) => !isTrump(c, s) && c.suit === card.suit).length;
+    if (card.rank === 'A' && !ledSuits.has(card.suit))
+      return `Ein Ass in einer Farbe, die noch nicht gespielt wurde, geht oft durch und holt sicher Punkte.${card.suit === 'herz' ? ' Bei Herz (nur sechs Karten) ist das Risiko etwas größer, aber im ersten Durchgang meist noch gut.' : ''}`;
+    if (card.rank === 'A') return `${suit} ist schon gelaufen. Das Ass ist trotzdem noch die höchste ${suit}-Karte: Wer noch ${suit} hat, muss bedienen.`;
+    if (mine === 1) return `Das ist deine letzte ${suit}-Karte. Danach bist du in ${suit} frei: Wird ${suit} noch einmal aufgespielt, darfst du mit Trumpf stechen.`;
+    if (card.rank === '10') return `Damit spielst du ${suit} an. Wer noch ${suit} hat, muss bedienen, und hat dein Partner kein ${suit} mehr, kann er den Stich mit Trumpf holen.`;
+    return `Eine kleine ${suit}-Karte kostet wenig Punkte. Wer in ${suit} schon frei ist, sticht, und hat dein Partner kein ${suit} mehr, kann er den Stich mit Trumpf holen.`;
   }
-  return null;
+  const high = card.rank === 'D' || (card.suit === 'herz' && card.rank === '10');
+  if (card.suit === 'herz' && card.rank === '10') return 'Die Dulle ist der höchste Trumpf. Damit holst du den Stich, und dein Partner kann Punkte dazugeben.';
+  if (high) return `Mit einem hohen Trumpf ziehst du den Gegnern Trümpfe aus der Hand. Später gehen deine Fehlfarben dann leichter durch.`;
+  if (card.rank === 'B') return 'Ein Bube als Trumpf kostet nur 2 Punkte. So kommen die Trümpfe der anderen heraus, ohne dass du einen hohen Trumpf opferst.';
+  return `Ein kleiner Trumpf bringt wenig Punkte in Gefahr. Dein Partner kann den Stich übernehmen, und die Gegner müssen Trumpf bedienen.`;
 }
 
 /**
@@ -150,8 +160,32 @@ export interface Hint {
   suggest: string | null;
 }
 
-/** Tipp für den Menschen: was gerade passiert, was erlaubt ist und welche Karte sich anbietet. */
-export function hintFor(g: GameState, human: Seat, name: (s: number) => string, stage: 1 | 2): Hint {
+/** Was der Computer „Meister“ an dieser Stelle tun würde: eine Karte, vorher vielleicht eine Ansage. */
+export interface ProTip {
+  card: string;
+  announce?: AnnouncementLevel;
+}
+
+/**
+ * Vorschlag des Computers „Meister“ (`profi`) für den Menschen: Sagt er erst an, wird danach noch die Karte
+ * erfragt. `ask` rechnet einen Zug (in der App im Hintergrund, in Tests direkt).
+ */
+export async function proTip(g: GameState, human: Seat, ask: (g: GameState, seat: Seat) => Promise<GameAction | null>): Promise<ProTip | null> {
+  let a = await ask(g, human);
+  let announce: AnnouncementLevel | undefined;
+  if (a?.type === 'announce') {
+    announce = a.level;
+    a = await ask(applyAction(g, a), human);
+  }
+  return a?.type === 'play' ? { card: a.card, announce } : null;
+}
+
+/**
+ * Tipp für den Menschen: was gerade passiert, was erlaubt ist und welche Karte sich anbietet. Die Karte schlägt
+ * der Computer „Meister“ vor (`pro`); solange er noch rechnet (`undefined`), steht nur die Lage da. Kann er
+ * nichts liefern (`null`), springt die einfache Spielregel ein.
+ */
+export function hintFor(g: GameState, human: Seat, name: (s: number) => string, stage: 1 | 2, pro?: ProTip | null): Hint {
   if (g.phase !== 'playing') return { text: '', suggest: null };
   const trick = g.currentTrick!;
   const last = g.tricks[g.tricks.length - 1];
@@ -165,23 +199,34 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
   const parts: string[] = [];
   if (last && trick.plays.length === 0) parts.push(explainTrick(g, last, name));
   parts.push(...notes);
-  const lead = trick.plays.length === 0 ? leadAdvice(g, hand) : null;
   if (trick.plays.length === 0) {
     parts.push('Du spielst auf: Du darfst jede Karte legen.');
   } else {
     const ledColour = colourOf(g, trick.plays[0]!.card);
     if (hand.some((c) => colourOf(g, c) === ledColour))
       parts.push(`${ledColour} wurde aufgespielt, und du hast ${ledColour}: Du musst bedienen.${legal.length < hand.length ? ' Erlaubt sind nur die angehobenen Karten.' : ''}`);
+    else if (ledColour === 'Trumpf') parts.push('Trumpf wurde aufgespielt, du hast aber keinen mehr. Du darfst jede Karte legen und wirfst eine ab.');
     else parts.push(`${ledColour} wurde aufgespielt, du hast aber keine. Du darfst jede Karte legen: Mit Trumpf stichst du, sonst wirfst du eine Karte ab.`);
   }
-  const action = simpleBotAction(g, human);
+  if (pro === undefined) {
+    parts.push('Der Meister überlegt noch, welche Karte am besten passt …');
+    return { text: parts.join(' '), suggest: null };
+  }
+  const fallback = simpleBotAction(g, human);
+  const pick = pro && legal.some((c) => cardId(c) === pro.card) ? pro.card : fallback?.type === 'play' ? fallback.card : null;
   let suggest: string | null = null;
-  if (lead) {
-    suggest = cardId(lead.card);
-    parts.push(`Vorschlag: ${cardLabel(lead.card)}. ${lead.why}`);
-  } else if (action?.type === 'play') {
-    suggest = action.card;
-    const card = legal.find((c) => cardId(c) === action.card)!;
+  if (pro?.announce && stage === 2) {
+    const party = g.parties[human];
+    const label = pro.announce === 're-kontra' ? (party === 're' ? 'Re' : 'Kontra') : ABSAGE[pro.announce];
+    parts.push(
+      pro.announce === 're-kontra'
+        ? `Der Meister würde jetzt „${label}“ ansagen: Deine Karten sind stark genug, und das Spiel zählt dann einen Punkt mehr. Das kannst du über die Ansage-Knöpfe selbst tun.`
+        : `Der Meister würde jetzt „${label}“ absagen: Er rechnet fest damit, dass die Gegner das nicht mehr schaffen.`,
+    );
+  }
+  if (pick) {
+    suggest = pick;
+    const card = legal.find((c) => cardId(c) === pick)!;
     const probe = { ...g, currentTrick: { ...trick, plays: [...trick.plays, { seat: human, card }] } };
     const wins = currentWinningPlayIndex(probe) === trick.plays.length;
     const leader = trick.plays.length ? trick.plays[currentWinningPlayIndex(g)!]!.seat : null;
@@ -190,7 +235,7 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
     const withMine = [...trick.plays, { seat: human, card }];
     const decided = trickIsDecided(g, human, withMine);
     let why = '';
-    if (trick.plays.length === 0) why = '';
+    if (trick.plays.length === 0) why = ` ${leadWhy(g, hand, card)}`;
     else if (safe && !wins)
       why = decided
         ? ' Dein Partner liegt sicher vorn: Gib ruhig viele Punkte dazu (das heißt „schmieren“).'
@@ -200,10 +245,12 @@ export function hintFor(g: GameState, human: Seat, name: (s: number) => string, 
     else if (partnerAhead) why = ' Dein Partner liegt vorn, kann aber noch überstochen werden. Gib deshalb lieber wenige Punkte dazu.';
     else if (wins) why = decided ? ' Damit holst du den Stich.' : ' Damit gehst du in Führung. Ob es reicht, entscheiden die Spieler nach dir.';
     else why = ' Den Stich bekommst du nicht, also gib möglichst wenige Punkte ab.';
-    parts.push(`Vorschlag: ${cardLabel(card)}.${why}`);
+    parts.push(`Vorschlag vom Meister: ${cardLabel(card)}.${why}`);
   }
+  const fuchsNow = !!suggest && suggest.startsWith('karo-A');
+  if (stage === 2 && fuchsNow && trick.plays.length > 0) parts.push('Genau so bringst du den Fuchs in Sicherheit.');
   if (stage === 2 && hand.length <= 5) {
-    if (hand.some((c) => c.suit === 'karo' && c.rank === 'A'))
+    if (!fuchsNow && hand.some((c) => c.suit === 'karo' && c.rank === 'A'))
       parts.push('Achtung, du hast noch den Fuchs (Karo Ass). Fangen ihn die Gegner, bekommen sie einen Sonderpunkt, im letzten Stich sogar zwei („Fuchs am Schwanz“). Leg ihn bald in einen Stich, den dein Partner sicher gewinnt.');
     if (hand.some((c) => c.suit === 'kreuz' && c.rank === 'B'))
       parts.push('Du hast noch einen Karlchen (Kreuz Bube). Nur wenn du damit den letzten Stich gewinnst, gibt es einen Punkt. Das klappt selten, verlierst du ihn dort, bekommen die Gegner den Punkt.');
