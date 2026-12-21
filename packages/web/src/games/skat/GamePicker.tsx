@@ -21,7 +21,9 @@ export function GamePicker({ current, onPick, onClose }: { current: GameChoice; 
   );
 }
 
-const CLUB = 'M0 -30 a15 15 0 1 1 0.1 0 Z M-17 0 a15 15 0 1 1 0.1 0 Z M17 0 a15 15 0 1 1 0.1 0 Z M-5 0 L5 0 L10 34 L-10 34 Z';
+/** Kreuz-Zeichen in derselben Größe wie das Herz (Breite −27…27, Höhe −19…37). */
+const CLUB =
+  'M-13 -6 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z M-27 12 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z M1 12 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z M3 6 L-3 6 C-4 22 -7 31 -12 37 L12 37 C7 31 4 22 3 6 Z';
 
 /** Kleine Spielkarte fürs Symbol: Buchstabe oben links, Farbzeichen in der Mitte. */
 function MiniCard({ x, y, rot, mark, red }: { x: number; y: number; rot: number; mark: string; red: boolean }) {
@@ -35,7 +37,7 @@ function MiniCard({ x, y, rot, mark, red }: { x: number; y: number; rot: number;
       {red ? (
         <path d="M0 -8 C-8 -24 -32 -21 -32 -3 C-32 14 -10 25 0 38 C10 25 32 14 32 -3 C32 -21 8 -24 0 -8Z" fill={ink} />
       ) : (
-        <path d={CLUB} fill={ink} transform="translate(0 4) scale(0.8)" />
+        <path d={CLUB} fill={ink} />
       )}
     </g>
   );
