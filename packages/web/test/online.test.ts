@@ -79,15 +79,15 @@ describe('Online: Raum des Gastgebers', () => {
     expect(stranger.got[0]).toMatchObject({ t: 'bye' });
   });
 
-  it('höchstens drei Gäste', () => {
+  it('höchstens sechs Gäste (sieben am Tisch)', () => {
     const room = new HostRoom('Till', handlers([]));
-    const guests = [0, 1, 2, 3].map(() => pair());
+    const guests = [0, 1, 2, 3, 4, 5, 6].map(() => pair());
     guests.forEach((g, i) => {
       room.attach(g.host);
       g.guest.send({ t: 'hello', name: 'G' + i, token: 't' + i });
     });
-    expect(room.names()).toHaveLength(4);
-    expect(guests[3]!.got[0]).toMatchObject({ t: 'bye', text: 'Der Tisch ist voll.' });
+    expect(room.names()).toHaveLength(7);
+    expect(guests[6]!.got[0]).toMatchObject({ t: 'bye', text: 'Der Tisch ist voll.' });
   });
 
   it('Online-Tisch: Menschen auf ihren Plätzen, freie Plätze Computer', () => {

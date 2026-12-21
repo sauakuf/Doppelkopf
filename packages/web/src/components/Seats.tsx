@@ -1,4 +1,5 @@
-import { type GameState, type Seat, cardId, cardLabel, knownParty, sortHand } from '@doppelkopf/engine';
+import type { ReactNode } from 'react';
+import { type GameState, type Seat, cardId, cardLabel, dealerOf, knownParty, sortHand } from '@doppelkopf/engine';
 import { LEVEL_LABEL } from './Setup';
 import { type Table, levelOf, levelTargets } from '../useTable';
 import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
@@ -18,7 +19,7 @@ function roleLabel(g: GameState, seat: Seat): string | null {
   return null;
 }
 import { SeatEmoji } from './Emojis';
-import { BACK, POS, cardSrc, leadSeatOf, nameOf, posOf } from '../table-info';
+import { BACK, POS, cardSrc, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
 
 export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat }) {
   const party = knownParty(g, viewer, seat);
@@ -60,7 +61,8 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
       ) : (
         seat !== table.human && table.session.players[player]?.level && <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
       )}
-      {g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
+      {/* Ab 5 am Tisch gibt jemand, der aussetzt (steht in der Kopfzeile). */}
+      {table.session.players.length <= 4 && g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
       {(showTricks || (showEyes && seat === table.human && won.length > 0)) && (
         <span className="tricks">
           {showTricks && `${won.length} ${won.length === 1 ? 'Stich' : 'Stiche'}`}
@@ -76,7 +78,6 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
 /** Gegner mit verdeckten Karten, im Tutorial auf Wunsch mit offenen. */
 export function Opponent({ table, seat, active, open = false, onLevel }: { table: Table; seat: Seat; active: boolean; open?: boolean; onLevel?: (player: number, level: BotLevel) => void }) {
   const g = table.game;
-  const n = g.hands[seat]!.length;
   const scheme = g.contract?.type === 'solo' ? g.contract.kind : 'karo';
   return (
     <div className={`opp ${POS[posOf(seat, table.human)]}`}>
@@ -88,12 +89,62 @@ export function Opponent({ table, seat, active, open = false, onLevel }: { table
           ))}
         </div>
       ) : (
-        <div className="backs" role="img" aria-label={`${n} Karten`}>
-          {Array.from({ length: n }, (_, i) => (
-            <img key={i} src={BACK} alt="" />
-          ))}
-        </div>
+        <Backs n={g.hands[seat]!.length} />
       )}
     </div>
+  );
+}
+
+function Backs({ n }: { n: number }) {
+  return (
+    <div className="backs" role="img" aria-label={`${n} Karten`}>
+      {Array.from({ length: n }, (_, i) => (
+        <img key={i} src={BACK} alt="" />
+      ))}
+    </div>
+  );
+}
+
+/** Spielsitz, der beim Zuschauen unten sitzt. */
+export const WATCH_SEAT: Seat = 3;
+
+/** Statt der eigenen Hand, wenn man aussetzt: Hinweis, Spieler auf dem unteren Platz und (gegen Computer) Vorspulen. */
+export function Watching({ table, active, onLevel, onSkip, skipping, tools }: { table: Table; active: boolean; onLevel?: (player: number, level: BotLevel) => void; onSkip?: () => void; skipping?: boolean; tools?: ReactNode }) {
+  const g = table.game;
+  const gives = dealerOf(table.session.players.length, table.next.seatPlayers) === myPlayer(table);
+  return (
+    <div className="me watching">
+      <SeatInfo table={table} seat={WATCH_SEAT} active={active} onLevel={onLevel} />
+      <Backs n={g.hands[WATCH_SEAT]!.length} />
+      <div className="sitout">
+        <span>{gives ? 'Du gibst und setzt dieses Spiel aus.' : 'Du setzt dieses Spiel aus.'}</span>
+        {onSkip && g.phase !== 'finished' && (
+          <button onClick={onSkip} disabled={skipping}>
+            {skipping ? 'Wird vorgespult …' : '⏩ Bis zum Ergebnis vorspulen'}
+          </button>
+        )}
+        {tools}
+      </div>
+    </div>
+  );
+}
+
+/** Kopfzeile ab 5 am Tisch: wer in diesem Spiel aussetzt (mit Emoji, sie sitzen ja nicht am Tisch). */
+export function SitOutInfo({ table }: { table: Table }) {
+  const out = sittersOf(table);
+  if (!out.length || table.session.finished) return null;
+  const giver = dealerOf(table.session.players.length, table.next.seatPlayers);
+  return (
+    <span className="sitout-info">
+      {out.length === 1 ? 'Setzt aus: ' : 'Setzen aus: '}
+      {out.map((p, i) => (
+        <span key={p}>
+          {i > 0 && ', '}
+          {playerName(table, p)}
+          {p === giver && (p === myPlayer(table) ? ' (gibst)' : ' (gibt)')}
+          <SeatEmoji player={p} />
+        </span>
+      ))}
+    </span>
   );
 }

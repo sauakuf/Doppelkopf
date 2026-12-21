@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BotLevel, GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
-import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf } from '../useTable';
+import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf, readyNeeded } from '../useTable';
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
@@ -81,7 +81,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
 
 function toTable(view: TableView, me: number): Table | null {
   if (!view?.game || !view.next) return null;
-  return { ...view, human: view.next.seatPlayers.indexOf(me) as Seat };
+  return { ...view, me, human: view.next.seatPlayers.indexOf(me) as Seat };
 }
 
 /** Steuerung wie bei einem lokalen Tisch, nur dass alles an den Gastgeber geht. */
@@ -100,12 +100,14 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
   const noop = () => {};
   const humans = table.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
   const name = (ps: number[]) => ps.map((p) => table.session.players[p]!.name).join(', ');
-  const waitingFor = humans.filter((h) => !st.ready.includes(h));
+  const waitingFor = readyNeeded(table, humans.filter((h) => st.online[h] !== false)).filter((h) => !st.ready.includes(h));
   return useMemo(
     () =>
       ({
         table,
         undo: noop,
+        skipGame: noop,
+        skipping: false,
         act: (action: GameAction) => send({ t: 'act', action }),
         setHold: noop as (on: boolean) => void,
         error,
@@ -130,6 +132,6 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
         proposeLevel: (target: number, level: BotLevel) => send({ t: 'levelvote', target, level, yes: true }),
         levelVote: st.levelVote ?? null,
       }) as TableControl,
-    [table, st.ready, st.votes, st.levelVote, error, speed, blockUntil, player],
+    [table, st.ready, st.online, st.votes, st.levelVote, error, speed, blockUntil, player],
   );
 }

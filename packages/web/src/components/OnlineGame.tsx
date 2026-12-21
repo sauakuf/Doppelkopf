@@ -15,7 +15,7 @@ import { ChatContext, type OnlineChat } from './Chat';
 import type { ChatMsg } from '../net/protocol';
 import { type NetConfig } from '../net/transport';
 import { useHostGame } from '../net/useHostGame';
-import { SERVER_BOT_LEVELS } from '../net/host-core';
+import { MAX_BOTS, SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
 import { type OnlineSession, hidden } from './Online';
@@ -65,8 +65,8 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
     return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
   const start = () => {
     s.room.started = true;
-    const { rounds, level, style, winChance, moveTime, rules, tips } = choice;
-    setTable(newOnlineTable(s.room.names(), rounds, undefined, { levels: [level, level, level], styles: [style, style, style], rules: onlineRules(winChance, moveTime, withOwnTag(rules), tips) }));
+    const { seats, rounds, level, style, winChance, moveTime, rules, tips } = choice;
+    setTable(newOnlineTable(s.room.names(), rounds, undefined, { seats, levels: MAX_BOTS.map(() => level), styles: MAX_BOTS.map(() => style), rules: onlineRules(winChance, moveTime, withOwnTag(rules), tips) }));
   };
   return (
     <div className="app">
@@ -282,8 +282,8 @@ function ClientGame({
 function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; onLeave: () => void }) {
   const [choice, setChoice] = useDokoLobbyChoice();
   const start = () => {
-    const { rounds, level, style, winChance, moveTime, rules, tips } = choice;
-    s.link.send({ t: 'start', rounds, level, winChance, moveTime, style, rules: withOwnTag(rules), tips });
+    const { seats, rounds, level, style, winChance, moveTime, rules, tips } = choice;
+    s.link.send({ t: 'start', seats, rounds, level, winChance, moveTime, style, rules: withOwnTag(rules), tips });
   };
   return (
     <div className="app">

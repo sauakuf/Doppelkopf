@@ -7,7 +7,7 @@ import { loadStats } from "../persist";
 import { type Table } from "../useTable";
 import { PrefsCtx } from "../prefs-context";
 import { partyLabel } from "../labels";
-import { contractLabel, dealInfo, myPlayer, nameOf } from "../table-info";
+import { contractLabel, dealInfo, myPlayer, nameOf, sittersOf } from "../table-info";
 import { rulesSummary } from "../rules";
 import { rulesName } from "../own-rules";
 import { formatPoints } from "../points";
@@ -51,10 +51,12 @@ export function Scores({
           ] === i,
       ).length,
   );
+  const sitters = s.finished ? [] : sittersOf(table);
   const order = s.players.map((p, i) => ({
     name: i === myPlayer(table) ? "Du" : p.name,
     total: s.totals[i]!,
-    me: i === 0,
+    me: i === myPlayer(table),
+    out: sitters.includes(i),
     soli: soli[i]!,
   }));
   return (
@@ -99,7 +101,10 @@ export function Scores({
             <tbody>
               {order.map((p) => (
                 <tr key={p.name} className={p.me ? "mine" : ""}>
-                  <td>{p.name}</td>
+                  <td>
+                    {p.name}
+                    {p.out && <span className="small"> setzt aus</span>}
+                  </td>
                   <td className="solo">
                     {p.soli > 0
                       ? p.soli > 1
@@ -140,7 +145,7 @@ export function Scores({
                   .reverse()
                   .map((sg, i) => {
                     const seat = sg.seatPlayers.indexOf(myPlayer(table));
-                    const pts = sg.report.result.scores[seat]!;
+                    const pts = sg.report.result.scores[seat] ?? null;
                     return (
                       <li key={i} value={s.games.length - i}>
                         {contractLabel(sg.report.contract, (x) =>
@@ -150,9 +155,9 @@ export function Scores({
                         )}
                         {prefs.showTotals && (
                           <span
-                            className={`num ${pts > 0 ? "plus" : pts < 0 ? "minus" : ""}`}
+                            className={`num ${pts !== null && pts > 0 ? "plus" : pts !== null && pts < 0 ? "minus" : ""}`}
                           >
-                            {pts > 0 ? `+${pts}` : pts}
+                            {pts === null ? "ausgesetzt" : pts > 0 ? `+${pts}` : pts}
                           </span>
                         )}
                       </li>

@@ -25,7 +25,8 @@ export function knownParty(state: GameState, viewer: Seat, seat: Seat): Party | 
   for (const a of state.announcements) known[a.seat] = a.party;
   const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
   for (const p of played) if (isKreuzDame(p.card)) known[p.seat] = 're';
-  const ownDamen = state.hands[viewer]!.filter(isKreuzDame).length + played.filter((p) => p.seat === viewer && isKreuzDame(p.card)).length;
+  // Wer aussetzt und zuschaut (kein Spielsitz), hat keine Hand.
+  const ownDamen = (state.hands[viewer] ?? []).filter(isKreuzDame).length + played.filter((p) => p.seat === viewer && isKreuzDame(p.card)).length;
   if (ownDamen === 2) return 'kontra'; // stille Hochzeit des Betrachters
   const re = known.filter((p) => p === 're').length;
   const kontra = known.filter((p) => p === 'kontra').length;

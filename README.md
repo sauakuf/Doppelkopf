@@ -64,9 +64,18 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
   Mittel in der Hälfte der Fälle, Schwer immer. Persönlich: Einstellung „Falsch bedienen sperren“ (Standard ja).
 - `DDV_RULES` liefert die reinen Turnierregeln
 
+### Mehr als vier am Tisch (5–7)
+
+Vier spielen, die übrigen setzen reihum aus: zu fünft der Geber, zu sechst der Geber und der Spieler rechts von ihm, zu siebt
+der Geber und die zwei rechts von ihm (`sittingOut`, `dealerOf`). Freie Plätze füllen Computer auf (`createSession`, Option
+`seats`). Eine Runde heißt weiter: jeder gibt einmal, zu siebt also 7 Spiele. Auswahl „Spieler am Tisch“ in „Neue Runde“ und im
+Online-Warteraum; online zählen mindestens die Menschen im Raum. Wer aussetzt, hat `Table.human` = -1 (`isWatching`), sieht nur,
+was am Tisch offen liegt, und kann gegen Computer bis zum Ergebnis vorspulen. Online wartet „Nächstes Spiel“ nur auf die, die
+mitgespielt haben (`readyNeeded`).
+
 ### Tisch-Einstellungen (`TableSettings`)
 
-Spieleranzahl 1–7 (4; bei 1–3 Computergegner, ab 5 setzt der Geber aus), Runden 4–32 (16; eine Runde = jeder gibt einmal), Anzeige: Rundenpunkte (aus),
+Spieleranzahl 1–7 (4; bei 1–3 Computergegner), Runden 4–32 (16; eine Runde = jeder gibt einmal), Anzeige: Rundenpunkte (aus),
 höchste Karte im Stich einrahmen (an, siehe `currentWinningPlayIndex`), bisherige Spielpunkte (an).
 
 Abgedeckt: Normalspiel, Hochzeit, stille Hochzeit, Armut (mit 3 bzw. 4 Trümpfen),

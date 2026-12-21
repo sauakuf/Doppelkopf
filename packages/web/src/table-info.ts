@@ -1,4 +1,4 @@
-import { type Card, type GameState, type Seat, cardId, nextGame, recordGame } from '@doppelkopf/engine';
+import { type Card, type GameState, type Seat, cardId, dealerOf, nextGame, recordGame, sittingOut } from '@doppelkopf/engine';
 import { type Table } from './useTable';
 import { contractLabel as rawContractLabel } from './labels';
 
@@ -26,7 +26,7 @@ export const POS = ['bottom', 'left', 'top', 'right'] as const;
 
 /** Name eines Tischspielers (Index in `players`); der Mensch ist immer Index 0. */
 /** Teilnehmer-Nummer dessen, der an diesem Gerät spielt (lokal immer 0, online der eigene Platz). */
-export const myPlayer = (t: Table): number => t.next.seatPlayers[t.human]!;
+export const myPlayer = (t: Table): number => t.next.seatPlayers[t.human] ?? t.me ?? 0;
 export const playerName = (t: Table, p: number) => (p === myPlayer(t) ? 'Du' : t.session.players[p]!.name);
 
 const verb = (who: string, du: string, er: string) => `${who} ${who === 'Du' ? du : er}`;
@@ -38,22 +38,33 @@ export function leadSeatOf(g: GameState): Seat {
   return g.config.forcedSoloist ?? (((g.config.dealer + 1) % 4) as Seat);
 }
 
+/** Teilnehmer, die im laufenden Spiel aussetzen (ab 5 am Tisch, der Geber zuerst). */
+export const sittersOf = (t: Table): number[] => sittingOut(t.session.players.length, t.next.seatPlayers);
+
+/** „ Setzt aus: Anna.“ bzw. „ Setzen aus: Anna, Du.“; leer bei 4 am Tisch. */
+function sitText(t: Table, seatPlayers: readonly number[]): string {
+  const out = sittingOut(t.session.players.length, seatPlayers).map((p) => playerName(t, p));
+  return out.length ? ` ${out.length === 1 ? 'Setzt' : 'Setzen'} aus: ${out.join(', ')}.` : '';
+}
+
 /** Wer im laufenden und im nächsten Spiel gibt und die erste Karte legt. */
 export function dealInfo(t: Table): { now: string; next: string | null } {
   const g = t.game;
   const sp = t.next.seatPlayers;
+  const n = t.session.players.length;
   const leadSeat = leadSeatOf(g);
-  const now = `${verb(playerName(t, sp[g.config.dealer]!), 'gibst', 'gibt')}, ${verb(playerName(t, sp[leadSeat]!), 'kommst', 'kommt')} raus.`;
+  // Ab 5 am Tisch gibt jemand, der selbst nicht mitspielt.
+  const giver = n > 4 ? dealerOf(n, sp) : sp[g.config.dealer]!;
+  const now = `${verb(playerName(t, giver), 'gibst', 'gibt')}, ${verb(playerName(t, sp[leadSeat]!), 'kommst', 'kommt')} raus.${sitText(t, sp)}`;
   let next: string | null = null;
   if (g.phase === 'finished') {
-    const n = nextGame(recordGame(t.session, g, t.next));
-    if (n) next = `${verb(playerName(t, n.seatPlayers[3]), 'gibst', 'gibt')}, ${verb(playerName(t, n.seatPlayers[n.config.forcedSoloist ?? 0]), 'kommst', 'kommt')} raus.`;
+    const ng = nextGame(recordGame(t.session, g, t.next));
+    if (ng) next = `${verb(playerName(t, dealerOf(n, ng.seatPlayers)), 'gibst', 'gibt')}, ${verb(playerName(t, ng.seatPlayers[ng.config.forcedSoloist ?? 0]), 'kommst', 'kommt')} raus.${sitText(t, ng.seatPlayers)}`;
   } else if (!t.session.finished) {
-    const n = t.session.players.length;
     // Nach einem Pflichtsolo gibt derselbe noch einmal.
     const again = g.config.forcedSoloist !== null || (g.contract?.type === 'solo' && g.contract.pflicht);
     const d = (t.session.dealer + (again ? 0 : 1)) % n;
-    next = `${verb(playerName(t, d), 'gibst', 'gibt')}, ${verb(playerName(t, (d + 1) % n), 'kommst', 'kommt')} raus.`;
+    next = `${verb(playerName(t, d), 'gibst', 'gibt')}, ${verb(playerName(t, (d + 1) % n), 'kommst', 'kommt')} raus.${sitText(t, [1, 2, 3, 4].map((i) => (d + i) % n))}`;
   }
   return { now, next };
 }

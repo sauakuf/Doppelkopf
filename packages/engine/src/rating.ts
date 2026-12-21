@@ -19,8 +19,12 @@ export {
 
 /** Je Teilnehmer der Anteil der gewerteten Spiele, die er selbst (ohne Computer-Vertretung) gespielt hat. */
 export function ownShares(s: SessionState): number[] {
-  const deals = dealsPlayed(s);
-  return s.players.map((_, i) => (deals > 0 ? Math.max(0, deals - (s.standInGames?.[i] ?? 0)) / deals : 1));
+  const games = s.games.filter((g) => g.report.result.scoring !== 'kein-spiel');
+  return s.players.map((_, i) => {
+    // Ab 5 Teilnehmern zählen nur die Spiele, in denen er nicht ausgesetzt hat.
+    const deals = games.filter((g) => g.seatPlayers.includes(i)).length;
+    return deals > 0 ? Math.max(0, deals - (s.standInGames?.[i] ?? 0)) / deals : 1;
+  });
 }
 
 /** Gespielte Runden (Gaben) einer Spielrunde, ohne geschmissene. */

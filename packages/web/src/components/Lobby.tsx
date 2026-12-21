@@ -1,7 +1,7 @@
 /** Bausteine des Online-Warteraums, gemeinsam für Doppelkopf und Skat. */
 import { type ReactNode, useState } from 'react';
-import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type RuleSet } from '@doppelkopf/engine';
-import { LEVEL_LABEL, LevelHelp, STYLE_LABEL } from './Setup';
+import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type RuleSet, tableSize } from '@doppelkopf/engine';
+import { LEVEL_LABEL, LevelHelp, STYLE_LABEL, SeatsField } from './Setup';
 import { RulesEditor } from './RulesEditor';
 import { PRESETS } from '../rules';
 
@@ -33,6 +33,8 @@ export function RoomCode({ code, invite, children }: { code: string; invite: str
 
 /** Was der Gastgeber eines Doppelkopf-Tischs vor dem Start einstellt. */
 export interface DokoLobbyChoice {
+  /** Teilnehmer am Tisch, 4–7; sitzen mehr Menschen im Warteraum, zählen die. */
+  seats: number;
   rounds: number;
   level: BotLevel;
   style: BotStyle;
@@ -44,6 +46,7 @@ export interface DokoLobbyChoice {
 
 export function useDokoLobbyChoice() {
   return useState<DokoLobbyChoice>(() => ({
+    seats: 4,
     rounds: 4,
     level: 'mittel',
     style: 'normal',
@@ -59,6 +62,7 @@ const toggle = (list: number[], i: number, on: boolean) => (on ? [...list, i] : 
 /** Am Tisch, Zeitlimit, Runden, Computer und Regeln eines Doppelkopf-Warteraums. */
 export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS }: { names: string[]; choice: DokoLobbyChoice; onChange: (c: DokoLobbyChoice) => void; levels?: readonly BotLevel[] }) {
   const set = (part: Partial<DokoLobbyChoice>) => onChange({ ...choice, ...part });
+  const seats = tableSize(names.length, choice.seats);
   return (
     <>
       <h3 className="sub">Am Tisch</h3>
@@ -79,13 +83,14 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
             </label>
           </li>
         ))}
-        {Array.from({ length: Math.max(0, 4 - names.length) }, (_, i) => (
+        {Array.from({ length: seats - names.length }, (_, i) => (
           <li key={'c' + i} className="small">
             frei: Computer
           </li>
         ))}
       </ol>
       <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind. Tipps: Dieser Spieler bekommt den Knopf „💡 Tipp“.</p>
+      <SeatsField seats={seats} min={names.length} onChange={(n) => set({ seats: n })} />
       <label className="field">
         Zeitlimit je Zug
         <select value={choice.moveTime} onChange={(e) => set({ moveTime: Number(e.target.value) })}>
@@ -101,12 +106,12 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
         <select value={choice.rounds} onChange={(e) => set({ rounds: Number(e.target.value) })}>
           {[1, 2, 3, 4, 5, 6, 8, 10].map((r) => (
             <option key={r} value={r}>
-              {r} ({r * 4} Spiele)
+              {r} ({r * seats} Spiele)
             </option>
           ))}
         </select>
       </label>
-      {names.length < 4 && (
+      {names.length < seats && (
         <>
           <label className="field">
             Computer

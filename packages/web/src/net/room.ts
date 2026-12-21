@@ -1,4 +1,4 @@
-import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, type QuitChoice } from '@doppelkopf/engine';
+import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, PLAYER_COUNT_RANGE, type QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import { type BotVote, type ChatMsg, type LevelVote, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
@@ -52,7 +52,7 @@ export interface RoomHandlers {
   setLevel?(target: number, level: BotLevel): void;
 
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
-  start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown): void;
+  start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown, seats?: number): void;
 }
 
 
@@ -78,7 +78,7 @@ export class HostRoom {
    * nur verbunden und bekommt wie alle anderen nur seine eigene Sicht.
    */
   readonly remoteHost: boolean;
-  /** Plätze am Tisch (Doppelkopf 4, Skat 3). */
+  /** Plätze am Tisch (Doppelkopf 7, ab 5 wird reihum ausgesetzt; Skat 5). */
   readonly maxPlayers: number;
   /** Welches Spiel hier läuft (ohne Angabe: Doppelkopf). Geht mit an die Mitspieler. */
   readonly game?: 'skat';
@@ -89,7 +89,7 @@ export class HostRoom {
     opts: { remoteHost?: boolean; notify?: RoomNotify; maxPlayers?: number; game?: 'skat' } = {},
   ) {
     this.remoteHost = !!opts.remoteHost;
-    this.maxPlayers = opts.maxPlayers ?? 4;
+    this.maxPlayers = opts.maxPlayers ?? PLAYER_COUNT_RANGE.max;
     this.game = opts.game;
     this.notify = opts.notify ?? {};
     this.players = this.remoteHost ? [] : [{ name: hostName, token: 'host', link: null }];
@@ -169,7 +169,7 @@ export class HostRoom {
           return this.recheck(player);
         }
         case 'start':
-          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal', m.rules, Array.isArray(m.tips) ? m.tips.filter((x) => Number.isInteger(x) && x >= 0 && x < 4) : [], m.variant);
+          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal', m.rules, Array.isArray(m.tips) ? m.tips.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max) : [], m.variant, Number(m.seats) || undefined);
           return;
       }
     });

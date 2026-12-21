@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type BotLevel, type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
-import { applyLevelVote, attentionOf, levelTargets, moreAgreed, playOn, voteMore, withComputer } from '../table-logic';
+import { applyLevelVote, attentionOf, levelTargets, readyNeeded, withComputer, moreAgreed, playOn, voteMore } from '../table-logic';
 import { viewFor } from './redact';
 import type { HostRoom } from './room';
 
@@ -69,7 +69,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   // Alle bereit: nächstes Spiel geben.
   // Wer gerade nicht verbunden ist, hält „Weiter“ und das Abstimmen über das Aufhören nicht auf.
   const humans = humansOf(table).filter((h) => room.isOnline(h));
-  const allReady = table.game.phase === 'finished' && !table.pendingVote && humans.every((h) => ready.includes(h));
+  const allReady = table.game.phase === 'finished' && !table.pendingVote && readyNeeded(table, humans).every((h) => ready.includes(h));
   useEffect(() => {
     if (allReady) ctl.continueSession();
   }, [allReady]);
@@ -92,7 +92,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   }, [table, ready, votes]);
 
   const names = (ps: number[]) => ps.map((p) => table.session.players[p]!.name).join(', ');
-  const waitingFor = humans.filter((h) => !ready.includes(h));
+  const waitingFor = readyNeeded(table, humans).filter((h) => !ready.includes(h));
   const myQuit = table.session.quitRequested?.[0] ?? false;
   return useMemo(
     () => ({
