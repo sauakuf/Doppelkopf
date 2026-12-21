@@ -18,12 +18,12 @@ import {
 import { BACK } from '../../table-info';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus, signed } from './labels';
-import { type BauernTable, BAUERN_BOT_NAME, bauernAct, bauernBotMove, bauernFinished, bauernNextGame, queueBauernLevel } from './skat-table';
+import { type BauernTable, BAUERN_BOT_NAME, bauernAct, bauernBotMove, bauernFinished, bauernLastCard, bauernNextGame, queueBauernLevel } from './skat-table';
 import { BAUERN_LEVEL_LABEL } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
 import { TrickZone, shownTrick } from './TrickZone';
-import { useBotLoop } from './useBotLoop';
+import { useBotLoop, useLastCard } from './useBotLoop';
 
 function bauernDelay(g: BauernState): number {
   if (g.phase === 'finished') return -1;
@@ -62,6 +62,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }
   const name = useCallback((s: number) => (s === 0 ? 'Du' : BAUERN_BOT_NAME), []);
   const act = (a: BauernAction) => setTable(bauernAct(table, a));
   useBotLoop(table, paused, bauernBotMove, (a) => setTable(bauernAct(table, a)), (t) => bauernDelay(t.game) * tempo);
+  useLastCard(table, paused, bauernLastCard, (a) => setTable(bauernAct(table, a)));
   const myTurn = g.turn === 0;
   const legal = myTurn ? legalBauernPlays(g) : [];
   const { plays, last, showingLast } = shownTrick(g);

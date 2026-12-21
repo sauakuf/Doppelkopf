@@ -19,6 +19,7 @@ import {
   applyAction,
   applyBauernAction,
   bauernBotAction,
+  cardId,
   createBauernGame,
   createGame,
   createRng,
@@ -115,6 +116,14 @@ export function skatBotMove(t: SkatTable): GameAction | null {
   return null;
 }
 
+/** Ein Mensch ist mit seiner letzten Karte am Zug: der einzig mögliche Zug. Sonst null. */
+export function skatLastCard(t: SkatTable): GameAction | null {
+  const g = t.game;
+  if (g.phase !== 'playing' || g.turn === null || t.session.players[playerAt(t, g.turn)]?.computer) return null;
+  const hand = g.hands[g.turn]!;
+  return hand.length === 1 ? { type: 'play', seat: g.turn, card: cardId(hand[0]!) } : null;
+}
+
 /** Beendetes Spiel in die Liste übernehmen und das nächste geben. */
 export function skatNextGame(t: SkatTable): SkatTable {
   const session = recordGame(t.session, t.game, t.next);
@@ -190,6 +199,14 @@ export function bauernAct(t: BauernTable, a: BauernAction): BauernTable {
 export function bauernBotMove(t: BauernTable): BauernAction | null {
   if (t.game.phase === 'finished') return null;
   return bauernBotAction(t.game, 1, t.level, createRng(t.seed + t.game.actions.length * 7919));
+}
+
+/** Der Mensch (Sitz 0) ist mit seiner letzten Karte am Zug: der einzig mögliche Zug. Sonst null. */
+export function bauernLastCard(t: BauernTable): BauernAction | null {
+  const g = t.game;
+  if (g.phase !== 'playing' || g.turn !== 0) return null;
+  const left = g.stacks[0]!.flatMap((st) => [st.top, st.bottom]).filter((c) => c !== null);
+  return left.length === 1 ? { type: 'play', seat: 0, card: cardId(left[0]!) } : null;
 }
 
 export function bauernNextGame(t: BauernTable): BauernTable {
