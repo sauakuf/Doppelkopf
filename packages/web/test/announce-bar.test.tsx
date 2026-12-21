@@ -6,9 +6,9 @@ import { sanitizePrefs } from '../src/prefs';
 const noop = () => {};
 
 describe('Ansagen: nur die nächste Stufe', () => {
-  it('ist standardmäßig aus und lässt sich speichern', () => {
-    expect(sanitizePrefs({}).announceNextOnly).toBe(false);
-    expect(sanitizePrefs({ announceNextOnly: true }).announceNextOnly).toBe(true);
+  it('ist standardmäßig an und lässt sich abschalten', () => {
+    expect(sanitizePrefs({}).announceNextOnly).toBe(true);
+    expect(sanitizePrefs({ announceNextOnly: false }).announceNextOnly).toBe(false);
   });
 
   it('zeigt als Zeile alle Stufen oder nur die nächste', () => {
