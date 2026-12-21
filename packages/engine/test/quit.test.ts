@@ -83,6 +83,46 @@ describe('Vorzeitig aufhören', () => {
     for (const p of missing) expect(p.points).toBe(-2); // 5 Gaben = 2 angefangene Runden
   });
 
+  /** Spielt ein Spiel; mit `solo` meldet dieser Teilnehmer (nicht der Geber) sein Pflichtsolo an. */
+  function playOne(s: SessionState, seed: number, solo?: number): SessionState {
+    const next = nextGame(s)!;
+    const rng = createRng(seed);
+    let g = createGame(next.config, dealHands(seed, next.config.rules));
+    while (g.phase === 'reservations') {
+      const mine = next.seatPlayers[g.turn!] === solo;
+      g = applyAction(g, { type: 'declare', seat: g.turn!, reservation: mine ? { type: 'solo', kind: 'buben' } : { type: 'gesund' } });
+    }
+    while (g.phase !== 'finished') g = applyAction(g, randomBotAction(g, rng, { reservationRate: 0 })!);
+    return recordGame(s, g, next);
+  }
+
+  // Gemeldeter Fall vom 21.12.2026: 12 Spiele, Pflichtsoli in Spiel 5, 10 und 11, ein Lustsolo in Spiel 12.
+  const SOLI: Record<number, number> = { 5: 0, 10: 2, 11: 1, 12: 2 };
+  const reported = (rules = {}) => {
+    let s = createSession(['Ich', 'Meister', 'Gollum', 'obernudel'], settings({ pflichtsolo: true, ...rules }), { firstDealer: 3 });
+    const dealers: number[] = [];
+    for (let game = 1; game <= 12; game++) {
+      dealers.push(s.dealer);
+      s = playOne(s, game, SOLI[game]);
+      expect(s.dealsDone).toBe(game); // jedes Spiel zählt, auch das Pflichtsolo
+    }
+    expect(s.owesPflichtsolo).toEqual([false, false, false, true]);
+    return { s, dealers };
+  };
+
+  it('Pflichtsoli zählen als Spiel: nach 12 Spielen hat jeder dreimal gegeben, „volle Runden“ endet sofort', () => {
+    const { s, dealers } = reported();
+    expect(dealers).toEqual([3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2]);
+    const end = resolveQuitVote(setQuitRequest(s, 0, true), ['volle-runden']);
+    expect(end.finished).toBe(true);
+    expect(end.games).toHaveLength(12);
+  });
+
+  it('mit Vorführung (Turnierregeln) zählt das Pflichtsolo auch, danach gibt aber derselbe noch einmal', () => {
+    const { dealers } = reported({ pflichtsoloMode: 'vorfuehrung' });
+    expect(dealers).toEqual([3, 0, 1, 2, 3, 3, 0, 1, 2, 3, 3, 3]);
+  });
+
   it('Pflichtsolo-Ausgleich ergibt glatte Endstände (keine Gleitkommareste wie 3.0000000000000004)', () => {
     // Wie im gemeldeten Fall: nach 3 Spielen sofort beendet, alle vier schulden ihr Pflichtsolo.
     // Jeder bekommt -1 und dreimal +1/3 – das ergibt in Gleitkomma nicht genau 0.

@@ -289,7 +289,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
 
   const myParty = g.parties[h] ?? null;
   const announcements = g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
-  // Gezählt werden Gaben: nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
+  // Gezählt wird jedes Spiel, auch ein Pflichtsolo: nur nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
