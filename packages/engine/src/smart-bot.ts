@@ -4,7 +4,7 @@ import { applyAction, createGame, checkAnnouncement, currentWinningPlayIndex, le
 import { type SoloKind, type TrumpScheme, isKaroAss, isTrump, trumpIndex, trumpOrder } from './rules.js';
 import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction } from './simple-bot.js';
 import { type PimcOptions, gameEstimate, openPlayoutEyes, partyEyesSamples, partyWinChance, pimcChoose, pimcScores, sampleDeal, soloEstimate } from './pimc.js';
-import type { AnnouncementLevel, GameAction, GameState, Party, Reservation, Seat } from './types.js';
+import type { AnnouncementLevel, Contract, GameAction, GameState, Party, Reservation, Seat } from './types.js';
 import { SEATS } from './types.js';
 
 /** Spielstärke der Computergegner. */
@@ -861,3 +861,91 @@ export function reviewPlays(game: GameState, seat: Seat, samples = 40, minLoss =
   }
   return out.sort((x, y) => y.loss - x.loss).slice(0, 3).sort((x, y) => x.trick - y.trick);
 }
+
+/** Spielwahl, die `reviewReservation` vergleicht. */
+export type ReviewChoice = SoloKind | 'gesund' | 'hochzeit';
+
+export interface ReservationReview {
+  /** Was gemeldet wurde und was im Schnitt mehr gebracht hätte; mindestens eines von beiden ist ein Solo. */
+  played: ReviewChoice;
+  best: ReviewChoice;
+  /** Geschätzte Spielpunkte je Spiel (ohne Ansagen und Sonderpunkte; im Bockspiel doppelt). */
+  playedPts: number;
+  bestPts: number;
+  /** Geschätzte Gewinnchance (0–1). */
+  playedWin: number;
+  bestWin: number;
+}
+
+/** Vertrag, der mit den tatsächlichen Meldungen der anderen herauskommt, wenn `seat` stattdessen `own` meldet. */
+function contractWith(game: GameState, seat: Seat, own: Reservation): Contract | null {
+  let s = createGame(game.config, game.initialHands);
+  for (const a of game.actions) {
+    if (a.type !== 'declare' || s.phase !== 'reservations') break;
+    s = applyAction(s, a.seat === seat ? { ...a, reservation: own } : a);
+  }
+  return s.contract;
+}
+
+/**
+ * Spielbericht: Wäre ein Solo (oder ein anderes, oder keins) im Schnitt klar besser gewesen? Blind geschätzt
+ * wie bei den Computern (`gameEstimate`): nur mit der eigenen Hand vor dem ersten Stich. null: kein klarer
+ * Unterschied, oder der Spieler hatte keine Wahl (Vorführung eines anderen, höheres Solo eines Mitspielers).
+ * Armut und Schmeißen lassen sich so nicht schätzen und werden nicht bewertet.
+ */
+export function reviewReservation(game: GameState, seat: Seat, samples = 200): ReservationReview | null {
+  let s = createGame(game.config, game.initialHands);
+  let own: Reservation | null = null;
+  for (const a of game.actions) {
+    if (a.type !== 'declare') break;
+    if (a.seat === seat) {
+      own = a.reservation;
+      break;
+    }
+    s = applyAction(s, a);
+  }
+  if (!own || own.type === 'armut' || own.type === 'schmeissen') return null;
+  const choiceOf = (r: Reservation) => (r.type === 'solo' ? r.kind : (r.type as 'gesund' | 'hochzeit'));
+  const played = choiceOf(own);
+  const isSolo = own.type === 'solo';
+  const mySolo = (c: Contract | null) => c?.type === 'solo' && c.soloist === seat;
+  if (isSolo && !mySolo(game.contract)) return null;
+
+  const legal = legalReservations(s, seat);
+  const soli = legal.filter((r): r is Extract<Reservation, { type: 'solo' }> => r.type === 'solo');
+  // Gleicher Startwert für jede Wahl: dieselben Verteilungen, der Vergleich schwankt dadurch weniger.
+  const estimate = (c: ReviewChoice, n: number, seed: number) => gameEstimate(s, seat, c, n, createRng(seed));
+  const candidates: ReviewChoice[] = [];
+  // Alle Soli haben denselben Rang: Setzt sich eines gegen die Meldungen der anderen durch, dann jedes.
+  if (soli.length && mySolo(contractWith(game, seat, soli[0]!))) {
+    const rough = soli.filter((r) => r.kind !== played).map((r) => ({ kind: r.kind, pts: estimate(r.kind, REVIEW_ROUGH, 4711).pts }));
+    candidates.push(...rough.sort((x, y) => y.pts - x.pts).slice(0, 3).map((r) => r.kind));
+  }
+  // Ohne das eigene Solo hätte ein anderer seines gespielt: Dann gibt es kein Normalspiel zum Vergleich.
+  const otherSolo = game.reservations.some((r, i) => i !== seat && r?.type === 'solo');
+  if (isSolo && !otherSolo) candidates.push(...legal.filter((r) => r.type === 'gesund' || r.type === 'hochzeit').map(choiceOf));
+  if (!candidates.length) return null;
+
+  const mine = estimate(played, samples, 815);
+  // Ein offenes Pflichtsolo muss ohnehin gespielt werden, deshalb darf es wie bei den Computern etwas schlechter sein.
+  const owes = game.config.rules.pflichtsolo && game.config.owesPflichtsolo[seat];
+  const left = game.config.dealsLeft;
+  const noSoloMargin = !owes ? BOT_TUNING.soloMargin : -(left !== undefined && left < BOT_TUNING.pflichtSoon ? BOT_TUNING.pflichtMarginLate : BOT_TUNING.pflichtMargin);
+  let best: { choice: ReviewChoice; pts: number; win: number } | null = null;
+  for (const choice of candidates) {
+    const e = estimate(choice, samples, 815);
+    const margin = choice === 'gesund' || choice === 'hochzeit' ? noSoloMargin : isSolo ? BOT_TUNING.soloMargin : REVIEW_SOLO_MARGIN;
+    if (e.pts - mine.pts >= margin && (!best || e.pts > best.pts)) best = { choice, pts: e.pts, win: e.win };
+  }
+  if (!best) return null;
+  const f = game.config.bock ? 2 : 1;
+  return { played, best: best.choice, playedPts: mine.pts * f, bestPts: best.pts * f, playedWin: mine.win, bestWin: best.win };
+}
+
+/** Verteilungen für die grobe Vorauswahl der Soli in `reviewReservation`. */
+const REVIEW_ROUGH = 30;
+/**
+ * Nötiger Vorsprung für den Rat „besser ein Solo“. Die Schätzung ist für Soli zu optimistisch: An 25 Händen,
+ * je 16-mal von „Mittel“ ausgespielt, brachten Hinweise ab 2 Punkten im Schnitt +3,0, die zwischen 1 und 2 nur +0,4.
+ */
+const REVIEW_SOLO_MARGIN = 2;
