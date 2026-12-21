@@ -34,11 +34,11 @@ export class LeagueError extends Error {
 }
 
 /** So viele Stimmen beenden eine Saison. */
-export const SEASON_VOTES = 4;
+const SEASON_VOTES = 4;
 /** So viele Mitglieder müssen mindestens am Tisch sitzen, damit eine Gruppe wertet. */
-export const GROUP_MIN_PLAYERS = 4;
+const GROUP_MIN_PLAYERS = 4;
 /** Beim Skat genügen drei Mitglieder (es sitzen nur drei am Tisch). */
-export const GROUP_MIN_PLAYERS_SKAT = 3;
+const GROUP_MIN_PLAYERS_SKAT = 3;
 /** Skat wird getrennt gewertet: eigene Wertungen mit diesem Vorsatz (z. B. `skat:global`). */
 const prefixOf = (game: unknown) => (game === 'skat' ? 'skat:' : '');
 const HISTORY_LIMIT = 500;
@@ -51,8 +51,8 @@ function randomCode(n: number): string {
 }
 
 /** Anmeldecode in Vierergruppen; Eingaben werden großgeschrieben und von Leerzeichen/Strichen befreit. */
-export const normalizeSecret = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
-export const formatSecret = (s: string) => normalizeSecret(s).replace(/(.{4})(?=.)/g, '$1-');
+const normalizeSecret = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const formatSecret = (s: string) => normalizeSecret(s).replace(/(.{4})(?=.)/g, '$1-');
 
 async function hash(secret: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('doppelkopf-konto:' + normalizeSecret(secret)));

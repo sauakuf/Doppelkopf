@@ -32,6 +32,7 @@ import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, signed } from './labels';
 import { type SkatTable, botDelay, humanSeat, skatAct, skatBotMove, skatName, skatNextGame } from './skat-table';
 import { useBotLoop } from './useBotLoop';
+import { TrickZone, shownTrick } from './TrickZone';
 import { type SkatTip, skatTip } from './skat-tips';
 
 export function CardImg({ card, deck, className }: { card: Card; deck: SkatDeck; className?: string }) {
@@ -65,7 +66,6 @@ function bidStatus(g: GameState, s: Seat): string {
   return last.type === 'bid' ? `sagt ${last.value}` : `hält ${g.bidding.reached[s]}`;
 }
 
-export { botDelay } from './skat-table';
 
 /** Skat gegen den Computer an diesem Gerät: Die Computer ziehen hier. */
 export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, tips }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void; tips?: boolean }) {
@@ -142,10 +142,7 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
   };
 
   const ouvert = !!g.declaration?.ouvert && g.phase !== 'skat' && g.phase !== 'bidding';
-  const current = g.currentTrick?.plays ?? [];
-  const last = g.tricks[g.tricks.length - 1];
-  const showingLast = current.length === 0 && !!last;
-  const plays = showingLast ? last.plays : current;
+  const { plays, last, showingLast } = shownTrick(g);
   const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : g.phase === 'playing' ? currentWinningPlayIndex(g) : null;
 
   let status = '';
@@ -225,25 +222,17 @@ export function SkatBoard({ table, me = 0, act, onNext, nextLabel, deck, onNew, 
             )}
           </div>
         ))}
-        <div className="trickzone">
-          <div className={`trick ${TRICK_CLASS[n]} ${showingLast ? 'done' : ''}`} role="group" aria-label={showingLast ? 'Letzter Stich' : 'Stich'}>
-            {plays.map((p, i) => (
-              <span
-                key={cardId(p.card)}
-                role="img"
-                aria-label={`${name(p.seat)}: ${skatCardLabel(p.card, deck)}`}
-                className={`tc ${posOf(p.seat, pov, n)} ${i === best ? 'best' : ''}`}
-                style={{ zIndex: i + 1 }}
-              >
-                <CardImg card={p.card} deck={deck} />
-              </span>
-            ))}
-          </div>
-          <p className="status">
-            {status}
-            {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, f.handSize)}</span>}
-          </p>
-        </div>
+        <TrickZone
+          plays={plays}
+          showingLast={showingLast}
+          best={best}
+          place={(seat) => posOf(seat, pov, n)}
+          name={name}
+          deck={deck}
+          className={TRICK_CLASS[n] ?? ''}
+          status={status}
+          trickNo={g.phase === 'playing' ? Math.min(g.tricks.length + 1, f.handSize) : null}
+        />
         <div className="me">
           {watching && (
             <>

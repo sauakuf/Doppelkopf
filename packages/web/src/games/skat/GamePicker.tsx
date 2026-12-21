@@ -42,7 +42,7 @@ function MiniCard({ x, y, rot, mark, red }: { x: number; y: number; rot: number;
 }
 
 /** Symbol für Skat: französischer Kreuz-Bube. */
-export function SkatIcon() {
+function SkatIcon() {
   return (
     <svg className="game-icon" viewBox="8 0 104 132" aria-hidden="true">
       <MiniCard x={60} y={66} rot={8} mark="B" red={false} />
@@ -51,7 +51,7 @@ export function SkatIcon() {
 }
 
 /** Symbol für Doppelkopf: Herz-Zehn und Kreuz-Dame wie im Browser-Tab. */
-export function DoppelkopfIcon() {
+function DoppelkopfIcon() {
   return (
     <svg className="game-icon" viewBox="0 0 170 140" aria-hidden="true">
       <MiniCard x={58} y={74} rot={-14} mark="10" red />

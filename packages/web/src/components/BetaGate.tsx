@@ -1,18 +1,6 @@
 import { type ReactNode, useState } from 'react';
+import { presetOnlineServer } from '../online-choice';
 import { DEFAULT_SERVER, betaToken, checkBeta, isNativeApp, loadBeta, normServer, saveBeta } from '../beta';
-
-const ONLINE_KEY = 'doppelkopf.online.v1';
-
-/** Trägt den freigeschalteten Server als Online-Adresse ein, wenn dort noch keine steht. */
-function presetOnline(server: string) {
-  try {
-    const r = JSON.parse(localStorage.getItem(ONLINE_KEY) ?? '{}') as Record<string, unknown>;
-    if (typeof r.serverUrl === 'string' && r.serverUrl.trim()) return;
-    localStorage.setItem(ONLINE_KEY, JSON.stringify({ ...r, serverUrl: server, way: 'server' }));
-  } catch {
-    // egal
-  }
-}
 
 /**
  * Geschlossene Beta in der Android-/iOS-App: Beim ersten Start fragt die App nach dem Passwort, prüft es am
@@ -35,7 +23,7 @@ export function BetaGate({ children, native = isNativeApp() }: { children: React
     if (res === 'ok') {
       const s = normServer(server);
       saveBeta(token ? { server: s, key: token, hashed: true } : { server: s, key });
-      presetOnline(s);
+      presetOnlineServer(s);
       setOpen(true);
     } else setError(res === 'wrong' ? 'Falsches Passwort.' : 'Der Server ist nicht erreichbar. Stimmt die Adresse, und bist du online?');
   };

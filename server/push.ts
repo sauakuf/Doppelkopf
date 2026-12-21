@@ -28,7 +28,7 @@ export function b64u(bytes: ArrayBuffer | Uint8Array): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function fromB64u(s: string): Uint8Array {
+function fromB64u(s: string): Uint8Array {
   const t = s.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
@@ -78,7 +78,7 @@ export async function encryptPayload(sub: PushSubscriptionData, payload: string,
 }
 
 /** VAPID-Kopfzeile (RFC 8292): signiertes JWT für den Push-Dienst des Abos. */
-export async function vapidAuth(endpoint: string, keys: { privateJwk: JsonWebKey; publicRaw: string }, subject: string, now = Date.now()): Promise<string> {
+async function vapidAuth(endpoint: string, keys: { privateJwk: JsonWebKey; publicRaw: string }, subject: string, now = Date.now()): Promise<string> {
   const aud = new URL(endpoint).origin;
   const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const body = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(now / 1000) + 12 * 3600, sub: subject })));
@@ -87,7 +87,7 @@ export async function vapidAuth(endpoint: string, keys: { privateJwk: JsonWebKey
   return `vapid t=${head}.${body}.${b64u(sig)}, k=${keys.publicRaw}`;
 }
 
-export async function newVapidKeys(): Promise<{ privateJwk: JsonWebKey; publicRaw: string }> {
+async function newVapidKeys(): Promise<{ privateJwk: JsonWebKey; publicRaw: string }> {
   const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
   return { privateJwk: (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey, publicRaw: b64u((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer) };
 }

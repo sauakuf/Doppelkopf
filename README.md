@@ -1,10 +1,16 @@
 # Doppelkopf
 
-Doppelkopf für Browser, Android und iOS. Aufgebaut in drei Phasen:
+Doppelkopf für Browser, Android und iOS: gegen Computergegner in sieben Stärken, online mit anderen
+(direkt oder über den eigenen Server), mit Tutorial, Übungen, Statistik und Rangliste.
 
-1. **Spiellogik mit Tests** (`packages/engine`) ← fertig
-2. **Frontend** (`packages/web`) ← Browser-Oberfläche gegen 3 Computergegner
-3. Spielberichte speichern und Statistiken
+Aufbau:
+
+- `packages/engine` – Spiellogik Doppelkopf mit Tests und Computergegnern
+- `packages/skat-engine` – Spiellogik Skat und Bauernskat
+- `packages/core` – spielunabhängige Bausteine (Zufall, Rangliste, Fehler)
+- `packages/web` – Oberfläche (Vite + React), zugleich die Capacitor-Apps für Android und iOS
+- `server/` – Cloudflare Worker: Online-Tische, Server-Tische, Spielerkonten und Ligen, Push, Statistik
+- `scripts/` – Messwerkzeuge für die Computergegner (Duplikat-Arenen, Eichungen), Aufruf mit `npx vite-node`
 
 Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer,
 erreichbar über Zahnrad → „Spiel wechseln“. Spiellogik in `packages/skat-engine` (eigenes README),
@@ -27,7 +33,7 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
   je Spiel, gleich ob 12, 16 oder 24 Runden) aus den Endständen. Die Formel steckt allein in `ratingChange`
   (Platzhalter: paarweise Elo gegen jeden am Tisch, Stellschrauben in `RATING_TUNING`). Gespeichert wird auf dem Gerät
   (`doppelkopf.rating.v2`, „Du“ und die Computer je Stärke) und für Server-Tische im Durable Object
-  `RatingsStore` (SQLite, je Spielername, `GET /ratings`, siehe `server/ratings.ts`). Anzeige mit Verlaufsdiagramm
+  `RatingsStore` (SQLite, je Spielername, `GET /ratings`, siehe `server/worker.ts`). Anzeige mit Verlaufsdiagramm
   in der Statistik unter „Rangliste“.
 
 ### Einstellbare Regeln (`RuleSet`, Standard in Klammern)
@@ -182,12 +188,15 @@ game = applyAction(game, { type: 'play', seat: game.turn!, card: cardId(legalPla
 ## Oberfläche (`@doppelkopf/web`)
 
 Vite + React + TypeScript, statischer Build mit relativen Pfaden (`base: './'`), damit derselbe
-Build im Browser, als PWA und später in Capacitor (Android/iOS) läuft.
+Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 
 - `src/useTable.ts` – Spielrunde (Session) und Spiel halten, Computergegner mit Pause ziehen lassen;
   reine Hilfen `advance`, `botDelay`, `announcementTracker` (getestet)
 - `src/App.tsx` – setzt den Tisch zusammen; Bausteine in `src/components/` (Sitze, Stich, Ansagen,
   Log, Chat, Abrechnung, Einstellungen, Dialoge)
+- Gemeinsam für Doppelkopf und Skat: `src/components/Lobby.tsx` (Online-Warteraum, Einladung teilen),
+  `src/components/AwayBar.tsx` (Verbindungshinweise, Abstimmung „Computer übernimmt“), `src/components/RatingView.tsx`
+  (`RatingTable`, `RatingChart`), `src/online-choice.ts` (Name und Server aus „Online spielen“)
 - `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
 - `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
 - `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und
@@ -269,23 +278,11 @@ npm run e2e -w @doppelkopf/web  # Browser-Tests mit Playwright (Desktop und Hand
 npm run coverage  # Testabdeckung (Spiellogik ~99 %, Oberfläche ~77 % der Anweisungen)
 ```
 
-## Nächste Schritte
+## Offene Ideen
 
-Stand: Spiellogik, Browser-Oberfläche gegen 3 Computergegner, Tutorial und Regelwahl beim Anlegen
-einer Runde (Vorlagen Hausregeln, Einsteiger, Turnier/DDV; `packages/web/src/rules.ts`) sind fertig.
-
-1. **Statistiken:** aus den gespeicherten Spielberichten (Aktionslisten) Auswertungen bauen,
-   Spiele nachspielen; Spielstand ist bereits gespeichert und wird beim Öffnen fortgesetzt.
-2. **Computergegner weiter verbessern:** sieben Stärken gibt es (Profi und Gott neu) (je Computer wählbar). Offen: Soli
-   besser spielen (Gewinnquote der Solisten ~45 %), Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der
-   Vorausschau bewerten, Absagen auch auf Verdacht. Tutorial um Vorbehalte (Hochzeit, Armut, Solo,
-   Schweine) erweitern.
-3. **Bedienung und Tests:** Tastatursteuerung, Fokus in Dialogen, Screenreader-Texte;
-   Komponententests und Ende-zu-Ende-Tests im Browser (Playwright).
-4. **Mobil und PWA:** Manifest, Offline-Betrieb, Querformat, Schriften lokal statt Google Fonts.
-5. **Apps:** Capacitor für Android und iOS auf Basis des statischen Builds.
-6. **Online-Mehrspieler:** Server mit der Spiellogik als Schiedsrichter, Räume und Einladungen,
-   echter Tischchat (die Oberfläche dafür steht), Wiederverbinden, Konten.
+- **Computergegner:** Soli besser spielen, Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der Vorausschau bewerten,
+  Absagen auch auf Verdacht.
+- **Tutorial:** Vorbehalte (Hochzeit, Armut, Solo, Schweine) ausführlicher erklären.
 
 ## Android- und iOS-App (Capacitor)
 

@@ -29,7 +29,7 @@ export const POS = ['bottom', 'left', 'top', 'right'] as const;
 export const myPlayer = (t: Table): number => t.next.seatPlayers[t.human]!;
 export const playerName = (t: Table, p: number) => (p === myPlayer(t) ? 'Du' : t.session.players[p]!.name);
 
-export const verb = (who: string, du: string, er: string) => `${who} ${who === 'Du' ? du : er}`;
+const verb = (who: string, du: string, er: string) => `${who} ${who === 'Du' ? du : er}`;
 
 /** Wer die erste Karte legt: beim Pflichtsolo der Solist, sonst der linke Nachbar des Gebers. */
 export function leadSeatOf(g: GameState): Seat {

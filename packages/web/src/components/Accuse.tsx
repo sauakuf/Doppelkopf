@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { type Accusation, type AccuseSuit, type GameState, type Seat, ACCUSE_SUITS, cardLabel } from '@doppelkopf/engine';
-import { cardSrc } from '../table-info';
+import { type Accusation, type AccuseSuit, type GameState, type Seat, ACCUSE_SUITS } from '@doppelkopf/engine';
 import { Dialog } from './Dialog';
+import { TrickTable } from './TrickTable';
 
-export const SUIT_NAME: Record<AccuseSuit, string> = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo', trumpf: 'Trumpf' };
+const SUIT_NAME: Record<AccuseSuit, string> = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo', trumpf: 'Trumpf' };
 const SUIT_SIGN: Record<AccuseSuit, string> = { kreuz: '♣', pik: '♠', herz: '♥', karo: '♦', trumpf: '★' };
 
 /**
@@ -40,36 +40,7 @@ export function AccuseDialog({ game: g, human, name, onAccuse, onClose }: { game
         <details>
           <summary>Bisherige Stiche ansehen</summary>
           <div className="accuse-scroll">
-            <table className="alltricks">
-              <thead>
-                <tr>
-                  <th className="tn">Stich</th>
-                  {order.map((s) => (
-                    <th key={s} className={s === human ? 'me' : ''}>
-                      {name(s)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {tricks.map((plays, i) => (
-                  <tr key={i}>
-                    <td className="tn">{i + 1}</td>
-                    {order.map((s) => {
-                      const pl = plays.find((p) => p.seat === s);
-                      if (!pl) return <td key={s} />;
-                      const lead = plays[0]!.seat === s;
-                      return (
-                        <td key={s} className={lead ? 'lead' : ''}>
-                          {lead && <span className="raus">raus</span>}
-                          <img src={cardSrc(pl.card)} alt={`${name(s)}: ${cardLabel(pl.card)}${lead ? ' (aufgespielt)' : ''}`} />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <TrickTable tricks={tricks.map((plays) => ({ plays }))} human={human} name={name} />
           </div>
         </details>
       )}

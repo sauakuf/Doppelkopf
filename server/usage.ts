@@ -6,7 +6,7 @@
  * - Laufzeit der Tische in GB-s (je Sekunde mit offener Verbindung 128 MB = 0,128 GB-s)
  * Der Zähler beginnt jeden Tag um 0 Uhr UTC neu, wie das Kontingent.
  */
-export const FREE_LIMITS = { workerRequests: 100_000, doRequests: 100_000, gbSeconds: 13_000 };
+const FREE_LIMITS = { workerRequests: 100_000, doRequests: 100_000, gbSeconds: 13_000 };
 
 export interface UsageDelta {
   w?: number;

@@ -53,7 +53,7 @@ function turnText(t: Table): string | null {
   }
 }
 
-export function snapshotOf(t: Table): NewsSnapshot {
+function snapshotOf(t: Table): NewsSnapshot {
   const name = (s: number) => nameOf(t, s);
   return {
     key: gameKeyOf(t),

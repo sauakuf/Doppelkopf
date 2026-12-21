@@ -80,7 +80,7 @@ export function valueAt(points: readonly ChartPoint[], x: number): ChartPoint | 
   return v;
 }
 
-export function niceStep(raw: number): number {
+function niceStep(raw: number): number {
   const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1)));
   const m = raw / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;

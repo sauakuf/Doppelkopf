@@ -8,12 +8,11 @@ import {
   type Party,
   type Trick as TrickData,
   SEATS,
-  cardLabel,
   replayReport,
 } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
-import { cardSrc, contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
+import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
 import { Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
@@ -25,6 +24,7 @@ import { formatLegacy, legacyFilename, sessionToLegacy } from '../legacy-report'
 import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
 import { accusationText } from './Accuse';
+import { TrickTable } from './TrickTable';
 
 export interface ResultViewProps {
   result: GameResult;
@@ -45,7 +45,7 @@ export interface ResultViewProps {
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-export function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
+function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
   const [replay, setReplay] = useState(false);
   // undefined: nicht angefragt, null: wird gerechnet.
   const [review, setReview] = useState<PlayReview[] | null | undefined>(undefined);
@@ -66,7 +66,6 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
   const sum = (p: Party) => r.items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
   const value = Math.abs(r.reValue);
   const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
-  const order = [0, 1, 2, 3].map((i) => ((human + i) % 4) as 0 | 1 | 2 | 3);
   if (replay && game)
     return (
       <Replay
@@ -142,47 +141,7 @@ export function ResultView({ result: r, contract, name, human, tricks, note, but
             <details>
               <summary>Alle Stiche ansehen</summary>
               {/* Eine Spalte je Spieler (ab dir im Uhrzeigersinn); markiert: wer aufgespielt hat (Schild „raus“) und wer den Stich bekam (grüner Rahmen). */}
-              <table className="alltricks">
-                <thead>
-                  <tr>
-                    <th className="tn">Stich</th>
-                    {order.map((s) => (
-                      <th key={s} className={s === human ? 'me' : ''}>
-                        {name(s)}
-                      </th>
-                    ))}
-                    <th className="who">Bekommt</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tricks.map((tr, i) => (
-                    <tr key={i}>
-                      <td className="tn">{i + 1}</td>
-                      {order.map((s) => {
-                        const pl = tr.plays.find((p) => p.seat === s);
-                        if (!pl) return <td key={s} />;
-                        const lead = tr.plays[0]!.seat === s;
-                        return (
-                          <td key={s} className={lead ? 'lead' : ''}>
-                            {lead && <span className="raus">raus</span>}
-                            <img
-                              src={cardSrc(pl.card)}
-                              alt={`${name(s)}: ${cardLabel(pl.card)}${lead ? ' (aufgespielt)' : ''}${s === tr.winner ? ' (gewinnt)' : ''}`}
-                              title={`${name(s)}${lead ? ', spielt auf' : ''}`}
-                              className={s === tr.winner ? 'win' : ''}
-                            />
-                          </td>
-                        );
-                      })}
-                      <td className="who small">
-                        {name(tr.winner)}
-                        <br />
-                        {tr.eyes} Punkte
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <TrickTable tricks={tricks} human={human} name={name} />
               <p className="small legend"><span className="raus inline">raus</span> kam raus (spielte auf) · <span className="winbox">grüner Rahmen</span>: gewinnt den Stich</p>
             </details>
           )}

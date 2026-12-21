@@ -39,7 +39,7 @@ export interface RelayIO<S extends RelaySocket> {
 }
 
 /** So lange warten die Mitspieler, wenn der Gastgeber (mit Schlüssel) kurz weg ist. */
-export const HOST_AWAY_MS = 120_000;
+const HOST_AWAY_MS = 120_000;
 
 export class Relay<S extends RelaySocket> {
   /** Eingehende Nachrichten seit der letzten Abfrage (für den Zähler, ungefähr). */

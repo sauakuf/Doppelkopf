@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
+import { actorOf, newTable } from '../src/useTable';
+import { TrickTable } from '../src/components/TrickTable';
+import { DokoLobbySettings } from '../src/components/Lobby';
+import { RatingTable } from '../src/components/RatingView';
+import { PRESETS } from '../src/rules';
+import { loadOnline, onlineServer, presetOnlineServer, savedServerUrl } from '../src/online-choice';
+
+/** Bausteine, die Doppelkopf und Skat gemeinsam nutzen. */
+class MemoryStorage {
+  data = new Map<string, string>();
+  getItem = (k: string) => this.data.get(k) ?? null;
+  setItem = (k: string, v: string) => void this.data.set(k, v);
+  removeItem = (k: string) => void this.data.delete(k);
+}
+beforeEach(() => {
+  (globalThis as { localStorage?: unknown }).localStorage = new MemoryStorage();
+});
+afterEach(() => {
+  delete (globalThis as { localStorage?: unknown }).localStorage;
+});
+
+const names = ['Du', 'Anna', 'Ben', 'Cleo'];
+const name = (s: number) => names[s]!;
+
+describe('TrickTable', () => {
+  let g = newTable('Du', 4, 1).game;
+  while (g.phase !== 'finished') g = applyAction(g, simpleBotAction(g, actorOf(g) as Seat)!);
+
+  it('mit Gewinner: Spalte „Bekommt“, Augen und Rahmen um die gewinnende Karte', () => {
+    const out = renderToStaticMarkup(<TrickTable tricks={g.tricks} human={0} name={name} />);
+    expect(out).toContain('Bekommt');
+    expect(out.match(/<tr>/g)!.length).toBe(g.tricks.length + 1);
+    expect(out.match(/class="win"/g)!.length).toBe(g.tricks.length);
+    expect(out).toContain(`${g.tricks[0]!.eyes} Punkte`);
+  });
+
+  it('ohne Gewinner (laufendes Spiel beim Ruf „Falsch bedient!“): keine Spalte „Bekommt“', () => {
+    const out = renderToStaticMarkup(<TrickTable tricks={g.tricks.slice(0, 2).map((t) => ({ plays: t.plays }))} human={2} name={name} />);
+    expect(out).not.toContain('Bekommt');
+    expect(out).not.toContain('class="win"');
+    // Spalten ab dem eigenen Platz im Uhrzeigersinn
+    expect(out.indexOf('>Ben<')).toBeLessThan(out.indexOf('>Cleo<'));
+    expect(out.indexOf('>Cleo<')).toBeLessThan(out.indexOf('>Du<'));
+  });
+});
+
+describe('DokoLobbySettings', () => {
+  const choice = { rounds: 4, level: 'mittel' as const, style: 'normal' as const, winChance: [1], tips: [], rules: structuredClone(PRESETS[0]!.rules), moveTime: 0 };
+  it('freie Plätze bekommen Computer, die Stufen lassen sich einschränken', () => {
+    const out = renderToStaticMarkup(<DokoLobbySettings names={['Du', 'Anna']} choice={choice} onChange={() => {}} levels={['leicht', 'mittel']} />);
+    expect(out.match(/frei: Computer/g)!.length).toBe(2);
+    expect(out).toContain('Spielweise der Computer');
+    expect(out).not.toContain('value="random"');
+  });
+  it('voller Tisch: keine Auswahl für Computer', () => {
+    const out = renderToStaticMarkup(<DokoLobbySettings names={names} choice={choice} onChange={() => {}} />);
+    expect(out).not.toContain('frei: Computer');
+    expect(out).not.toContain('Spielweise der Computer');
+  });
+});
+
+describe('RatingTable', () => {
+  it('zeigt Computer mit Stufennamen und markiert die eigene Zeile', () => {
+    const out = renderToStaticMarkup(
+      <RatingTable
+        rows={[
+          { id: 'Du', name: 'Du', rating: 131.25, games: 3 },
+          { id: 'Computer (profi2)', name: 'Computer (profi2)', rating: 118, games: 3 },
+        ]}
+        mine="Du"
+      />,
+    );
+    expect(out).toContain('class="mine"');
+    expect(out).toContain('Computer (Meister)');
+    expect(out).toContain('131,3');
+  });
+  it('Skat zählt Listen', () => {
+    expect(renderToStaticMarkup(<RatingTable rows={[]} mine="Du" game="skat" unit="Listen" />)).toContain('Listen');
+  });
+});
+
+describe('online-choice', () => {
+  it('liest Name und Server an einer Stelle', () => {
+    expect(savedServerUrl()).toBe('');
+    expect(onlineServer()).toBeNull();
+    localStorage.setItem('doppelkopf.online.v1', JSON.stringify({ name: 'Till', way: 'server', serverUrl: ' https://x.example/ ' }));
+    expect(savedServerUrl()).toBe('https://x.example/');
+    expect(onlineServer()).toEqual({ name: 'Till', serverUrl: 'https://x.example/' });
+    expect(loadOnline().way).toBe('server');
+  });
+  it('trägt einen Server nur ein, wenn noch keiner steht', () => {
+    presetOnlineServer('https://a.example');
+    expect(savedServerUrl()).toBe('https://a.example');
+    presetOnlineServer('https://b.example');
+    expect(savedServerUrl()).toBe('https://a.example');
+  });
+  it('kaputter Speicher ergibt Standardwerte', () => {
+    localStorage.setItem('doppelkopf.online.v1', '{kaputt');
+    expect(loadOnline()).toMatchObject({ name: '', way: 'p2p', serverUrl: '', secret: false });
+  });
+});

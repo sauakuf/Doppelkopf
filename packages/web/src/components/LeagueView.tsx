@@ -1,11 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { computerLabel } from '../level-names';
 import { RATING_START } from '@doppelkopf/engine';
 import { type Account, liga, loadAccount, login, loginLink, saveAccount } from '../account';
-import { RatingChart } from './RatingView';
-import { SeriesKey, seriesStyle, type SeriesStyle } from './LineChart';
+import { RatingChart, RatingTable, fmtRating as fmt } from './RatingView';
+import { seriesStyle, type SeriesStyle } from './LineChart';
 
-const fmt = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 interface Member {
   id: string;
@@ -239,33 +237,7 @@ function GroupBoard({ call, group, season, me }: { call: <T>(op: string, body?: 
 
 function StandingTable({ rows, me, styleOf }: { rows: Standing[]; me: string; styleOf?: Map<string, SeriesStyle> }) {
   const game = useContext(GameCtx);
-  return (
-    <div className="stats-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th className="num">Platz</th>
-            <th>Spieler</th>
-            <th className="num">Rangpunkte</th>
-            <th className="num">Runden</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.id} className={r.id === me ? 'mine' : ''}>
-              <td className="num">{i + 1}.</td>
-              <td>
-                {styleOf?.has(r.id) && <SeriesKey style={styleOf.get(r.id)!} />}
-                {computerLabel(r.name, game)}
-              </td>
-              <td className="num">{fmt(r.rating)}</td>
-              <td className="num">{r.games}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  return <RatingTable rows={rows} mine={me} game={game} unit={game === 'skat' ? 'Listen' : 'Runden'} styleOf={styleOf} />;
 }
 
 function GroupAdmin({ group, me, call, onChange, onLeft }: { group: Group; me: string; call: <T>(op: string, body?: Record<string, unknown>) => Promise<T>; onChange: (g: Group) => void; onLeft: () => void }) {

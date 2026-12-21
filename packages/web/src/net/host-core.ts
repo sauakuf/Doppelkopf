@@ -19,6 +19,9 @@ export interface CoreClock {
 
 const humansOf = (t: Table) => t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
 
+/** Stufen, die ein Online-Tisch annimmt (Zufall gibt es nur gegen den Computer am eigenen Gerät). */
+export const SERVER_BOT_LEVELS: readonly BotLevel[] = ['leicht', 'mittel', 'schwer', 'profi', 'gott'];
+
 /**
  * Ein Online-Tisch ohne eigenes Gerät des Gastgebers (läuft auf dem Server): dieselben Abläufe wie
  * `useHostGame`, nur ohne React. Alle Menschen sind verbunden und sehen nur ihre eigenen Karten;
@@ -93,7 +96,7 @@ export class HostCore {
   static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number, winChance: number[] = [], moveTime = 0, style: BotStyle = 'normal', rules: unknown = undefined, tips: number[] = []): HostCore {
     room.started = true;
     // „profi2“ gibt es nicht mehr: alte Vorschläge spielen als Profi.
-    const lv: BotLevel = (level as string) === 'profi2' ? 'profi' : (['leicht', 'mittel', 'schwer', 'profi', 'gott'] as BotLevel[]).includes(level) ? level : 'mittel';
+    const lv: BotLevel = (level as string) === 'profi2' ? 'profi' : SERVER_BOT_LEVELS.includes(level) ? level : 'mittel';
     const r = Math.max(1, Math.min(10, Math.round(rounds) || 4));
     return new HostCore(room, newOnlineTable(room.names(), r, seed, { levels: [lv, lv, lv], styles: [style, style, style], rules: onlineRules(winChance, moveTime, rules ?? undefined, tips) }), clock);
   }

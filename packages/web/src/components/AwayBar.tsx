@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { BotVote, LevelVote } from '../net/protocol';
 import { LEVEL_LABEL } from './Setup';
 
@@ -94,4 +95,21 @@ function LevelVoteRow({ names, me, vote, onVote }: { names: string[]; me: number
       )}
     </div>
   );
+}
+
+/** Für Mitspieler: Hinweis bei eigener Verbindungsstörung oder fehlendem Gastgeber, sonst `children` (die AwayBar). */
+export function ClientNetNote({ reconnecting, hostGone, children }: { reconnecting: boolean; hostGone: boolean; children: ReactNode }) {
+  if (reconnecting)
+    return (
+      <div className="net-note" role="status">
+        Verbindung unterbrochen, verbinde neu … Du behältst deinen Platz und deine Karten.
+      </div>
+    );
+  if (hostGone)
+    return (
+      <div className="net-note" role="status">
+        Der Gastgeber ist gerade nicht verbunden. Sobald er zurück ist, geht es weiter.
+      </div>
+    );
+  return <>{children}</>;
 }

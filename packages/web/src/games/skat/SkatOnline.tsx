@@ -3,7 +3,8 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel, tablePlaces } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { GearMenu } from '../../components/GameScreen';
-import { AwayBar } from '../../components/AwayBar';
+import { AwayBar, ClientNetNote } from '../../components/AwayBar';
+import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import type { NetConfig } from '../../net/transport';
 import type { ClientStatus } from '../../net/useClientGame';
@@ -29,15 +30,6 @@ export function skatInviteText(code: string, cfg: NetConfig) {
   return cfg.way === 'server'
     ? `Komm an meinen Skat-Tisch! Zahnrad → „Online spielen“ → „Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → Code ${code}`
     : `Komm an meinen Skat-Tisch! Zahnrad → „Online spielen“ → Code ${code}`;
-}
-
-async function share(text: string) {
-  try {
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
-    else await navigator.clipboard.writeText(text);
-  } catch {
-    // abgebrochen
-  }
 }
 
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
@@ -147,14 +139,9 @@ export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSessio
   return (
     <div className="app skat-app">
       <Dialog title="Dein Skat-Tisch ist offen (geheim)">
-        <p>Gib deinen Mitspielern diesen Code:</p>
-        <p className="room-code" aria-label="Spielcode">
-          {s.code}
-        </p>
-        <div className="row">
-          <button onClick={() => void share(skatInviteText(s.code, s.cfg))}>Einladung teilen</button>
-        </div>
-        <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
+        <RoomCode code={s.code} invite={skatInviteText(s.code, s.cfg)}>
+          <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
+        </RoomCode>
         <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
         <div className="row end sticky-foot">
           <button onClick={onLeave}>Tisch schließen</button>
@@ -194,13 +181,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
   return (
     <div className="app skat-app">
       <Dialog title="Dein Skat-Tisch ist offen">
-        <p>Gib deinen Mitspielern diesen Code:</p>
-        <p className="room-code" aria-label="Spielcode">
-          {s.code}
-        </p>
-        <div className="row">
-          <button onClick={() => void share(skatInviteText(s.code, s.cfg))}>Einladung teilen</button>
-        </div>
+        <RoomCode code={s.code} invite={skatInviteText(s.code, s.cfg)} />
         <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end sticky-foot">
@@ -287,15 +268,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
         onSheet={() => setSheet(true)}
         tips={!!t.tips}
       />
-      {st.reconnecting ? (
-        <div className="net-note" role="status">
-          Verbindung unterbrochen, verbinde neu … Du behältst deinen Platz und deine Karten.
-        </div>
-      ) : hostGone ? (
-        <div className="net-note" role="status">
-          Der Gastgeber ist gerade nicht verbunden. Sobald er zurück ist, geht es weiter.
-        </div>
-      ) : (
+      <ClientNetNote reconnecting={!!st.reconnecting} hostGone={hostGone}>
         <AwayBar
           names={names}
           me={st.player}
@@ -304,7 +277,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
           botVote={st.botVote}
           onVote={(target, yes) => send({ t: 'botvote', target, yes })}
         />
-      )}
+      </ClientNetNote>
       {sheet && <ScoreSheet session={t.session} deck={prefs.deck} onClose={() => setSheet(false)} />}
     </SkatOnlineFrame>
   );

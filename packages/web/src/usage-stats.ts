@@ -33,7 +33,7 @@ export function setStatsEnabled(on: boolean) {
   }
 }
 
-export function platform(): Platform {
+function platform(): Platform {
   try {
     const p = Capacitor.getPlatform();
     if (p === 'android' || p === 'ios') return p;

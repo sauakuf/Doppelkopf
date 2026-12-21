@@ -6,7 +6,7 @@ import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
 const FINDING_SHORT = { erster: 'erster Stich', fehl: 'Fehlstich', trumpf: 'Trumpfstich' } as const;
 
 /** Was dieser Spieler im laufenden Spiel Besonderes ist (Hochzeit, Solo, Armut). */
-export function roleLabel(g: GameState, seat: Seat): string | null {
+function roleLabel(g: GameState, seat: Seat): string | null {
   const c = g.contract;
   if (!c) return null;
   if (c.type === 'hochzeit' && c.hochzeiter === seat) return c.clarifiedAtTrick !== null && c.partner === null ? 'Hochzeit (allein)' : `Hochzeit · ${FINDING_SHORT[c.finding ?? 'erster']}`;

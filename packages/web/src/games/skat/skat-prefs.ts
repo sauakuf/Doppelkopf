@@ -3,7 +3,7 @@ import type { SkatDeck } from './cards';
 
 /** Welches Spiel die App zeigt. Doppelkopf bleibt der Standard. */
 export type GameChoice = 'doppelkopf' | 'skat' | 'bauernskat';
-export const GAME_KEY = 'doppelkopf.game.v1';
+const GAME_KEY = 'doppelkopf.game.v1';
 export const GAMES: readonly { id: GameChoice; name: string; text: string }[] = [
   { id: 'doppelkopf', name: 'Doppelkopf', text: 'Zu viert, 48 Karten.' },
   { id: 'skat', name: 'Skat', text: 'Zu dritt gegen zwei Computer, mit Reizen und Skat.' },

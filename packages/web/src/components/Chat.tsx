@@ -7,7 +7,7 @@ export interface ChatLine {
   me: boolean;
 }
 
-export const BOT_REPLIES = ['Gut gespielt!', 'Na warte …', 'Hm.', 'Das wird knapp.', 'Viel Glück!', 'Ich sag nix.', 'Mal sehen, wer zuletzt lacht.', 'Ganz ruhig.', 'Wer gibt eigentlich?'];
+const BOT_REPLIES = ['Gut gespielt!', 'Na warte …', 'Hm.', 'Das wird knapp.', 'Viel Glück!', 'Ich sag nix.', 'Mal sehen, wer zuletzt lacht.', 'Ganz ruhig.', 'Wer gibt eigentlich?'];
 
 /** Unten rechts: Tischchat. Die Computergegner antworten ab und zu mit einem kurzen Spruch. */
 export function Chat({ table }: { table: Table }) {

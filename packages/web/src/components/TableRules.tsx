@@ -5,7 +5,7 @@ import { myPlayer, playerName } from '../table-info';
 import { Dialog } from './Dialog';
 
 /** Wer am Tisch Hilfen bekommt (Gewinnchance, Tipps), als Textzeilen. */
-export function helpLines(t: Table): string[] {
+function helpLines(t: Table): string[] {
   const r = t.session.settings.rules;
   const names = (ps: number[] | undefined) => (ps ?? []).filter((p) => p < t.session.players.length).map((p) => playerName(t, p));
   const chance = names(r.winChancePlayers);
