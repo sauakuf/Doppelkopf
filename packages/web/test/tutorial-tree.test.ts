@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type GameState, type Seat, applyAction, cardId, legalPlays, simpleBotAction } from '@doppelkopf/engine';
+import { type GameState, type Seat, applyAction, botAction, cardId, createRng, legalPlays, simpleBotAction } from '@doppelkopf/engine';
 import { actorOf } from '../src/useTable';
-import { hintFor, tutorialTable } from '../src/tutorial';
+import { type ProTip, hintFor, tutorialTable } from '../src/tutorial';
 
 /**
  * Die Computer im Tutorial (Stufe „leicht“) spielen deterministisch. Damit lässt sich jeder Weg durch
@@ -12,6 +12,27 @@ import { hintFor, tutorialTable } from '../src/tutorial';
  *   sicher vorn“ stimmen mit dem, was danach tatsächlich im Stich passiert.
  */
 const name = (s: number) => (s === 0 ? 'Du' : `Computer ${s}`);
+
+/**
+ * Für die vielen Wege reicht als Vorschlag die schnelle Spielregel: Geprüft wird hier, ob die Erklärung zur
+ * vorgeschlagenen Karte stimmt, egal wer sie ausgesucht hat. Der echte Vorschlag (Meister) kommt unten dran.
+ */
+const quick = (g: GameState, human: Seat): ProTip | null => {
+  const a = simpleBotAction(g, human);
+  return a?.type === 'play' ? { card: a.card } : null;
+};
+
+/** Vorschlag vom Meister, mit festem Zufall und je Spielstand nur einmal gerechnet. */
+const meisterCache = new Map<string, ProTip | null>();
+const meister = (g: GameState, human: Seat): ProTip | null => {
+  const key = g.actions.map((a) => (a.type === 'play' ? a.card : a.type)).join(',');
+  if (!meisterCache.has(key)) {
+    const a = botAction(g, human, 'profi', createRng(11 + g.actions.length));
+    const b = a?.type === 'announce' ? botAction(applyAction(g, a), human, 'profi', createRng(12 + g.actions.length)) : a;
+    meisterCache.set(key, b?.type === 'play' ? { card: b.card } : null);
+  }
+  return meisterCache.get(key)!;
+};
 
 /** Bots bis zur nächsten Entscheidung des Menschen (oder Spielende) ziehen lassen. */
 function botsUntilHuman(g: GameState, human: Seat): GameState {
@@ -54,7 +75,7 @@ function walk(stage: 1 | 2, maxDev: number) {
       paths++;
       return;
     }
-    const h = hintFor(g, human, name, stage);
+    const h = hintFor(g, human, name, stage, quick(g, human));
     hints++;
     const legal = legalPlays(g).map(cardId);
     const at = { stage, trick: g.tricks.length + 1, text: h.text };
@@ -88,12 +109,12 @@ describe('Tutorial: alle Wege und Tipps', () => {
     });
   }
 
-  it('der Tipp ist im echten Übungsspiel nie deutlich schlechter als die beste Karte', () => {
+  it('der Tipp vom Meister ist im echten Übungsspiel nie deutlich schlechter als die beste Karte', () => {
     // Exakt, weil die Computer deterministisch spielen: jede erlaubte Karte legen, danach den Tipps folgen,
     // und die Punkte der eigenen Partei am Spielende vergleichen.
     const finish = (g: GameState, human: Seat, stage: 1 | 2): number => {
       let s = botsUntilHuman(g, human);
-      while (s.phase !== 'finished') s = botsUntilHuman(applyAction(s, { type: 'play', seat: human, card: hintFor(s, human, name, stage).suggest! }), human);
+      while (s.phase !== 'finished') s = botsUntilHuman(applyAction(s, { type: 'play', seat: human, card: hintFor(s, human, name, stage, meister(s, human)).suggest! }), human);
       const party = s.parties[human];
       return s.tricks.filter((t) => s.parties[t.winner] === party).reduce((x, t) => x + t.eyes, 0);
     };
@@ -103,7 +124,7 @@ describe('Tutorial: alle Wege und Tipps', () => {
       const t = tutorialTable(stage);
       let g = botsUntilHuman(t.game, t.human);
       while (g.phase !== 'finished') {
-        const h = hintFor(g, t.human, name, stage);
+        const h = hintFor(g, t.human, name, stage, meister(g, t.human));
         const value = (c: string) => finish(applyAction(g, { type: 'play', seat: t.human, card: c }), t.human, stage);
         const options = legalPlays(g).map((c) => ({ c: cardId(c), v: value(cardId(c)) }));
         const best = options.reduce((a, b) => (b.v > a.v ? b : a));
@@ -114,7 +135,19 @@ describe('Tutorial: alle Wege und Tipps', () => {
       }
     }
     console.log(report.join('\n') || 'Alle Tipps optimal');
-    // Mit Wissen um alle Karten ginge es höchstens ein paar Punkte besser.
-    expect(worst).toBeLessThanOrEqual(10);
-  });
+    // Der Meister sieht die verdeckten Karten nicht. Mit Wissen um alle Karten geht es an einzelnen Stellen
+    // besser, aber nie um mehr als einen vollen Stich.
+    expect(worst).toBeLessThanOrEqual(30);
+    // Wer den Tipps folgt, gewinnt beide Übungsspiele.
+    for (const stage of [1, 2] as const) {
+      const t = tutorialTable(stage);
+      const end = (() => {
+        let s = botsUntilHuman(t.game, t.human);
+        while (s.phase !== 'finished') s = botsUntilHuman(applyAction(s, { type: 'play', seat: t.human, card: hintFor(s, t.human, name, stage, meister(s, t.human)).suggest! }), t.human);
+        return s;
+      })();
+      const party = end.parties[t.human];
+      expect(end.tricks.filter((x) => end.parties[x.winner] === party).reduce((x, y) => x + y.eyes, 0)).toBeGreaterThanOrEqual(121);
+    }
+  }, 120_000);
 });

@@ -1,0 +1,30 @@
+Übungsaufgaben, nachgerechnet mit dem Meister (scripts/puzzle-check.ts, je Aufgabe passende ganze Spielstände).
+Wert = Augen plus Zuschläge im Schnitt, wie die Vorausschau des Meisters rechnet. Stand 2026-12-21.
+best/ok in den Kopfzeilen = Antworten vor der Überarbeitung; die neuen stehen in packages/web/src/puzzles.ts.
+1. Der sichere Stich des Partners  (Stände 60, Versuche 2393)  best=kreuz-A ok=kreuz-10
+  Profi spielt: {"kreuz-A":25,"herz-9":21,"kreuz-10":14}
+  Wert: kreuz-10 198.0 | kreuz-A 196.5 | herz-9 194.7 | karo-B 179.5 | herz-10 170.3 | pik-D 167.7
+2. Abstechen, aber hoch genug  (Stände 24, Versuche 2113)  best=herz-D ok=karo-B
+  Profi spielt: {"pik-A":1,"herz-D":8,"karo-B":8,"herz-K":6,"karo-K":1}
+  Wert: karo-B 91.2 | herz-D 90.0 | herz-K 87.8 | karo-K 87.0 | karo-9 82.9 | pik-A 77.4
+3. Erster Kreuz-Durchgang: Fuchs drauf  (Stände 24, Versuche 14625)  best=karo-A ok=karo-B,herz-D
+  Profi spielt: {"karo-9":13,"karo-B":6,"pik-A":1,"herz-K":3,"herz-D":1}
+  Wert: karo-A 129.6 | karo-9 117.4 | karo-B 117.1 | herz-D 113.0 | herz-K 106.8 | pik-A 96.9
+4. Den Fuchs nicht verschenken  (Stände 24, Versuche 675)  best=karo-K ok=pik-B
+  Profi spielt: {"karo-K":22,"pik-B":2}
+  Wert: karo-K 136.7 | pik-B 130.9 | karo-A 125.3 | herz-10 117.7
+5. Den Fuchs sicher nach Hause bringen  (Stände 24, Versuche 597)  best=karo-A ok=-
+  Profi spielt: {"karo-A":24}
+  Wert: karo-A 130.6 | herz-D 113.2 | kreuz-B 113.1
+6. Das erste Ausspiel  (Stände 24, Versuche 24)  best=kreuz-A ok=-
+  Profi spielt: {"kreuz-A":22,"pik-A(versteckt)":2}
+  Wert: kreuz-A 134.5 | herz-9 124.6 | karo-9 124.3 | pik-B 124.3 | herz-D 123.9 | pik-10 120.4 | kreuz-K 118.0
+7. Herz im zweiten Durchgang  (Stände 3, Versuche 100000)  best=kreuz-A ok=-
+  Profi spielt: {"kreuz-A":3}
+  Wert: kreuz-A 172.0 | karo-K 162.7 | herz-A 160.2 | pik-9 158.8
+8. Pik bedienen  (Stände 24, Versuche 506)  best=pik-9 ok=-
+  Profi spielt: {"pik-9":24}
+  Wert: pik-9 151.6
+9. Wenig Augen in einen verlorenen Stich  (Stände 24, Versuche 709)  best=karo-K,pik-B ok=-
+  Profi spielt: {"karo-K":14,"pik-B":10}
+  Wert: karo-K 153.7 | pik-B 151.8 | karo-10 145.8 | kreuz-D 134.5

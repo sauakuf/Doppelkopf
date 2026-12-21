@@ -4,7 +4,8 @@ import { PUZZLES, face } from '../puzzles';
 import { type Prefs } from '../prefs';
 import { actorOf, useTable } from '../useTable';
 import { cardSrc, nameOf } from '../table-info';
-import { hintFor, tutorialTable } from '../tutorial';
+import { type ProTip, hintFor, proTip, tutorialTable } from '../tutorial';
+import { computeBotAction } from '../bot-client';
 import { GameScreen } from './GameScreen';
 import { SettingsButton } from './Settings';
 import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, canSpeak, companionById, loadCompanion, saveCompanion, speak, stopSpeaking } from '../companions';
@@ -194,8 +195,8 @@ const LESSONS_BASICS: Lesson[] = [
           spielt oder sich mit einer Ansage zu erkennen gibt. Was Ansagen sind, erklären wir später.
         </p>
         <p>
-          Jetzt geht es los mit dem <b>Übungsspiel 1</b>. Alle Karten liegen offen, und unter dem Stich bekommst du Tipps. Die vorgeschlagene Karte leuchtet. Du musst ihr
-          aber nicht folgen.
+          Jetzt geht es los mit dem <b>Übungsspiel 1</b>. Alle Karten liegen offen, und unter dem Stich bekommst du Tipps. Die Karte schlägt dir der stärkste
+          Computer vor, der „Meister“. Sie leuchtet, du musst ihr aber nicht folgen.
         </p>
       </>
     ),
@@ -373,7 +374,9 @@ function PuzzleViewer({ onDone, doneLabel }: { onDone: () => void; doneLabel: st
       </div>
       {verdict && (
         <div className={`puzzle-verdict ${verdict}`} role="status">
-          <b>{verdict === 'best' ? 'Richtig!' : verdict === 'ok' ? 'Vertretbar, aber es geht besser.' : 'Nicht ganz.'}</b> {p.explain}
+          <b>{verdict === 'best' ? 'Richtig!' : verdict === 'ok' ? 'Vertretbar, aber es geht besser.' : 'Nicht ganz.'}</b>{' '}
+          {p.best.length > 1 && <>Gleich gut sind hier {p.best.map((f) => cardLabel(parseCardId(`${f}-1`))).join(' und ')}. </>}
+          {p.explain}
         </div>
       )}
       <div className="row end">
@@ -436,7 +439,22 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
   useEffect(() => {
     if (g.phase === 'reservations' && actorOf(g) === table.human) act({ type: 'declare', seat: table.human, reservation: { type: 'gesund' } });
   }, [g, table.human, act]);
-  const hint = hintFor(g, table.human, (s) => nameOf(table, s), stage);
+  // Vorschlag vom Computer „Meister“: im Hintergrund gerechnet, sobald du am Zug bist.
+  const myTurn = showTips && g.phase === 'playing' && g.turn === table.human;
+  const proKey = `${stage}:${g.actions.length}`;
+  const [pro, setPro] = useState<{ key: string; tip: ProTip | null } | null>(null);
+  useEffect(() => {
+    if (!myTurn) return;
+    let live = true;
+    void proTip(g, table.human, (s, seat) => computeBotAction(s, seat, 'profi'))
+      .catch(() => null)
+      .then((tip) => live && setPro({ key: proKey, tip }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myTurn, proKey]);
+  const hint = hintFor(g, table.human, (s) => nameOf(table, s), stage, pro?.key === proKey ? pro.tip : undefined);
   const start = g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0;
   const cheer = start ? companion?.asides?.[stage === 1 ? 'spiel1' : 'spiel2'] : undefined;
   const intro =
@@ -447,9 +465,10 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
         : 'Jetzt mit Sonderpunkten. Die Karten der anderen sind verdeckt, du kannst sie aber aufdecken. Ansagen sind erlaubt. '
       : '');
   const tipText = showTips ? intro + hint.text : '';
+  const thinking = myTurn && pro?.key !== proKey;
   useEffect(() => {
-    if (autoRead && tipText) speak(tipText, companion);
-  }, [autoRead, tipText, companion]);
+    if (autoRead && tipText && !thinking) speak(tipText, companion);
+  }, [autoRead, tipText, thinking, companion]);
   return (
     <GameScreen
       ctl={ctl}

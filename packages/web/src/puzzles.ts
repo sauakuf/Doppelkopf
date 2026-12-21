@@ -1,6 +1,8 @@
 /**
  * Übungsaufgaben: kurze Lagen aus dem Normalspiel (Karo ist Trumpf) mit der Frage „Welche Karte?“.
  * `best` sind die richtigen Antworten (Kartenbilder ohne Exemplar), `ok` vertretbare.
+ * Nachgerechnet mit dem Computer „Meister“ (Profi): `npx vite-node scripts/puzzle-check.ts` erzeugt zu jeder
+ * Aufgabe passende ganze Spielstände und bewertet die gezeigten Karten mit seiner Vorausschau.
  */
 export interface Puzzle {
   title: string;
@@ -23,21 +25,21 @@ export const PUZZLES: Puzzle[] = [
       ['Gegner', 'pik-9-1'],
     ],
     hand: ['herz-10-1', 'pik-D-1', 'karo-B-1', 'kreuz-A-1', 'kreuz-10-1', 'herz-9-1'],
-    best: ['kreuz-A'],
-    ok: ['kreuz-10'],
-    explain: 'Nach dir kommt niemand mehr, der Stich gehört sicher deinem Partner. Also nicht drüberstechen, sondern schmieren: Das Kreuz Ass bringt 11 Augen. Deine Trümpfe brauchst du später noch.',
+    best: ['kreuz-A', 'kreuz-10'],
+    ok: ['herz-9'],
+    explain: 'Nach dir kommt niemand mehr, der Stich gehört sicher deinem Partner. Also nicht drüberstechen, sondern schmieren. Hier gibt es zwei gleich gute Wege, der Meister rechnet sie fast gleich: Das Kreuz Ass bringt sofort 11 Augen. Die Kreuz 10 bringt 10 Augen, und du behältst das Ass, das später selbst einen Kreuz-Stich holen kann. Deine Trümpfe brauchst du noch.',
   },
   {
     title: 'Abstechen, aber hoch genug',
-    situation: 'Kreuz ist schon einmal gelaufen. Jetzt spielt ein Gegner Kreuz Ass aus, dein Partner bedient. Du hast kein Kreuz mehr. Hinter dir sitzt noch ein Gegner, der vermutlich auch frei ist, und beide Füchse sind noch im Spiel.',
+    situation: 'Kreuz ist schon einmal gelaufen. Jetzt spielt ein Gegner Kreuz Ass aus, dein Partner bedient. Du hast kein Kreuz mehr. Hinter dir sitzt noch ein Gegner, der beim ersten Kreuz schon nicht bedient hat, also auch frei ist. Beide Füchse sind noch im Spiel.',
     trick: [
       ['Gegner', 'kreuz-A-1'],
       ['Partner', 'kreuz-9-1'],
     ],
     hand: ['karo-9-1', 'karo-K-1', 'karo-B-1', 'herz-D-1', 'pik-A-1', 'herz-K-1'],
-    best: ['herz-D'],
-    ok: ['karo-B'],
-    explain: 'Im zweiten Kreuz-Durchgang ist der Gegner hinter dir oft schon frei und sticht über. Mit Karo 9 oder König geht er einfach mit dem Fuchs drüber, bekommt das Ass und bringt seinen Fuchs nach Hause. Der Karo Bube hält schon mehr, verliert aber gegen jeden höheren Buben. Mit der Herz Dame bist du ziemlich sicher.',
+    best: ['herz-D', 'karo-B'],
+    ok: ['herz-K'],
+    explain: 'Der Gegner hinter dir ist frei und sticht über, wenn er kann. Mit Karo 9 oder König geht er einfach mit dem Fuchs drüber, bekommt das Ass und bringt seinen Fuchs nach Hause. Karo Bube und Herz Dame halten fast immer, der Meister rechnet beide etwa gleich gut: Der Bube spart dir die Dame für später, die Dame ist noch ein Stück sicherer. Gar nicht zu stechen und den Herz König abzuwerfen ist auch nicht schlimm, kostet aber die Augen im Stich.',
   },
   {
     title: 'Erster Kreuz-Durchgang: Fuchs drauf',
@@ -48,8 +50,8 @@ export const PUZZLES: Puzzle[] = [
     ],
     hand: ['karo-A-1', 'karo-9-1', 'karo-B-1', 'herz-D-1', 'pik-A-1', 'herz-K-1'],
     best: ['karo-A'],
-    ok: ['karo-B', 'herz-D'],
-    explain: 'Kreuz hat acht Karten, und im ersten Durchgang muss der Gegner hinter dir fast immer noch bedienen. Dann kann er nicht überstechen, und dein Fuchs holt das Ass mit 11 Augen plus seinen eigenen 11 sicher nach Hause. Buben oder Dame gewinnen auch, bringen aber weniger und kosten dich einen hohen Trumpf.',
+    ok: ['karo-9', 'karo-B', 'herz-D'],
+    explain: 'Kreuz hat acht Karten, und im ersten Durchgang muss der Gegner hinter dir fast immer noch bedienen. Dann kann er nicht überstechen, und dein Fuchs holt das Ass mit 11 Augen plus seinen eigenen 11 sicher nach Hause. Eine Gelegenheit, die so sicher ist, kommt selten wieder. Karo 9, Bube oder Dame gewinnen auch, bringen aber weniger, und der Fuchs bleibt dir als Sorgenkind auf der Hand.',
   },
   {
     title: 'Den Fuchs nicht verschenken',
