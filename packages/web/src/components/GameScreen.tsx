@@ -18,6 +18,7 @@ import {
   revokeAllowedFor,
   type Seat,
   type AccuseSuit,
+  isStandingIn,
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
 import { type Speed, type TableControl, actorOf, gameKeyOf, levelTargets, nextLevelOf } from '../useTable';
@@ -88,9 +89,12 @@ interface GameScreenProps {
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
 export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
-  const { table, act, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
-  // Allein mit Computern gibt es keine Abstimmung: Der Mensch entscheidet sofort.
-  const alone = humanCount(table.session) === 1;
+  const { table, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
+  // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
+  const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
+  const act = standIn ? () => {} : ctl.act;
+  // Allein mit Computern gibt es keine Abstimmung: Der Mensch entscheidet sofort. (Wer vertreten wird, sitzt an einem Online-Tisch.)
+  const alone = humanCount(table.session) === 1 && !standIn;
   const [quitAsk, setQuitAsk] = useState(false);
   const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
   const [reportOpen, setReportOpen] = useState(false);
@@ -125,7 +129,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   useEffect(() => {
     if (!canSeeReport) setReportOpen(false);
   }, [canSeeReport]);
-  const nudge = useReminder(table, prefs, paused || !!tutorial);
+  const nudge = useReminder(table, prefs, paused || !!tutorial || standIn);
   // Barrierefreiheit: Tischgeschehen für Bildschirmleser und Sprachausgabe.
   const news = useTableNews(table, prefs);
   const speaking = useSpeaking();
@@ -153,14 +157,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  useVibration(table, prefs, paused);
+  useVibration(table, prefs, paused || standIn);
   const [selected, setSelected] = useState<string[]>([]);
   const [lifted, setLifted] = useState<string | null>(null);
   useEffect(() => setLifted(null), [table.game]);
   useEffect(() => setSelected([]), [table.session, table.game.initialHands]);
   const g = table.game;
   const h = table.human;
-  const actor = actorOf(g);
+  // Spielt der Computer gerade für einen, ist man selbst nie am Zug (keine Karten zum Anklicken, keine Fragen).
+  const actor = standIn && actorOf(g) === h ? null : actorOf(g);
   const name = (s: number) => nameOf(table, s);
 
   const scheme = g.contract ? trumpScheme(g) : 'karo';
@@ -192,7 +197,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   const [tabCard, setTabCard] = useState<string | null>(null);
   const tabStop = tabCard && handIds.includes(tabCard) ? tabCard : (handIds.find((id) => legal.has(id)) ?? handIds[0]);
   const [accusing, setAccusing] = useState(false);
-  const mayAccuse = !tutorial && !table.session.replay && canAccuse(g, h);
+  const mayAccuse = !tutorial && !standIn && !table.session.replay && canAccuse(g, h);
   useEffect(() => {
     if (!mayAccuse) setAccusing(false);
   }, [mayAccuse]);
@@ -212,12 +217,12 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   const twoRows = prefs.handLayout === 'zwei' || prefs.handLayout === 'versetzt';
   const layoutClass = prefs.handLayout === 'versetzt' ? 'zwei versetzt' : prefs.handLayout;
   // Zurücknehmen nur gegen Computer (ein Mensch am Tisch), lokal und nicht im Tutorial.
-  const canUndo = !tutorial && !ctl.remote && !!ctl.undo && humanCount(table.session) === 1 && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
+  const canUndo = !tutorial && !ctl.remote && !!ctl.undo && alone && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
   // Tipp (Einstellung „Tipp-Knopf“): Was würde „Profi“ (oder „Schwer“, Einstellung) hier tun? Einmal auf Knopfdruck oder dauerhaft.
   const [hint, setHint] = useState<{ key: string; action: GameAction | null; done?: boolean } | null>(null);
   const [hintAlways, setHintAlways] = useState(false);
   // Online legt der Gastgeber fest, wer Tipps bekommt; gegen Computer gilt die eigene Einstellung.
-  const online = !!ctl.remote || humanCount(table.session) > 1;
+  const online = !!ctl.remote || !alone;
   const tipsOn = online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
   // Online beim ersten Spiel: alle sehen zuerst die Regeln des Tisches.
   const [rulesSeen, setRulesSeen] = useState(false);
@@ -286,7 +291,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
   };
 
   const myParty = g.parties[h] ?? null;
-  const announcements = g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
+  const announcements = !standIn && g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
   // Gezählt werden Gaben: nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);

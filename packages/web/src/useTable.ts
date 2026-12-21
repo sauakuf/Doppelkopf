@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type BotLevel, type GameAction, type QuitChoice, applyAction, humanCount } from '@doppelkopf/engine';
+import { type BotLevel, type GameAction, type QuitChoice, applyAction, humanCount, isStandingIn } from '@doppelkopf/engine';
 import { archiveRound, saveTable } from './persist';
 import { computeBotAction } from './bot-client';
 
@@ -114,7 +114,8 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
       const id = window.setTimeout(() => act(accusation), DELAY_ACCUSE);
       return () => window.clearTimeout(id);
     }
-    if (paused || hold || actor === null || actor === table.human || !isComputerSeat(table, actor)) return;
+    // Der eigene Sitz zieht nur, wenn ein Computer vertretungsweise spielt (Online-Gastgeber „kurz weg“).
+    if (paused || hold || actor === null || (actor === table.human && !isStandingIn(table.session, table.next.seatPlayers[actor]!)) || !isComputerSeat(table, actor)) return;
     // Rechnen (im Hintergrund) und Wartezeit laufen gleichzeitig; gezogen wird, wenn beides fertig ist.
     let cancelled = false;
     const cleanups: (() => void)[] = [];

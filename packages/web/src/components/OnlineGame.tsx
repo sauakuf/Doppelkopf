@@ -4,6 +4,7 @@ import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
 import { DokoLobbySettings, RoomCode, useDokoLobbyChoice } from './Lobby';
 import type { Prefs } from '../prefs';
+import { isStandingIn } from '@doppelkopf/engine';
 import { type Table, newOnlineTable } from '../useTable';
 import { onlineRules } from '../table-logic';
 import { ruleErrors } from '../rules';
@@ -108,6 +109,7 @@ function HostGame({
   useEffect(() => s.room.onMeta(() => setMeta((n) => n + 1)), [s.room]);
   const players = ctl.table.session.players;
   const gone = players.map((_p, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link);
+  const brb = players.map((_p, i) => i).filter((i) => s.room.players[i]?.brb && s.room.isOnline(i));
   return (
     <>
       <EmojiContext.Provider value={emojis}>
@@ -125,6 +127,7 @@ function HostGame({
         menu={
           <>
             {menu}
+            <BrbButton disabled={!!s.room.botVote || brb.includes(0) || ctl.table.session.finished} onClick={() => s.room.brbFrom(0, true)} />
             <button onClick={onLeave}>Online-Tisch schließen</button>
           </>
         }
@@ -141,8 +144,10 @@ function HostGame({
           me={0}
           away={gone.filter((i) => !players[i]!.computer)}
           replaced={gone.filter((i) => players[i]!.computer)}
+          brb={brb}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
+          onBrb={(on) => s.room.brbFrom(0, on)}
           levelVote={s.room.levelVote}
           onLevelVote={(yes) => s.room.levelVote && s.room.levelVoteFrom(0, s.room.levelVote.target, s.room.levelVote.level, yes)}
         />
@@ -237,6 +242,8 @@ function ClientGame({
   const hostGone = !secret && st.online.length > 0 && !st.online[0];
   const players = st.table.session.players;
   const gone = useMemo(() => players.map((_, i) => i).filter((i) => i !== st.player && (secret || i > 0) && st.online[i] === false), [players, st.online, st.player, secret]);
+  // Verbunden und doch vom Computer vertreten: „kurz weg“.
+  const brb = players.map((_, i) => i).filter((i) => st.online[i] !== false && isStandingIn(st.table.session, i));
   return (
     <>
       <EmojiContext.Provider value={st.emojis ?? {}}>
@@ -254,6 +261,7 @@ function ClientGame({
         menu={
           <>
             {menu}
+            <BrbButton disabled={!!st.botVote || brb.includes(st.player) || st.table.session.finished} onClick={() => s.link.send({ t: 'brb', on: true })} />
             <button onClick={onLeave}>Online-Tisch verlassen</button>
           </>
         }
@@ -266,13 +274,24 @@ function ClientGame({
           me={st.player}
           away={gone.filter((i) => !players[i]!.computer)}
           replaced={gone.filter((i) => players[i]!.computer)}
+          brb={brb}
           botVote={st.botVote}
           onVote={(target, yes) => s.link.send({ t: 'botvote', target, yes })}
+          onBrb={(on) => s.link.send({ t: 'brb', on })}
           levelVote={st.levelVote}
           onLevelVote={(yes) => st.levelVote && s.link.send({ t: 'levelvote', target: st.levelVote.target, level: st.levelVote.level, yes })}
         />
       </ClientNetNote>
     </>
+  );
+}
+
+/** Menüpunkt „Kurz weg“: bittet die anderen, dass ein Computer für einen spielt, bis man zurück ist. */
+function BrbButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <button disabled={disabled} onClick={onClick} title="Die anderen müssen zustimmen. Mit „Ich bin zurück“ spielst du jederzeit selbst weiter.">
+      Kurz weg: Computer spielt für mich
+    </button>
   );
 }
 
