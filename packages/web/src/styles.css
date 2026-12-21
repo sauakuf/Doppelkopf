@@ -940,6 +940,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stack .card img { width: 100%; display: block; border-radius: 5px; }
 .stacks.mine .card.playable img { transform: translateY(-6px); }
 .gear-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gear-row button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 600; }
 .sheet-wrap { overflow: auto; max-height: 60vh; }
 .sheet { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .sheet th, .sheet td { padding: 4px 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.15); text-align: right; white-space: nowrap; }

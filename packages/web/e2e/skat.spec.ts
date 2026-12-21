@@ -96,6 +96,22 @@ test.describe('Skat', () => {
     await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
   });
 
+  test('Einstellungen: nur was bei Skat wirkt, dazu Blatt, Tempo und Reizen', async ({ page }) => {
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    await page.locator('details.gear > summary').click();
+    await page.getByRole('button', { name: 'Einstellungen' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Einstellungen' });
+    await expect(dlg.getByRole('group', { name: 'Blatt' })).toBeVisible();
+    await expect(dlg.getByText('Beim Reizen Zahl eintippen')).toBeVisible();
+    await expect(dlg.getByText('Ton bei Ansagen')).toHaveCount(0);
+    await dlg.getByPlaceholder('Einstellung suchen …').fill('Handkarten');
+    await expect(dlg.getByText('kein Treffer').first()).toBeVisible();
+    await dlg.getByPlaceholder('Einstellung suchen …').fill('Hintergrund');
+    await dlg.getByRole('button', { name: /Billardblau/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-tone', 'dark');
+  });
+
   test('Reizen: weitere Reizwerte aufklappen und eine Reizzahl eintippen', async ({ page }) => {
     const storage = skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 8, levels: ['random', 'random'] }) });
     storage['skat.prefs.v1'] = JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell', bidInput: true });
