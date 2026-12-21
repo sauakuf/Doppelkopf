@@ -73,9 +73,11 @@ export function tableNews(prev: NewsSnapshot | null, t: Table): { news: News[]; 
   const g: GameState = t.game;
   const name = (s: number) => nameOf(t, s);
   const freshGame = prev.key !== snap.key || snap.actions < prev.actions;
+  // Nach dem Rundenende weitergespielt: Die Nummer des Spiels bleibt gleich, es ist trotzdem neu gegeben.
+  const redealt = prev.finished && !snap.finished;
   if (freshGame) {
     // Neues Spiel (oder Karte zurückgenommen): nicht alles nachmelden, nur den Anfang.
-    if (snap.actions < prev.actions && prev.key === snap.key) out.push({ kind: 'info', text: 'Karte zurückgenommen.' });
+    if (snap.actions < prev.actions && prev.key === snap.key && !redealt) out.push({ kind: 'info', text: 'Karte zurückgenommen.' });
     else if (g.actions.length <= 4) out.push({ kind: 'info', text: `Neues Spiel. ${dealInfo(t).now}` });
   } else {
     let playsBefore = g.actions.slice(0, prev.actions).filter((a) => a.type === 'play').length;

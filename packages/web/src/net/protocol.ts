@@ -19,6 +19,8 @@ export type ToHost =
   | { t: 'quit'; wanted: boolean }
   | { t: 'vote'; choice: QuitChoice }
   | { t: 'withdraw' }
+  /** Nach dem Rundenende: noch so viele Runden weiterspielen (0 = doch nicht). */
+  | { t: 'more'; rounds: number }
   /** Abstimmung: einen Spieler ohne Verbindung durch einen Computer ersetzen (yes) oder ablehnen. */
   | { t: 'botvote'; target: number; yes: boolean }
   /**

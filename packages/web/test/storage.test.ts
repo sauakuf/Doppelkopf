@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BOT_NAMES } from '../src/bot-names';
 import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
-import { actorOf, advance, newTable } from '../src/useTable';
+import { actorOf, advance, newTable, playOn, quitAlone } from '../src/useTable';
 import { archiveRound, loadArchive, loadStats, loadTable, saveTable } from '../src/persist';
 import { dealInfo, leadSeatOf, nameOf, posOf } from '../src/table-info';
 import { PRESETS } from '../src/rules';
@@ -116,5 +116,33 @@ describe('Tischanzeige', () => {
     const left = ((t.human + 1) % 4) as Seat;
     expect(posOf(left, t.human)).toBe(1);
     expect(BOT_NAMES).toContain(nameOf(t, left));
+  });
+});
+
+describe('Doch weiterspielen', () => {
+  it('archiviert nach der Verlängerung nur die neuen Spiele, der Punktestand läuft durch', () => {
+    const first = quitAlone(finishGame(newTable('Du', 4, 23)), 'sofort');
+    archiveRound(first.session);
+    let t = playOn(first, 1, 5);
+    expect(t.session.finished).toBe(false);
+    expect(t.game.phase).not.toBe('finished');
+    expect(t.session.totals).toEqual(first.session.totals);
+    // Auch nach dem Neuladen bekannt.
+    saveTable(t);
+    expect(loadTable()!.session).toEqual(t.session);
+    for (let i = 0; i < 40 && !t.session.finished; i++) t = advance(finishGame(t), 30 + i);
+    archiveRound(t.session);
+    const [second, one] = loadArchive();
+    expect(one!.games + second!.games).toBe(t.session.games.length);
+    expect(second!.players.map((p, i) => p.total + one!.players[i]!.total)).toEqual(t.session.totals);
+  });
+
+  it('gilt nur am Rundenende, mit erlaubter Anzahl und nicht für nachgespielte Spiele', () => {
+    const open = newTable('Du', 4, 23);
+    expect(playOn(open, 4)).toBe(open);
+    const done = quitAlone(finishGame(open), 'sofort');
+    expect(playOn(done, 3)).toBe(done);
+    const replay = { ...done, session: { ...done.session, replay: true } };
+    expect(playOn(replay, 4)).toBe(replay);
   });
 });

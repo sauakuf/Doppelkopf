@@ -1,4 +1,4 @@
-import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey } from '@doppelkopf/engine';
+import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey, unbookedPart } from '@doppelkopf/engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Link } from './transport';
@@ -125,7 +125,8 @@ export class SecretTable {
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       if (!this.onGame) return;
-      const s = t.session;
+      // Nach „Doch weiterspielen“ nur die neuen Spiele werten.
+      const s = unbookedPart(t.session);
       const humans = this.humans;
       const keys = s.players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
       const accounts = this.room.accounts();

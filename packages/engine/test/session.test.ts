@@ -7,17 +7,23 @@ import {
   createGame,
   createRng,
   createSession,
+  extendSession,
   dealHands,
   nextGame,
   randomBotAction,
   recordGame,
   resolveTableSettings,
   totalDeals,
+  endEarly,
+  unbookedPart,
 } from '../src/index.js';
 
 /** Spielt eine ganze Runde mit Zufallsspielern. `soloRate` steuert, wie oft freiwillig Solo gemeldet wird. */
 function playSession(names: string[], settings: PartialTableSettings, reservationRate = 0) {
-  let session: SessionState = createSession(names, resolveTableSettings({ ...settings, playerCount: names.length }));
+  return playRest(createSession(names, resolveTableSettings({ ...settings, playerCount: names.length })), reservationRate);
+}
+
+function playRest(session: SessionState, reservationRate = 0) {
   const games: { forced: number | null; dealer: number; contract: string; seatPlayers: number[] }[] = [];
   let seed = 1;
   for (let next = nextGame(session); next; next = nextGame(session)) {
@@ -114,5 +120,52 @@ describe('Spielrunde', () => {
     const i = games.findIndex((g) => g.contract === 'geschmissen');
     expect(i).toBeGreaterThanOrEqual(0);
     expect(games[i + 1]!.dealer).toBe(games[i]!.dealer);
+  });
+});
+
+describe('Doch weiterspielen', () => {
+  const names = ['A', 'B', 'C', 'D'];
+  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+
+  it('hängt Runden an: Geber und Punktestand laufen weiter, gewertet werden nur die neuen Spiele', () => {
+    const first = playSession(names, { rounds: 4, rules: { pflichtsolo: false } }).session;
+    const more = extendSession(first, 2);
+    expect(more.finished).toBe(false);
+    expect(totalDeals(more)).toBe(24);
+    expect(more.totals).toEqual(first.totals);
+    const { session, games } = playRest(more);
+    expect(session.finished).toBe(true);
+    expect(session.dealsDone).toBe(24);
+    expect(games[0]!.dealer).toBe(first.dealer);
+    const part = unbookedPart(session);
+    expect(part.games).toHaveLength(session.games.length - first.games.length);
+    expect(part.totals.map((t, p) => t + first.totals[p]!)).toEqual(session.totals);
+    // Ein zweites Mal verlängern zählt wieder nur den neuen Teil.
+    const third = playRest(extendSession(session, 1)).session;
+    expect(unbookedPart(third).games).toHaveLength(third.games.length - session.games.length);
+  });
+
+  it('Pflichtsolo-Strafpunkte fallen beim Weiterspielen nicht ein zweites Mal an', () => {
+    const rules = { pflichtsolo: true, pflichtsoloMode: 'strafpunkte' as const };
+    const first = playSession(names, { rounds: 4, rules }).session;
+    expect(first.penalties.length).toBeGreaterThan(0);
+    const { session } = playRest(extendSession(first, 1));
+    expect(session.penalties).toEqual(first.penalties);
+    expect(unbookedPart(session).penalties).toEqual([]);
+    expect(sum(session.totals)).toBeCloseTo(0, 1);
+  });
+
+  it('nach vorzeitigem Ende wird die angebrochene Runde zu Ende gespielt', () => {
+    const start = createSession(names, resolveTableSettings({ playerCount: 4, rounds: 4, rules: { pflichtsolo: false } }));
+    const stopped = endEarly({ ...start, dealsDone: 5, dealer: 1 }, 'sofort', false);
+    expect(stopped.finished).toBe(true);
+    const more = extendSession(stopped, 1);
+    expect(more.endedEarly).toBe(false);
+    expect(totalDeals(more) - more.dealsDone).toBe(7);
+    expect(nextGame(more)).not.toBeNull();
+  });
+
+  it('geht nur nach dem Rundenende', () => {
+    expect(() => extendSession(createSession(names, resolveTableSettings({ playerCount: 4 })), 4)).toThrow();
   });
 });

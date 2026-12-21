@@ -40,6 +40,8 @@ export interface RoomHandlers {
   quit(player: number, wanted: boolean): void;
   vote(player: number, choice: QuitChoice): void;
   withdraw(player: number): void;
+  /** Nach dem Rundenende: Teilnehmer möchte noch so viele Runden weiterspielen (0 = doch nicht). */
+  more?(player: number, rounds: number): void;
   /** Verbindung eines Mitspielers ist weg (false) oder wieder da (true). */
   presence(player: number, online: boolean): void;
   /** Alle haben zugestimmt: Für diesen Spieler zieht ein Computer, bis er zurück ist. */
@@ -148,6 +150,8 @@ export class HostRoom {
           return this.handlers.vote(player, m.choice === 'sofort' ? 'sofort' : 'volle-runden');
         case 'withdraw':
           return this.handlers.withdraw(player);
+        case 'more':
+          return this.handlers.more?.(player, Number(m.rounds) || 0);
         case 'emoji':
           return this.emoji(player, String(m.e ?? ''));
         case 'chat':

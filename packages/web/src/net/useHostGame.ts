@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type BotLevel, type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
-import { applyLevelVote, attentionOf, levelTargets, withComputer } from '../table-logic';
+import { applyLevelVote, attentionOf, levelTargets, moreAgreed, playOn, voteMore, withComputer } from '../table-logic';
 import { viewFor } from './redact';
 import type { HostRoom } from './room';
 
@@ -23,7 +23,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   const [ready, setReady] = useState<number[]>([]);
   const [votes, setVotes] = useState<Record<number, QuitChoice>>({});
   const [, setPresenceTick] = useState(0);
-  useEffect(() => setReady([]), [gameKey]);
+  useEffect(() => setReady([]), [gameKey, table.session.finished]);
   useEffect(() => {
     if (!table.pendingVote) setVotes({});
   }, [table.pendingVote]);
@@ -46,6 +46,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       },
       vote: (p, choice) => setVotes((v) => ({ ...v, [p]: choice })),
       withdraw: (p) => withdraw(p),
+      more: (p, rounds) => ctl.update((t) => voteMore(t, p, rounds)),
       // Wer geht, behält seinen Platz (der Tisch wartet); ein Computer übernimmt erst nach der Abstimmung.
       presence: (p, online) => {
         if (online && ref.current.session.players[p]?.computer) ctl.update((t) => withComputer(t, p, false));
@@ -78,6 +79,12 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
     if (allVoted) ctl.update((t) => resolveVote(t, humansOf(t).filter((h) => room.isOnline(h)).map((h) => votes[h]!)));
   }, [allVoted]);
 
+  // Nach dem Rundenende: Alle möchten weiterspielen.
+  const allMore = moreAgreed(table, humans);
+  useEffect(() => {
+    if (allMore) ctl.update((t) => (t.session.more ? playOn(t, t.session.more.rounds) : t));
+  }, [allMore]);
+
   // Stand an alle schicken.
   useEffect(() => {
     const voted = Object.keys(votes).map(Number);
@@ -93,6 +100,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       continueSession: () => setReady((r) => (r.includes(0) ? r : [...r, 0])),
       vote: (choice: QuitChoice) => setVotes((v) => ({ ...v, 0: choice })),
       withdraw: () => withdraw(0),
+      more: (rounds: number) => ctl.update((t) => voteMore(t, 0, rounds)),
       toggleQuitRequest: () => ctl.update((t) => ({ ...t, session: setQuitRequest(t.session, 0, !myQuit) })),
       nextLabel: ready.includes(0) && waitingFor.length ? `Warte auf ${names(waitingFor)}` : undefined,
       proposeLevel: (target: number, level: BotLevel) => room.levelVoteFrom(0, target, level, true),
