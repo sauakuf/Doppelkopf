@@ -10,7 +10,7 @@ import { onlineRules } from '../table-logic';
 import { ruleErrors } from '../rules';
 import { withOwnTag } from '../own-rules';
 import { setErrorContext } from '../error-report';
-import { AwayBar } from './AwayBar';
+import { AwayBar, ClientNetNote } from './AwayBar';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { type NetConfig } from '../net/transport';
 import { useHostGame } from '../net/useHostGame';
@@ -259,28 +259,18 @@ function ClientGame({
         onNewRound={onLeave}
       />
       </EmojiContext.Provider>
-      {st.reconnecting ? (
-        <div className="net-note" role="status">
-          Verbindung unterbrochen, verbinde neu … Du behältst deinen Platz und deine Karten.
-        </div>
-      ) : (
-        hostGone ? (
-          <div className="net-note" role="status">
-            Der Gastgeber ist gerade nicht verbunden. Sobald er zurück ist, geht es weiter.
-          </div>
-        ) : (
-          <AwayBar
-            names={players.map((p) => p.name)}
-            me={st.player}
-            away={gone.filter((i) => !players[i]!.computer)}
-            replaced={gone.filter((i) => players[i]!.computer)}
-            botVote={st.botVote}
-            onVote={(target, yes) => s.link.send({ t: 'botvote', target, yes })}
-            levelVote={st.levelVote}
-            onLevelVote={(yes) => st.levelVote && s.link.send({ t: 'levelvote', target: st.levelVote.target, level: st.levelVote.level, yes })}
-          />
-        )
-      )}
+      <ClientNetNote reconnecting={!!st.reconnecting} hostGone={hostGone}>
+        <AwayBar
+          names={players.map((p) => p.name)}
+          me={st.player}
+          away={gone.filter((i) => !players[i]!.computer)}
+          replaced={gone.filter((i) => players[i]!.computer)}
+          botVote={st.botVote}
+          onVote={(target, yes) => s.link.send({ t: 'botvote', target, yes })}
+          levelVote={st.levelVote}
+          onLevelVote={(yes) => st.levelVote && s.link.send({ t: 'levelvote', target: st.levelVote.target, level: st.levelVote.level, yes })}
+        />
+      </ClientNetNote>
     </>
   );
 }

@@ -32,64 +32,47 @@ function fail() {
   waiting.clear();
 }
 
-export function computeBotAction(state: GameState, seat: Seat, level: BotLevel): Promise<GameAction | null> {
+/**
+ * Auftrag an den Worker schicken; ohne Worker, wenn er ausfällt oder nichts liefert, wird `direct` gerechnet.
+ * `dropWorker`: Lässt sich der Auftrag nicht verschicken, den Worker ganz aufgeben.
+ */
+function viaWorker<T>(message: Record<string, unknown>, direct: () => T, dropWorker = false): Promise<T> {
   const w = getWorker();
-  if (!w) return Promise.resolve(botAction(state, seat, level));
+  if (!w) return Promise.resolve(direct());
   const id = nextId++;
   return new Promise((resolve) => {
-    waiting.set(id, (a: GameAction | null | undefined) => resolve(a === undefined ? botAction(state, seat, level) : a));
+    waiting.set(id, (r: T | undefined) => resolve(r === undefined ? direct() : r));
     try {
-      w.postMessage({ id, state, seat, level });
+      w.postMessage({ id, ...message });
     } catch {
       waiting.delete(id);
-      fail();
-      resolve(botAction(state, seat, level));
+      if (dropWorker) fail();
+      resolve(direct());
     }
   });
+}
+
+/** Fehler beim Rechnen ergeben „kein Ergebnis“. */
+function orNull<T>(f: () => T): () => T | null {
+  return () => {
+    try {
+      return f();
+    } catch {
+      return null;
+    }
+  };
+}
+
+export function computeBotAction(state: GameState, seat: Seat, level: BotLevel): Promise<GameAction | null> {
+  return viaWorker({ state, seat, level }, () => botAction(state, seat, level), true);
 }
 
 /** Gewinnchancen für die Solowahl, im Worker gerechnet (sonst direkt). */
 export function computeChances(state: GameState, seat: Seat, kinds: ChoiceKind[]): Promise<Chances | null> {
-  const direct = () => {
-    try {
-      return soloChances(state, seat, kinds);
-    } catch {
-      return null;
-    }
-  };
-  const w = getWorker();
-  if (!w) return Promise.resolve(direct());
-  const id = nextId++;
-  return new Promise((resolve) => {
-    waiting.set(id, (c: Chances | null | undefined) => resolve(c === undefined ? direct() : c));
-    try {
-      w.postMessage({ id, state, seat, kinds });
-    } catch {
-      waiting.delete(id);
-      resolve(direct());
-    }
-  });
+  return viaWorker({ state, seat, kinds }, orNull(() => soloChances(state, seat, kinds)));
 }
 
 /** Spielbericht: Stellen, an denen eine andere Karte im Schnitt mehr gebracht hätte (im Worker). */
 export function computeReview(state: GameState, seat: Seat): Promise<PlayReview[] | null> {
-  const direct = () => {
-    try {
-      return reviewPlays(state, seat, 150);
-    } catch {
-      return null;
-    }
-  };
-  const w = getWorker();
-  if (!w) return Promise.resolve(direct());
-  const id = nextId++;
-  return new Promise((resolve) => {
-    waiting.set(id, (r: PlayReview[] | null | undefined) => resolve(r === undefined ? direct() : r));
-    try {
-      w.postMessage({ id, state, seat, review: true });
-    } catch {
-      waiting.delete(id);
-      resolve(direct());
-    }
-  });
+  return viaWorker({ state, seat, review: true }, orNull(() => reviewPlays(state, seat, 150)));
 }

@@ -44,18 +44,23 @@ export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => Shar
   return (
     <>
       <button onClick={() => void share()}>{state === 'copied' ? 'Kopiert' : label}</button>
-      {fallback && (
-        <Dialog title="Spiel teilen" onClose={() => setFallback(null)}>
-          <p>Markiere den Text und kopiere ihn:</p>
-          <textarea className="code" readOnly rows={6} value={fallback} onFocus={(e) => e.currentTarget.select()} />
-          <div className="row end">
-            <button className="primary" onClick={() => setFallback(null)}>
-              Fertig
-            </button>
-          </div>
-        </Dialog>
-      )}
+      {fallback && <CopyByHand title="Spiel teilen" text={fallback} rows={6} onClose={() => setFallback(null)} />}
     </>
+  );
+}
+
+/** Wenn Teilen und Zwischenablage nicht gehen: Text zum Markieren und Kopieren zeigen. */
+function CopyByHand({ title, text, rows, onClose }: { title: string; text: string; rows: number; onClose: () => void }) {
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <p>Markiere den Text und kopiere ihn:</p>
+      <textarea className="code" readOnly rows={rows} value={text} onFocus={(e) => e.currentTarget.select()} />
+      <div className="row end">
+        <button className="primary" onClick={onClose}>
+          Fertig
+        </button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -88,17 +93,7 @@ export function TextShareButton({ text, label, title }: { text: () => string; la
   return (
     <>
       <button onClick={() => void share()}>{copied ? 'Kopiert' : label}</button>
-      {fallback && (
-        <Dialog title={title} onClose={() => setFallback(null)}>
-          <p>Markiere den Text und kopiere ihn:</p>
-          <textarea className="code" readOnly rows={10} value={fallback} onFocus={(e) => e.currentTarget.select()} />
-          <div className="row end">
-            <button className="primary" onClick={() => setFallback(null)}>
-              Fertig
-            </button>
-          </div>
-        </Dialog>
-      )}
+      {fallback && <CopyByHand title={title} text={fallback} rows={10} onClose={() => setFallback(null)} />}
     </>
   );
 }

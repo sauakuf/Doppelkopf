@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel, tablePlaces } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { GearMenu } from '../../components/GameScreen';
-import { AwayBar } from '../../components/AwayBar';
+import { AwayBar, ClientNetNote } from '../../components/AwayBar';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import type { NetConfig } from '../../net/transport';
@@ -268,15 +268,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
         onSheet={() => setSheet(true)}
         tips={!!t.tips}
       />
-      {st.reconnecting ? (
-        <div className="net-note" role="status">
-          Verbindung unterbrochen, verbinde neu … Du behältst deinen Platz und deine Karten.
-        </div>
-      ) : hostGone ? (
-        <div className="net-note" role="status">
-          Der Gastgeber ist gerade nicht verbunden. Sobald er zurück ist, geht es weiter.
-        </div>
-      ) : (
+      <ClientNetNote reconnecting={!!st.reconnecting} hostGone={hostGone}>
         <AwayBar
           names={names}
           me={st.player}
@@ -285,7 +277,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
           botVote={st.botVote}
           onVote={(target, yes) => send({ t: 'botvote', target, yes })}
         />
-      )}
+      </ClientNetNote>
       {sheet && <ScoreSheet session={t.session} deck={prefs.deck} onClose={() => setSheet(false)} />}
     </SkatOnlineFrame>
   );
