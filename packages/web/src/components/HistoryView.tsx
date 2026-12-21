@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { loadArchive, type ArchivedRound } from '../persist';
+import { importArchived, loadArchive, type ArchivedRound } from '../persist';
+import { archivedToLegacy, dateFromLegacyFilename, formatLegacy, legacyFilename, legacyToArchived, parseLegacy, type LegacyReport } from '../legacy-report';
+import { saveFile } from './Share';
 import { LineChart, type ChartSeries } from './LineChart';
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
@@ -52,10 +54,36 @@ export function historySeries(rounds: readonly ArchivedRound[]): { series: Chart
 /** Verlauf über alle gespeicherten Runden: Punktekurven aller Plätze und eine Zeile je Runde. */
 export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
   // Einmal laden, nicht bei jeder Mausbewegung über der Kurve.
-  const [archive] = useState(() => given ?? loadArchive());
+  const [archive, setArchive] = useState(() => given ?? loadArchive());
   const rounds = useMemo(() => [...archive].reverse(), [archive]);
   const chart = useMemo(() => historySeries(rounds), [rounds]);
-  if (rounds.length === 0) return <p className="small">Noch keine abgeschlossene Runde gespeichert.</p>;
+  const [msg, setMsg] = useState<string | null>(null);
+  const exportRound = async (r: ArchivedRound) => {
+    const legacy = archivedToLegacy(r);
+    if (!legacy) return;
+    try {
+      const where = await saveFile(legacyFilename(new Date(r.endedAt), !!r.online), formatLegacy(legacy), 'text/plain;charset=utf-8', false);
+      setMsg(`Legacy-Spielbericht gespeichert: ${where}`);
+    } catch (e) {
+      setMsg(`Speichern ging nicht: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  const importer = (
+    <LegacyImport
+      onImported={(ok) => {
+        setArchive(loadArchive());
+        setMsg(ok ? 'Runde eingelesen.' : 'Diese Runde steht schon im Verlauf.');
+      }}
+    />
+  );
+  if (rounds.length === 0)
+    return (
+      <div className="stats history">
+        <p className="small">Noch keine abgeschlossene Runde gespeichert.</p>
+        {importer}
+        {msg && <p className="small" role="status">{msg}</p>}
+      </div>
+    );
 
   return (
     <div className="stats history">
@@ -74,6 +102,9 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
               <th className="num">Siegquote</th>
               <th className="num" title="gewonnene von angesagten Spielen">Ansagen</th>
               <th className="num">Soli</th>
+              <th>
+                <span className="sr-only">Legacy-Spielbericht</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -83,15 +114,26 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
               const g = r.me?.filter((x) => x.mode) ?? null;
               const ann = g?.filter((x) => x.announced) ?? [];
               const solo = g?.filter((x) => x.mode === 'solo-solist') ?? [];
+              const legacy = !!archivedToLegacy(r);
               return (
                 <tr key={r.endedAt}>
-                  <td>{date(r.endedAt)}</td>
+                  <td>
+                    {date(r.endedAt)}
+                    {r.imported && <span className="small" title="aus einem Legacy-Spielbericht eingelesen"> (eingelesen)</span>}
+                  </td>
                   <td className="num">{r.games}</td>
                   <td className={`num ${me > 0 ? 'plus' : me < 0 ? 'minus' : ''}`}>{signed(me)}</td>
                   <td className="num">{place}.</td>
                   <td className="num">{g ? pct(g.filter((x) => x.won).length, g.length) : '–'}</td>
                   <td className="num">{g ? (ann.length ? `${ann.filter((x) => x.won).length}/${ann.length}` : '–') : '–'}</td>
                   <td className="num">{g ? (solo.length ? `${solo.filter((x) => x.won).length}/${solo.length}` : '–') : '–'}</td>
+                  <td>
+                    {legacy && (
+                      <button className="small" title="Als Legacy-Spielbericht (Text mit Tabulatoren) speichern" onClick={() => void exportRound(r)}>
+                        Legacy
+                      </button>
+                    )}
+                  </td>
                 </tr>
               );
             })}
@@ -99,7 +141,74 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
         </table>
       </div>
       <p className="small">Ansagen und Soli: gewonnen von gespielt. Siegquote, Ansagen und Soli gibt es für Runden ab dieser Version.</p>
+      {msg && <p className="small" role="status">{msg}</p>}
+      {importer}
     </div>
+  );
+}
+
+/**
+ * Legacy-Spielbericht (Textdatei des alten Programms) einlesen: Datei wählen, sagen, wer man selbst ist,
+ * dann landet die Runde im Verlauf. Karten und Ansagen stehen nicht im Bericht, nur Spielart und Punkte.
+ */
+function LegacyImport({ onImported }: { onImported: (ok: boolean) => void }) {
+  const [file, setFile] = useState<{ report: LegacyReport; when: Date; online: boolean } | null>(null);
+  const [me, setMe] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const read = async (f: File | undefined) => {
+    setError(null);
+    setFile(null);
+    if (!f) return;
+    try {
+      const report = parseLegacy(await f.text());
+      setFile({ report, when: dateFromLegacyFilename(f.name) ?? new Date(f.lastModified || Date.now()), online: /-Internet\.txt$/i.test(f.name) });
+      setMe(0);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <details className="legacy-import">
+      <summary>Legacy-Spielbericht einlesen</summary>
+      <label className="field">
+        Datei (.txt)
+        <input type="file" accept=".txt,text/plain" onChange={(e) => void read(e.target.files?.[0])} />
+      </label>
+      {error && (
+        <p className="small" role="alert">
+          {error}
+        </p>
+      )}
+      {file && (
+        <>
+          <p className="small">
+            {file.report.rows.length} Zeilen vom {file.when.toLocaleDateString('de-DE')}, Endstand:{' '}
+            {file.report.players.map((n, i) => `${n} ${file.report.totals[i]}`).join(' · ')}
+          </p>
+          <label className="field">
+            Wer davon bist du?
+            <select value={me} onChange={(e) => setMe(Number(e.target.value))}>
+              {file.report.players.map((n, i) => (
+                <option key={i} value={i}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="row end">
+            <button
+              className="primary"
+              onClick={() => {
+                onImported(importArchived(legacyToArchived(file.report, me, file.when, file.online)));
+                setFile(null);
+              }}
+            >
+              In den Verlauf übernehmen
+            </button>
+          </div>
+        </>
+      )}
+    </details>
   );
 }
 

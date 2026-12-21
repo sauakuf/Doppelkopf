@@ -21,6 +21,7 @@ import { StatsDialog } from './Scores';
 import { computeReview } from '../bot-client';
 import { DownloadButton, ShareButton, TextShareButton, canShareFiles, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
+import { formatLegacy, legacyFilename, sessionToLegacy } from '../legacy-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
 import { accusationText } from './Accuse';
@@ -330,6 +331,13 @@ export function Final({ table, onRestart }: { table: Table; onRestart: () => voi
         <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
         <DownloadButton label="Tabelle (CSV) herunterladen" filename={csvName} text={() => roundReportCsv(s, 'Ich', myPlayer(table))} />
         {canShareFiles() && <button onClick={() => void shareFile(csvName(), roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>}
+        <DownloadButton
+          label="Legacy-Spielbericht herunterladen"
+          filename={() => legacyFilename(new Date(), s.players.filter((p) => !p.computer).length > 1)}
+          text={() => formatLegacy(sessionToLegacy(s, s.players[myPlayer(table)]!.name, myPlayer(table)))}
+          type="text/plain;charset=utf-8"
+          bom={false}
+        />
       </div>
       <div className="row end">
         <button onClick={() => setStats(true)}>Statistik</button>

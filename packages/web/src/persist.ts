@@ -1,5 +1,6 @@
 import { type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratingKey, sessionStats } from '@doppelkopf/engine';
 import type { Table } from './useTable';
+import { legacyLabel } from './legacy-report';
 
 /**
  * Gespeicherter Spielstand. Das laufende Spiel steht als Ausgangsblatt plus Liste aller
@@ -27,6 +28,13 @@ export interface ArchivedRound {
   me?: GameDigest[];
   /** Punkte je Spiel und Teilnehmer (Index wie in `players`, ohne Pflichtsolo-Strafen; fehlt bei älteren Einträgen). */
   scores?: number[][];
+  /** Spielart je Spiel im Legacy-Format ('' = Gabe ohne Spiel), wie `scores` (fehlt bei älteren Einträgen). */
+  kinds?: string[];
+  /** Aus einem Legacy-Spielbericht eingelesen (nur Punkte, keine Karten). */
+  imported?: boolean;
+  /** Eingelesen: dein Name im Bericht (in `players` heißt du „Du“) und ob es eine Internet-Runde war. */
+  myName?: string;
+  online?: boolean;
 }
 
 /** Ein Spiel aus deiner Sicht: Spielart, Sieg, Punkte, ob du angesagt hast und ob die Ansage aufging. */
@@ -113,6 +121,7 @@ export function archiveEntry(s: SessionState, now = new Date()): ArchivedRound {
       g.seatPlayers.forEach((p, seat) => (row[p]! += g.report.result.scores[seat]!));
       return row;
     }),
+    kinds: s.games.map((g) => legacyLabel(g.report.contract)),
   };
 }
 
@@ -166,4 +175,17 @@ export function archiveRound(s: SessionState): void {
   write(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
   write(STATS_KEY, mergeStats(loadStats(), sessionStats(s)));
   write(RATING_KEY, addRoundToBook(loadRatings(), s));
+}
+
+/**
+ * Eingelesene Runde ins Archiv legen (nach Rundenende einsortiert). Gibt false zurück, wenn
+ * dieselbe Runde (gleicher Zeitpunkt, gleiche Namen und Stände) schon darin steht.
+ */
+export function importArchived(entry: ArchivedRound): boolean {
+  const all = loadArchive();
+  const same = (a: ArchivedRound) => a.endedAt === entry.endedAt && JSON.stringify(a.players) === JSON.stringify(entry.players);
+  if (all.some(same)) return false;
+  const next = [...all, entry].sort((a, b) => b.endedAt.localeCompare(a.endedAt)).slice(0, ARCHIVE_MAX);
+  write(ARCHIVE_KEY, next);
+  return true;
 }
