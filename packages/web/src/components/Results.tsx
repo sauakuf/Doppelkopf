@@ -14,7 +14,7 @@ import { MORE_ROUNDS, type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
-import { ArmutLine, ChoiceLine, Replay, ReviewLine } from './Replay';
+import { ChoiceLine, Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
 import { computeReview } from '../bot-client';
@@ -25,6 +25,7 @@ import { formatLegacy, legacyFilename, sessionToLegacy } from '../legacy-report'
 import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
 import { accusationText } from './Accuse';
+import { ArmutLine } from './ArmutLine';
 import { TrickTable } from './TrickTable';
 
 export interface ResultViewProps {

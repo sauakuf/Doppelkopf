@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type ArmutReview, type GameState, type Play, type PlayReview, type ReservationReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
+import { type GameState, type Play, type PlayReview, type ReservationReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
+import { ArmutLine } from './ArmutLine';
 import { Badges } from './Seats';
 import { cardSrc } from '../table-info';
-import { type GameReview, armutGain, armutMain, choiceGain, choiceMain } from '../review';
+import { type GameReview, choiceGain, choiceMain } from '../review';
 
 /** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs. */
 const CARD_MS = 500;
@@ -47,15 +48,6 @@ export function ChoiceLine({ x }: { x: ReservationReview }) {
   return (
     <>
       <b>Spielwahl:</b> {choiceMain(x)} {choiceGain(x)}
-    </>
-  );
-}
-
-/** Bewertung der Karten, die man bei einer Armut zurückgegeben hat. */
-export function ArmutLine({ x }: { x: ArmutReview }) {
-  return (
-    <>
-      <b>Armut-Rückgabe:</b> {armutMain(x)} {x.best && <span className="nowrap">{armutGain(x)}</span>}
     </>
   );
 }

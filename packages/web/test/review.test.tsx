@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ArmutReview, ReservationReview } from '@doppelkopf/engine';
-import { ArmutLine, ChoiceLine } from '../src/components/Replay';
+import { ArmutLine } from '../src/components/ArmutLine';
+import { ChoiceLine } from '../src/components/Replay';
 
 const base: ReservationReview = { played: 'gesund', best: 'kreuz', playedPts: 0.42, bestPts: 3.16, playedWin: 0.55, bestWin: 0.81 };
 const text = (x: Partial<ReservationReview>) => renderToStaticMarkup(<ChoiceLine x={{ ...base, ...x }} />).replace(/<[^>]+>/g, '');
