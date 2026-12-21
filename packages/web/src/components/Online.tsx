@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from './Dialog';
 import { loadAccount } from '../account';
+import { unlockSound } from '../notify';
 
 import { HostRoom } from '../net/room';
 import { type LiveLink, reconnecting } from '../net/reconnect';
@@ -63,6 +64,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
   const name = c.name.trim();
 
   const host = async () => {
+    unlockSound();
     setError(null);
     setBusy('Tisch wird eröffnet …');
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -94,6 +96,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
     setBusy(null);
   };
   const join = async () => {
+    unlockSound();
     setError(null);
     setBusy('Verbinde …');
     try {

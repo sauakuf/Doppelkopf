@@ -4,6 +4,7 @@ import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
 import { DokoLobbySettings, RoomCode, useDokoLobbyChoice } from './Lobby';
 import type { Prefs } from '../prefs';
+import { useLobbySound } from '../hooks';
 import { type Table, newOnlineTable } from '../useTable';
 import { onlineRules } from '../table-logic';
 import { ruleErrors } from '../rules';
@@ -34,6 +35,7 @@ export function inviteText(code: string, cfg: NetConfig) {
 export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
   const [names, setNames] = useState<string[]>(s.room.names());
   const [table, setTable] = useState<Table | null>(null);
+  useLobbySound(names, 'doppelkopf', !table);
   const [choice, setChoice] = useDokoLobbyChoice();
   const [netError, setNetError] = useState<string | null>(null);
   useEffect(() => {
@@ -157,6 +159,7 @@ function HostGame({
 /** Mitspieler: warten, dann das Spiel. */
 export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
   const st = useClientConnection(s.link, s.code);
+  useLobbySound(st.lobby, st.game ?? 'doppelkopf', !st.table && !st.skat && !st.closed);
   // Benachrichtigungen ein- oder ausgeschaltet, oder Abo für diesen Server neu angemeldet: dem Tisch sagen.
   useEffect(() => {
     const send = () => s.link.send({ t: 'push', ...pushHello(s.cfg.serverUrl) });
