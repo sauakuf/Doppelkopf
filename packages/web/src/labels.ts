@@ -76,7 +76,9 @@ export function contractLabel(c: Contract | null, name: (seat: number) => string
     case 'solo':
       return `${SOLO_LABEL[c.kind]} von ${name(c.soloist)}${c.pflicht ? ' (Pflicht)' : ''}`;
     case 'armut':
-      return c.partner === null ? `Armut von ${name(c.poor)}` : `Armut: ${name(c.poor)} mit ${name(c.partner)}`;
+      return c.partner === null
+        ? `Armut mit ${c.cardCount} von ${name(c.poor)}`
+        : `Armut mit ${c.cardCount}: ${name(c.poor)} mit ${name(c.partner)}`;
     case 'geschmissen':
       return c.reason === 'schmeissen' ? `${name(c.seat)} hat geschmissen` : 'Armut nicht mitgenommen';
   }

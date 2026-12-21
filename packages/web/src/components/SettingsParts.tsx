@@ -27,7 +27,7 @@ export function DemoTrick({ animate }: { animate: boolean }) {
 }
 
 /** Kleine Vorschau der beiden Ansage-Varianten. */
-export function DemoAnnounce({ mode }: { mode: Prefs['announceMode'] }) {
+export function DemoAnnounce({ mode, nextOnly = false }: { mode: Prefs['announceMode']; nextOnly?: boolean }) {
   const tick = useTick(1400);
   const open = mode === 'zeile' || tick % 2 === 1;
   return (
@@ -35,7 +35,7 @@ export function DemoAnnounce({ mode }: { mode: Prefs['announceMode'] }) {
       {open ? (
         <>
           <i className="pill re">Re</i>
-          <i className="pill">keine 90</i>
+          {!nextOnly && <i className="pill">keine 90</i>}
           {mode === 'klappe' && <i className="pill">Abbrechen</i>}
         </>
       ) : (

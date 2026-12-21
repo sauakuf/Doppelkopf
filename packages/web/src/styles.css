@@ -271,6 +271,8 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 
 /* Rechte Spalte: Punkte oben, Chat unten */
 .sidecol { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+/* Neben dem Tisch bestimmt die Seitenspalte die Zeilenhöhe nicht mit: sonst wird der Tisch beim Ausklappen der Hausregeln höher und die Nachbarn rutschen nach unten. Was nicht passt, scrollt in der Spalte. */
+@media (min-width: 1001px) { .sidecol { contain: size; overflow-y: auto; overscroll-behavior: contain; } }
 .chat { margin-top: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .chat ol { list-style: none; margin: 0; padding: 0; height: 160px; overflow: auto; font-size: 0.875rem; }
 .chat li { padding: 2px 0; }

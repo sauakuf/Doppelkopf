@@ -18,3 +18,8 @@ aus→an   noSmear          Fälle  216  je Fall -0.49 ± 0.22  je Spiel -0.044 
 aus→an   aceKeep          Fälle  104  je Fall +0.29 ± 0.23  je Spiel +0.013 ± 0.010  besser/schlechter 36/25
 aus→an   karo10           Fälle   41  je Fall +0.22 ± 0.34  je Spiel +0.004 ± 0.006  besser/schlechter 13/10
 aus→an   ruffHigh         Fälle  261  je Fall -0.25 ± 0.15  je Spiel -0.027 ± 0.017  besser/schlechter 64/104
+
+Nachmessung auf 2000 neuen Blättern (Start 80000), nur die zwei Regeln im Plus:
+aus→an   aceKeep          Fälle  394  je Fall -0.13 ± 0.13  je Spiel -0.006 ± 0.006  besser/schlechter 115/114
+aus→an   karo10           Fälle  178  je Fall +0.10 ± 0.19  je Spiel +0.002 ± 0.004  besser/schlechter 48/44
+Zusammen mit der ersten Messung: zweites Ass behalten −0,04 ± 0,11, Karo 10 statt kleinem Karo +0,12 ± 0,17 je Fall – beide neutral, bleiben aus.
