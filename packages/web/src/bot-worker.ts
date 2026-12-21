@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
-import { type BotLevel, type GameState, type Seat, botAction, reviewPlays } from '@doppelkopf/engine';
+import { type BotLevel, type GameState, type Seat, botAction } from '@doppelkopf/engine';
+import { gameReview } from './review';
 import { soloChances, type ChoiceKind } from './win-chance';
 
 type Msg =
@@ -13,7 +14,7 @@ self.onmessage = (e: MessageEvent<Msg>) => {
   if ('review' in d && d.review) {
     let review = null;
     try {
-      review = reviewPlays(d.state, d.seat, 150);
+      review = gameReview(d.state, d.seat);
     } catch {
       review = null;
     }

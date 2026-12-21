@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   type Contract,
-  type PlayReview,
   type Seat,
   type GameState,
   type GameResult,
@@ -14,10 +13,11 @@ import { type Table } from '../useTable';
 import { itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
-import { Replay, ReviewLine } from './Replay';
+import { ChoiceLine, Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
 import { computeReview } from '../bot-client';
+import { type GameReview } from '../review';
 import { DownloadButton, ShareButton, TextShareButton, canShareFiles, shareFile } from './Share';
 import { roundReportCsv, roundReportText } from '../round-report';
 import { formatLegacy, legacyFilename, sessionToLegacy } from '../legacy-report';
@@ -48,7 +48,7 @@ export interface ResultViewProps {
 function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
   const [replay, setReplay] = useState(false);
   // undefined: nicht angefragt, null: wird gerechnet.
-  const [review, setReview] = useState<PlayReview[] | null | undefined>(undefined);
+  const [review, setReview] = useState<GameReview | null | undefined>(undefined);
   // Replay: an diesem Stich starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
   const [startTrick, setStartTrick] = useState<number | undefined>(undefined);
   const [autoPause, setAutoPause] = useState(false);
@@ -57,7 +57,7 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
     setReview(null);
     void computeReview(game, human as Seat)
       .catch(() => null)
-      .then((r) => setReview(r ?? []));
+      .then((r) => setReview(r ?? { plays: [], choice: null }));
   };
   const mine = r.scores[human]!;
   const none = r.scoring === 'kein-spiel';
@@ -161,11 +161,16 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
           {review === null && <p className="small">Wird gerechnet …</p>}
           {review && (
             <div className="review">
-              {review.length === 0 ? (
+              {review.choice && (
+                <p>
+                  <ChoiceLine x={review.choice} />
+                </p>
+              )}
+              {review.plays.length === 0 ? (
                 <p className="small">Keine Stelle gefunden, an der eine andere Karte klar mehr gebracht hätte.</p>
               ) : (
                 <ul>
-                  {review.map((x) => (
+                  {review.plays.map((x) => (
                     <li key={x.trick}>
                       <button
                         className="link"
@@ -182,8 +187,8 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
                   ))}
                 </ul>
               )}
-              {review.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
-              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt. Augen-Wert heißt Augen plus Zuschläge für Sieg und Sonderpunkte.</p>
+              {review.plays.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
+              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt. Augen-Wert heißt Augen plus Zuschläge für Sieg und Sonderpunkte.{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
             </div>
           )}
         </>

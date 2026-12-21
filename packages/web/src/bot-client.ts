@@ -1,4 +1,5 @@
-import { type BotLevel, type GameAction, type GameState, type PlayReview, type Seat, botAction, reviewPlays } from '@doppelkopf/engine';
+import { type BotLevel, type GameAction, type GameState, type Seat, botAction } from '@doppelkopf/engine';
+import { type GameReview, gameReview } from './review';
 import { type Chances, type ChoiceKind, soloChances } from './win-chance';
 
 /**
@@ -14,7 +15,7 @@ function getWorker(): Worker | null {
   try {
     if (typeof Worker === 'undefined') return (worker = null);
     worker = new Worker(new URL('./bot-worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; action?: GameAction | null; chances?: Chances | null; review?: PlayReview[] | null }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; action?: GameAction | null; chances?: Chances | null; review?: GameReview | null }>) => {
       waiting.get(e.data.id)?.(('review' in e.data ? e.data.review : 'chances' in e.data ? e.data.chances : e.data.action) as never);
       waiting.delete(e.data.id);
     };
@@ -72,7 +73,7 @@ export function computeChances(state: GameState, seat: Seat, kinds: ChoiceKind[]
   return viaWorker({ state, seat, kinds }, orNull(() => soloChances(state, seat, kinds)));
 }
 
-/** Spielbericht: Stellen, an denen eine andere Karte im Schnitt mehr gebracht hätte (im Worker). */
-export function computeReview(state: GameState, seat: Seat): Promise<PlayReview[] | null> {
-  return viaWorker({ state, seat, review: true }, orNull(() => reviewPlays(state, seat, 150)));
+/** Spielbericht: Stellen, an denen eine andere Karte im Schnitt mehr gebracht hätte, und ob ein (oder kein) Solo besser war (im Worker). */
+export function computeReview(state: GameState, seat: Seat): Promise<GameReview | null> {
+  return viaWorker({ state, seat, review: true }, orNull(() => gameReview(state, seat)));
 }
