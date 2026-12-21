@@ -2,7 +2,7 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import { RATING_START, RATING_TUNING } from '@doppelkopf/engine';
 import { Dialog } from '../../components/Dialog';
-import { RatingChart } from '../../components/RatingView';
+import { RatingChart, RatingTable } from '../../components/RatingView';
 import { LeagueView } from '../../components/LeagueView';
 import { type ArchivedList, type SkatPlayerStats, ME, loadSkatArchive, loadSkatRatings, skatStats } from './skat-stats';
 import { SkatReplay } from './SkatReplay';
@@ -12,7 +12,6 @@ import { computerLabel } from '../../level-names';
 
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
-const fmt = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 function onlineServer(): { name: string; serverUrl: string } | null {
@@ -132,35 +131,14 @@ function Overview({ stats, running }: { stats: SkatPlayerStats[]; running?: bool
 function LocalRating({ running }: { running?: boolean }) {
   const [book] = useState(loadSkatRatings);
   const rows = Object.entries(book.ratings)
-    .map(([key, rating]) => ({ key, rating, lists: book.history[key]?.length ?? 0 }))
+    .map(([id, rating]) => ({ id, name: id, rating, games: book.history[id]?.length ?? 0 }))
     .sort((a, b) => b.rating - a.rating);
-  const players = useMemo(() => [...rows.filter((r) => r.key === ME), ...rows.filter((r) => r.key !== ME)].map((r) => ({ id: r.key, name: r.key, mine: r.key === ME })), [book]);
+  const players = useMemo(() => [...rows.filter((r) => r.id === ME), ...rows.filter((r) => r.id !== ME)].map((r) => ({ id: r.id, name: r.id, mine: r.id === ME })), [book]);
   if (!rows.length) return <p className="small">Noch keine Liste gewertet.{running ? ' Die laufende Liste zählt, sobald sie beendet ist.' : ''}</p>;
   return (
     <>
       <RatingChart history={book.history} players={players} label="Skat-Rangwerte im Verlauf" unit={['Liste', 'Listen']} />
-      <div className="stats-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th className="num">Platz</th>
-              <th>Spieler</th>
-              <th className="num">Rangpunkte</th>
-              <th className="num">Listen</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.key} className={r.key === ME ? 'mine' : ''}>
-                <td className="num">{i + 1}.</td>
-                <td>{computerLabel(r.key, 'skat')}</td>
-                <td className="num">{fmt(r.rating)}</td>
-                <td className="num">{r.lists}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <RatingTable rows={rows} mine={ME} game="skat" unit="Listen" />
       <p className="small">
         Wie beim Doppelkopf, aber getrennt geführt: Alle starten mit {RATING_START} Rangpunkten, gewertet wird jede beendete Liste. Wer am Ende vor einem Mitspieler liegt, bekommt Rangpunkte (höchstens{' '}
         {RATING_TUNING.k} je Liste), mehr gegen stärkere Gegner. Computer zählen je Stärke.
