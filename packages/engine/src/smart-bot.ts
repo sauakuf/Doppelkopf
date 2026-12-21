@@ -78,7 +78,7 @@ function botActionInner(state: GameState, seat: Seat, level: BotLevel, rng: () =
       if (ann) return ann;
       if (level === 'profi') return profiPlay(view, seat, rng);
       const samples = level === 'schwer' ? BOT_TUNING.samples : BOT_TUNING.mittelSamples;
-      return { type: 'play', seat, card: cardId(lookahead(view, seat, rng, samples)) };
+      return { type: 'play', seat, card: cardId(lookahead(view, seat, rng, samples, { plan: level === 'schwer' && planSolo(view, seat) })) };
     }
     default:
       return simpleBotAction(state, seat);
@@ -124,6 +124,9 @@ function power(state: GameState, card: Card, scheme: TrumpScheme): number {
   if (ti >= 0) return 1000 - ti;
   return eyes(card);
 }
+
+/** Der Solist plant beim Ausspielen seine nächsten Anspiele mit (`PimcOptions.plan`). */
+const planSolo = (state: GameState, seat: Seat) => BOT_TUNING.soloPlan && state.contract?.type === 'solo' && state.contract.soloist === seat;
 
 /** Jede eigene Karte in vielen möglichen Verteilungen der unbekannten Karten durchspielen (PIMC). */
 function lookahead(state: GameState, seat: Seat, rng: () => number, samples: number, extra: ProfiOptions = {}): Card {
@@ -587,6 +590,8 @@ function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Re
 export const BOT_TUNING = { samples: 80, mittelSamples: 30, mittelLust: 10, pflichtSolo: 8.5, announce: true, soloKontra: true, soloKontraSamples: 30, soloKontraWin: 0.75, soloKontraMinValue: 8, pflichtLateShare: 0.25, tableRules: true, endgame: true, topLead: true, aceKeep: true, noSmear: true, dulleLate: true, partnerSafe: true, fuchsRisk: true, fuchsSmear: true, dulleHome: true, mittelHochzeit: true, replyMittel: true, fuchsRiskBy: [0.15, 0.25, 0.35, 0.5] as number[], ruffLast: true, soloSmear: false, soloNoTrumpLead: true, replyChance: true, armutVoids: true, replyWin: 0.6, signals: 0.75, special: 10, careful: true, annRule: 'till' as 'till' | 'alt',
   /** Solo (schwer): ab diesem Faustwert (minus 2) schätzen, grob mit so vielen Verteilungen, die zwei besten genauer. */
   soloPrefilter: 6, soloRough: 8, soloSamples: 30,
+  /** Solist (schwer, profi) plant beim Ausspielen seine nächsten Anspiele mit (`PimcOptions.plan`). */
+  soloPlan: true,
   /** Nötiger Vorsprung in erwarteten Spielpunkten (Solo minus gesund): Lustsolo, Pflichtsolo, Pflichtsolo in den letzten `pflichtSoon` Spielen. */
   soloMargin: 1, pflichtMargin: -1.5, pflichtMarginLate: -4, pflichtSoon: 8,
 };
@@ -674,7 +679,7 @@ function profiPlay(state: GameState, seat: Seat, rng: () => number): GameAction 
   // das exakte Endspiel ohnehin genau). Im Mittel etwa gleich viel Rechenzeit.
   const t = state.tricks.length;
   const factor = PROFI_TUNING.sampleCurve ? (t < 4 ? 1.5 : t < 8 ? 1 : 0.5) : 1;
-  const card = lookahead(state, seat, rng, Math.round(PROFI_TUNING.samples * factor), profiOptions());
+  const card = lookahead(state, seat, rng, Math.round(PROFI_TUNING.samples * factor), { ...profiOptions(), plan: planSolo(state, seat) });
   // Till: Wer ein Ass einer noch nicht gelaufenen Farbe ausspielt, sagt vorher an, wenn es sich lohnt.
   if ((PROFI_TUNING.annTiming === 'ace' || PROFI_TUNING.absage) && !state.currentTrick?.plays.length) {
     const scheme = trumpScheme(state);
@@ -837,7 +842,7 @@ export function reviewPlays(game: GameState, seat: Seat, samples = 40, minLoss =
       const pigChoice = faces.some((c) => pigActivation(s, seat, c) === 'activate');
       if (faces.length > 1 && !pigChoice) {
         const view = visibleSchweine(s, seat);
-        const opts = { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame };
+        const opts = { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame, plan: true };
         let scores = pimcScores(view, seat, faces, samples, rng, opts);
         // Knappe Stellen genauer nachrechnen: Mit wenigen Stichproben schwanken die Werte um einige Augen.
         if (scores) {

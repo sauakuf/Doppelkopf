@@ -64,4 +64,27 @@ describe('Spielanalyse in Tills Spielen', () => {
     expect(r.find((x) => x.trick === 1)).toBeUndefined();
     for (const x of r) expect(x.loss).toBeLessThan(20);
   }, 60000);
+
+  it('Bubensolo, Stich 3: erst das blanke Pik Ass, dann Karo König (kein Tipp gegen das Ass)', async () => {
+    const { reviewPlays, applyActions } = await import('@doppelkopf/engine');
+    const g = await decodeShared(readFileSync(new URL('./fixtures/till-bubensolo-pik-ass.txt', import.meta.url), 'utf8'));
+    const game = applyActions(createGame(g.config, g.hands.map((h) => h.map(parseCardId))), g.actions);
+    const r = reviewPlays(game, g.human, 150);
+    // Auch die Reihenfolge Trumpf ziehen, Asse, König ist gleich gut: in den ersten vier Stichen kein Tipp.
+    expect(r.filter((x) => x.trick <= 4)).toEqual([]);
+    // Karo 9 in Stich 5 holt die Asse nicht heraus, der König schon.
+    expect(r.find((x) => x.trick === 5)?.best).toMatch(/^karo-K/);
+  }, 60000);
+
+  it('Bubensolo, Stich 3: auch der Tipp-Knopf (schwer und profi) nennt nicht den Karo König', async () => {
+    const s = await before('till-bubensolo-pik-ass.txt', 8);
+    expect(s.turn).toBe(2);
+    for (const level of ['schwer', 'profi'] as const) {
+      for (let r = 0; r < 3; r++) {
+        const a = botAction(s, 2, level, createRng(30 + r));
+        // Pik Ass oder erst noch Trumpf ziehen (Kreuz Bube) liegen fast gleichauf.
+        expect((a as { card: string }).card).toMatch(/^(pik-A|kreuz-B)/);
+      }
+    }
+  });
 });
