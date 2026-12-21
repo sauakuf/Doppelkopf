@@ -29,7 +29,7 @@ export interface SessionState {
   players: SessionPlayer[];
   /** Index des aktuellen Gebers in `players`. */
   dealer: number;
-  /** Bisherige Gaben, die den Geber weitergeschoben haben. */
+  /** Bisherige gezählte Spiele der Runde (auch Pflichtsoli, aber kein Schmeißen und keine angehängten Soli). */
   dealsDone: number;
   owesPflichtsolo: boolean[];
   totals: number[];
@@ -106,7 +106,7 @@ export function createSession(
   };
 }
 
-/** Anzahl Gaben der Runde: Runden × Teilnehmer. Pflichtsoli und Schmeißen zählen nicht mit. */
+/** Anzahl Gaben der Runde: Runden × Teilnehmer. Pflichtsoli zählen mit, Schmeißen und angehängte Pflichtsoli nicht. */
 export const totalDeals = (s: SessionState): number => s.settings.rounds * s.players.length;
 
 /** Die 4 Mitspieler links vom Geber. Bei mehr als 4 Teilnehmern setzt der Geber (und ggf. seine Nachbarn rechts) aus. */
@@ -180,8 +180,10 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   if (pflicht) owes[next.seatPlayers[c.soloist]!] = false;
 
   const regular = s.dealsDone < totalDeals(s);
-  // Nach Pflichtsolo oder Schmeißen gibt derselbe Spieler erneut.
-  const sameDealer = pflicht || c.type === 'geschmissen';
+  // Geschmissen zählt nicht, derselbe Spieler gibt neu. Ein Pflichtsolo zählt als Spiel der Runde, und das
+  // Geben wandert weiter. Nur mit Vorführung (Turnierregeln) gibt danach derselbe Spieler noch einmal.
+  const counts = regular && c.type !== 'geschmissen';
+  const sameDealer = pflicht && s.settings.rules.pflichtsoloMode === 'vorfuehrung';
   // Bock: ein gespieltes Bockspiel verbraucht eins; verlorenes Solo, 120:120 oder Re und Kontra
   // im selben Spiel bringen eine Runde Bockspiele (je Spieler eins) dazu.
   let bockLeft = s.bockLeft ?? 0;
@@ -203,8 +205,8 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
     bockLeft,
     owesPflichtsolo: owes,
     totals,
-    dealer: regular && !sameDealer ? (s.dealer + 1) % s.players.length : s.dealer,
-    dealsDone: regular && !sameDealer ? s.dealsDone + 1 : s.dealsDone,
+    dealer: counts && !sameDealer ? (s.dealer + 1) % s.players.length : s.dealer,
+    dealsDone: counts ? s.dealsDone + 1 : s.dealsDone,
     games: [...s.games, { report, seatPlayers: next.seatPlayers }],
   };
   if (nextGame(out) === null) out = finishSession(out);

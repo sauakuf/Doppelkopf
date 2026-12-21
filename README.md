@@ -45,7 +45,7 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
   Schweine gelten im Normalspiel, bei Hochzeit und Armut und im normalen Solo, nicht im Farbsolo Karo.
 - Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
 - Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus)
-- Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespielter Runde, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung
+- Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespielter Runde, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung. Ein Pflichtsolo zählt als Spiel der Runde und das Geben wandert weiter; nur mit Vorführung gibt danach derselbe noch einmal
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)

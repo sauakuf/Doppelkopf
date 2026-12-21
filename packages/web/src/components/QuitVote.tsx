@@ -3,6 +3,9 @@ import { type Table } from '../useTable';
 import { myPlayer } from '../table-info';
 import { Dialog } from './Dialog';
 
+/** Mit Vorführung gibt nach einem Pflichtsolo derselbe noch einmal: Eine volle Runde heißt dann nicht, dass jeder gleich oft gegeben hat. */
+const fullRound = (t: Table) => (t.session.settings.rules.pflichtsolo && t.session.settings.rules.pflichtsoloMode === 'vorfuehrung' ? 'die Runde voll ist' : 'jeder gleich oft gegeben hat');
+
 /** Vor dem Geben: Abstimmung, ob die Runde sofort oder nach vollen Runden endet. */
 export function QuitVote({ table, onVote, onWithdraw, waiting }: { table: Table; onVote: (c: QuitChoice) => void; onWithdraw: () => void; waiting?: string }) {
   const s = table.session;
@@ -23,7 +26,7 @@ export function QuitVote({ table, onVote, onWithdraw, waiting }: { table: Table;
         <button disabled={!!waiting} onClick={() => onVote('volle-runden')}>
           Nach vollen Runden
           <span className="small">
-            {remaining === 0 ? 'Jeder hat gleich oft gegeben: endet jetzt' : `Noch ${remaining} ${remaining === 1 ? 'Spiel' : 'Spiele'}, bis jeder gleich oft gegeben hat`}
+            {remaining === 0 ? 'Die Runde ist voll: endet jetzt' : `Noch ${remaining} ${remaining === 1 ? 'Spiel' : 'Spiele'}, bis ${fullRound(table)}`}
           </span>
         </button>
       </div>
@@ -55,7 +58,7 @@ export function QuitAlone({ table, onChoose, onCancel }: { table: Table; onChoos
         {remaining > 0 && (
           <button onClick={() => onChoose('volle-runden')}>
             Nach vollen Runden
-            <span className="small">{`Danach noch ${remaining} ${remaining === 1 ? 'Spiel' : 'Spiele'}, bis jeder gleich oft gegeben hat`}</span>
+            <span className="small">{`Danach noch ${remaining} ${remaining === 1 ? 'Spiel' : 'Spiele'}, bis ${fullRound(table)}`}</span>
           </button>
         )}
       </div>
