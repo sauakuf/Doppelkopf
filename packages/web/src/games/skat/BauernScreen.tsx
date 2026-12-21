@@ -19,6 +19,7 @@ import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus, signed } from './labels';
 import { type BauernTable, BAUERN_BOT_NAME, bauernAct, bauernBotMove, bauernFinished, bauernNextGame } from './skat-table';
 import { CardImg } from './SkatScreen';
+import { TrickZone, shownTrick } from './TrickZone';
 import { useBotLoop } from './useBotLoop';
 
 export function bauernDelay(g: BauernState): number {
@@ -60,10 +61,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }
   useBotLoop(table, paused, bauernBotMove, (a) => setTable(bauernAct(table, a)), (t) => bauernDelay(t.game) * tempo);
   const myTurn = g.turn === 0;
   const legal = myTurn ? legalBauernPlays(g) : [];
-  const current = g.currentTrick?.plays ?? [];
-  const last = g.tricks[g.tricks.length - 1];
-  const showingLast = current.length === 0 && !!last;
-  const plays = showingLast ? last.plays : current;
+  const { plays, last, showingLast } = shownTrick(g);
 
   let status = '';
   if (g.phase === 'playing') status = showingLast ? `Stich an ${last.winner === 0 ? 'dich' : name(1)} (${last.eyes} Augen). ` : '';
@@ -99,25 +97,17 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }
             ))}
           </div>
         </div>
-        <div className="trickzone">
-          <div className={`trick two ${showingLast ? 'done' : ''}`} role="group" aria-label={showingLast ? 'Letzter Stich' : 'Stich'}>
-            {plays.map((p, i) => (
-              <span
-                key={cardId(p.card)}
-                role="img"
-                aria-label={`${name(p.seat)}: ${skatCardLabel(p.card, deck)}`}
-                className={`tc ${p.seat === 0 ? 'bottom' : 'top'} ${showingLast && p.seat === last.winner ? 'best' : ''}`}
-                style={{ zIndex: i + 1 }}
-              >
-                <CardImg card={p.card} deck={deck} />
-              </span>
-            ))}
-          </div>
-          <p className="status">
-            {status}
-            {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, 16)}</span>}
-          </p>
-        </div>
+        <TrickZone
+          plays={plays}
+          showingLast={showingLast}
+          best={showingLast ? plays.findIndex((p) => p.seat === last.winner) : null}
+          place={(seat) => (seat === 0 ? 'bottom' : 'top')}
+          name={name}
+          deck={deck}
+          className="two"
+          status={status}
+          trickNo={g.phase === 'playing' ? Math.min(g.tricks.length + 1, 16) : null}
+        />
         <div className="me">
           <BauernPanel table={table} act={act} setTable={setTable} deck={deck} name={name} onNew={onNew} />
           <div className="stacks mine" role="group" aria-label="Deine Stapel">
