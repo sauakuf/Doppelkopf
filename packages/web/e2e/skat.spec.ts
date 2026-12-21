@@ -96,6 +96,49 @@ test.describe('Skat', () => {
     await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
   });
 
+  test('Einstellungen: nur was bei Skat wirkt, dazu Blatt, Tempo und Reizen', async ({ page }) => {
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    await page.locator('details.gear > summary').click();
+    await page.getByRole('button', { name: 'Einstellungen' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Einstellungen' });
+    await expect(dlg.getByRole('group', { name: 'Blatt' })).toBeVisible();
+    await expect(dlg.getByText('Beim Reizen Zahl eintippen')).toBeVisible();
+    await expect(dlg.getByText('Ton bei Ansagen')).toHaveCount(0);
+    await dlg.getByPlaceholder('Einstellung suchen …').fill('Handkarten');
+    await expect(dlg.getByText('kein Treffer').first()).toBeVisible();
+    await dlg.getByPlaceholder('Einstellung suchen …').fill('Hintergrund');
+    await dlg.getByRole('button', { name: /Billardblau/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-tone', 'dark');
+  });
+
+  test('Reizen: weitere Reizwerte aufklappen und eine Reizzahl eintippen', async ({ page }) => {
+    const storage = skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 8, levels: ['random', 'random'] }) });
+    storage['skat.prefs.v1'] = JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell', bidInput: true });
+    await freshStart(page, {}, storage);
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    // Bis wir selbst reizen dürfen (und nicht nur hören): sonst passen und weiterspielen.
+    const more = page.locator('.bid-panel').getByRole('button', { name: 'Mehr …' });
+    for (let deal = 0; deal < 12 && !(await more.isVisible().catch(() => false)); deal++) {
+      await playSkat(page, async () => (await more.isVisible().catch(() => false)) || (await page.locator('.skat-result').isVisible().catch(() => false)));
+      const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+      if (!(await more.isVisible().catch(() => false)) && (await next.isVisible().catch(() => false))) await next.click();
+    }
+    await expect(page.locator('.bid-values button')).toHaveCount(6);
+    await more.click();
+    expect(await page.locator('.bid-values button').count()).toBeGreaterThan(10);
+    await page.getByRole('button', { name: 'Weniger' }).click();
+    const input = page.getByLabel('Reizzahl eingeben');
+    // Eine Zahl, die kein Reizwert ist: wird auf den nächsten erlaubten Wert gehoben.
+    const legal = new Set([18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 45, 46, 48, 50]);
+    let n = Number(await input.getAttribute('min')) + 1;
+    while (legal.has(n)) n++;
+    await input.fill(String(n));
+    await expect(page.locator('.bid-input')).toContainText('ist kein Reizwert');
+    await page.locator('.bid-input button[type=submit]').click();
+    await expect(page.locator('.me .badge.said, .badge.said').filter({ hasText: /sagst/ })).toBeVisible();
+  });
+
   test('Skat zu fünft (alle spielen): Voll und Leer, drücken mit drei Karten, Spiel bis zum Ergebnis', async ({ page }) => {
     await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random', 'random', 'random'] }) }));
     await page.getByRole('group', { name: 'Tisch' }).getByRole('button', { name: /Zu fünft, alle spielen/ }).click();

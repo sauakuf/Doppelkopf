@@ -83,10 +83,14 @@ export function groupSummary(g: SettingGroup, p: Prefs): string {
 }
 
 /** Einstellungen auf einer Seite: oben „Häufig“, darunter die Themen zum Aufklappen; die Suche klappt passende Themen auf. */
-export function Settings({ prefs, update, onClose, game }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode }) {
+/**
+ * `only`: nur diese Einstellungen zeigen (Skat nutzt die, die dort wirken: Hintergrund, Kartenbild, Schrift …).
+ * Dann fehlen auch die Doppelkopf-Zeilen unter „Häufig“, dort steht nur `game`.
+ */
+export function Settings({ prefs, update, onClose, game, only }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; only?: readonly string[] }) {
   const [open, setOpen] = useState<SettingGroup | null>(null);
   const [query, setQuery] = useState('');
-  const items = settingItems(prefs, update);
+  const items = settingItems(prefs, update).filter((it) => !only || only.includes(it.id));
   const searching = query.trim() !== '';
   const hits = searching ? items.filter((it) => matches(it, query)) : items;
   const gameHit = !searching || (!!game && matches(GAME_SEARCH, query)) || matches(COMMON_SEARCH, query);
@@ -106,10 +110,12 @@ export function Settings({ prefs, update, onClose, game }: { prefs: Prefs; updat
             Häufig
           </h3>
           {game}
-          <label className="check">
-            <input type="checkbox" checked={prefs.notifySound} onChange={(e) => update({ notifySound: e.target.checked })} />
-            <span>Ton bei Ansagen</span>
-          </label>
+          {!only && (
+            <label className="check">
+              <input type="checkbox" checked={prefs.notifySound} onChange={(e) => update({ notifySound: e.target.checked })} />
+              <span>Ton bei Ansagen</span>
+            </label>
+          )}
           <label className="field">
             Schriftgröße
             <select value={prefs.textScale} onChange={(e) => update({ textScale: Number(e.target.value) })}>
@@ -125,6 +131,7 @@ export function Settings({ prefs, update, onClose, game }: { prefs: Prefs; updat
       {searching && hits.length === 0 && !gameHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
       {SETTING_GROUPS.map((g) => {
         const mine = hits.filter((it) => it.group === g.id);
+        if (only && !items.some((it) => it.group === g.id)) return null;
         const expanded = searching ? mine.length > 0 : open === g.id;
         const empty = searching && mine.length === 0;
         return (
@@ -140,7 +147,7 @@ export function Settings({ prefs, update, onClose, game }: { prefs: Prefs; updat
             >
               <span className="gt">
                 <b>{g.name}</b>
-                <span className="small">{searching ? (empty ? 'kein Treffer' : `${mine.length} Treffer`) : groupSummary(g.id, prefs)}</span>
+                <span className="small">{searching ? (empty ? 'kein Treffer' : `${mine.length} Treffer`) : only ? items.filter((it) => it.group === g.id).map((it) => it.title).join(' · ') : groupSummary(g.id, prefs)}</span>
               </span>
               <span className="chev" aria-hidden="true">
                 {expanded ? '▴' : '▾'}

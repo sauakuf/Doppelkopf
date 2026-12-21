@@ -33,22 +33,24 @@ export interface SkatPrefs {
   tempo: 'ruhig' | 'normal' | 'schnell';
   /** Knopf „💡 Tipp“ am eigenen Zug (gegen den Computer; online entscheidet der Gastgeber). */
   tips: boolean;
+  /** Beim Reizen zusätzlich ein Feld, in das man eine Reizzahl eintippt. */
+  bidInput: boolean;
 }
 export const TEMPO_FACTOR: Record<SkatPrefs['tempo'], number> = { ruhig: 1.6, normal: 1, schnell: 0.35 };
 const PREFS_KEY = 'skat.prefs.v1';
-const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true };
+const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true, bidInput: false };
 
-function load(): SkatPrefs {
+export function loadSkatPrefs(): SkatPrefs {
   try {
     const r = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<SkatPrefs>;
-    return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false };
+    return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true };
   } catch {
     return DEFAULT;
   }
 }
 
 export function useSkatPrefs(): [SkatPrefs, (p: Partial<SkatPrefs>) => void] {
-  const [prefs, setPrefs] = useState(load);
+  const [prefs, setPrefs] = useState(loadSkatPrefs);
   const update = useCallback((p: Partial<SkatPrefs>) => {
     setPrefs((old) => {
       const n = { ...old, ...p };
