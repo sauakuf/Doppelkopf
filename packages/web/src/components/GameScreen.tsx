@@ -22,6 +22,7 @@ import {
 import { AccuseDialog, accusationText } from './Accuse';
 import { type Speed, type TableControl, actorOf, gameKeyOf, levelTargets } from '../useTable';
 import { computeBotAction } from '../bot-client';
+import { SpeakerIcon } from './SpeakerIcon';
 import { announcementLabel } from '../labels';
 import { type Prefs } from '../prefs';
 import { usePrefsUpdate } from '../prefs-context';
@@ -406,8 +407,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, menu, onNew
         </div>
       </header>
 
-      <main className="layout">
-        <section className="table" aria-label="Spieltisch">
+      <main className={`layout${tutorial && !g.config.rules.showLiveEyes ? ' tut' : ''}`}>
+        <section className={`table${tutorial?.hint && !hintInMiddle ? ' with-hint' : ''}`} aria-label="Spieltisch">
           <AnnounceLog table={table} />
           {banner && prefs.notifyVisual && (
             <div
@@ -631,10 +632,7 @@ function MuteButton() {
         setOn(!on);
       }}
     >
-      <svg className="mute-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 9h4l5-4v14l-5-4H4z" />
-        {on ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />}
-      </svg>
+      <SpeakerIcon muted={on} />
     </button>
   );
 }

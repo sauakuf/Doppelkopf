@@ -7,6 +7,7 @@ import { cardSrc, nameOf } from '../table-info';
 import { type ProTip, hintFor, proTip, tutorialTable } from '../tutorial';
 import { computeBotAction } from '../bot-client';
 import { GameScreen } from './GameScreen';
+import { SpeakerIcon } from './SpeakerIcon';
 import { SettingsButton } from './Settings';
 import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, canSpeak, companionById, loadCompanion, saveCompanion, speak, stopSpeaking } from '../companions';
 
@@ -20,7 +21,7 @@ function ReadButton({ text, c }: { text: () => string; c: Companion | null }) {
   if (!canSpeak()) return null;
   return (
     <button type="button" className="read" onClick={() => speak(text(), c)} title="Vorlesen">
-      🔊 Vorlesen
+      <SpeakerIcon className="read-icon" /> Vorlesen
     </button>
   );
 }
@@ -435,6 +436,9 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
   const g = table.game;
   const mustRead = showTips && g.phase === 'playing' && g.tricks.length > readTricks && (g.currentTrick?.plays.length ?? 0) === 0 && g.turn !== table.human;
   useEffect(() => setWaiting(mustRead), [mustRead]);
+  // Wartet der Tisch lange auf „Weiter“, macht der Knopf dezent auf sich aufmerksam: erst nach genug Lesezeit
+  // (etwa drei Wörter je Sekunde, mindestens 10 Sekunden), damit niemand gedrängt wird.
+  const [nudgeWeiter, setNudgeWeiter] = useState(false);
   // Im Tutorial sind alle „gesund“: Die Vorbehalte kommen später.
   useEffect(() => {
     if (g.phase === 'reservations' && actorOf(g) === table.human) act({ type: 'declare', seat: table.human, reservation: { type: 'gesund' } });
@@ -465,6 +469,14 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
         : 'Jetzt mit Sonderpunkten. Die Karten der anderen sind verdeckt, du kannst sie aber aufdecken. Ansagen sind erlaubt. '
       : '');
   const tipText = showTips ? intro + hint.text : '';
+  useEffect(() => {
+    setNudgeWeiter(false);
+    if (!mustRead) return;
+    const words = tipText.split(/\s+/).length;
+    const t = setTimeout(() => setNudgeWeiter(true), Math.max(10, words / 3 + 4) * 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mustRead, g.tricks.length]);
   const thinking = myTurn && pro?.key !== proKey;
   useEffect(() => {
     if (autoRead && tipText && !thinking) speak(tipText, companion);
@@ -502,7 +514,7 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
               <div className="row end">
                 <ReadButton text={() => intro + hint.text} c={companion} />
                 {mustRead && (
-                  <button className="primary" autoFocus onClick={() => setReadTricks(g.tricks.length)}>
+                  <button className={`primary${nudgeWeiter ? ' nudge-weiter' : ''}`} autoFocus onClick={() => setReadTricks(g.tricks.length)}>
                     Weiter
                   </button>
                 )}
