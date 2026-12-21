@@ -1,5 +1,5 @@
 import { type Browser, type Page, expect, test } from '@playwright/test';
-import { freshStart, playUntil } from './helpers';
+import { freshStart } from './helpers';
 
 /** Mehr als vier am Tisch: Reihum wird ausgesetzt, gegen Computer und online. */
 const shot = async (page: Page, name: string) => {
@@ -10,6 +10,15 @@ const noSideScroll = async (page: Page) => expect(await page.evaluate(() => docu
 test('gegen Computer zu siebt: aussetzen, zuschauen, vorspulen', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // Fester Zufallswert 7: Zu siebt gibst du dann selbst als Erster (7 % 7 = 0) und setzt gleich im ersten Spiel aus.
+  await page.addInitScript(() => {
+    const real = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((a: Uint8Array) => {
+      real(a);
+      if ((a as unknown) instanceof Uint32Array && a.length === 1) a[0] = 7;
+      return a;
+    }) as typeof crypto.getRandomValues;
+  });
   await freshStart(page);
   await page.getByLabel('Menü und Einstellungen').click();
   await page.getByRole('button', { name: 'Neue Runde' }).click();
@@ -22,15 +31,8 @@ test('gegen Computer zu siebt: aussetzen, zuschauen, vorspulen', async ({ page }
   await expect(page.locator('.sitout-info')).toContainText('Setzen aus:');
   await expect(page.locator('.scores tbody').first().locator('tr')).toHaveCount(7);
 
-  // In höchstens fünf Spielen setzt man mindestens einmal aus.
   const watching = page.locator('.me.watching');
-  for (let i = 0; i < 6 && !(await watching.isVisible()); i++) {
-    const next = page.getByRole('button', { name: 'Nächstes Spiel' });
-    await playUntil(page, () => next.isVisible());
-    await next.click();
-    await expect(next).toBeHidden();
-  }
-  await expect(watching).toContainText('setzt dieses Spiel aus');
+  await expect(watching).toContainText('Du gibst und setzt dieses Spiel aus');
   await expect(page.locator('.opp')).toHaveCount(3);
   await expect(page.locator('button.card')).toHaveCount(0);
   await noSideScroll(page);
