@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { LAST_CARD_MS } from '../../table-logic';
 
 /**
  * Lässt die Computer ziehen: Ist einer dran, wird sein Zug nach einer kurzen Pause ausgeführt.
@@ -17,4 +18,9 @@ export function useBotLoop<S, A>(state: S | null, paused: boolean, move: (s: S) 
     return () => window.clearTimeout(id);
     // Nur bei neuem Stand neu planen.
   }, [state, paused]);
+}
+
+/** Letzte Karte des Menschen: Es gibt nichts mehr zu entscheiden, also nach `LAST_CARD_MS` von selbst legen. */
+export function useLastCard<S, A>(state: S, paused: boolean, move: (s: S) => A | null, apply: (a: A) => void): void {
+  useBotLoop(state, paused, move, apply, (s) => (move(s) === null ? -1 : LAST_CARD_MS));
 }

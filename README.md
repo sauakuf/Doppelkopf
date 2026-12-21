@@ -48,7 +48,7 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
   Geben hatte, nicht wenn sie erst durch die Armut (hin oder zurück) zu ihm kommen.
 - Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
 - Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus)
-- Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespielter Runde, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung. Ein Pflichtsolo zählt als Spiel der Runde und das Geben wandert weiter; nur mit Vorführung gibt danach derselbe noch einmal
+- Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespielter Runde, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung. Ein Pflichtsolo zählt als Spiel der Runde, danach gibt derselbe noch einmal
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
@@ -229,7 +229,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
 - Letzte Karte: Hat ein Mensch nur noch eine Karte und legt sie 10 Sekunden lang nicht, wird sie von selbst gelegt
-  (`LAST_CARD_MS`, `lastCardPlay`; gegen Computer und online, nicht im Tutorial; am eigenen Gerät nicht, solange ein Dialog offen ist).
+  (`LAST_CARD_MS`, `lastCardPlay`; bei Skat und Bauernskat `skatLastCard` und `bauernLastCard`; gegen Computer und online, nicht im Tutorial; am eigenen Gerät nicht, solange ein Dialog offen ist).
 - Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
   schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
   beendet die Abstimmung (`HostRoom.levelVoteFrom`, `applyLevelVote`). Vertretungen für Spieler ohne Verbindung bleiben „Mittel“.
@@ -240,6 +240,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Worker entsteht beim Build aus `src/sw-template.js` (Plugin in `vite.config.ts`): alle Dateien werden vorab
   gespeichert, das Spiel läuft danach ohne Internet. Er wird nur auf einer eigenen https-Seite aktiv, nicht im Artifact.
   Handy quer: eigene Anordnung für niedrige Bildschirme (Gegner seitlich, Hand unten, alles ohne Scrollen).
+  Liegt eine neue Version bereit (Prüfung alle 10 Minuten und beim Zurückkehren zur Seite), steht neben der Rundenanzeige
+  der Knopf „Update“ (`UpdateHint.tsx`). Am Online-Tisch lädt er nicht neu, weil ein Neuladen beim Gastgeber das Spiel beendet.
 - Kopfleiste im Spiel: Das Zahnrad öffnet ein Menü mit „Einstellungen“ ganz oben, darunter Neue Runde, Online spielen, Teilen
   und „Ich möchte aufhören“. Die Einstellungen stehen auf einer Seite: oben „Häufig“ (Tempo, Spielstärke, Ton, Schriftgröße),
   darunter die Themen zum Aufklappen mit einer Zeile, was gerade eingestellt ist. Die Suche klappt passende Themen auf;

@@ -3,8 +3,8 @@ import { type Table } from '../useTable';
 import { myPlayer } from '../table-info';
 import { Dialog } from './Dialog';
 
-/** Mit Vorführung gibt nach einem Pflichtsolo derselbe noch einmal: Eine volle Runde heißt dann nicht, dass jeder gleich oft gegeben hat. */
-const fullRound = (t: Table) => (t.session.settings.rules.pflichtsolo && t.session.settings.rules.pflichtsoloMode === 'vorfuehrung' ? 'die Runde voll ist' : 'jeder gleich oft gegeben hat');
+/** Nach einem Pflichtsolo gibt derselbe noch einmal: Eine volle Runde heißt dann nicht, dass jeder gleich oft gegeben hat. */
+const fullRound = (t: Table) => (t.session.settings.rules.pflichtsolo ? 'die Runde voll ist' : 'jeder gleich oft gegeben hat');
 
 /** Vor dem Geben: Abstimmung, ob die Runde sofort oder nach vollen Runden endet. */
 export function QuitVote({ table, onVote, onWithdraw, waiting }: { table: Table; onVote: (c: QuitChoice) => void; onWithdraw: () => void; waiting?: string }) {
