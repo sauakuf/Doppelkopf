@@ -11,6 +11,8 @@ import { withOwnTag } from '../own-rules';
 import { setErrorContext } from '../error-report';
 import { AwayBar, ClientNetNote } from './AwayBar';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
+import { ChatContext, type OnlineChat } from './Chat';
+import type { ChatMsg } from '../net/protocol';
 import { type NetConfig } from '../net/transport';
 import { useHostGame } from '../net/useHostGame';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
@@ -104,6 +106,9 @@ function HostGame({
   const ctl = useHostGame(s.room, () => table, { blockMs: prefs.blockSeconds * 1000, paused });
   const [emojis, setEmojis] = useState<EmojiMap>({});
   useEffect(() => s.room.onEmoji((p, e) => setEmojis((m) => addEmoji(m, p, e))), [s.room]);
+  const [chatLines, setChatLines] = useState<ChatMsg[]>(() => s.room.chatLines());
+  useEffect(() => s.room.onChat((l) => setChatLines((ls) => [...ls, l].slice(-100))), [s.room]);
+  const chat = useMemo<OnlineChat>(() => ({ lines: chatLines, me: 0, send: (text) => s.room.chat(0, text) }), [chatLines, s.room]);
   const [, setMeta] = useState(0);
   useEffect(() => s.room.onMeta(() => setMeta((n) => n + 1)), [s.room]);
   const players = ctl.table.session.players;
@@ -111,6 +116,7 @@ function HostGame({
   return (
     <>
       <EmojiContext.Provider value={emojis}>
+      <ChatContext.Provider value={chat}>
       <GameScreen
         ctl={ctl}
         statsMode="gastgeber"
@@ -130,6 +136,7 @@ function HostGame({
         }
         onNewRound={onLeave}
       />
+      </ChatContext.Provider>
       </EmojiContext.Provider>
       {netError ? (
         <div className="net-note" role="status">
@@ -237,9 +244,11 @@ function ClientGame({
   const hostGone = !secret && st.online.length > 0 && !st.online[0];
   const players = st.table.session.players;
   const gone = useMemo(() => players.map((_, i) => i).filter((i) => i !== st.player && (secret || i > 0) && st.online[i] === false), [players, st.online, st.player, secret]);
+  const chat = useMemo<OnlineChat>(() => ({ lines: st.chat ?? [], me: st.player, send: (text) => s.link.send({ t: 'chat', text }) }), [st.chat, st.player, s.link]);
   return (
     <>
       <EmojiContext.Provider value={st.emojis ?? {}}>
+      <ChatContext.Provider value={chat}>
       <GameScreen
         ctl={ctl}
         statsMode={secret ? 'server' : 'mitspieler'}
@@ -259,6 +268,7 @@ function ClientGame({
         }
         onNewRound={onLeave}
       />
+      </ChatContext.Provider>
       </EmojiContext.Provider>
       <ClientNetNote reconnecting={!!st.reconnecting} hostGone={hostGone}>
         <AwayBar

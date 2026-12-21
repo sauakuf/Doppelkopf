@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HostRoom, type RoomHandlers } from '../src/net/room';
 import { reconnecting } from '../src/net/reconnect';
 import { buffered, type Link } from '../src/net/transport';
-import type { ToClient } from '../src/net/protocol';
+import { type ToClient, mergeChat } from '../src/net/protocol';
 import { reportError, resetErrorReporting } from '../src/error-report';
 
 /** Zwei verbundene Enden im Speicher. */
@@ -137,6 +137,43 @@ describe('Schnell-Emojis', () => {
       { t: 'emoji', player: 0, e: '🍀' },
     ]);
     expect(seen).toEqual(['1👍', '0🍀']);
+  });
+});
+
+describe('Tischchat', () => {
+  it('geht an alle, bereinigt, gebremst, und Rückkehrer bekommen die letzten Zeilen', () => {
+    const room = new HostRoom('Till', noop);
+    const a = pair();
+    room.attach(a.host);
+    const got: ToClient[] = [];
+    a.guest.onMessage((m) => got.push(m as ToClient));
+    a.guest.send({ t: 'hello', name: 'Anna', token: 'a' });
+    const seen: string[] = [];
+    room.onChat((l) => seen.push(`${l.player}:${l.text}`));
+    a.guest.send({ t: 'chat', text: '  Hallo\u0007  Till  ' });
+    a.guest.send({ t: 'chat', text: '   ' });
+    a.guest.send({ t: 'chat', text: 42 });
+    room.chat(0, 'Servus');
+    expect(seen).toEqual(['1:Hallo Till', '0:Servus']);
+    expect(got.filter((m) => m.t === 'chat')).toEqual([
+      { t: 'chat', lines: [{ id: 1, player: 1, text: 'Hallo Till' }] },
+      { t: 'chat', lines: [{ id: 2, player: 0, text: 'Servus' }] },
+    ]);
+    for (let i = 0; i < 10; i++) room.chat(0, `x${i}`, Date.now() + 60_000);
+    expect(seen.filter((x) => x.startsWith('0:x'))).toHaveLength(5);
+    // Zurückkommen: die bisherigen Zeilen auf einmal.
+    const b = pair();
+    room.attach(b.host);
+    const again: ToClient[] = [];
+    b.guest.onMessage((m) => again.push(m as ToClient));
+    b.guest.send({ t: 'hello', name: 'Anna', token: 'a' });
+    const hist = again.find((m) => m.t === 'chat');
+    expect(hist && hist.t === 'chat' && hist.lines.map((l) => l.text).slice(0, 2)).toEqual(['Hallo Till', 'Servus']);
+  });
+
+  it('mergeChat verwirft doppelte Zeilen', () => {
+    const one = mergeChat([], [{ id: 1, player: 0, text: 'a' }]);
+    expect(mergeChat(one, [{ id: 1, player: 0, text: 'a' }, { id: 2, player: 1, text: 'b' }]).map((l) => l.id)).toEqual([1, 2]);
   });
 });
 
