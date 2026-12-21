@@ -25,6 +25,10 @@ export interface ClientStatus {
   levelVote?: LevelVote | null;
   /** Verbindung kurz weg, es wird neu verbunden. */
   reconnecting?: boolean;
+  /** Am Tisch läuft Skat (ohne Angabe Doppelkopf). */
+  game?: 'skat';
+  /** Skat: der Tisch aus eigener Sicht, wie der Gastgeber ihn schickt (statt `table`). */
+  skat?: unknown;
   /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
   emojis?: Record<number, { e: string; n: number }>;
 }
@@ -33,15 +37,19 @@ export interface ClientStatus {
 export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatus' | 'retryNow'>>, code = ''): ClientStatus {
   const [s, setS] = useState<ClientStatus>({ player: null, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
   const player = useRef<number | null>(null);
+  const game = useRef<'skat' | undefined>(undefined);
   useEffect(() => {
     link.onMessage((raw) => {
       const m = raw as ToClient;
       if (!m || typeof m !== 'object') return;
       if (m.t === 'welcome') {
         player.current = m.player;
-        setS((x) => ({ ...x, player: m.player }));
-      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names }));
-      else if (m.t === 'state') {
+        if (m.game === 'skat') game.current = 'skat';
+        setS((x) => ({ ...x, player: m.player, ...(m.game === 'skat' ? { game: 'skat' as const } : {}) }));
+      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, ...(m.game === 'skat' ? { game: 'skat' as const } : {}) }));
+      else if (m.t === 'state' && game.current === 'skat') {
+        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, ready: m.ready, votes: m.votes, online: m.online, botVote: m.botVote ?? null }));
+      } else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0);
         if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));

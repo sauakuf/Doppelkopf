@@ -2,6 +2,7 @@ import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey } from 
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Link } from './transport';
+import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -18,6 +19,8 @@ export interface SocketLike {
  */
 /** Eine beendete Spielrunde (ein ganzes Spiel) am Server-Tisch: je Teilnehmer Ranglisten-Schlüssel und Endstand. */
 export interface FinishedGame {
+  /** Skat (eigene Wertung); ohne Angabe Doppelkopf. */
+  game?: 'skat';
   keys: string[];
   /** War der Teilnehmer ein Computer (von Anfang an, nicht nur vertretungsweise)? */
   computer: boolean[];
@@ -33,8 +36,11 @@ export interface FinishedGame {
 /** Gespeicherter Server-Tisch (nur laufende Spiele; die Wartephase wird nicht gespeichert). */
 export interface SavedSecret {
   v: 1;
+  /** Skat statt Doppelkopf (dann steht der Stand in `skat`). */
+  game?: 'skat';
   room: SavedRoom;
-  core: SavedCore;
+  core?: SavedCore;
+  skat?: SavedSkatCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
 }
@@ -45,6 +51,8 @@ const SAVE_DELAY_MS = 1500;
 export class SecretTable {
   readonly room: HostRoom;
   core: HostCore | null = null;
+  /** Skat-Tisch (wenn mit `game: 'skat'` eröffnet). */
+  skat: SkatHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -57,6 +65,8 @@ export class SecretTable {
     push?: RoomNotify['push'],
     /** Stand speichern (gebündelt, höchstens alle 1,5 s), damit ein Update des Servers das Spiel nicht beendet. */
     private save?: (s: SavedSecret) => void,
+    /** Welches Spiel (ohne Angabe Doppelkopf). */
+    readonly game?: 'skat',
   ) {
     this.lastSeen = clock.now();
     this.room = new HostRoom(
@@ -69,16 +79,47 @@ export class SecretTable {
         vote() {},
         withdraw() {},
         presence() {},
-        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[]) => {
-          if (this.core) return;
+        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown) => {
+          if (this.core || this.skat) return;
+          if (this.game === 'skat') {
+            const r = [2, 4, 8, 12].includes(rounds) ? rounds : 4;
+            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(rules), rounds: r, level: sanitizeSkatLevel(level), tips: Array.isArray(tips) && tips.length > 0, variant: sanitizeSkatVariant(variant) }), this.clock);
+            this.humans = new Set(skat.table.session.players.filter((p) => !p.computer).map((p) => p.name));
+            this.wireSkat(skat);
+            return;
+          }
           const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style, rules, tips);
           // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
           this.humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
           this.wire(core);
         },
       },
-      { remoteHost: true, notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
+      { remoteHost: true, ...(game === 'skat' ? { game, maxPlayers: SKAT_MAX_PLAYERS } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
+  }
+
+  private wireSkat(skat: SkatHostCore) {
+    skat.subscribe(() => this.scheduleSave());
+    skat.onSessionFinished = (t) => {
+      if (!this.onGame) return;
+      const s = t.session;
+      const humans = this.humans;
+      const accounts = this.room.accounts();
+      const deals = s.games.filter((g) => g.report.result.type !== 'eingepasst').length;
+      const keys = s.players.map((p, i) => (humans.has(p.name) ? p.name : `Computer (${t.levels[i - 1] ?? 'mittel'})`));
+      const stood = t.standInGames ?? [];
+      this.onGame({
+        game: 'skat',
+        keys,
+        computer: s.players.map((p) => !humans.has(p.name)),
+        accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)),
+        totals: [...s.totals],
+        deals,
+        shares: s.players.map((_, i) => (s.games.length ? Math.max(0, s.games.length - (stood[i] ?? 0)) / s.games.length : 1)),
+      });
+    };
+    this.skat = skat;
+    this.scheduleSave();
   }
 
   private wire(core: HostCore) {
@@ -106,6 +147,7 @@ export class SecretTable {
 
   /** Stand zum Speichern, oder null, solange das Spiel noch nicht begonnen hat. */
   snapshot(): SavedSecret | null {
+    if (this.skat) return { v: 1, game: 'skat', room: this.room.snapshot(), skat: this.skat.snapshot(), humans: [...this.humans] };
     if (!this.core) return null;
     return { v: 1, room: this.room.snapshot(), core: this.core.snapshot(), humans: [...this.humans] };
   }
@@ -113,10 +155,11 @@ export class SecretTable {
   /** Gespeicherten Tisch fortsetzen: Alle Teilnehmer kommen mit ihrem Kennzeichen an ihren Platz zurück. */
   static restore(saved: SavedSecret, clock: CoreClock, onGame?: (g: FinishedGame) => void, push?: RoomNotify['push'], save?: (s: SavedSecret) => void): SecretTable {
     if (saved?.v !== 1) throw new Error('Unbekannter Tischstand');
-    const t = new SecretTable(clock, onGame, push, save);
+    const t = new SecretTable(clock, onGame, push, save, saved.game === 'skat' ? 'skat' : undefined);
     t.room.restore(saved.room);
     t.humans = new Set(saved.humans);
-    t.wire(HostCore.restore(t.room, saved.core, clock));
+    if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
+    else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
 
@@ -173,6 +216,7 @@ export class SecretTable {
 
   stop() {
     this.core?.stop();
+    this.skat?.stop();
     if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
     this.saveTimer = null;
     this.save = undefined;

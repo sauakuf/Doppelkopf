@@ -69,11 +69,11 @@ function testPeerServer(): NetConfig['peerServer'] {
 }
 
 export type OnlineSession =
-  | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig }
+  | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig; game?: 'skat' }
   | { kind: 'client'; link: LiveLink; code: string; cfg: NetConfig; secret?: boolean };
 
 /** Einstieg: Name, Weg, Tisch eröffnen oder mit Code beitreten. */
-export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string }) {
+export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string; game?: 'skat' }) {
   const [c, setC] = useState(loadOnline);
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState<string | null>(null);
@@ -116,17 +116,19 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
       const roomCode = newRoomCode();
       try {
         if (c.way === 'server' && c.secret) {
-          const first = await joinHost(cfg, roomCode, true);
+          const first = await joinHost(cfg, roomCode, true, game);
           const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, ...pushHello(cfg.serverUrl), away: hidden() }));
           onReady({ kind: 'client', link, code: roomCode, cfg, secret: true });
           return;
         }
         const endpoint = await openHost(cfg, roomCode);
         const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, {
+          // Skat: bis zu fünf (Skat zu fünft); normales Skat startet nur mit höchstens vier.
+          ...(game ? { game, maxPlayers: 5 } : {}),
           notify: { push: (id, kind) => sendPush(cfg.serverUrl, id, kind, roomCode), self: (kind) => void showLocalNotice(kind, roomCode) },
         });
         endpoint.onLink((l) => room.attach(l));
-        onReady({ kind: 'host', room, endpoint, code: roomCode, cfg });
+        onReady({ kind: 'host', room, endpoint, code: roomCode, cfg, ...(game ? { game } : {}) });
         return;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -153,7 +155,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
   };
   const serverMissing = c.way === 'server' && !c.serverUrl.trim();
   return (
-    <Dialog title="Online spielen" onClose={busy ? undefined : onClose}>
+    <Dialog title={game === 'skat' ? 'Skat online spielen' : 'Online spielen'} onClose={busy ? undefined : onClose}>
       {embedded && (
         <p className="small share-error">
           In der Vorschau auf claude.ai sind Verbindungen nach außen gesperrt. Online-Spielen klappt in der App oder unter der eigenen Webadresse.
@@ -203,6 +205,7 @@ export function OnlineStart({ onClose, onReady, initialCode }: { onClose: () => 
         </>
       )}
       <h3 className="sub">Tisch</h3>
+      {game === 'skat' && <p className="small">Du eröffnest einen Skat-Tisch für bis zu vier Spieler. Zum Beitreten ist es egal, welches Spiel gerade offen ist: Der Code führt an den richtigen Tisch.</p>}
       <div className="row">
         <button className="primary" disabled={!name || !!busy || serverMissing} onClick={() => void host()}>
           Tisch eröffnen

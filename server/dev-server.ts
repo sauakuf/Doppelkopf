@@ -86,7 +86,7 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
           ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
           return ws.close();
         }
-        room.secret ??= new SecretTable(clock, (g) => void league.record(g));
+        room.secret ??= new SecretTable(clock, (g) => void league.record(g), undefined, undefined, url.searchParams.get('game') === 'skat' ? 'skat' : undefined);
         room.secret.connect(
           {
             send: (t) => ws.send(t),

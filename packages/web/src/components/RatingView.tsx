@@ -109,6 +109,7 @@ function RatingTable({ rows, mine }: { rows: Row[]; mine: string }) {
 export function ratingSeries(
   history: Readonly<Record<string, readonly RatingPoint[]>>,
   players: readonly { id: string; name: string; mine?: boolean }[],
+  unit = 'Runde',
 ): { series: ChartSeries[]; xCount: number; xLabels: string[] } {
   const times = [...new Set(players.flatMap((p) => (history[p.id] ?? []).map((h) => h.t)))].sort();
   const at = new Map(times.map((t, i) => [t, i + 1]));
@@ -119,21 +120,22 @@ export function ratingSeries(
     const clean = points.filter((q, i) => i === points.length - 1 || points[i + 1]!.x !== q.x);
     return { id: p.id, name: p.name, mine: p.mine, points: clean };
   });
-  return { series, xCount: times.length + 1, xLabels: ['Start', ...times.map((t, i) => `Runde ${i + 1}${t ? ` (${date(t)})` : ''}`)] };
+  return { series, xCount: times.length + 1, xLabels: ['Start', ...times.map((t, i) => `${unit} ${i + 1}${t ? ` (${date(t)})` : ''}`)] };
 }
 
 /** Rangwerte nach jeder beendeten Runde am Tisch, je Spieler eine Linie, mit Startlinie bei 120. */
-export function RatingChart({ history, players, label }: { history: Readonly<Record<string, readonly RatingPoint[]>>; players: readonly { id: string; name: string; mine?: boolean }[]; label: string }) {
-  const { series, xCount, xLabels } = useMemo(() => ratingSeries(history, players), [history, players]);
+/** `unit`: was gewertet wird (Doppelkopf „Runde“, Skat „Liste“), Einzahl und Mehrzahl. */
+export function RatingChart({ history, players, label, unit = ['Runde', 'Runden'] }: { history: Readonly<Record<string, readonly RatingPoint[]>>; players: readonly { id: string; name: string; mine?: boolean }[]; label: string; unit?: [string, string] }) {
+  const { series, xCount, xLabels } = useMemo(() => ratingSeries(history, players, unit[0]), [history, players, unit[0]]);
   const mine = players.find((p) => p.mine);
   const own = mine ? history[mine.id] ?? [] : [];
-  if (!series.some((s) => s.points.length)) return <p className="small">{label}: noch keine Runde gewertet.</p>;
+  if (!series.some((s) => s.points.length)) return <p className="small">{label}: noch keine {unit[0]} gewertet.</p>;
   const last = own[own.length - 1]?.r;
   return (
     <>
       {last !== undefined && (
         <p className="small">
-          Dein Rangwert: <b>{fmt(last)}</b> ({signed(last - RATING_START)} seit Start, {own.length} {own.length === 1 ? 'Runde' : 'Runden'})
+          Dein Rangwert: <b>{fmt(last)}</b> ({signed(last - RATING_START)} seit Start, {own.length} {own.length === 1 ? unit[0] : unit[1]})
         </p>
       )}
       <LineChart series={series} xCount={xCount} baseline={RATING_START} minSpan={4} label={label} xLabel={(x) => xLabels[x]!} fmt={fmt} />
