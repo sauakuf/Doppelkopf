@@ -110,17 +110,17 @@ describe('Vorzeitig aufhören', () => {
     return { s, dealers };
   };
 
-  it('Pflichtsoli zählen als Spiel: nach 12 Spielen hat jeder dreimal gegeben, „volle Runden“ endet sofort', () => {
-    const { s, dealers } = reported();
-    expect(dealers).toEqual([3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2]);
+  it('Pflichtsoli zählen als Spiel: nach 12 Spielen endet „volle Runden“ sofort', () => {
+    const { s } = reported();
     const end = resolveQuitVote(setQuitRequest(s, 0, true), ['volle-runden']);
     expect(end.finished).toBe(true);
     expect(end.games).toHaveLength(12);
   });
 
-  it('mit Vorführung (Turnierregeln) zählt das Pflichtsolo auch, danach gibt aber derselbe noch einmal', () => {
-    const { dealers } = reported({ pflichtsoloMode: 'vorfuehrung' });
+  it.each(['strafpunkte', 'angehaengt', 'vorfuehrung'])('nach einem Pflichtsolo gibt derselbe noch einmal, nach einem Lustsolo der Nächste (%s)', (pflichtsoloMode) => {
+    const { s, dealers } = reported({ pflichtsoloMode });
     expect(dealers).toEqual([3, 0, 1, 2, 3, 3, 0, 1, 2, 3, 3, 3]);
+    expect(s.dealer).toBe(0);
   });
 
   it('Pflichtsolo-Ausgleich ergibt glatte Endstände (keine Gleitkommareste wie 3.0000000000000004)', () => {

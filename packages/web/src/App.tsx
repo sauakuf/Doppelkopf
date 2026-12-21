@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { newTable, useTable } from './useTable';
 import { usePrefs } from './prefs';
 import { setFourColor } from './table-info';
 import { PrefsCtx, PrefsUpdateCtx } from './prefs-context';
 import { loadArchive, loadTable } from './persist';
-import { usePwa } from './pwa';
+import { setOnlineTable, usePwa } from './pwa';
 import { Dialog } from './components/Dialog';
 import { GameScreen } from './components/GameScreen';
 import { Setup } from './components/Setup';
@@ -37,6 +37,7 @@ export default function App() {
   const [importOpen, setImportOpen] = useState(false);
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [online, setOnline] = useState<OnlineSession | null>(null);
+  useEffect(() => setOnlineTable(!!online), [online]);
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
   const dialogs = setupOpen || offerOpen || importOpen || onlineOpen || pickerOpen;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
