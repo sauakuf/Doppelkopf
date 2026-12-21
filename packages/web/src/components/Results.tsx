@@ -60,7 +60,9 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
       .catch(() => null)
       .then((r) => setReview(r ?? { plays: [], choice: null }));
   };
-  const mine = r.scores[human]!;
+  // Wer ausgesetzt hat (human -1), bekommt nichts und hat nichts zu verbessern.
+  const satOut = human < 0;
+  const mine = r.scores[human] ?? 0;
   const none = r.scoring === 'kein-spiel';
   const title = none ? 'Kein Spiel' : r.aborted ? 'Falsch bedient: Spiel abgebrochen' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
   const members = (p: Party) => SEATS.filter((s) => r.parties[s] === p).map(name).join(', ');
@@ -75,7 +77,7 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
         human={human}
         onClose={() => setReplay(false)}
         next={{ label: button, onClick: onClose }}
-        tips={{ review, ask: askReview, autoPause, setAutoPause, startTrick }}
+        tips={satOut ? undefined : { review, ask: askReview, autoPause, setAutoPause, startTrick }}
       />
     );
   return (
@@ -85,7 +87,7 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
       ) : (
         <>
           <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
-            {mine > 0 ? `+${mine}` : mine} für {name(human) === 'Du' ? 'dich' : name(human)}
+            {satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
           </p>
           <p className="small">{contractLabel(contract, name)}</p>
           {(r.accusations ?? []).map((a, i) => (
@@ -156,7 +158,7 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
               >
                 Replay ansehen
               </button>
-              {review === undefined && <button onClick={askReview}>Was hätte ich besser spielen können?</button>}
+              {review === undefined && !satOut && <button onClick={askReview}>Was hätte ich besser spielen können?</button>}
             </p>
           )}
           {review === null && <p className="small">Wird gerechnet …</p>}

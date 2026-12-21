@@ -79,7 +79,7 @@ export class SecretTable {
         vote() {},
         withdraw() {},
         presence() {},
-        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown) => {
+        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown, seats?: number) => {
           if (this.core || this.skat) return;
           if (this.game === 'skat') {
             const r = [2, 4, 8, 12].includes(rounds) ? rounds : 4;
@@ -88,7 +88,7 @@ export class SecretTable {
             this.wireSkat(skat);
             return;
           }
-          const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style, rules, tips);
+          const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style, rules, tips, seats);
           // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
           this.humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
           this.wire(core);

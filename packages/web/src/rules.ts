@@ -1,5 +1,6 @@
 import {
   DDV_RULES,
+  PLAYER_COUNT_RANGE,
   DEFAULT_RULES,
   type PflichtsoloMode,
   type RuleSet,
@@ -126,9 +127,9 @@ export function sanitizeRules(raw: unknown): RuleSet {
         : base.pflichtsoloPenaltyPerRound,
     showLiveEyes: bool(r.showLiveEyes, base.showLiveEyes),
     showTrickCount: bool(r.showTrickCount, base.showTrickCount),
-    winChancePlayers: Array.isArray(r.winChancePlayers) ? [...new Set(r.winChancePlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < 4))].sort() : [],
+    winChancePlayers: Array.isArray(r.winChancePlayers) ? [...new Set(r.winChancePlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max))].sort() : [],
     ...(Number.isInteger(r.customSet) && r.customSet! > 0 && r.customSet! < 10000 ? { customSet: r.customSet } : {}),
-    tipsPlayers: Array.isArray(r.tipsPlayers) ? [...new Set(r.tipsPlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < 4))].sort() : [],
+    tipsPlayers: Array.isArray(r.tipsPlayers) ? [...new Set(r.tipsPlayers.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max))].sort() : [],
   };
   if (r.revoke === true) {
     out.revoke = true;

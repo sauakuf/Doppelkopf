@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type RuleSet } from '@doppelkopf/engine';
+import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, PLAYER_COUNT_RANGE, type RuleSet } from '@doppelkopf/engine';
 import { RulesEditor } from './RulesEditor';
 import { PRESETS, ruleErrors, sanitizeRules } from '../rules';
 import { Dialog } from './Dialog';
@@ -54,10 +54,37 @@ export function LevelHelp({ levels = BOT_LEVELS }: { levels?: readonly BotLevel[
   );
 }
 
+const SEAT_CHOICES: readonly number[] = [4, 5, 6, 7];
+
+/** Wer aussetzt, in einem Satz (ab 5 am Tisch). */
+export const sitOutRule = (seats: number): string =>
+  `Vier spielen, reihum ${seats === 5 ? 'setzt der Geber' : `setzen der Geber und ${seats === 6 ? 'der Spieler' : 'die zwei Spieler'} rechts von ihm`} aus.`;
+
+/** Auswahl „Spieler am Tisch“ (4–7), gemeinsam für neue Runde und Online-Warteraum. `min`: so viele Menschen sitzen schon da. */
+export function SeatsField({ seats, min = 1, onChange }: { seats: number; min?: number; onChange: (n: number) => void }) {
+  return (
+    <>
+      <label className="field">
+        Spieler am Tisch
+        <select value={seats} onChange={(e) => onChange(Number(e.target.value))}>
+          {SEAT_CHOICES.filter((n) => n >= min).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      {seats > 4 && <p className="field-note">{sitOutRule(seats)} Das wandert mit dem Geben weiter.</p>}
+    </>
+  );
+}
+
 const SETUP_KEY = 'doppelkopf.setup.v1';
-type SetupChoice = { rounds: number; levels: BotLevel[]; styles: BotStyle[]; rules: RuleSet };
+/** Höchstens so viele Computer sitzen am Tisch. */
+const BOTS_MAX = PLAYER_COUNT_RANGE.max - 1;
+type SetupChoice = { seats: number; rounds: number; levels: BotLevel[]; styles: BotStyle[]; rules: RuleSet };
 function loadChoice(): SetupChoice {
-  const d: SetupChoice = { rounds: 4, levels: ['mittel', 'mittel', 'mittel'], styles: ['normal', 'normal', 'normal'], rules: JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet };
+  const d: SetupChoice = { seats: 4, rounds: 4, levels: Array<BotLevel>(BOTS_MAX).fill('mittel'), styles: Array<BotStyle>(BOTS_MAX).fill('normal'), rules: JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet };
   try {
     const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SetupChoice> & { pflichtsolo?: string };
     // „profi2“ gibt es nicht mehr: alte Auswahl wird zu Profi.
@@ -65,10 +92,13 @@ function loadChoice(): SetupChoice {
     let rules = r.rules ? sanitizeRules(r.rules) : d.rules;
     // Ältere Speicherstände kannten nur die Pflichtsolo-Wahl.
     if (!r.rules && (r.pflichtsolo === 'strafpunkte' || r.pflichtsolo === 'vorfuehrung')) rules = { ...rules, pflichtsolo: true, pflichtsoloMode: r.pflichtsolo };
+    // Ältere Speicherstände haben nur drei Computer: Die übrigen bekommen die Standardwerte.
+    const pad = <T,>(own: unknown, ok: readonly T[], std: T[]): T[] => (Array.isArray(own) && own.length >= 3 && own.every((x) => ok.includes(x as T)) ? std.map((x, i) => (own[i] as T | undefined) ?? x) : std);
     return {
+      seats: SEAT_CHOICES.includes(r.seats ?? 0) ? r.seats! : d.seats,
       rounds: [4, 8, 16].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
-      levels: Array.isArray(r.levels) && r.levels.length === 3 && r.levels.every((l) => BOT_LEVELS.includes(l)) ? r.levels : d.levels,
-      styles: Array.isArray(r.styles) && r.styles.length === 3 && r.styles.every((s) => BOT_STYLES.includes(s)) ? r.styles : d.styles,
+      levels: pad(r.levels, BOT_LEVELS, d.levels),
+      styles: pad(r.styles, BOT_STYLES, d.styles),
       rules,
     };
   } catch {
@@ -91,22 +121,23 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
           } catch {
             // egal
           }
-          onStart('Du', rounds, { levels: choice.levels, styles: choice.styles, rules: choice.rules });
+          onStart('Du', rounds, { seats: choice.seats, levels: choice.levels, styles: choice.styles, rules: choice.rules });
         }}
       >
-        <p>Du spielst gegen drei Computergegner. Eine Runde heißt: jeder gibt einmal, also 4 Spiele je Runde.</p>
+        <p>Du spielst gegen Computergegner. Eine Runde heißt: jeder gibt einmal, also {choice.seats} Spiele je Runde.</p>
+        <SeatsField seats={choice.seats} onChange={(seats) => setChoice({ ...choice, seats })} />
         <label className="field">
           Runden
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
             {[4, 8, 16].map((n) => (
               <option key={n} value={n}>
-                {n} ({n * 4} Spiele)
+                {n} ({n * choice.seats} Spiele)
               </option>
             ))}
           </select>
         </label>
         <h3 className="sub">Computergegner</h3>
-        {choice.levels.map((l, i) => (
+        {choice.levels.slice(0, choice.seats - 1).map((l, i) => (
           <label key={i} className="field">
             Computer {i + 1}
             <select

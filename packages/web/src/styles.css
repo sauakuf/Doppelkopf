@@ -1046,3 +1046,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* „Weiter“ im Übungsspiel nach langer Pause: sanftes Pulsieren, damit klar ist, dass der Tisch wartet. */
 .nudge-weiter { animation: nudge 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .nudge-weiter { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } }
+
+/* Ab 5 am Tisch: wer aussetzt, sieht statt der eigenen Hand den Spieler auf dem unteren Platz. */
+.watching .sitout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.sitout-info .seat-emoji { margin-left: 4px; }

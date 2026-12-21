@@ -20,7 +20,7 @@ import {
   type AccuseSuit,
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
-import { type Speed, type TableControl, actorOf, gameKeyOf, levelTargets, nextLevelOf } from '../useTable';
+import { type Speed, type TableControl, actorOf, gameKeyOf, isWatching, levelTargets, nextLevelOf } from '../useTable';
 import { computeBotAction } from '../bot-client';
 import { SpeakerIcon } from './SpeakerIcon';
 import { announcementLabel } from '../labels';
@@ -40,7 +40,7 @@ import { Chat } from './Chat';
 import { Reservations } from './Reservations';
 import { Final, LastReport, Result } from './Results';
 import { Scores } from './Scores';
-import { Opponent, SeatInfo } from './Seats';
+import { Opponent, SeatInfo, SitOutInfo, WATCH_SEAT, Watching } from './Seats';
 import { QuitAlone, QuitVote } from './QuitVote';
 import { LEVEL_LABEL } from './Setup';
 import { ShareButton } from './Share';
@@ -162,13 +162,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   useEffect(() => setSelected([]), [table.session, table.game.initialHands]);
   const g = table.game;
   const h = table.human;
+  // Ab 5 am Tisch: Wer aussetzt, schaut zu und hat keinen Spielsitz (h ist dann -1).
+  const watching = isWatching(table);
   const actor = actorOf(g);
   const name = (s: number) => nameOf(table, s);
 
   const scheme = g.contract ? trumpScheme(g) : 'karo';
   const sorted = useMemo(
     () =>
-      sortOwnHand(g.hands[h]!, { solo: g.contract?.type === 'solo', scheme, order: prefs.normalOrder, promoted: g.schweine, sideSort: prefs.sideSort }),
+      sortOwnHand(g.hands[h] ?? [], { solo: g.contract?.type === 'solo', scheme, order: prefs.normalOrder, promoted: g.schweine, sideSort: prefs.sideSort }),
     [g, h, scheme, prefs.normalOrder, prefs.sideSort],
   );
   // Von Hand umsortiert (per Ziehen): gilt bis zum nächsten Geben oder bis ein Solo die Trümpfe ändert.
@@ -194,7 +196,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const [tabCard, setTabCard] = useState<string | null>(null);
   const tabStop = tabCard && handIds.includes(tabCard) ? tabCard : (handIds.find((id) => legal.has(id)) ?? handIds[0]);
   const [accusing, setAccusing] = useState(false);
-  const mayAccuse = !tutorial && !table.session.replay && canAccuse(g, h);
+  const mayAccuse = !tutorial && !watching && !table.session.replay && canAccuse(g, h);
   useEffect(() => {
     if (!mayAccuse) setAccusing(false);
   }, [mayAccuse]);
@@ -288,7 +290,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   };
 
   const myParty = g.parties[h] ?? null;
-  const announcements = g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
+  const announcements = !watching && g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
   // Gezählt wird jedes Spiel, auch ein Pflichtsolo: nur nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
@@ -324,6 +326,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const levelPending = !byVote && bots.some((i) => table.pendingLevels?.[i] !== undefined);
   const botLevels = new Set(bots.map(shownLevel));
   const sameLevel = botLevels.size === 1 ? [...botLevels][0]! : null;
+  const pickLevel = !tutorial && !byVote && !ctl.remote ? changeLevel : undefined;
   const gameSettings = (
     <>
       <label className="field">
@@ -397,6 +400,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               ? `Runde beendet nach ${table.session.games.length} ${table.session.games.length === 1 ? 'Spiel' : 'Spielen'}`
               : `Spiel ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
           </span>}
+          {!tutorial && <SitOutInfo table={table} />}
           {revealedSchweine(g).length > 0 && <span>Schweine: {revealedSchweine(g).map((s) => `${name(s.holder)} (Karo ${s.rank === 'A' ? 'Ass' : s.rank === 'K' ? 'König' : s.rank})`).join(', ')}</span>}
         </div>
         <div className="tools">
@@ -430,8 +434,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               {banner.text}
             </div>
           )}
-          {SEATS.filter((s) => s !== h).map((s) => (
-            <Opponent key={s} table={table} seat={s} active={actor === s} open={tutorial?.openCards} onLevel={!tutorial && !byVote && !ctl.remote ? changeLevel : undefined} />
+          {SEATS.filter((s) => s !== (watching ? WATCH_SEAT : h)).map((s) => (
+            <Opponent key={s} table={table} seat={s} active={actor === s} open={tutorial?.openCards} onLevel={pickLevel} />
           ))}
           <Trick
             table={table}
@@ -448,6 +452,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             {ask || (hintInMiddle ? <div className="hint middle">{tutorial!.hint}</div> : null)}
           </Trick>
           {tutorial?.hint && !hintInMiddle && <div className="hint inline">{tutorial.hint}</div>}
+          {watching ? (
+            <Watching table={table} active={actor === WATCH_SEAT} onLevel={pickLevel} onSkip={canHold ? ctl.skipGame : undefined} skipping={ctl.skipping} tools={seatTools} />
+          ) : (
           <div className={`me ${nudge ? 'nudge' : ''}`}>
             <div className="me-head">
               <SeatInfo table={table} seat={h} active={actor === h} />
@@ -556,6 +563,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             </div>
             </div>
           </div>
+          )}
           <div className="sr-only" aria-live="polite" aria-relevant="additions">
             {news.lines.map((l) => (
               <p key={l.id}>{l.text}</p>

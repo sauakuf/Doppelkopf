@@ -15,6 +15,7 @@ import {
   gameKeyOf,
   LAST_CARD_MS,
   isComputerSeat,
+  isWatching,
   lastCardPlay,
   levelOf,
   newTable,
@@ -50,6 +51,8 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const [blockUntil, setBlockUntil] = useState(0);
   // Kurz anhalten, z. B. solange der Mensch den letzten Stich ansieht.
   const [hold, setHold] = useState(false);
+  // Wer aussetzt, kann das laufende Spiel (Nummer) vorspulen: Die Computer ziehen dann ohne Pause.
+  const [skipKey, setSkipKey] = useState<number | null>(null);
   const tracker = useRef(announcementTracker());
   const key = gameKeyOf(table);
   const annCount = table.game.announcements.length;
@@ -134,7 +137,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     let cancelled = false;
     const cleanups: (() => void)[] = [];
     const wait = new Promise<void>((resolve) => {
-      const id = window.setTimeout(resolve, botDelay(g, speed, blockUntil, Date.now()));
+      const id = window.setTimeout(resolve, skipKey === key && isWatching(table) ? 0 : botDelay(g, speed, blockUntil, Date.now()));
       cleanups.push(() => window.clearTimeout(id));
     });
     void Promise.all([computeBotAction(g, actor, levelOf(table, actor)), wait]).then(([action]) => {
@@ -144,7 +147,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
       cancelled = true;
       cleanups.forEach((f) => f());
     };
-  }, [table, speed, act, blockUntil, paused, hold]);
+  }, [table, speed, act, blockUntil, paused, hold, skipKey, key]);
 
   // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
   useEffect(() => {
@@ -168,9 +171,11 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const more = useCallback((rounds: number) => setTable((t) => playOn(t, rounds)), []);
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
+  /** Aussetzen gegen Computer: das laufende Spiel ohne Pausen zu Ende spielen lassen. */
+  const skipGame = useCallback(() => setSkipKey(key), [key]);
   const undo = useCallback(() => setTable((t) => undoLastPlay(t) ?? t), []);
 
-  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, more, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo };
+  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, more, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo, skipGame, skipping: skipKey === key };
 }
 
 export type TableControl = ReturnType<typeof useTable> & {

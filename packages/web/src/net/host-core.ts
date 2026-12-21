@@ -1,5 +1,5 @@
-import { type BotLevel, type BotStyle, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, LAST_CARD_MS, isComputerSeat, lastCardPlay, levelOf, moreAgreed, newOnlineTable, onlineRules, playOn, resolveVote, voteMore, withComputer, withdrawVote } from '../table-logic';
+import { type BotLevel, type BotStyle, type GameAction, type GameState, PLAYER_COUNT_RANGE, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
+import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, LAST_CARD_MS, isComputerSeat, lastCardPlay, levelOf, newOnlineTable, onlineRules, readyNeeded, resolveVote, withComputer, withdrawVote, moreAgreed, playOn, voteMore } from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor } from './redact';
 import { type SavedTable, restoreTable, serializeTable } from '../persist';
@@ -16,6 +16,9 @@ export interface CoreClock {
   clear(id: unknown): void;
   now(): number;
 }
+
+/** So viele Computer können höchstens am Tisch sitzen. */
+export const MAX_BOTS: readonly number[] = Array.from({ length: PLAYER_COUNT_RANGE.max - 1 }, (_, i) => i);
 
 const humansOf = (t: Table) => t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
 
@@ -94,12 +97,12 @@ export class HostCore {
   }
 
   /** Startet einen Server-Tisch mit den Teilnehmern des Raums. */
-  static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number, winChance: number[] = [], moveTime = 0, style: BotStyle = 'normal', rules: unknown = undefined, tips: number[] = []): HostCore {
+  static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number, winChance: number[] = [], moveTime = 0, style: BotStyle = 'normal', rules: unknown = undefined, tips: number[] = [], seats?: number): HostCore {
     room.started = true;
     // „profi2“ gibt es nicht mehr: alte Vorschläge spielen als Profi.
     const lv: BotLevel = (level as string) === 'profi2' ? 'profi' : SERVER_BOT_LEVELS.includes(level) ? level : 'mittel';
     const r = Math.max(1, Math.min(10, Math.round(rounds) || 4));
-    return new HostCore(room, newOnlineTable(room.names(), r, seed, { levels: [lv, lv, lv], styles: [style, style, style], rules: onlineRules(winChance, moveTime, rules ?? undefined, tips) }), clock);
+    return new HostCore(room, newOnlineTable(room.names(), r, seed, { seats, levels: MAX_BOTS.map(() => lv), styles: MAX_BOTS.map(() => style), rules: onlineRules(winChance, moveTime, rules ?? undefined, tips) }), clock);
   }
 
   snapshot(): SavedCore {
@@ -147,7 +150,7 @@ export class HostCore {
 
     // Wer gerade nicht verbunden ist, hält „Weiter“ und das Abstimmen über das Aufhören nicht auf.
     const humans = humansOf(t).filter((h) => this.room.isOnline(h));
-    if (humans.length > 0 && t.game.phase === 'finished' && !t.pendingVote && !t.session.finished && humans.every((h) => this.ready.includes(h))) return this.set(advance(t));
+    if (humans.length > 0 && t.game.phase === 'finished' && !t.pendingVote && !t.session.finished && readyNeeded(t, humans).every((h) => this.ready.includes(h))) return this.set(advance(t));
     if (t.pendingVote && humans.length > 0 && humans.every((h) => this.votes[h])) return this.set(resolveVote(t, humans.map((h) => this.votes[h]!)));
     if (moreAgreed(t, humans)) return this.set(playOn(t, t.session.more!.rounds));
     const votes = Object.keys(this.votes).map(Number);

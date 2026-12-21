@@ -48,7 +48,7 @@ describe('TrickTable', () => {
 });
 
 describe('DokoLobbySettings', () => {
-  const choice = { rounds: 4, level: 'mittel' as const, style: 'normal' as const, winChance: [1], tips: [], rules: structuredClone(PRESETS[0]!.rules), moveTime: 0 };
+  const choice = { seats: 4, rounds: 4, level: 'mittel' as const, style: 'normal' as const, winChance: [1], tips: [], rules: structuredClone(PRESETS[0]!.rules), moveTime: 0 };
   it('freie Plätze bekommen Computer, die Stufen lassen sich einschränken', () => {
     const out = renderToStaticMarkup(<DokoLobbySettings names={['Du', 'Anna']} choice={choice} onChange={() => {}} levels={['leicht', 'mittel']} />);
     expect(out.match(/frei: Computer/g)!.length).toBe(2);
@@ -59,6 +59,16 @@ describe('DokoLobbySettings', () => {
     const out = renderToStaticMarkup(<DokoLobbySettings names={names} choice={choice} onChange={() => {}} />);
     expect(out).not.toContain('frei: Computer');
     expect(out).not.toContain('Spielweise der Computer');
+  });
+  it('ab fünf am Tisch: Hinweis aufs Aussetzen, Spielzahl passt, mehr Menschen als gewählt zählen', () => {
+    const six = renderToStaticMarkup(<DokoLobbySettings names={['Du', 'Anna']} choice={{ ...choice, seats: 6 }} onChange={() => {}} />);
+    expect(six.match(/frei: Computer/g)!.length).toBe(4);
+    expect(six).toContain('4 (24 Spiele)');
+    expect(six).toContain('setzen der Geber und der Spieler rechts von ihm aus');
+    const five = renderToStaticMarkup(<DokoLobbySettings names={[...names, 'Emil']} choice={choice} onChange={() => {}} />);
+    expect(five).toContain('4 (20 Spiele)');
+    expect(five).toContain('setzt der Geber aus');
+    expect(five).not.toContain('frei: Computer');
   });
 });
 

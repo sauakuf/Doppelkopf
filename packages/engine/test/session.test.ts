@@ -9,6 +9,12 @@ import {
   createSession,
   extendSession,
   dealHands,
+  dealerOf,
+  ownShares,
+  setStandIn,
+  simpleBotAction,
+  sittingOut,
+  tableSize,
   nextGame,
   randomBotAction,
   recordGame,
@@ -120,6 +126,36 @@ describe('Spielrunde', () => {
     const i = games.findIndex((g) => g.contract === 'geschmissen');
     expect(i).toBeGreaterThanOrEqual(0);
     expect(games[i + 1]!.dealer).toBe(games[i]!.dealer);
+  });
+});
+
+describe('Mehr als vier am Tisch', () => {
+  it('Computer füllen bis zur gewünschten Größe auf, Menschen zählen mindestens', () => {
+    const one = createSession(['Till'], resolveTableSettings({ playerCount: 1, rounds: 4 }), { seats: 7 });
+    expect(one.players.filter((p) => p.computer)).toHaveLength(6);
+    expect([tableSize(1), tableSize(5), tableSize(5, 4), tableSize(2, 99), tableSize(1, NaN)]).toEqual([4, 5, 5, 7, 4]);
+  });
+
+  it('zu sechst setzen der Geber und sein rechter Nachbar aus; die Computer zählen nur ihre eigenen Spiele', () => {
+    const s = createSession(['Till'], resolveTableSettings({ playerCount: 1, rounds: 4 }), { seats: 6, firstDealer: 0 });
+    const next = nextGame(s)!;
+    expect(next.seatPlayers).toEqual([1, 2, 3, 4]);
+    expect(dealerOf(6, next.seatPlayers)).toBe(0);
+    expect(sittingOut(6, next.seatPlayers)).toEqual([0, 5]);
+    // 24 Gaben, jeder spielt 16 davon mit.
+    expect(next.config.totalDeals).toBe(16);
+    expect(next.config.dealsLeft).toBe(15);
+  });
+
+  it('wer aussetzt, wird nicht als vertreten gezählt', () => {
+    let s = setStandIn(createSession(['A', 'B', 'C', 'D', 'E'], resolveTableSettings({ playerCount: 5, rounds: 4 }), { firstDealer: 0 }), 0, true);
+    const next = nextGame(s)!;
+    let g = createGame(next.config, dealHands(5, next.config.rules));
+    while (g.phase !== 'finished') g = applyAction(g, simpleBotAction(g, (g.phase === 'armut-geben' && g.contract?.type === 'armut' ? g.contract.poor : g.phase === 'armut-rueckgabe' && g.contract?.type === 'armut' ? g.contract.partner! : g.turn!))!);
+    s = recordGame(s, g, next);
+    expect(g.result!.scoring).not.toBe('kein-spiel');
+    expect(s.standInGames).toEqual([0, 0, 0, 0, 0]);
+    expect(ownShares(s)).toEqual([1, 1, 1, 1, 1]);
   });
 });
 
