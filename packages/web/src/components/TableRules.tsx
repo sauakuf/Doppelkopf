@@ -2,6 +2,7 @@ import type { Table } from '../useTable';
 import { rulesSummary } from '../rules';
 import { rulesName } from '../own-rules';
 import { myPlayer, playerName } from '../table-info';
+import { sitOutRule } from './Setup';
 import { Dialog } from './Dialog';
 
 /** Wer am Tisch Hilfen bekommt (Gewinnchance, Tipps), als Textzeilen. */
@@ -23,6 +24,7 @@ export function TableRulesIntro({ table, onClose }: { table: Table; onClose: () 
         Gespielt wird nach <b>{preset}</b>.
       </p>
       <ul className="small">
+        {table.session.players.length > 4 && <li>Ihr seid zu {['fünft', 'sechst', 'siebt'][table.session.players.length - 5]}. {sitOutRule(table.session.players.length)}</li>}
         {helpLines(table).map((l) => (
           <li key={l}>{l}</li>
         ))}

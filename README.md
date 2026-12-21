@@ -14,7 +14,8 @@ Aufbau:
 
 Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer,
 erreichbar über Zahnrad → „Spiel wechseln“. Spiellogik in `packages/skat-engine` (eigenes README),
-Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`.
+Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`. Nach dem Ende der Liste oder
+Partie geht es mit „Doch weiterspielen“ weiter; Skat online stimmt ab wie Doppelkopf (`src/more-rounds.ts`).
 
 ## Spiellogik (`@doppelkopf/engine`)
 
@@ -44,6 +45,8 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - maximales Schwein (Wildsau) und Karte je Stufe; Stufen bauen aufeinander auf (an: keine Wildsau ohne Schwein, Super- und Hyperschwein) (Schwein Asse, Superschwein Zehnen, Hyperschwein Könige, Wildsau Neunen)
 - Soli einzeln an/aus (Standard: Solo, Farbsolo, reines Farbsolo, Damen, Buben, Fleischloser).
   Schweine gelten im Normalspiel, bei Hochzeit und Armut und im normalen Solo, nicht im Farbsolo Karo.
+  Eine höhere Stufe gilt erst, wenn ihre erste Karte im selben Stich auf das erste (nicht das zweite) Schwein der
+  Stufe darunter gelegt wird.
   Keine zusammengesetzten Schweine: Auf allen Stufen zählt ein Paar nur, wenn sein Halter beide Karten schon beim
   Geben hatte, nicht wenn sie erst durch die Armut (hin oder zurück) zu ihm kommen.
 - Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
@@ -61,9 +64,18 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
   Mittel in der Hälfte der Fälle, Schwer immer. Persönlich: Einstellung „Falsch bedienen sperren“ (Standard ja).
 - `DDV_RULES` liefert die reinen Turnierregeln
 
+### Mehr als vier am Tisch (5–7)
+
+Vier spielen, die übrigen setzen reihum aus: zu fünft der Geber, zu sechst der Geber und der Spieler rechts von ihm, zu siebt
+der Geber und die zwei rechts von ihm (`sittingOut`, `dealerOf`). Freie Plätze füllen Computer auf (`createSession`, Option
+`seats`). Eine Runde heißt weiter: jeder gibt einmal, zu siebt also 7 Spiele. Auswahl „Spieler am Tisch“ in „Neue Runde“ und im
+Online-Warteraum; online zählen mindestens die Menschen im Raum. Wer aussetzt, hat `Table.human` = -1 (`isWatching`), sieht nur,
+was am Tisch offen liegt, und kann gegen Computer bis zum Ergebnis vorspulen. Online wartet „Nächstes Spiel“ nur auf die, die
+mitgespielt haben (`readyNeeded`).
+
 ### Tisch-Einstellungen (`TableSettings`)
 
-Spieleranzahl 1–7 (4; bei 1–3 Computergegner, ab 5 setzt der Geber aus), Runden 4–32 (16; eine Runde = jeder gibt einmal), Anzeige: Rundenpunkte (aus),
+Spieleranzahl 1–7 (4; bei 1–3 Computergegner), Runden 4–32 (16; eine Runde = jeder gibt einmal), Anzeige: Rundenpunkte (aus),
 höchste Karte im Stich einrahmen (an, siehe `currentWinningPlayIndex`), bisherige Spielpunkte (an).
 
 Abgedeckt: Normalspiel, Hochzeit, stille Hochzeit, Armut (mit 3 bzw. 4 Trümpfen),
@@ -200,6 +212,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Gemeinsam für Doppelkopf und Skat: `src/components/Lobby.tsx` (Online-Warteraum, Einladung teilen),
   `src/components/AwayBar.tsx` (Verbindungshinweise, Abstimmung „Computer übernimmt“), `src/components/RatingView.tsx`
   (`RatingTable`, `RatingChart`), `src/online-choice.ts` (Name und Server aus „Online spielen“)
+- `src/chat-size.ts` – Chat neben dem Tisch an der oberen linken Ecke größer ziehen (je Gerät gemerkt)
 - `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
 - `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
 - `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und
@@ -221,7 +234,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
   teure Karten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
-  geschätzt nur mit dem eigenen Blatt).
+  geschätzt nur mit dem eigenen Blatt; `reviewArmutReturn`: ob bei einer mitgenommenen Armut die Rückgabe der starken
+  Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
+  schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
+  +2,1 ± 0,3 Punkte je Spiel, zwischen 10 und 20 nur +0,2 ± 0,3.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).

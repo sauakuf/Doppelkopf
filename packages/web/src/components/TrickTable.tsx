@@ -9,8 +9,9 @@ export interface TrickRow {
   eyes?: number;
 }
 
+/** `human` -1: Der Betrachter hat ausgesetzt, die Tabelle beginnt dann mit Spielsitz 0. */
 export function TrickTable({ tricks, human, name }: { tricks: readonly TrickRow[]; human: number; name: (s: number) => string }) {
-  const order = [0, 1, 2, 3].map((i) => ((human + i) % 4) as Seat);
+  const order = [0, 1, 2, 3].map((i) => ((Math.max(0, human) + i) % 4) as Seat);
   const showWinner = tricks.some((t) => t.winner !== undefined);
   return (
     <table className="alltricks">

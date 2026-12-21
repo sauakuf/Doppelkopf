@@ -237,9 +237,9 @@ export interface GameConfig {
   forcedSoloist: Seat | null;
   /** Sitze, die nicht bedienen müssen (Computerstufe „random+“). Fehlt = alle müssen bedienen. */
   revokeAllowed?: [boolean, boolean, boolean, boolean];
-  /** Wie viele Spiele der Runde nach diesem noch regulär folgen (für die Computergegner; fehlt = unbekannt). */
+  /** Wie viele Spiele der Runde nach diesem noch regulär folgen, ab 5 am Tisch ohne die ausgesetzten (für die Computergegner; fehlt = unbekannt). */
   dealsLeft?: number;
-  /** Spiele der ganzen Runde (ohne Zusatzspiele), falls in einer Spielrunde gespielt wird. */
+  /** Spiele der ganzen Runde (ohne Zusatzspiele, ab 5 am Tisch ohne die ausgesetzten), falls in einer Spielrunde gespielt wird. */
   totalDeals?: number;
   /** Bockspiel (Hausregel): alle Punkte zählen doppelt. */
   bock?: boolean;
@@ -359,7 +359,7 @@ export interface GameState {
   schweine: Schwein[];
   /**
    * Höhere Stufen (z. B. Superschwein), die erst gelten, wenn ihr Besitzer mit der ersten seiner beiden
-   * Karten ein Schwein der Stufe darunter absticht (till). Bis dahin normale Karo-Karten. Von hoch nach niedrig.
+   * Karten das erste Schwein der Stufe darunter absticht (till). Bis dahin normale Karo-Karten. Von hoch nach niedrig.
    */
   pendingSchweine?: Schwein[];
   /** Parteizugehörigkeit je Sitz; null, solange unklar (Hochzeit vor dem Klärungsstich). */

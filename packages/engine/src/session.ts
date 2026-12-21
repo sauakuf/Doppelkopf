@@ -1,12 +1,12 @@
 import type { BotLevel } from './smart-bot.js';
 import { createReport, type GameReport } from './report.js';
-import { DEFAULT_TABLE_SETTINGS, type TableSettings } from './settings.js';
+import { DEFAULT_TABLE_SETTINGS, PLAYER_COUNT_RANGE, type TableSettings } from './settings.js';
 import type { BotStyle, GameConfig, GameState, Seat } from './types.js';
 import { SEATS } from './types.js';
 
 export interface SessionPlayer {
   name: string;
-  /** Computergegner, der bei weniger als 4 Spielern auffüllt. */
+  /** Computergegner, der freie Plätze auffüllt (mindestens 4 am Tisch, auf Wunsch bis 7). */
   computer: boolean;
   /** Spielstärke des Computergegners (fehlt bei Menschen; alte Spielstände: leicht). */
   level?: BotLevel;
@@ -84,15 +84,19 @@ export interface NextGame {
   seatPlayers: [number, number, number, number];
 }
 
-/** Legt eine Spielrunde an. Bei weniger als 4 Namen werden Computergegner ergänzt (Namen aus `botNames`, sonst „Computer n“). */
+/**
+ * Legt eine Spielrunde an. Freie Plätze bis `seats` (Standard und Minimum 4, höchstens 7) bekommen Computergegner
+ * (Namen aus `botNames`, sonst „Computer n“). Ab 5 am Tisch setzt reihum jemand aus.
+ */
 export function createSession(
   names: readonly string[],
   settings: TableSettings = DEFAULT_TABLE_SETTINGS,
-  options: { firstDealer?: number; levels?: readonly BotLevel[]; styles?: readonly BotStyle[]; botNames?: readonly string[] } = {},
+  options: { seats?: number; firstDealer?: number; levels?: readonly BotLevel[]; styles?: readonly BotStyle[]; botNames?: readonly string[] } = {},
 ): SessionState {
   if (names.length !== settings.playerCount) throw new Error('Anzahl Namen passt nicht zur Spieleranzahl');
   const players: SessionPlayer[] = names.map((name) => ({ name, computer: false }));
-  for (let i = 1; players.length < 4; i++) players.push({ name: options.botNames?.[i - 1] ?? `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel', ...(options.styles?.[i - 1] && options.styles[i - 1] !== 'normal' ? { style: options.styles[i - 1] } : {}) });
+  const seats = tableSize(names.length, options.seats);
+  for (let i = 1; players.length < seats; i++) players.push({ name: options.botNames?.[i - 1] ?? `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel', ...(options.styles?.[i - 1] && options.styles[i - 1] !== 'normal' ? { style: options.styles[i - 1] } : {}) });
   const owes = settings.rules.pflichtsolo;
   return {
     settings: JSON.parse(JSON.stringify(settings)) as TableSettings,
@@ -110,6 +114,18 @@ export function createSession(
   };
 }
 
+/** Teilnehmer am Tisch: mindestens 4 und alle Menschen, auf Wunsch (`seats`) mit Computern bis 7 aufgefüllt. */
+export const tableSize = (humans: number, seats = 4): number => Math.max(4, humans, Math.min(PLAYER_COUNT_RANGE.max, Math.floor(seats) || 4));
+
+/** Teilnehmer, die in diesem Spiel aussetzen: der Geber zuerst, dann seine Nachbarn rechts. Leer bei 4 am Tisch. */
+export function sittingOut(playerCount: number, seatPlayers: readonly number[]): number[] {
+  const dealer = dealerOf(playerCount, seatPlayers);
+  return Array.from({ length: playerCount }, (_, i) => (dealer - i + playerCount) % playerCount).filter((p) => !seatPlayers.includes(p));
+}
+
+/** Wer in diesem Spiel gibt: rechts von Spielsitz 0. Ab 5 am Tisch spielt er selbst nicht mit. */
+export const dealerOf = (playerCount: number, seatPlayers: readonly number[]): number => (seatPlayers[0]! - 1 + playerCount) % playerCount;
+
 /** Anzahl Gaben der Runde: Runden × Teilnehmer. Pflichtsoli zählen mit, Schmeißen und angehängte Pflichtsoli nicht. */
 export const totalDeals = (s: SessionState): number => s.settings.rounds * s.players.length;
 
@@ -121,6 +137,8 @@ function seatPlayersFor(s: SessionState, dealer: number): [number, number, numbe
 
 function configFor(s: SessionState, dealer: number, forcedPlayer: number | null): NextGame {
   const seatPlayers = seatPlayersFor(s, dealer);
+  // Ab 5 Teilnehmern spielt jeder nur 4 von n Spielen mit: Für die Computer zählt, wie viele davon ihnen noch bleiben.
+  const own = (deals: number) => Math.floor((deals * 4) / s.players.length);
   const forcedSeat = forcedPlayer === null ? -1 : seatPlayers.indexOf(forcedPlayer);
   return {
     seatPlayers,
@@ -131,8 +149,8 @@ function configFor(s: SessionState, dealer: number, forcedPlayer: number | null)
       // Wer gerade vom Computer vertreten wird, schuldet in diesem Spiel kein Pflichtsolo (der Computer spielt es nicht für ihn).
       owesPflichtsolo: seatPlayers.map((p) => s.owesPflichtsolo[p]! && !isStandingIn(s, p)) as GameConfig['owesPflichtsolo'],
       forcedSoloist: forcedSeat >= 0 ? (forcedSeat as Seat) : null,
-      dealsLeft: Math.max(0, totalDeals(s) - s.dealsDone - 1),
-      totalDeals: totalDeals(s),
+      dealsLeft: own(Math.max(0, totalDeals(s) - s.dealsDone - 1)),
+      totalDeals: own(totalDeals(s)),
       ...(s.settings.rules.bock && (s.bockLeft ?? 0) > 0 ? { bock: true } : {}),
       ...(s.players.some((p) => p.style) ? { botStyles: seatPlayers.map((p) => s.players[p]!.style ?? 'normal') as GameConfig['botStyles'] } : {}),
     },
@@ -199,7 +217,7 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
     if (soloLost || tie || both) bockLeft += s.players.length;
   }
   // Vertretung mitzählen; im nächsten Spiel gilt als vertreten, wer weiter vom Computer gespielt wird.
-  const standInGames = s.standIn ? s.players.map((_, i) => (s.standInGames?.[i] ?? 0) + (s.standIn![i] && report.result.scoring !== 'kein-spiel' ? 1 : 0)) : s.standInGames;
+  const standInGames = s.standIn ? s.players.map((_, i) => (s.standInGames?.[i] ?? 0) + (s.standIn![i] && next.seatPlayers.includes(i) && report.result.scoring !== 'kein-spiel' ? 1 : 0)) : s.standInGames;
   const standIn = s.excused ? s.players.map((_, i) => isStandingIn(s, i)) : s.standIn;
   let out: SessionState = {
     ...s,

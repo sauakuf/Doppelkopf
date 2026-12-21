@@ -44,6 +44,10 @@ export interface SessionState {
   /** Verbleibende Spiele einer Ramschrunde. */
   ramschDeals: number;
   finished: boolean;
+  /** Nach dem Ende der Liste weitergespielt: Was bis dahin schon gewertet wurde. */
+  booked?: { games: number; totals: number[] };
+  /** Nach dem Ende der Liste: Vorschlag, noch so viele Runden zu spielen, und welche Tischspieler dafür sind. */
+  more?: { rounds: number; yes: number[] };
 }
 
 export interface NextGame {
@@ -137,4 +141,24 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
     games: [...s.games, { report, seatPlayers: next.seatPlayers }],
     finished: dealsDone >= totalDeals(s),
   };
+}
+
+/** Doch weiterspielen: Eine beendete Liste geht um `rounds` Runden weiter; Stand, Geber und offene Bockrunden bleiben. */
+export function extendSession(s: SessionState, rounds: number): SessionState {
+  if (!s.finished) throw new Error('Die Liste ist noch nicht beendet');
+  if (!Number.isInteger(rounds) || rounds < 1) throw new Error('Ungültige Rundenzahl');
+  const { more: _, ...rest } = s;
+  return {
+    ...rest,
+    settings: { ...s.settings, rounds: s.settings.rounds + rounds },
+    finished: false,
+    booked: { games: s.games.length, totals: s.totals.slice() },
+  };
+}
+
+/** Der noch nicht gewertete Teil: ohne Weiterspielen die ganze Liste, sonst nur die Spiele seit dem letzten Ende. */
+export function unbookedPart(s: SessionState): SessionState {
+  if (!s.booked) return s;
+  const { booked, ...rest } = s;
+  return { ...rest, games: s.games.slice(booked.games), totals: s.totals.map((t, p) => t - booked.totals[p]!) };
 }

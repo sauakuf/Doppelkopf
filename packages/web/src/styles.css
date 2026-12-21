@@ -310,6 +310,19 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .demo.sidesort img:last-child { margin-right: 0; }
 @media (prefers-reduced-motion: reduce) { .banner { animation: none !important; } }
 @media (max-width: 1000px) { .chat { margin-top: 0; } }
+/* Chat neben dem Tisch an der oberen linken Ecke größer ziehen (chat-size.ts). Die Seitenspalte wird mit
+ * breiter, damit der Chat nichts verdeckt; der Tisch behält mindestens 680px. In der Höhe nimmt er höchstens
+ * den freien Platz der Spalte und schrumpft bis auf die normale Größe, wenn die Punkte mehr brauchen. */
+.chat-grip { display: none; }
+@media (min-width: 1001px) {
+  .layout { grid-template-columns: minmax(0, 1fr) clamp(270px, var(--chat-w, 270px), max(270px, 100% - 692px)); }
+  .sidecol > :not(.chat) { flex-shrink: 0; align-self: flex-end; width: 270px; }
+  .chat { position: relative; flex: 0 1 var(--chat-h, auto); }
+  .chat ol { height: auto; flex: 1 1 160px; min-height: 160px; }
+  .chat h2 { padding-left: 16px; }
+  .chat .chat-grip { position: absolute; left: 0; top: 0; display: grid; place-items: start; width: 28px; height: 28px; min-height: 0; padding: 7px; border: 0; border-radius: 14px 0 10px; background: none; color: var(--muted); cursor: nwse-resize; touch-action: none; }
+  .chat .chat-grip:hover { color: var(--accent); }
+}
 
 /* Eigene Sortierung */
 .order { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin: 6px 0; }
@@ -692,7 +705,7 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .replay-tip { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: rgba(47, 122, 58, 0.12); text-align: center; }
 .replay-tips { justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
 .replay-tips button.on { border-color: #2f7a3a; box-shadow: 0 0 0 2px rgba(47, 122, 58, 0.35); }
-.review li button.link { display: block; width: 100%; text-align: left; font: inherit; color: inherit; text-decoration: underline dotted; padding: 0; background: none; border: 0; cursor: pointer; }
+.review li button.link, .review p button.link { display: block; width: 100%; text-align: left; font: inherit; color: inherit; text-decoration: underline dotted; padding: 0; background: none; border: 0; cursor: pointer; }
 .nowrap { white-space: nowrap; display: inline-block; }
 .levels-help { margin: 4px 0 10px; }
 .levels-help summary { cursor: pointer; font-size: 0.875rem; }
@@ -954,6 +967,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .open-hand img { width: calc(var(--cw) * 0.55); margin-left: calc(var(--cw) * -0.2); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
 .from-skat { position: absolute; top: 4px; left: 50%; transform: translate(-50%, -8px); font-size: 0.6875rem; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); pointer-events: none; }
 .skat-result, .bid-panel, .declare-panel { text-align: center; }
+.skat-result .more { margin: 0; }
 .skat-result p, .bid-panel p, .declare-panel p { margin: 4px 0; }
 .skat-result .row, .bid-panel .row, .declare-panel .row { justify-content: center; }
 .bid-panel .bid-values { flex-wrap: wrap; }
@@ -1050,3 +1064,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* „Weiter“ im Übungsspiel nach langer Pause: sanftes Pulsieren, damit klar ist, dass der Tisch wartet. */
 .nudge-weiter { animation: nudge 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .nudge-weiter { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } }
+
+/* Ab 5 am Tisch: wer aussetzt, sieht statt der eigenen Hand den Spieler auf dem unteren Platz. */
+.watching .sitout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.sitout-info .seat-emoji { margin-left: 4px; }

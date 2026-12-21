@@ -1,4 +1,5 @@
 import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey, unbookedPart } from '@doppelkopf/engine';
+import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Link } from './transport';
@@ -79,7 +80,7 @@ export class SecretTable {
         vote() {},
         withdraw() {},
         presence() {},
-        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown) => {
+        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown, seats?: number) => {
           if (this.core || this.skat) return;
           if (this.game === 'skat') {
             const r = [2, 4, 8, 12].includes(rounds) ? rounds : 4;
@@ -88,7 +89,7 @@ export class SecretTable {
             this.wireSkat(skat);
             return;
           }
-          const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style, rules, tips);
+          const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style, rules, tips, seats);
           // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
           this.humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
           this.wire(core);
@@ -102,12 +103,13 @@ export class SecretTable {
     skat.subscribe(() => this.scheduleSave());
     skat.onSessionFinished = (t) => {
       if (!this.onGame) return;
-      const s = t.session;
+      // Nach „Doch weiterspielen“ nur die neuen Spiele werten.
+      const s = unbookedSkat(t.session);
       const humans = this.humans;
       const accounts = this.room.accounts();
       const deals = s.games.filter((g) => g.report.result.type !== 'eingepasst').length;
       const keys = s.players.map((p, i) => (humans.has(p.name) ? p.name : `Computer (${t.levels[i - 1] ?? 'mittel'})`));
-      const stood = t.standInGames ?? [];
+      const stood = (t.standInGames ?? []).map((n, i) => n - (t.bookedStandInGames?.[i] ?? 0));
       this.onGame({
         game: 'skat',
         keys,

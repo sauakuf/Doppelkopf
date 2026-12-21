@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type GameState, cardLabel, legalPlays, parseCardId } from '@doppelkopf/engine';
-import { type Table, actorOf, gameKeyOf } from './useTable';
+import { type Table, actorOf, gameKeyOf, isWatching } from './useTable';
 import { announcementLabel } from './labels';
 import { contractNews, schweineNews } from './hooks';
 import { dealInfo, nameOf } from './table-info';
@@ -176,6 +176,7 @@ export function trickSummary(t: Table): string {
   const a = actorOf(g);
   if (a !== null) parts.push(a === t.human ? turnText(t) ?? 'Du bist dran.' : `${name(a)} ist dran.`);
   const mine = g.tricks.filter((x) => x.winner === t.human).length;
-  if (g.phase === 'playing') parts.push(`Du hast ${mine} ${mine === 1 ? 'Stich' : 'Stiche'} und ${g.hands[t.human]!.length} Karten auf der Hand.`);
+  if (isWatching(t)) parts.push('Du setzt dieses Spiel aus.');
+  else if (g.phase === 'playing') parts.push(`Du hast ${mine} ${mine === 1 ? 'Stich' : 'Stiche'} und ${g.hands[t.human]!.length} Karten auf der Hand.`);
   return parts.join(' ');
 }

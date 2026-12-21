@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type GameState, type Play, type PlayReview, type ReservationReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
+import { ArmutLine } from './ArmutLine';
 import { Badges } from './Seats';
 import { cardSrc } from '../table-info';
 import { type GameReview, choiceGain, choiceMain } from '../review';
@@ -58,7 +59,7 @@ export interface ReplayTips {
   /** Bei einer Tipp-Stelle automatisch anhalten. */
   autoPause: boolean;
   setAutoPause: (on: boolean) => void;
-  /** Direkt an diese Stelle springen (Stichnummer). */
+  /** Direkt an diese Stelle springen (Stichnummer; 0: vor der ersten Karte). */
   startTrick?: number;
 }
 
@@ -83,7 +84,7 @@ export function Replay({
 }) {
   const steps = useMemo(() => replaySteps(game), [game]);
   const last = steps.length - 1;
-  const start = tips?.startTrick ? tipStep(game, human, tips.startTrick) : -1;
+  const start = tips?.startTrick === 0 ? 0 : tips?.startTrick ? tipStep(game, human, tips.startTrick) : -1;
   const [k, setK] = useState(Math.max(0, start));
   const [playing, setPlaying] = useState(start < 0);
   // Tipp-Stellen: Zwischenstand vor der Karte → Tipp.
@@ -101,6 +102,13 @@ export function Replay({
   const tip = tipAt.get(k) ?? tipAt.get(k - 1) ?? null;
   // Der Hinweis zur Spielwahl gehört vor die erste Karte.
   const choice = k === 0 ? (tips?.review?.choice ?? null) : null;
+  // Ebenso der Vorschlag zur Armut-Rückgabe: die besseren Karten hat man noch, die anderen liegen beim Armen.
+  const armut = k === 0 && tips?.review?.armut?.best ? tips.review.armut : null;
+  const markOf = (id: string, seat: number) => {
+    if (armut?.best) return seat === human && armut.best.includes(id) ? 'best' : armut.returned.includes(id) && !armut.best.includes(id) ? 'played' : undefined;
+    if (!tip || !tipBefore || seat !== human) return undefined;
+    return id === tip.best ? 'best' : id === tip.played ? 'played' : undefined;
+  };
   const tipBefore = tipAt.has(k);
   const s = steps[k]!;
   // Nach der 4. Karte bleibt der fertige Stich liegen, bis die nächste Karte kommt.
@@ -187,8 +195,7 @@ export function Replay({
               <div className="rp-hand" aria-label={`Karten von ${name(seat)}`}>
                 {sortHand(s.hands[seat]!, scheme, s.schweine).map((c) => {
                   const id = cardId(c);
-                  const mark = tip && tipBefore && seat === human ? (id === tip.best ? ' best' : id === tip.played ? ' played' : '') : '';
-                  return <img key={id} className={mark || undefined} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />;
+                  return <img key={id} className={markOf(id, seat)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />;
                 })}
               </div>
             </div>
@@ -202,6 +209,11 @@ export function Replay({
         {choice && (
           <p className="replay-tip">
             💡 <ChoiceLine x={choice} />
+          </p>
+        )}
+        {armut && (
+          <p className="replay-tip">
+            💡 <ArmutLine x={armut} />
           </p>
         )}
         {tip && (
@@ -232,6 +244,17 @@ export function Replay({
                 }}
               >
                 💡 Spielwahl
+              </button>
+            )}
+            {tips.review?.armut?.best && (
+              <button
+                className={armut ? 'on' : undefined}
+                onClick={() => {
+                  setPlaying(false);
+                  setK(0);
+                }}
+              >
+                💡 Armut-Rückgabe
               </button>
             )}
             {tips.review?.plays.map((x) => (

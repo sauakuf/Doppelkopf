@@ -181,7 +181,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}
       <p className="small">
-        {c.way === 'server' && c.secret ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
+        {c.way === 'server' && c.secret ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} {game !== 'skat' && 'Bis zu sieben können mitspielen, ab fünf wird reihum ausgesetzt. '}Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
         wird vertreten, bis er wieder da ist.
       </p>
       <div className="row end">

@@ -5,7 +5,7 @@
  * Wiederholung erhalten.
  */
 import { type RatingEntry, type Ratings, applyRating, rateTable } from '@doppelkopf/engine';
-import type { Declaration, GameReport, SessionState, SkatBotLevel } from '@doppelkopf/skat-engine';
+import { type Declaration, type GameReport, type SessionState, type SkatBotLevel, unbookedPart } from '@doppelkopf/skat-engine';
 
 const ARCHIVE_KEY = 'skat.archive.v1';
 const RATING_KEY = 'skat.rating.v1';
@@ -132,14 +132,15 @@ export function addListToBook(book: SkatRatingBook, list: ArchivedList): { book:
 
 /**
  * Beendete Liste speichern: Archiv (die ältesten Berichte fallen weg) und Rangliste. `id` verhindert, dass
- * dieselbe Liste zweimal zählt (z. B. nach dem Neuladen der Seite).
+ * dieselbe Liste zweimal zählt (z. B. nach dem Neuladen der Seite). Nach „Doch weiterspielen“ kommen nur
+ * die neuen Spiele dazu, als eigene Liste.
  */
 export function recordSkatList(s: SessionState, me: number, levels: readonly SkatBotLevel[], online: boolean, id: string, now = new Date()): void {
   if (!s.finished) return;
   const done = read<string[]>('skat.recorded.v1') ?? [];
   if (done.includes(id)) return;
   write('skat.recorded.v1', [id, ...done].slice(0, 50));
-  const entry = archiveEntry(s, skatKeys(s, me, levels), online, now);
+  const entry = archiveEntry(unbookedPart(s), skatKeys(s, me, levels), online, now);
   const archive = [entry, ...loadSkatArchive()].slice(0, ARCHIVE_MAX).map((l, i) => (i < REPORTS_MAX ? l : { ...l, reports: undefined }));
   write(ARCHIVE_KEY, archive);
   write(RATING_KEY, addListToBook(loadSkatRatings(), entry).book);

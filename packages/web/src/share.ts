@@ -51,7 +51,8 @@ function fromState(t: Table, g: GameState, seatPlayers: readonly number[]): Shar
     actions: g.actions,
     names: seatPlayers.map((p) => players[p]!.name),
     levels: seatPlayers.map((p) => (players[p]!.computer ? (players[p]!.level ?? 'mittel') : null)),
-    human: seatPlayers.indexOf(0) as Seat,
+    // Wer ausgesetzt hat, gibt das Spiel vom Platz der Vorhand aus weiter.
+    human: Math.max(0, seatPlayers.indexOf(0)) as Seat,
   };
 }
 

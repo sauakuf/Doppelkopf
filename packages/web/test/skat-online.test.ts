@@ -151,6 +151,23 @@ describe('Skat online: Ablauf beim Gastgeber', () => {
     expect(core.table.session.games).toHaveLength(3);
     const st = lastState(guests[0]!.got)!;
     expect((st.table as unknown as OnlineSkatTable).session.finished).toBe(true);
+
+    // Doch weiterspielen: erst, wenn beide derselben Anzahl zustimmen.
+    const anna = guests[0]!.guest;
+    anna.send({ t: 'more', rounds: 2 });
+    expect(core.table.session.more).toEqual({ rounds: 2, yes: [1] });
+    core.more(0, 1);
+    expect(core.table.session.finished).toBe(true);
+    core.more(0, 0);
+    expect(core.table.session.more).toBeUndefined();
+    anna.send({ t: 'more', rounds: 1 });
+    core.more(0, 1);
+    expect(core.table.session.finished).toBe(false);
+    expect(core.table.bookedStandInGames).toEqual(core.table.standInGames);
+    expect(core.ready).toEqual([]);
+    const view = lastState(guests[0]!.got)!.table as unknown as OnlineSkatTable;
+    expect(view.session.finished).toBe(false);
+    expect(view.game.hands[view.next.seatPlayers.indexOf(0)]!.every(isHiddenCard)).toBe(true);
   });
 
   it('zu viert setzt der Geber aus und sieht keine Karten', () => {

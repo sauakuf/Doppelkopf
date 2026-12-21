@@ -27,7 +27,10 @@ import {
   type GameAction,
   SEATS,
   botAccusation,
+  tableSize,
+  PLAYER_COUNT_RANGE,
 } from '@doppelkopf/engine';
+import { isMoreRounds, moreAgreedIn, voteMoreIn } from './more-rounds';
 import { PRESETS, sanitizeRules } from './rules';
 import { randomBotNames } from './bot-names';
 
@@ -43,8 +46,10 @@ export interface Table {
   session: SessionState;
   next: NextGame;
   game: GameState;
-  /** Spielsitz (0–3) des Menschen in diesem Spiel. */
+  /** Spielsitz (0–3) des Menschen in diesem Spiel; -1, wenn er aussetzt und zuschaut (ab 5 am Tisch, siehe `isWatching`). */
   human: Seat;
+  /** Teilnehmer-Nummer dessen, der an diesem Gerät spielt. Fehlt am eigenen Tisch (dann 0). */
+  me?: number;
   /** Vor dem nächsten Geben wird abgestimmt, ob und wie die Runde vorzeitig endet. */
   pendingVote?: boolean;
   /**
@@ -53,6 +58,18 @@ export interface Table {
    * Solo oder eine Absage gemacht hat.
    */
   pendingLevels?: Record<number, BotLevel>;
+}
+
+/** Setzt der Mensch an diesem Gerät in diesem Spiel aus? */
+export const isWatching = (t: Pick<Table, 'human'>): boolean => t.human < 0;
+
+/**
+ * Auf wessen „Weiter“ nach dem Spiel gewartet wird: auf die (verbundenen) Menschen, die mitgespielt haben.
+ * Wer ausgesetzt hat, hält den Tisch nicht auf, außer es haben nur Computer gespielt.
+ */
+export function readyNeeded(t: Pick<Table, 'next'>, humans: readonly number[]): number[] {
+  const played = humans.filter((h) => t.next.seatPlayers.includes(h));
+  return played.length ? played : [...humans];
 }
 
 /** Wer gerade handeln muss (auch in den Armut-Phasen), oder null. */
@@ -90,12 +107,13 @@ function startGame(session: SessionState, seed: number): Table | null {
   return { session, next, game, human: next.seatPlayers.indexOf(0) as Seat };
 }
 
-/** Neuer Tisch: der Mensch (Index 0) gegen drei Computergegner. */
 /** Einstellungen beim Anlegen einer Runde. */
 export interface RoundOptions {
-  /** Stärke von Computer 1–3. */
+  /** Teilnehmer am Tisch, 4–7 (Standard 4). Freie Plätze bekommen Computer; ab 5 wird reihum ausgesetzt. */
+  seats?: number;
+  /** Stärke der Computer, der Reihe nach (fehlende: Mittel). */
   levels?: BotLevel[];
-  /** Spielweise (Persönlichkeit) von Computer 1–3. */
+  /** Spielweise (Persönlichkeit) der Computer, der Reihe nach. */
   styles?: BotStyle[];
   /** Spielregeln der Runde (Standard: Hausregeln mit Pflichtsolo). */
   rules?: RuleSet;
@@ -126,10 +144,12 @@ export function levelOf(t: Table, seat: Seat): BotLevel {
   return (level as string) === 'profi2' ? 'profi' : level;
 }
 
+/** Neuer Tisch: der Mensch (Index 0) gegen Computergegner (drei, auf Wunsch bis sechs). */
 export function newTable(name: string, rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: 1, rounds, rules });
-  const session = createSession([name || 'Du'], settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(3, [name], createRng(seed ^ 0x5eed)) });
+  const seats = tableSize(1, opts.seats);
+  const session = createSession([name || 'Du'], settings, { seats, firstDealer: seed % seats, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(seats - 1, [name], createRng(seed ^ 0x5eed)) });
   return startGame(session, seed)!;
 }
 
@@ -139,7 +159,7 @@ export function onlineRules(winChance: number[] = [], moveTimeSec = 0, base: unk
   return {
     ...sanitizeRules(base),
     winChancePlayers: [...new Set(winChance)].sort(),
-    tipsPlayers: [...new Set(tips)].filter((x) => Number.isInteger(x) && x >= 0 && x < 4).sort(),
+    tipsPlayers: [...new Set(tips)].filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max).sort(),
     moveTimeSec: [0, 30, 60, 120].includes(moveTimeSec) ? moveTimeSec : 0,
   };
 }
@@ -164,7 +184,8 @@ export function undoLastPlay(t: Table): Table | null {
 export function newOnlineTable(names: string[], rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: names.length, rounds, rules });
-  const session = createSession(names, settings, { firstDealer: seed % 4, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(4 - names.length, names, createRng(seed ^ 0x5eed)) });
+  const seats = tableSize(names.length, opts.seats);
+  const session = createSession(names, settings, { seats, firstDealer: seed % seats, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(seats - names.length, names, createRng(seed ^ 0x5eed)) });
   return startGame(session, seed)!;
 }
 
@@ -231,37 +252,17 @@ export function quitAlone(t: Table, choice: QuitChoice): Table {
   return t.game.phase === 'finished' && nextGame(recordGame(session, t.game, t.next)) === null ? advance(out) : out;
 }
 
-/** Auswahl beim Weiterspielen nach dem Rundenende (Anzahl weiterer Runden). */
-export const MORE_ROUNDS = [1, 2, 4, 8, 16] as const;
-
 /** Nach dem Rundenende doch weiterspielen: noch `rounds` Runden, gleich das nächste Spiel geben. */
 export function playOn(t: Table, rounds: number, seed = randomSeed()): Table {
-  if (!t.session.finished || t.session.replay || !(MORE_ROUNDS as readonly number[]).includes(rounds)) return t;
+  if (!t.session.finished || t.session.replay || !isMoreRounds(rounds)) return t;
   return startGame(extendSession(t.session, rounds), seed) ?? t;
 }
 
-/**
- * Online: Teilnehmer `p` möchte noch `rounds` Runden weiterspielen (0 = doch nicht). Eine andere Anzahl
- * ist ein neuer Vorschlag, dem die anderen neu zustimmen müssen.
- */
-export function voteMore(t: Table, p: number, rounds: number): Table {
-  const s = t.session;
-  if (!s.finished || s.replay || !s.players[p] || s.players[p]!.computer) return t;
-  const { more, ...rest } = s;
-  if (rounds === 0) {
-    const yes = (more?.yes ?? []).filter((x) => x !== p);
-    return { ...t, session: more && yes.length ? { ...rest, more: { ...more, yes } } : rest };
-  }
-  if (!(MORE_ROUNDS as readonly number[]).includes(rounds)) return t;
-  const yes = more?.rounds === rounds ? [...new Set([...more.yes, p])] : [p];
-  return { ...t, session: { ...rest, more: { rounds, yes } } };
-}
+/** Online: Teilnehmer `p` möchte noch `rounds` Runden weiterspielen (0 = doch nicht). */
+export const voteMore = (t: Table, p: number, rounds: number): Table => (t.session.replay ? t : { ...t, session: voteMoreIn(t.session, p, rounds) });
 
 /** Sind alle verbundenen Menschen fürs Weiterspielen? */
-export const moreAgreed = (t: Table, humans: readonly number[]): boolean => {
-  const more = t.session.finished ? t.session.more : undefined;
-  return !!more && humans.length > 0 && humans.every((h) => more.yes.includes(h));
-};
+export const moreAgreed = (t: Table, humans: readonly number[]): boolean => moreAgreedIn(t.session, humans);
 
 /** Spielstärke eines Computers in der laufenden Runde ändern; gilt ab dem nächsten Zug. */
 export function setBotLevel(t: Table, player: number, level: BotLevel): Table {
@@ -336,7 +337,7 @@ export function attentionOf(t: Table, ready: readonly number[], votes: readonly 
     return out;
   }
   if (t.game.phase === 'finished') {
-    for (const h of humans) if (!ready.includes(h)) out.set(h, 'ready');
+    for (const h of readyNeeded(t, humans)) if (!ready.includes(h)) out.set(h, 'ready');
     return out;
   }
   const seat = actorOf(t.game);
