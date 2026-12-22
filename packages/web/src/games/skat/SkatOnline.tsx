@@ -54,6 +54,9 @@ export function SkatOnlineFrame({ title = 'Skat', code, onSheet, onHelp, leaveLa
             {title === 'Skat' && (
               <>
                 <Check checked={prefs.bidInput} onChange={(bidInput) => updatePrefs({ bidInput })}>Beim Reizen Zahl eintippen</Check>
+                <Check checked={prefs.bidAdvice} hint="nur wenn der Tisch Tipps erlaubt; nicht zu fünft" onChange={(bidAdvice) => updatePrefs({ bidAdvice })}>
+                  Reizempfehlung zeigen
+                </Check>
                 {onHelp && <button onClick={onHelp}>Reizhilfe</button>}
                 <button onClick={() => setStats(true)}>Statistik</button>
               </>

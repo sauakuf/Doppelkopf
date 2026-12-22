@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { useSkatNews } from './skat-news';
+import { BidAdviceLine } from './BidAdviceLine';
 import { loadSkatPrefs } from './skat-prefs';
 import {
   type Card,
@@ -88,7 +89,7 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
   useBotLoop(table, waiting, skatMoveOf, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo, (t) => slowTable(t));
   useLastCard(table, waiting, skatLastCard, (a) => setTable(skatAct(table, a)));
   // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
-  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} deck={deck} onNew={onNew} onSheet={onSheet} onHelp={onHelp} tips={tips} onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
+  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} deck={deck} onNew={onNew} onSheet={onSheet} onHelp={onHelp} tips={tips} advice onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
 }
 
 export interface SkatBoardProps {
@@ -111,12 +112,14 @@ export interface SkatBoardProps {
   onHelp: () => void;
   /** Knopf „💡 Tipp“ anbieten. */
   tips?: boolean;
+  /** Darf beim Reizen eine Empfehlung stehen (wenn man sie eingeschaltet hat)? Ohne Angabe wie `tips`. */
+  advice?: boolean;
   /** Gegen Computer: Stärke eines Computers für das nächste Geben vormerken (Menü neben dem Namen). */
   onLevel?: (player: number, level: SkatBotLevel) => void;
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, onLevel }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -331,7 +334,7 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
               {tip && <span className="small" role="status">{tip.text}</span>}
             </div>
           )}
-          <ActionPanel table={table} me={me} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} />
+          <ActionPanel table={table} me={me} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} tips={advice} />
           <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {hand.map((c) => {
               const id = cardId(c);
@@ -379,7 +382,10 @@ function ActionPanel({
   name,
   onNew,
   onSheet,
+  tips,
 }: {
+  /** Darf beim Reizen eine Empfehlung stehen? */
+  tips: boolean;
   onNew?: () => void;
   onSheet: () => void;
   table: SkatTable;
@@ -463,7 +469,12 @@ function ActionPanel({
     const b = g.bidding;
     const est = maxBid(hand, f, partnerRule(g.config));
     const min = minBidOf(f);
-    const tip = <p className="small">Schätzung für dein Blatt: {est >= min ? `bis etwa ${est}` : 'eher passen'}.</p>;
+    const tip =
+      tips && f.variant === 'normal' && loadSkatPrefs().bidAdvice ? (
+        <BidAdviceLine game={g} seat={h} />
+      ) : (
+        <p className="small">Schätzung für dein Blatt: {est >= min ? `bis etwa ${est}` : 'eher passen'}.</p>
+      );
     if (b.awaitingAnswer) {
       return (
         <div className="panel bid-panel">

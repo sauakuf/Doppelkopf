@@ -127,6 +127,11 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
               {game === 'skat' && (
                 <Check checked={prefs.bidInput} onChange={(bidInput) => updatePrefs({ bidInput })}>Beim Reizen Zahl eintippen</Check>
               )}
+              {game === 'skat' && (
+                <Check checked={prefs.bidAdvice} hint="weiter reizen oder passen, mit Gewinnchance; nicht zu fünft" onChange={(bidAdvice) => updatePrefs({ bidAdvice })}>
+                  Reizempfehlung zeigen
+                </Check>
+              )}
               <div className="gear-row" role="group" aria-label="Tempo der Computer">
                 <span className="small">Tempo:</span>
                 {(['ruhig', 'normal', 'schnell'] as const).map((t) => (
