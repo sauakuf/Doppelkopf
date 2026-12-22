@@ -330,8 +330,8 @@ export class HostRoom {
     this.watchersChanged();
   }
 
-  private refuse(link: Link, text: string) {
-    link.send({ t: 'bye', text } satisfies ToClient);
+  private refuse(link: Link, text: string, mayWatch = false) {
+    link.send({ t: 'bye', text, ...(mayWatch ? { mayWatch } : {}) } satisfies ToClient);
     link.close();
   }
 
@@ -418,7 +418,8 @@ export class HostRoom {
       return;
     }
     if (this.started) {
-      return this.refuse(link, `Das Spiel läuft schon.${this.watchAllowed && this.watchable ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`);
+      const mayWatch = this.watchAllowed && this.watchable;
+      return this.refuse(link, `Das Spiel läuft schon.${mayWatch ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, mayWatch);
     }
     if (this.players.length >= this.maxPlayers) {
       return this.refuse(link, 'Der Tisch ist voll.');

@@ -128,7 +128,7 @@ export default function App() {
       ) : online?.kind === 'host' ? (
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} />
       ) : online?.kind === 'client' ? (
-        <OnlineClient s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} />
+        <OnlineClient key={online.watch ? 'zuschauen' : 'mitspielen'} s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} onWatch={setOnline} />
       ) : inDaily ? (
         <Daily prefs={prefs} onExit={() => setInDaily(false)} />
       ) : inHands ? (

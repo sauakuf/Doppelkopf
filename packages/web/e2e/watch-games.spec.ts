@@ -9,7 +9,7 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 const GAMES = [
   { id: 'schafkopf', storage: { 'schafkopf.rules.v1': '1' }, start: 'Mischen und geben', hands: 4, mine: '.skat-hand button.card', stats: 'Schafkopf-Statistik' },
-  { id: 'maumau', storage: { 'maumau.setup.v1': JSON.stringify({ seats: 6, games: 5 }) }, start: 'Austeilen', hands: 6, mine: '.mau-hand button.card', stats: 'Mau-Mau-Statistik' },
+  { id: 'maumau', storage: { 'maumau.rules.v1': '1', 'maumau.setup.v1': JSON.stringify({ seats: 6, games: 5 }) }, start: 'Austeilen', hands: 6, mine: '.mau-hand button.card', stats: 'Mau-Mau-Statistik' },
   { id: 'stiche', storage: { 'stiche.rules.v1': '1', 'stiche.setup.v1': JSON.stringify({ seats: 6, course: 'runter', top: 7 }) }, start: 'Austeilen', hands: 6, mine: '.skat-hand button.card', stats: 'Statistik Stiche ansagen' },
   { id: 'schwimmen', storage: { 'schwimmen.rules.v1': '1', 'schwimmen.setup.v1': JSON.stringify({ seats: 9, rules: { dealerChoice: false } }) }, start: /geben|Austeilen/, hands: 9, mine: '.sw-row.mine button.card', stats: 'Schwimmen-Statistik' },
 ] as const;

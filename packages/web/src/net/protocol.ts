@@ -94,7 +94,8 @@ export type ToClient =
   | { t: 'error'; text: string }
   /** Du wirst gebraucht (nur an Geräte ohne Web Push, die im Hintergrund sind): die App zeigt eine Meldung. */
   | { t: 'nudge'; kind: PushKind }
-  | { t: 'bye'; text: string };
+  /** `mayWatch`: abgewiesen, weil das Spiel schon läuft; Zuschauen geht aber. */
+  | { t: 'bye'; text: string; mayWatch?: boolean };
 
 /** Spielcode: 6 Zeichen ohne verwechselbare (0/O, 1/I/L). */
 export function newRoomCode(rng = Math.random): string {
