@@ -80,6 +80,15 @@ describe('Mau-Mau online', () => {
     expect(mauView(s.core.table, 0).game.stock.length).toBe(s.core.table.game.stock.length);
   });
 
+  it('zuschauen geht nicht', () => {
+    const { room } = setup();
+    const toHost: ((m: unknown) => void)[] = [];
+    const got: ToClient[] = [];
+    room.attach(buffered({ send: (m) => got.push(m as ToClient), listen: (cb) => toHost.push(cb), onClose() {}, close() {} }));
+    toHost.forEach((f) => f({ t: 'hello', name: 'Ben', token: 'b', watch: true, look: 'all' }));
+    expect(got).toEqual([{ t: 'bye', text: 'Bei diesem Spiel kann man nicht zuschauen.' }]);
+  });
+
   it('nimmt nur eigene und erlaubte Züge an', () => {
     const { core, anna } = setup({ ...OPTIONS, seats: 2 });
     const turn = core.table.game.turn!;

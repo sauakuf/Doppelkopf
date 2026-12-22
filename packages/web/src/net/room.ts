@@ -2,7 +2,7 @@ import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, 
 import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type WatchInfo, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type WatchInfo, QUICK_EMOJIS, type ToClient, type ToHost, canWatch, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 
 export interface RoomPlayer {
@@ -258,9 +258,8 @@ export class HostRoom {
   /** Letzter Spielstand für Zuschauer (deren Sicht entsteht erst beim Schicken). */
   private watchState: { viewOf: (look: Look) => TableView; ready: number[]; votes: number[] } | null = null;
 
-  /** Bei Bauernskat kennt auch der Besitzer seine verdeckten Karten nicht, dort gibt es keine Zuschauer. */
   private get watchable(): boolean {
-    return this.game !== 'bauernskat';
+    return canWatch(this.game);
   }
 
   watchInfo(): Required<WatchInfo> {
@@ -286,7 +285,7 @@ export class HostRoom {
   private watch(link: Link, name: string, token: string, look: unknown): boolean {
     if (token && this.players.some((p, i) => i >= this.firstRemote && p.token === token)) return false;
     const known = token ? this.watchers.find((w) => w.token === token) : undefined;
-    if (!this.watchable) this.refuse(link, 'Beim Bauernskat kann man nicht zuschauen.');
+    if (!this.watchable) this.refuse(link, `${this.game === 'bauernskat' ? 'Beim Bauernskat' : 'Bei diesem Spiel'} kann man nicht zuschauen.`);
     else if (!this.watchAllowed) this.refuse(link, 'An diesem Tisch sind keine Zuschauer erlaubt.');
     else if (known) {
       const old = known.link;

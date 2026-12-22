@@ -7,7 +7,7 @@ import { type LiveLink, reconnecting } from '../net/reconnect';
 import { hidden } from '../net/useHostRoom';
 import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
 import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
-import { type CardGame, type Look, newRoomCode, normalizeCode } from '../net/protocol';
+import { type CardGame, type Look, canWatch, newRoomCode, normalizeCode } from '../net/protocol';
 import { pushHello, sendPush, showLocalNotice } from '../push';
 
 /** Testhilfe: eigener PeerJS-Vermittler über ?peer=host:port */
@@ -176,13 +176,13 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join()}>
           Beitreten
         </button>
-        {game !== 'bauernskat' && (
+        {canWatch(game) && (
           <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join(true)}>
             Zuschauen
           </button>
         )}
       </div>
-      {game !== 'bauernskat' && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
+      {canWatch(game) && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
       {!name && <p className="small">Gib zuerst deinen Namen ein.</p>}
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}
