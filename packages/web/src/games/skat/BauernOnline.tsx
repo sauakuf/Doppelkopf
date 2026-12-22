@@ -6,7 +6,9 @@ import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import { PlayOn } from '../../components/PlayOn';
+import { reloadAsHost } from '../../components/ReloadCards';
 import { setErrorContext } from '../../error-report';
+import { useLobbySound } from '../../hooks';
 import type { ToHost } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { BauernBoard, type BauernBoardProps } from './BauernScreen';
@@ -72,6 +74,7 @@ export function BauernSecretLobby({ s, names, onLeave }: { s: ClientSession; nam
 export function BauernOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => void }) {
   const [names, setNames] = useState<string[]>(s.room.names());
   const [core, setCore] = useState<BauernHostCore | null>(null);
+  useLobbySound(names, 'bauernskat', !core);
   const [netError, setNetError] = useState<string | null>(null);
   useEffect(() => {
     s.room.setHandlers({ lobby: setNames, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
@@ -116,7 +119,7 @@ function BauernHostGame({ s, core, netError, onLeave }: { s: HostSession; core: 
   const t = core.table;
   const gone = s.room.isOnline(1) ? [] : [1];
   return (
-    <SkatOnlineFrame title="Bauernskat" code={s.code} leaveLabel="Online-Tisch schließen" onLeave={onLeave}>
+    <SkatOnlineFrame title="Bauernskat" code={s.code} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)}>
       <OnlineBoard t={t} me={0} ready={core.ready} waiting={core.waitingFor().includes(1)} act={(a) => core.act(0, a)} onNext={() => core.markReady(0, t.history.length)} onMore={(n) => core.more(0, n)} deck={prefs.deck} />
       {netError ? (
         <div className="net-note" role="status">
@@ -150,7 +153,7 @@ export function BauernClientGame({ s, st, onLeave }: { s: ClientSession; st: Cli
   const secret = s.secret || st.secret;
   const gone = st.online[other] === false ? [other] : [];
   return (
-    <SkatOnlineFrame title="Bauernskat" code={secret ? `${s.code} · geheim` : s.code} leaveLabel="Online-Tisch verlassen" onLeave={onLeave}>
+    <SkatOnlineFrame title="Bauernskat" code={secret ? `${s.code} · geheim` : s.code} leaveLabel="Online-Tisch verlassen" onLeave={onLeave} onReload={() => s.link.refresh()}>
       <OnlineBoard
         t={t}
         me={me}

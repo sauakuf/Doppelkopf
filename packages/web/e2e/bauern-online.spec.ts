@@ -93,6 +93,12 @@ for (const secret of [false, true])
     await guest.page.getByRole('button', { name: 'Nächstes Spiel' }).click();
     for (const p of both) await expect(p.getByText('Spiel 2 von 10')).toBeVisible();
 
+    // „Karten neu laden“ geht auf beiden Seiten.
+    for (const p of both) {
+      await p.getByRole('button', { name: 'Karten neu laden' }).click();
+      await expect(p.getByText('Karten sind aktuell')).toBeVisible({ timeout: 15_000 });
+    }
+
     // Anna ist weg: Till lässt sie vertreten.
     await guest.page.close();
     await host.page.getByRole('button', { name: 'Durch Computer ersetzen?' }).click();

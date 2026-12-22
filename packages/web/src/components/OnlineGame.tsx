@@ -4,6 +4,7 @@ import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
 import { DokoLobbySettings, RoomCode, useDokoLobbyChoice } from './Lobby';
 import type { Prefs } from '../prefs';
+import { useLobbySound } from '../hooks';
 import { isStandingIn } from '@doppelkopf/engine';
 import { type Table, newOnlineTable } from '../useTable';
 import { onlineRules } from '../table-logic';
@@ -11,6 +12,7 @@ import { ruleErrors } from '../rules';
 import { withOwnTag } from '../own-rules';
 import { setErrorContext } from '../error-report';
 import { AwayBar, ClientNetNote } from './AwayBar';
+import { ReloadCards, reloadAsHost } from './ReloadCards';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { ChatContext, type OnlineChat } from './Chat';
 import type { ChatMsg } from '../net/protocol';
@@ -38,6 +40,7 @@ export function inviteText(code: string, cfg: NetConfig) {
 export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
   const [names, setNames] = useState<string[]>(s.room.names());
   const [table, setTable] = useState<Table | null>(null);
+  useLobbySound(names, 'doppelkopf', !table);
   const [choice, setChoice] = useDokoLobbyChoice();
   const [netError, setNetError] = useState<string | null>(null);
   useEffect(() => {
@@ -127,7 +130,12 @@ function HostGame({
         statsMode="gastgeber"
         prefs={prefs}
         paused={paused}
-        tools={<span className="online-chip">Online · {s.code}</span>}
+        tools={
+          <>
+            <span className="online-chip">Online · {s.code}</span>
+            <ReloadCards onReload={() => reloadAsHost(s)} />
+          </>
+        }
         seatTools={<EmojiButton onPick={(e) => s.room.emoji(0, e)} />}
         menu={
           <>
@@ -165,6 +173,7 @@ function HostGame({
 /** Mitspieler: warten, dann das Spiel. */
 export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
   const st = useClientConnection(s.link, s.code);
+  useLobbySound(st.lobby, st.game ?? 'doppelkopf', !st.table && !st.skat && !st.closed);
   // Benachrichtigungen ein- oder ausgeschaltet, oder Abo für diesen Server neu angemeldet: dem Tisch sagen.
   useEffect(() => {
     const send = () => s.link.send({ t: 'push', ...pushHello(s.cfg.serverUrl) });
@@ -264,7 +273,12 @@ function ClientGame({
         statsMode={secret ? 'server' : 'mitspieler'}
         prefs={prefs}
         paused={paused}
-        tools={<span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>}
+        tools={
+          <>
+            <span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>
+            <ReloadCards onReload={() => s.link.refresh()} />
+          </>
+        }
         seatTools={<EmojiButton onPick={(e) => s.link.send({ t: 'emoji', e })} />}
         menu={
           <>

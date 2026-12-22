@@ -18,6 +18,8 @@ export type ToHost =
   | { t: 'away'; away: boolean }
   /** Benachrichtigungen ein- oder ausgeschaltet (während man am Tisch sitzt). */
   | { t: 'push'; push?: string; nudge?: boolean }
+  /** „Karten neu laden“ oder Prüfung der Verbindung: Der Gastgeber schickt den letzten Stand (`state` oder `lobby`) noch einmal. */
+  | { t: 'sync' }
   | { t: 'act'; action: GameAction }
   | { t: 'ready'; game: number }
   | { t: 'quit'; wanted: boolean }

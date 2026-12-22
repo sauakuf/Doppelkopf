@@ -145,6 +145,8 @@ export class HostRoom {
       const player = me();
       if (player < 0) return;
       switch (m.t) {
+        case 'sync':
+          return this.sync(player);
         case 'act':
           return this.handlers.act(player, m.action);
         case 'ready':
@@ -535,6 +537,17 @@ export class HostRoom {
   /** Bisherige Chatzeilen (für die Anzeige des Gastgebers beim Einstieg). */
   chatLines(): ChatMsg[] {
     return this.chatLog;
+  }
+
+  /** Ein Mitspieler möchte alles neu: Platz, letzter Stand (im Warteraum die Namen) und Chat. */
+  private sync(player: number) {
+    const link = this.players[player]!.link;
+    if (!link) return;
+    link.send({ t: 'welcome', player, ...this.gameTag() } satisfies ToClient);
+    const last = this.last.get(player);
+    if (last) link.send(last);
+    else link.send({ t: 'lobby', names: this.names(), ...this.gameTag() } satisfies ToClient);
+    if (this.chatLog.length) link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
   }
 
   /** Letzten Stand noch einmal an alle Verbundenen (nach einer Unterbrechung des Gastgebers). */
