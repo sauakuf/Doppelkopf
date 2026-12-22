@@ -8,6 +8,7 @@ import { SwitchGameButton } from '../skat/GamePicker';
 import { SKAT_DECKS } from '../skat/cards';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { RulesDialog, SchafkopfSetup, SheetDialog } from './SchafkopfDialogs';
+import { SchafkopfPractice } from './SchafkopfPractice';
 import { SchafkopfScreen } from './SchafkopfScreen';
 import { type SchafkopfTable, loadTable, newTable, saveTable } from './table';
 
@@ -26,8 +27,13 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
   const [rules, setRules] = useState(() => !seenBefore(RULES_SEEN));
   const [open, setOpen] = useState<'setup' | 'sheet' | 'settings' | null>(null);
   const close = () => setOpen(null);
+  const [practice, setPractice] = useState(false);
+  const closeRules = () => {
+    setRules(false);
+    writeFlag(RULES_SEEN, true);
+  };
   // Ohne laufendes Spiel gleich die Einstellungen der Runde zeigen (nach den Regeln).
-  const setup = open === 'setup' || (!table && !rules);
+  const setup = open === 'setup' || (!table && !rules && !practice);
   const { deck, tempo, tips } = prefs;
   return (
     <div className="app skat-app">
@@ -36,23 +42,37 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
         <div className="info" />
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
-          {table && <button onClick={() => setOpen('sheet')}>Spielliste</button>}
+          {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Spielliste</button>}
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            <button onClick={() => setOpen('setup')}>Neue Runde</button>
+            <button
+              onClick={() => {
+                setPractice(false);
+                setOpen('setup');
+              }}
+            >
+              Neue Runde
+            </button>
             <button onClick={onOnline}>Online spielen</button>
             <button onClick={() => setRules(true)}>Regeln lernen</button>
+            {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
           </GearMenu>
         </div>
       </header>
-      {table && <SchafkopfScreen table={table} setTable={setTable} deck={deck} tips={tips} tempo={TEMPO_FACTOR[tempo]} paused={paused || rules || setup || open !== null} onSheet={() => setOpen('sheet')} onNew={() => setOpen('setup')} />}
+      {practice && <SchafkopfPractice deck={deck} tempo={TEMPO_FACTOR[tempo]} paused={paused || rules || open !== null} onExit={() => setPractice(false)} />}
+      {table && !practice && <SchafkopfScreen table={table} setTable={setTable} deck={deck} tips={tips} tempo={TEMPO_FACTOR[tempo]} paused={paused || rules || setup || open !== null} onSheet={() => setOpen('sheet')} onNew={() => setOpen('setup')} />}
       {rules && (
         <RulesDialog
           deck={deck}
-          onClose={() => {
-            setRules(false);
-            writeFlag(RULES_SEEN, true);
-          }}
+          onClose={closeRules}
+          onPractice={
+            practice
+              ? undefined
+              : () => {
+                  closeRules();
+                  setPractice(true);
+                }
+          }
         />
       )}
       {setup && (

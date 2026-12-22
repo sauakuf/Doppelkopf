@@ -121,7 +121,7 @@ function OnlineTable({ m, me, chip, ready, waiting, act, onNext, leaveLabel, onL
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => m.players[p]!.name).join(', ')}` : undefined}
       />
       {children}
-      {rules && <SchwimmenRules deck={prefs.deck} onClose={() => setRules(false)} />}
+      {rules && <SchwimmenRules rules={m.rules} deck={prefs.deck} onClose={() => setRules(false)} />}
     </Frame>
   );
 }

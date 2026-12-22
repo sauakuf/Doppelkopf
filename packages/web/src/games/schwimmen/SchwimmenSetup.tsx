@@ -3,11 +3,14 @@ import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { Check, Select, labelled } from '../../components/Field';
 import { type Level, type Rules, BOT_LEVELS, LIVES, PLAYER_RANGE } from './engine';
+import { useSkatPrefs } from '../skat/skat-prefs';
+import { SchwimmenRulesText } from './SchwimmenRules';
 import { type Setup, loadSetup, saveSetup } from './table';
 
 const LEVEL_LABEL: Record<Level, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' };
 
 export function SetupFields({ o, onChange, humans = 1 }: { o: Setup; onChange: (o: Setup) => void; humans?: number }) {
+  const [{ deck }] = useSkatPrefs();
   const min = Math.max(PLAYER_RANGE.min, humans);
   const seats = Math.max(min, o.seats);
   const rules = (p: Partial<Rules>) => onChange({ ...o, rules: { ...o.rules, ...p } });
@@ -37,6 +40,10 @@ export function SetupFields({ o, onChange, humans = 1 }: { o: Setup; onChange: (
       <Check hint="sonst nur, wer am wenigsten hat" checked={o.rules.allLoseAt31} onChange={(allLoseAt31) => rules({ allLoseAt31 })}>
         Bei 31 verlieren alle anderen ein Leben
       </Check>
+      <details className="rules-help">
+        <summary>So geht Schwimmen</summary>
+        <SchwimmenRulesText rules={o.rules} deck={deck} />
+      </details>
     </>
   );
 }

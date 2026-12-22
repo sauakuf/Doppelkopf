@@ -14,7 +14,8 @@ import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { StBoard } from './StBoard';
-import { OptionsFields, StRules, StSheet } from './StDialogs';
+import { OptionsFields, StSheet } from './StDialogs';
+import { StRules } from './StRules';
 import { StHostCore } from './st-online';
 import { MORE_GAMES, type StOptions, type StTable, loadOptions, newStTable, saveOptions } from './st-table';
 
@@ -119,7 +120,7 @@ function OnlineTable({ t, me, code, ready, waiting, act, onNext, onMore, leaveLa
       />
       {children}
       {open === 'sheet' && <StSheet table={t} me={me} onClose={() => setOpen(null)} />}
-      {open === 'rules' && <StRules onClose={() => setOpen(null)} />}
+      {open === 'rules' && <StRules rules={t.rules} plan={t.plan} onClose={() => setOpen(null)} />}
     </div>
   );
 }

@@ -85,6 +85,37 @@ test('Schafkopf: Solo mit Tout ansagen, deutsches Blatt, Tipp', async ({ page })
   await expect(page.locator('.skat-result')).toContainText('Tout ×2');
 });
 
+test('Schafkopf: Übungsspiel aus den Regeln, mit Erklärungen bis zum Ende', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const { 'schafkopf.rules.v1': _, ...first } = storage();
+  await freshStart(page, {}, { ...first, 'doppelkopf.game.v1': 'schafkopf' });
+  await page.getByRole('button', { name: 'Übungsspiel starten' }).click();
+  const hint = page.locator('.practice-hint');
+  await expect(hint).toContainText('Zähl zuerst deine Trümpfe');
+  await shot(page, 'uebung-ansagen');
+  await page.getByRole('button', { name: 'Ruf Karo Ass' }).click();
+  await page.getByRole('button', { name: 'Rufspiel auf Karo Ass ansagen' }).click();
+  // Immer dem Vorschlag folgen; nach fremden Stichen wartet das Spiel auf „Weiter“.
+  for (let i = 0; i < 400 && !(await page.locator('.skat-result').isVisible()); i++) {
+    const next = hint.getByRole('button', { name: 'Weiter' });
+    const card = page.locator('.skat-hand button.card.tip');
+    if (await next.isVisible()) {
+      await shot(page, 'uebung-stich');
+      await next.dispatchEvent('click');
+    } else if (await card.isVisible()) {
+      await shot(page, `uebung-${await page.locator('.skat-hand button.card').count()}`);
+      await card.dispatchEvent('click');
+    } else await page.waitForTimeout(50);
+  }
+  await expect(page.locator('.skat-result')).toContainText('Dein Partner war Vroni.');
+  await shot(page, 'uebung-ende');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Zum richtigen Spiel' }).click();
+  await expect(page.getByRole('dialog', { name: 'Neue Runde Schafkopf' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 async function openOnline(page: Page, name: string) {
   await page.getByLabel('Menü und Einstellungen').click();
   await page.getByRole('button', { name: 'Online spielen' }).click();
