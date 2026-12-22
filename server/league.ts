@@ -15,8 +15,12 @@
  * (keine Gäste, keine Computer). Startwerte legt, wer die Gruppe angelegt hat, je Mitglied fest, solange das
  * Mitglied in der laufenden Saison noch nicht gespielt hat; sie gelten für Saison und Dauerwertung, wo das
  * Mitglied noch keinen Wert hat. Eine Saison endet, wenn 4 Mitglieder dafür stimmen; danach starten alle bei 120.
+ *
+ * Blatt des Tages (`daily`): je Konto und Tag ein Ergebnis, das erste zählt. Der Server spielt die Züge mit den
+ * Karten des Tages nach und rechnet selbst ab. Ob die Computer wirklich so gespielt hätten, prüft er nicht (zu teuer).
  */
 import { RATING_START, type Ratings, rateTable } from '@doppelkopf/engine';
+import { type DailyBoard, dailyDay, daysBefore, replayDaily } from '../packages/web/src/daily';
 import type { FinishedGame } from '../packages/web/src/net/secret-table';
 
 /** Minimal-Typ für `ctx.storage.sql` der Durable Objects (und den Adapter im Testserver). */
@@ -42,6 +46,10 @@ const GROUP_MIN_PLAYERS_SKAT = 3;
 /** Skat wird getrennt gewertet: eigene Wertungen mit diesem Vorsatz (z. B. `skat:global`). */
 const prefixOf = (game: unknown) => (game === 'skat' ? 'skat:' : '');
 const HISTORY_LIMIT = 500;
+/** So viele Züge hat ein Spiel höchstens (48 Karten, Vorbehalte, Ansagen; großzügig). */
+const DAILY_ACTIONS_MAX = 120;
+/** So viele Zeilen zeigt die Tagesliste höchstens. */
+const DAILY_ROWS = 500;
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 function randomCode(n: number): string {
@@ -119,6 +127,7 @@ export class League {
       `CREATE TABLE IF NOT EXISTS score (scope TEXT NOT NULL, who TEXT NOT NULL, rating REAL NOT NULL, games INTEGER NOT NULL, PRIMARY KEY (scope, who))`,
       `CREATE TABLE IF NOT EXISTS hist (id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, who TEXT NOT NULL, t INTEGER NOT NULL, r REAL NOT NULL)`,
       `CREATE INDEX IF NOT EXISTS hist_who ON hist (scope, who, id)`,
+      `CREATE TABLE IF NOT EXISTS daily (day TEXT NOT NULL, account TEXT NOT NULL, points REAL NOT NULL, eyes INTEGER NOT NULL, party TEXT NOT NULL, kind TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (day, account))`,
     ])
       sql.exec(q);
   }
@@ -356,17 +365,54 @@ export class League {
     return { scope, players, history, season: g.season };
   }
 
+  // ---------- Blatt des Tages ----------
+
+  /** Ergebnis eintragen: heute oder gestern (kurz vor Mitternacht oder ohne Internet gespielt). */
+  submitDaily(account: string, day: unknown, actions: unknown, now = Date.now()): { ok: true } {
+    const today = dailyDay(now);
+    if (typeof day !== 'string' || (day !== today && day !== daysBefore(today, 1))) throw new LeagueError(400, 'Dieser Tag ist schon abgeschlossen.');
+    if (this.rows(`SELECT 1 FROM daily WHERE day = ? AND account = ?`, day, account).length) return { ok: true };
+    if (!Array.isArray(actions) || actions.length > DAILY_ACTIONS_MAX) throw new LeagueError(400, 'Das Ergebnis passt nicht zum Blatt des Tages.');
+    let s;
+    try {
+      s = replayDaily(day, actions);
+    } catch {
+      throw new LeagueError(400, 'Das Ergebnis passt nicht zum Blatt des Tages. Vielleicht ist die App veraltet.');
+    }
+    this.sql.exec(`INSERT OR IGNORE INTO daily (day, account, points, eyes, party, kind, t) VALUES (?, ?, ?, ?, ?, ?, ?)`, day, account, s.points, s.eyes, s.party, s.kind, now);
+    return { ok: true };
+  }
+
+  /** Ergebnisse eines Tages, die besten zuerst; mit `gid` nur die Mitglieder dieser Gruppe. */
+  dailyBoard(day: unknown, gid?: string): DailyBoard {
+    if (typeof day !== 'string') throw new LeagueError(400, 'Welcher Tag?');
+    const only = gid === undefined ? '' : 'AND d.account IN (SELECT account FROM members WHERE gid = ?)';
+    const players = this.rows(
+      `SELECT d.account AS id, a.name AS name, d.points AS points, d.eyes AS eyes, d.party AS party, d.kind AS kind FROM daily d JOIN accounts a ON a.id = d.account
+       WHERE d.day = ? ${only} ORDER BY d.points DESC, d.eyes DESC, d.t LIMIT ${DAILY_ROWS}`,
+      day,
+      ...(gid === undefined ? [] : [gid]),
+    ).map((r) => ({ id: String(r.id), name: String(r.name), points: Number(r.points), eyes: Number(r.eyes), party: r.party === 're' ? ('re' as const) : ('kontra' as const), kind: String(r.kind) }));
+    return { day, players };
+  }
+
   // ---------- Anfragen ----------
 
   /** POST /liga/<op> mit JSON. Antwortet mit JSON; Fehler als { error } mit passendem Status. */
   async handle(op: string, body: Record<string, unknown>): Promise<unknown> {
     if (op === 'konto-neu') return this.createAccount(body.name);
     if (op === 'rangliste' && body.scope !== 'gruppe') return this.globalBoard((await this.find(body.secret))?.id ?? null, body.game);
+    if (op === 'tages-liste' && !body.group) return this.dailyBoard(body.day);
     const me = await this.auth(body.secret);
     const gid = String(body.group ?? '');
     switch (op) {
       case 'konto':
         return { ...me, groups: this.groupsOf(me.id) };
+      case 'tages-ergebnis':
+        return this.submitDaily(me.id, body.day, body.actions);
+      case 'tages-liste':
+        this.mustMember(me.id, gid);
+        return this.dailyBoard(body.day, gid);
       case 'konto-name':
         return this.rename(me.id, body.name);
       case 'gruppe-neu':
