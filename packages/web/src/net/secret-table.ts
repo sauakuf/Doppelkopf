@@ -6,6 +6,8 @@ import { type Link, buffered } from './transport';
 import type { CardGame } from './protocol';
 import { BAUERN_PLAYERS, BauernHostCore, type SavedBauernCore, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../games/skat/bauern-online';
 import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
+import { SCHAFKOPF_PLAYERS, type SavedSchafkopfCore, SchafkopfHostCore, newOnlineTable as newOnlineSchafkopf } from '../games/schafkopf/online';
+import { sanitizeLevel as schafkopfLevel, sanitizeRounds as schafkopfRounds, sanitizeRules as schafkopfRules } from '../games/schafkopf/table';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -40,6 +42,7 @@ export interface SavedSecret {
   core?: SavedCore;
   skat?: SavedSkatCore;
   bauern?: SavedBauernCore;
+  schafkopf?: SavedSchafkopfCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
 }
@@ -59,6 +62,8 @@ export class SecretTable {
   skat: SkatHostCore | null = null;
   /** Bauernskat-Tisch (wenn mit `game: 'bauernskat'` eröffnet). Zählt nicht für die Rangliste. */
   bauern: BauernHostCore | null = null;
+  /** Schafkopf-Tisch (wenn mit `game: 'schafkopf'` eröffnet). Zählt nicht für die Rangliste. */
+  schafkopf: SchafkopfHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -79,7 +84,13 @@ export class SecretTable {
       '',
       {
         start: (setup) => {
-          if (this.core || this.skat || this.bauern) return;
+          if (this.core || this.skat || this.bauern || this.schafkopf) return;
+          if (this.game === 'schafkopf') {
+            const names = this.room.names();
+            this.humans = new Set(names);
+            this.wireSchafkopf(new SchafkopfHostCore(this.room, newOnlineSchafkopf(names, { rules: schafkopfRules(setup.rules), rounds: schafkopfRounds(setup.rounds), level: schafkopfLevel(setup.level), tips: setup.tips.length > 0 }), this.clock));
+            return;
+          }
           if (this.game === 'bauernskat') {
             const names = this.room.names();
             if (names.length !== BAUERN_PLAYERS) return;
@@ -100,7 +111,7 @@ export class SecretTable {
           this.wire(core);
         },
       },
-      { remoteHost: true, ...(game ? { game, maxPlayers: game === 'skat' ? SKAT_MAX_PLAYERS : BAUERN_PLAYERS } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
+      { remoteHost: true, ...(game ? { game, maxPlayers: game === 'skat' ? SKAT_MAX_PLAYERS : game === 'schafkopf' ? SCHAFKOPF_PLAYERS : BAUERN_PLAYERS } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
   }
 
@@ -140,6 +151,12 @@ export class SecretTable {
     this.scheduleSave();
   }
 
+  private wireSchafkopf(schafkopf: SchafkopfHostCore) {
+    schafkopf.subscribe(() => this.scheduleSave());
+    this.schafkopf = schafkopf;
+    this.scheduleSave();
+  }
+
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       const s = unbookedPart(t.session);
@@ -164,6 +181,7 @@ export class SecretTable {
     const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans] };
     if (this.skat) return { ...base, game: 'skat', skat: this.skat.snapshot() };
     if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
+    if (this.schafkopf) return { ...base, game: 'schafkopf', schafkopf: this.schafkopf.snapshot() };
     return this.core && { ...base, core: this.core.snapshot() };
   }
 
@@ -175,6 +193,7 @@ export class SecretTable {
     t.humans = new Set(saved.humans);
     if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
     else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
+    else if (saved.game === 'schafkopf') t.wireSchafkopf(SchafkopfHostCore.restore(t.room, saved.schafkopf!, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -224,6 +243,7 @@ export class SecretTable {
     this.core?.stop();
     this.skat?.stop();
     this.bauern?.stop();
+    this.schafkopf?.stop();
     if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
     this.saveTimer = null;
     this.save = undefined;

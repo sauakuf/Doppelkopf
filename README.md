@@ -7,6 +7,7 @@ Aufbau:
 
 - `packages/engine` – Spiellogik Doppelkopf mit Tests und Computergegnern
 - `packages/skat-engine` – Spiellogik Skat und Bauernskat
+- `packages/schafkopf-engine` – Spiellogik Schafkopf mit Tests und Computergegnern
 - `packages/core` – spielunabhängige Bausteine (Zufall, Rangliste, Fehler)
 - `packages/web` – Oberfläche (Vite + React), zugleich die Capacitor-Apps für Android und iOS
 - `server/` – Cloudflare Worker: Online-Tische, Server-Tische, Spielerkonten und Ligen, Push, Statistik
@@ -21,6 +22,10 @@ Partie geht es mit „Doch weiterspielen“ weiter; Skat online stimmt ab wie Do
 Server, Server-Tisch). Verdeckte Karten der Stapel verlassen den Gastgeber nicht, auch die eigenen nicht (`bauernView`).
 Nach der Ansage wartet die erste Karte 4 Sekunden (`KONTRA_MS`), damit der Gegner Kontra sagen kann. Ein Computer
 zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten lässt. Zählt nicht für die Rangliste.
+
+**Schafkopf** (zu viert, gegen Computer oder online): Spiellogik in `packages/schafkopf-engine` (eigenes README), Oberfläche in
+`packages/web/src/games/schafkopf`. Blatt, Tempo und Tipp-Knopf teilt es sich mit Skat (`skat-prefs.ts`), der Online-Tisch
+nutzt denselben Kern (`TableHost`). Zählt nicht für die Rangliste, kein Zuschauen.
 
 ## Spiellogik (`@doppelkopf/engine`)
 
