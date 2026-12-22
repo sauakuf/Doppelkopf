@@ -1,0 +1,21 @@
+{
+  "name": "@doppelkopf/stiche-engine",
+  "version": "0.1.0",
+  "description": "Spiellogik „Stiche ansagen“ (Oh Hell) für 3 bis 6 Spieler mit 52 Karten, mit Computergegnern",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@doppelkopf/core": "*"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
