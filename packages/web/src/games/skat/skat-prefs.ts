@@ -35,15 +35,17 @@ export interface SkatPrefs {
   tips: boolean;
   /** Beim Reizen zusätzlich ein Feld, in das man eine Reizzahl eintippt. */
   bidInput: boolean;
+  /** Beim Reizen empfehlen, ob man weiter reizen oder passen soll (online nur, wenn der Tisch Tipps erlaubt). */
+  bidAdvice: boolean;
 }
 export const TEMPO_FACTOR: Record<SkatPrefs['tempo'], number> = { ruhig: 1.6, normal: 1, schnell: 0.35 };
 const PREFS_KEY = 'skat.prefs.v1';
-const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true, bidInput: false };
+const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true, bidInput: false, bidAdvice: false };
 
 export function loadSkatPrefs(): SkatPrefs {
   try {
     const r = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<SkatPrefs>;
-    return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true };
+    return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true, bidAdvice: r.bidAdvice === true };
   } catch {
     return DEFAULT;
   }

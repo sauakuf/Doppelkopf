@@ -3,7 +3,7 @@
  * sieht (eigene Karten, gespielte Karten, eigener Skat), also auch am Online-Tisch mit verdeckten Karten.
  */
 import { type CardId, type GameAction, type GameState, type Seat, parseCardId } from '@doppelkopf/skat-engine';
-import { computeSkatMove } from '../../bot-client';
+import { computeBidAdvice, computeSkatMove } from '../../bot-client';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { declarationLabel } from './labels';
 
@@ -18,6 +18,9 @@ const label = (id: CardId, deck: SkatDeck) => skatCardLabel(parseCardId(id), dec
 
 export async function skatTip(g: GameState, seat: Seat, deck: SkatDeck): Promise<SkatTip | null> {
   if (g.phase === 'finished' || g.turn !== seat) return null;
+  // Beim Reizen dasselbe raten wie die Reizempfehlung (nicht zu fünft).
+  const bid = await computeBidAdvice(g, seat);
+  if (bid) return describeTip(g, bid.play ? (g.bidding.awaitingAnswer ? { type: 'hold', seat } : { type: 'bid', seat, value: bid.value }) : { type: 'pass', seat }, deck);
   const a = await computeSkatMove({ game: g, bots: [{ seat, level: 'profi' }], seed: 1000 + g.actions.length });
   return a && describeTip(g, a, deck);
 }
