@@ -133,6 +133,9 @@ const PAGES: Page[] = [
         <p>
           <b>Geber setzt aus:</b> Vier spielen mit je 11 Karten, 4 liegen im Skat. <b>Alle spielen:</b> Alle fünf spielen mit je 9 Karten, 3 liegen im Skat. Gedrückt werden so viele Karten, wie im Skat lagen. Bei Seeger-Fabian bekommt jeder Gegenspieler für ein verlorenes Spiel 30 Punkte, wenn vier spielen, und 20, wenn fünf spielen.
         </p>
+        <p>
+          <b>Mit Partner</b> (einschaltbar, wenn alle spielen): Wer das Spiel macht, ruft nach dem Drücken ein Ass, das ihm fehlt. Wer es hat, ist heimlich sein Partner, bis das Ass fällt. Beide zählen ihre Augen zusammen, der Partner bekommt oder verliert halb so viele Punkte. Hand und Null spielt man immer allein.
+        </p>
         <p className="small">Feste Regeln gibt es dafür nicht. Diese Fassung überträgt die Skatordnung auf sechs Farben, ähnlich dem Spiel SCHALK.</p>
       </>
     ),

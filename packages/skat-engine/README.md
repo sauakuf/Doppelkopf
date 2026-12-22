@@ -34,6 +34,7 @@ Hausregeln sind einzeln schaltbar.
 | `scoring` | Seeger-Fabian | `einfach` (nur Spielwert) |
 | `ramsch` | aus | Ramsch, wenn alle passen; `ramschJungfrau`, `ramschDurchmarsch` (beide an) |
 | `schieberamsch` | aus | reihum ab Vorhand Skat aufnehmen und zwei Karten weiterschieben (jedes Schieben verdoppelt) oder ungesehen weitergeben; `schiebenBuben` (aus): Buben dürfen mitgeschoben werden |
+| `partner` | aus | nur `fuenf-alle-spielen`: Der Alleinspieler darf bei Farbspiel und Grand (nicht Hand) nach dem Drücken ein fremdes Nebenfarben-Ass rufen (`Declaration.ruf`). Der Besitzer ist heimlich Partner, bis das Ass fällt (`knownPartner`). Augen und Stiche zählen zusammen, Spitzen nur beim Alleinspieler; der Partner bekommt die halben Punkte, die drei Gegner je 30 |
 | `kontra` | aus | `kontraWho`: `gereizt` (nur wer 18 gereizt hat) oder `alle`; `kontraUntil`: `erste-karte` oder `eigene-karte`; `kontraMax`: `re` oder `hirsch` (mit Bock/Supra ×8 und Hirsch/Zippe ×16) |
 | `bock` | aus | Auslöser einzeln: verlorenes Kontra-Spiel, Re, 60:60, Schneider, Schwarz, Grand Hand, überreizt; `bockStacking` nacheinander oder gleichzeitig; `ramschAfterBock` |
 
@@ -54,3 +55,14 @@ npm test -w @doppelkopf/skat-engine
 ```
 
 Noch offen: Computer für Bauernskat über den Zufallsbot hinaus, Harlekin- und Admiralsskat (bei Bedarf).
+
+## Skat zu fünft: Messung
+
+`scripts/skat-fuenf-sim.ts` lässt fünf Computer (Könner) gegeneinander spielen, alle spielen mit, je 9 Karten:
+
+| Fassung | Spiele | alle passen | Alleinspieler gewinnt |
+| --- | --- | --- | --- |
+| allein, ab 91 Augen (Standard) | 10.000 | 35 % | 73 % |
+| allein, ab 81 Augen, Computer reizen mutiger (Schwelle 6,5) | 1.500 | 15 % | 74 % |
+| mit Partner, ab 91 Augen | 4.000 | 5 % | 86 % |
+| zum Vergleich: normales Skat zu dritt | 1.500 | 14 % | 86 % |

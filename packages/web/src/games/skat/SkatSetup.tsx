@@ -86,20 +86,26 @@ function Check({ label, checked, onChange, disabled, hint }: { label: string; ch
   );
 }
 
-export function SkatRulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r: RuleSet) => void }) {
+export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { variant?: SkatVariant; rules: RuleSet; onChange: (r: RuleSet) => void }) {
   const set = (p: Partial<RuleSet>) => onChange({ ...rules, ...p });
-  const preset = PRESETS.find((p) => JSON.stringify(p.rules) === JSON.stringify(rules));
+  const preset = PRESETS.find((p) => JSON.stringify(p.rules) === JSON.stringify({ ...rules, partner: p.rules.partner }));
   return (
     <>
       <div className="choices" role="group" aria-label="Regelvorlage">
         {PRESETS.map((p) => (
-          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange(JSON.parse(JSON.stringify(p.rules)) as RuleSet)}>
+          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange({ ...(JSON.parse(JSON.stringify(p.rules)) as RuleSet), partner: rules.partner })}>
             <b>{p.name}</b>
             <span className="small">{p.text}</span>
           </button>
         ))}
       </div>
       {!preset && <p className="small">Eigene Regeln (Hausregeln).</p>}
+      {variant === 'fuenf-alle-spielen' && (
+        <>
+          <h4 className="sub">Partner</h4>
+          <Check label="Mit Partner" hint="Alleinspieler darf ein Ass rufen, dessen Besitzer heimlich mit ihm spielt; sonst einer gegen vier" checked={rules.partner} onChange={(v) => set({ partner: v })} />
+        </>
+      )}
       <label className="field">
         Wertung
         <select value={rules.scoring} onChange={(e) => set({ scoring: e.target.value as RuleSet['scoring'] })}>
@@ -223,7 +229,7 @@ export function SkatSetup({ onStart, onCancel }: { onStart: (o: SkatTableOptions
           </ul>
         </details>
         <h3 className="sub">Regeln</h3>
-        <SkatRulesEditor rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
+        <SkatRulesEditor variant={o.variant} rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
         <p className="small">Die laufende Liste wird dabei beendet.</p>
         <div className="row end sticky-foot">
           <button type="button" onClick={onCancel}>

@@ -1,5 +1,6 @@
 import { sumEyes } from './cards.js';
 import { formatOf } from './format.js';
+import { partnerOf } from './partner.js';
 import { BASE_VALUE, matadors, nullValue } from './rules.js';
 import type { BockTrigger, GameResult, GameState, Seat } from './types.js';
 import { seatsOf } from './types.js';
@@ -14,10 +15,10 @@ function eyesAndTricks(state: GameState): { eyes: number[]; tricks: number[] } {
 
 /**
  * Prämie je Gegenspieler bei verlorenem Spiel nach Seeger-Fabian: 40 zu dritt, 30 zu viert (ISkO).
- * Skat zu fünft: 30, wenn vier spielen, 20, wenn alle fünf spielen.
+ * Skat zu fünft: 30, wenn vier spielen, 20, wenn alle fünf spielen (30, wenn der Alleinspieler einen Partner hat).
  */
-export const defenderBonus = (tableSize: number, activePlayers = 3): number =>
-  activePlayers >= 5 ? 20 : activePlayers === 4 || tableSize === 4 ? 30 : 40;
+export const defenderBonus = (tableSize: number, activePlayers = 3, partner = false): number =>
+  activePlayers >= 5 && !partner ? 20 : activePlayers >= 4 || tableSize === 4 ? 30 : 40;
 
 export function eingepasstResult(state: GameState): GameResult {
   return {
@@ -54,8 +55,10 @@ function scoreSoloGame(state: GameState): GameResult {
   const d = state.declaration!;
   const { eyes, tricks } = eyesAndTricks(state);
   eyes[soloist]! += sumEyes(state.discarded);
-  const soloEyes = eyes[soloist]!;
-  const soloTricks = tricks[soloist]!;
+  // Mit Partner zählen Augen und Stiche beider zusammen.
+  const partner = partnerOf(state);
+  const soloEyes = eyes[soloist]! + (partner === null ? 0 : eyes[partner]!);
+  const soloTricks = tricks[soloist]! + (partner === null ? 0 : tricks[partner]!);
   const kontraFactor = 2 ** state.kontra.length;
   const bockFactor = state.config.bockFactor;
 
@@ -91,9 +94,12 @@ function scoreSoloGame(state: GameState): GameResult {
   const value = gameValue * kontraFactor * bockFactor;
   const listValue = won ? value : -2 * value;
   const scores = perSeat(state, (seat) => {
-    if (rules.scoring === 'einfach') return seat === soloist ? listValue : 0;
+    // Der Partner bekommt die Hälfte (Spielwert abgerundet).
+    const half = Math.floor(listValue / 2);
+    if (rules.scoring === 'einfach') return seat === soloist ? listValue : seat === partner ? half : 0;
     if (seat === soloist) return listValue + (won ? 50 : -50);
-    return won ? 0 : defenderBonus(state.config.tableSize, f.players);
+    if (seat === partner) return half + (won ? 25 : -25);
+    return won ? 0 : defenderBonus(state.config.tableSize, f.players, partner !== null);
   });
 
   const events: BockTrigger[] = [];
@@ -108,6 +114,7 @@ function scoreSoloGame(state: GameState): GameResult {
   return {
     type: 'spiel',
     soloist,
+    ...(partner === null ? {} : { partner }),
     declaration: { ...d },
     bid: state.bid,
     won,

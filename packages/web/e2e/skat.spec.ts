@@ -227,6 +227,19 @@ test.describe('Skat', () => {
     await playSkat(page, () => next.isVisible());
     await expect(page.locator('.skat-result')).toContainText(/Du (gewinnst|verlierst) Grand/);
   });
+
+  test('Skat zu fünft mit Partner: Option einschalten, die Regelvorlage lässt sie an', async ({ page }) => {
+    await freshStart(page, {}, skatStorage());
+    await switchGame(page, 'Skat');
+    const partner = page.getByRole('checkbox', { name: /^Mit Partner/ });
+    await expect(partner).toHaveCount(0);
+    await page.getByRole('button', { name: /^Zu fünft, alle spielen/ }).click();
+    await partner.check();
+    await page.getByRole('button', { name: /^Kneipe/ }).click();
+    await expect(partner).toBeChecked();
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    await playSkat(page, () => page.locator('.skat-result').isVisible());
+  });
 });
 
 test.describe('Bauernskat', () => {

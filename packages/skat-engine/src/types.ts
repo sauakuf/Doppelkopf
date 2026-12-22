@@ -24,6 +24,11 @@ export interface Declaration {
   schwarz: boolean;
   /** Offen gespielt. Farbspiel und Grand ouvert nur Hand mit Schwarz angesagt. */
   ouvert: boolean;
+  /**
+   * Skat zu fünft mit Partner (`RuleSet.partner`): Farbe des gerufenen Asses. Wer es hat, spielt mit dem
+   * Alleinspieler zusammen. Fehlt: allein.
+   */
+  ruf?: Suit;
 }
 
 /** Stufen von Kontra/Re: Kontra ×2, Re ×4, Bock (Supra) ×8, Hirsch (Zippe) ×16. */
@@ -52,6 +57,13 @@ export interface RuleSet {
   schieberamsch: boolean;
   /** Schieberamsch: Buben dürfen mitgeschoben werden. */
   schiebenBuben: boolean;
+
+  /**
+   * Nur Skat zu fünft, wenn alle spielen: Wer das Spiel macht, darf bei Farbspiel und Grand (nicht Hand) ein
+   * Ass rufen, das ihm fehlt. Der Besitzer ist sein heimlicher Partner, bis das Ass fällt. Beide zählen ihre
+   * Augen zusammen; der Partner bekommt die halben Punkte des Alleinspielers.
+   */
+  partner: boolean;
 
   /** Kontra/Re erlaubt. */
   kontra: boolean;
@@ -82,6 +94,7 @@ export const ISKO_RULES: RuleSet = {
   ramschDurchmarsch: true,
   schieberamsch: false,
   schiebenBuben: false,
+  partner: false,
   kontra: false,
   kontraWho: 'gereizt',
   kontraUntil: 'erste-karte',
@@ -173,6 +186,8 @@ export interface GameResult {
   /** 'eingepasst': alle haben gepasst und es wird neu gegeben. */
   type: 'spiel' | 'ramsch' | 'eingepasst';
   soloist: Seat | null;
+  /** Partner durch das gerufene Ass (fehlt, wenn allein gespielt wurde). */
+  partner?: Seat;
   declaration: Declaration | null;
   bid: number;
   won: boolean;

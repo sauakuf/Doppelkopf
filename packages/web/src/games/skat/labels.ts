@@ -1,5 +1,5 @@
 import { type BauernKind, type BauernResult, type Declaration, type GameKind, type GameResult, type KontraLevel, type Suit, BASE_VALUE, SUITS, matadors, nullValue, type Card } from '@doppelkopf/skat-engine';
-import { type SkatDeck, suitName } from './cards';
+import { type SkatDeck, skatCardLabel, suitName } from './cards';
 
 export function kindName(k: GameKind | BauernKind, deck: SkatDeck): string {
   if (k === 'grand') return 'Grand';
@@ -16,6 +16,7 @@ export function declarationLabel(d: Declaration, deck: SkatDeck): string {
     else if (d.schneider) parts.push('Schneider angesagt');
   }
   if (d.ouvert) parts.push('ouvert');
+  if (d.ruf) parts.push(`(Ruf: ${skatCardLabel({ suit: d.ruf, rank: 'A' }, deck)})`);
   return parts.join(' ');
 }
 
@@ -52,8 +53,9 @@ export function resultText(r: GameResult, name: (s: number) => string, deck: Ska
   const du = who === 'Du';
   const game = r.declaration ? declarationLabel(r.declaration, deck) : '';
   const verb = r.won ? (du ? 'gewinnst' : 'gewinnt') : du ? 'verlierst' : 'verliert';
-  let s = `${who} ${verb} ${game}`;
-  if (r.declaration?.kind !== 'null') s += ` mit ${r.eyes[r.soloist!]} Augen`;
+  const partner = r.partner === undefined ? '' : name(r.partner) === 'Du' ? ' mit dir als Partner' : ` mit Partner ${name(r.partner)}`;
+  let s = `${who}${partner} ${verb} ${game}`;
+  if (r.declaration?.kind !== 'null') s += ` mit ${r.eyes[r.soloist!]! + (r.partner === undefined ? 0 : r.eyes[r.partner]!)} Augen`;
   if (r.ueberreizt) s += ' (überreizt)';
   else if (r.schwarz) s += ', schwarz';
   else if (r.schneider) s += ', Schneider';
