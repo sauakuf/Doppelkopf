@@ -1,7 +1,7 @@
 import { type BotLevel, type BotStyle, type GameAction, type GameState, PLAYER_COUNT_RANGE, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, LAST_CARD_MS, isComputerSeat, lastCardPlay, levelOf, newOnlineTable, onlineRules, readyNeeded, resolveVote, withComputer, withdrawVote, moreAgreed, playOn, voteMore } from '../table-logic';
 import type { HostRoom } from './room';
-import { viewFor } from './redact';
+import { viewFor, viewForWatcher } from './redact';
 import { type SavedTable, restoreTable, serializeTable } from '../persist';
 
 /** Gespeicherter Server-Tisch: Spielstand plus „Weiter“ und Abstimmungen. */
@@ -155,7 +155,7 @@ export class HostCore {
     if (t.pendingVote && humans.length > 0 && humans.every((h) => this.votes[h])) return this.set(resolveVote(t, humans.map((h) => this.votes[h]!)));
     if (moreAgreed(t, humans)) return this.set(playOn(t, t.session.more!.rounds));
     const votes = Object.keys(this.votes).map(Number);
-    this.room.sendState((p) => viewFor(t, p), this.ready, votes, attentionOf(t, this.ready, votes));
+    this.room.sendState((p) => viewFor(t, p), this.ready, votes, attentionOf(t, this.ready, votes), (look) => viewForWatcher(t, look));
     this.schedule();
     this.onChanged?.();
   }

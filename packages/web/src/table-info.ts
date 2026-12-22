@@ -22,6 +22,16 @@ export const BACK = `${BASE}cards/back.webp`;
 /** Bildschirmposition eines Sitzes aus Sicht des Menschen: 0 unten, 1 links, 2 oben, 3 rechts. */
 export const posOf = (seat: Seat, human: Seat) => (seat - human + 4) % 4;
 
+/** Spielsitz unten am Bildschirm: der eigene; beim Zuschauen der, dem man zusieht, sonst der letzte. */
+export function bottomSeat(t: Table): Seat {
+  if (t.human >= 0) return t.human;
+  const seat = typeof t.look === 'number' ? t.next.seatPlayers.indexOf(t.look) : -1;
+  return (seat >= 0 ? seat : 3) as Seat;
+}
+
+/** Zuschauer: Liegen die Karten dieses Sitzes offen? */
+export const isOpenSeat = (t: Table, seat: Seat): boolean => t.look === 'all' || (t.look !== undefined && t.next.seatPlayers[seat] === t.look);
+
 export const POS = ['bottom', 'left', 'top', 'right'] as const;
 
 /** Name eines Tischspielers (Index in `players`); der Mensch ist immer Index 0. */

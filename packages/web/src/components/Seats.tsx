@@ -19,10 +19,12 @@ function roleLabel(g: GameState, seat: Seat): string | null {
   return null;
 }
 import { SeatEmoji } from './Emojis';
-import { BACK, POS, cardSrc, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
+import { isSpectator } from '../table-logic';
+import { BACK, POS, bottomSeat, cardSrc, isOpenSeat, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
 
-export function Badges({ g, seat, viewer }: { g: GameState; seat: Seat; viewer: Seat }) {
-  const party = knownParty(g, viewer, seat);
+export function Badges({ g, seat, viewer, spectator = false }: { g: GameState; seat: Seat; viewer: Seat; spectator?: boolean }) {
+  // Zuschauer bekommen schon genau die Parteien geschickt, die sie sehen dürfen.
+  const party = spectator ? (g.parties[seat] ?? null) : knownParty(g, viewer, seat);
   const anns = g.announcements.filter((a) => a.seat === seat);
   const both = new Set(g.announcements.map((a) => a.party)).size > 1;
   const res = g.phase === 'reservations' ? g.reservations[seat] : null;
@@ -70,7 +72,7 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
           {showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Punkte`}
         </span>
       )}
-      <Badges g={g} seat={seat} viewer={table.human} />
+      <Badges g={g} seat={seat} viewer={table.human} spectator={isSpectator(table)} />
     </div>
   );
 }
@@ -78,19 +80,23 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
 /** Gegner mit verdeckten Karten, im Tutorial auf Wunsch mit offenen. */
 export function Opponent({ table, seat, active, open = false, onLevel }: { table: Table; seat: Seat; active: boolean; open?: boolean; onLevel?: (player: number, level: BotLevel) => void }) {
   const g = table.game;
+  return (
+    <div className={`opp ${POS[posOf(seat, bottomSeat(table))]}`}>
+      <SeatInfo table={table} seat={seat} active={active} onLevel={onLevel} />
+      {open || isOpenSeat(table, seat) ? <OpenHand table={table} seat={seat} /> : <Backs n={g.hands[seat]!.length} />}
+    </div>
+  );
+}
+
+function OpenHand({ table, seat, fan = false }: { table: Table; seat: Seat; fan?: boolean }) {
+  const g = table.game;
   const scheme = g.contract?.type === 'solo' ? g.contract.kind : 'karo';
   return (
-    <div className={`opp ${POS[posOf(seat, table.human)]}`}>
-      <SeatInfo table={table} seat={seat} active={active} onLevel={onLevel} />
-      {open ? (
-        <div className="openhand" role="group" aria-label={`Karten von ${nameOf(table, seat)}`}>
-          {sortHand(g.hands[seat]!, scheme, g.schweine).map((c) => (
-            <img key={cardId(c)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />
-          ))}
-        </div>
-      ) : (
-        <Backs n={g.hands[seat]!.length} />
-      )}
+    <div className={`openhand${fan ? ' fan' : ''}`} role="group" aria-label={`Karten von ${nameOf(table, seat)}`}>
+      {sortHand(g.hands[seat]!, scheme, g.schweine).map((c) => {
+        const img = <img key={cardId(c)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />;
+        return fan ? <span key={cardId(c)}>{img}</span> : img;
+      })}
     </div>
   );
 }
@@ -105,19 +111,17 @@ function Backs({ n }: { n: number }) {
   );
 }
 
-/** Spielsitz, der beim Zuschauen unten sitzt. */
-export const WATCH_SEAT: Seat = 3;
-
-/** Statt der eigenen Hand, wenn man aussetzt: Hinweis, Spieler auf dem unteren Platz und (gegen Computer) Vorspulen. */
-export function Watching({ table, active, onLevel, onSkip, skipping, tools }: { table: Table; active: boolean; onLevel?: (player: number, level: BotLevel) => void; onSkip?: () => void; skipping?: boolean; tools?: ReactNode }) {
+/** Statt der eigenen Hand, wenn man aussetzt oder nur zuschaut (dann `look`: Auswahl der offenen Karten): Hinweis, Spieler auf dem unteren Platz und (gegen Computer) Vorspulen. */
+export function Watching({ table, active, onLevel, onSkip, skipping, tools, look }: { table: Table; active: boolean; onLevel?: (player: number, level: BotLevel) => void; onSkip?: () => void; skipping?: boolean; tools?: ReactNode; look?: ReactNode }) {
   const g = table.game;
+  const seat = bottomSeat(table);
   const gives = dealerOf(table.session.players.length, table.next.seatPlayers) === myPlayer(table);
   return (
     <div className="me watching">
-      <SeatInfo table={table} seat={WATCH_SEAT} active={active} onLevel={onLevel} />
-      <Backs n={g.hands[WATCH_SEAT]!.length} />
+      <SeatInfo table={table} seat={seat} active={active} onLevel={onLevel} />
+      {isOpenSeat(table, seat) ? <OpenHand table={table} seat={seat} fan /> : <Backs n={g.hands[seat]!.length} />}
       <div className="sitout">
-        <span>{gives ? 'Du gibst und setzt dieses Spiel aus.' : 'Du setzt dieses Spiel aus.'}</span>
+        {look ?? <span>{gives ? 'Du gibst und setzt dieses Spiel aus.' : 'Du setzt dieses Spiel aus.'}</span>}
         {onSkip && g.phase !== 'finished' && (
           <button onClick={onSkip} disabled={skipping}>
             {skipping ? 'Wird vorgespult …' : '⏩ Bis zum Ergebnis vorspulen'}

@@ -1102,6 +1102,13 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* Ab 5 am Tisch: wer aussetzt, sieht statt der eigenen Hand den Spieler auf dem unteren Platz. */
 .watching .sitout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .sitout-info .seat-emoji { margin-left: 4px; }
+/* Zuschauer: offene Karten unten als Fächer, der sich bei wenig Platz enger schiebt. */
+.watchers { color: var(--ink); font-weight: 600; }
+.openhand.fan { display: flex; width: 100%; max-width: calc(var(--cw) * 9); gap: 0; }
+.openhand.fan span { flex: 0 1 calc(var(--cw) * 0.75); min-width: 0; }
+.openhand.fan span:last-child { flex-shrink: 0; }
+.openhand.fan img { display: block; width: calc(var(--cw) * 0.75); max-width: none; }
+.look { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Online: „Karten neu laden“ */
 .reload-cards.busy svg { animation: reload-spin 0.9s linear infinite; }

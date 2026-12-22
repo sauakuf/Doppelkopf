@@ -14,6 +14,7 @@ export function AwayBar({
   away,
   replaced,
   brb = [],
+  readOnly = false,
   botVote,
   onVote,
   onBrb,
@@ -28,6 +29,8 @@ export function AwayBar({
   replaced: number[];
   /** Verbunden, aber „kurz weg“: Ein Computer spielt auf eigenen Wunsch für sie. */
   brb?: number[];
+  /** Zuschauer: nur die Hinweise, wer weg ist, ohne Abstimmungen. */
+  readOnly?: boolean;
   botVote: BotVote | null | undefined;
   onVote: (target: number, yes: boolean) => void;
   /** „Kurz weg“ zurückziehen bzw. „Ich bin zurück“ (false). */
@@ -36,10 +39,11 @@ export function AwayBar({
   levelVote?: LevelVote | null;
   onLevelVote?: (yes: boolean) => void;
 }) {
-  const selfVote = botVote?.self ? botVote : null;
-  if (!away.length && !replaced.length && !brb.length && !selfVote && !levelVote) return null;
+  const selfVote = botVote?.self && !readOnly ? botVote : null;
+  const shownLevelVote = readOnly ? null : levelVote;
+  if (!away.length && !replaced.length && !brb.length && !selfVote && !shownLevelVote) return null;
   const list = (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
-  const vote = botVote && !botVote.self && away.includes(botVote.target) ? botVote : null;
+  const vote = !readOnly && botVote && !botVote.self && away.includes(botVote.target) ? botVote : null;
   const others = brb.filter((p) => p !== me);
   const back = () => onBrb?.(false);
   return (
@@ -66,7 +70,7 @@ export function AwayBar({
             <span>
               {names[p]} hat die Verbindung verloren. Wir warten auf die Rückkehr.
             </span>
-            {!vote && (
+            {!vote && !readOnly && (
               <button onClick={() => onVote(p, true)} title="Alle anderen müssen zustimmen. Kommt der Spieler zurück, übernimmt er wieder.">
                 Durch Computer ersetzen?
               </button>
@@ -91,7 +95,7 @@ export function AwayBar({
           )}
         </div>
       )}
-      {levelVote && <LevelVoteRow names={names} me={me} vote={levelVote} onVote={onLevelVote ?? (() => {})} />}
+      {shownLevelVote && <LevelVoteRow names={names} me={me} vote={shownLevelVote} onVote={onLevelVote ?? (() => {})} />}
     </div>
   );
 }

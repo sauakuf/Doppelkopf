@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { cardId, cardLabel, currentWinningPlayIndex, tricksPerGame } from '@doppelkopf/engine';
 import { type Table, actorOf } from '../useTable';
-import { POS, cardSrc, nameOf, posOf } from '../table-info';
+import { POS, bottomSeat, cardSrc, nameOf, posOf } from '../table-info';
 import { CardMark } from './CardMark';
 
 export function Trick({ table, highlight, children, extra, onPeek }: { table: Table; highlight: boolean; children?: React.ReactNode; extra?: React.ReactNode; onPeek?: (on: boolean) => void }) {
@@ -40,7 +40,7 @@ export function Trick({ table, highlight, children, extra, onPeek }: { table: Ta
             key={cardId(p.card)}
             role="img"
             aria-label={`${name(p.seat)}: ${cardLabel(p.card)}${i === best ? (showingLast ? ', gewinnt den Stich' : ', liegt vorn') : ''}`}
-            className={`tc ${POS[posOf(p.seat, table.human)]} ${i === best ? 'best' : ''}`}
+            className={`tc ${POS[posOf(p.seat, bottomSeat(table))]} ${i === best ? 'best' : ''}`}
             style={{ zIndex: i + 1 }}
           >
             <img src={cardSrc(p.card)} alt="" draggable={false} />

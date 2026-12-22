@@ -4,12 +4,14 @@ import { type Speed, type Table, type TableControl, announcementTracker, gameKey
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type ToClient, type ToHost, mergeChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type ToClient, type WatchInfo, type ToHost, mergeChat } from './protocol';
 import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
-  /** Eigene Teilnehmer-Nummer, sobald der Gastgeber uns aufgenommen hat. */
+  /** Eigene Teilnehmer-Nummer, sobald der Gastgeber uns aufgenommen hat (-1: nur Zuschauer). */
   player: number | null;
+  /** Wer zuschaut und ob das erlaubt ist. */
+  watch: WatchInfo;
   lobby: string[];
   table: Table | null;
   ready: number[];
@@ -37,7 +39,7 @@ export interface ClientStatus {
 
 /** Online als Mitspieler: Stand vom Gastgeber anzeigen, eigene Züge hinschicken. */
 export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatus' | 'retryNow'>>, code = ''): ClientStatus {
-  const [s, setS] = useState<ClientStatus>({ player: null, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
+  const [s, setS] = useState<ClientStatus>({ player: null, watch: {}, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
   const player = useRef<number | null>(null);
   const game = useRef<CardGame | undefined>(undefined);
   useEffect(() => {
@@ -48,12 +50,12 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         player.current = m.player;
         if (m.game) game.current = m.game;
         setS((x) => ({ ...x, player: m.player, ...(m.game ? { game: m.game } : {}) }));
-      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, ...(m.game ? { game: m.game } : {}) }));
+      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), ...(m.game ? { game: m.game } : {}) }));
       else if (m.t === 'state' && game.current) {
         if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
       } else if (m.t === 'state') {
-        const t = toTable(m.table, player.current ?? 0);
-        if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
+        const t = toTable(m.table, player.current ?? 0, m.look);
+        if (t) setS((x) => ({ ...x, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
       else if (m.t === 'chat' && Array.isArray(m.lines)) setS((x) => ({ ...x, chat: mergeChat(x.chat, m.lines) }));
       else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
@@ -79,9 +81,11 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
   return s;
 }
 
-function toTable(view: TableView, me: number): Table | null {
+const watchOf = (m: WatchInfo): WatchInfo => ({ watchers: m.watchers ?? [], watchAllowed: m.watchAllowed });
+
+function toTable(view: TableView, me: number, look?: Look): Table | null {
   if (!view?.game || !view.next) return null;
-  return { ...view, me, human: view.next.seatPlayers.indexOf(me) as Seat };
+  return { ...view, me, human: view.next.seatPlayers.indexOf(me) as Seat, ...(me < 0 ? { look: look ?? 'all' } : {}) };
 }
 
 /** Steuerung wie bei einem lokalen Tisch, nur dass alles an den Gastgeber geht. */
@@ -100,6 +104,7 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
   const noop = () => {};
   const humans = table.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
   const name = (ps: number[]) => ps.map((p) => table.session.players[p]!.name).join(', ');
+  const spectator = player < 0;
   const waitingFor = readyNeeded(table, humans.filter((h) => st.online[h] !== false)).filter((h) => !st.ready.includes(h));
   return useMemo(
     () =>
@@ -129,7 +134,7 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
         nextLabel: st.ready.includes(player) && waitingFor.length ? `Warte auf ${name(waitingFor)}` : undefined,
         voteWaiting: st.votes.includes(player) ? `Deine Stimme ist abgegeben. Warte auf ${name(humans.filter((h) => !st.votes.includes(h)))}.` : undefined,
         remote: true,
-        proposeLevel: (target: number, level: BotLevel) => send({ t: 'levelvote', target, level, yes: true }),
+        proposeLevel: spectator ? undefined : (target: number, level: BotLevel) => send({ t: 'levelvote', target, level, yes: true }),
         levelVote: st.levelVote ?? null,
       }) as TableControl,
     [table, st.ready, st.online, st.votes, st.levelVote, error, speed, blockUntil, player],

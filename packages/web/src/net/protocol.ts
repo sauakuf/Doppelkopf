@@ -2,6 +2,20 @@ import type { BotLevel, BotStyle, GameAction, QuitChoice } from '@doppelkopf/eng
 import type { TableView } from './redact';
 import type { PushKind } from './push-texts';
 
+/** Wessen Karten ein Zuschauer sieht: alle, oder nur die eines Teilnehmers (Index in `session.players`). */
+export type Look = 'all' | number;
+
+export interface Watcher {
+  name: string;
+  look: Look;
+}
+
+/** Wer zuschaut und ob Zuschauer erlaubt sind. Das erfahren alle am Tisch. */
+export interface WatchInfo {
+  watchers?: Watcher[];
+  watchAllowed?: boolean;
+}
+
 /** Spiele am Online-Tisch neben Doppelkopf (ohne Angabe läuft Doppelkopf). */
 export type CardGame = 'skat' | 'bauernskat';
 export const cardGame = (x: unknown): CardGame | undefined => (x === 'skat' || x === 'bauernskat' ? x : undefined);
@@ -13,7 +27,12 @@ export type ToHost =
    * `nudge`: Die App zeigt selbst eine Meldung, solange die Verbindung steht (Android-App, ohne Web Push).
    * `away`: Seite oder App liegt gerade im Hintergrund.
    */
-  | { t: 'hello'; name: string; token: string; push?: string; nudge?: boolean; away?: boolean }
+  /** `watch`: nur zuschauen (kein Platz am Tisch); `look`: wessen Karten man dabei sehen möchte. */
+  | { t: 'hello'; name: string; token: string; push?: string; nudge?: boolean; away?: boolean; watch?: boolean; look?: Look }
+  /** Zuschauer: andere Karten zeigen. */
+  | { t: 'look'; look: Look }
+  /** Nur am Server-Tisch, von Teilnehmer 0: Zuschauer zulassen oder nicht. */
+  | { t: 'watching'; on: boolean }
   /** Seite/App in den Hintergrund (true) oder wieder vorn (false). */
   | { t: 'away'; away: boolean }
   /** Benachrichtigungen ein- oder ausgeschaltet (während man am Tisch sitzt). */
@@ -50,9 +69,10 @@ export type ToHost =
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
 export type ToClient =
   /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
+  /** Zuschauer bekommen `player` -1. */
   | { t: 'welcome'; player: number; game?: CardGame }
-  | { t: 'lobby'; names: string[]; game?: CardGame }
-  | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null }
+  | ({ t: 'lobby'; names: string[]; game?: CardGame } & WatchInfo)
+  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
   | { t: 'emoji'; player: number; e: string }
   /** Chatzeilen (neue einzeln, nach dem Zurückkommen die letzten zusammen); `id` zählt hoch, doppelte werden verworfen. */
   | { t: 'chat'; lines: ChatMsg[] }

@@ -1,5 +1,6 @@
 import { type Card, type GameAction, type GameState, type Reservation, type Seat, SEATS, knownParty } from '@doppelkopf/engine';
 import type { Table } from '../useTable';
+import type { Look } from './protocol';
 
 /** Was ein Mitspieler vom Tisch bekommt: wie `Table`, aber ohne die eigene Sitznummer. */
 export type TableView = Omit<Table, 'human'>;
@@ -81,4 +82,15 @@ function winnerOf(c: NonNullable<GameState['contract']>): Seat | null {
 export function viewFor(t: Table, player: number): TableView {
   const seat = t.next.seatPlayers.indexOf(player);
   return { session: t.session, next: t.next, game: redactGame(t.game, seat < 0 ? null : (seat as Seat)), pendingVote: t.pendingVote };
+}
+
+/**
+ * Tischstand für einen Zuschauer: alle Karten offen, oder genau die Sicht eines Teilnehmers. Setzt der gerade
+ * aus, ist nur zu sehen, was am Tisch offen liegt.
+ */
+export function viewForWatcher(t: Table, look: Look): TableView {
+  if (look !== 'all') return viewFor(t, look);
+  // Wer falsch bedient hat, verrät der Tisch auch Zuschauern nicht.
+  const game = t.game.revokes && t.game.phase !== 'finished' ? { ...t.game, revokes: [] } : t.game;
+  return { session: t.session, next: t.next, game, pendingVote: t.pendingVote };
 }

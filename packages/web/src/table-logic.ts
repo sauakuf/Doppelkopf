@@ -30,6 +30,7 @@ import {
   tableSize,
   PLAYER_COUNT_RANGE,
 } from '@doppelkopf/engine';
+import type { Look } from './net/protocol';
 import { isMoreRounds, moreAgreedIn, voteMoreIn } from './more-rounds';
 import { PRESETS, sanitizeRules } from './rules';
 import { randomBotNames } from './bot-names';
@@ -50,6 +51,8 @@ export interface Table {
   human: Seat;
   /** Teilnehmer-Nummer dessen, der an diesem Gerät spielt. Fehlt am eigenen Tisch (dann 0). */
   me?: number;
+  /** Nur Zuschauer am Online-Tisch (`me` und `human` sind dann -1): wessen Karten dieser Stand offen zeigt. */
+  look?: Look;
   /** Vor dem nächsten Geben wird abgestimmt, ob und wie die Runde vorzeitig endet. */
   pendingVote?: boolean;
   /**
@@ -60,8 +63,10 @@ export interface Table {
   pendingLevels?: Record<number, BotLevel>;
 }
 
-/** Setzt der Mensch an diesem Gerät in diesem Spiel aus? */
+/** Hat der Mensch an diesem Gerät in diesem Spiel keinen Sitz (er setzt aus oder schaut nur zu)? */
 export const isWatching = (t: Pick<Table, 'human'>): boolean => t.human < 0;
+/** Schaut nur zu, ohne Teilnehmer am Tisch zu sein? */
+export const isSpectator = (t: Pick<Table, 'look'>): boolean => t.look !== undefined;
 
 /**
  * Auf wessen „Weiter“ nach dem Spiel gewartet wird: auf die (verbundenen) Menschen, die mitgespielt haben.
