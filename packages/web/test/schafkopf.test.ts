@@ -179,6 +179,15 @@ describe('Schafkopf online', () => {
     expect(s.core.table.standIns).toEqual([]);
   });
 
+  it('Zuschauen gibt es nicht: Dafür fehlt eine eigene Ansicht', () => {
+    const { room, core } = setup();
+    const got: ToClient[] = [];
+    room.attach(buffered({ send: (m) => got.push(m as ToClient), listen: (cb) => cb({ t: 'hello', name: 'Ben', token: 'b', watch: true }), onClose: () => {}, close: () => {} }));
+    expect(got.map((m) => m.t)).toEqual(['bye']);
+    expect(room.watchers).toEqual([]);
+    core.stop();
+  });
+
   it('Server-Tisch: startet mit geprüften Einstellungen, übersteht einen Neustart', () => {
     const clock = fakeClock();
     const table = new SecretTable(clock, undefined, undefined, undefined, 'schafkopf');
