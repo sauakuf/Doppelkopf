@@ -63,7 +63,8 @@ test.describe('Skat', () => {
       for (const pick of await page.locator('select').filter({ hasText: 'Großmeister' }).all()) await pick.selectOption({ label: level });
       await page.getByRole('button', { name: 'Mischen und geben' }).click();
       const tip = page.getByRole('button', { name: '💡 Tipp' });
-      await expect(tip).toBeVisible();
+      // Reizen erst beide Computer, rechnen sie auf langsamen Rechnern zusammen bis zu zehn Sekunden.
+      await expect(tip).toBeVisible({ timeout: 30_000 });
       await tip.click();
       await expect(page.locator('.tipbar [role=status]')).toContainText(/sagen|Halten|Passen|Spielen/);
       expect((await worker).url()).toContain('bot-worker');
