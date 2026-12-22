@@ -1,25 +1,26 @@
 /**
- * Skat zu fünft (alle spielen): Computer spielen viele Spiele gegeneinander, je Spiel eine JSON-Zeile. Daraus
+ * Skat zu fünft (alle spielen; zum Vergleich auch {"variant":"normal"}): Computer spielen viele Spiele gegeneinander, je Spiel eine JSON-Zeile. Daraus
  * lässt sich ablesen, wie oft der Alleinspieler je Spielart gewinnt und wie oft alle passen.
  *
  *   npx vite-node scripts/skat-fuenf-sim.ts mittel 1 1000 '{"partner":true,"winAt":81,"suit":6.5,"grand":7}'
  *
  * Stärke, erster Seed, Anzahl; dazu wahlweise mit Partner, andere Gewinngrenze und andere Reizschwellen.
  */
-import { FORMATS, ISKO_RULES, PLAYABLE_FIVE, PLAYABLE_PARTNER, type SkatBotLevel, applyAction, createGame, createRng, dealCards, defaultConfig, skatBotAction } from '../packages/skat-engine/src/index.js';
+import { FORMATS, ISKO_RULES, PLAYABLE_FIVE, PLAYABLE_PARTNER, type SkatBotLevel, type SkatVariant, applyAction, createGame, createRng, dealCards, defaultConfig, skatBotAction } from '../packages/skat-engine/src/index.js';
 
-const variant = 'fuenf-alle-spielen';
 const [level, from, count, json] = process.argv.slice(2);
-const o = JSON.parse(json ?? '{}') as { partner?: boolean; winAt?: number; suit?: number; grand?: number };
+const o = JSON.parse(json ?? '{}') as { variant?: SkatVariant; partner?: boolean; winAt?: number; suit?: number; grand?: number };
+const variant = o.variant ?? 'fuenf-alle-spielen';
+const players = FORMATS[variant].players;
 const rules = { ...ISKO_RULES, partner: !!o.partner };
-const limits = rules.partner ? PLAYABLE_PARTNER : PLAYABLE_FIVE[variant];
-if (o.suit) limits.suit = o.suit;
-if (o.grand) limits.grand = o.grand;
+const limits = variant === 'normal' ? null : rules.partner ? PLAYABLE_PARTNER : PLAYABLE_FIVE[variant];
+if (limits && o.suit) limits.suit = o.suit;
+if (limits && o.grand) limits.grand = o.grand;
 if (o.winAt) FORMATS[variant].winAt = o.winAt;
 
 for (let seed = Number(from); seed < Number(from) + Number(count); seed++) {
   const { hands, skat } = dealCards(seed, variant);
-  let g = createGame(defaultConfig(seed % 5, rules, variant), hands, skat);
+  let g = createGame(defaultConfig(seed % players, rules, variant), hands, skat);
   const rng = createRng(seed * 7919 + 1);
   while (g.phase !== 'finished') g = applyAction(g, skatBotAction(g, g.turn!, level as SkatBotLevel, rng)!);
   const r = g.result!;
