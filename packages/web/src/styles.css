@@ -1002,6 +1002,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stack .card img { width: 100%; display: block; border-radius: 5px; }
 .stacks.mine .card.playable img { transform: translateY(-6px); }
 .gear-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.settings-card .gear-row + .gear-row { margin-top: 10px; }
 .gear-row button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 600; }
 .reiz-table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
 .reiz-table th, .reiz-table td { padding: 5px 4px; text-align: right; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
@@ -1083,6 +1084,41 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.skat4 .opp .seatinfo .badge, .table.skat5 .opp .seatinfo .badge { padding: 1px 4px; font-size: min(0.7rem, 3.1vw); }
   .table.skat5 .opp.topl .backs img, .table.skat5 .opp.topr .backs img { width: calc(var(--cw) * 0.26); margin-left: calc(var(--cw) * -0.2); }
   .trick.four, .trick.five { width: min(calc(var(--cw) * 3), 100%); }
+}
+
+/* Skat und Bauernskat: Kartengröße „Groß“ und „Sehr groß“ (Einstellungen).
+   --hw ist die Breite der Handkarten, --cw die der übrigen Karten: Sie füllt die Höhe, die neben Hand und Anzeigen bleibt,
+   und wird nie kleiner als normal. --ch muss neben --cw neu stehen, sonst gilt die Höhe von :root. */
+@media (min-width: 601px) and (min-height: 501px) {
+  .skat-app[data-cards='gross'] .table { --big: min(10vw, 16vh); }
+  .skat-app[data-cards='sehrgross'] .table { --big: min(11.5vw, 20vh); }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table {
+    --norm: clamp(46px, min(8.4vw, 11.5vh), 104px);
+    --hw: clamp(var(--norm), var(--big), 240px);
+    --cw: clamp(var(--norm), calc((100vh - 290px - var(--hw) * 1.423) / 2.45), calc(var(--hw) * 0.88));
+    --ch: calc(var(--cw) * 1.423);
+  }
+  /* Zu viert und fünft sitzt noch jemand oben: weniger Höhe für Hand und Stich. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table:is(.skat4, .skat5) {
+    --hw: clamp(var(--norm), min(var(--big), calc((100vh - 330px - var(--norm) * 3.65) / 1.423)), 240px);
+    --cw: clamp(var(--norm), calc((100vh - 330px - var(--hw) * 1.423) / 3.65), calc(var(--hw) * 0.88));
+  }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.bauern { --cw: clamp(var(--norm), calc((100vh - 320px) / 5), var(--big)); }
+  .skat-app[data-cards='gross'] .table.bauern { --big: min(10vw, 13.5vh); }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .skat-hand { --cw: var(--hw); }
+  /* Der Skat liegt links neben dem Stich statt darüber. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.skat3 { grid-template-areas: 'info info info' 'left mid right' 'me me me'; grid-template-rows: auto 1fr auto; }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.skat3 .skat-pile { grid-area: mid; place-self: start; }
+  /* Solange nichts liegt, braucht der Stich keine volle Höhe: Platz für Reizen und Ansagen. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .trick:empty { height: calc(var(--ch) * 0.5); }
+}
+@media (max-width: 600px) {
+  .skat-app[data-cards='gross'] .skat-hand { --cw: clamp(50px, min(21vw, 12vh), 96px); }
+  .skat-app[data-cards='sehrgross'] .skat-hand { --cw: clamp(54px, min(25vw, 13.5vh), 110px); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .skat-app[data-cards='gross'] .skat-hand { --cw: clamp(42px, 17vh, 82px); }
+  .skat-app[data-cards='sehrgross'] .skat-hand { --cw: clamp(44px, 19vh, 90px); }
 }
 
 /* Knopf „Spiel wechseln“ in der Kopfzeile */

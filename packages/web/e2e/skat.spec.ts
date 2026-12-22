@@ -146,6 +146,31 @@ test.describe('Skat', () => {
     await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
   });
 
+  test('Kartengröße: „Sehr groß“ macht die Karten größer, passt auf den Bildschirm und bleibt gemerkt', async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1920, height: 950 });
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    const width = () => page.locator('.skat-hand .card img').first().evaluate((e) => (e as HTMLElement).offsetWidth);
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
+    const before = await width();
+    await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    const dlg = page.getByRole('dialog', { name: 'Einstellungen' });
+    await dlg.getByPlaceholder('Einstellung suchen …').fill('Kartengröße');
+    await dlg.getByRole('group', { name: 'Kartengröße' }).getByRole('button', { name: 'Sehr groß' }).click();
+    await page.keyboard.press('Escape');
+    expect(await width()).toBeGreaterThan(before * (isMobile ? 1.2 : 1.6));
+    await page.reload();
+    await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
+    expect(await width()).toBeGreaterThan(before * (isMobile ? 1.2 : 1.6));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    // Beim Spielen liegt der Stich frei über der eigenen Hand.
+    await playUntil(page, () => page.locator('.trick .tc').first().isVisible());
+    const trick = (await page.locator('.trick').boundingBox())!;
+    const me = (await page.locator('.me').boundingBox())!;
+    expect(trick.y + trick.height).toBeLessThanOrEqual(me.y);
+  });
+
   test('Einstellungen: nur was bei Skat wirkt, dazu Blatt, Tempo und Reizen', async ({ page }) => {
     await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
