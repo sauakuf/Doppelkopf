@@ -18,7 +18,7 @@ export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => Shar
     }
     return `${intro}\n\n${code}`;
   };
-  return <TextShareButton title="Doppelkopf-Spiel" label={label} text={text} />;
+  return <TextShareButton title="Spiel teilen" shareTitle="Doppelkopf-Spiel" label={label} text={text} />;
 }
 
 /** Wenn Teilen und Zwischenablage nicht gehen: Text zum Markieren und Kopieren zeigen. */
@@ -54,13 +54,13 @@ async function shareText(title: string, text: string): Promise<'geteilt' | 'kopi
   }
 }
 
-/** Knopf, der einen Text über das Teilen-Menü des Handys weitergibt, sonst kopiert er ihn. Klappt beides nicht, steht er zum Markieren da. */
-export function TextShareButton({ text, label, title }: { text: () => string | Promise<string>; label: string; title: string }) {
+/** Knopf, der einen Text über das Teilen-Menü des Handys weitergibt, sonst kopiert er ihn. Klappt beides nicht, steht er in einem Dialog `title` zum Markieren da. */
+export function TextShareButton({ text, label, title, shareTitle = title }: { text: () => string | Promise<string>; label: string; title: string; shareTitle?: string }) {
   const [copied, setCopied] = useFlash(2500);
   const [fallback, setFallback] = useState<string | null>(null);
   const share = async () => {
     const t = await text();
-    const how = await shareText(title, t);
+    const how = await shareText(shareTitle, t);
     if (how === 'kopiert') setCopied('Kopiert');
     else if (how === 'ging nicht') setFallback(t);
   };
