@@ -1,4 +1,4 @@
-import { BOT_LEVELS, type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratingKey, sessionStats, unbookedPart } from '@doppelkopf/engine';
+import { BOT_LEVELS, type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratedSession, ratingKey, sessionStats, unbookedPart } from '@doppelkopf/engine';
 import type { Table } from './useTable';
 import { legacyLabel } from './legacy-report';
 import { readJson, writeJson } from './storage';
@@ -165,7 +165,7 @@ export function archiveRound(session: SessionState): void {
   if (!s.games.length) return;
   writeJson(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
   writeJson(STATS_KEY, mergeStats(loadStats(), sessionStats(s)));
-  writeJson(RATING_KEY, addRoundToBook(loadRatings(), s));
+  if (ratedSession(s)) writeJson(RATING_KEY, addRoundToBook(loadRatings(), s));
 }
 
 /**

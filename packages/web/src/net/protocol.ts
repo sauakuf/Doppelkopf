@@ -53,6 +53,8 @@ export type ToHost =
   | { t: 'sync' }
   | { t: 'act'; action: GameAction }
   | { t: 'ready'; game: number }
+  /** Hausregel Revanche: nach dem Spiel dieselben Karten noch einmal (zählt zugleich als „Weiter“) oder doch nicht. */
+  | { t: 'rematch'; game: number; on: boolean }
   | { t: 'quit'; wanted: boolean }
   | { t: 'vote'; choice: QuitChoice }
   | { t: 'withdraw' }

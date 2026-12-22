@@ -23,6 +23,7 @@ import {
   resolveVote,
   startOnlineTable,
   voteMore,
+  wishRematch,
   withComputer,
   withdrawQuit,
 } from '../table-logic';
@@ -88,6 +89,12 @@ export class HostCore {
         if (game !== this.table.session.games.length || this.ready.includes(p)) return;
         this.ready = [...this.ready, p];
         this.changed();
+      },
+      rematch: (p, game, on) => {
+        const t = this.table;
+        if (game !== t.session.games.length || t.game.phase !== 'finished') return;
+        if (!this.ready.includes(p)) this.ready = [...this.ready, p];
+        this.set(wishRematch(t, p, on));
       },
       quit: (p, wanted) => {
         // Nach dem Spiel zählt „Ich möchte aufhören“ zugleich als „weiter“: Sonst wartet der Tisch auf ein „Weiter“, das nicht kommt.

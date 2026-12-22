@@ -1,10 +1,7 @@
 import { type Card, type GameState, type Seat, cardId, dealerOf, nextGame, recordGame, sittingOut } from '@doppelkopf/engine';
 import { type Table } from './useTable';
-import { contractLabel as rawContractLabel } from './labels';
 
-/** Vertragsbezeichnung mit „dir“ statt „Du“, wo es grammatisch nötig ist. */
-export const contractLabel: typeof rawContractLabel = (c, name) =>
-  rawContractLabel(c, name).replace('von Du', 'von dir').replace('Du hat', 'Du hast').replace('mit Du', 'mit dir');
+export { contractLabelDu as contractLabel } from './labels';
 
 export const BASE = import.meta.env.BASE_URL;
 

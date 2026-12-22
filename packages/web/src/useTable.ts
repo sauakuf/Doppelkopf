@@ -3,6 +3,7 @@ import { type BotLevel, type GameAction, type QuitChoice, applyAction, isStandin
 import { archiveRound, saveTable } from './persist';
 import { computeBotAction } from './bot-client';
 import type { LevelVote } from './net/protocol';
+import { scriptedMove } from './saved-hands';
 import {
   ACCUSE_MS,
   type Speed,
@@ -28,6 +29,7 @@ import {
   toggleQuit,
   withdrawVote,
   undoLastPlay,
+  wishRematch,
 } from './table-logic';
 export * from './table-logic';
 
@@ -42,9 +44,11 @@ export interface TableOptions {
   autoLastCard?: boolean;
   /** Computer mit festem Zufall rechnen lassen: gleiche Züge, gleiche Antworten (Blatt des Tages). */
   botSeed?: number;
+  /** Gespeichertes Blatt: Züge von damals. Die anderen spielen sie nach, solange man selbst dieselben Karten legt. */
+  script?: readonly GameAction[];
 }
 
-export function useTable(initial: () => Table, { blockMs, paused, persist = true, autoLastCard = true, botSeed }: TableOptions) {
+export function useTable(initial: () => Table, { blockMs, paused, persist = true, autoLastCard = true, botSeed, script }: TableOptions) {
   const [table, setTable] = useState<Table>(initial);
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
@@ -126,6 +130,12 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   useEffect(() => {
     const g = table.game;
     const actor = actorOf(g);
+    const scripted = script && !paused && !hold ? scriptedMove(g, script, table.human) : null;
+    if (scripted) {
+      // Eine Ansage von damals, während man selbst dran ist, kommt sofort, damit man ihr nicht zuvorkommt.
+      const id = window.setTimeout(() => act(scripted), actor === table.human ? 0 : botDelay(g, speed, blockUntil, Date.now()));
+      return () => window.clearTimeout(id);
+    }
     // Hat ein Computer ein Falschbedienen bemerkt, ruft er zuerst (kurz nachdem die Karte liegt).
     const accusation = paused || hold ? null : botAccusationOf(table);
     if (accusation) {
@@ -148,7 +158,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
       cancelled = true;
       cleanups.forEach((f) => f());
     };
-  }, [table, speed, act, blockUntil, paused, hold, skipKey, key, botSeed]);
+  }, [table, speed, act, blockUntil, paused, hold, skipKey, key, botSeed, script]);
 
   // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
   useEffect(() => {
@@ -162,6 +172,8 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   }, [finished, table.session, persist]);
 
   const continueSession = useCallback(() => setTable((t) => advance(t)), []);
+  /** Hausregel Revanche: gegen Computer geht es gleich mit denselben Karten weiter. */
+  const rematch = useCallback((on: boolean) => setTable((t) => advance(wishRematch(t, 0, on))), []);
   // Die Computergegner schließen sich der Wahl des Menschen an.
   const vote = useCallback((choice: QuitChoice) => setTable((t) => resolveVote(t, [choice])), []);
   const withdraw = useCallback(() => setTable((t) => withdrawVote(t)), []);
@@ -176,7 +188,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   const skipGame = useCallback(() => setSkipKey(key), [key]);
   const undo = useCallback(() => setTable((t) => undoLastPlay(t) ?? t), []);
 
-  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, more, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo, skipGame, skipping: skipKey === key };
+  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, rematch, more, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo, skipGame, skipping: skipKey === key };
 }
 
 export type TableControl = ReturnType<typeof useTable> & {

@@ -1,4 +1,4 @@
-import { dealsPlayed, ownShares, ratingKey, unbookedPart } from '@doppelkopf/engine';
+import { dealsPlayed, ownShares, ratedSession, ratingKey, unbookedPart } from '@doppelkopf/engine';
 import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
@@ -213,7 +213,7 @@ export class SecretTable {
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       const s = unbookedPart(t.session);
-      this.report(s.players, (i) => ratingKey(s.players[i]!), { totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
+      if (ratedSession(s)) this.report(s.players, (i) => ratingKey(s.players[i]!), { totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
     };
     core.onChanged = () => this.scheduleSave();
     this.core = core;

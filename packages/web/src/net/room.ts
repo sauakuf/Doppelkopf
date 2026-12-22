@@ -44,6 +44,8 @@ export interface RoomHandlers {
   lobby?(names: string[]): void;
   act?(player: number, action: GameAction): void;
   ready?(player: number, game: number): void;
+  /** Hausregel Revanche: dieselben Karten noch einmal (true) oder doch nicht. */
+  rematch?(player: number, game: number, on: boolean): void;
   quit?(player: number, wanted: boolean): void;
   vote?(player: number, choice: QuitChoice): void;
   withdraw?(player: number): void;
@@ -184,6 +186,8 @@ export class HostRoom {
           return this.handlers.act?.(player, m.action);
         case 'ready':
           return this.handlers.ready?.(player, m.game);
+        case 'rematch':
+          return this.handlers.rematch?.(player, m.game, !!m.on);
         case 'quit':
           return this.handlers.quit?.(player, !!m.wanted);
         case 'vote':
