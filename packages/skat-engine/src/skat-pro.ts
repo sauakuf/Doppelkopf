@@ -9,6 +9,7 @@
  */
 import { type Card, SUITS, cardId, createDeck, eyes, sameCard } from './cards.js';
 import { formatOf } from './format.js';
+import { calledAce, winAtOf } from './partner.js';
 import { checkDeclaration, legalBids, legalKontra, legalPlays } from './game.js';
 import { createRng, shuffle } from '@doppelkopf/core';
 import { BASE_VALUE, bidValuesOf, matadors, nextBidValue } from './rules.js';
@@ -63,6 +64,9 @@ function sampler(state: GameState, seat: Seat, rng: () => number): () => World |
   const code = (c: Card) => t.codeOf[cardKey(c)]!;
   const plays = allTricks(state);
   const known: Card[] = [...state.hands[seat]!, ...plays.flat().map((p) => p.card)];
+  // Das gerufene Ass hat ein Mitspieler: Es liegt weder beim Alleinspieler noch im Skat.
+  const ruf = calledAce(state);
+  const ace = ruf && !known.some((c) => sameCard(c, ruf)) ? code(ruf) : -1;
   const soloKnows = seat === state.soloist && state.pickedUp;
   if (soloKnows) known.push(...state.discarded);
   const ouvert = !!state.declaration?.ouvert && state.soloist !== null && state.soloist !== seat;
@@ -97,7 +101,9 @@ function sampler(state: GameState, seat: Seat, rng: () => number): () => World |
           if (voidMask[s]! >> (c >> 4) & 1) ok = false;
           hands[s]!.push(c);
         }
-        if (ok) return { hands, skat: knownSkat ?? pool.slice(i) };
+        const skat = knownSkat ?? pool.slice(i);
+        if (ace >= 0 && (skat.includes(ace) || hands[state.soloist!]!.includes(ace))) ok = false;
+        if (ok) return { hands, skat };
       } else {
         const rest = pool.slice();
         for (const s of order) for (let k = 0; k < need[s]!; k++) {
@@ -105,7 +111,9 @@ function sampler(state: GameState, seat: Seat, rng: () => number): () => World |
           if (i < 0) { ok = false; break; }
           hands[s]!.push(rest.splice(i, 1)[0]!);
         }
-        if (ok) return { hands, skat: knownSkat ?? rest };
+        const skat = knownSkat ?? rest;
+        if (ace >= 0 && (skat.includes(ace) || hands[state.soloist!]!.includes(ace))) ok = false;
+        if (ok) return { hands, skat };
       }
     }
     return null;
@@ -200,10 +208,10 @@ export function targetEyes(state: GameState, seat: Seat, open = false): number {
   if (((seat === state.soloist && state.pickedUp) || open) && d.kind !== 'null') {
     const solo = state.soloist!;
     const played = allPlays(state).filter((p) => p.seat === solo);
-    const spitzen = Math.abs(matadors([...state.hands[solo]!, ...played.map((p) => p.card), ...state.discarded], d.kind));
+    const spitzen = Math.abs(matadors([...state.hands[solo]!, ...played.map((p) => p.card), ...state.discarded], d.kind, f.suits));
     schneider ||= BASE_VALUE[d.kind] * (spitzen + 1 + Number(d.hand)) < state.bid;
   }
-  return schneider ? f.totalEyes - f.schneiderAt : f.winAt;
+  return schneider ? f.totalEyes - f.schneiderAt : winAtOf(state);
 }
 
 /** Wert je erlaubter Karte, höher ist besser. */
@@ -218,12 +226,16 @@ export function scoreWorlds(state: GameState, seat: Seat, worlds: readonly World
   const t = kindTables(kind, f);
   const legal = legalPlays(state);
   const codes = legal.map((c) => t.codeOf[cardKey(c)]!);
-  let S = solvers.get(kind);
-  if (!S) solvers.set(kind, (S = new Solver(kind)));
+  const id = `${f.variant}/${kind}`;
+  let S = solvers.get(id);
+  if (!S) solvers.set(id, (S = new Solver(kind, f.players, f)));
   const solo = state.soloist!;
-  const mine = seat === solo;
   const trick = state.currentTrick!.plays.map((p) => t.codeOf[cardKey(p.card)]!);
-  const have0 = state.tricks.filter((x) => x.winner === solo).reduce((s, x) => s + x.eyes, 0);
+  // Partner des Alleinspielers: wer das gerufene Ass gelegt hat oder in dieser Verteilung hat.
+  const ruf = calledAce(state);
+  const ace = ruf ? t.codeOf[cardKey(ruf)]! : -1;
+  const shown = ruf ? allPlays(state).find((p) => sameCard(p.card, ruf))?.seat : undefined;
+  const partnerIn = (w: World): Seat | null => (!ruf ? null : (shown ?? w.hands.findIndex((h) => h.includes(ace))));
   const total = legal.map(() => 0);
   let nodes = 0;
   let used = 0;
@@ -231,8 +243,10 @@ export function scoreWorlds(state: GameState, seat: Seat, worlds: readonly World
   const room = () => Math.min(cap, Math.max(500, 2 * maxNodes - nodes - S!.nodes));
   for (const w of worlds) {
     if (used >= PRO.min && nodes > maxNodes) break;
-    const have = have0 + w.skat.reduce((sum, c) => sum + t.eyeOf[c]!, 0);
-    S.load(w.hands, [solo]);
+    const partner = partnerIn(w);
+    const mine = seat === solo || seat === partner;
+    const have = state.tricks.filter((x) => x.winner === solo || x.winner === partner).reduce((s, x) => s + x.eyes, 0) + w.skat.reduce((sum, c) => sum + t.eyeOf[c]!, 0);
+    S.load(w.hands, partner === null ? [solo] : [solo, partner]);
     /** Wie sicher erreicht der Alleinspieler `eyes` Augen, wenn jetzt Karte `c` fällt? 0, 1 oder offen. */
     const reaches = (c: number, goal: number) => {
       const r = S!.after(c, seat, trick, goal - have, room());
@@ -256,11 +270,12 @@ export function scoreWorlds(state: GameState, seat: Seat, worlds: readonly World
     nodes += S.nodes;
   }
   for (let k = 0; k < legal.length; k++) total[k]! /= Math.max(1, used);
-  const trust = mine ? PRO.rollS : PRO.rollD;
   for (const w of worlds) {
     const hands = w.hands.map((h) => h.map((c) => t.cardOf[c]!));
     const skatEyes = w.skat.reduce((sum, c) => sum + t.eyeOf[c]!, 0);
-    legal.forEach((card, k) => (total[k]! += (trust * rolloutValue(state, seat, hands, skatEyes, card)) / 100 / worlds.length));
+    const partner = partnerIn(w);
+    const trust = seat === solo || seat === partner ? PRO.rollS : PRO.rollD;
+    legal.forEach((card, k) => (total[k]! += (trust * rolloutValue(state, seat, hands, skatEyes, card, partner)) / 100 / worlds.length));
   }
   return legal.map((card, k) => ({ card, score: total[k]! }));
 }

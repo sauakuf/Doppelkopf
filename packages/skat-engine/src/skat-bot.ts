@@ -25,6 +25,7 @@ import { BASE_VALUE, isTrump, legalCards, matadors, minBidOf, nullValue, playSui
 import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
 import { allPlays, allTricks, seatsOf } from './types.js';
 import { proAction, proSetup } from './skat-pro.js';
+import { fiveAction } from './skat-five.js';
 import { godAction } from './skat-god.js';
 import { ddAtLeast } from './skat-dd.js';
 
@@ -442,9 +443,9 @@ function worldFrom(state: GameState, hands: Card[][], partner: Seat | null): Wor
   };
 }
 
-/** Normales Skat (ohne Partner): Wert der Karte `card` in einer angenommenen Verteilung, wenn danach alle nach Faustregeln weiterspielen. */
-export function rolloutValue(state: GameState, seat: Seat, hands: Card[][], skatEyes: number, card: Card): number {
-  const w = worldFrom(state, hands, null);
+/** Wert der Karte `card` in einer angenommenen Verteilung (mit Partner des Alleinspielers), wenn danach alle nach Faustregeln weiterspielen. */
+export function rolloutValue(state: GameState, seat: Seat, hands: Card[][], skatEyes: number, card: Card, partner: Seat | null = null): number {
+  const w = worldFrom(state, hands, partner);
   rollout(w, playCard(w, seat, card));
   return evaluate(w, seat, skatEyes);
 }
@@ -705,8 +706,8 @@ function wantsKontra(state: GameState, seat: Seat, level: SkatBotLevel): boolean
 
 /** Nächste Aktion des Computers für den Spieler am Zug (oder vorher ein Kontra/Re eines Computers auf `seats`). */
 export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel, rng: () => number): GameAction | null {
-  // Der Stärkste rechnet nur im normalen Skat selbst; Ramsch und Skat zu fünft spielt er wie `schwer`.
-  if (level === 'profi') return (formatOf(state).variant === 'normal' ? proAction(state, seat, rng) : null) ?? skatBotAction(state, seat, 'schwer', rng);
+  // Ramsch spielt der Stärkste wie `schwer`, zu fünft auch Kontra.
+  if (level === 'profi') return (formatOf(state).variant === 'normal' ? proAction(state, seat, rng) : fiveAction(state, seat, rng)) ?? skatBotAction(state, seat, 'schwer', rng);
   if (level === 'gott') {
     const a = formatOf(state).variant === 'normal' ? godAction(state, seat, rng) : state.turn === seat ? openSetup(state, seat, rng) : null;
     if (a) return a;
