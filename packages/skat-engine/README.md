@@ -34,6 +34,8 @@ Hausregeln sind einzeln schaltbar.
 | `scoring` | Seeger-Fabian | `einfach` (nur Spielwert) |
 | `ramsch` | aus | Ramsch, wenn alle passen; `ramschJungfrau`, `ramschDurchmarsch` (beide an) |
 | `schieberamsch` | aus | reihum ab Vorhand Skat aufnehmen und zwei Karten weiterschieben (jedes Schieben verdoppelt) oder ungesehen weitergeben; `schiebenBuben` (aus): Buben dürfen mitgeschoben werden |
+| `partner` | aus | nur `fuenf-alle-spielen`: Der Alleinspieler darf bei Farbspiel und Grand (nicht Hand) nach dem Drücken ein fremdes Nebenfarben-Ass rufen (`Declaration.ruf`). Der Besitzer ist heimlich Partner, bis das Ass fällt (`knownPartner`). Augen und Stiche zählen zusammen, Spitzen nur beim Alleinspieler; der Partner bekommt die halben Punkte, die drei Gegner je 30 |
+| `soloWinAt`, `partnerWinAt` | 61, 91 | nur `fuenf-alle-spielen`: Augen (von 180), ab denen man allein bzw. mit Partner gewinnt (`winAtOf`, Bereich `WIN_AT_RANGE`). Fehlen sie (alte Spielstände), gilt 91 |
 | `kontra` | aus | `kontraWho`: `gereizt` (nur wer 18 gereizt hat) oder `alle`; `kontraUntil`: `erste-karte` oder `eigene-karte`; `kontraMax`: `re` oder `hirsch` (mit Bock/Supra ×8 und Hirsch/Zippe ×16) |
 | `bock` | aus | Auslöser einzeln: verlorenes Kontra-Spiel, Re, 60:60, Schneider, Schwarz, Grand Hand, überreizt; `bockStacking` nacheinander oder gleichzeitig; `ramschAfterBock` |
 
@@ -54,3 +56,18 @@ npm test -w @doppelkopf/skat-engine
 ```
 
 Noch offen: Computer für Bauernskat über den Zufallsbot hinaus, Harlekin- und Admiralsskat (bei Bedarf).
+
+## Skat zu fünft: Messung
+
+`scripts/skat-fuenf-sim.ts` lässt fünf Computer (Könner) gegeneinander spielen, alle spielen mit, je 9 Karten:
+
+| Fassung | Spiele | alle passen | Alleinspieler gewinnt |
+| --- | --- | --- | --- |
+| allein, ab 61 Augen (Standard) | 12.400 | 16 % | 86 % |
+| allein, ab 91 Augen | 12.400 | 16 % | 66 % |
+| mit Partner, ab 91 Augen (Standard) | 11.600 | 5 % | 86 % |
+| zum Vergleich: normales Skat zu dritt | 12.000 | 13 % | 85 % |
+
+Die Regler in der App rechnen mit den gleichen Spielen (`packages/web/src/games/skat/win-limit-data.ts`). Die
+Computer reizen unabhängig von der eingestellten Grenze gleich mutig. Gegen echte Läufe mit Grenze 80 und 91 lagen
+die Regler höchstens 1 Prozentpunkt und 2 Punkte je Spiel daneben.

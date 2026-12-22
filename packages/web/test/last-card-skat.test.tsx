@@ -65,7 +65,7 @@ function mount<T>(start: T, view: (t: T, set: (t: T) => void, paused: boolean) =
   return { out, render };
 }
 const noop = () => {};
-const skatView = (t: SkatTable, set: (t: SkatTable) => void, paused: boolean) => <SkatScreen table={t} setTable={set} deck="franzoesisch" paused={paused} onNew={noop} onSheet={noop} />;
+const skatView = (t: SkatTable, set: (t: SkatTable) => void, paused: boolean) => <SkatScreen table={t} setTable={set} deck="franzoesisch" paused={paused} onNew={noop} onSheet={noop} onHelp={noop} />;
 const bauernView = (t: BauernTable, set: (t: BauernTable) => void, paused: boolean) => <BauernScreen table={t} setTable={set} deck="franzoesisch" paused={paused} onNew={noop} />;
 
 describe('Letzte Karte von selbst legen: Skat', () => {

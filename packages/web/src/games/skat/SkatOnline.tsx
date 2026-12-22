@@ -1,6 +1,6 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel, tablePlaces } from '@doppelkopf/skat-engine';
+import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { GearMenu } from '../../components/GameScreen';
 import { AwayBar, ClientNetNote } from '../../components/AwayBar';
@@ -13,6 +13,7 @@ import type { ToHost } from '../../net/protocol';
 import { setErrorContext } from '../../error-report';
 import { useLobbySound } from '../../hooks';
 import { SKAT_DECKS } from './cards';
+import { ReizHilfe } from './ReizHilfe';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
 import { SKAT_LEVEL_LABEL, SKAT_VARIANTS, SkatRulesEditor, loadSetup } from './SkatSetup';
@@ -35,7 +36,7 @@ export function skatInviteText(code: string, cfg: NetConfig) {
 }
 
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
-function SkatOnlineFrame({ code, onSheet, leaveLabel, onLeave, onReload, children }: { code: string; onSheet?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+function SkatOnlineFrame({ code, onSheet, onHelp, leaveLabel, onLeave, onReload, children }: { code: string; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const [stats, setStats] = useState(false);
   return (
@@ -60,6 +61,7 @@ function SkatOnlineFrame({ code, onSheet, leaveLabel, onLeave, onReload, childre
               <input type="checkbox" checked={prefs.bidInput} onChange={(e) => updatePrefs({ bidInput: e.target.checked })} />
               <span>Beim Reizen Zahl eintippen</span>
             </label>
+            {onHelp && <button onClick={onHelp}>Reizhilfe</button>}
             <button onClick={() => setStats(true)}>Statistik</button>
             <button onClick={onLeave}>{leaveLabel}</button>
           </GearMenu>
@@ -129,7 +131,7 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
         <span>Tipps erlaubt (Knopf „💡 Tipp“ für alle)</span>
       </label>
       <h3 className="sub">Regeln</h3>
-      <SkatRulesEditor rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
+      <SkatRulesEditor variant={variant} rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
     </>
   );
 }
@@ -204,6 +206,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
   const [prefs] = useSkatPrefs();
   const [, setTick] = useState(0);
   const [sheet, setSheet] = useState(false);
+  const [help, setHelp] = useState(false);
   useEffect(() => core.subscribe(() => setTick((n) => n + 1)), [core]);
   useEffect(() => s.room.onMeta(() => setTick((n) => n + 1)), [s.room]);
   core.tempo = TEMPO_FACTOR[prefs.tempo];
@@ -213,7 +216,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
   const waiting = core.waitingFor().filter((p) => p !== 0);
   const gone = names.map((_, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link);
   return (
-    <SkatOnlineFrame code={s.code} onSheet={() => setSheet(true)} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)}>
+    <SkatOnlineFrame code={s.code} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)}>
       <SkatBoard
         table={t}
         me={0}
@@ -223,6 +226,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
         nextLabel={core.ready.includes(0) && waiting.length ? `Warte auf ${waiting.map((p) => names[p]).join(', ')}` : undefined}
         deck={prefs.deck}
         onSheet={() => setSheet(true)}
+        onHelp={() => setHelp(true)}
         tips={!!t.tips}
       />
       {netError ? (
@@ -239,6 +243,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
         />
       )}
+      {help && <ReizHilfe format={formatOf(t.game)} deck={prefs.deck} onClose={() => setHelp(false)} />}
       {sheet && <ScoreSheet session={t.session} deck={prefs.deck} onClose={() => setSheet(false)} />}
     </SkatOnlineFrame>
   );
@@ -248,6 +253,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
 export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; st: ClientStatus & { player: number }; onLeave: () => void }) {
   const [prefs] = useSkatPrefs();
   const [sheet, setSheet] = useState(false);
+  const [help, setHelp] = useState(false);
   const t = st.skat as OnlineSkatTable;
   const send = (m: ToHost) => s.link.send(m);
   useRecordList(t, st.player, s.code);
@@ -262,7 +268,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
   const secret = s.secret || st.secret;
   const hostGone = !secret && st.online.length > 0 && !st.online[0];
   return (
-    <SkatOnlineFrame code={secret ? `${s.code} · geheim` : s.code} onSheet={() => setSheet(true)} leaveLabel="Online-Tisch verlassen" onLeave={onLeave} onReload={() => s.link.refresh()}>
+    <SkatOnlineFrame code={secret ? `${s.code} · geheim` : s.code} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)} leaveLabel="Online-Tisch verlassen" onLeave={onLeave} onReload={() => s.link.refresh()}>
       <SkatBoard
         table={t}
         me={st.player}
@@ -272,6 +278,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
         nextLabel={st.ready.includes(st.player) && waiting.length ? `Warte auf ${waiting.map((p) => names[p]).join(', ')}` : undefined}
         deck={prefs.deck}
         onSheet={() => setSheet(true)}
+        onHelp={() => setHelp(true)}
         tips={!!t.tips}
       />
       <ClientNetNote reconnecting={!!st.reconnecting} hostGone={hostGone}>
@@ -284,6 +291,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
           onVote={(target, yes) => send({ t: 'botvote', target, yes })}
         />
       </ClientNetNote>
+      {help && <ReizHilfe format={formatOf(t.game)} deck={prefs.deck} onClose={() => setHelp(false)} />}
       {sheet && <ScoreSheet session={t.session} deck={prefs.deck} onClose={() => setSheet(false)} />}
     </SkatOnlineFrame>
   );

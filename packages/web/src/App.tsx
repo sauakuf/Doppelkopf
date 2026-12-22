@@ -4,13 +4,13 @@ import { usePrefs } from './prefs';
 import { setFourColor } from './table-info';
 import { PrefsCtx, PrefsUpdateCtx } from './prefs-context';
 import { loadArchive, loadTable } from './persist';
-import { setOnlineTable, usePwa } from './pwa';
-import { Dialog } from './components/Dialog';
+import { setOnlineTable } from './pwa';
 import { GameScreen } from './components/GameScreen';
 import { Setup } from './components/Setup';
-import { ImportGame } from './components/Share';
+import { ShareOrImport } from './components/Share';
+import { LearnDialog } from './components/LearnDialog';
 import type { OnlineSession } from './components/Online';
-import { tableFromShared } from './share';
+import { sharedFromTable, tableFromShared } from './share';
 import { type GameChoice, loadGameChoice, saveGameChoice } from './games/skat/skat-prefs';
 import { GamePicker, SwitchGameButton } from './games/skat/GamePicker';
 import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
@@ -35,40 +35,31 @@ export default function App() {
   // Ohne gespeicherten Spielstand und beim ersten Besuch das Tutorial anbieten.
   const [offerOpen, setOfferOpen] = useState(() => !saved && !tutorialOffered() && loadGameChoice() === 'doppelkopf');
   const [inTutorial, setInTutorial] = useState<false | true | 'puzzles'>(false);
+  const [learnOpen, setLearnOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [inDaily, setInDaily] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [online, setOnline] = useState<OnlineSession | null>(null);
   useEffect(() => setOnlineTable(!!online), [online]);
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || offerOpen || importOpen || onlineOpen || pickerOpen;
+  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     paused: dialogs || !!inTutorial || inDaily || !!online || game !== 'doppelkopf',
   });
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
-  // danach wandert es mit den übrigen Einträgen hinter das Zahnrad.
+  // danach steht es nur noch im Zahnrad-Menü unter „Lernen und üben“.
   const [early] = useState(() => loadArchive().length === 0);
   const tutorialBtn = <button onClick={() => setInTutorial(true)}>Tutorial</button>;
   const switchBtn = <SwitchGameButton to="skat" onClick={() => setPickerOpen(true)} />;
-  const pwa = usePwa();
-  const [iosHelp, setIosHelp] = useState(false);
   const menu = (
     <>
-      {pwa.updateReady && (
-        <button className="primary" onClick={pwa.applyUpdate}>
-          Neue Version laden
-        </button>
-      )}
-      {pwa.canInstall && <button onClick={() => void pwa.install()}>Als App installieren</button>}
-      {!pwa.canInstall && pwa.iosHint && <button onClick={() => setIosHelp(true)}>Als App installieren</button>}
-      {!early && tutorialBtn}
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
-      <button onClick={() => setInDaily(true)}>Blatt des Tages</button>
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
-      <button onClick={() => setImportOpen(true)}>Spiel einfügen</button>
-      <button onClick={() => setInTutorial('puzzles')}>Übungsaufgaben</button>
+      <button onClick={() => setInDaily(true)}>Blatt des Tages</button>
+      <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
+      <button onClick={() => setShareOpen(true)}>Spiel teilen oder einfügen</button>
     </>
   );
 
@@ -95,7 +86,7 @@ export default function App() {
               {early && tutorialBtn}
             </>
           }
-          menu={menu} onNewRound={() => setSetupOpen(true)} />
+          menu={menu} shareInMenu={false} onNewRound={() => setSetupOpen(true)} />
       )}
       {pickerOpen && (
         <GamePicker
@@ -117,17 +108,6 @@ export default function App() {
           onSkip={() => setOfferOpen(false)}
         />
       )}
-      {iosHelp && (
-        <Dialog title="Als App installieren" onClose={() => setIosHelp(false)}>
-          <p>Auf dem iPhone oder iPad in Safari unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil nach oben) und dann <b>„Zum Home-Bildschirm“</b> wählen.</p>
-          <p>Danach startet Doppelkopf wie eine App, ohne Browserleiste, und läuft auch ohne Internet.</p>
-          <div className="row end">
-            <button className="primary" onClick={() => setIosHelp(false)}>
-              Verstanden
-            </button>
-          </div>
-        </Dialog>
-      )}
       {onlineOpen && (
         <OnlineStart
           game={game === 'skat' ? 'skat' : undefined}
@@ -138,12 +118,22 @@ export default function App() {
           }}
         />
       )}
-      {importOpen && (
-        <ImportGame
-          onClose={() => setImportOpen(false)}
+      {learnOpen && (
+        <LearnDialog
+          onClose={() => setLearnOpen(false)}
+          onPick={(what) => {
+            setInTutorial(what === 'puzzles' ? 'puzzles' : true);
+            setLearnOpen(false);
+          }}
+        />
+      )}
+      {shareOpen && (
+        <ShareOrImport
+          game={() => sharedFromTable(ctl.table)}
+          onClose={() => setShareOpen(false)}
           onLoad={(g, mode) => {
             ctl.replace(tableFromShared(g, mode));
-            setImportOpen(false);
+            setShareOpen(false);
           }}
         />
       )}
