@@ -9,6 +9,9 @@ export interface OwnRules {
   rules: RuleSet;
 }
 
+/** Längster Name eines eigenen Regelsets. */
+export const OWN_NAME_MAX = 40;
+
 const KEY = 'doppelkopf.myrules.v1';
 
 export function loadOwnRules(): OwnRules[] {
@@ -16,7 +19,7 @@ export function loadOwnRules(): OwnRules[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((x): x is OwnRules => !!x && Number.isInteger(x.n) && x.n > 0 && typeof x.name === 'string')
-    .map((x) => ({ n: x.n, name: x.name.slice(0, 40), rules: sanitizeRules(x.rules) }));
+    .map((x) => ({ n: x.n, name: x.name.slice(0, OWN_NAME_MAX), rules: sanitizeRules(x.rules) }));
 }
 
 export const saveOwnRules = (list: OwnRules[]): void => writeJson(KEY, list);
@@ -26,7 +29,7 @@ export function addOwnRules(list: OwnRules[], name: string, rules: RuleSet): Own
   const n = Math.max(0, ...list.map((x) => x.n)) + 1;
   const clean = { ...sanitizeRules(rules), winChancePlayers: [], tipsPlayers: [] };
   delete clean.customSet;
-  return [...list, { n, name: name.trim().slice(0, 40) || `Meine Hausregeln ${n}`, rules: clean }];
+  return [...list, { n, name: name.trim().slice(0, OWN_NAME_MAX) || `Meine Hausregeln ${n}`, rules: clean }];
 }
 
 /** Welches eigene Set passt genau zu diesen Regeln? */

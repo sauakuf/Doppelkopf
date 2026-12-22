@@ -206,7 +206,7 @@ function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end }: Pic
   }
   if (g.phase === 'finished') {
     const r = g.result!;
-    const over = bauernFinished(bauernNextGameDry(table));
+    const over = table.games > 0 && table.history.length + 1 >= table.games;
     return (
       <div className="panel skat-result" role="status">
         <p>
@@ -249,6 +249,3 @@ function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end }: Pic
     </div>
   );
 }
-
-/** Wie viele Spiele nach diesem gezählt sind (ohne neu zu geben). */
-const bauernNextGameDry = (t: BauernTable): BauernTable => ({ ...t, history: [...t.history, { kind: null, declarer: null, won: false, scores: [0, 0] }] });

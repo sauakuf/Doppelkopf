@@ -342,7 +342,6 @@ function ExampleViewer({ onDone }: { onDone: () => void }) {
   );
 }
 
-
 /** Übungsaufgaben: Lage ansehen, Karte antippen, Erklärung lesen. */
 function PuzzleViewer({ onDone, doneLabel }: { onDone: () => void; doneLabel: string }) {
   const [i, setI] = useState(0);
@@ -544,9 +543,9 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
   );
 }
 
-/** Das Tutorial: Lektionen, zwei Übungsspiele und ein Lehrbeispiel. */
 const PUZZLE_STEP = STEPS.findIndex((s) => s.kind === 'puzzles');
 
+/** Das Tutorial: Lektionen, zwei Übungsspiele und ein Lehrbeispiel. */
 export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs; paused: boolean; tools: ReactNode; onExit: () => void; start?: 'puzzles' }) {
   const [choice, setChoice] = useState<CompanionChoice | null>(loadCompanion);
   // Wer schon gewählt hat, startet direkt mit der ersten Lektion (oder gleich bei den Übungsaufgaben).

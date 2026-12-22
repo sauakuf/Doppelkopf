@@ -26,18 +26,16 @@ import {
   legalPlays,
   maxBid,
   minBidOf,
-  mittelhandOf,
   partnerRule,
   sameCard,
   sortHand,
   totalDeals,
-  vorhandOf,
   winAtOf,
 } from '@doppelkopf/skat-engine';
 import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
 import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
-import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText } from './labels';
+import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, roleOf } from './labels';
 import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, isSlowJob, runSkatBotJob, skatBotJob, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
 import { computeSkatMove } from '../../bot-client';
 import { SKAT_LEVEL_LABEL } from './SkatSetup';
@@ -63,15 +61,6 @@ const posOf = (seat: number, human: number, n: number) => POS[n]![(seat - human 
 const TRICK_CLASS: Record<number, string> = { 3: 'three', 4: 'four', 5: 'five' };
 const NUM_WORD = ['null', 'eine', 'zwei', 'drei', 'vier', 'fünf'];
 
-function roleOf(g: GameState, s: Seat): string {
-  if (s === vorhandOf(g)) return 'Vorhand';
-  if (s === mittelhandOf(g)) return 'Mittelhand';
-  if (s === hinterhandOf(g)) return 'Hinterhand';
-  // Mehr als drei Spieler (Skat zu fünft): die Plätze zwischen Mittelhand und Hinterhand.
-  const k = (s - vorhandOf(g) + g.hands.length) % g.hands.length;
-  return `${k + 1}. Hand`;
-}
-
 /** Was ein Sitz beim Reizen zuletzt gesagt hat. */
 function bidStatus(g: GameState, s: Seat): string {
   if (g.bidding.passed.includes(s)) return 'passe';
@@ -79,7 +68,6 @@ function bidStatus(g: GameState, s: Seat): string {
   if (!last) return '';
   return last.type === 'bid' ? `sagt ${last.value}` : `hält ${g.bidding.reached[s]}`;
 }
-
 
 const slowTable = (t: SkatTable) => {
   const job = skatBotJob(t);

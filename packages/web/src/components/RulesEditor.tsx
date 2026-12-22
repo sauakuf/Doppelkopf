@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { SOLO_LABEL } from '../labels';
 import { Check, Select, labelled } from './Field';
 import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withRevoke } from '../rules';
-import { addOwnRules, loadOwnRules, ownRulesOf, saveOwnRules, type OwnRules } from '../own-rules';
+import { OWN_NAME_MAX, addOwnRules, loadOwnRules, ownRulesOf, saveOwnRules, type OwnRules } from '../own-rules';
 
 const RANK_LABEL: Partial<Record<Rank, string>> = { A: 'Karo Ass', '10': 'Karo 10', K: 'Karo König', '9': 'Karo 9' };
 const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
@@ -74,7 +74,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
         <div className="row own-rules">
           <input
             type="text"
-            maxLength={40}
+            maxLength={OWN_NAME_MAX}
             autoFocus
             aria-label="Name des Regelsets"
             value={naming.name}
@@ -85,7 +85,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
             className="primary"
             onClick={() => {
               if (naming.mode === 'neu') store(addOwnRules(own, naming.name, rules));
-              else if (mine) store(own.map((x) => (x.n === mine.n ? { ...x, name: naming.name.trim().slice(0, 40) || x.name } : x)));
+              else if (mine) store(own.map((x) => (x.n === mine.n ? { ...x, name: naming.name.trim().slice(0, OWN_NAME_MAX) || x.name } : x)));
               setNaming(null);
             }}
           >

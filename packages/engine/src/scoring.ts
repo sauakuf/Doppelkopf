@@ -198,7 +198,6 @@ export function scoreGame(state: GameState): GameResult {
   };
 }
 
-
 /**
  * Strafwert W für ein Falschbedienen von `culprit` (oder einen falschen Ruf des Rufers), siehe `RevokePenalty`.
  * Gerechnet mit dem Stand im Moment des Rufs.

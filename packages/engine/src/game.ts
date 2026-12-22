@@ -31,7 +31,6 @@ const fail = (msg: string): never => {
   throw new IllegalActionError(msg);
 };
 
-
 /** Karten je Spieler und damit Anzahl der Stiche: 12 mit Neunen, 10 ohne. */
 export const handSizeFor = (rules: RuleSet): number => (rules.withNines ? 12 : 10);
 

@@ -1,4 +1,4 @@
-import { type BauernKind, type BauernResult, type Declaration, type GameKind, type GameResult, type KontraLevel, type Suit, BASE_VALUE, SUITS, matadors, nullValue, type Card } from '@doppelkopf/skat-engine';
+import { type BauernKind, type BauernResult, type Declaration, type GameKind, type GameResult, type KontraLevel, type Suit, type GameState, type Seat, BASE_VALUE, SUITS, hinterhandOf, matadors, mittelhandOf, nullValue, type Card, vorhandOf } from '@doppelkopf/skat-engine';
 import { type SkatDeck, skatCardLabel, suitName } from './cards';
 
 export function kindName(k: GameKind | BauernKind, deck: SkatDeck): string {
@@ -35,7 +35,6 @@ export function minimumValue(d: Declaration, cards: readonly Card[], suits: read
 
 /** Zahl mit echtem Minuszeichen. */
 export const minus = (n: number) => (n < 0 ? `−${-n}` : String(n));
-
 
 /** Kurzer Ergebnissatz aus Sicht des Tisches; name(seat) liefert „Du“ für den Menschen. */
 export function resultText(r: GameResult, name: (s: number) => string, deck: SkatDeck): string {
@@ -75,4 +74,12 @@ export function bauernResultText(r: BauernResult, name: (s: number) => string, d
   if (r.schwarz) s += ', schwarz';
   else if (r.schneider) s += ', Schneider';
   return `${s}.`;
+}
+
+/** Stellung zum Geber: Vorhand, Mittelhand, Hinterhand; bei mehr als drei Spielern (Skat zu fünft) sind die Plätze dazwischen gezählt. */
+export function roleOf(g: GameState, s: Seat): string {
+  if (s === vorhandOf(g)) return 'Vorhand';
+  if (s === mittelhandOf(g)) return 'Mittelhand';
+  if (s === hinterhandOf(g)) return 'Hinterhand';
+  return `${((s - vorhandOf(g) + g.hands.length) % g.hands.length) + 1}. Hand`;
 }

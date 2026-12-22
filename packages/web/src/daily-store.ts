@@ -32,7 +32,7 @@ export function loadDaily(day: string): Table | null {
   }
 }
 
-export function loadDailyResults(): DailyResult[] {
+function loadDailyResults(): DailyResult[] {
   const raw = readJson<unknown>(RESULTS_KEY);
   return Array.isArray(raw) ? (raw as DailyResult[]).filter((r) => r && typeof r.day === 'string' && typeof r.points === 'number') : [];
 }

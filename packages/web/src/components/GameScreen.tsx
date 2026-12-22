@@ -429,51 +429,51 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                   onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
                 />
               )}
-            <div
-              className={`hands ${layoutClass}`}
-              ref={handRef}
-              role="group"
-              aria-label={`Deine Hand, ${hand.length} ${hand.length === 1 ? 'Karte' : 'Karten'}${legal.size > 0 ? `, ${legal.size} spielbar` : ''}. Pfeiltasten wechseln die Karte, Eingabetaste legt sie.`}
-              onKeyDown={(e) => {
-                const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
-                if (!keys.includes(e.key)) return;
-                const cards = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button.card')];
-                const i = cards.indexOf(document.activeElement as HTMLButtonElement);
-                if (i < 0) return;
-                e.preventDefault();
-                const n = cards.length;
-                const j = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + n) % n : (i + 1) % n;
-                cards[j]?.focus();
-              }}
-            >
-              {(twoRows && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
-                <div key={r} className={`hand ${layoutClass}`} style={{ ['--n' as string]: row.length }}>
-              {row.map((c) => {
-                const id = cardId(c);
-                const back = returned.has(id);
-                const playable = legal.has(id);
-                const picked = selecting > 0 && selected.includes(id);
-                const dim = actor === h && g.phase === 'playing' && !playable;
-                const suggested = (tutorial?.suggest === id || tips.card === id) && playable;
-                return (
-                  <button
-                    key={id}
-                    className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${back ? 'returned' : ''}`}
-                    {...drag.handlers(id)}
-                    tabIndex={prefs.tabEachCard || id === tabStop ? 0 : -1}
-                    onFocus={() => setTabCard(id)}
-                    onClick={() => onCard(c)}
-                    aria-disabled={!(playable || selecting > 0)}
-                    aria-label={`${cardLabel(c)}${back ? ' (aus der Armut zurück)' : ''}${suggested ? ', Tipp' : ''}${picked ? ', ausgewählt' : ''}${lifted === id ? ', angehoben: noch einmal drücken zum Legen' : ''}`}
-                  >
-                    <img src={cardSrc(c)} alt="" draggable={false} />
-                    <CardMark card={c} />
-                  </button>
-                );
-              })}
-                </div>
-              ))}
-            </div>
+              <div
+                className={`hands ${layoutClass}`}
+                ref={handRef}
+                role="group"
+                aria-label={`Deine Hand, ${hand.length} ${hand.length === 1 ? 'Karte' : 'Karten'}${legal.size > 0 ? `, ${legal.size} spielbar` : ''}. Pfeiltasten wechseln die Karte, Eingabetaste legt sie.`}
+                onKeyDown={(e) => {
+                  const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+                  if (!keys.includes(e.key)) return;
+                  const cards = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button.card')];
+                  const i = cards.indexOf(document.activeElement as HTMLButtonElement);
+                  if (i < 0) return;
+                  e.preventDefault();
+                  const n = cards.length;
+                  const j = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + n) % n : (i + 1) % n;
+                  cards[j]?.focus();
+                }}
+              >
+                {(twoRows && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
+                  <div key={r} className={`hand ${layoutClass}`} style={{ ['--n' as string]: row.length }}>
+                    {row.map((c) => {
+                      const id = cardId(c);
+                      const back = returned.has(id);
+                      const playable = legal.has(id);
+                      const picked = selecting > 0 && selected.includes(id);
+                      const dim = actor === h && g.phase === 'playing' && !playable;
+                      const suggested = (tutorial?.suggest === id || tips.card === id) && playable;
+                      return (
+                        <button
+                          key={id}
+                          className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${back ? 'returned' : ''}`}
+                          {...drag.handlers(id)}
+                          tabIndex={prefs.tabEachCard || id === tabStop ? 0 : -1}
+                          onFocus={() => setTabCard(id)}
+                          onClick={() => onCard(c)}
+                          aria-disabled={!(playable || selecting > 0)}
+                          aria-label={`${cardLabel(c)}${back ? ' (aus der Armut zurück)' : ''}${suggested ? ', Tipp' : ''}${picked ? ', ausgewählt' : ''}${lifted === id ? ', angehoben: noch einmal drücken zum Legen' : ''}`}
+                        >
+                          <img src={cardSrc(c)} alt="" draggable={false} />
+                          <CardMark card={c} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
           )}

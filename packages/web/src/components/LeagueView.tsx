@@ -5,7 +5,6 @@ import { RatingChart, RatingTable, fmtRating as fmt } from './RatingView';
 import { seriesStyle, type SeriesStyle } from './LineChart';
 import { Select } from './Field';
 
-
 interface Member {
   id: string;
   name: string;
@@ -35,11 +34,13 @@ interface Board {
   season?: number;
 }
 
-/** Online-Rangliste mit Spielerkonto: global, je Gruppe, je Saison und als Dauerwertung. */
-/** `game`: Skat wird getrennt gewertet (eigene Ranglisten, dasselbe Konto und dieselben Gruppen). */
 /** Welches Spiel die Ranglisten zeigen (für die Namen der Computerstufen). */
 const GameCtx = createContext<'doppelkopf' | 'skat'>('doppelkopf');
 
+/**
+ * Online-Rangliste mit Spielerkonto: global, je Gruppe, je Saison und als Dauerwertung.
+ * `game`: Skat wird getrennt gewertet (eigene Ranglisten, dasselbe Konto und dieselben Gruppen).
+ */
 export function LeagueView({ serverUrl, suggestedName, game }: { serverUrl: string; suggestedName: string; game?: 'skat' }) {
   const [account, setAccount] = useState<Account | null>(() => loadAccount(serverUrl));
   if (!account) return <AccountSetup serverUrl={serverUrl} suggestedName={suggestedName} onDone={setAccount} />;

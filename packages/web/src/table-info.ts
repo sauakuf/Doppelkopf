@@ -34,9 +34,9 @@ export const isOpenSeat = (t: Table, seat: Seat): boolean => t.look === 'all' ||
 
 export const POS = ['bottom', 'left', 'top', 'right'] as const;
 
-/** Name eines Tischspielers (Index in `players`); der Mensch ist immer Index 0. */
 /** Teilnehmer-Nummer dessen, der an diesem Gerät spielt (lokal immer 0, online der eigene Platz). */
 export const myPlayer = (t: Table): number => t.next.seatPlayers[t.human] ?? t.me ?? 0;
+/** Name eines Teilnehmers (Index in `players`). */
 export const playerName = (t: Table, p: number) => (p === myPlayer(t) ? 'Du' : t.session.players[p]!.name);
 
 const verb = (who: string, du: string, er: string) => `${who} ${who === 'Du' ? du : er}`;

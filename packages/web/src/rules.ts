@@ -23,7 +23,6 @@ export interface RulePreset {
   rules: RuleSet;
 }
 
-
 export const PRESETS: readonly RulePreset[] = [
   {
     id: 'haus',

@@ -13,7 +13,6 @@ const MODE_LABEL: Record<StatMode, string> = {
   'armut-gegner': 'Armut, als Gegner',
 };
 
-
 /**
  * Persönliche Statistik: Spiele, Siege, Punkte und vor allem Ansagen. „Mitgezogen“ zählt die Punkte, die
  * die Partner in Spielen gewonnen haben, in denen der Spieler für seine Partei als Erster angesagt hat;

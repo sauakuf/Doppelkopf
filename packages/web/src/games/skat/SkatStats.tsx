@@ -135,7 +135,6 @@ function LocalRating({ running }: { running?: boolean }) {
   );
 }
 
-
 /** Die jüngsten Listen mit ihren Spielen; jedes Spiel lässt sich Zug für Zug ansehen. */
 function RecentLists({ archive, deck, onReplay }: { archive: readonly ArchivedList[]; deck: ReturnType<typeof useSkatPrefs>[0]['deck']; onReplay: (l: ArchivedList, game: number) => void }) {
   const lists = archive.filter((l) => l.reports?.length);

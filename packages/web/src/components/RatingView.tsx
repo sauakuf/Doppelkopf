@@ -9,7 +9,6 @@ import { decimal, shortDate, signed } from '../format';
 
 export const fmtRating = (n: number) => decimal(n, 1, true);
 
-
 /** Rangliste mit Verlauf: auf diesem Gerät (gegen die Computer) oder vom Server (Server-Tische). */
 export function RatingView({ s }: { s?: SessionState }) {
   const online = useMemo(loadOnline, []);
@@ -121,8 +120,7 @@ export function ratingSeries(
   return { series, xCount: times.length + 1, xLabels: ['Start', ...times.map((t, i) => `${unit} ${i + 1}${t ? ` (${shortDate(t)})` : ''}`)] };
 }
 
-/** Rangwerte nach jeder beendeten Runde am Tisch, je Spieler eine Linie, mit Startlinie bei 120. */
-/** `unit`: was gewertet wird (Doppelkopf „Runde“, Skat „Liste“), Einzahl und Mehrzahl. */
+/** Rangwerte nach jeder beendeten Runde am Tisch, je Spieler eine Linie, mit Startlinie bei 120. `unit`: was gewertet wird (Doppelkopf „Runde“, Skat „Liste“), Einzahl und Mehrzahl. */
 export function RatingChart({ history, players, label, unit = ['Runde', 'Runden'] }: { history: Readonly<Record<string, readonly RatingPoint[]>>; players: readonly { id: string; name: string; mine?: boolean }[]; label: string; unit?: [string, string] }) {
   const { series, xCount, xLabels } = useMemo(() => ratingSeries(history, players, unit[0]), [history, players, unit[0]]);
   const mine = players.find((p) => p.mine);

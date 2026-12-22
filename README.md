@@ -221,7 +221,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Log, Chat, Abrechnung, Einstellungen, Dialoge)
 - Gemeinsam für Doppelkopf und Skat: `src/components/Lobby.tsx` (Online-Warteraum, Einladung teilen),
   `src/components/AwayBar.tsx` (Verbindungshinweise, Abstimmung „Computer übernimmt“), `src/components/RatingView.tsx`
-  (`RatingTable`, `RatingChart`), `src/online-choice.ts` (Name und Server aus „Online spielen“)
+  (`RatingTable`, `RatingChart`), `src/online-choice.ts` (Name und Server aus „Online spielen“),
+  `src/components/Field.tsx` (Auswahllisten und Häkchen in Formularen), `src/format.ts` (Zahlen und Daten),
+  `src/storage.ts` (Speichern im Browser). Die Online-Tische von Skat und Bauernskat teilen sich den Kern
+  `src/games/skat/host-core.ts` (`TableHost`: Bereitmelden, Abstimmungen, Vertretung durch Computer)
 - `src/chat-size.ts` – Chat neben dem Tisch an der oberen linken Ecke größer ziehen (je Gerät gemerkt)
 - `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
 - `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade

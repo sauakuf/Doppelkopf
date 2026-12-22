@@ -13,7 +13,6 @@ import { rankVoices, speak, useVoices } from '../speech';
 import { errorReportsEnabled, setErrorReportsEnabled } from '../error-report';
 import { Check, Select } from './Field';
 
-
 const DEMO_CARDS = ['kreuz-D-1', 'herz-10-1', 'karo-A-1'];
 
 /** Kleine Vorschau: Karten fallen nacheinander in den Stich, mit oder ohne Animation. */
@@ -126,7 +125,6 @@ const parseFace = (f: string) => {
   return { suit, rank };
 };
 
-/** Kleine Vorschau der Handkarten-Darstellung. */
 /** Skizze des Tisches für die Auswahl. */
 export function DemoTable({ layout }: { layout: TableLayout }) {
   const k = layout === 'kompakt';
@@ -149,6 +147,7 @@ export function DemoTable({ layout }: { layout: TableLayout }) {
   );
 }
 
+/** Kleine Vorschau der Handkarten-Darstellung. */
 export function DemoHand({ layout }: { layout: HandLayout }) {
   const two = layout === 'zwei' || layout === 'versetzt';
   const n = two ? [6, 6] : [12];

@@ -72,8 +72,8 @@ export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): st
   }
 }
 
-/** Einstellungen auf einer Seite: oben „Häufig“, darunter die Themen zum Aufklappen; die Suche klappt passende Themen auf. */
 /**
+ * Einstellungen auf einer Seite: oben „Häufig“, darunter die Themen zum Aufklappen; die Suche klappt passende Themen auf.
  * `only`: nur diese Einstellungen zeigen (Skat nutzt die, die dort wirken: Hintergrund, Kartenbild, Schrift …).
  * Dann fehlen auch die Doppelkopf-Zeilen unter „Häufig“, dort steht nur `game`.
  * `tipsBlocked`: Der Online-Tisch gibt einem keine Tipps; die Tipp-Einstellungen sind dann ausgegraut.

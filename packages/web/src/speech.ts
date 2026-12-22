@@ -39,7 +39,7 @@ const ROBOTIC = /^(eddy|flo|grandma|grandpa|großmutter|großvater|oma|opa|reed|
 const NATURAL = /natural|neural|premium|siri/i;
 const ENHANCED = /enhanced|erweitert|verbessert/i;
 
-export const voiceGender = (v: Pick<VoiceInfo, 'name'>): Gender | null => (FEMALE.test(v.name) ? 'w' : MALE.test(v.name) ? 'm' : null);
+const voiceGender = (v: Pick<VoiceInfo, 'name'>): Gender | null => (FEMALE.test(v.name) ? 'w' : MALE.test(v.name) ? 'm' : null);
 
 /** Deutsche Stimmen, die beste zuerst. Manche Geräte melden dieselbe Stimme doppelt. */
 export function rankVoices<V extends VoiceInfo>(voices: readonly V[], wish: VoiceWish = {}): V[] {
