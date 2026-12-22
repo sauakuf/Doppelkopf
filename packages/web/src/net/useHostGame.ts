@@ -33,7 +33,8 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       lobby: () => {},
       act: (p, action) => {
         const t = ref.current;
-        if (action.seat !== t.next.seatPlayers.indexOf(p)) return;
+        // Wer vertreten wird („kurz weg“), zieht nicht selbst.
+        if (action.seat !== t.next.seatPlayers.indexOf(p) || t.session.players[p]?.computer) return;
         ctl.actRemote(action);
       },
       ready: (p, game) => {
