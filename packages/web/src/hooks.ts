@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { type Contract, type GameState, type Party } from '@doppelkopf/engine';
 import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
+import { PrefsCtx } from './prefs-context';
 import { intensityOf, playAnnounceSound, playReminderSound } from './notify';
 import { SOLO_LABEL, announcementLabel } from './labels';
 
@@ -27,6 +28,24 @@ export function useReminder(table: Table, prefs: Prefs, paused = false): boolean
     return () => window.clearInterval(id);
   }, [g, seconds, sound, prefs.vibrate]);
   return nudge;
+}
+
+/** So viele Menschen braucht ein Tisch ohne Computer. */
+const LOBBY_MIN = { doppelkopf: 4, skat: 3, bauernskat: 2 } as const;
+
+/**
+ * Warteraum: Erinnerungssignal, sobald genug Menschen für das Spiel da sind, und bei jedem weiteren.
+ * Wer selbst gerade dazukommt, hört nichts: Die erste Liste ist nur der Ausgangspunkt.
+ */
+export function useLobbySound(names: readonly string[], game: keyof typeof LOBBY_MIN, waiting: boolean): void {
+  const { reminderSound } = useContext(PrefsCtx);
+  const count = names.length;
+  const before = useRef(0);
+  useEffect(() => {
+    const prev = before.current;
+    before.current = count;
+    if (waiting && prev > 0 && count > prev && count >= LOBBY_MIN[game]) playReminderSound(reminderSound);
+  }, [count, game, waiting, reminderSound]);
 }
 
 /** Kurz vibrieren, wo das Gerät es kann (Android; iPhones haben keine Vibration für Webseiten). */

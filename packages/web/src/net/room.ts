@@ -169,6 +169,8 @@ export class HostRoom {
         case 'watching':
           if (this.remoteHost && player === 0) this.setWatchAllowed(!!m.on);
           return;
+        case 'sync':
+          return this.sync(player);
         case 'act':
           return this.handlers.act(player, m.action);
         case 'ready':
@@ -286,7 +288,7 @@ export class HostRoom {
     if (m.t === 'look' && isLook(m.look) && m.look !== w.look) {
       w.look = m.look;
       this.watchersChanged();
-    } else if ((m as { t: string }).t === 'sync') this.sendWatcher(w); // „Karten neu laden“
+    } else if (m.t === 'sync') this.sendWatcher(w); // „Karten neu laden“
   }
 
   /** Alle erfahren, wer zuschaut und wessen Karten er sieht. */
@@ -648,6 +650,17 @@ export class HostRoom {
   /** Bisherige Chatzeilen (für die Anzeige des Gastgebers beim Einstieg). */
   chatLines(): ChatMsg[] {
     return this.chatLog;
+  }
+
+  /** Ein Mitspieler möchte alles neu: Platz, letzter Stand (im Warteraum die Namen) und Chat. */
+  private sync(player: number) {
+    const link = this.players[player]!.link;
+    if (!link) return;
+    link.send({ t: 'welcome', player, ...this.gameTag() } satisfies ToClient);
+    const last = this.last.get(player);
+    if (last) link.send(last);
+    else link.send({ t: 'lobby', names: this.names(), ...this.gameTag() } satisfies ToClient);
+    if (this.chatLog.length) link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
   }
 
   /** Letzten Stand noch einmal an alle Verbundenen (nach einer Unterbrechung des Gastgebers). */

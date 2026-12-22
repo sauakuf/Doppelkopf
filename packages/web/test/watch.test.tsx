@@ -195,7 +195,7 @@ describe('Zuschauen am Online-Tisch', () => {
     expect(ben.isClosed()).toBe(true);
     expect(t.table.room.watchInfo().watchers).toEqual([{ name: 'Ben', look: 1 }]);
     const seen = ben2.got.length;
-    ben2.send({ t: 'sync' } as never);
+    ben2.send({ t: 'sync' });
     expect(ben2.got.length).toBe(seen + 1);
     for (let i = 1; i < MAX_WATCHERS; i++) expect(connect(t.table, { name: `Z${i}`, watch: true }).bye()).toBeUndefined();
     expect(connect(t.table, { name: 'Zuviel', watch: true }).bye()).toContain('genug');

@@ -349,7 +349,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       keys: 'tipp hilfe vorschlag legeempfehlung computer schwer profi karte lernen',
       body: (
         <>
-          {tipsBlocked && <p className="small">An diesem Tisch sind Tipps für dich ausgeschaltet. Das wurde beim Eröffnen des Tisches festgelegt.</p>}
+          {tipsBlocked && <p className="small">An diesem Tisch sind Tipps für dich ausgeschaltet. Beim Blatt des Tages gibt es keine; sonst wurde das beim Eröffnen des Tisches festgelegt.</p>}
           {check(
             'tips',
             <>
@@ -486,7 +486,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       keys: 'ton toene sound klang gong anhoeren',
       body: (
         <>
-          <p className="small">Antippen zum Auswählen, „Anhören“ zum Probehören:</p>
+          <p className="small">Kommt auch im Online-Warteraum, sobald genug Mitspieler da sind. Antippen zum Auswählen, „Anhören“ zum Probehören:</p>
           <div className="sounds">
             {REMINDER_SOUNDS.map((s) => (
               <div key={s.id} className={`sound ${prefs.reminderSound === s.id ? 'on' : ''}`}>

@@ -1,10 +1,10 @@
 /// <reference lib="webworker" />
-import { type BotLevel, type GameState, type Seat, botAction } from '@doppelkopf/engine';
+import { type BotLevel, type GameState, type Seat, botAction, createRng } from '@doppelkopf/engine';
 import { gameReview } from './review';
 import { soloChances, type ChoiceKind } from './win-chance';
 
 type Msg =
-  | { id: number; state: GameState; seat: Seat; level: BotLevel; kinds?: undefined }
+  | { id: number; state: GameState; seat: Seat; level: BotLevel; seed?: number; kinds?: undefined }
   | { id: number; state: GameState; seat: Seat; kinds: ChoiceKind[] }
   | { id: number; state: GameState; seat: Seat; review: true; kinds?: undefined };
 
@@ -33,7 +33,8 @@ self.onmessage = (e: MessageEvent<Msg>) => {
   }
   let action = null;
   try {
-    action = botAction(d.state, d.seat, (d as { level: BotLevel }).level);
+    const { level, seed } = d as { level: BotLevel; seed?: number };
+    action = botAction(d.state, d.seat, level, seed === undefined ? undefined : createRng(seed));
   } catch {
     action = null;
   }
