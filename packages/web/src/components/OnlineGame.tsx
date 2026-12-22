@@ -25,10 +25,13 @@ import { Loading, lazyNamed } from '../lazy';
 
 const loadSkatOnline = () => import('../games/skat/SkatOnline');
 const loadBauernOnline = () => import('../games/skat/BauernOnline');
+const loadMauOnline = () => import('../games/maumau/MauOnline');
 const SkatClientGame = lazyNamed(loadSkatOnline, 'SkatClientGame');
 const SkatSecretLobby = lazyNamed(loadSkatOnline, 'SkatSecretLobby');
 const BauernClientGame = lazyNamed(loadBauernOnline, 'BauernClientGame');
 const BauernSecretLobby = lazyNamed(loadBauernOnline, 'BauernSecretLobby');
+const MauClientGame = lazyNamed(loadMauOnline, 'MauClientGame');
+const MauSecretLobby = lazyNamed(loadMauOnline, 'MauSecretLobby');
 
 /** Gastgeber: Warteraum, dann das Spiel. */
 export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
@@ -166,7 +169,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
       </div>
     );
   if (st.game && st.skat && st.player != null) {
-    const Game = st.game === 'skat' ? SkatClientGame : BauernClientGame;
+    const Game = st.game === 'skat' ? SkatClientGame : st.game === 'maumau' ? MauClientGame : BauernClientGame;
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
         <Game s={s} st={{ ...st, player: st.player }} onLeave={leave} />
@@ -177,14 +180,14 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
   if (s.secret && st.player === 0 && st.game) {
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
-        {st.game === 'skat' ? <SkatSecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} /> : <BauernSecretLobby s={s} names={st.lobby} onLeave={leave} />}
+        {st.game === 'skat' ? <SkatSecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} /> : st.game === 'maumau' ? <MauSecretLobby s={s} names={st.lobby} onLeave={leave} /> : <BauernSecretLobby s={s} names={st.lobby} onLeave={leave} />}
       </Loading>
     );
   }
   if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} />;
   return (
     <div className="app">
-      <Dialog title={`${st.game === 'skat' ? 'Skat-Tisch' : st.game === 'bauernskat' ? 'Bauernskat-Tisch' : 'Tisch'} ${s.code}`}>
+      <Dialog title={`${st.game === 'skat' ? 'Skat-Tisch' : st.game === 'bauernskat' ? 'Bauernskat-Tisch' : st.game === 'maumau' ? 'Mau-Mau-Tisch' : 'Tisch'} ${s.code}`}>
         <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : st.player === -1 ? 'Du bist als Zuschauer verbunden.' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">

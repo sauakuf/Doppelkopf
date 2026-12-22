@@ -31,7 +31,7 @@ function useRecordList(t: OnlineSkatTable, me: number, code: string) {
 }
 
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
-export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, onHelp, leaveLabel, onLeave, onReload, children }: { title?: 'Skat' | 'Bauernskat'; code: string; /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; /** Weitere Punkte im Zahnrad-Menü. */ menu?: ReactNode; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, onHelp, leaveLabel, onLeave, onReload, children }: { title?: 'Skat' | 'Bauernskat' | 'Mau-Mau'; code: string; /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; /** Weitere Punkte im Zahnrad-Menü. */ menu?: ReactNode; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const [stats, setStats] = useState(false);
   return (

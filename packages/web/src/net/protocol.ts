@@ -17,8 +17,11 @@ export interface WatchInfo {
 }
 
 /** Spiele am Online-Tisch neben Doppelkopf (ohne Angabe läuft Doppelkopf). */
-export type CardGame = 'skat' | 'bauernskat';
-export const cardGame = (x: unknown): CardGame | undefined => (x === 'skat' || x === 'bauernskat' ? x : undefined);
+export type CardGame = 'skat' | 'bauernskat' | 'maumau';
+export const cardGame = (x: unknown): CardGame | undefined => (x === 'skat' || x === 'bauernskat' || x === 'maumau' ? x : undefined);
+
+/** Zuschauen gibt es bei Doppelkopf und Skat. Bei Bauernskat kennt auch der Besitzer seine verdeckten Karten nicht. */
+export const canWatch = (game?: CardGame): boolean => !game || game === 'skat';
 
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =

@@ -7,7 +7,7 @@ import { type LiveLink, reconnecting } from '../net/reconnect';
 import { hidden } from '../net/useHostRoom';
 import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
 import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
-import { type CardGame, type Look, newRoomCode, normalizeCode } from '../net/protocol';
+import { type CardGame, type Look, canWatch, newRoomCode, normalizeCode } from '../net/protocol';
 import { pushHello, sendPush, showLocalNotice } from '../push';
 
 /** Testhilfe: eigener PeerJS-Vermittler über ?peer=host:port */
@@ -74,8 +74,8 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         }
         const endpoint = await openHost(cfg, roomCode);
         const room = new HostRoom(name, {}, {
-          // Skat: bis zu fünf (Skat zu fünft); normales Skat startet nur mit höchstens vier. Bauernskat: zwei.
-          ...(game ? { game, maxPlayers: game === 'skat' ? 5 : 2 } : {}),
+          // Skat: bis zu fünf (Skat zu fünft); normales Skat startet nur mit höchstens vier. Bauernskat: zwei, Mau-Mau: sechs.
+          ...(game ? { game, maxPlayers: game === 'skat' ? 5 : game === 'maumau' ? 6 : 2 } : {}),
           notify: { push: (id, kind) => sendPush(cfg.serverUrl, id, kind, roomCode), self: (kind) => void showLocalNotice(kind, roomCode) },
         });
         endpoint.onLink((l) => room.attach(l));
@@ -108,7 +108,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
   };
   const serverMissing = c.way === 'server' && !c.serverUrl.trim();
   return (
-    <Dialog title={game === 'skat' ? 'Skat online spielen' : game === 'bauernskat' ? 'Bauernskat online spielen' : 'Online spielen'} onClose={busy ? undefined : onClose}>
+    <Dialog title={game === 'skat' ? 'Skat online spielen' : game === 'bauernskat' ? 'Bauernskat online spielen' : game === 'maumau' ? 'Mau-Mau online spielen' : 'Online spielen'} onClose={busy ? undefined : onClose}>
       {embedded && (
         <p className="small share-error">
           In der Vorschau auf claude.ai sind Verbindungen nach außen gesperrt. Online-Spielen klappt in der App oder unter der eigenen Webadresse.
@@ -118,7 +118,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         Dein Name
         <input value={c.name} maxLength={20} onChange={(e) => update({ name: e.target.value })} placeholder="z. B. Till" />
       </label>
-      {game === 'bauernskat' ? null : account ? (
+      {game === 'bauernskat' || game === 'maumau' ? null : account ? (
         <p className="small">
           Spielerkonto <b>{account.name}</b>: Runden am Server-Tisch („Server spielt“) zählen für deine Rangliste.
         </p>
@@ -158,7 +158,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         </>
       )}
       <h3 className="sub">Tisch</h3>
-      {game && <p className="small">{game === 'skat' ? 'Du eröffnest einen Skat-Tisch für bis zu vier Spieler.' : 'Du eröffnest einen Bauernskat-Tisch für zwei.'} Zum Beitreten ist es egal, welches Spiel gerade offen ist: Der Code führt an den richtigen Tisch.</p>}
+      {game && <p className="small">{game === 'skat' ? 'Du eröffnest einen Skat-Tisch für bis zu vier Spieler.' : game === 'maumau' ? 'Du eröffnest einen Mau-Mau-Tisch für bis zu sechs Spieler.' : 'Du eröffnest einen Bauernskat-Tisch für zwei.'} Zum Beitreten ist es egal, welches Spiel gerade offen ist: Der Code führt an den richtigen Tisch.</p>}
       <div className="row">
         <button className="primary" disabled={!name || !!busy || serverMissing} onClick={() => void host()}>
           Tisch eröffnen
@@ -176,13 +176,13 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join()}>
           Beitreten
         </button>
-        {game !== 'bauernskat' && (
+        {canWatch(game) && (
           <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join(true)}>
             Zuschauen
           </button>
         )}
       </div>
-      {game !== 'bauernskat' && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
+      {canWatch(game) && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
       {!name && <p className="small">Gib zuerst deinen Namen ein.</p>}
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}
