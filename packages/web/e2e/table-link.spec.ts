@@ -8,9 +8,9 @@ const shot = async (p: Page, name: string) => {
   if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${name}.png` });
 };
 
-async function newPage(browser: Browser) {
+async function newPage(browser: Browser, serviceWorkers: 'allow' | 'block' = 'allow') {
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = test.info().project.use;
-  const ctx = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL });
+  const ctx = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL, serviceWorkers });
   // Ohne Teilen-Menü landet die Einladung in der Zwischenablage; der Test liest sie hier mit.
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: undefined });
@@ -72,4 +72,23 @@ test('Der Tisch ist zu: klarer Hinweis statt Fehlermeldung, danach geht es norma
   await guest.getByRole('button', { name: 'Schließen' }).click();
   await expect(guest.locator('.info')).toContainText('Spiel 1 von');
   expect(new URL(guest.url()).search).toBe('');
+});
+
+test('Eine späte Antwort des Servers löscht den getippten Namen nicht', async ({ browser }) => {
+  // Ohne Service Worker, sonst ginge die Anfrage an `route` vorbei.
+  const page = await newPage(browser, 'block');
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route('**/server-info', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await freshStart(page, {}, {}, serverUrl);
+  await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Online spielen' }).click();
+  const dlg = page.getByRole('dialog', { name: /online spielen/i });
+  await dlg.getByLabel('Dein Name').fill('Till');
+  answer();
+  await expect(dlg.getByLabel('Serveradresse')).toHaveValue(serverUrl);
+  await expect(dlg.getByLabel('Dein Name')).toHaveValue('Till');
 });
