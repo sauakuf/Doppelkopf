@@ -235,6 +235,12 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
   Reiter „Verlauf“ (`src/components/HistoryView.tsx`): Punktekurve über alle archivierten Runden (bis 100) und je Runde
   Punkte, Platz, Siegquote, Ansagen und Soli (Kurzform je Spiel in `ArchivedRound.me`).
+- Blatt des Tages (Zahnrad → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
+  dieselben Karten, derselbe Platz und dieselben Computer („Könner“). Alles folgt aus dem Datum (deutsche Zeit), die Computer rechnen
+  mit festem Zufall (`botSeed`). Hausregeln ohne Pflichtsolo; Blätter mit Armut oder Schmeißen werden übersprungen. Ein Versuch, keine
+  Tipps, kein Zurücknehmen; zählt nicht in Statistik und Rangliste. Mit Spielerkonto geht das Ergebnis an den Server
+  (`/liga/tages-ergebnis`, `/liga/tages-liste`), der die Züge nachspielt und selbst abrechnet; Vergleich mit allen oder einer Gruppe,
+  auch für die sechs Tage davor. Ob die Computerzüge echt sind, prüft der Server nicht.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
@@ -254,15 +260,16 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Spielweise der Computer (`botStyles`): Normal, Ansager (sagt mutiger an) oder Vorsichtig, je Computer im Setup.
 - Smartphone-App (PWA): `public/manifest.webmanifest`, Symbole in `public/icons/` (Dulle und Kreuz Dame), Schriften
   selbst gehostet in `public/fonts/` (Alegreya, SIL Open Font License), `src/pwa.ts` meldet den Service Worker an,
-  bietet „Als App installieren“ im Zahnrad-Menü (auf dem iPhone mit Anleitung) und „Neue Version laden“. Der Service
+  bietet „Als App installieren“ unten in den Einstellungen (auf dem iPhone mit Anleitung). Der Service
   Worker entsteht beim Build aus `src/sw-template.js` (Plugin in `vite.config.ts`): alle Dateien werden vorab
   gespeichert, das Spiel läuft danach ohne Internet. Er wird nur auf einer eigenen https-Seite aktiv, nicht im Artifact.
   Handy quer: eigene Anordnung für niedrige Bildschirme (Gegner seitlich, Hand unten, alles ohne Scrollen).
   Liegt eine neue Version bereit (Prüfung alle 10 Minuten und beim Zurückkehren zur Seite), steht neben der Rundenanzeige
   der Knopf „Update“ (`UpdateHint.tsx`). Am Online-Tisch lädt er nicht neu, weil ein Neuladen beim Gastgeber das Spiel beendet.
-- Kopfleiste im Spiel: Das Zahnrad öffnet ein Menü mit „Einstellungen“ ganz oben, darunter Neue Runde, Online spielen, Teilen
-  und „Ich möchte aufhören“. Die Einstellungen stehen auf einer Seite: oben „Häufig“ (Tempo, Spielstärke, Ton, Schriftgröße),
-  darunter die Themen zum Aufklappen mit einer Zeile, was gerade eingestellt ist. Die Suche klappt passende Themen auf;
+- Kopfleiste im Spiel: Das Zahnrad öffnet ein Menü mit „Einstellungen“ ganz oben, darunter Neue Runde, Online spielen,
+  „Lernen und üben“ (Tutorial, Übungsaufgaben), „Spiel teilen oder einfügen“ und abgesetzt „Ich möchte aufhören“. Die Einstellungen stehen auf einer Seite: oben „Häufig“ (Tempo, Spielstärke, Ton, Schriftgröße),
+  darunter die Themen zum Aufklappen mit einer Zeile, was gerade eingestellt ist. Die Suche klappt passende Themen auf
+  und zeigt bei Tippfehlern die ähnlichste Einstellung (`search` in `src/setting-search.ts`);
   „Tutorial“ bleibt sichtbar, bis die erste Runde zu Ende gespielt ist.
 - Einstellung „Tisch“: Standard oder Kompakt (Gegnerkarten klein und eng gestapelt, kleinerer Stich, mehr Platz für die Hand).
 - `src/companions.ts`, `src/companions-dialect.ts` – Begleitfiguren fürs Tutorial (SVG, Stimme fürs Vorlesen):

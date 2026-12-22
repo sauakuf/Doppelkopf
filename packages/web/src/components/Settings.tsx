@@ -12,6 +12,8 @@ import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
 import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, MARK_DEMO, OrderEditor, PushSettings, StatsToggle } from './SettingsParts';
 import { GearIcon } from './icons';
+import { usePwa } from '../pwa';
+import { search } from '../setting-search';
 
 type Update = (p: Partial<Prefs>) => void;
 
@@ -36,29 +38,16 @@ export interface SettingItem {
   body: ReactNode;
 }
 
-/** Für die Suche: klein, ohne Umlaute und Satzzeichen. */
-export const norm = (t: string) =>
-  t
-    .toLowerCase()
-    .replace(/ä/g, 'ae')
-    .replace(/ö/g, 'oe')
-    .replace(/ü/g, 'ue')
-    .replace(/ß/g, 'ss')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9 ]+/g, ' ');
-
-/** Passt eine Einstellung zur Suche? Jedes Wort der Suche muss irgendwo vorkommen. */
-export function matches(item: { title: string; keys?: string; group?: SettingGroup }, query: string): boolean {
-  const words = norm(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return false;
+/** Worin die Suche bei einer Einstellung nachsieht. */
+export function searchText(item: { title: string; keys?: string; group?: SettingGroup }): string {
   const group = SETTING_GROUPS.find((g) => g.id === item.group);
-  const hay = norm(`${item.title} ${item.keys ?? ''} ${group?.name ?? ''}`);
-  return words.every((w) => hay.includes(w));
+  return `${item.title} ${item.keys ?? ''} ${group?.name ?? ''}`;
 }
 
 const COMMON_SEARCH = { title: 'Häufig', keys: 'ton toene sound schrift schriftgroesse text gross' };
 const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer profi gott' };
+
+const INSTALL_SEARCH = { title: 'Als App installieren', keys: 'app installation startbildschirm home bildschirm offline handy' };
 
 const onOff = (on: boolean) => (on ? 'an' : 'aus');
 const secs = (s: number) => (s === 0 ? 'aus' : s < 60 ? `${s} s` : `${s / 60} min`);
@@ -93,8 +82,30 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
   const [query, setQuery] = useState('');
   const items = settingItems(prefs, update, tipsBlocked).filter((it) => !only || only.includes(it.id));
   const searching = query.trim() !== '';
-  const hits = searching ? items.filter((it) => matches(it, query)) : items;
-  const gameHit = !searching || (!!game && matches(GAME_SEARCH, query)) || matches(COMMON_SEARCH, query);
+  // „Häufig“ und die Zeilen des laufenden Spiels stehen in einer Karte und suchen mit.
+  const common = [searchText(COMMON_SEARCH), ...(game ? [searchText(GAME_SEARCH)] : [])];
+  const pwa = usePwa();
+  const canInstall = pwa.canInstall || pwa.iosHint;
+  const found = search([...common, ...items.map(searchText), ...(canInstall ? [searchText(INSTALL_SEARCH)] : [])], query);
+  const hits = searching ? items.filter((_, i) => found.hits[common.length + i]) : items;
+  const installHit = canInstall && (!searching || found.hits[common.length + items.length]!);
+  const gameHit = !searching || common.some((_, i) => found.hits[i]);
+  // Unten auf der Seite; als Treffer der Suche oben, damit man ihn ohne Scrollen sieht.
+  const installCard = installHit && (
+    <section className="settings-card" aria-labelledby="install-head">
+      <h3 className="card-head" id="install-head">
+        Als App installieren
+      </h3>
+      <p className="small">Doppelkopf startet dann wie eine App, ohne Browserleiste, und läuft auch ohne Internet.</p>
+      {pwa.canInstall ? (
+        <button onClick={() => void pwa.install()}>Installieren</button>
+      ) : (
+        <p className="small">
+          Auf dem iPhone oder iPad in Safari unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil nach oben) und dann <b>„Zum Home-Bildschirm“</b> wählen.
+        </p>
+      )}
+    </section>
+  );
   return (
     <Dialog title="Einstellungen" wide onClose={onClose}>
       <input
@@ -105,6 +116,10 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+      <div role="status">
+        {searching && found.similar && <p className="small">Nichts Genaues zu „{query.trim()}“ gefunden. Das ist am ähnlichsten:</p>}
+        {searching && hits.length === 0 && !gameHit && !installHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
+      </div>
       {gameHit && (
         <section className="settings-card" aria-labelledby="common-head">
           <h3 className="card-head" id="common-head">
@@ -129,7 +144,7 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
           </label>
         </section>
       )}
-      {searching && hits.length === 0 && !gameHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
+      {searching && installCard}
       {SETTING_GROUPS.map((g) => {
         const mine = hits.filter((it) => it.group === g.id);
         if (only && !items.some((it) => it.group === g.id)) return null;
@@ -148,7 +163,7 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
             >
               <span className="gt">
                 <b>{g.name}</b>
-                <span className="small">{searching ? (empty ? 'kein Treffer' : `${mine.length} Treffer`) : only ? items.filter((it) => it.group === g.id).map((it) => it.title).join(' · ') : groupSummary(g.id, prefs, tipsBlocked)}</span>
+                <span className="small">{searching ? (empty ? 'kein Treffer' : found.similar ? 'ähnlich' : `${mine.length} Treffer`) : only ? items.filter((it) => it.group === g.id).map((it) => it.title).join(' · ') : groupSummary(g.id, prefs, tipsBlocked)}</span>
               </span>
               <span className="chev" aria-hidden="true">
                 {expanded ? '▴' : '▾'}
@@ -167,6 +182,7 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
           </section>
         );
       })}
+      {!searching && installCard}
       <div className="row end sticky-foot">
         <span className="small">Änderungen gelten sofort.</span>
         <button className="primary" onClick={onClose}>
@@ -349,7 +365,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       keys: 'tipp hilfe vorschlag legeempfehlung computer schwer profi karte lernen',
       body: (
         <>
-          {tipsBlocked && <p className="small">An diesem Tisch sind Tipps für dich ausgeschaltet. Das wurde beim Eröffnen des Tisches festgelegt.</p>}
+          {tipsBlocked && <p className="small">An diesem Tisch sind Tipps für dich ausgeschaltet. Beim Blatt des Tages gibt es keine; sonst wurde das beim Eröffnen des Tisches festgelegt.</p>}
           {check(
             'tips',
             <>

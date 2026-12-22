@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 import { freshStart, playUntil } from './helpers';
 
 test.describe('Doppelkopf', () => {
@@ -51,5 +51,79 @@ test.describe('Doppelkopf', () => {
     await page.getByRole('button', { name: 'Online spielen' }).click();
     // Liegt gerade ein Vorbehalt an, ist das Vorbehalt-Feld ebenfalls ein Dialog.
     await expect(page.getByRole('dialog', { name: 'Online spielen' })).toBeVisible();
+  });
+});
+
+test.describe('Zahnrad-Menü', () => {
+  const openMenu = (page: Page) => page.getByLabel('Menü und Einstellungen').click();
+
+  test('kurzes Menü: Lernen und Teilen sind zusammengefasst', async ({ page }) => {
+    await freshStart(page);
+    await openMenu(page);
+    await expect(page.locator('.gear-pop button')).toHaveText(['Einstellungen', 'Neue Runde', 'Online spielen', 'Blatt des Tages', 'Lernen und üben', 'Spiel teilen oder einfügen', 'Ich möchte aufhören']);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menue-${test.info().project.name}.png` });
+    await page.getByRole('button', { name: 'Lernen und üben' }).click();
+    const learn = page.getByRole('dialog', { name: 'Lernen und üben' });
+    await expect(learn.getByRole('button', { name: /Tutorial/ })).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lernen-${test.info().project.name}.png` });
+    await learn.getByRole('button', { name: /Übungsaufgaben/ }).click();
+    await expect(page.getByRole('heading', { name: 'Übungsaufgaben' })).toBeVisible();
+  });
+
+  test('Spiel teilen und den Code gleich wieder einfügen', async ({ page }) => {
+    // Ohne Teilen-Menü und Zwischenablage steht der Text zum Kopieren da.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { value: undefined });
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('gesperrt')) } });
+    });
+    await freshStart(page);
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Spiel teilen oder einfügen' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Spiel teilen oder einfügen' });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/teilen-${test.info().project.name}.png` });
+    await dlg.getByRole('button', { name: 'Dieses Spiel teilen' }).click();
+    const copy = page.getByRole('dialog', { name: 'Spiel teilen', exact: true });
+    const text = await copy.locator('textarea').inputValue();
+    expect(text).toContain('DOKO1:');
+    await copy.getByRole('button', { name: 'Fertig' }).click();
+    await dlg.getByLabel('Spielcode').fill(text);
+    await dlg.getByRole('button', { name: 'Von vorn, gleiche Karten' }).click();
+    await expect(dlg).toBeHidden();
+    await expect(page.locator('button.card')).toHaveCount(12);
+  });
+
+  test('„Als App installieren“ steht in den Einstellungen', async ({ page }) => {
+    await freshStart(page);
+    await page.evaluate(() => {
+      const e = Object.assign(new Event('beforeinstallprompt'), { prompt: async () => {}, userChoice: Promise.resolve({ outcome: 'accepted' }) });
+      window.dispatchEvent(e);
+    });
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    const dlg = page.getByRole('dialog', { name: 'Einstellungen' });
+    await dlg.getByLabel('Einstellung suchen').fill('instalieren');
+    const install = dlg.getByRole('button', { name: 'Installieren', exact: true });
+    await expect(install).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/install-${test.info().project.name}.png` });
+    await install.click();
+    await expect(install).toHaveCount(0);
+  });
+});
+
+test.describe('Einstellungen durchsuchen', () => {
+  test('bei einem Tippfehler erscheint die ähnlichste Einstellung', async ({ page }) => {
+    await freshStart(page);
+    await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    const dlg = page.getByRole('dialog', { name: 'Einstellungen' });
+    const field = dlg.getByLabel('Einstellung suchen');
+    await field.fill('Vibriren');
+    await expect(dlg.getByRole('status')).toContainText('Das ist am ähnlichsten');
+    await expect(dlg.getByRole('checkbox', { name: /Vibrieren, wenn du am Zug bist/ })).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/suche-${test.info().project.name}.png` });
+    await field.fill('Vibrieren');
+    await expect(dlg.getByText('Das ist am ähnlichsten')).toHaveCount(0);
+    await field.fill('xyzzy');
+    await expect(dlg.getByRole('status')).toContainText('Nichts gefunden');
   });
 });

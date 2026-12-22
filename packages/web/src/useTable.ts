@@ -42,9 +42,11 @@ export interface TableOptions {
   persist?: boolean;
   /** Die letzte Handkarte eines Menschen nach `LAST_CARD_MS` von selbst legen (aus für das Tutorial). */
   autoLastCard?: boolean;
+  /** Computer mit festem Zufall rechnen lassen: gleiche Züge, gleiche Antworten (Blatt des Tages). */
+  botSeed?: number;
 }
 
-export function useTable(initial: () => Table, { blockMs, paused, persist = true, autoLastCard = true }: TableOptions) {
+export function useTable(initial: () => Table, { blockMs, paused, persist = true, autoLastCard = true, botSeed }: TableOptions) {
   const [table, setTable] = useState<Table>(initial);
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
@@ -141,14 +143,14 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
       const id = window.setTimeout(resolve, skipKey === key && isWatching(table) ? 0 : botDelay(g, speed, blockUntil, Date.now()));
       cleanups.push(() => window.clearTimeout(id));
     });
-    void Promise.all([computeBotAction(g, actor, levelOf(table, actor)), wait]).then(([action]) => {
+    void Promise.all([computeBotAction(g, actor, levelOf(table, actor), botSeed === undefined ? undefined : botSeed + g.actions.length * 7919), wait]).then(([action]) => {
       if (!cancelled && action) act(action);
     });
     return () => {
       cancelled = true;
       cleanups.forEach((f) => f());
     };
-  }, [table, speed, act, blockUntil, paused, hold, skipKey, key]);
+  }, [table, speed, act, blockUntil, paused, hold, skipKey, key, botSeed]);
 
   // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
   useEffect(() => {

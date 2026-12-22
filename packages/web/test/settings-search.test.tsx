@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DEFAULT_PREFS } from '../src/prefs';
-import { SETTING_GROUPS, Settings, groupSummary, matches, settingItems } from '../src/components/Settings';
+import { SETTING_GROUPS, Settings, groupSummary, searchText, settingItems } from '../src/components/Settings';
+import { search, typos } from '../src/setting-search';
 
 const items = settingItems(DEFAULT_PREFS, () => {});
-const find = (q: string) => items.filter((it) => matches(it, q)).map((it) => it.id);
+const result = (q: string) => search(items.map(searchText), q);
+const find = (q: string) => items.filter((_, i) => result(q).hits[i]).map((it) => it.id);
 
 describe('Einstellungen durchsuchen', () => {
   it('jede Einstellung gehört zu einem Thema und hat eine eindeutige Kennung', () => {
@@ -24,6 +26,30 @@ describe('Einstellungen durchsuchen', () => {
   it('leere Suche findet nichts, Unsinn auch nicht', () => {
     expect(find('')).toEqual([]);
     expect(find('xyzzy')).toEqual([]);
+  });
+  it('zeigt bei Tippfehlern das Ähnlichste', () => {
+    expect(find('Schrfitgröße')).toEqual(['textScale']);
+    expect(find('Schriftgröse')).toEqual(['textScale']);
+    expect(find('hintergurnd')).toEqual(['theme', 'push']);
+    expect(find('Vibriren')).toEqual(['vibrate']);
+    expect(find('Vorlessen')).toEqual(['speech']);
+    expect(find('tno')).toEqual(find('ton'));
+    expect(find('farbprofiel')).toEqual(['colorProfile']);
+    expect(find('vier frben')).toEqual(find('vier farben'));
+  });
+  it('meldet nur bei Tippfehlern „ähnlich“', () => {
+    expect(result('Schrfitgröße').similar).toBe(true);
+    expect(result('Schriftgröße').similar).toBe(false);
+    expect(result('xyzzy').similar).toBe(false);
+    expect(find('fahrrad')).toEqual([]);
+    expect(find('zq')).toEqual([]);
+  });
+  it('zählt Tippfehler: vertauscht, fehlend, falsch, Wortanfang', () => {
+    expect(typos('tno', 'ton')).toBe(1);
+    expect(typos('tsch', 'tisch')).toBe(1);
+    expect(typos('tasch', 'tisch')).toBe(1);
+    expect(typos('schrfit', 'schriftgroesse')).toBe(1);
+    expect(typos('to', 'ton')).toBe(1);
   });
   it('Seite zeigt Suche, „Häufig“ und alle Themen zugeklappt mit Zusammenfassung', () => {
     const html = renderToStaticMarkup(<Settings prefs={DEFAULT_PREFS} update={() => {}} onClose={() => {}} game={<span>TEMPO-BLOCK</span>} />);

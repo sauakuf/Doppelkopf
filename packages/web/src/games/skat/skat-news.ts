@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type GameState, legalPlays, parseCardId } from '@doppelkopf/skat-engine';
+import { type GameState, calledAce, cardId, legalPlays, parseCardId } from '@doppelkopf/skat-engine';
 import { type Prefs } from '../../prefs';
 import { speak, stopSpeaking } from '../../speech';
 import { type SkatDeck, skatCardLabel } from './cards';
@@ -90,6 +90,8 @@ export function skatNews(prev: SkatNewsSnapshot | null, g: GameState, key: numbe
           break;
         case 'play': {
           out.push({ kind: du ? 'own-card' : 'card', text: `${who} ${du ? 'legst' : 'legt'} ${skatCardLabel(parseCardId(a.card), deck)}.` });
+          const ace = calledAce(g);
+          if (ace && a.card === cardId(ace)) out.push({ kind: 'info', text: `${who} ${du ? 'bist' : 'ist'} der Partner.` });
           playsBefore++;
           if (playsBefore % trickSize === 0) {
             const trick = g.tricks[playsBefore / trickSize - 1];

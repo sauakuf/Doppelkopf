@@ -19,7 +19,7 @@ export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => Shar
   const share = async () => {
     const g = game();
     const code = await encodeShared(g);
-    let intro = 'Doppelkopf-Spiel zum Nachspielen (Zahnrad → „Spiel einfügen“).';
+    let intro = 'Doppelkopf-Spiel zum Nachspielen (Zahnrad → „Spiel teilen oder einfügen“).';
     try {
       intro = describeShared(g);
     } catch {
@@ -191,8 +191,8 @@ function downloadText(filename: string, text: string, type = 'text/csv;charset=u
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Geteiltes Spiel einfügen: von vorn mit denselben Karten oder ab der geteilten Stelle. */
-export function ImportGame({ onLoad, onClose }: { onLoad: (g: SharedGame, mode: 'start' | 'here') => void; onClose: () => void }) {
+/** Das eigene Spiel teilen (`game`) oder ein geteiltes einfügen: von vorn mit denselben Karten oder ab der geteilten Stelle. */
+export function ShareOrImport({ game: own, onLoad, onClose }: { game: () => SharedGame; onLoad: (g: SharedGame, mode: 'start' | 'here') => void; onClose: () => void }) {
   const [text, setText] = useState('');
   const [game, setGame] = useState<SharedGame | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -214,7 +214,11 @@ export function ImportGame({ onLoad, onClose }: { onLoad: (g: SharedGame, mode: 
   const played = game ? game.actions.filter((a) => a.type === 'play').length : 0;
   const total = game ? game.hands.reduce((n, h) => n + h.length, 0) : 0;
   return (
-    <Dialog title="Spiel einfügen" onClose={onClose}>
+    <Dialog title="Spiel teilen oder einfügen" onClose={onClose}>
+      <h3 className="sub">Teilen</h3>
+      <p>Schick dein laufendes Spiel weiter, damit andere es nachspielen können.</p>
+      <ShareButton game={own} label="Dieses Spiel teilen" />
+      <h3 className="sub">Einfügen</h3>
       <p>Füge die geteilte Nachricht ein (oder nur den Code, der mit „DOKO1:“ beginnt). Die laufende Runde wird dabei beendet.</p>
       <textarea className="code" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="DOKO1:…" aria-label="Spielcode" />
       {error && <p className="small share-error">{error}</p>}

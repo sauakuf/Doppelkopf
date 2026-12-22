@@ -1,6 +1,7 @@
 import { IllegalActionError } from '@doppelkopf/core';
 import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
 import { type SkatFormat, type SkatVariant, FORMATS, formatOf } from './format.js';
+import { legalCalls, partnerOf } from './partner.js';
 import { createRng, shuffle } from './random.js';
 import { bidValuesOf, legalCards, nullValue, trickWinnerIndex } from './rules.js';
 import { eingepasstResult, scoreGame } from './scoring.js';
@@ -304,6 +305,7 @@ export function checkDeclaration(state: GameState, seat: Seat, d: Declaration): 
   if (state.phase !== 'skat' && state.phase !== 'declare') return 'Jetzt wird nicht angesagt';
   if (state.turn !== seat) return `Spieler ${seat} ist nicht an der Reihe`;
   if (d.hand !== (state.phase === 'skat')) return d.hand ? 'Der Skat wurde schon aufgenommen' : 'Ohne Skat aufzunehmen ist es ein Handspiel';
+  if (d.ruf !== undefined && !legalCalls(state, seat, d).includes(d.ruf)) return 'Dieses Ass kann nicht gerufen werden';
   if (d.kind === 'null') {
     if (d.schneider || d.schwarz) return 'Beim Null gibt es kein Schneider oder Schwarz';
     if (nullValue(d) < state.bid) return `Überreizt: dieses Nullspiel ist nur ${nullValue(d)} wert`;
@@ -323,7 +325,7 @@ function declare(s: GameState, seat: Seat, d: Declaration): void {
     s.discarded = s.skat;
     s.skat = [];
   }
-  s.declaration = { kind: d.kind, hand: d.hand, schneider: d.schneider, schwarz: d.schwarz, ouvert: d.ouvert };
+  s.declaration = { kind: d.kind, hand: d.hand, schneider: d.schneider, schwarz: d.schwarz, ouvert: d.ouvert, ...(d.ruf ? { ruf: d.ruf } : {}) };
   s.kind = d.kind;
   startPlay(s);
 }
@@ -352,6 +354,8 @@ export function checkKontra(state: GameState, seat: Seat, level: KontraLevel): s
   if (KONTRA_LEVELS[i] !== level) return 'Diese Stufe ist jetzt nicht möglich';
   if (i >= (rules.kontraMax === 're' ? 2 : 4)) return 'Höher wird nicht gesteigert';
   const defenderTurn = i % 2 === 0;
+  // Der Partner gehört nicht zu den Gegenspielern; Re sagt nur der Alleinspieler selbst.
+  if (defenderTurn && seat === partnerOf(state)) return 'Nur Gegenspieler steigern hier';
   if ((seat !== state.soloist) !== defenderTurn) return defenderTurn ? 'Nur Gegenspieler steigern hier' : 'Nur der Alleinspieler steigert hier';
   const min = bidValuesOf(formatOf(state))[0]!;
   if (level === 'kontra' && rules.kontraWho === 'gereizt' && state.bidding.reached[seat]! < min) {
@@ -441,7 +445,9 @@ export function legalDeclarations(state: GameState): Declaration[] {
       [false, false, true],
     ] as const) {
       const d: Declaration = { kind, hand, schneider, schwarz, ouvert };
-      if (checkDeclaration(state, state.turn, d) === null) out.push(d);
+      if (checkDeclaration(state, state.turn, d) !== null) continue;
+      out.push(d);
+      for (const ruf of legalCalls(state, state.turn, d)) out.push({ ...d, ruf });
     }
   }
   return out;
