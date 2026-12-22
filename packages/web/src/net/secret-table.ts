@@ -3,12 +3,17 @@ import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import { type Link, buffered } from './transport';
-import type { CardGame } from './protocol';
+import { CARD_GAMES, type CardGame } from './protocol';
 import { BAUERN_PLAYERS, BauernHostCore, type SavedBauernCore, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../games/skat/bauern-online';
-import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
-import { MAU_PLAYERS } from '../games/maumau/engine';
+import { type SavedSkatCore, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
+import { type SavedSchafkopfCore, SchafkopfHostCore, newOnlineTable as newOnlineSchafkopf } from '../games/schafkopf/online';
+import { sanitizeLevel as schafkopfLevel, sanitizeRounds as schafkopfRounds, sanitizeRules as schafkopfRules } from '../games/schafkopf/table';
 import { MauHostCore, type SavedMauCore } from '../games/maumau/mau-online';
 import { newMauTable, sanitizeMauOptions } from '../games/maumau/mau-table';
+import { type SavedStCore, StHostCore } from '../games/stiche/st-online';
+import { newStTable, sanitizeOptions } from '../games/stiche/st-table';
+import { type SavedSchwimmenCore, SchwimmenHostCore, newOnlineMatch } from '../games/schwimmen/online';
+import { sanitizeLevel, sanitizeRules, sanitizeSeats } from '../games/schwimmen/table';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -37,13 +42,16 @@ export interface FinishedGame {
 /** Gespeicherter Server-Tisch (nur laufende Spiele; die Wartephase wird nicht gespeichert). */
 export interface SavedSecret {
   v: 1;
-  /** Anderes Spiel statt Doppelkopf (dann steht der Stand in `skat`, `bauern` bzw. `mau`). */
+  /** Ein anderes Spiel als Doppelkopf (dann steht der Stand im Feld dieses Spiels). */
   game?: CardGame;
   room: SavedRoom;
   core?: SavedCore;
   skat?: SavedSkatCore;
   bauern?: SavedBauernCore;
+  schafkopf?: SavedSchafkopfCore;
   mau?: SavedMauCore;
+  stiche?: SavedStCore;
+  schwimmen?: SavedSchwimmenCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
 }
@@ -63,8 +71,14 @@ export class SecretTable {
   skat: SkatHostCore | null = null;
   /** Bauernskat-Tisch (wenn mit `game: 'bauernskat'` eröffnet). Zählt nicht für die Rangliste. */
   bauern: BauernHostCore | null = null;
+  /** Schafkopf-Tisch (wenn mit `game: 'schafkopf'` eröffnet). Zählt nicht für die Rangliste. */
+  schafkopf: SchafkopfHostCore | null = null;
   /** Mau-Mau-Tisch (wenn mit `game: 'maumau'` eröffnet). Zählt nicht für die Rangliste. */
   mau: MauHostCore | null = null;
+  /** „Stiche ansagen“ (wenn mit `game: 'stiche'` eröffnet). Zählt nicht für die Rangliste. */
+  stiche: StHostCore | null = null;
+  /** Schwimmen-Tisch (wenn mit `game: 'schwimmen'` eröffnet). Zählt nicht für die Rangliste. */
+  schwimmen: SchwimmenHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -85,11 +99,31 @@ export class SecretTable {
       '',
       {
         start: (setup) => {
-          if (this.core || this.skat || this.bauern || this.mau) return;
+          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche || this.schwimmen) return;
+          if (this.game === 'schafkopf') {
+            const names = this.room.names();
+            this.humans = new Set(names);
+            this.wireSchafkopf(new SchafkopfHostCore(this.room, newOnlineSchafkopf(names, { rules: schafkopfRules(setup.rules), rounds: schafkopfRounds(setup.rounds), level: schafkopfLevel(setup.level), tips: setup.tips.length > 0 }), this.clock));
+            return;
+          }
           if (this.game === 'maumau') {
             const names = this.room.names();
             this.humans = new Set(names);
             this.wireMau(new MauHostCore(this.room, newMauTable(names, sanitizeMauOptions({ ...setup, games: setup.rounds })), this.clock));
+            return;
+          }
+          if (this.game === 'stiche') {
+            const names = this.room.names();
+            this.humans = new Set(names);
+            this.wireStiche(new StHostCore(this.room, newStTable(names, sanitizeOptions(setup.rules)), this.clock));
+            return;
+          }
+          if (this.game === 'schwimmen') {
+            const names = this.room.names();
+            if (names.length < 2) return;
+            this.humans = new Set(names);
+            const table = { seats: sanitizeSeats(setup.seats, names.length), level: sanitizeLevel(setup.level), rules: sanitizeRules(setup.rules) };
+            this.wireSchwimmen(new SchwimmenHostCore(this.room, newOnlineMatch(names, table), this.clock));
             return;
           }
           if (this.game === 'bauernskat') {
@@ -112,7 +146,7 @@ export class SecretTable {
           this.wire(core);
         },
       },
-      { remoteHost: true, ...(game ? { game, maxPlayers: game === 'skat' ? SKAT_MAX_PLAYERS : game === 'maumau' ? MAU_PLAYERS.max : BAUERN_PLAYERS } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
+      { remoteHost: true, ...(game ? { game, maxPlayers: CARD_GAMES[game].maxPlayers } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
   }
 
@@ -152,9 +186,27 @@ export class SecretTable {
     this.scheduleSave();
   }
 
+  private wireSchafkopf(schafkopf: SchafkopfHostCore) {
+    schafkopf.subscribe(() => this.scheduleSave());
+    this.schafkopf = schafkopf;
+    this.scheduleSave();
+  }
+
   private wireMau(mau: MauHostCore) {
     mau.subscribe(() => this.scheduleSave());
     this.mau = mau;
+    this.scheduleSave();
+  }
+
+  private wireStiche(stiche: StHostCore) {
+    stiche.subscribe(() => this.scheduleSave());
+    this.stiche = stiche;
+    this.scheduleSave();
+  }
+
+  private wireSchwimmen(schwimmen: SchwimmenHostCore) {
+    schwimmen.subscribe(() => this.scheduleSave());
+    this.schwimmen = schwimmen;
     this.scheduleSave();
   }
 
@@ -182,7 +234,10 @@ export class SecretTable {
     const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans] };
     if (this.skat) return { ...base, game: 'skat', skat: this.skat.snapshot() };
     if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
+    if (this.schafkopf) return { ...base, game: 'schafkopf', schafkopf: this.schafkopf.snapshot() };
     if (this.mau) return { ...base, game: 'maumau', mau: this.mau.snapshot() };
+    if (this.stiche) return { ...base, game: 'stiche', stiche: this.stiche.snapshot() };
+    if (this.schwimmen) return { ...base, game: 'schwimmen', schwimmen: this.schwimmen.snapshot() };
     return this.core && { ...base, core: this.core.snapshot() };
   }
 
@@ -194,7 +249,10 @@ export class SecretTable {
     t.humans = new Set(saved.humans);
     if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
     else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
+    else if (saved.game === 'schafkopf') t.wireSchafkopf(SchafkopfHostCore.restore(t.room, saved.schafkopf!, clock));
     else if (saved.game === 'maumau') t.wireMau(MauHostCore.restore(t.room, saved.mau!, clock));
+    else if (saved.game === 'stiche') t.wireStiche(StHostCore.restore(t.room, saved.stiche!, clock));
+    else if (saved.game === 'schwimmen') t.wireSchwimmen(SchwimmenHostCore.restore(t.room, saved.schwimmen!, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -244,7 +302,10 @@ export class SecretTable {
     this.core?.stop();
     this.skat?.stop();
     this.bauern?.stop();
+    this.schafkopf?.stop();
     this.mau?.stop();
+    this.stiche?.stop();
+    this.schwimmen?.stop();
     if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
     this.saveTimer = null;
     this.save = undefined;

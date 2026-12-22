@@ -7,6 +7,8 @@ Aufbau:
 
 - `packages/engine` – Spiellogik Doppelkopf mit Tests und Computergegnern
 - `packages/skat-engine` – Spiellogik Skat und Bauernskat
+- `packages/schafkopf-engine` – Spiellogik Schafkopf mit Tests und Computergegnern
+- `packages/stiche-engine` – Spiellogik „Stiche ansagen“ mit Computergegnern
 - `packages/core` – spielunabhängige Bausteine (Zufall, Rangliste, Fehler)
 - `packages/web` – Oberfläche (Vite + React), zugleich die Capacitor-Apps für Android und iOS
 - `server/` – Cloudflare Worker: Online-Tische, Server-Tische, Spielerkonten und Ligen, Push, Statistik
@@ -22,11 +24,29 @@ Server, Server-Tisch). Verdeckte Karten der Stapel verlassen den Gastgeber nicht
 Nach der Ansage wartet die erste Karte 4 Sekunden (`KONTRA_MS`), damit der Gegner Kontra sagen kann. Ein Computer
 zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten lässt. Zählt nicht für die Rangliste.
 
+**Schafkopf** (zu viert, gegen Computer oder online): Spiellogik in `packages/schafkopf-engine` (eigenes README), Oberfläche in
+`packages/web/src/games/schafkopf`. Blatt, Tempo und Tipp-Knopf teilt es sich mit Skat (`skat-prefs.ts`), der Online-Tisch
+nutzt denselben Kern (`TableHost`). Zählt nicht für die Rangliste, kein Zuschauen.
+
 **Mau-Mau** (`packages/web/src/games/maumau`): zu zweit bis zu sechst (ab fünf mit zwei Blättern), gegen Computer oder online
 über alle drei Wege. 7: zwei ziehen, 8: aussetzen, Bube: Farbe wünschen; weitere Regeln einstellbar (`MauRules`). `engine.ts`
 und `bot.ts` sind reine Spiellogik (Leicht zufällig, Mittel Faustregeln, Schwer 100 Probespiele je Karte), `mau-table.ts` ist die
 Partie mit Minuspunkten, `mau-online.ts` der Online-Tisch (`mauView`: fremde Karten und Stapel verlassen den Gastgeber
 nicht). Zählt nicht für die Rangliste.
+
+**Stiche ansagen** (frei bekannt als „Oh Hell“): 3 bis 6 Spieler, 52 Karten (2 bis 6 als eigene Bilder aus den Siebenern
+gebaut). Jeder sagt seine Stiche an, Punkte gibt es fürs genaue Treffen. Spiellogik in `packages/stiche-engine`
+(`game.ts` ein Spiel, `match.ts` die Partie, `bot.ts` Computer), Oberfläche in `packages/web/src/games/stiche`. Online über
+alle drei Wege mit Computern auf freien Plätzen, fremde Hände sind Platzhalter (`stViewFor`). Einstellbar: Wertung,
+„Ansagen dürfen nicht aufgehen“, Trumpf, Kartenzahl je Spiel. Zählt nicht für die Rangliste.
+Computer: `leicht` nach Faustregel, `mittel` mit 6 und `schwer` mit 120 Probespielen je Zug, alle nur mit Tischwissen.
+Messung mit `scripts/stiche-arena.ts`, Punkte je Spiel mehr als die Stufe darunter (3/4/6 Spieler, 80–90 Blätter):
+Mittel +1,3/+0,6/+1,7, Schwer +1,3/+0,8/+0,6 (Messfehler 0,2–0,4).
+
+**Schwimmen (31)** (zu zweit bis zu neunt, gegen Computer oder online): alles in `packages/web/src/games/schwimmen`.
+`engine.ts` hat die Regeln als reine Funktionen (nach [pagat.com](https://www.pagat.com/commerce/schwimmen.html); bei Gleichstand verlieren alle
+mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die drei Computerstärken, `online.ts` den Tisch beim
+Gastgeber oder am Server. Messen: `npx vite-node scripts/schwimmen-arena.ts schwer mittel 3 400`. Zählt nicht für die Rangliste.
 
 ## Spiellogik (`@doppelkopf/engine`)
 

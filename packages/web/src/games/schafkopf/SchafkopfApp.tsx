@@ -1,0 +1,99 @@
+import { useContext, useEffect, useState } from 'react';
+import { Check } from '../../components/Field';
+import { GearMenu } from '../../components/HeaderTools';
+import { Settings } from '../../components/Settings';
+import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
+import { seenBefore, writeFlag } from '../../storage';
+import { SwitchGameButton } from '../skat/GamePicker';
+import { SKAT_DECKS } from '../skat/cards';
+import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
+import { RulesDialog, SchafkopfSetup, SheetDialog } from './SchafkopfDialogs';
+import { SchafkopfScreen } from './SchafkopfScreen';
+import { type SchafkopfTable, loadTable, newTable, saveTable } from './table';
+
+const RULES_SEEN = 'schafkopf.rules.v1';
+
+/** Einstellungen aus Doppelkopf, die auch hier wirken. Blatt, Tempo und Tipp-Knopf teilt sich Schafkopf mit Skat. */
+const SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
+
+/** Schafkopf gegen Computer mit eigener Kopfzeile. */
+export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => void; onOnline: () => void; paused: boolean }) {
+  const [prefs, updatePrefs] = useSkatPrefs();
+  const appPrefs = useContext(PrefsCtx);
+  const updateApp = usePrefsUpdate();
+  const [table, setTable] = useState<SchafkopfTable | null>(loadTable);
+  useEffect(() => saveTable(table), [table]);
+  const [rules, setRules] = useState(() => !seenBefore(RULES_SEEN));
+  const [open, setOpen] = useState<'setup' | 'sheet' | 'settings' | null>(null);
+  const close = () => setOpen(null);
+  // Ohne laufendes Spiel gleich die Einstellungen der Runde zeigen (nach den Regeln).
+  const setup = open === 'setup' || (!table && !rules);
+  const { deck, tempo, tips } = prefs;
+  return (
+    <div className="app skat-app">
+      <header className="bar">
+        <h1>Schafkopf</h1>
+        <div className="info" />
+        <div className="tools">
+          <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
+          {table && <button onClick={() => setOpen('sheet')}>Spielliste</button>}
+          <GearMenu>
+            <button onClick={() => setOpen('settings')}>Einstellungen</button>
+            <button onClick={() => setOpen('setup')}>Neue Runde</button>
+            <button onClick={onOnline}>Online spielen</button>
+            <button onClick={() => setRules(true)}>Regeln lernen</button>
+          </GearMenu>
+        </div>
+      </header>
+      {table && <SchafkopfScreen table={table} setTable={setTable} deck={deck} tips={tips} tempo={TEMPO_FACTOR[tempo]} paused={paused || rules || setup || open !== null} onSheet={() => setOpen('sheet')} onNew={() => setOpen('setup')} />}
+      {rules && (
+        <RulesDialog
+          deck={deck}
+          onClose={() => {
+            setRules(false);
+            writeFlag(RULES_SEEN, true);
+          }}
+        />
+      )}
+      {setup && (
+        <SchafkopfSetup
+          onCancel={() => (table ? close() : onSwitch())}
+          onStart={(o) => {
+            setTable(newTable(['Du'], o));
+            close();
+          }}
+        />
+      )}
+      {open === 'sheet' && table && <SheetDialog session={table.session} deck={deck} onClose={close} />}
+      {open === 'settings' && (
+        <Settings
+          prefs={appPrefs}
+          update={updateApp}
+          only={SETTINGS}
+          onClose={close}
+          game={
+            <>
+              <div className="gear-row" role="group" aria-label="Blatt">
+                <span className="small">Blatt:</span>
+                {SKAT_DECKS.map((d) => (
+                  <button key={d.id} aria-pressed={deck === d.id} onClick={() => updatePrefs({ deck: d.id })}>
+                    {d.name}
+                  </button>
+                ))}
+              </div>
+              <Check checked={tips} onChange={(on) => updatePrefs({ tips: on })}>Knopf „💡 Tipp“ zeigen</Check>
+              <div className="gear-row" role="group" aria-label="Tempo der Computer">
+                <span className="small">Tempo:</span>
+                {(['ruhig', 'normal', 'schnell'] as const).map((t) => (
+                  <button key={t} aria-pressed={tempo === t} onClick={() => updatePrefs({ tempo: t })}>
+                    {t[0]!.toUpperCase() + t.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </>
+          }
+        />
+      )}
+    </div>
+  );
+}

@@ -3,13 +3,16 @@ import { readJson, readText, writeJson, writeText } from '../../storage';
 import type { SkatDeck } from './cards';
 
 /** Welches Spiel die App zeigt. Doppelkopf bleibt der Standard. */
-export type GameChoice = 'doppelkopf' | 'skat' | 'bauernskat' | 'maumau';
+export type GameChoice = 'doppelkopf' | 'skat' | 'bauernskat' | 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen';
 const GAME_KEY = 'doppelkopf.game.v1';
 export const GAMES: readonly { id: GameChoice; name: string; text: string }[] = [
   { id: 'doppelkopf', name: 'Doppelkopf', text: 'Zu viert, 48 Karten.' },
   { id: 'skat', name: 'Skat', text: 'Zu dritt gegen zwei Computer, mit Reizen und Skat.' },
   { id: 'bauernskat', name: 'Bauernskat', text: 'Zu zweit gegen den Computer oder online, mit offenen Stapeln.' },
+  { id: 'schafkopf', name: 'Schafkopf', text: 'Zu viert gegen Computer oder online, mit Rufspiel, Wenz und Solo.' },
   { id: 'maumau', name: 'Mau-Mau', text: 'Zu zweit bis zu sechst, gegen Computer oder online. Mit 7, 8 und Bube als Sonderkarten.' },
+  { id: 'stiche', name: 'Stiche ansagen', text: 'Zu dritt bis zu sechst, gegen Computer oder online: Sag vorher, wie viele Stiche du machst.' },
+  { id: 'schwimmen', name: 'Schwimmen (31)', text: 'Zu zweit bis zu neunt, kurze Partien, schnell gelernt.' },
 ];
 
 export function loadGameChoice(): GameChoice {
