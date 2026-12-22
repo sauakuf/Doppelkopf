@@ -12,6 +12,7 @@ import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
 import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, MARK_DEMO, OrderEditor, PushSettings, StatsToggle } from './SettingsParts';
 import { GearIcon } from './icons';
+import { usePwa } from '../pwa';
 import { search } from '../setting-search';
 
 type Update = (p: Partial<Prefs>) => void;
@@ -45,6 +46,8 @@ export function searchText(item: { title: string; keys?: string; group?: Setting
 
 const COMMON_SEARCH = { title: 'Häufig', keys: 'ton toene sound schrift schriftgroesse text gross' };
 const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer profi gott' };
+
+const INSTALL_SEARCH = { title: 'Als App installieren', keys: 'app installation startbildschirm home bildschirm offline handy' };
 
 const onOff = (on: boolean) => (on ? 'an' : 'aus');
 const secs = (s: number) => (s === 0 ? 'aus' : s < 60 ? `${s} s` : `${s / 60} min`);
@@ -81,9 +84,28 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
   const searching = query.trim() !== '';
   // „Häufig“ und die Zeilen des laufenden Spiels stehen in einer Karte und suchen mit.
   const common = [searchText(COMMON_SEARCH), ...(game ? [searchText(GAME_SEARCH)] : [])];
-  const found = search([...common, ...items.map(searchText)], query);
+  const pwa = usePwa();
+  const canInstall = pwa.canInstall || pwa.iosHint;
+  const found = search([...common, ...items.map(searchText), ...(canInstall ? [searchText(INSTALL_SEARCH)] : [])], query);
   const hits = searching ? items.filter((_, i) => found.hits[common.length + i]) : items;
+  const installHit = canInstall && (!searching || found.hits[common.length + items.length]!);
   const gameHit = !searching || common.some((_, i) => found.hits[i]);
+  // Unten auf der Seite; als Treffer der Suche oben, damit man ihn ohne Scrollen sieht.
+  const installCard = installHit && (
+    <section className="settings-card" aria-labelledby="install-head">
+      <h3 className="card-head" id="install-head">
+        Als App installieren
+      </h3>
+      <p className="small">Doppelkopf startet dann wie eine App, ohne Browserleiste, und läuft auch ohne Internet.</p>
+      {pwa.canInstall ? (
+        <button onClick={() => void pwa.install()}>Installieren</button>
+      ) : (
+        <p className="small">
+          Auf dem iPhone oder iPad in Safari unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil nach oben) und dann <b>„Zum Home-Bildschirm“</b> wählen.
+        </p>
+      )}
+    </section>
+  );
   return (
     <Dialog title="Einstellungen" wide onClose={onClose}>
       <input
@@ -96,7 +118,7 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
       />
       <div role="status">
         {searching && found.similar && <p className="small">Nichts Genaues zu „{query.trim()}“ gefunden. Das ist am ähnlichsten:</p>}
-        {searching && hits.length === 0 && !gameHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
+        {searching && hits.length === 0 && !gameHit && !installHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
       </div>
       {gameHit && (
         <section className="settings-card" aria-labelledby="common-head">
@@ -122,6 +144,7 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
           </label>
         </section>
       )}
+      {searching && installCard}
       {SETTING_GROUPS.map((g) => {
         const mine = hits.filter((it) => it.group === g.id);
         if (only && !items.some((it) => it.group === g.id)) return null;
@@ -159,6 +182,7 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
           </section>
         );
       })}
+      {!searching && installCard}
       <div className="row end sticky-foot">
         <span className="small">Änderungen gelten sofort.</span>
         <button className="primary" onClick={onClose}>

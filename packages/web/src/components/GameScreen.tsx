@@ -83,6 +83,8 @@ interface GameScreenProps {
   seatTools?: ReactNode;
   /** Einträge für das Zahnrad-Menü unter „Einstellungen“ (Neue Runde, Online spielen …). */
   menu?: ReactNode;
+  /** „Dieses Spiel teilen“ im Zahnrad-Menü; am eigenen Tisch steckt es im Eintrag „Spiel teilen oder einfügen“. */
+  shareInMenu?: boolean;
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
   tutorial?: TutorialTableOptions;
@@ -91,7 +93,7 @@ interface GameScreenProps {
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, tutorial, statsMode }: GameScreenProps) {
   const { table, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
   const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
@@ -421,11 +423,14 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               Einstellungen
             </button>
             {menu}
-            {!tutorial && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
+            {!tutorial && shareInMenu && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
             {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
-              <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
-                {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
-              </button>
+              <>
+                <hr />
+                <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
+                  {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+                </button>
+              </>
             )}
           </GearMenu>
         </div>
