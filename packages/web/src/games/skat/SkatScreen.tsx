@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { useSkatNews } from './skat-news';
@@ -27,6 +27,7 @@ import {
   legalPlays,
   maxBid,
   minBidOf,
+  partnerOf,
   partnerRule,
   sameCard,
   sortHand,
@@ -47,6 +48,7 @@ import { TrickZone, shownTrick } from './TrickZone';
 import { type SkatTip, skatTip } from './skat-tips';
 import { Check, Select } from '../../components/Field';
 import { signed } from '../../format';
+import type { Look } from '../../net/protocol';
 
 export function CardImg({ card, deck, className }: { card: Card; deck: SkatDeck; className?: string }) {
   return <img className={className} src={skatCardSrc(card, deck)} alt="" draggable={false} />;
@@ -95,8 +97,12 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
 export interface SkatBoardProps {
   /** Tisch aus Sicht von `me` (online: nur die eigenen Karten sind echt). */
   table: SkatTable;
-  /** Eigene Tischspieler-Nummer (lokal immer 0). */
+  /** Eigene Tischspieler-Nummer (lokal immer 0, nur Zuschauer -1). */
   me?: number;
+  /** Nur Zuschauer am Online-Tisch: wessen Karten offen liegen. */
+  look?: Look;
+  /** Nur Zuschauer: Auswahl dazu, steht unten am Tisch. */
+  lookPicker?: ReactNode;
   act: (a: GameAction) => void;
   /** Nach dem Spiel: weiter (lokal sofort, online sobald alle bereit sind). */
   onNext: () => void;
@@ -119,7 +125,7 @@ export interface SkatBoardProps {
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -156,16 +162,19 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
   const f = formatOf(g);
   const n = f.players;
   // Setzt der Geber aus (zu viert, Skat zu fünft mit vier Spielern), schaut er zu; unten sitzt dann Hinterhand.
+  // Bei Zuschauern sitzt unten, wem sie zusehen.
   const watching = h < 0;
-  const pov = (watching ? n - 1 : h) as Seat;
+  const spectator = look !== undefined;
+  const lookSeat = typeof look === 'number' ? humanSeat(table, look) : -1;
+  const pov = (!watching ? h : lookSeat >= 0 ? lookSeat : n - 1) as Seat;
   const dealerPlays = g.config.tableSize <= n;
   const myTurn = !watching && g.turn === h;
   const legal = g.phase === 'playing' && myTurn ? legalPlays(g) : [];
   const hand = watching ? [] : sortHand(g.hands[h]!, g.kind);
   const others = Array.from({ length: n }, (_, i) => i).filter((s) => s !== pov);
   const canTip = tips && myTurn && g.phase !== 'finished';
-  // Reizhilfe für jeden am Tisch, auch wer gerade wartet oder aussetzt; bei Ramsch wird nicht gereizt.
-  const beforePlay = g.kind !== 'ramsch' && ['bidding', 'skat', 'discard', 'declare'].includes(g.phase);
+  // Reizhilfe für jeden am Tisch, auch wer gerade wartet oder aussetzt (Zuschauer finden sie im Menü); bei Ramsch wird nicht gereizt.
+  const beforePlay = !spectator && g.kind !== 'ramsch' && ['bidding', 'skat', 'discard', 'declare'].includes(g.phase);
 
   const onCard = (c: Card) => {
     if (g.phase === 'playing' && myTurn && legal.some((x) => sameCard(x, c))) {
@@ -189,13 +198,46 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
   const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : g.phase === 'playing' ? currentWinningPlayIndex(g) : null;
 
   // Nur zeigen, was man selbst wissen darf: man ist selbst der Partner, oder das gerufene Ass ist gefallen.
-  const partner = knownPartner(g, h);
+  // Zuschauer wissen so viel wie der, dem sie zusehen; mit allen Karten sehen sie den Partner gleich.
+  const partner = look === 'all' ? partnerOf(g) : knownPartner(g, spectator ? (lookSeat as Seat) : h);
 
   let status = '';
   if (g.phase === 'playing') {
     const who = myTurn ? 'Du bist dran' : g.turn !== null ? `${name(g.turn)} spielt …` : '';
     status = showingLast ? `Stich an ${last.winner === h ? 'dich' : name(last.winner)} (${last.eyes} Augen). ${who}` : who;
   } else if (g.phase !== 'finished' && !myTurn && g.turn !== null) status = `${name(g.turn)} überlegt …`;
+
+  const isOpen = (s: Seat) => look === 'all' || (spectator && s === lookSeat) || (ouvert && g.soloist === s);
+  // Wer alle Karten sieht, sieht auch den Skat und was gedrückt wurde.
+  const openSkat = g.phase === 'finished' ? g.initialSkat : look === 'all' ? (g.skat.length ? g.skat : g.discarded) : [];
+  const seatLine = (s: Seat) => (
+    <>
+      <span className="badges">
+        <span className="badge quiet">{roleOf(g, s)}</span>
+        {s === hinterhandOf(g) && dealerPlays && <span className="badge quiet">gibt</span>}
+        {g.phase === 'bidding' && bidStatus(g, s) && <span className="badge said">{bidStatus(g, s)}</span>}
+        {g.soloist === s && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
+        {partner === s && <span className="badge lead">Partner</span>}
+      </span>
+      <span className="tricks">{g.tricks.filter((t) => t.winner === s).length} Stiche</span>
+    </>
+  );
+  const handOf = (s: Seat, fan = false) =>
+    isOpen(s) ? (
+      <div className={fan ? 'openhand fan' : 'open-hand'} role="group" aria-label={`Karten von ${name(s)}`}>
+        {sortHand(g.hands[s]!, g.kind).map((c) => (
+          <span key={cardId(c)} role="img" aria-label={skatCardLabel(c, deck)}>
+            <CardImg card={c} deck={deck} />
+          </span>
+        ))}
+      </div>
+    ) : (
+      <div className="backs" role="img" aria-label={`${g.hands[s]!.length} Karten`}>
+        {g.hands[s]!.map((_, i) => (
+          <img key={i} src={BACK} alt="" />
+        ))}
+      </div>
+    );
 
   const gameNo = Math.min(table.session.dealsDone + 1, totalDeals(table.session));
   return (
@@ -206,7 +248,7 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
             {table.session.finished ? `Liste beendet nach ${table.session.games.length} Spielen` : `Spiel ${gameNo} von ${totalDeals(table.session)}`}
           </span>
           <UpdateHint />
-          {!dealerPlays && !watching && <span>{table.session.players[table.session.dealer]?.name} gibt und setzt aus</span>}
+          {!dealerPlays && (!watching || spectator) && <span>{table.session.players[table.session.dealer]?.name} gibt und setzt aus</span>}
           {g.config.bockFactor > 1 && <span className="badge kontra">Bock ×{g.config.bockFactor}</span>}
           {g.config.forceRamsch && <span className="badge">Ramschrunde</span>}
           {g.declaration && g.soloist !== null && (
@@ -224,10 +266,10 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
           ))}
         </div>
         <div className="skat-pile" aria-label="Skat">
-          {g.phase === 'finished' ? (
+          {openSkat.length > 0 ? (
             <>
-              <span className="small">Skat</span>
-              {g.initialSkat.map((c) => (
+              <span className="small">{g.phase !== 'finished' && !g.skat.length && g.pickedUp ? 'Gedrückt' : 'Skat'}</span>
+              {openSkat.map((c) => (
                 <span key={cardId(c)} role="img" aria-label={skatCardLabel(c, deck)}>
                   <CardImg card={c} deck={deck} />
                 </span>
@@ -256,30 +298,9 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
                   onPick={(l) => onLevel(playerAt(table, s), l)}
                 />
               )}
-              <span className="badges">
-                <span className="badge quiet">{roleOf(g, s)}</span>
-                {s === hinterhandOf(g) && dealerPlays && <span className="badge quiet">gibt</span>}
-                {g.phase === 'bidding' && bidStatus(g, s) && <span className="badge said">{bidStatus(g, s)}</span>}
-                {g.soloist === s && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
-                {partner === s && <span className="badge lead">Partner</span>}
-              </span>
-              <span className="tricks">{g.tricks.filter((t) => t.winner === s).length} Stiche</span>
+              {seatLine(s)}
             </div>
-            {ouvert && g.soloist === s ? (
-              <div className="open-hand">
-                {sortHand(g.hands[s]!, g.kind).map((c) => (
-                  <span key={cardId(c)} role="img" aria-label={skatCardLabel(c, deck)}>
-                    <CardImg card={c} deck={deck} />
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <div className="backs" aria-label={`${g.hands[s]!.length} Karten`}>
-                {g.hands[s]!.map((_, i) => (
-                  <img key={i} src={BACK} alt="" />
-                ))}
-              </div>
-            )}
+            {handOf(s)}
           </div>
         ))}
         <TrickZone
@@ -293,24 +314,16 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
           status={status}
           trickNo={g.phase === 'playing' ? Math.min(g.tricks.length + 1, f.handSize) : null}
         />
-        <div className="me">
+        <div className={`me ${watching ? 'watching' : ''}`}>
           {watching && (
             <>
-              <p className="status sitout">Du gibst und setzt dieses Spiel aus.</p>
+              {!spectator && <p className="status sitout">Du gibst und setzt dieses Spiel aus.</p>}
               <div className={`seatinfo ${g.turn === pov ? 'active' : ''}`}>
                 <b>{name(pov)}</b>
-                <span className="badges">
-                  <span className="badge quiet">{roleOf(g, pov)}</span>
-                  {g.phase === 'bidding' && bidStatus(g, pov) && <span className="badge said">{bidStatus(g, pov)}</span>}
-                  {g.soloist === pov && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
-                </span>
-                <span className="tricks">{g.tricks.filter((t) => t.winner === pov).length} Stiche</span>
+                {seatLine(pov)}
               </div>
-              <div className="backs" aria-label={`${g.hands[pov]!.length} Karten`}>
-                {ouvert && g.soloist === pov
-                  ? sortHand(g.hands[pov]!, g.kind).map((c) => <CardImg key={cardId(c)} card={c} deck={deck} />)
-                  : g.hands[pov]!.map((_, i) => <img key={i} src={BACK} alt="" />)}
-              </div>
+              {handOf(pov, true)}
+              {lookPicker && <div className="sitout">{lookPicker}</div>}
             </>
           )}
           {!watching && (
@@ -334,8 +347,8 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
               {tip && <span className="small" role="status">{tip.text}</span>}
             </div>
           )}
-          <ActionPanel table={table} me={me} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} tips={advice} />
-          <div className="hand skat-hand" role="group" aria-label="Deine Karten">
+          <ActionPanel table={table} me={me} spectator={spectator} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} tips={advice} />
+          {!watching && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {hand.map((c) => {
               const id = cardId(c);
               const playable = legal.some((x) => sameCard(x, c));
@@ -356,7 +369,7 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
                 </button>
               );
             })}
-          </div>
+          </div>}
         </div>
       </section>
       <div className="sr-only" aria-live="polite" aria-relevant="additions">
@@ -371,6 +384,7 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
 function ActionPanel({
   table,
   me,
+  spectator,
   act,
   onNext,
   onMore,
@@ -390,6 +404,8 @@ function ActionPanel({
   onSheet: () => void;
   table: SkatTable;
   me: number;
+  /** Nur Zuschauer: Ergebnis ansehen, aber nichts entscheiden. */
+  spectator: boolean;
   act: (a: GameAction) => void;
   onNext: () => void;
   onMore: (rounds: number) => void;
@@ -434,13 +450,15 @@ function ActionPanel({
               </button>
               {onNew && <button onClick={onNew}>Neue Liste</button>}
             </div>
-            <PlayOn compact players={table.session.players} me={me} more={table.session.more} onMore={onMore} />
+            {!spectator && <PlayOn compact players={table.session.players} me={me} more={table.session.more} onMore={onMore} />}
           </>
         ) : (
           <div className="row">
-            <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
-              {nextLabel ?? (table.session.dealsDone + 1 >= totalDeals(table.session) ? 'Liste abschließen' : 'Nächstes Spiel')}
-            </button>
+            {!spectator && (
+              <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
+                {nextLabel ?? (table.session.dealsDone + 1 >= totalDeals(table.session) ? 'Liste abschließen' : 'Nächstes Spiel')}
+              </button>
+            )}
             <button onClick={onSheet}>Spielliste</button>
           </div>
         )}

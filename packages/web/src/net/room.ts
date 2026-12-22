@@ -258,6 +258,11 @@ export class HostRoom {
   /** Letzter Spielstand für Zuschauer (deren Sicht entsteht erst beim Schicken). */
   private watchState: { viewOf: (look: Look) => TableView; ready: number[]; votes: number[] } | null = null;
 
+  /** Bei Bauernskat kennt auch der Besitzer seine verdeckten Karten nicht, dort gibt es keine Zuschauer. */
+  private get watchable(): boolean {
+    return this.game !== 'bauernskat';
+  }
+
   watchInfo(): Required<WatchInfo> {
     return { watchers: this.watchers.map(({ name, look }) => ({ name, look })), watchAllowed: this.watchAllowed };
   }
@@ -281,7 +286,7 @@ export class HostRoom {
   private watch(link: Link, name: string, token: string, look: unknown): boolean {
     if (token && this.players.some((p, i) => i >= this.firstRemote && p.token === token)) return false;
     const known = token ? this.watchers.find((w) => w.token === token) : undefined;
-    if (this.game) this.refuse(link, 'Zuschauen geht bisher nur beim Doppelkopf.');
+    if (!this.watchable) this.refuse(link, 'Beim Bauernskat kann man nicht zuschauen.');
     else if (!this.watchAllowed) this.refuse(link, 'An diesem Tisch sind keine Zuschauer erlaubt.');
     else if (known) {
       const old = known.link;
@@ -298,7 +303,7 @@ export class HostRoom {
   }
 
   private welcomeWatcher(link: Link) {
-    link.send({ t: 'welcome', player: -1 } satisfies ToClient);
+    link.send({ t: 'welcome', player: -1, ...this.gameTag() } satisfies ToClient);
     this.watchersChanged();
     if (this.chatLog.length) link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
   }
@@ -360,7 +365,7 @@ export class HostRoom {
       return;
     }
     if (this.started) {
-      return this.refuse(link, `Das Spiel läuft schon.${this.watchAllowed && !this.game ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`);
+      return this.refuse(link, `Das Spiel läuft schon.${this.watchAllowed && this.watchable ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`);
     }
     if (this.players.length >= this.maxPlayers) {
       return this.refuse(link, 'Der Tisch ist voll.');

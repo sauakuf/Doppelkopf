@@ -31,6 +31,8 @@ export interface ClientStatus {
   game?: CardGame;
   /** Skat und Bauernskat: der Tisch aus eigener Sicht, wie der Gastgeber ihn schickt (statt `table`). */
   skat?: unknown;
+  /** Skat, nur Zuschauer: wessen Karten der Stand in `skat` zeigt (bei Doppelkopf steht das im Tisch). */
+  look?: Look;
   /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
   emojis?: Record<number, { e: string; n: number }>;
   /** Chatzeilen am Tisch. */
@@ -52,7 +54,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         setS((x) => ({ ...x, player: m.player, ...(m.game ? { game: m.game } : {}) }));
       } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), ...(m.game ? { game: m.game } : {}) }));
       else if (m.t === 'state' && game.current) {
-        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
+        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
       } else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0, m.look);
         if (t) setS((x) => ({ ...x, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
