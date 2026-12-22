@@ -14,14 +14,14 @@
  *   mehr als Mittel, vorher etwa 2,5.
  * - `profi`: eigenes Reizen, Drücken, Ansagen und Kartenspiel, siehe `skat-pro.ts`.
  */
-import { pick } from '@doppelkopf/core';
+import { pick, shuffle } from '@doppelkopf/core';
 import { type Card, type Suit, SUITS, SUITS6, cardId, createDeck, eyes, isJack, sameCard } from './cards.js';
 import { NORMAL_FORMAT, type SkatFormat, formatOf } from './format.js';
 import { calledAce, knownPartner, legalCalls, partnerRule, winAtOf } from './partner.js';
 import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
 import { BASE_VALUE, isTrump, legalCards, matadors, minBidOf, nullValue, playSuit, trickWinnerIndex } from './rules.js';
 import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
-import { seatsOf } from './types.js';
+import { allPlays, allTricks, seatsOf } from './types.js';
 import { proAction } from './skat-pro.js';
 import { ddAtLeast } from './skat-dd.js';
 
@@ -258,22 +258,21 @@ const soloSideEyes = (w: World) => w.eyes[w.soloist!]! + (w.partner != null ? w.
 function heuristicCard(w: World, seat: Seat, legal: readonly Card[]): Card {
   const kind = w.kind;
   const plays = w.trick;
+  const lowest = (cs: readonly Card[]) => cs.slice().sort((a, b) => power(a, kind) - power(b, kind))[0]!;
+  const highest = (cs: readonly Card[]) => cs.slice().sort((a, b) => power(b, kind) - power(a, kind))[0]!;
   const cheap = (cs: readonly Card[]) => cs.slice().sort((a, b) => eyes(a) - eyes(b) || power(a, kind) - power(b, kind))[0]!;
   const rich = (cs: readonly Card[]) => cs.slice().sort((a, b) => eyes(b) - eyes(a) || power(a, kind) - power(b, kind))[0]!;
 
   if (kind === 'ramsch' || (kind === 'null' && seat === w.soloist)) {
     // Stiche vermeiden: die höchste Karte, die nicht sticht, sonst die niedrigste.
-    if (plays.length === 0) return legal.slice().sort((a, b) => power(a, kind) - power(b, kind))[0]!;
-    const losing = legal.filter((c) => winnerIndex([...plays.map((p) => p.card), c], kind) !== plays.length);
-    if (losing.length) return kind === 'ramsch' ? rich(losing) : losing.sort((a, b) => power(b, kind) - power(a, kind))[0]!;
-    return legal.slice().sort((a, b) => power(a, kind) - power(b, kind))[0]!;
+    if (plays.length === 0) return lowest(legal);
+    const losing = legal.filter((c) => trickWinnerIndex([...plays.map((p) => p.card), c], kind) !== plays.length);
+    if (losing.length) return kind === 'ramsch' ? rich(losing) : highest(losing);
+    return lowest(legal);
   }
   if (kind === 'null') {
     // Gegenspieler: den Alleinspieler zum Stechen zwingen; kleine Karten ausspielen.
-    if (plays.length === 0) return legal.slice().sort((a, b) => power(a, kind) - power(b, kind))[0]!;
-    const soloWinning = plays.some((p, i) => p.seat === w.soloist && winnerIndex(plays.map((x) => x.card), kind) === i);
-    if (soloWinning) return legal.slice().sort((a, b) => power(b, kind) - power(a, kind))[0]!;
-    return legal.slice().sort((a, b) => power(b, kind) - power(a, kind))[0]!;
+    return plays.length === 0 ? lowest(legal) : highest(legal);
   }
 
   if (plays.length === 0) {
@@ -281,7 +280,7 @@ function heuristicCard(w: World, seat: Seat, legal: readonly Card[]): Card {
     if (seat === w.soloist && trumps.length > 0) {
       // Alleinspieler zieht Trumpf, solange die Gegner noch welche haben.
       const oppTrumps = w.oppTrumps ?? w.hands.some((h, s) => !sameSide(w, seat, s) && h.some((c) => isTrump(c, kind)));
-      if (oppTrumps) return trumps.sort((a, b) => power(b, kind) - power(a, kind))[0]!;
+      if (oppTrumps) return highest(trumps);
     }
     const aces = legal.filter((c) => !isTrump(c, kind) && c.rank === 'A');
     if (aces.length) return aces[0]!;
@@ -289,13 +288,13 @@ function heuristicCard(w: World, seat: Seat, legal: readonly Card[]): Card {
     return cheap(side.length ? side : legal);
   }
   const cards = plays.map((p) => p.card);
-  const winSeat = plays[winnerIndex(cards, kind)]!.seat;
+  const winSeat = plays[trickWinnerIndex(cards, kind)]!.seat;
   const partnerWins = sameSide(w, seat, winSeat);
   const last = plays.length === w.n - 1;
   if (partnerWins && (last || seat !== w.soloist)) return rich(legal);
-  const winners = legal.filter((c) => winnerIndex([...cards, c], kind) === cards.length);
+  const winners = legal.filter((c) => trickWinnerIndex([...cards, c], kind) === cards.length);
   if (winners.length && (last || eyes(cards[0]!) + eyes(cards[1] ?? cards[0]!) >= 10 || isTrump(cards[0]!, kind))) {
-    return winners.sort((a, b) => power(a, kind) - power(b, kind))[0]!;
+    return lowest(winners);
   }
   return cheap(legal);
 }
@@ -308,14 +307,12 @@ function power(c: Card, kind: GameKind): number {
   return isTrump(c, kind) ? 50 + plain : plain;
 }
 
-const winnerIndex = (cards: readonly Card[], kind: GameKind) => trickWinnerIndex(cards, kind);
-
 function playCard(w: World, seat: Seat, card: Card): Seat {
   const hand = w.hands[seat]!;
   hand.splice(hand.findIndex((c) => sameCard(c, card)), 1);
   w.trick.push({ seat, card });
   if (w.trick.length < w.n) return (seat + 1) % w.n;
-  const winner = w.trick[winnerIndex(w.trick.map((p) => p.card), w.kind)]!.seat;
+  const winner = w.trick[trickWinnerIndex(w.trick.map((p) => p.card), w.kind)]!.seat;
   w.eyes[winner]! += w.trick.reduce((n, p) => n + eyes(p.card), 0);
   w.tricks[winner]!++;
   w.trick = [];
@@ -356,8 +353,7 @@ function evaluate(w: World, seat: Seat, skatEyes: number): number {
 function voids(state: GameState): Map<Seat, Set<string>> {
   const out = new Map<Seat, Set<string>>(seatsOf(formatOf(state).players).map((s) => [s, new Set<string>()]));
   const kind = state.kind!;
-  const all = [...state.tricks.map((t) => t.plays), ...(state.currentTrick ? [state.currentTrick.plays] : [])];
-  for (const plays of all) {
+  for (const plays of allTricks(state)) {
     const lead = plays[0];
     if (!lead) continue;
     const suit = playSuit(lead.card, kind);
@@ -369,7 +365,7 @@ function voids(state: GameState): Map<Seat, Set<string>> {
 /** Verteilt die unbekannten Karten zufällig passend zum Wissen von `seat`. Null, wenn es nicht gelingt. */
 function sampleWorld(state: GameState, seat: Seat, rng: () => number): { hands: Card[][]; skatEyes: number } | null {
   const kind = state.kind!;
-  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])].map((p) => p.card);
+  const played = allPlays(state).map((p) => p.card);
   const known: Card[] = [...state.hands[seat]!, ...played];
   const soloKnowsSkat = seat === state.soloist && state.pickedUp;
   if (soloKnowsSkat) known.push(...state.discarded);
@@ -500,7 +496,6 @@ export function skatPimcScores(state: GameState, seat: Seat, samples: number, rn
   return legal.map((card, i) => ({ card, score: used ? totals[i]! / used : 0 }));
 }
 
-
 // ---------------------------------------------------------------------------
 // Stark: Reizen, Drücken und Ansage mit Probespielen
 // ---------------------------------------------------------------------------
@@ -517,15 +512,6 @@ function listScore(won: boolean, value: number, ctx: PlanContext): number {
   if (ctx.scoring === 'einfach') return won ? value : -2 * value;
   return won ? value + 50 : -2 * value - 50 - TUNING.lossPenalty;
 }
-
-const shuffled = <T>(xs: readonly T[], rng: () => number): T[] => {
-  const a = xs.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-};
 
 /** Spielt ein Spiel mit offenen Karten nach Faustregeln durch und gibt den Listenwert für den Alleinspieler. */
 function simulate(kind: GameKind, kept: readonly Card[], discard: readonly Card[], opp: readonly Card[][], cards12: readonly Card[], ctx: PlanContext): number {
@@ -552,7 +538,7 @@ function simulate(kind: GameKind, kept: readonly Card[], discard: readonly Card[
 
 /** Zufällige Verteilung von Karten auf die beiden Gegner (je 10). */
 function splitOpponents(unknown: readonly Card[], rng: () => number): Card[][] {
-  const pool = shuffled(unknown, rng);
+  const pool = shuffle(unknown, rng);
   return [pool.slice(0, 10), pool.slice(10, 20)];
 }
 
@@ -616,7 +602,6 @@ function simulatedDeclaration(state: GameState, seat: Seat, rng: () => number): 
   }
   return best!.d;
 }
-
 
 // ---------------------------------------------------------------------------
 // Aktionen
@@ -704,7 +689,7 @@ export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel,
       }
       const w = worldFrom(state, state.hands.map((h, s) => (s === seat ? h : [])), knownPartner(state, seat));
       const kind = state.kind!;
-      const playedTrumps = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])].filter((p) => isTrump(p.card, kind)).length;
+      const playedTrumps = allPlays(state).filter((p) => isTrump(p.card, kind)).length;
       const allTrumps = createDeck(formatOf(state).suits).filter((c) => isTrump(c, kind)).length;
       w.oppTrumps = allTrumps - playedTrumps - hand.filter((c) => isTrump(c, kind)).length - (state.pickedUp && seat === state.soloist ? state.discarded.filter((c) => isTrump(c, kind)).length : 0) > 0;
       return { type: 'play', seat, card: cardId(heuristicCard(w, seat, legal)) };

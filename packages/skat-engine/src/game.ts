@@ -1,8 +1,7 @@
-import { IllegalActionError } from '@doppelkopf/core';
+import { IllegalActionError, clone, createRng, shuffle } from '@doppelkopf/core';
 import { type Card, type CardId, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
 import { type SkatFormat, type SkatVariant, FORMATS, formatOf } from './format.js';
 import { legalCalls, partnerOf } from './partner.js';
-import { createRng, shuffle } from './random.js';
 import { bidValuesOf, legalCards, nullValue, trickWinnerIndex } from './rules.js';
 import { eingepasstResult, scoreGame } from './scoring.js';
 import {
@@ -21,8 +20,6 @@ export { IllegalActionError };
 const fail = (msg: string): never => {
   throw new IllegalActionError(msg);
 };
-
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** Karten je Spieler und Stiche je Spiel im normalen Skat. */
 export const HAND_SIZE = 10;

@@ -2,6 +2,7 @@
  * Einfacher Computergegner für Bauernskat. Beide Spieler sehen die offenen Karten des anderen,
  * daher reicht eine Faustregel-Strategie: Stiche mit Augen billig gewinnen, sonst wenig abwerfen.
  */
+import { clone, shuffle } from '@doppelkopf/core';
 import { type Card, cardId, eyes, isJack } from './cards.js';
 import {
   type BauernAction,
@@ -14,6 +15,7 @@ import {
   legalBauernPlays,
   applyBauernAction,
   openCards,
+  otherBauernSeat,
 } from './bauernskat.js';
 import { isTrump, trickWinnerIndex } from './rules.js';
 
@@ -62,7 +64,7 @@ function heuristicAction(state: BauernState, seat: BauernSeat, allowKontra: bool
     const k = legalBauernKontra(state, seat);
     if (k.length > 0) {
       const mine = openCards(state, seat).filter((c) => isTrump(c, state.kind!)).length;
-      const theirs = openCards(state, seat === 0 ? 1 : 0).filter((c) => isTrump(c, state.kind!)).length;
+      const theirs = openCards(state, otherBauernSeat(seat)).filter((c) => isTrump(c, state.kind!)).length;
       if (mine >= theirs + 3) return { type: 'kontra', seat, level: k[0]! };
     }
   }
@@ -97,7 +99,7 @@ function heuristicAction(state: BauernState, seat: BauernSeat, allowKontra: bool
     if (avoidTricks || kind === 'null') card = lowestRank(legal, kind);
     else {
       const trumps = legal.filter((c) => isTrump(c, kind));
-      const theirTrumps = openCards(state, seat === 0 ? 1 : 0).filter((c) => isTrump(c, kind)).length;
+      const theirTrumps = openCards(state, otherBauernSeat(seat)).filter((c) => isTrump(c, kind)).length;
       if (declarer && trumps.length && theirTrumps > 0) card = highest(trumps);
       else {
         const aces = legal.filter((c) => !isTrump(c, kind) && c.rank === 'A');
@@ -110,7 +112,7 @@ function heuristicAction(state: BauernState, seat: BauernSeat, allowKontra: bool
 
 /** Verdeckte Karten zufällig neu verteilen (aus Sicht von `seat` unbekannt). */
 function sampleHidden(state: BauernState, rng: () => number): BauernState {
-  const s = JSON.parse(JSON.stringify(state)) as BauernState;
+  const s = clone(state);
   const known = new Set<string>();
   for (const t of s.tricks) for (const p of t.plays) known.add(cardId(p.card));
   for (const p of s.currentTrick?.plays ?? []) known.add(cardId(p.card));
@@ -118,11 +120,7 @@ function sampleHidden(state: BauernState, rng: () => number): BauernState {
     if (st.top) known.add(cardId(st.top));
     if (st.bottom && st.bottomOpen) known.add(cardId(st.bottom));
   }
-  const unknown = [...s.initialDeal.hidden.flat(), ...s.initialDeal.open.flat()].filter((c) => !known.has(cardId(c)));
-  for (let i = unknown.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [unknown[i], unknown[j]] = [unknown[j]!, unknown[i]!];
-  }
+  const unknown = shuffle([...s.initialDeal.hidden.flat(), ...s.initialDeal.open.flat()].filter((c) => !known.has(cardId(c))), rng);
   for (const st of s.stacks.flat()) if (st.bottom && !st.bottomOpen) st.bottom = unknown.pop()!;
   s.actions = [];
   return s;
@@ -131,9 +129,8 @@ function sampleHidden(state: BauernState, rng: () => number): BauernState {
 function outcome(s: BauernState, seat: BauernSeat): number {
   const r = s.result!;
   if (s.kind === 'ramsch') return -r.eyes[seat];
-  if (s.kind === 'null') return (r.won === (s.declarer === seat) ? 100 : 0);
-  const mine = r.eyes[seat];
-  return mine + (r.won === (s.declarer === seat) ? 60 : 0);
+  const won = r.won === (s.declarer === seat);
+  return s.kind === 'null' ? (won ? 100 : 0) : r.eyes[seat] + (won ? 60 : 0);
 }
 
 function bestBySimulation(state: BauernState, seat: BauernSeat, legal: readonly Card[], samples: number, rng: () => number): Card {
@@ -146,11 +143,7 @@ function bestBySimulation(state: BauernState, seat: BauernSeat, legal: readonly 
       totals[i]! += outcome(s, seat);
     });
   }
-  let best = 0;
-  totals.forEach((t, i) => {
-    if (t > totals[best]! + 1e-9) best = i;
-  });
-  return legal[best]!;
+  return legal[totals.reduce((best, t, i) => (t > totals[best]! + 1e-9 ? i : best), 0)]!;
 }
 
 const ORDER = ['7', '8', '9', 'D', 'K', '10', 'A', 'B'];

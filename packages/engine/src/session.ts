@@ -1,3 +1,4 @@
+import { clone } from '@doppelkopf/core';
 import type { BotLevel } from './smart-bot.js';
 import { createReport, type GameReport } from './report.js';
 import { DEFAULT_TABLE_SETTINGS, PLAYER_COUNT_RANGE, type TableSettings } from './settings.js';
@@ -99,7 +100,7 @@ export function createSession(
   for (let i = 1; players.length < seats; i++) players.push({ name: options.botNames?.[i - 1] ?? `Computer ${i}`, computer: true, level: options.levels?.[i - 1] ?? 'mittel', ...(options.styles?.[i - 1] && options.styles[i - 1] !== 'normal' ? { style: options.styles[i - 1] } : {}) });
   const owes = settings.rules.pflichtsolo;
   return {
-    settings: JSON.parse(JSON.stringify(settings)) as TableSettings,
+    settings: clone(settings),
     players,
     dealer: options.firstDealer ?? 0,
     dealsDone: 0,
@@ -143,7 +144,7 @@ function configFor(s: SessionState, dealer: number, forcedPlayer: number | null)
   return {
     seatPlayers,
     config: {
-      rules: JSON.parse(JSON.stringify(s.settings.rules)),
+      rules: clone(s.settings.rules),
       // Spielsitz 3 gilt als Geber, damit Sitz 0 (links vom echten Geber) Vorhand ist.
       dealer: 3,
       // Wer gerade vom Computer vertreten wird, schuldet in diesem Spiel kein Pflichtsolo (der Computer spielt es nicht für ihn).

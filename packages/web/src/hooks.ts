@@ -88,7 +88,7 @@ const RANK_LABEL: Record<string, string> = { A: 'Ass', '10': '10', K: 'König', 
 
 /** Schweine gelten erst als angesagt, wenn ihr Halter die erste solche Karte legt. */
 export function revealedSchweine(g: GameState): GameState['schweine'] {
-  const plays = [...g.tricks.flatMap((t) => t.plays), ...(g.currentTrick?.plays ?? [])];
+  const plays = allPlays(g);
   return g.schweine.filter((p) => plays.some((x) => x.seat === p.holder && x.card.suit === p.suit && x.card.rank === p.rank));
 }
 

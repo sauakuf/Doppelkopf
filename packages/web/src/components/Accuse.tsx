@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type Accusation, type AccuseSuit, type GameState, type Seat, ACCUSE_SUITS } from '@doppelkopf/engine';
+import { type Accusation, type AccuseSuit, type GameState, type Seat, ACCUSE_SUITS, allTricks } from '@doppelkopf/engine';
 import { Dialog } from './Dialog';
 import { TrickTable } from './TrickTable';
 
@@ -15,7 +15,7 @@ export function AccuseDialog({ game: g, human, name, onAccuse, onClose }: { game
   const [suit, setSuit] = useState<AccuseSuit | null>(null);
   const order = [0, 1, 2, 3].map((i) => ((human + i) % 4) as Seat);
   const others = order.filter((s) => s !== human);
-  const tricks = [...g.tricks.map((t) => t.plays), ...(g.currentTrick?.plays.length ? [g.currentTrick.plays] : [])];
+  const tricks = allTricks(g).filter((t) => t.length > 0);
   return (
     <Dialog title="Falsch bedient!" wide onClose={onClose}>
       <p>Wer hat nicht bedient, und in welcher Farbe? Du kannst die Farbe der falsch gelegten Karte oder die Farbe des Stichs nennen.</p>

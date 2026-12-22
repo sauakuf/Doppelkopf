@@ -1,6 +1,6 @@
 export * from './cards.js';
 export * from './format.js';
-export * from './random.js';
+export { createRng, shuffle } from '@doppelkopf/core';
 export * from './rules.js';
 export * from './types.js';
 export * from './partner.js';
