@@ -63,6 +63,8 @@ test('gegen Computer: Spiel wählen, Regeln, zwei Spiele, Stand bleibt nach dem 
   await playGame([page]);
   await page.getByRole('button', { name: 'Punkteblatt' }).first().click();
   await expect(page.getByRole('dialog', { name: 'Punkteblatt' }).locator('tbody tr')).toHaveCount(1);
+  // Alle sechs Spieler sind ohne seitliches Schieben zu sehen.
+  expect(await page.locator('.st-sheet').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   await shot(page, 'punkteblatt');
   expect(errors).toEqual([]);
 });

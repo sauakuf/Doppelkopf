@@ -1173,6 +1173,11 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .st-mine > .seatinfo { flex-direction: row; padding: 2px 10px; }
   .table.stiche .me > .panel { padding: 8px 10px; }
   .st-bids { flex-wrap: wrap; gap: 6px; }
+  /* Punkteblatt: auch sechs Spieler passen ohne seitliches Schieben. */
+  .st-sheet table { table-layout: fixed; }
+  .st-sheet th, .st-sheet td { padding: 5px 1px; }
+  .st-sheet thead th { font-size: 0.6875rem; overflow-wrap: anywhere; hyphens: auto; }
+  .st-sheet td .small { font-size: 0.75rem; }
   .st-bids button { flex: 0 1 38px; min-width: 38px; padding: 8px 4px; }
   .st-trick { --slot: min(calc(var(--cw) * 0.95), 17vw); gap: 6px 8px; }
   .st-trick.n4 { --cols: 2; } .st-trick.n5, .st-trick.n6 { --cols: 3; }
