@@ -1,8 +1,9 @@
 /**
- * Tipps beim Skat: Was würde der starke Computer an dieser Stelle tun? Er sieht dabei nur, was man selbst
+ * Tipps beim Skat: Was würde der stärkste Computer an dieser Stelle tun? Er sieht dabei nur, was man selbst
  * sieht (eigene Karten, gespielte Karten, eigener Skat), also auch am Online-Tisch mit verdeckten Karten.
  */
-import { type CardId, type GameAction, type GameState, type Seat, createRng, parseCardId, skatBotAction } from '@doppelkopf/skat-engine';
+import { type CardId, type GameAction, type GameState, type Seat, parseCardId } from '@doppelkopf/skat-engine';
+import { computeSkatMove } from '../../bot-client';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { declarationLabel } from './labels';
 
@@ -15,15 +16,14 @@ export interface SkatTip {
 
 const label = (id: CardId, deck: SkatDeck) => skatCardLabel(parseCardId(id), deck);
 
-export function skatTip(g: GameState, seat: Seat, deck: SkatDeck): SkatTip | null {
+export async function skatTip(g: GameState, seat: Seat, deck: SkatDeck): Promise<SkatTip | null> {
   if (g.phase === 'finished' || g.turn !== seat) return null;
-  let a: GameAction | null = null;
-  try {
-    a = skatBotAction(g, seat, 'schwer', createRng(1000 + g.actions.length));
-  } catch {
-    return null;
-  }
-  if (!a) return null;
+  const a = await computeSkatMove({ game: g, bots: [{ seat, level: 'profi' }], seed: 1000 + g.actions.length });
+  return a && describeTip(g, a, deck);
+}
+
+/** Zug in Worten. */
+function describeTip(g: GameState, a: GameAction, deck: SkatDeck): SkatTip | null {
   switch (a.type) {
     case 'bid':
       return { action: a, cards: [], text: g.bidding.stage === 3 ? `Spielen (${a.value} sagen).` : `${a.value} sagen.` };

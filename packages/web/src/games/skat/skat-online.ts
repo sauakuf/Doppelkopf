@@ -8,11 +8,12 @@
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
 import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
+import { computeSkatMove } from '../../bot-client';
 import type { HostRoom } from '../../net/room';
 import { LAST_CARD_MS } from '../../table-logic';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
-import { BOT_NAMES, type SkatTable, botDelay, playerAt, skatAct, skatBotMove, skatLastCard, skatNextGame, skatPlayOn, startGame } from './skat-table';
+import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob, skatAct, skatBotJob, skatLastCard, skatNextGame, skatPlayOn, startGame } from './skat-table';
 
 /**
  * Skat online: höchstens vier Menschen (zu viert setzt der Geber aus), Skat zu fünft fünf. Freie Plätze
@@ -165,6 +166,9 @@ export class SkatHostCore {
   table: OnlineSkatTable;
   ready: number[] = [];
   private timer: unknown = null;
+  /** Zählt bei jedem Anhalten hoch: Ein Zug, der noch gerechnet wurde, gilt dann nicht mehr. */
+  private run = 0;
+  private thinking: { game: GameState; move: Promise<GameAction | null> } | null = null;
   private subs: (() => void)[] = [];
   /** Einmal, wenn die ganze Liste beendet ist (Server-Tisch: Rangliste). */
   onSessionFinished: ((t: OnlineSkatTable) => void) | null = null;
@@ -248,6 +252,7 @@ export class SkatHostCore {
   }
 
   stop() {
+    this.run++;
     if (this.timer !== null) this.clock.clear(this.timer);
     this.timer = null;
   }
@@ -296,19 +301,34 @@ export class SkatHostCore {
     const ms = botDelay(t.game);
     if (ms < 0) return;
     // Zieht kein Computer, wird nach kurzer Wartezeit die letzte Karte eines Menschen von selbst gelegt.
-    const botMove = skatBotMove(t);
+    const job = skatBotJob(t);
+    if (job && isSlowJob(job)) {
+      // Die stärkste Stufe rechnet im Hintergrund, solange die Pause läuft.
+      const until = Date.now() + ms * this.tempo;
+      const run = this.run;
+      if (this.thinking?.game !== t.game) this.thinking = { game: t.game, move: computeSkatMove(job) };
+      void this.thinking.move.then((a) => {
+        if (this.run !== run) return;
+        const move = a ?? skatLastCard(t);
+        if (move) this.moveAfter(t, move, a ? Math.max(0, until - Date.now()) : LAST_CARD_MS);
+      });
+      return;
+    }
+    const botMove = job && runSkatBotJob(job);
     const move = botMove ?? skatLastCard(t);
-    if (!move) return;
-    const g = t.game;
+    if (move) this.moveAfter(t, move, botMove ? ms * this.tempo : LAST_CARD_MS);
+  }
+
+  private moveAfter(t: OnlineSkatTable, move: GameAction, ms: number) {
     this.timer = this.clock.set(() => {
       this.timer = null;
       const cur = this.table;
-      if (cur.game !== g) return;
+      if (cur.game !== t.game) return;
       try {
         this.set({ ...skatAct(cur, move), standIns: cur.standIns });
       } catch {
         // sollte nicht vorkommen
       }
-    }, botMove ? ms * this.tempo : LAST_CARD_MS);
+    }, ms);
   }
 }
