@@ -51,7 +51,7 @@ export const PRO = {
 };
 
 /** Eine angenommene Verteilung (Karten als Zahlen des Lösers). */
-interface World {
+export interface World {
   hands: number[][];
   skat: number[];
 }
@@ -190,22 +190,29 @@ function likelyWorlds(state: GameState, seat: Seat, n: number, rng: () => number
 const solvers = new Map<string, Solver>();
 
 /** Augen, die der Alleinspieler zum Gewinnen braucht: 61, mit angesagtem oder zum Reizwert nötigem Schneider 90, Schwarz alle. */
-function targetEyes(state: GameState, seat: Seat): number {
+export function targetEyes(state: GameState, seat: Seat, open = false): number {
   const f = formatOf(state);
   const d = state.declaration!;
   if (d.schwarz) return f.totalEyes;
   let schneider = d.schneider;
-  // Überreizt, wenn es beim einfachen Spiel bleibt: Das weiß nur der Alleinspieler, der den Skat kennt.
-  if (seat === state.soloist && state.pickedUp && d.kind !== 'null') {
-    const played = allPlays(state).filter((p) => p.seat === seat);
-    const spitzen = Math.abs(matadors([...state.hands[seat]!, ...played.map((p) => p.card), ...state.discarded], d.kind));
-    schneider ||= BASE_VALUE[d.kind] * (spitzen + 1) < state.bid;
+  // Überreizt, wenn es beim einfachen Spiel bleibt: Das weiß nur der Alleinspieler, der den Skat kennt
+  // (oder wer alle Karten sieht: `open`).
+  if (((seat === state.soloist && state.pickedUp) || open) && d.kind !== 'null') {
+    const solo = state.soloist!;
+    const played = allPlays(state).filter((p) => p.seat === solo);
+    const spitzen = Math.abs(matadors([...state.hands[solo]!, ...played.map((p) => p.card), ...state.discarded], d.kind));
+    schneider ||= BASE_VALUE[d.kind] * (spitzen + 1 + Number(d.hand)) < state.bid;
   }
   return schneider ? f.totalEyes - f.schneiderAt : f.winAt;
 }
 
 /** Wert je erlaubter Karte, höher ist besser. */
 export function proScores(state: GameState, seat: Seat, rng: () => number): { card: Card; score: number }[] {
+  return scoreWorlds(state, seat, likelyWorlds(state, seat, PRO.rolls, rng), targetEyes(state, seat), PRO.nodes, PRO.cap);
+}
+
+/** Wert je erlaubter Karte über angenommene Verteilungen: genau gelöst, dazu ein Probespiel nach Faustregeln. */
+export function scoreWorlds(state: GameState, seat: Seat, worlds: readonly World[], target: number, maxNodes: number, cap: number): { card: Card; score: number }[] {
   const f = formatOf(state);
   const kind = state.kind!;
   const t = kindTables(kind, f);
@@ -215,17 +222,15 @@ export function proScores(state: GameState, seat: Seat, rng: () => number): { ca
   if (!S) solvers.set(kind, (S = new Solver(kind)));
   const solo = state.soloist!;
   const mine = seat === solo;
-  const worlds = likelyWorlds(state, seat, PRO.rolls, rng);
   const trick = state.currentTrick!.plays.map((p) => t.codeOf[cardKey(p.card)]!);
   const have0 = state.tricks.filter((x) => x.winner === solo).reduce((s, x) => s + x.eyes, 0);
   const total = legal.map(() => 0);
   let nodes = 0;
   let used = 0;
   const base = kind === 'null' ? 0 : BASE_VALUE[kind as Exclude<SoloKind, 'null'>];
-  const target = targetEyes(state, seat);
-  const room = () => Math.min(PRO.cap, Math.max(500, 2 * PRO.nodes - nodes - S!.nodes));
+  const room = () => Math.min(cap, Math.max(500, 2 * maxNodes - nodes - S!.nodes));
   for (const w of worlds) {
-    if (used >= PRO.min && nodes > PRO.nodes) break;
+    if (used >= PRO.min && nodes > maxNodes) break;
     const have = have0 + w.skat.reduce((sum, c) => sum + t.eyeOf[c]!, 0);
     S.load(w.hands, [solo]);
     /** Wie sicher erreicht der Alleinspieler `eyes` Augen, wenn jetzt Karte `c` fällt? 0, 1 oder offen. */
@@ -270,13 +275,13 @@ export function proCard(state: GameState, seat: Seat, rng: () => number): Card {
 // Reizen, Drücken, Ansage
 // ---------------------------------------------------------------------------
 
-const stakesOf = (state: GameState): Omit<Stakes, 'bid'> => ({ scoring: state.config.rules.scoring, bockFactor: state.config.bockFactor });
-const posOf = (state: GameState, seat: Seat) => (seat - state.config.dealer - 1 + 3) % 3;
+export const stakesOf = (state: GameState): Omit<Stakes, 'bid'> => ({ scoring: state.config.rules.scoring, bockFactor: state.config.bockFactor });
+export const posOf = (state: GameState, seat: Seat) => (seat - state.config.dealer - 1 + 3) % 3;
 /** Fester Zufall je Blatt, damit dieselben Karten immer gleich weit reizen. */
 const handRng = (hand: readonly Card[]) => createRng(hand.reduce((n, c) => (n * 31 + cardKey(c)) >>> 0, 7));
 
 /** Reizwert, um den es für den Spieler am Zug gerade geht: halten oder als Nächstes sagen. */
-const bidAtStake = (state: GameState): number | undefined => (state.bidding.awaitingAnswer ? state.bidding.value : legalBids(state)[0]);
+export const bidAtStake = (state: GameState): number | undefined => (state.bidding.awaitingAnswer ? state.bidding.value : legalBids(state)[0]);
 
 /** Empfehlung beim Reizen, nur aus den eigenen zehn Karten. */
 export interface BidAdvice {
@@ -381,11 +386,14 @@ function nullRiskCount(hand: readonly Card[]): number {
 export function proKontra(state: GameState, seat: Seat, rng: () => number): boolean {
   const kind = state.kind!;
   if (kind === 'ramsch') return false;
+  if (seat === state.soloist) return winChance(outcome(kind, state.hands[seat]!, state.discarded, posOf(state, seat))) > PRO.re;
+  return soloChance(state, seat, rng) < PRO.kontra;
+}
+
+/** Anteil der Verteilungen, in denen der Alleinspieler bei offenen Karten gewinnt, aus Sicht eines Gegenspielers. */
+export function soloChance(state: GameState, seat: Seat, rng: () => number): number {
+  const kind = state.kind!;
   const solo = state.soloist!;
-  if (seat === solo) {
-    const p = winChance(outcome(kind, state.hands[seat]!, state.discarded, posOf(state, seat)));
-    return p > PRO.re;
-  }
   const t = kindTables(kind);
   const S = new Solver(kind);
   let won = 0;
@@ -396,7 +404,7 @@ export function proKontra(state: GameState, seat: Seat, rng: () => number): bool
     const need = kind === 'null' ? 0 : 61 - w.skat.reduce((n, c) => n + t.eyeOf[c]!, 0);
     if (S.atLeast(need, state.turn!, trick, PRO.cap) !== false) won++;
   }
-  return ws.length > 0 && won / ws.length < PRO.kontra;
+  return ws.length > 0 ? won / ws.length : 1;
 }
 
 /** Reizen, Hand oder Skat, Drücken, Ansage. */

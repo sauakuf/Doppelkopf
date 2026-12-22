@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type GameState, type RuleSet, ISKO_RULES, KNEIPE_RULES, applyAction, bidAdvice, cardId, createDeck, createGame, createRng, dealCards, defaultConfig, sameCard, skatBotAction } from '../src/index.js';
+import { type GameState, type RuleSet, ISKO_RULES, KNEIPE_RULES, SKAT_BOT_LEVELS, applyAction, bidAdvice, cardId, createDeck, createGame, createRng, dealCards, defaultConfig, sameCard, skatBotAction } from '../src/index.js';
 import { bidOutlook, forecast, outcome, plansFor, winChance } from '../src/skat-eval.js';
 import { cards } from './helpers.js';
 
@@ -100,4 +100,47 @@ describe('stärkster Computer', () => {
     }
     expect(checked).toBeGreaterThan(20);
   }, 60_000);
+});
+
+describe('Gott', () => {
+  const start = (seed: number, rules: RuleSet) => {
+    const { hands, skat } = dealCards(seed);
+    return createGame(defaultConfig((seed % 3) as 0 | 1 | 2, rules), hands, skat);
+  };
+
+  it('spielt ganze Spiele nur mit erlaubten Zügen, auch mit Ramsch und Kontra', { timeout: 60_000 }, () => {
+    for (const [seed, rules] of [[1, ISKO_RULES], [2, KNEIPE_RULES], [3, KNEIPE_RULES]] as const) {
+      const rng = createRng(seed);
+      let g = start(seed, rules);
+      for (let i = 0; g.phase !== 'finished' && i < 200; i++) g = applyAction(g, skatBotAction(g, g.turn!, 'gott', rng)!);
+      expect(g.phase).toBe('finished');
+    }
+  });
+
+  it('reizt nach dem echten Skat: mit gutem Skat mehr als mit schlechtem', () => {
+    const own = cards('herz-B karo-B kreuz-A kreuz-10 kreuz-K kreuz-9 pik-A pik-7 herz-8 karo-7');
+    const jacks = cards('kreuz-B pik-B');
+    const poor = cards('herz-7 karo-8');
+    const rest = createDeck().filter((c) => ![...own, ...jacks, ...poor].some((x) => sameCard(x, c)));
+    const upTo = (skat: typeof own, away: typeof own) => {
+      let g = createGame(defaultConfig(0, ISKO_RULES), [[...rest.slice(0, 8), ...away], rest.slice(8, 18), own], skat);
+      const rng = createRng(1);
+      let said = 0;
+      while (g.phase === 'bidding' && g.turn !== null) {
+        const a = g.turn === 2 ? skatBotAction(g, 2, 'gott', rng)! : { type: 'hold' as const, seat: g.turn };
+        if (a.type === 'pass' || (g.turn !== 2 && !g.bidding.awaitingAnswer)) break;
+        if (a.type === 'bid') said = a.value;
+        g = applyAction(g, a);
+      }
+      return said;
+    };
+    expect(upTo(jacks, poor)).toBeGreaterThan(Math.max(18, upTo(poor, jacks)));
+  });
+
+  it('steht zur Wahl, der Zufallsspieler nicht mehr (alte Spielstände spielen mit ihm weiter)', () => {
+    expect(SKAT_BOT_LEVELS).toContain('gott');
+    expect(SKAT_BOT_LEVELS).not.toContain('random');
+    const g = start(4, ISKO_RULES);
+    expect(skatBotAction(g, g.turn!, 'random', createRng(1))).not.toBeNull();
+  });
 });

@@ -134,8 +134,8 @@ export function skatBotMove(t: SkatTable): GameAction | null {
   return job && runSkatBotJob(job);
 }
 
-/** Rechnet ein Computer der stärksten Stufe mit? Dann gehört der Zug in den Hintergrund. */
-export const isSlowJob = (job: SkatBotJob): boolean => job.bots.some((b) => b.level === 'profi');
+/** Rechnet ein Computer der stärksten Stufen mit? Dann gehört der Zug in den Hintergrund. */
+export const isSlowJob = (job: SkatBotJob): boolean => job.bots.some((b) => b.level === 'profi' || b.level === 'gott');
 
 /** Ein Mensch ist mit seiner letzten Karte am Zug: der einzig mögliche Zug. Sonst null. */
 export function skatLastCard(t: SkatTable): GameAction | null {

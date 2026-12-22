@@ -19,6 +19,7 @@ import { Check, Select, labelled, setAt } from '../../components/Field';
 import { readJson, writeJson } from '../../storage';
 import { WinLimit, WinLimitReference } from './WinLimit';
 import { BAUERN_GAMES, BOT_NAMES, type SkatTableOptions } from './skat-table';
+import { sanitizeSkatLevel } from './skat-online';
 
 /** Tischformen zur Auswahl. */
 const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = [
@@ -36,14 +37,15 @@ const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = [
 ];
 const VARIANT_IDS = SKAT_VARIANTS.map((v) => v.id);
 
-export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Einsteiger', geuebt: 'Geübt', mittel: 'Könner', schwer: 'Meister', profi: 'Großmeister' };
+export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Einsteiger', geuebt: 'Geübt', mittel: 'Könner', schwer: 'Meister', profi: 'Großmeister', gott: 'Gott' };
 const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   random: 'legt irgendeine erlaubte Karte',
   leicht: 'reizt nach Gefühl und spielt nach Faustregeln',
   geuebt: 'denkt beim Ausspielen kurz an eine mögliche Kartenverteilung',
   mittel: 'probiert viele mögliche Kartenverteilungen durch',
-  schwer: 'probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus',
-  profi: 'reizt nach Gewinnchance, rechnet ganze Spiele durch und schließt aus dem Reizen auf die Karten der anderen (Ramsch und zu fünft wie Meister)',
+  schwer: 'reizt nach Gewinnchance, probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus',
+  profi: 'reizt nach Gewinnchance, rechnet ab der ersten Karte ganze Spiele durch und schließt aus dem Reizen auf die Karten der anderen (Ramsch und zu fünft wie Meister)',
+  gott: 'schummelt: kennt alle Karten und den Skat (bei Ramsch und zu fünft mit einfacheren Probespielen)',
 };
 export const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel' };
 
@@ -70,7 +72,7 @@ export function loadSetup(): SkatTableOptions {
   return {
     rules: { ...ISKO_RULES, ...(r.rules ?? {}), bockTriggers: { ...ISKO_RULES.bockTriggers, ...(r.rules?.bockTriggers ?? {}) } },
     rounds: ROUND_CHOICES.includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
-    levels: d.levels.map((l, i) => (Array.isArray(r.levels) && SKAT_BOT_LEVELS.includes(r.levels[i] as SkatBotLevel) ? r.levels[i]! : (r.levels?.[0] && SKAT_BOT_LEVELS.includes(r.levels[0]) ? r.levels[0] : l))),
+    levels: d.levels.map((_, i) => sanitizeSkatLevel(Array.isArray(r.levels) ? (r.levels[i] ?? r.levels[0]) : undefined)),
     variant: VARIANT_IDS.includes(r.variant as SkatVariant) ? r.variant : 'normal',
   };
 }

@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BAUERN_RULES, ISKO_RULES, KNEIPE_RULES, bauernBotAction, createRng, randomBotAction, type Card, unbookedPart } from '@doppelkopf/skat-engine';
+import { loadSetup } from '../src/games/skat/SkatSetup';
+import { computerLabel } from '../src/level-names';
 import { bauernBotMove, bauernAct, bauernNextGame, bauernFinished, bauernPlayOn, humanSeat, newBauernTable, newSkatTable, skatAct, skatBotMove, skatNextGame, skatPlayOn, type SkatTable } from '../src/games/skat/skat-table';
 import { sheetRows, wonLost } from '../src/games/skat/ScoreSheet';
 import { minimumValue } from '../src/games/skat/labels';
@@ -101,5 +103,23 @@ describe('Bauernskat-Tisch', () => {
     expect(bauernFinished(t)).toBe(true);
     expect(t.history).toHaveLength(2);
     expect(t.totals).toEqual([0, 1].map((s) => t.history.reduce((a, h) => a + h.scores[s]!, 0)));
+  });
+});
+
+describe('Stufe „Zufall“ steht nicht mehr zur Wahl', () => {
+  it('gespeicherte Einstellung: Einsteiger statt Zufall, andere Stufen bleiben', () => {
+    const stored = (setup: string | null) => vi.stubGlobal('localStorage', { getItem: () => setup });
+    stored(JSON.stringify({ rounds: 2, levels: ['random', 'gott', 'schwer'] }));
+    expect(loadSetup().levels).toEqual(['leicht', 'gott', 'schwer', 'leicht']);
+    stored(null);
+    expect(loadSetup().levels).toEqual(['mittel', 'mittel', 'mittel', 'mittel']);
+    vi.unstubAllGlobals();
+  });
+
+  it('angefangene Listen und Ranglisten mit Zufall gehen weiter', () => {
+    const t = playList(newSkatTable({ rules: ISKO_RULES, rounds: 1, levels: ['random', 'leicht'] }, 9), 9);
+    expect(t.session.finished).toBe(true);
+    expect(computerLabel('Computer (random)', 'skat')).toBe('Computer (Zufall)');
+    expect(computerLabel('Computer (gott)', 'skat')).toBe('Computer (Gott)');
   });
 });
