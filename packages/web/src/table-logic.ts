@@ -111,7 +111,8 @@ export function lastCardPlay(g: GameState): GameAction | null {
   return hand.length === 1 ? { type: 'play', seat: g.turn, card: cardId(hand[0]!) } : null;
 }
 
-function randomSeed(): number {
+/** Startwert zum Mischen, nicht vorhersagbar. */
+export function randomSeed(): number {
   const a = new Uint32Array(1);
   crypto.getRandomValues(a);
   return a[0]!;

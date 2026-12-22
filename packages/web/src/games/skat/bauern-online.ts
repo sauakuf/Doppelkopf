@@ -9,7 +9,8 @@ import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
-import { HIDDEN, REAL_CLOCK, type SkatClock } from './skat-online';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from './host-core';
+import { HIDDEN } from './skat-online';
 import { type BauernTable, BAUERN_GAMES, BAUERN_MORE_GAMES, bauernAct, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, newBauernTable } from './skat-table';
 
 export const BAUERN_PLAYERS = 2;
@@ -31,10 +32,7 @@ export interface OnlineBauernTable extends BauernTable {
 }
 
 /** Gespeicherter Bauernskat-Tisch am Server. */
-export interface SavedBauernCore {
-  table: OnlineBauernTable;
-  ready: number[];
-}
+export type SavedBauernCore = SavedTable<OnlineBauernTable>;
 
 /** Regeln aus einer Nachricht übernehmen (Server-Tisch): nur bekannte Schalter mit gültigen Werten. */
 export function sanitizeBauernRules(raw: unknown): BauernRules {
@@ -73,55 +71,18 @@ export function bauernView(t: OnlineBauernTable): OnlineBauernTable {
 }
 
 /** Der Tisch beim Gastgeber oder am Server: nimmt Züge an, vertritt Abwesende und verteilt den Stand. */
-export class BauernHostCore {
-  table: OnlineBauernTable;
-  ready: number[];
-  /** Wartezeit des vertretenden Computers (Faktor auf die Standard-Pausen). */
-  tempo = 1;
-  private timer: unknown = null;
-  private subs: (() => void)[] = [];
-
-  constructor(
-    private room: HostRoom,
-    table: OnlineBauernTable,
-    private clock: SkatClock = REAL_CLOCK,
-    ready: number[] = [],
-  ) {
-    this.table = table;
-    this.ready = ready;
-    room.started = true;
-    room.setHandlers({
-      act: (p, action) => this.act(p, action as unknown as BauernAction),
-      ready: (p, game) => this.markReady(p, game),
-      more: (p, games) => this.more(p, games),
-      presence: (p, online) => {
-        // Zurück: Der Computer gibt den Platz wieder ab.
-        if (online && this.table.standIns.includes(p)) this.setStandIn(p, false);
-        else this.changed();
-      },
-      replace: (p) => this.setStandIn(p, true),
-    });
+export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
+  constructor(room: HostRoom, table: OnlineBauernTable, clock: HostClock = REAL_CLOCK, ready: number[] = []) {
+    super(room, table, clock, ready);
     this.changed();
   }
 
-  /** Stand zum Speichern (Server-Tisch). */
-  snapshot(): SavedBauernCore {
-    return { table: this.table, ready: [...this.ready] };
-  }
-
   /** Gespeicherten Tisch fortsetzen (nach einem Neustart des Servers). */
-  static restore(room: HostRoom, saved: SavedBauernCore, clock: SkatClock = REAL_CLOCK): BauernHostCore {
+  static restore(room: HostRoom, saved: SavedBauernCore, clock: HostClock = REAL_CLOCK): BauernHostCore {
     if (!saved?.table?.game || !Array.isArray(saved.table.players)) throw new Error('Unbekannter Bauernskat-Stand');
-    return new BauernHostCore(room, saved.table, clock, Array.isArray(saved.ready) ? saved.ready : []);
+    return new BauernHostCore(room, saved.table, clock, savedReady(saved.ready));
   }
 
-  /** Für die Anzeige beim Gastgeber. Liefert eine Abmeldung. */
-  subscribe(cb: () => void): () => void {
-    this.subs.push(cb);
-    return () => (this.subs = this.subs.filter((f) => f !== cb));
-  }
-
-  /** Zug eines Menschen: nur für den eigenen Sitz, ungültige Züge werden verworfen. */
   act(p: number, a: BauernAction): boolean {
     const t = this.table;
     if (!a || typeof a !== 'object' || a.seat !== p || !t.players[p] || t.players[p]!.computer) return false;
@@ -134,31 +95,21 @@ export class BauernHostCore {
     }
   }
 
-  /** „Nächstes Spiel“ gedrückt (`game`: Nummer des Spiels, für das es gilt). */
-  markReady(p: number, game: number) {
-    if (this.table.game.phase !== 'finished' || bauernFinished(this.table) || game !== this.table.history.length || this.ready.includes(p)) return;
-    this.ready = [...this.ready, p];
-    this.changed();
-  }
-
-  /** Nach dem Ende der Partie: Teilnehmer `p` möchte noch `games` Spiele weiterspielen (0 = doch nicht). */
   more(p: number, games: number) {
     const { more } = voteMoreIn(this.moreSession(), p, games, BAUERN_MORE_GAMES);
     this.set({ ...this.table, more });
   }
 
-  /** Wer noch „weiter“ drücken muss (verbunden und nicht vertreten). */
-  waitingFor(): number[] {
-    return this.present().filter((p) => !this.ready.includes(p));
+  protected awaitsReady(game: number): boolean {
+    return this.table.game.phase === 'finished' && !bauernFinished(this.table) && game === this.table.history.length;
   }
 
-  stop() {
-    if (this.timer !== null) this.clock.clear(this.timer);
-    this.timer = null;
-  }
-
-  private present(): number[] {
+  protected present(): number[] {
     return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
+  }
+
+  protected withComputer(p: number, on: boolean): OnlineBauernTable {
+    return { ...this.table, players: this.table.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) };
   }
 
   private moreSession() {
@@ -173,21 +124,9 @@ export class BauernHostCore {
     this.set(wait ? { ...t, kontraWait: true } : t);
   }
 
-  private setStandIn(p: number, on: boolean) {
+  changed() {
     const t = this.table;
-    const players = t.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl));
-    this.set({ ...t, players, standIns: on ? [...new Set([...t.standIns, p])] : t.standIns.filter((x) => x !== p) });
-  }
-
-  private set(t: OnlineBauernTable) {
-    this.table = t;
-    this.changed();
-  }
-
-  private changed() {
-    const t = this.table;
-    // Weiter erst, wenn ein Anwesender gedrückt hat: Sind beide kurz weg, bleibt die Abrechnung stehen.
-    if (t.game.phase === 'finished' && !bauernFinished(t) && this.ready.some((p) => this.room.isOnline(p)) && this.waitingFor().length === 0) {
+    if (t.game.phase === 'finished' && !bauernFinished(t) && this.allReady()) {
       this.ready = [];
       return this.set({ ...t, ...bauernNextGame(t) });
     }
@@ -196,9 +135,7 @@ export class BauernHostCore {
       return this.set({ ...rest, ...bauernPlayOn(rest, more.rounds) });
     }
     const view = bauernView(t);
-    this.room.sendState(() => view as never, this.ready, [], this.attention());
-    this.schedule();
-    this.subs.forEach((f) => f());
+    this.publish(() => view, this.attention(), () => this.schedule());
   }
 
   /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */
@@ -223,6 +160,7 @@ export class BauernHostCore {
     return null;
   }
 
+  /** Jede Änderung am Tisch plant neu, der Wecker gilt also immer für den aktuellen Stand. */
   private schedule() {
     this.stop();
     const t = this.table;
@@ -239,13 +177,5 @@ export class BauernHostCore {
     // Zieht kein Computer, wird nach kurzer Wartezeit die letzte Karte eines Menschen von selbst gelegt.
     const move = bot ?? (g.turn !== null && !t.players[g.turn]!.computer ? bauernLastCard(t, g.turn) : null);
     if (move) this.later(bot ? bauernDelay(g) * this.tempo : LAST_CARD_MS, () => this.apply(move));
-  }
-
-  /** Jede Änderung am Tisch plant neu, der Wecker gilt also immer für den aktuellen Stand. */
-  private later(ms: number, f: () => void) {
-    this.timer = this.clock.set(() => {
-      this.timer = null;
-      f();
-    }, ms);
   }
 }

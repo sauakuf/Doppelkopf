@@ -35,13 +35,12 @@ import {
 } from '@doppelkopf/skat-engine';
 import { isMoreRounds } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
+import { randomSeed } from '../../table-logic';
 
 const SKAT_TABLE_KEY = 'skat.table.v1';
 const BAUERN_TABLE_KEY = 'skat.bauern.v1';
 
 export const BOT_NAMES = ['Lotte', 'Herbert', 'Erna', 'Willi'] as const;
-
-const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 // ---------------------------------------------------------------------------
 // Skat zu dritt

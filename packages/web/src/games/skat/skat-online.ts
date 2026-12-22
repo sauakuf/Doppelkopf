@@ -10,9 +10,10 @@
 import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createSession, tablePlaces } from '@doppelkopf/skat-engine';
 import { computeSkatMove } from '../../bot-client';
 import type { HostRoom } from '../../net/room';
-import { LAST_CARD_MS } from '../../table-logic';
+import { LAST_CARD_MS, randomSeed } from '../../table-logic';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from './host-core';
 import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob, skatAct, skatBotJob, skatLastCard, skatNextGame, skatPlayOn, startGame } from './skat-table';
 
 /**
@@ -35,10 +36,7 @@ export interface OnlineSkatTable extends SkatTable {
 }
 
 /** Gespeicherter Skat-Tisch am Server. */
-export interface SavedSkatCore {
-  table: OnlineSkatTable;
-  ready: number[];
-}
+export type SavedSkatCore = SavedTable<OnlineSkatTable>;
 
 export interface OnlineSkatOptions {
   rules: RuleSet;
@@ -79,8 +77,6 @@ export function sanitizeSkatRules(raw: unknown): RuleSet {
 
 export const sanitizeSkatLevel = (x: unknown): SkatBotLevel => (SKAT_BOT_LEVELS.includes(x as SkatBotLevel) ? (x as SkatBotLevel) : 'mittel');
 export const sanitizeSkatVariant = (x: unknown): SkatVariant => (typeof x === 'string' && x in FORMATS ? (x as SkatVariant) : 'normal');
-
-const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 /** Neue Liste für die Menschen im Raum (1–4, zu fünft 1–5); freie Plätze bekommen Computer. */
 export function newOnlineSkatTable(names: readonly string[], o: OnlineSkatOptions, seed = randomSeed(), firstDealer?: number): OnlineSkatTable {
@@ -136,13 +132,6 @@ export function skatViewFor(t: OnlineSkatTable, p: number): OnlineSkatTable {
 // Ablauf beim Gastgeber
 // ---------------------------------------------------------------------------
 
-export interface SkatClock {
-  set(fn: () => void, ms: number): unknown;
-  clear(id: unknown): void;
-}
-
-export const REAL_CLOCK: SkatClock = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
-
 /** Menschen am Tisch (ohne Computer auf freien Plätzen, mit vertretenen Menschen). */
 const skatHumans = (t: OnlineSkatTable): number[] => t.session.players.flatMap((pl, i) => (!pl.computer || t.standIns.includes(i) ? [i] : []));
 
@@ -163,104 +152,63 @@ function skatAttention(t: OnlineSkatTable, ready: number[]): Map<number, PushKin
  * Der Tisch beim Gastgeber. Nimmt Züge vom eigenen Gerät (`act(0, …)`) und aus dem Raum an, lässt die
  * Computer ziehen und schickt jedem nach jeder Änderung seine Sicht.
  */
-export class SkatHostCore {
-  table: OnlineSkatTable;
-  ready: number[];
-  private timer: unknown = null;
+export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
   /** Zählt bei jedem Anhalten hoch: Ein Zug, der noch gerechnet wurde, gilt dann nicht mehr. */
   private run = 0;
   private thinking: { game: GameState; move: Promise<GameAction | null> } | null = null;
-  private subs: (() => void)[] = [];
   /** Einmal, wenn die ganze Liste beendet ist (Server-Tisch: Rangliste). */
   onSessionFinished: ((t: OnlineSkatTable) => void) | null = null;
-  /** Wartezeit der Computer (Faktor auf die Standard-Pausen, 0 in Tests). */
-  tempo = 1;
 
-  constructor(
-    private room: HostRoom,
-    table: OnlineSkatTable,
-    private clock: SkatClock = REAL_CLOCK,
-    ready: number[] = [],
-  ) {
-    this.table = table;
-    this.ready = ready;
-    room.started = true;
-    room.setHandlers({
-      act: (p, action) => this.act(p, action as unknown as GameAction),
-      ready: (p, game) => this.markReady(p, game),
-      more: (p, rounds) => this.more(p, rounds),
-      presence: (p, online) => {
-        // Zurück: Der Computer gibt den Platz wieder ab.
-        if (online && this.table.standIns.includes(p)) this.setStandIn(p, false);
-        else this.changed();
-      },
-      replace: (p) => this.setStandIn(p, true),
-    });
+  constructor(room: HostRoom, table: OnlineSkatTable, clock: HostClock = REAL_CLOCK, ready: number[] = []) {
+    super(room, table, clock, ready);
     this.changed();
   }
 
-  /** Stand zum Speichern (Server-Tisch). */
-  snapshot(): SavedSkatCore {
-    return { table: this.table, ready: [...this.ready] };
-  }
-
   /** Gespeicherten Tisch fortsetzen (nach einem Neustart des Servers). */
-  static restore(room: HostRoom, saved: SavedSkatCore, clock: SkatClock = REAL_CLOCK): SkatHostCore {
+  static restore(room: HostRoom, saved: SavedSkatCore, clock: HostClock = REAL_CLOCK): SkatHostCore {
     if (!saved?.table?.game || !saved.table.session) throw new Error('Unbekannter Skat-Stand');
-    const table = { ...saved.table, standIns: Array.isArray(saved.table.standIns) ? saved.table.standIns : [] };
-    return new SkatHostCore(room, table, clock, Array.isArray(saved.ready) ? saved.ready.filter((x) => Number.isInteger(x)) : []);
+    return new SkatHostCore(room, { ...saved.table, standIns: saved.table.standIns ?? [] }, clock, savedReady(saved.ready));
   }
 
-  /** Für die Anzeige beim Gastgeber. Liefert eine Abmeldung. */
-  subscribe(cb: () => void): () => void {
-    this.subs.push(cb);
-    return () => (this.subs = this.subs.filter((f) => f !== cb));
-  }
-
-  /** Zug eines Menschen: nur für den eigenen Sitz, ungültige Züge werden verworfen. */
   act(p: number, a: GameAction): boolean {
     const t = this.table;
     if (!a || typeof a !== 'object' || a.seat !== t.next.seatPlayers.indexOf(p) || a.seat < 0) return false;
     if (t.session.players[p]?.computer) return false;
+    return this.apply(a);
+  }
+
+  more(p: number, rounds: number) {
+    this.set({ ...this.table, session: voteMoreIn(this.table.session, p, rounds) });
+  }
+
+  protected awaitsReady(game: number): boolean {
+    return game === this.table.session.games.length;
+  }
+
+  protected present(): number[] {
+    return this.table.session.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
+  }
+
+  protected withComputer(p: number, on: boolean): OnlineSkatTable {
+    const t = this.table;
+    return { ...t, session: { ...t.session, players: t.session.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) } };
+  }
+
+  override stop() {
+    this.run++;
+    super.stop();
+  }
+
+  private apply(a: GameAction): boolean {
     try {
-      this.set({ ...skatAct(t, a), standIns: t.standIns });
+      this.set({ ...skatAct(this.table, a), standIns: this.table.standIns });
       return true;
     } catch {
       return false;
     }
   }
 
-  /** „Nächstes Spiel“ gedrückt (`game`: Nummer des Spiels, für das es gilt). */
-  markReady(p: number, game: number) {
-    if (game !== this.table.session.games.length || this.ready.includes(p)) return;
-    this.ready = [...this.ready, p];
-    this.changed();
-  }
-
-  /** Nach dem Ende der Liste: Tischspieler `p` möchte noch `rounds` Runden weiterspielen (0 = doch nicht). */
-  more(p: number, rounds: number) {
-    this.set({ ...this.table, session: voteMoreIn(this.table.session, p, rounds) });
-  }
-
-  /** Wer noch „weiter“ drücken muss (verbunden und Mensch). */
-  waitingFor(): number[] {
-    return skatHumans(this.table).filter((h) => !this.table.session.players[h]!.computer && this.room.isOnline(h) && !this.ready.includes(h));
-  }
-
-  stop() {
-    this.run++;
-    if (this.timer !== null) this.clock.clear(this.timer);
-    this.timer = null;
-  }
-
-  private setStandIn(p: number, on: boolean) {
-    const t = this.table;
-    const players = t.session.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl));
-    const standIns = on ? [...new Set([...t.standIns, p])] : t.standIns.filter((x) => x !== p);
-    this.set({ ...t, session: { ...t.session, players }, standIns });
-  }
-
-  private set(t: OnlineSkatTable) {
+  protected override set(t: OnlineSkatTable) {
     if (t.session.games.length !== this.table.session.games.length) this.ready = [];
     const justFinished = t.session.finished && !this.table.session.finished;
     this.table = t;
@@ -276,20 +224,17 @@ export class SkatHostCore {
 
   changed() {
     const t = this.table;
-    // Weiter erst, wenn ein Anwesender gedrückt hat: Ist gerade niemand verbunden, bleibt die Abrechnung stehen.
-    if (t.game.phase === 'finished' && !t.session.finished && this.ready.some((p) => this.room.isOnline(p)) && this.waitingFor().length === 0) {
+    if (t.game.phase === 'finished' && !t.session.finished && this.allReady()) {
       this.ready = [];
       // Wer gerade vertreten wird, hat dieses Spiel nicht selbst gespielt.
       const standInGames = t.session.players.map((_, i) => (t.standInGames?.[i] ?? 0) + (t.standIns.includes(i) ? 1 : 0));
       return this.set({ ...skatNextGame(t), standIns: t.standIns, standInGames });
     }
-    if (t.session.more && moreAgreedIn(t.session, skatHumans(t).filter((h) => !t.session.players[h]!.computer && this.room.isOnline(h)))) {
+    if (t.session.more && moreAgreedIn(t.session, this.present())) {
       this.ready = [];
       return this.set({ ...skatPlayOn(t, t.session.more.rounds), ...(t.standInGames ? { bookedStandInGames: t.standInGames } : {}) });
     }
-    this.room.sendState((p) => skatViewFor(t, p) as never, this.ready, [], skatAttention(t, this.ready));
-    this.schedule();
-    this.subs.forEach((f) => f());
+    this.publish((p) => skatViewFor(t, p), skatAttention(t, this.ready), () => this.schedule());
   }
 
   private schedule() {
@@ -317,15 +262,8 @@ export class SkatHostCore {
   }
 
   private moveAfter(t: OnlineSkatTable, move: GameAction, ms: number) {
-    this.timer = this.clock.set(() => {
-      this.timer = null;
-      const cur = this.table;
-      if (cur.game !== t.game) return;
-      try {
-        this.set({ ...skatAct(cur, move), standIns: cur.standIns });
-      } catch {
-        // sollte nicht vorkommen
-      }
-    }, ms);
+    this.later(ms, () => {
+      if (this.table.game === t.game) this.apply(move);
+    });
   }
 }
