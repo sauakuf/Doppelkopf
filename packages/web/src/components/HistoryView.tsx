@@ -4,11 +4,9 @@ import { archivedToLegacy, dateFromLegacyFilename, formatLegacy, legacyFilename,
 import { saveFile } from './Share';
 import { LineChart, type ChartSeries } from './LineChart';
 import { Select } from './Field';
+import { decimal, percent, shortDate, signed } from '../format';
 
-const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
-const num = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
-const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0');
-const date = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+const points = (n: number) => signed(n, decimal);
 
 /**
  * Punkteverlauf aller Plätze über die Runden (älteste zuerst): x = je Spiel eine Stelle (ältere Runden ohne
@@ -22,7 +20,7 @@ export function historySeries(rounds: readonly ArchivedRound[]): { series: Chart
   const generic = names.map((n) => n.size !== 1);
   const xLabels = ['Start'];
   rounds.forEach((r, ri) => {
-    const head = `Runde ${ri + 1} (${date(r.endedAt)})`;
+    const head = `Runde ${ri + 1} (${shortDate(r.endedAt)})`;
     // Je Spiel und Platz: aus `scores` (alle Plätze) oder nur für dich aus `me`.
     const perGame: (number[] | null)[] = r.scores?.length ? r.scores : r.me?.length ? r.me.map((g) => [g.points]) : [null];
     const runs = r.players.map(() => 0);
@@ -39,7 +37,7 @@ export function historySeries(rounds: readonly ArchivedRound[]): { series: Chart
         const line = lines[i]!;
         line.sum += pts;
         const who = generic[i] ? `${p.name}, ` : '';
-        line.points.push({ x, y: line.sum, note: `${who}${signed(pts)}` });
+        line.points.push({ x, y: line.sum, note: `${who}${points(pts)}` });
       });
     });
   });
@@ -91,7 +89,7 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
       <p className="small">
         Punkte fortlaufend über alle gespeicherten Runden (letzte {rounds.length}), deine und die deiner Mitspieler. Antippen in der Legende blendet eine Linie aus oder ein.
       </p>
-      <LineChart series={chart.series} xCount={chart.xCount} baseline={0} label="Punkteverlauf" xLabel={(x) => chart.xLabels[x]!} fmt={signed} />
+      <LineChart series={chart.series} xCount={chart.xCount} baseline={0} label="Punkteverlauf" xLabel={(x) => chart.xLabels[x]!} fmt={points} />
       <div className="stats-scroll">
         <table>
           <thead>
@@ -119,13 +117,13 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
               return (
                 <tr key={r.endedAt}>
                   <td>
-                    {date(r.endedAt)}
+                    {shortDate(r.endedAt)}
                     {r.imported && <span className="small" title="aus einem Legacy-Spielbericht eingelesen"> (eingelesen)</span>}
                   </td>
                   <td className="num">{r.games}</td>
-                  <td className={`num ${me > 0 ? 'plus' : me < 0 ? 'minus' : ''}`}>{signed(me)}</td>
+                  <td className={`num ${me > 0 ? 'plus' : me < 0 ? 'minus' : ''}`}>{points(me)}</td>
                   <td className="num">{place}.</td>
-                  <td className="num">{g ? pct(g.filter((x) => x.won).length, g.length) : '–'}</td>
+                  <td className="num">{g ? percent(g.filter((x) => x.won).length, g.length) : '–'}</td>
                   <td className="num">{g ? (ann.length ? `${ann.filter((x) => x.won).length}/${ann.length}` : '–') : '–'}</td>
                   <td className="num">{g ? (solo.length ? `${solo.filter((x) => x.won).length}/${solo.length}` : '–') : '–'}</td>
                   <td>

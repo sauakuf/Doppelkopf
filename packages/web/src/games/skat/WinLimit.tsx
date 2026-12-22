@@ -1,6 +1,7 @@
 import { WIN_AT_RANGE } from '@doppelkopf/skat-engine';
-import { signed } from './labels';
+
 import { type LimitKind, eyesBars, limitFor, pointsPerGame, winChance } from './win-limit';
+import { signed } from '../../format';
 
 const PLOT = { left: 34, right: 8, top: 8, height: 84, width: 460 };
 /** Höchster Balken aller drei Verteilungen passt darunter, damit sie vergleichbar bleiben. */

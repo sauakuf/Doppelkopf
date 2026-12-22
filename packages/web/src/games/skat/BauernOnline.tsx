@@ -1,13 +1,13 @@
 /** Bauernskat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useState } from 'react';
 import { type BauernSeat, otherBauernSeat } from '@doppelkopf/skat-engine';
-import { AwayBar, ClientNetNote } from '../../components/AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import { PlayOn } from '../../components/PlayOn';
 import { reloadAsHost } from '../../components/ReloadCards';
-import { useHostRoom } from '../../net/useHostRoom';
+import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useLobbySound } from '../../hooks';
 import type { ToHost } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
@@ -98,29 +98,23 @@ function OnlineBoard({ t, me, ready, waiting, onMore, ...board }: { t: OnlineBau
 
 function BauernHostGame({ s, core, netError, onLeave }: { s: HostSession; core: BauernHostCore; netError: string | null; onLeave: () => void }) {
   const [prefs] = useSkatPrefs();
-  const [, setTick] = useState(0);
-  useEffect(() => core.subscribe(() => setTick((n) => n + 1)), [core]);
-  useEffect(() => s.room.onMeta(() => setTick((n) => n + 1)), [s.room]);
+  useHostUpdates(core, s.room);
   core.tempo = TEMPO_FACTOR[prefs.tempo];
   const t = core.table;
   const gone = s.room.isOnline(1) ? [] : [1];
   return (
     <SkatOnlineFrame title="Bauernskat" code={s.code} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)}>
       <OnlineBoard t={t} me={0} ready={core.ready} waiting={core.waitingFor().includes(1)} act={(a) => core.act(0, a)} onNext={() => core.markReady(0, t.history.length)} onMore={(n) => core.more(0, n)} deck={prefs.deck} />
-      {netError ? (
-        <div className="net-note" role="status">
-          {netError}
-        </div>
-      ) : (
+      <HostNetNote error={netError}>
         <AwayBar
           names={t.players.map((p) => p.name)}
           me={0}
-          away={gone.filter((i) => !t.standIns.includes(i))}
-          replaced={gone.filter((i) => t.standIns.includes(i))}
+          gone={gone}
+          isReplaced={(i) => t.standIns.includes(i)}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
         />
-      )}
+      </HostNetNote>
     </SkatOnlineFrame>
   );
 }
@@ -150,8 +144,8 @@ export function BauernClientGame({ s, st, onLeave }: { s: ClientSession; st: Cli
         <AwayBar
           names={t.players.map((p) => p.name)}
           me={me}
-          away={gone.filter((i) => !t.standIns.includes(i))}
-          replaced={gone.filter((i) => t.standIns.includes(i))}
+          gone={gone}
+          isReplaced={(i) => t.standIns.includes(i)}
           botVote={st.botVote}
           onVote={(target, yes) => send({ t: 'botvote', target, yes })}
         />

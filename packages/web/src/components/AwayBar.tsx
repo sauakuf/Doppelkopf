@@ -11,8 +11,8 @@ import { LEVEL_LABEL } from './Setup';
 export function AwayBar({
   names,
   me,
-  away,
-  replaced,
+  gone,
+  isReplaced,
   brb = [],
   readOnly = false,
   botVote,
@@ -23,10 +23,10 @@ export function AwayBar({
 }: {
   names: string[];
   me: number;
-  /** Ohne Verbindung, der Tisch wartet. */
-  away: number[];
-  /** Ohne Verbindung, ein Computer zieht für sie. */
-  replaced: number[];
+  /** Wer keine Verbindung hat. */
+  gone: number[];
+  /** Zieht für diesen Teilnehmer gerade ein Computer? Sonst wartet der Tisch auf ihn. */
+  isReplaced: (p: number) => boolean;
   /** Verbunden, aber „kurz weg“: Ein Computer spielt auf eigenen Wunsch für sie. */
   brb?: number[];
   /** Zuschauer: nur die Hinweise, wer weg ist, ohne Abstimmungen. */
@@ -39,10 +39,12 @@ export function AwayBar({
   levelVote?: LevelVote | null;
   onLevelVote?: (yes: boolean) => void;
 }) {
+  const away = gone.filter((p) => !isReplaced(p));
+  const replaced = gone.filter(isReplaced);
   const selfVote = botVote?.self && !readOnly ? botVote : null;
   const shownLevelVote = readOnly ? null : levelVote;
   if (!away.length && !replaced.length && !brb.length && !selfVote && !shownLevelVote) return null;
-  const list = (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
+  const list = listOf(names);
   const vote = !readOnly && botVote && !botVote.self && away.includes(botVote.target) ? botVote : null;
   const others = brb.filter((p) => p !== me);
   const back = () => onBrb?.(false);
@@ -81,17 +83,12 @@ export function AwayBar({
         <div className="away-row">
           <span>
             Abstimmung: {names[vote.target]} durch einen Computer ersetzen, bis er zurück ist. Dafür: {list(vote.yes)}
-            {vote.needed.filter((p) => !vote.yes.includes(p)).length > 0 && ` · offen: ${list(vote.needed.filter((p) => !vote.yes.includes(p)))}`}
+            {stillOpen(names, vote)}
           </span>
           {vote.yes.includes(me) ? (
             <button onClick={() => onVote(vote.target, false)}>Abbrechen</button>
           ) : (
-            <span className="away-buttons">
-              <button className="primary" onClick={() => onVote(vote.target, true)}>
-                Dafür
-              </button>
-              <button onClick={() => onVote(vote.target, false)}>Dagegen</button>
-            </span>
+            <VoteButtons onVote={(yes) => onVote(vote.target, yes)} />
           )}
         </div>
       )}
@@ -100,10 +97,28 @@ export function AwayBar({
   );
 }
 
+const listOf = (names: string[]) => (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
+
+const openOf = (vote: { needed: number[]; yes: number[] }) => vote.needed.filter((p) => !vote.yes.includes(p));
+
+/** Wer noch abstimmen muss, als Zusatz zum Satz. */
+const stillOpen = (names: string[], vote: { needed: number[]; yes: number[] }) => (openOf(vote).length > 0 ? ` · offen: ${listOf(names)(openOf(vote))}` : '');
+
+function VoteButtons({ yes = 'Dafür', no = 'Dagegen', onVote }: { yes?: string; no?: string; onVote: (yes: boolean) => void }) {
+  return (
+    <span className="away-buttons">
+      <button className="primary" onClick={() => onVote(true)}>
+        {yes}
+      </button>
+      <button onClick={() => onVote(false)}>{no}</button>
+    </span>
+  );
+}
+
 /** „Kurz weg“: Ein Spieler bittet, dass ein Computer für ihn spielt; alle anderen verbundenen Menschen stimmen zu. */
 function BrbVoteRow({ names, me, vote, onVote, onWithdraw }: { names: string[]; me: number; vote: BotVote; onVote: (target: number, yes: boolean) => void; onWithdraw: () => void }) {
-  const list = (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
-  const open = vote.needed.filter((p) => !vote.yes.includes(p));
+  const list = listOf(names);
+  const open = openOf(vote);
   if (vote.target === me)
     return (
       <div className="away-row">
@@ -118,40 +133,26 @@ function BrbVoteRow({ names, me, vote, onVote, onWithdraw }: { names: string[]; 
       <span>
         {names[vote.target]} muss kurz weg und fragt, ob solange ein Computer für {names[vote.target]} spielen darf.
         {vote.yes.length > 0 && ` Dafür: ${list(vote.yes)}`}
-        {open.length > 0 && ` · offen: ${list(open)}`}
+        {stillOpen(names, vote)}
       </span>
-      {!vote.yes.includes(me) && (
-        <span className="away-buttons">
-          <button className="primary" onClick={() => onVote(vote.target, true)}>
-            Einverstanden
-          </button>
-          <button onClick={() => onVote(vote.target, false)}>Nein</button>
-        </span>
-      )}
+      {!vote.yes.includes(me) && <VoteButtons yes="Einverstanden" no="Nein" onVote={(yes) => onVote(vote.target, yes)} />}
     </div>
   );
 }
 
 /** Abstimmung: Spielstärke eines Computers (oder aller) ändern; gilt, wenn alle verbundenen Menschen zustimmen. */
 function LevelVoteRow({ names, me, vote, onVote }: { names: string[]; me: number; vote: LevelVote; onVote: (yes: boolean) => void }) {
-  const list = (ps: number[]) => ps.map((p) => names[p] ?? `Spieler ${p + 1}`).join(', ');
-  const open = vote.needed.filter((p) => !vote.yes.includes(p));
   const who = vote.target === -1 ? 'alle Computer' : (names[vote.target] ?? 'Computer');
   return (
     <div className="away-row">
       <span>
-        Abstimmung: {who} auf „{LEVEL_LABEL[vote.level]}“ stellen (Vorschlag von {vote.by === me ? 'dir' : names[vote.by]}). Dafür: {list(vote.yes)}
-        {open.length > 0 && ` · offen: ${list(open)}`}
+        Abstimmung: {who} auf „{LEVEL_LABEL[vote.level]}“ stellen (Vorschlag von {vote.by === me ? 'dir' : names[vote.by]}). Dafür: {listOf(names)(vote.yes)}
+        {stillOpen(names, vote)}
       </span>
       {vote.yes.includes(me) ? (
         <button onClick={() => onVote(false)}>{vote.by === me ? 'Zurückziehen' : 'Abbrechen'}</button>
       ) : (
-        <span className="away-buttons">
-          <button className="primary" onClick={() => onVote(true)}>
-            Dafür
-          </button>
-          <button onClick={() => onVote(false)}>Dagegen</button>
-        </span>
+        <VoteButtons onVote={onVote} />
       )}
     </div>
   );
@@ -159,17 +160,21 @@ function LevelVoteRow({ names, me, vote, onVote }: { names: string[]; me: number
 
 /** Für Mitspieler: Hinweis bei eigener Verbindungsstörung oder fehlendem Gastgeber, sonst `children` (die AwayBar). */
 export function ClientNetNote({ reconnecting, hostGone, children }: { reconnecting: boolean; hostGone: boolean; children: ReactNode }) {
-  if (reconnecting)
-    return (
-      <div className="net-note" role="status">
-        Verbindung unterbrochen, verbinde neu … Du behältst deinen Platz und deine Karten.
-      </div>
-    );
-  if (hostGone)
-    return (
-      <div className="net-note" role="status">
-        Der Gastgeber ist gerade nicht verbunden. Sobald er zurück ist, geht es weiter.
-      </div>
-    );
+  if (reconnecting) return <NetNote>Verbindung unterbrochen, verbinde neu … Du behältst deinen Platz und deine Karten.</NetNote>;
+  if (hostGone) return <NetNote>Der Gastgeber ist gerade nicht verbunden. Sobald er zurück ist, geht es weiter.</NetNote>;
   return <>{children}</>;
+}
+
+/** Für den Gastgeber: Störung der Verbindung, sonst `children` (die AwayBar). */
+export function HostNetNote({ error, children }: { error: string | null; children: ReactNode }) {
+  return error ? <NetNote>{error}</NetNote> : <>{children}</>;
+}
+
+/** Hinweiszeile am Tisch. */
+export function NetNote({ children }: { children: ReactNode }) {
+  return (
+    <div className="net-note" role="status">
+      {children}
+    </div>
+  );
 }

@@ -5,10 +5,10 @@ import { type RatingPoint, loadRatings } from '../persist';
 import { LineChart, type ChartSeries, SeriesKey, type SeriesStyle } from './LineChart';
 import { computerLabel } from '../level-names';
 import { loadOnline } from '../online-choice';
+import { decimal, shortDate, signed } from '../format';
 
-export const fmtRating = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const signed = (n: number) => (n > 0 ? `+${fmtRating(n)}` : n < 0 ? `−${fmtRating(-n)}` : fmtRating(0));
-const date = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+export const fmtRating = (n: number) => decimal(n, 1, true);
+
 
 /** Rangliste mit Verlauf: auf diesem Gerät (gegen die Computer) oder vom Server (Server-Tische). */
 export function RatingView({ s }: { s?: SessionState }) {
@@ -118,7 +118,7 @@ export function ratingSeries(
     const clean = points.filter((q, i) => i === points.length - 1 || points[i + 1]!.x !== q.x);
     return { id: p.id, name: p.name, mine: p.mine, points: clean };
   });
-  return { series, xCount: times.length + 1, xLabels: ['Start', ...times.map((t, i) => `${unit} ${i + 1}${t ? ` (${date(t)})` : ''}`)] };
+  return { series, xCount: times.length + 1, xLabels: ['Start', ...times.map((t, i) => `${unit} ${i + 1}${t ? ` (${shortDate(t)})` : ''}`)] };
 }
 
 /** Rangwerte nach jeder beendeten Runde am Tisch, je Spieler eine Linie, mit Startlinie bei 120. */
@@ -133,7 +133,7 @@ export function RatingChart({ history, players, label, unit = ['Runde', 'Runden'
     <>
       {last !== undefined && (
         <p className="small">
-          Dein Rangwert: <b>{fmtRating(last)}</b> ({signed(last - RATING_START)} seit Start, {own.length} {own.length === 1 ? unit[0] : unit[1]})
+          Dein Rangwert: <b>{fmtRating(last)}</b> ({signed(last - RATING_START, fmtRating)} seit Start, {own.length} {own.length === 1 ? unit[0] : unit[1]})
         </p>
       )}
       <LineChart series={series} xCount={xCount} baseline={RATING_START} minSpan={4} label={label} xLabel={(x) => xLabels[x]!} fmt={fmtRating} />

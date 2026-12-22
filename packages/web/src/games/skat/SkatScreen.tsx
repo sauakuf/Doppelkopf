@@ -37,7 +37,7 @@ import {
 import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
 import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
-import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, signed } from './labels';
+import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText } from './labels';
 import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, isSlowJob, runSkatBotJob, skatBotJob, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
 import { computeSkatMove } from '../../bot-client';
 import { SKAT_LEVEL_LABEL } from './SkatSetup';
@@ -47,6 +47,7 @@ import { useBotLoop, useLastCard } from './useBotLoop';
 import { TrickZone, shownTrick } from './TrickZone';
 import { type SkatTip, skatTip } from './skat-tips';
 import { Check, Select } from '../../components/Field';
+import { signed } from '../../format';
 
 export function CardImg({ card, deck, className }: { card: Card; deck: SkatDeck; className?: string }) {
   return <img className={className} src={skatCardSrc(card, deck)} alt="" draggable={false} />;

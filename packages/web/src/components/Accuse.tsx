@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { type Accusation, type AccuseSuit, type GameState, type Seat, ACCUSE_SUITS, allTricks } from '@doppelkopf/engine';
+import { SUIT_NAME, SUIT_SYMBOL } from '../labels';
 import { Dialog } from './Dialog';
 import { TrickTable } from './TrickTable';
 
-const SUIT_NAME: Record<AccuseSuit, string> = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo', trumpf: 'Trumpf' };
-const SUIT_SIGN: Record<AccuseSuit, string> = { kreuz: '♣', pik: '♠', herz: '♥', karo: '♦', trumpf: '★' };
+const ACCUSE_NAME: Record<AccuseSuit, string> = { ...SUIT_NAME, trumpf: 'Trumpf' };
+const SUIT_SIGN: Record<AccuseSuit, string> = { ...SUIT_SYMBOL, trumpf: '★' };
 
 /**
  * „Falsch bedient!“ rufen: Spieler und Farbe wählen. Die Farbe stimmt, wenn sie zur falsch gelegten Karte oder zum
@@ -31,7 +32,7 @@ export function AccuseDialog({ game: g, human, name, onAccuse, onClose }: { game
         {ACCUSE_SUITS.map((x) => (
           <button key={x} className={`choice suit-${x}`} aria-pressed={suit === x} onClick={() => setSuit(x)}>
             <b>
-              <span aria-hidden="true">{SUIT_SIGN[x]}</span> {SUIT_NAME[x]}
+              <span aria-hidden="true">{SUIT_SIGN[x]}</span> {ACCUSE_NAME[x]}
             </b>
           </button>
         ))}
@@ -47,7 +48,7 @@ export function AccuseDialog({ game: g, human, name, onAccuse, onClose }: { game
       <div className="row end">
         <button onClick={onClose}>Abbrechen</button>
         <button className="primary" disabled={who === null || !suit} onClick={() => who !== null && suit && onAccuse(who, suit)}>
-          {who !== null && suit ? `${name(who)}: ${SUIT_NAME[suit]} nicht bedient` : 'Spieler und Farbe wählen'}
+          {who !== null && suit ? `${name(who)}: ${ACCUSE_NAME[suit]} nicht bedient` : 'Spieler und Farbe wählen'}
         </button>
       </div>
     </Dialog>
@@ -58,7 +59,7 @@ export function AccuseDialog({ game: g, human, name, onAccuse, onClose }: { game
 export function accusationText(a: Accusation, name: (s: number) => string): string {
   const caller = name(a.seat);
   const accused = name(a.accused) === 'Du' ? 'dich' : name(a.accused);
-  const head = `${caller} ${caller === 'Du' ? 'riefst' : 'rief'} „Falsch bedient!“ gegen ${accused} (${SUIT_NAME[a.suit]})`;
+  const head = `${caller} ${caller === 'Du' ? 'riefst' : 'rief'} „Falsch bedient!“ gegen ${accused} (${ACCUSE_NAME[a.suit]})`;
   const culprit = name(a.culprit);
   const pay = `${culprit} ${culprit === 'Du' ? 'zahlst' : 'zahlt'} ${3 * a.value}, alle anderen bekommen je ${a.value}.`;
   return a.correct ? `${head}: Stimmt, in Stich ${a.trick}. ${pay}` : `${head}: Stimmt nicht. ${pay}`;

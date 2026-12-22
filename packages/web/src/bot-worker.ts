@@ -4,51 +4,27 @@ import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import { gameReview } from './review';
 import { soloChances, type ChoiceKind } from './win-chance';
 
-type Msg =
-  | { id: number; skat: SkatBotJob }
-  | { id: number; state: GameState; seat: Seat; level: BotLevel; seed?: number; kinds?: undefined }
-  | { id: number; state: GameState; seat: Seat; kinds: ChoiceKind[] }
-  | { id: number; state: GameState; seat: Seat; review: true; kinds?: undefined };
+type Msg = { id: number } & (
+  | { skat: SkatBotJob }
+  | { state: GameState; seat: Seat; level: BotLevel; seed?: number }
+  | { state: GameState; seat: Seat; kinds: ChoiceKind[] }
+  | { state: GameState; seat: Seat; review: true }
+);
 
-/** Rechnet Computerzüge (und Gewinnchancen) abseits der Oberfläche, damit sie auch auf langsamen Handys flüssig bleibt. */
+function solve(d: Msg) {
+  if ('skat' in d) return runSkatBotJob(d.skat);
+  if ('review' in d) return gameReview(d.state, d.seat);
+  if ('kinds' in d) return soloChances(d.state, d.seat, d.kinds);
+  return botAction(d.state, d.seat, d.level, d.seed === undefined ? undefined : createRng(d.seed));
+}
+
+/** Rechnet Computerzüge, Gewinnchancen und Spielberichte abseits der Oberfläche, damit sie auch auf langsamen Handys flüssig bleibt. */
 self.onmessage = (e: MessageEvent<Msg>) => {
-  const d = e.data;
-  if ('skat' in d) {
-    let action = null;
-    try {
-      action = runSkatBotJob(d.skat);
-    } catch {
-      action = null;
-    }
-    (self as unknown as Worker).postMessage({ id: d.id, action });
-    return;
-  }
-  if ('review' in d && d.review) {
-    let review = null;
-    try {
-      review = gameReview(d.state, d.seat);
-    } catch {
-      review = null;
-    }
-    (self as unknown as Worker).postMessage({ id: d.id, review });
-    return;
-  }
-  if (d.kinds) {
-    let chances = null;
-    try {
-      chances = soloChances(d.state, d.seat, d.kinds);
-    } catch {
-      chances = null;
-    }
-    (self as unknown as Worker).postMessage({ id: d.id, chances });
-    return;
-  }
-  let action = null;
+  let result = null;
   try {
-    const { level, seed } = d as { level: BotLevel; seed?: number };
-    action = botAction(d.state, d.seat, level, seed === undefined ? undefined : createRng(seed));
+    result = solve(e.data);
   } catch {
-    action = null;
+    // null: kein Ergebnis
   }
-  (self as unknown as Worker).postMessage({ id: d.id, action });
+  (self as unknown as Worker).postMessage({ id: e.data.id, result });
 };

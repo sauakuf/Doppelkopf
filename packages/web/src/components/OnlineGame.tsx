@@ -8,7 +8,7 @@ import { useLobbySound } from '../hooks';
 import { isStandingIn } from '@doppelkopf/engine';
 import { type Table, startOnlineTable } from '../table-logic';
 import { ruleErrors } from '../rules';
-import { AwayBar, ClientNetNote } from './AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote } from './AwayBar';
 import { ReloadCards, reloadAsHost } from './ReloadCards';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { ChatContext, type OnlineChat } from './Chat';
@@ -118,16 +118,12 @@ function HostGame({
       />
       </ChatContext.Provider>
       </EmojiContext.Provider>
-      {netError ? (
-        <div className="net-note" role="status">
-          {netError}
-        </div>
-      ) : (
+      <HostNetNote error={netError}>
         <AwayBar
           names={players.map((p) => p.name)}
           me={0}
-          away={gone.filter((i) => !players[i]!.computer)}
-          replaced={gone.filter((i) => players[i]!.computer)}
+          gone={gone}
+          isReplaced={(i) => !!players[i]!.computer}
           brb={brb}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
@@ -135,7 +131,7 @@ function HostGame({
           levelVote={s.room.levelVote}
           onLevelVote={(yes) => s.room.levelVote && s.room.levelVoteFrom(0, s.room.levelVote.target, s.room.levelVote.level, yes)}
         />
-      )}
+      </HostNetNote>
     </>
   );
 }
@@ -279,8 +275,8 @@ function ClientGame({
         <AwayBar
           names={players.map((p) => p.name)}
           me={st.player}
-          away={gone.filter((i) => !players[i]!.computer)}
-          replaced={gone.filter((i) => players[i]!.computer)}
+          gone={gone}
+          isReplaced={(i) => !!players[i]!.computer}
           brb={brb}
           readOnly={spectator}
           botVote={st.botVote}

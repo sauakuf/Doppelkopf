@@ -36,7 +36,6 @@ export function minimumValue(d: Declaration, cards: readonly Card[], suits: read
 /** Zahl mit echtem Minuszeichen. */
 export const minus = (n: number) => (n < 0 ? `−${-n}` : String(n));
 
-export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Kurzer Ergebnissatz aus Sicht des Tisches; name(seat) liefert „Du“ für den Menschen. */
 export function resultText(r: GameResult, name: (s: number) => string, deck: SkatDeck): string {

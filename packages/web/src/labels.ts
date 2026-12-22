@@ -1,5 +1,8 @@
 import type { AnnouncementLevel, Contract, HochzeitFinding, Party, Reservation, ScoreItem, SoloKind } from '@doppelkopf/engine';
 
+export const SUIT_NAME = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' } as const;
+export const SUIT_SYMBOL = { kreuz: '♣', pik: '♠', herz: '♥', karo: '♦' } as const;
+
 export const SOLO_LABEL: Record<SoloKind, string> = {
   normal: 'Solo (normale Trümpfe)',
   karo: 'Karo-Solo',

@@ -1,6 +1,6 @@
 import { type Card } from '@doppelkopf/engine';
+import { SUIT_SYMBOL } from '../labels';
 
-const SYMBOL = { kreuz: '♣', pik: '♠', herz: '♥', karo: '♦' } as const;
 const RANK = { A: 'A', '10': '10', K: 'K', D: 'D', B: 'B', '9': '9' } as const;
 
 /**
@@ -11,7 +11,7 @@ const RANK = { A: 'A', '10': '10', K: 'K', D: 'D', B: 'B', '9': '9' } as const;
 export function CardMark({ card }: { card: Card }) {
   return (
     <i className={`mark ${card.suit}`} aria-hidden="true">
-      <b>{SYMBOL[card.suit]}</b>
+      <b>{SUIT_SYMBOL[card.suit]}</b>
       {RANK[card.rank]}
     </i>
   );

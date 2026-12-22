@@ -1,9 +1,10 @@
 import type { SessionState } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { type SkatDeck } from './cards';
-import { declarationLabel, minus, signed } from './labels';
+import { declarationLabel, minus } from './labels';
 import { useState } from 'react';
 import { SkatReplay } from './SkatReplay';
+import { signed } from '../../format';
 
 export interface SheetRow {
   no: number;

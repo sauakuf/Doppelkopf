@@ -8,17 +8,8 @@ import type { OnlineSession } from './Online';
 import { Check, Select } from './Field';
 import { LevelHelp, LevelSelect, SeatsField, StyleSelect } from './Setup';
 import { RulesEditor } from './RulesEditor';
+import { TextShareButton } from './Share';
 import { PRESETS } from '../rules';
-
-/** Einladung teilen: auf Handys über das Teilen-Menü, sonst in die Zwischenablage. */
-async function shareInvite(text: string): Promise<void> {
-  try {
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
-    else await navigator.clipboard.writeText(text);
-  } catch {
-    // abgebrochen
-  }
-}
 
 /** Einladungstext: wo man klickt, und am eigenen Server dessen Adresse. */
 const inviteText = (game: string, code: string, cfg: NetConfig) =>
@@ -33,7 +24,7 @@ export function RoomCode({ s, game, children }: { s: Pick<OnlineSession, 'code' 
         {s.code}
       </p>
       <div className="row">
-        <button onClick={() => void shareInvite(inviteText(game, s.code, s.cfg))}>Einladung teilen</button>
+        <TextShareButton title={`${game}-Tisch`} label="Einladung teilen" text={() => inviteText(game, s.code, s.cfg)} />
       </div>
       {children}
     </>

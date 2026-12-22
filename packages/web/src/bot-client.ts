@@ -17,8 +17,8 @@ function getWorker(): Worker | null {
   try {
     if (typeof Worker === 'undefined') return (worker = null);
     worker = new Worker(new URL('./bot-worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; action?: GameAction | null; chances?: Chances | null; review?: GameReview | null }>) => {
-      waiting.get(e.data.id)?.(('review' in e.data ? e.data.review : 'chances' in e.data ? e.data.chances : e.data.action) as never);
+    worker.onmessage = (e: MessageEvent<{ id: number; result: unknown }>) => {
+      waiting.get(e.data.id)?.(e.data.result as never);
       waiting.delete(e.data.id);
     };
     worker.onerror = () => fail();

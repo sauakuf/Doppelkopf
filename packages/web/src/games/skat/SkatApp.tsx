@@ -3,7 +3,7 @@ import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
 import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from './GamePicker';
-import { GearMenu } from '../../components/GameScreen';
+import { GearMenu } from '../../components/HeaderTools';
 import { SKAT_DECKS } from './cards';
 import { BauernScreen } from './BauernScreen';
 import { formatOf } from '@doppelkopf/skat-engine';

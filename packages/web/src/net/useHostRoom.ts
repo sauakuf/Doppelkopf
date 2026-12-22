@@ -15,6 +15,13 @@ export function useOnlineErrorContext(code: string, role: string, game?: CardGam
   }, [code, role, game]);
 }
 
+/** Neu zeichnen, sobald sich am Tisch oder am Raum etwas ändert (Karten, Verbindungen, Abstimmungen). */
+export function useHostUpdates(core: { subscribe: (f: () => void) => () => void }, room: Extract<OnlineSession, { kind: 'host' }>['room']) {
+  const [, setTick] = useState(0);
+  useEffect(() => core.subscribe(() => setTick((n) => n + 1)), [core]);
+  useEffect(() => room.onMeta(() => setTick((n) => n + 1)), [room]);
+}
+
 /**
  * Gastgeber am eigenen Gerät, gleich für alle Spiele: wer im Warteraum ist, Störungen der Verbindung,
  * eigene Benachrichtigungen und das Schließen des Tischs.

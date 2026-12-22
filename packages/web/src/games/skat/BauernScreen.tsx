@@ -17,7 +17,7 @@ import {
 import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
 import { type SkatDeck, skatCardLabel } from './cards';
-import { bauernResultText, kindName, minus, signed } from './labels';
+import { bauernResultText, kindName, minus } from './labels';
 import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernBotMove, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
 import { BAUERN_LEVEL_LABEL } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
@@ -25,6 +25,7 @@ import { CardImg } from './SkatScreen';
 import { TrickZone, shownTrick } from './TrickZone';
 import { useBotLoop, useLastCard } from './useBotLoop';
 import { Select } from '../../components/Field';
+import { signed } from '../../format';
 
 /** Vor der Ansage sind nur die ersten vier offenen Karten jedes Spielers ausgeteilt. */
 const visibleTop = (g: BauernTable['game'], i: number): boolean => g.phase !== 'declare' || i < 4;
