@@ -78,7 +78,9 @@ for (const secret of [false, true])
       let moved = false;
       for (const p of both) {
         const card = p.locator('.stacks.mine button.card.playable').first();
-        if (await card.isVisible()) moved = await card.press('Enter', { timeout: 2000 }).then(() => true, () => false);
+        // Die letzte Karte legt sich von selbst. Ein Enter genau dann träfe schon „Nächstes Spiel“.
+        const left = await p.locator('.stacks.mine').locator('button.card, .under').count();
+        if (left > 1 && (await card.isVisible())) moved = await card.press('Enter', { timeout: 2000 }).then(() => true, () => false);
       }
       if (!moved) await host.page.waitForTimeout(50);
     }
