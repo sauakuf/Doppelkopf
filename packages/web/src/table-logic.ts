@@ -12,6 +12,7 @@ import {
   dealHands,
   nextGame,
   recordGame,
+  rematchHands,
   type QuitChoice,
   endEarly,
   extendSession,
@@ -118,13 +119,15 @@ export function randomSeed(): number {
   return a[0]!;
 }
 
-function startGame(session: SessionState, seed: number): Table | null {
+/** `rematch`: das eben beendete Spiel, dessen Karten noch einmal gegeben werden. */
+function startGame(session: SessionState, seed: number, rematch?: Pick<Table, 'game' | 'next'>): Table | null {
   const next = nextGame(session);
   if (!next) return null;
   // Computer der Stufe „random+“ dürfen falsch bedienen.
   const revoke = next.seatPlayers.map((p) => session.players[p]!.level === 'random+');
   if (revoke.some(Boolean)) next.config = { ...next.config, revokeAllowed: revoke as [boolean, boolean, boolean, boolean] };
-  const game = createGame(next.config, dealHands(seed, next.config.rules));
+  if (rematch) next.rematch = true;
+  const game = createGame(next.config, rematch ? rematchHands(rematch.game.initialHands, rematch.next.seatPlayers, next.seatPlayers) : dealHands(seed, next.config.rules));
   return { session, next, game, human: next.seatPlayers.indexOf(0) as Seat };
 }
 
@@ -234,10 +237,32 @@ export function startOnlineTable(names: string[], o: OnlineSetup, seed?: number)
 export function advance(t: Table, seed = randomSeed()): Table {
   if (t.game.phase !== 'finished' || t.pendingVote) return t;
   // Vorgemerkte Spielstärken erst nach dem Verbuchen übernehmen: Das beendete Spiel lief noch mit den alten.
-  const session = withPendingLevels(recordGame(t.session, t.game, t.next), t.pendingLevels);
+  const { rematch: _wishes, ...recorded } = recordGame(t.session, t.game, t.next);
+  const session = withPendingLevels(recorded, t.pendingLevels);
   const { pendingLevels: _, ...rest } = t;
   if (quitVoteDue(session)) return { ...rest, session, pendingVote: true };
-  return startGame(session, seed) ?? { ...rest, session };
+  return startGame(session, seed, rematchAgreed(t) ? t : undefined) ?? { ...rest, session };
+}
+
+/** Hausregel Revanche: Kann man nach diesem Spiel dieselben Karten noch einmal verlangen? */
+export function rematchPossible(t: Table): boolean {
+  const s = t.session;
+  if (!s.settings.rules.rematch || t.game.phase !== 'finished' || t.game.result?.scoring === 'kein-spiel') return false;
+  if (s.finished || s.replay || t.pendingVote || (s.quitRequested ?? []).some(Boolean)) return false;
+  return nextGame(recordGame(s, t.game, t.next)) !== null;
+}
+
+/** Teilnehmer `p` möchte die Revanche (oder doch nicht). Nur wer mitgespielt hat, zählt. */
+export function wishRematch(t: Table, p: number, on: boolean): Table {
+  if (!rematchPossible(t) || !t.next.seatPlayers.includes(p)) return t;
+  const others = (t.session.rematch ?? []).filter((x) => x !== p);
+  return { ...t, session: { ...t.session, rematch: on ? [...others, p] : others } };
+}
+
+/** Wollen alle Menschen, die mitgespielt haben, die Revanche? */
+export function rematchAgreed(t: Table): boolean {
+  const played = humansOf(t).filter((h) => t.next.seatPlayers.includes(h));
+  return played.length > 0 && rematchPossible(t) && played.every((h) => t.session.rematch?.includes(h));
 }
 
 function withPendingLevels(s: SessionState, pending: Record<number, BotLevel> | undefined): SessionState {

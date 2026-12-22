@@ -122,6 +122,7 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
         speed,
         setSpeed,
         continueSession: () => send({ t: 'ready', game: table.session.games.length }),
+        rematch: (on: boolean) => send({ t: 'rematch', game: table.session.games.length, on }),
         more: (rounds: number) => send({ t: 'more', rounds }),
         restart: noop,
         blockUntil,

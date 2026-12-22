@@ -26,6 +26,7 @@ import { type DailySkatScore, dailySkatTie, replayDailySkat } from '../packages/
 import type { FinishedGame } from '../packages/web/src/net/secret-table';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { Friends, type InvitePush } from './friends';
+import { SavedHands } from './saved-hands';
 import { CORS, LeagueError, type SqlLike } from './shared';
 
 export { LeagueError };
@@ -110,11 +111,13 @@ export interface Leaderboard {
 
 export class League {
   readonly friends: Friends;
+  private hands: SavedHands;
 
   constructor(
     private sql: SqlLike,
     push: InvitePush | null = null,
   ) {
+    this.hands = new SavedHands(sql, (status, message) => new LeagueError(status, message));
     for (const q of [
       `CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT NOT NULL UNIQUE, secret TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, season INTEGER NOT NULL, created INTEGER NOT NULL)`,
@@ -429,6 +432,8 @@ export class League {
     const me = await this.auth(body.secret);
     const social = this.friends.handle(op, me, body);
     if (social !== undefined) return social;
+    const saved = op.startsWith('blatt-') ? await this.hands.handle(op, me.id, body) : null;
+    if (saved) return saved;
     const gid = String(body.group ?? '');
     switch (op) {
       case 'konto':

@@ -141,6 +141,11 @@ export interface RuleSet {
   revoke?: boolean;
   /** Strafe beim Falschbedienen (fehlt = „verloren“), siehe `RevokePenalty`. */
   revokePenalty?: RevokePenalty;
+  /**
+   * Revanche erlaubt (Hausregel): Nach dem Spiel können alle, die mitgespielt haben, dieselben Karten mit getauschten
+   * Plätzen verlangen; das ist dann das nächste Spiel der Runde. Fehlt = aus.
+   */
+  rematch?: boolean;
   /** Online: Nummer des eigenen Regelsets des Gastgebers, aus dem diese Regeln stammen (für „Peters Hausregeln 5“). */
   customSet?: number;
 }

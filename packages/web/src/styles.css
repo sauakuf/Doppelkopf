@@ -1265,3 +1265,22 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 @media (max-width: 520px) { .invite-bar { width: 100%; } .invite-bar > span, .friend-list.ask li > :first-child { flex-basis: 100%; } }
 .invite-bar button { background: #fff; color: #221d14; border-color: rgba(34, 29, 20, 0.3); }
 .invite-bar button.primary { background: #1d5537; border-color: #1d5537; color: #f3ead7; }
+
+/* Gespeicherte Blätter: Liste und Vergleich */
+.hands-list { list-style: none; margin: 10px 0; padding: 0; }
+.hands-list li { padding: 10px 0; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
+.save-note { flex: 1 1 100%; text-align: right; }
+.cmp { table-layout: fixed; margin: 8px 0; }
+.cmp th { text-align: left; vertical-align: top; padding: 4px 6px; }
+.cmp th:first-child { padding-left: 0; }
+.cmp th:first-child { width: 24%; }
+.cmp td { padding: 4px 6px; vertical-align: top; overflow-wrap: break-word; }
+.cmp tr.diff td { font-weight: 700; background: rgba(138, 100, 32, 0.14); }
+.cmp-tricks th:first-child { width: 44px; }
+.cmp-tricks td + td { padding-left: 12px; }
+.cmp-cards { display: flex; gap: 4px; }
+.cmp-cards figure { margin: 0; flex: 0 1 44px; min-width: 0; text-align: center; }
+.cmp-cards img { width: 100%; display: block; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.cmp-cards img.win { outline: 2px solid #1d5537; outline-offset: 1px; }
+.cmp-cards figcaption { font-size: 0.6875rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-cards .mine figcaption { font-weight: 700; }

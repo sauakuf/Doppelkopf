@@ -25,6 +25,7 @@ const loadOnlineGame = () => import('./components/OnlineGame');
 const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
 const OnlineClient = lazyNamed(loadOnlineGame, 'OnlineClient');
 const Daily = lazyNamed(() => import('./components/Daily'), 'Daily');
+const SavedHands = lazyNamed(() => import('./components/SavedHands'), 'SavedHands');
 const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
 const SkatApp = lazyNamed(() => import('./games/skat/SkatApp'), 'SkatApp');
 const SchafkopfApp = lazyNamed(() => import('./games/schafkopf/SchafkopfApp'), 'SchafkopfApp');
@@ -53,6 +54,7 @@ export default function App() {
   const [learnOpen, setLearnOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [inDaily, setInDaily] = useState(false);
+  const [inHands, setInHands] = useState(false);
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [online, setOnline] = useState<OnlineSession | null>(null);
   useEffect(() => setOnlineTable(!!online), [online]);
@@ -64,7 +66,7 @@ export default function App() {
   const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || !!link;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
-    paused: dialogs || !!inTutorial || inDaily || !!online || game !== 'doppelkopf',
+    paused: dialogs || !!inTutorial || inDaily || inHands || !!online || game !== 'doppelkopf',
   });
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
@@ -77,6 +79,7 @@ export default function App() {
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
       <button onClick={() => setInDaily(true)}>Blatt des Tages</button>
+      <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
       <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
       <button onClick={() => setShareOpen(true)}>Spiel teilen oder einfügen</button>
     </>
@@ -128,6 +131,8 @@ export default function App() {
         <OnlineClient s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} />
       ) : inDaily ? (
         <Daily prefs={prefs} onExit={() => setInDaily(false)} />
+      ) : inHands ? (
+        <SavedHands prefs={prefs} onExit={() => setInHands(false)} />
       ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === 'puzzles' ? 'puzzles' : undefined} />
       ) : (
