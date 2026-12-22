@@ -271,6 +271,11 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
   Reiter „Verlauf“ (`src/components/HistoryView.tsx`): Punktekurve über alle archivierten Runden (bis 100) und je Runde
   Punkte, Platz, Siegquote, Ansagen und Soli (Kurzform je Spiel in `ArchivedRound.me`).
+- Jahresrückblick (Statistik → „Jahresrückblick“, `src/year.ts`, `src/year-stats.ts`, `src/components/YearView.tsx`): je Spieler Pflicht- und
+  Lustsoli, Soli nach Art, Verteilung/Siege/Ø/Median je Runde einer Partie (von vorn oder vom Ende gezählt), Ansagen je Stufe und alle
+  Paarungen. `logSession` hält jede Partie auf dem Gerät fest (`doppelkopf.year.v1`), lokal und online, nach jedem Spiel und ohne Karten.
+  Ältere Partien kommen aus dem Archiv (`archivedToYear`: Runde, Solospieler, Partner und Pflichtsolo aus den Punkten erschlossen, `est`)
+  und aus Spielberichten des alten Programms, die sich dort auch gesammelt einlesen lassen. `mergeRounds` verhindert Doppelzählungen.
 - Blatt des Tages (Zahnrad → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
   dieselben Karten, derselbe Platz und dieselben Computer („Könner“). Alles folgt aus dem Datum (deutsche Zeit), die Computer rechnen
   mit festem Zufall (`botSeed`). Hausregeln ohne Pflichtsolo; Blätter mit Armut oder Schmeißen werden übersprungen. Ein Versuch, keine

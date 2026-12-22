@@ -1208,3 +1208,27 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.stiche .me { gap: 2px; }
   .table.stiche.bidding .st-trump .small, .table.stiche.bidding .status { display: none; }
 }
+
+/* Jahresrückblick */
+.year h3 { margin: 22px 0 4px; font: 700 1.375rem/1.1 'Alegreya SC', Georgia, serif; }
+.year h4 { margin: 12px 0 0; font-size: 0.9375rem; }
+.year-filters { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.year-filters .field { margin: 4px 0; gap: 8px; }
+.year-filters select { max-width: 15em; }
+.year-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.year-tiles > div { padding: 10px 12px; border: 1px solid rgba(34, 29, 20, 0.2); border-radius: 10px; }
+.year-tiles dt { font-size: 0.875rem; }
+.year-tiles dd { margin: 0; }
+.year-tiles b { display: block; font-size: 1.625rem; line-height: 1.2; }
+.stats .year-bar { min-width: 150px; }
+.year-bar .track { display: inline-block; vertical-align: middle; width: calc(100% - 82px); min-width: 50px; height: 10px; margin-right: 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.2); }
+.year-bar .track i { display: block; min-width: 2px; height: 10px; border-radius: 0 4px 4px 0; background: #1d5537; }
+.year-list { margin: 6px 0 12px; padding-left: 20px; }
+.year details { margin: 10px 0; }
+/* Handy: ohne Balken und mit Umbruch in der ersten Spalte, damit alle Kennzahlen ohne Wischen zu sehen sind. */
+@media (max-width: 600px) {
+  .year .stats-scroll th, .year .stats-scroll td { padding: 4px; }
+  .year .stats-scroll td:first-child { white-space: normal; }
+  .stats .year-bar { min-width: 0; }
+  .year-bar .track { display: none; }
+}

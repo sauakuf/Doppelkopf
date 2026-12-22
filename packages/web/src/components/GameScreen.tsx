@@ -43,6 +43,7 @@ import { CardMark } from './CardMark';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
+import { logSession } from '../year';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
 import { GearMenu, MuteButton } from './HeaderTools';
@@ -117,6 +118,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
+  useYearLog(ctl.table, !tutorial && !daily && !spectator);
   useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'), spectator);
   useEffect(() => {
     if (!finished) {
@@ -554,6 +556,16 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
     </div>
     </>
   );
+}
+
+/** Hält jede Partie für den Jahresrückblick fest: nach jedem Spiel und am Rundenende, lokal und online. */
+function useYearLog(table: TableControl['table'], on: boolean) {
+  const s = table.session;
+  const first = useRef(true);
+  useEffect(() => {
+    if (on) logSession(s, table.me ?? 0, first.current);
+    first.current = false;
+  }, [s.games.length, s.finished, on]);
 }
 
 /** Zählt beendete Spiele und Spielrunden für die Nutzungsstatistik, je einmal (nicht beim Laden eines Spielstands). */

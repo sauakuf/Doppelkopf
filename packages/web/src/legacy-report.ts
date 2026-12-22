@@ -51,6 +51,14 @@ const SOLO: Record<SoloKind, string> = {
   neunen: 'Neunensolo',
 };
 
+/** Soloart zu einem Namen aus einem Bericht; null, wenn sie nicht zu erkennen ist. */
+export function soloKindOf(label: string): SoloKind | null {
+  const plain = (t: string) => t.toLowerCase().replace(/ö/g, 'oe').replace(/[^a-z]/g, '');
+  const l = plain(label);
+  const hit = (Object.keys(SOLO) as SoloKind[]).find((k) => plain(SOLO[k]) === l);
+  return hit ?? (l.startsWith('fleischlos') ? 'fleischlos' : null);
+}
+
 const PENALTY_LABEL = 'Pflichtsolo-Ausgleich';
 
 /** Spielart im Legacy-Format; '' für Gaben ohne Spiel. */
