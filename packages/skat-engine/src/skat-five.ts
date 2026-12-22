@@ -10,7 +10,7 @@ import { checkDeclaration, legalDeclarations, legalPlays } from './game.js';
 import { partnerRule } from './partner.js';
 import { matadors } from './rules.js';
 import { type FiveForecast, type FiveStakes, fiveForecast, fiveOutcome, fivePlans, fiveValue } from './skat-five-eval.js';
-import { bidAtStake, proCard } from './skat-pro.js';
+import { bidAtStake, proCard, swing } from './skat-pro.js';
 import { cardKey } from './skat-solver.js';
 import type { Declaration, GameAction, GameState, Seat } from './types.js';
 
@@ -23,6 +23,14 @@ export const FIVE = {
   /** So viel besser muss ein Handspiel sein als das Spiel mit Skat. */
   handMargin: 5,
 };
+
+/**
+ * Vorsicht des Meisters (`schwer`) beim Reizen: So viel muss ein Spiel erwarten lassen, als Anteil des Abstands
+ * zwischen gewonnen und verloren (`swing`). Ohne diese Vorsicht wäre er zu fünft fast so stark wie der Großmeister.
+ */
+const CAUTION = { geber: 0.067, alle: 0.2 };
+export const carefulPass = (state: GameState): number =>
+  (state.config.variant === 'fuenf-geber-setzt-aus' ? CAUTION.geber : CAUTION.alle) * swing({ scoring: state.config.rules.scoring, bockFactor: state.config.bockFactor });
 
 /** Aussichten des zuletzt betrachteten Blatts: Beim Reizen fragt dasselbe Blatt mehrmals. */
 let last: { key: string; forecast: FiveForecast } | null = null;
@@ -38,8 +46,8 @@ function outlook(state: GameState, seat: Seat, pos: number, stakes: Omit<FiveSta
   return last.forecast;
 }
 
-/** Nächste Aktion zu fünft. Null überlässt die Lage den Faustregeln (Ramsch, Kontra). */
-export function fiveAction(state: GameState, seat: Seat, rng: () => number): GameAction | null {
+/** Reizen (ab mehr als `pass` erwarteten Punkten), Hand oder Skat, Drücken, Ruf und Ansage zu fünft. Null überlässt die Lage den Faustregeln (Ramsch, Kartenspiel). */
+export function fiveSetup(state: GameState, seat: Seat, pass = FIVE.pass): GameAction | null {
   if (state.turn !== seat || state.kind === 'ramsch') return null;
   const f = formatOf(state);
   const hand = state.hands[seat]!;
@@ -51,7 +59,7 @@ export function fiveAction(state: GameState, seat: Seat, rng: () => number): Gam
       const value = bidAtStake(state);
       if (value === undefined) return { type: 'pass', seat };
       const o = outlook(state, seat, pos, table);
-      if (Math.max(o.withSkat(value).ev, o.handGame(value).ev) <= FIVE.pass) return { type: 'pass', seat };
+      if (Math.max(o.withSkat(value).ev, o.handGame(value).ev) <= pass) return { type: 'pass', seat };
       return state.bidding.awaitingAnswer ? { type: 'hold', seat } : { type: 'bid', seat, value };
     }
     case 'skat': {
@@ -75,11 +83,15 @@ export function fiveAction(state: GameState, seat: Seat, rng: () => number): Gam
         });
       return { type: 'declare', seat, declaration: options.reduce((a, b) => (b.ev > a.ev ? b : a)).declaration };
     }
-    case 'playing': {
-      const legal = legalPlays(state);
-      return { type: 'play', seat, card: cardId(legal.length === 1 ? legal[0]! : proCard(state, seat, rng)) };
-    }
     default:
       return null;
   }
+}
+
+/** Nächste Aktion zu fünft. Null überlässt die Lage den Faustregeln (Ramsch, Kontra). */
+export function fiveAction(state: GameState, seat: Seat, rng: () => number): GameAction | null {
+  if (state.phase !== 'playing') return fiveSetup(state, seat);
+  if (state.turn !== seat || state.kind === 'ramsch') return null;
+  const legal = legalPlays(state);
+  return { type: 'play', seat, card: cardId(legal.length === 1 ? legal[0]! : proCard(state, seat, rng)) };
 }

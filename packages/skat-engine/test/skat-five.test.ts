@@ -9,6 +9,33 @@ const start = (seed: number, variant: SkatVariant, rules: RuleSet): GameState =>
   return createGame({ ...defaultConfig(0, rules), dealer: seed % hands.length, tableSize: 5, variant }, hands, skat);
 };
 
+describe('Meister zu fünft', () => {
+  it.each([
+    ['fuenf-geber-setzt-aus', KNEIPE_RULES],
+    ['fuenf-alle-spielen', ISKO_RULES],
+    ['fuenf-alle-spielen', { ...KNEIPE_RULES, partner: true, scoring: 'einfach' }],
+  ] as const)('spielt ganze Spiele, reizt nach Gewinnchance, aber vorsichtiger als der Großmeister: %s', { timeout: 60_000 }, (variant, rules) => {
+    const goes = { schwer: 0, profi: 0 };
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = start(seed, variant, rules);
+      const bids = (level: 'schwer' | 'profi') => skatBotAction(g, g.turn!, level, createRng(seed))!.type === 'bid';
+      const careful = bids('schwer');
+      const bold = bids('profi');
+      if (careful) expect(bold).toBe(true);
+      goes.schwer += Number(careful);
+      goes.profi += Number(bold);
+    }
+    expect(goes.schwer).toBeGreaterThan(0);
+    expect(goes.schwer).toBeLessThan(goes.profi);
+    for (const seed of [1, 2, 3]) {
+      const rng = createRng(seed);
+      let g = start(seed, variant, rules);
+      for (let i = 0; g.phase !== 'finished' && i < 200; i++) g = applyAction(g, skatBotAction(g, g.turn!, 'schwer', rng)!);
+      expect(g.phase).toBe('finished');
+    }
+  });
+});
+
 describe('Großmeister zu fünft', () => {
   it.each([
     ['fuenf-geber-setzt-aus', ISKO_RULES],

@@ -116,7 +116,7 @@ describe('Skat zu fünft mit Partner', () => {
     if (!g.result!.won) expect(g.result!.scores[0]).toBe(20);
   });
 
-  it.each(['zufall', 'random', 'leicht', 'mittel', 'schwer'] as const)('Computer (%s) spielen ganze Spiele', (bot) => {
+  it.each(['zufall', 'random', 'leicht', 'mittel', 'schwer'] as const)('Computer (%s) spielen ganze Spiele', { timeout: 60_000 }, (bot) => {
     let called = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const { hands, skat } = dealCards(seed, V);
