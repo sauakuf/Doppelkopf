@@ -84,23 +84,24 @@ test.describe('Skat', () => {
     await expect(sheet.getByText(/Wertung/)).toBeVisible();
   });
 
-  test('stärkste Stufe „Großmeister“: rechnet im Hintergrund, gibt Tipps und spielt ein ganzes Spiel', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    const worker = page.waitForEvent('worker');
-    await freshStart(page, {}, { ...skatStorage(), 'doppelkopf.game.v1': 'skat', 'skat.prefs.v1': JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell', tips: true }), 'skat.setup.v1': JSON.stringify({ rounds: 2, rules: { ramsch: true } }) });
-    for (const pick of await page.locator('select').filter({ hasText: 'Großmeister' }).all()) await pick.selectOption({ label: 'Großmeister' });
-    await page.getByRole('button', { name: 'Mischen und geben' }).click();
-    const tip = page.getByRole('button', { name: '💡 Tipp' });
-    await expect(tip).toBeVisible();
-    await tip.click();
-    await expect(page.locator('.tipbar [role=status]')).toContainText(/sagen|Halten|Passen|Spielen/);
-    expect((await worker).url()).toContain('bot-worker');
-    const next = page.getByRole('button', { name: 'Nächstes Spiel' });
-    await playSkat(page, () => next.isVisible());
-    await expect(page.locator('.skat-result')).toBeVisible();
-    expect(errors).toEqual([]);
-  });
+  for (const level of ['Großmeister', 'Gott'])
+    test(`Stufe „${level}“: rechnet im Hintergrund, gibt Tipps und spielt ein ganzes Spiel`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      const worker = page.waitForEvent('worker');
+      await freshStart(page, {}, { ...skatStorage(), 'doppelkopf.game.v1': 'skat', 'skat.prefs.v1': JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell', tips: true }), 'skat.setup.v1': JSON.stringify({ rounds: 2, rules: { ramsch: true } }) });
+      for (const pick of await page.locator('select').filter({ hasText: 'Großmeister' }).all()) await pick.selectOption({ label: level });
+      await page.getByRole('button', { name: 'Mischen und geben' }).click();
+      const tip = page.getByRole('button', { name: '💡 Tipp' });
+      await expect(tip).toBeVisible();
+      await tip.click();
+      await expect(page.locator('.tipbar [role=status]')).toContainText(/sagen|Halten|Passen|Spielen/);
+      expect((await worker).url()).toContain('bot-worker');
+      const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+      await playSkat(page, () => next.isVisible());
+      await expect(page.locator('.skat-result')).toBeVisible();
+      expect(errors).toEqual([]);
+    });
 
   test('Reizempfehlung: aus, bis man sie in den Einstellungen einschaltet', async ({ page }) => {
     await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['leicht', 'leicht'] }) }));

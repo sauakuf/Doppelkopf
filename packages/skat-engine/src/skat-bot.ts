@@ -13,22 +13,26 @@
  *   In Doppelspielen gegen Mittel (gleiche Karten, Plätze getauscht) holt schwer so etwa 5 Punkte je Spiel
  *   mehr als Mittel, vorher etwa 2,5.
  * - `profi`: eigenes Reizen, Drücken, Ansagen und Kartenspiel, siehe `skat-pro.ts`.
+ * - `gott`: schummelt und kennt alle Karten, siehe `skat-god.ts`; im Ramsch und zu fünft `openScores`.
+ * `random` steht nicht mehr zur Wahl, spielt aber in alten Spielständen weiter (und in Tests).
  */
 import { pick } from '@doppelkopf/core';
 import { type Card, type Suit, SUITS, SUITS6, cardId, createDeck, eyes, isJack, sameCard } from './cards.js';
 import { NORMAL_FORMAT, type SkatFormat, formatOf } from './format.js';
-import { calledAce, knownPartner, legalCalls, partnerRule, winAtOf } from './partner.js';
+import { calledAce, callableSuits, knownPartner, partnerOf, partnerRule, legalCalls, winAtOf } from './partner.js';
 import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
 import { BASE_VALUE, isTrump, legalCards, matadors, minBidOf, nullValue, playSuit, trickWinnerIndex } from './rules.js';
 import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
 import { seatsOf } from './types.js';
 import { proAction } from './skat-pro.js';
+import { godAction } from './skat-god.js';
 import { ddAtLeast } from './skat-dd.js';
 
-export type SkatBotLevel = 'random' | 'leicht' | 'geuebt' | 'mittel' | 'schwer' | 'profi';
-export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['random', 'leicht', 'geuebt', 'mittel', 'schwer', 'profi'];
+export type SkatBotLevel = 'random' | 'leicht' | 'geuebt' | 'mittel' | 'schwer' | 'profi' | 'gott';
+/** Stufen zur Auswahl. `random` gibt es nur noch in alten Spielständen. */
+export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['leicht', 'geuebt', 'mittel', 'schwer', 'profi', 'gott'];
 
-const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, geuebt: 1, mittel: 16, schwer: 48, profi: 48 };
+const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, geuebt: 1, mittel: 16, schwer: 48, profi: 48, gott: 48 };
 /** Stellschrauben des starken Computers (gemessen mit Doppelspielen gegen Mittel). */
 export const TUNING = {
   /** Zusätzliche Kosten eines verlorenen Spiels in den Probespielen (die Gegner bekommen ja Punkte). */
@@ -324,13 +328,13 @@ function playCard(w: World, seat: Seat, card: Card): Seat {
   return winner;
 }
 
-/** Spielt eine Welt mit offenen Karten nach Faustregeln zu Ende. */
-function rollout(w: World, turn: Seat): void {
+/** Spielt eine Welt mit offenen Karten nach Faustregeln zu Ende, mit `stray` ab und zu eine beliebige Karte. */
+function rollout(w: World, turn: Seat, stray?: () => boolean, rng?: () => number): void {
   let t = turn;
   while (w.tricksLeft > 0) {
     if (w.kind === 'null' && w.soloist !== null && w.tricks[w.soloist]! > 0) return;
     const legal = legalCards(w.hands[t]!, w.trick.map((p) => p.card), w.kind);
-    t = playCard(w, t, heuristicCard(w, t, legal));
+    t = playCard(w, t, stray?.() ? pick(legal, rng!) : heuristicCard(w, t, legal));
   }
 }
 
@@ -456,6 +460,26 @@ function winTarget(state: GameState): number {
   return d?.schwarz ? f.totalEyes : d?.schneider ? f.totalEyes - f.schneiderAt : winAtOf(state);
 }
 
+/** Probespiele mit den echten Karten je erlaubter Karte (Gott im Ramsch und zu fünft). */
+const OPEN_ROLLS = 60;
+/** So oft legt in diesen Probespielen jemand eine beliebige statt der naheliegenden Karte. */
+const OPEN_NOISE = 0.15;
+
+/** Wert je erlaubter Karte, wenn man alle Karten kennt: viele leicht verschiedene Probespiele mit den echten Blättern. */
+function openScores(state: GameState, seat: Seat, rng: () => number): { card: Card; score: number }[] {
+  const partner = partnerOf(state);
+  const skatEyes = state.kind === 'ramsch' ? 0 : state.discarded.reduce((n, c) => n + eyes(c), 0);
+  return legalPlays(state).map((card) => {
+    let sum = 0;
+    for (let i = 0; i < OPEN_ROLLS; i++) {
+      const w = worldFrom(state, state.hands, partner);
+      rollout(w, playCard(w, seat, card), () => rng() < OPEN_NOISE, rng);
+      sum += evaluate(w, seat, skatEyes);
+    }
+    return { card, score: sum / OPEN_ROLLS };
+  });
+}
+
 /**
  * Durchschnittlicher Wert je erlaubter Karte über Stichproben. Mit `exact` (stark) wird bei Farbspielen
  * und Grand jede Stichprobe mit offenen Karten genau gelöst: Gewinnt der Alleinspieler bei bestem Spiel?
@@ -500,6 +524,66 @@ export function skatPimcScores(state: GameState, seat: Seat, samples: number, rn
   return legal.map((card, i) => ({ card, score: used ? totals[i]! / used : 0 }));
 }
 
+
+/** Gott zu fünft beim Reizen: Nur wenn so viele Probespiele mit den echten Karten gewonnen werden, reizt er mit. */
+const OPEN_SAFE = 0.75;
+
+/** Bestes Spiel zu fünft mit den echten Karten. Ist schon gedrückt (`done`), wird nur noch die Ansage gewählt. */
+function openPlan(state: GameState, seat: Seat, bid: number, rng: () => number, done = false): { discard: Card[]; declaration: Declaration; win: number } | null {
+  const f = formatOf(state);
+  const hand = done || state.pickedUp ? state.hands[seat]! : [...state.hands[seat]!, ...state.skat];
+  const all = done ? [...hand, ...state.discarded] : hand;
+  let best: { discard: Card[]; declaration: Declaration; win: number; ev: number } | null = null;
+  for (const kind of [...f.suits, 'grand', 'null'] as const) {
+    const value = kind === 'null' ? 23 : BASE_VALUE[kind] * (Math.abs(matadors(all, kind, f.suits)) + 1);
+    if (value < bid) continue;
+    const discard = done ? state.discarded : chooseDiscard(hand, kind, f);
+    const kept = done ? hand : hand.filter((c) => !discard.some((d) => sameCard(c, d)));
+    const plain: Declaration = { kind, hand: false, schneider: false, schwarz: false, ouvert: false };
+    const calls = partnerRule(state.config) ? callableSuits(all, plain, f.suits) : [];
+    for (const declaration of [plain, ...calls.map((ruf) => ({ ...plain, ruf }))]) {
+      const hands = state.hands.map((h, s) => (s === seat ? kept : h));
+      const leader = (state.config.dealer + 1) % f.players;
+      const played: GameState = { ...state, declaration, kind, soloist: seat, tricks: [], currentTrick: { leader, plays: [] } };
+      const ace = calledAce(played);
+      const holder = ace ? hands.findIndex((h) => h.some((c) => sameCard(c, ace))) : -1;
+      let won = 0;
+      for (let i = 0; i < OPEN_ROLLS; i++) {
+        const w = worldFrom(played, hands, holder >= 0 ? holder : null);
+        rollout(w, leader, () => rng() < OPEN_NOISE, rng);
+        if (kind === 'null' ? w.tricks[seat] === 0 : soloSideEyes(w) + discard.reduce((n, c) => n + eyes(c), 0) >= w.winAt) won++;
+      }
+      const win = won / OPEN_ROLLS;
+      const ev = win * (value + 50) - (1 - win) * (2 * value + 90);
+      if (!best || ev > best.ev) best = { discard, declaration, win, ev };
+    }
+  }
+  return best;
+}
+
+/** Gott zu fünft: Reizen, Drücken und Ansage nach Probespielen mit den echten Karten. Sonst null. */
+function openSetup(state: GameState, seat: Seat, rng: () => number): GameAction | null {
+  switch (state.phase) {
+    case 'bidding': {
+      const b = state.bidding;
+      const value = b.awaitingAnswer ? b.value : b.stage === 3 ? minBidOf(formatOf(state)) : legalBids(state)[0];
+      if (value === undefined || (openPlan(state, seat, value, rng)?.win ?? 0) < OPEN_SAFE) return { type: 'pass', seat };
+      return b.awaitingAnswer ? { type: 'hold', seat } : { type: 'bid', seat, value };
+    }
+    case 'skat':
+      return { type: 'pickup', seat };
+    case 'discard': {
+      const plan = state.kind === 'ramsch' ? null : openPlan(state, seat, state.bid, rng);
+      return plan && { type: 'discard', seat, cards: plan.discard.map(cardId) };
+    }
+    case 'declare': {
+      const plan = openPlan(state, seat, state.bid, rng, true);
+      return plan && { type: 'declare', seat, declaration: plan.declaration };
+    }
+    default:
+      return null;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Stark: Reizen, Drücken und Ansage mit Probespielen
@@ -638,6 +722,15 @@ function wantsKontra(state: GameState, seat: Seat, level: SkatBotLevel): boolean
 export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel, rng: () => number): GameAction | null {
   // Der Stärkste rechnet nur im normalen Skat selbst; Ramsch und Skat zu fünft spielt er wie `schwer`.
   if (level === 'profi') return (formatOf(state).variant === 'normal' ? proAction(state, seat, rng) : null) ?? skatBotAction(state, seat, 'schwer', rng);
+  if (level === 'gott') {
+    const a = formatOf(state).variant === 'normal' ? godAction(state, seat, rng) : state.turn === seat ? openSetup(state, seat, rng) : null;
+    if (a) return a;
+    const legal = state.phase === 'playing' && state.turn === seat ? legalPlays(state) : [];
+    const b = skatBotAction(state, seat, 'schwer', rng);
+    if (legal.length < 2 || b?.type === 'kontra') return b;
+    const best = openScores(state, seat, rng).reduce((x, y) => (y.score > x.score ? y : x));
+    return { type: 'play', seat, card: cardId(best.card) };
+  }
   if (state.phase === 'playing') {
     const k = legalKontra(state, seat);
     if (k.length > 0 && wantsKontra(state, seat, level)) return { type: 'kontra', seat, level: k[0]! };

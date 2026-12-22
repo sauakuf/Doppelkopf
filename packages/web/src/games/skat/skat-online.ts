@@ -77,7 +77,8 @@ export function sanitizeSkatRules(raw: unknown): RuleSet {
   return out;
 }
 
-export const sanitizeSkatLevel = (x: unknown): SkatBotLevel => (SKAT_BOT_LEVELS.includes(x as SkatBotLevel) ? (x as SkatBotLevel) : 'mittel');
+/** Stufe aus gespeicherten oder fremden Angaben. „Zufall“ steht nicht mehr zur Wahl: Wer das eingestellt hatte, bekommt Einsteiger. */
+export const sanitizeSkatLevel = (x: unknown): SkatBotLevel => (SKAT_BOT_LEVELS.includes(x as SkatBotLevel) ? (x as SkatBotLevel) : x === 'random' ? 'leicht' : 'mittel');
 export const sanitizeSkatVariant = (x: unknown): SkatVariant => (typeof x === 'string' && x in FORMATS ? (x as SkatVariant) : 'normal');
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
