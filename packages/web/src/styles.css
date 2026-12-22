@@ -851,6 +851,12 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .league-members td { padding: 3px 6px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .league-members input { width: 90px; flex: none; }
 .small.error { color: #b8432c; }
+
+/* Blatt des Tages: Liste der Ergebnisse */
+.daily-board { margin: 10px 0; }
+.daily-board th { text-align: left; }
+.daily-board th.num, .daily-board td.num { text-align: right; white-space: nowrap; padding-right: 10px; }
+.daily-board tr.mine td { font-weight: 700; background: rgba(138, 100, 32, 0.14); }
 .series-key { display: inline-block; margin-right: 5px; vertical-align: -1px; flex: none; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; list-style: none; padding: 0; margin: 6px 0 0; }
 .dialog .chart-legend .legend-item { display: inline-flex; align-items: center; padding: 2px 8px; min-height: 28px; font: inherit; border-radius: 999px; background: transparent; }

@@ -349,7 +349,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       keys: 'tipp hilfe vorschlag legeempfehlung computer schwer profi karte lernen',
       body: (
         <>
-          {tipsBlocked && <p className="small">An diesem Tisch sind Tipps für dich ausgeschaltet. Das wurde beim Eröffnen des Tisches festgelegt.</p>}
+          {tipsBlocked && <p className="small">An diesem Tisch sind Tipps für dich ausgeschaltet. Beim Blatt des Tages gibt es keine; sonst wurde das beim Eröffnen des Tisches festgelegt.</p>}
           {check(
             'tips',
             <>
