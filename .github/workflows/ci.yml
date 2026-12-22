@@ -37,6 +37,7 @@ jobs:
     name: Browser-Tests (Playwright)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -48,8 +49,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
+      # Ohne --with-deps: Die Systembibliotheken sind auf ubuntu-latest schon da, und das Nachladen über apt
+      # kann hängen. Klemmt der Schritt trotzdem, bricht er nach 5 Minuten ab statt zu blockieren.
+      - run: npx playwright install --only-shell chromium
         working-directory: packages/web
+        timeout-minutes: 5
       - run: npm run e2e -w @doppelkopf/web -- --shard=${{ matrix.teil }}/2
       - if: failure()
         uses: actions/upload-artifact@v4
