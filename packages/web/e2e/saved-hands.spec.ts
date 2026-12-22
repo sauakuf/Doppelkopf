@@ -49,7 +49,8 @@ test('Blatt speichern, nochmal spielen und vergleichen; Revanche mit gleichem Bl
   await fastBots(page);
   // Beim ersten Mal lag immer die erste spielbare Karte, jetzt einmal die letzte.
   const playable = page.locator('button.card.playable');
-  await playUntil(page, async () => (await playable.count()) > 1);
+  // Doppelte Karten sind gleich: Es müssen zwei verschiedene spielbar sein.
+  await playUntil(page, async () => new Set(await playable.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).size > 1);
   await playable.last().focus();
   await page.keyboard.press('Enter');
   const compare = page.getByRole('button', { name: 'Mit damals vergleichen' });
