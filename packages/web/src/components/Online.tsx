@@ -122,10 +122,12 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Immer vom neuesten Stand aus: Die Antwort von `server-info` (unten) darf einen inzwischen getippten Namen nicht löschen.
+  const latest = useRef(c);
   const update = (x: Partial<OnlineChoice>) => {
-    const n = { ...c, ...x };
-    setC(n);
-    saveOnline(n);
+    latest.current = { ...latest.current, ...x };
+    setC(latest.current);
+    saveOnline(latest.current);
   };
   // Kommt die App von unserem eigenen Server, ist der gleich als Adresse eingetragen.
   useEffect(() => {
