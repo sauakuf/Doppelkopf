@@ -109,6 +109,15 @@ speichert je Partie einen Eintrag mit Zählern je Teilnehmer auf dem Gerät (`<s
 eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und angezeigt wird, steht je Spiel in `*Stats.tsx`, der Dialog in
 `games/PartyStats.tsx`. Zuschauer sammeln nichts.
 
+### Link zum Tisch
+
+„Link teilen“ im Warteraum verschickt `…/?tisch=CODE` (`src/table-link.ts`), bei „direkt“ mit `&weg=direkt`. Wer ihn öffnet, gibt
+höchstens seinen Namen ein (`JoinByLink` in `Online.tsx`); ist der Gastgeber gerade kurz weg, wartet die Seite bis zu zwei
+Minuten. Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
+nie im Link; nach der Anmeldung geht es dort weiter (`safeNext` im Worker). In der Android-/iOS-App öffnet ein Link den Browser,
+man kann ihn aber statt des Codes einfügen. Am Server-Tisch hält der Warteraum bei einem Abbruch den Platz frei: 30 Sekunden, für
+den Eröffnenden 10 Minuten (`SEAT_HOLD_MS`, `OPENER_HOLD_MS` in `room.ts`); geht er, schließt der Tisch.
+
 ### Zuschauer am Online-Tisch (alle Spiele außer Bauernskat)
 
 Mit dem Tischcode kann man statt „Beitreten“ auch „Zuschauen“ wählen, auch wenn das Spiel schon läuft (höchstens 10). Zuschauer
@@ -252,7 +261,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   reine Hilfen `advance`, `botDelay`, `announcementTracker` (getestet)
 - `src/App.tsx` – setzt den Tisch zusammen; Bausteine in `src/components/` (Sitze, Stich, Ansagen,
   Log, Chat, Abrechnung, Einstellungen, Dialoge)
-- Gemeinsam für Doppelkopf und Skat: `src/components/Lobby.tsx` (Online-Warteraum, Einladung teilen),
+- Gemeinsam für Doppelkopf und Skat: `src/components/Lobby.tsx` (Online-Warteraum, Link teilen),
   `src/components/AwayBar.tsx` (Verbindungshinweise, Abstimmung „Computer übernimmt“), `src/components/RatingView.tsx`
   (`RatingTable`, `RatingChart`), `src/online-choice.ts` (Name und Server aus „Online spielen“),
   `src/components/Field.tsx` (Auswahllisten und Häkchen in Formularen), `src/format.ts` (Zahlen und Daten),
@@ -400,8 +409,8 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
   Das Beta-Passwort bleibt ein Worker-Secret bei Cloudflare (`npx wrangler secret put BETA_PASSWORD`
   im Ordner `server/`) und gehört nicht ins Repo; ein Deploy lässt es unverändert.
   Ebenso der Admin-Schlüssel für die Übersichten `/stats` und `/errors` (`npx wrangler secret put ADMIN_KEY`);
-  ohne ihn sind beide gesperrt. Laufende Online-Spiele überstehen ein Deploy: Server-Tische speichern ihren
-  Stand im Tisch-Objekt, bei Weiterleitungs-Tischen wartet der Server 2 Minuten auf den Gastgeber, und die
+  ohne ihn sind beide gesperrt. Online-Tische überstehen ein Deploy: Server-Tische speichern ihren
+  Stand im Tisch-Objekt, auch schon im Warteraum, bei Weiterleitungs-Tischen wartet der Server 2 Minuten auf den Gastgeber, und die
   Apps verbinden sich von selbst neu.
 - **Begrenzung:** `[[ratelimits]]` in `server/wrangler.toml` (je IP-Adresse und Minute: 120 Anfragen für
   Tische, Meldungen, Liga und Push, 10 für Anmeldungen und neue Konten).

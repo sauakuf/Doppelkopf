@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog } from './Dialog';
 import { loadAccount } from '../account';
 import { unlockSound } from '../notify';
@@ -8,6 +8,7 @@ import { hidden } from '../net/useHostRoom';
 import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
 import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
 import { CARD_GAMES, type CardGame, type Look, canWatch, newRoomCode, normalizeCode } from '../net/protocol';
+import { type TableLink, parseTableLink } from '../table-link';
 import { pushHello, sendPush, showLocalNotice } from '../push';
 
 /** Testhilfe: eigener PeerJS-Vermittler über ?peer=host:port */
@@ -22,16 +23,111 @@ export type OnlineSession =
   | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig; game?: CardGame }
   | { kind: 'client'; link: LiveLink; code: string; cfg: NetConfig; secret?: boolean; /** Nur zuschauen; `look` merkt sich die gewählten Karten fürs Wiederverbinden. */ watch?: { look: Look } };
 
+/** An einen offenen Tisch setzen (oder nur zuschauen). Wirft mit einer Meldung, wenn das nicht geht. */
+async function joinTable(cfg: NetConfig, code: string, name: string, token: string, watching = false): Promise<OnlineSession> {
+  const first = await joinHost(cfg, code);
+  const watch: { look: Look } | undefined = watching ? { look: 'all' } : undefined;
+  const link = reconnecting(first, () => joinHost(cfg, code), () => ({ t: 'hello', name, token, ...pushHello(cfg.serverUrl), away: hidden(), ...(watch ? { watch: true, look: watch.look } : {}) }));
+  return { kind: 'client', link, code, cfg, ...(watch ? { watch } : {}) };
+}
+
+/** Verbindung samt Spielerkonto für diesen Server (nur über den eigenen Server, und dort wertet es nur der Server-Tisch). */
+function netConfig(way: NetConfig['way'], serverUrl: string) {
+  const account = way === 'server' ? loadAccount(serverUrl) : null;
+  const cfg: NetConfig = { way, serverUrl, peerServer: testPeerServer(), ...(account ? { account: account.secret } : {}) };
+  return { account, cfg };
+}
+
+/** So lange wartet, wer über den Link kommt, auf einen Gastgeber, der gerade kurz weg ist (er verschickt vielleicht noch Links). */
+const HOST_WAIT_MS = 2 * 60_000;
+
+/** Über einen Link zum Tisch gekommen: höchstens noch den Namen eingeben, dann sitzt man dort. */
+export function JoinByLink({ link, onClose, onReady }: { link: TableLink; onClose: () => void; onReady: (s: OnlineSession) => void }) {
+  const [c] = useState(loadOnline);
+  const [name, setName] = useState(c.name);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const open = useRef(true);
+  const tried = useRef(false);
+  const join = async (as: string) => {
+    unlockSound();
+    setError(null);
+    setBusy('Verbinde …');
+    // Der Link führt immer auf den Server, der auch diese Seite ausliefert. Die eigene Wahl unter „Online spielen“ bleibt.
+    const { cfg } = netConfig(link.way, link.way === 'server' ? location.origin : c.serverUrl);
+    const until = Date.now() + HOST_WAIT_MS;
+    while (open.current) {
+      try {
+        const s = await joinTable(cfg, link.code, as, c.token);
+        if (open.current) return onReady(s);
+        if (s.kind === 'client') s.link.close();
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (!msg.includes('kurz nicht verbunden') || Date.now() > until) {
+          setError(msg.includes('kein Tisch offen') ? 'Dieser Tisch ist nicht offen. Vielleicht ist die Runde schon vorbei. Lass dir einen neuen Link schicken, oder eröffne selbst einen Tisch.' : msg);
+          return setBusy(null);
+        }
+        setBusy('Der Gastgeber ist gerade kurz nicht verbunden. Einen Moment …');
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+  };
+  useEffect(() => {
+    open.current = true;
+    // Den Namen kennen wir schon: gleich an den Tisch.
+    if (c.name.trim() && !tried.current) void join(c.name.trim());
+    tried.current = true;
+    return () => void (open.current = false);
+  }, []);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const as = name.trim();
+    if (!as || busy) return;
+    saveOnline({ ...c, name: as });
+    void join(as);
+  };
+  return (
+    <Dialog title={`Einladung an Tisch ${link.code}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label className="field">
+          Dein Name
+          <input value={name} maxLength={20} disabled={!!busy} onChange={(e) => setName(e.target.value)} placeholder="z. B. Till" />
+        </label>
+        {busy && (
+          <p className="small" role="status">
+            {busy}
+          </p>
+        )}
+        {error && (
+          <p className="small share-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="row end">
+          <button type="button" onClick={onClose}>
+            {error ? 'Schließen' : 'Abbrechen'}
+          </button>
+          <button className="primary" disabled={!name.trim() || !!busy}>
+            {error ? 'Noch einmal versuchen' : 'An den Tisch'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 /** Einstieg: Name, Weg, Tisch eröffnen oder mit Code beitreten. */
 export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string; game?: CardGame }) {
   const [c, setC] = useState(loadOnline);
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Immer vom neuesten Stand aus: Die Antwort von `server-info` (unten) darf einen inzwischen getippten Namen nicht löschen.
+  const latest = useRef(c);
   const update = (x: Partial<OnlineChoice>) => {
-    const n = { ...c, ...x };
-    setC(n);
-    saveOnline(n);
+    latest.current = { ...latest.current, ...x };
+    setC(latest.current);
+    saveOnline(latest.current);
   };
   // Kommt die App von unserem eigenen Server, ist der gleich als Adresse eingetragen.
   useEffect(() => {
@@ -54,9 +150,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
       return true;
     }
   })();
-  // Spielerkonto für diesen Server: nur über den eigenen Server, und dort wertet es nur der Server-Tisch.
-  const account = c.way === 'server' ? loadAccount(c.serverUrl) : null;
-  const cfg: NetConfig = { way: c.way, serverUrl: c.serverUrl, peerServer: testPeerServer(), ...(account ? { account: account.secret } : {}) };
+  const { account, cfg } = netConfig(c.way, c.serverUrl);
   const name = c.name.trim();
 
   const host = async () => {
@@ -95,11 +189,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
     setError(null);
     setBusy('Verbinde …');
     try {
-      const roomCode = normalizeCode(code);
-      const first = await joinHost(cfg, roomCode);
-      const watch: { look: Look } | undefined = watching ? { look: 'all' } : undefined;
-      const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, ...pushHello(cfg.serverUrl), away: hidden(), ...(watch ? { watch: true, look: watch.look } : {}) }));
-      onReady({ kind: 'client', link, code: roomCode, cfg, ...(watch ? { watch } : {}) });
+      onReady(await joinTable(cfg, normalizeCode(code), name, c.token, watching));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(null);
@@ -167,7 +257,12 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         <input
           className="code-input"
           value={code}
-          onChange={(e) => setCode(normalizeCode(e.target.value))}
+          onChange={(e) => {
+            // Auch der ganze Link lässt sich einfügen (in der App, wo ein Link sonst den Browser öffnet).
+            const link = parseTableLink(e.target.value);
+            setCode(link?.code ?? normalizeCode(e.target.value));
+            if (link) update({ way: link.way });
+          }}
           placeholder="Code"
           aria-label="Spielcode"
           autoCapitalize="characters"
@@ -182,6 +277,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         )}
       </div>
       {canWatch(game) && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
+      <p className="small">Du hast einen Link bekommen? Tippe ihn einfach an, oder füge ihn hier statt des Codes ein.</p>
       {!name && <p className="small">Gib zuerst deinen Namen ein.</p>}
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}

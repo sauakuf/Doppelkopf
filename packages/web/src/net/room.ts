@@ -59,6 +59,8 @@ export interface RoomHandlers {
   computers?(): number[];
   /** Alle haben zugestimmt: Spielstärke ändern (`target` -1 = alle Computer aus `computers()`). */
   setLevel?(target: number, level: BotLevel): void;
+  /** Nur am Server-Tisch, im Warteraum: Wer eröffnet hat, ist gegangen; der Tisch ist zu. */
+  closed?(): void;
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
   start?(setup: StartSetup): void;
 }
@@ -82,6 +84,14 @@ export interface RoomWatcher {
 
 /** So viele können höchstens gleichzeitig zuschauen. */
 export const MAX_WATCHERS = 10;
+
+/**
+ * Server-Tisch im Warteraum: So lange bleibt der Platz frei, wenn die Verbindung abbricht (Handy kurz in einer anderen
+ * App, etwa um den Link zu verschicken, oder Update des Servers). Wer eröffnet hat, bekommt mehr Zeit; kommt er nicht
+ * wieder, schließt der Tisch, denn nur er kann starten.
+ */
+export const SEAT_HOLD_MS = 30_000;
+export const OPENER_HOLD_MS = 10 * 60_000;
 
 /** Gespeicherter Raum (ohne Verbindungen). */
 export interface SavedRoom {
@@ -138,11 +148,15 @@ export class HostRoom {
     };
   }
 
-  /** Gespeicherten Raum übernehmen: alle Teilnehmer gelten als getrennt, bis sie sich mit ihrem Kennzeichen zurückmelden. */
-  restore(s: SavedRoom) {
+  /**
+   * Gespeicherten Raum übernehmen: alle Teilnehmer gelten als getrennt, bis sie sich mit ihrem Kennzeichen zurückmelden.
+   * `goneMs`: so lange war beim Speichern schon niemand mehr verbunden.
+   */
+  restore(s: SavedRoom, goneMs = 0) {
     this.players = s.players.map((p) => ({ ...p, link: null }));
     this.started = s.started;
     this.watchAllowed = !s.noWatching;
+    if (!this.started) for (const p of [...this.players]) this.holdSeat(p, goneMs);
   }
 
   setHandlers(h: RoomHandlers) {
@@ -177,6 +191,9 @@ export class HostRoom {
       const player = me();
       if (player < 0) return;
       switch (m.t) {
+        case 'leave':
+          if (this.remoteHost && !this.started) this.dropSeat(player);
+          return;
         case 'watching':
           if (this.remoteHost && player === 0) this.setWatchAllowed(!!m.on);
           return;
@@ -236,10 +253,10 @@ export class HostRoom {
       const player = me();
       if (player < 0) return;
       if (!this.started) {
-        // In der Wartephase einfach austragen; die anderen rücken nach.
-        this.players.splice(player, 1);
-        this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i, ...this.gameTag() } satisfies ToClient));
-        this.sendLobby();
+        const p = this.players[player]!;
+        if (!this.remoteHost) return this.dropSeat(player);
+        p.link = null;
+        this.holdSeat(p);
       } else {
         this.players[player]!.link = null;
         // Wer geht, zählt bei einer laufenden Abstimmung nicht mehr mit.
@@ -249,6 +266,37 @@ export class HostRoom {
         this.recheck(player);
       }
     });
+  }
+
+  /** Wartephase: austragen, die anderen rücken nach. Geht am Server-Tisch, wer eröffnet hat, schließt der Tisch. */
+  private dropSeat(player: number) {
+    if (this.remoteHost && player === 0) return this.closeTable('Wer den Tisch eröffnet hat, ist gegangen. Der Tisch ist geschlossen.');
+    this.players.splice(player, 1);
+    this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i, ...this.gameTag() } satisfies ToClient));
+    this.sendLobby();
+  }
+
+  /** Platz im Warteraum freihalten; danach zählt der Spieler als gegangen, wenn er nicht wieder verbunden ist. */
+  private holdSeat(p: RoomPlayer, goneMs = 0) {
+    const since = {};
+    this.holds.set(p, since);
+    this.timer.set(
+      () => {
+        // Inzwischen zurück (und vielleicht wieder weg, dann läuft eine neue Frist)?
+        if (this.started || p.link || this.holds.get(p) !== since) return;
+        const player = this.players.indexOf(p);
+        if (player >= 0) this.dropSeat(player);
+      },
+      Math.max(0, (this.players[0] === p ? OPENER_HOLD_MS : SEAT_HOLD_MS) - goneMs),
+    );
+  }
+  private holds = new WeakMap<RoomPlayer, object>();
+
+  private closeTable(text: string) {
+    this.kickAll(text);
+    this.players = [];
+    this.watchers = [];
+    this.handlers.closed?.();
   }
 
   // ---------- Zuschauer ----------
@@ -381,7 +429,7 @@ export class HostRoom {
   }
 
   private lobbyMsg(): ToClient {
-    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo() };
+    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}) };
   }
 
   private sendLobby() {

@@ -46,6 +46,16 @@ describe('Worker: Zugang, Übersichten, Begrenzung', () => {
     expect((await call(env, '/liga/konto', { method: 'OPTIONS' })).status).toBe(200);
   });
 
+  it('Beta: Nach dem Passwort geht es zurück an den verlinkten Tisch, nie auf fremde Seiten', async () => {
+    const env = base({ BETA_PASSWORD: 'pw' });
+    const page = await call(env, '/?tisch=ABC234&weg=direkt', { headers: { accept: 'text/html' } });
+    expect(await page.text()).toContain('name="next" value="/?tisch=ABC234&amp;weg=direkt"');
+    const login = (pw: string, next: string) => { const f = new FormData(); f.set('pw', pw); f.set('next', next); return call(env, '/beta-login', { method: 'POST', body: f }); };
+    expect(await (await login('falsch', '/?tisch=ABC234')).text()).toContain('value="/?tisch=ABC234"');
+    expect((await login('pw', '/?tisch=ABC234')).headers.get('location')).toBe('/?tisch=ABC234');
+    for (const evil of ['//evil.dev/?x=1', 'https://evil.dev', '/?a="><script>', '']) expect((await login('pw', evil)).headers.get('location')).toBe('/');
+  });
+
   it('begrenzt je IP-Adresse, Lesen von Seiten zählt nicht', async () => {
     let n = 0;
     const lim = { limit: async () => ({ success: ++n <= 2 }) } as unknown as RateLimit;
