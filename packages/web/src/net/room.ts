@@ -4,12 +4,15 @@ import type { TableView } from './redact';
 import type { Link } from './transport';
 import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type WatchInfo, QUICK_EMOJIS, type ToClient, type ToHost, canWatch, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
+import { type Stammtisch, startOf, startProblem, toCardGame } from './stammtisch';
 
 export interface RoomPlayer {
   name: string;
   token: string;
   /** Nur am Server-Tisch: Anmeldecode des Spielerkontos (für die Rangliste). */
   account?: string;
+  /** Nur am Stammtisch: Mitglied der Gruppe (vom Server geprüft). */
+  member?: boolean;
   link: Link | null;
   /** Benachrichtigungen: Nummer des Push-Abos beim Server (Web Push). */
   push?: string;
@@ -59,6 +62,8 @@ export interface RoomHandlers {
   setLevel?(target: number, level: BotLevel): void;
   /** Nur am Server-Tisch, im Warteraum: Wer eröffnet hat, ist gegangen; der Tisch ist zu. */
   closed?(): void;
+  /** Stammtisch: Beschlossen ist ein anderes Spiel. */
+  setGame?(game: CardGame | undefined): void;
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
   start?(setup: StartSetup): void;
 }
@@ -93,7 +98,7 @@ export const OPENER_HOLD_MS = 10 * 60_000;
 
 /** Gespeicherter Raum (ohne Verbindungen). */
 export interface SavedRoom {
-  players: Omit<RoomPlayer, 'link' | 'away' | 'notified'>[];
+  players: Omit<RoomPlayer, 'link' | 'away' | 'notified' | 'member'>[];
   started: boolean;
   /** Zuschauer nicht erlaubt (fehlt: erlaubt). Die Zuschauer selbst melden sich nach einem Neustart neu. */
   noWatching?: boolean;
@@ -116,9 +121,14 @@ export class HostRoom {
    */
   readonly remoteHost: boolean;
   /** Plätze am Tisch (Doppelkopf 7, ab 5 wird reihum ausgesetzt; Skat 5, Bauernskat 2, Mau-Mau 6). */
-  readonly maxPlayers: number;
+  maxPlayers: number;
   /** Welches Spiel hier läuft (ohne Angabe: Doppelkopf). Geht mit an die Mitspieler. */
-  readonly game?: CardGame;
+  game?: CardGame;
+  /** Fester Tisch einer Gruppe (nur am Server): öffnet sich von selbst, Spiel und Regeln per Abstimmung. */
+  stammtisch: Stammtisch | null = null;
+  /** Stammtisch: Ist die Runde zu Ende, und zurück in den Warteraum (liefert, ob das ging). */
+  isDone?: () => boolean;
+  renew?: () => boolean;
 
   constructor(
     hostName: string,
@@ -192,6 +202,16 @@ export class HostRoom {
         case 'leave':
           if (this.remoteHost && !this.started) this.dropSeat(player);
           return;
+        case 'propose':
+          if (!this.started && this.stammtisch?.propose(this.players[player]!, m.game, m.setup)) this.lobbyChanged();
+          return;
+        case 'proposevote':
+          if (this.started || !this.stammtisch) return;
+          this.stammtisch.vote(this.players[player]!, !!m.yes);
+          return this.lobbyChanged();
+        case 'again':
+          this.renew?.();
+          return;
         case 'watching':
           if (this.remoteHost && player === 0) this.setWatchAllowed(!!m.on);
           return;
@@ -228,6 +248,7 @@ export class HostRoom {
           return this.recheck(player);
         }
         case 'start':
+          if (this.stammtisch) return this.startStammtisch();
           if (!this.remoteHost || player !== 0 || this.started) return;
           return this.handlers.start?.({
             // Bei Bauernskat und Mau-Mau heißt 0 „ohne Ende“.
@@ -268,10 +289,10 @@ export class HostRoom {
 
   /** Wartephase: austragen, die anderen rücken nach. Geht am Server-Tisch, wer eröffnet hat, schließt der Tisch. */
   private dropSeat(player: number) {
-    if (this.remoteHost && player === 0) return this.closeTable('Wer den Tisch eröffnet hat, ist gegangen. Der Tisch ist geschlossen.');
+    if (this.remoteHost && player === 0 && !this.stammtisch) return this.closeTable('Wer den Tisch eröffnet hat, ist gegangen. Der Tisch ist geschlossen.');
     this.players.splice(player, 1);
     this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i, ...this.gameTag() } satisfies ToClient));
-    this.sendLobby();
+    this.lobbyChanged();
   }
 
   /** Platz im Warteraum freihalten; danach zählt der Spieler als gegangen, wenn er nicht wieder verbunden ist. */
@@ -285,10 +306,53 @@ export class HostRoom {
         const player = this.players.indexOf(p);
         if (player >= 0) this.dropSeat(player);
       },
-      Math.max(0, (this.players[0] === p ? OPENER_HOLD_MS : SEAT_HOLD_MS) - goneMs),
+      Math.max(0, (this.players[0] === p && !this.stammtisch ? OPENER_HOLD_MS : SEAT_HOLD_MS) - goneMs),
     );
   }
   private holds = new WeakMap<RoomPlayer, object>();
+
+  // ---------- Stammtisch ----------
+
+  /** Warteraum hat sich geändert: am Stammtisch erst auszählen (vielleicht gilt jetzt ein anderes Spiel), dann allen schicken. */
+  private lobbyChanged() {
+    if (this.stammtisch?.settle(this.players) && toCardGame(this.stammtisch.info.game) !== this.game) this.handlers.setGame?.(toCardGame(this.stammtisch.info.game));
+    this.sendLobby();
+  }
+
+  /** Jeder darf starten, denn die Einstellungen stehen fest. Mit denen, die gerade verbunden sind. */
+  private startStammtisch() {
+    const st = this.stammtisch!;
+    const here = this.players.filter((p) => p.link);
+    if (this.started || startProblem(st.info.game, here.length, st.setup)) return;
+    if (here.length < this.players.length) {
+      this.players = here;
+      this.sendWelcomes();
+    }
+    st.drop();
+    this.handlers.start?.(startOf(st.setup, st.info.game, this.names()));
+  }
+
+  /** Nach dem Rundenende zurück in den Warteraum: Wer noch verbunden ist, sitzt schon wieder am Tisch. */
+  reopen(handlers: RoomHandlers) {
+    this.handlers = handlers;
+    this.started = false;
+    this.startAnnounced = false;
+    this.last.clear();
+    this.watchState = null;
+    this.botVote = null;
+    this.levelVote = null;
+    this.chatLog = [];
+    this.attention = new Map();
+    for (const i of [...this.pending.keys()]) this.cancel(i);
+    this.players = this.players.filter((p) => p.link);
+    for (const p of this.players) p.brb = false;
+    this.sendWelcomes();
+    this.sendLobby();
+  }
+
+  private sendWelcomes() {
+    this.players.forEach((p, i) => p.link?.send({ t: 'welcome', player: i, ...this.gameTag() } satisfies ToClient));
+  }
 
   private closeTable(text: string) {
     this.kickAll(text);
@@ -372,7 +436,7 @@ export class HostRoom {
   private sendWatcher(w: RoomWatcher) {
     const s = this.watchState;
     if (!s) return w.link.send(this.lobbyMsg());
-    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}) } satisfies ToClient);
+    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
   }
 
   private onlineList(): boolean[] {
@@ -397,6 +461,7 @@ export class HostRoom {
       Object.assign(p, extra);
       if (!p.away) this.back(known);
       if (link.account) p.account = link.account;
+      this.stammtisch?.verify(p, () => !this.started && this.lobbyChanged());
       link.send({ t: 'welcome', player: known, ...this.gameTag() } satisfies ToClient);
       if (this.started) {
         if (this.botVote?.target === known && !this.botVote.self) this.botVote = null;
@@ -407,27 +472,34 @@ export class HostRoom {
         if (this.levelVote) this.levelVoteCheck();
         const last = this.last.get(known);
         if (last) link.send(last);
-      } else this.sendLobby();
+      } else this.lobbyChanged();
       if (this.chatLog.length) link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
       return;
     }
-    if (this.started) {
+    // Am Stammtisch ist die Runde vorbei: Wer jetzt kommt, setzt sich schon in den Warteraum.
+    if (this.started && !this.renew?.()) {
       return this.refuse(link, `Das Spiel läuft schon.${this.watchAllowed && this.watchable ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`);
     }
     if (this.players.length >= this.maxPlayers) {
       return this.refuse(link, 'Der Tisch ist voll.');
     }
-    this.players.push({ name: this.freeName(name), token, link, ...extra, ...(link.account ? { account: link.account } : {}) });
+    const p: RoomPlayer = { name: this.freeName(name), token, link, ...extra, ...(link.account ? { account: link.account } : {}) };
+    this.players.push(p);
     link.send({ t: 'welcome', player: this.players.length - 1, ...this.gameTag() } satisfies ToClient);
-    this.sendLobby();
+    this.lobbyChanged();
+    this.stammtisch?.verify(p, () => !this.started && this.lobbyChanged());
   }
 
   private gameTag(): { game?: CardGame } {
     return this.game ? { game: this.game } : {};
   }
 
+  private tableTag(): { stammtisch?: { name: string; done: boolean } } {
+    return this.stammtisch ? { stammtisch: { name: this.stammtisch.info.name, done: !!this.isDone?.() } } : {};
+  }
+
   private lobbyMsg(): ToClient {
-    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}) };
+    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...(this.stammtisch ? { stammtisch: this.stammtisch.view(this.players) } : {}) };
   }
 
   private sendLobby() {
@@ -448,7 +520,7 @@ export class HostRoom {
     const online = this.onlineList();
     this.players.forEach((p, i) => {
       if (i < this.firstRemote) return;
-      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}) };
+      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
@@ -731,6 +803,8 @@ export class HostRoom {
     const link = this.players[player]!.link;
     if (!link) return;
     link.send({ t: 'welcome', player, ...this.gameTag() } satisfies ToClient);
+    // Wer eben erst Mitglied der Gruppe geworden ist, stimmt ab jetzt mit ab.
+    if (!this.started) this.stammtisch?.verify(this.players[player]!, () => !this.started && this.lobbyChanged());
     const last = this.last.get(player);
     link.send(last ?? this.lobbyMsg());
     if (this.chatLog.length) link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);

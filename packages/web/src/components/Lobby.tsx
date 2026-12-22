@@ -1,16 +1,17 @@
 /** Bausteine des Online-Warteraums, gemeinsam für Doppelkopf und Skat. */
-import { type ReactNode, useState } from 'react';
-import { type BotLevel, BOT_LEVELS, type RuleSet, tableSize } from '@doppelkopf/engine';
+import { type ReactNode, useContext, useState } from 'react';
+import { type BotLevel, BOT_LEVELS, BOT_STYLES, type RuleSet, tableSize } from '@doppelkopf/engine';
 import type { NetConfig } from '../net/transport';
 import { tableLink } from '../table-link';
 import { withOwnTag } from '../own-rules';
 import type { OnlineSetup } from '../table-logic';
 import type { OnlineSession } from './Online';
+import { Du, LobbyModeCtx, useHouseSetup } from './LobbyMode';
 import { Check, Select } from './Field';
 import { LevelHelp, LevelSelect, SeatsField, StyleSelect } from './Setup';
 import { RulesEditor } from './RulesEditor';
 import { TextShareButton } from './Share';
-import { PRESETS } from '../rules';
+import { PRESETS, sanitizeRules } from '../rules';
 
 /** Einladungstext: der Link zum Tisch, dazu der Code. Ohne Webadresse: wo man klickt, und am eigenen Server dessen Adresse. */
 const inviteText = (game: string, code: string, cfg: NetConfig, link: string | null) =>
@@ -19,6 +20,7 @@ const inviteText = (game: string, code: string, cfg: NetConfig, link: string | n
 /** Kopf des Warteraums: Code zum Weitergeben und Knopf „Link teilen“. */
 export function RoomCode({ s, game, children }: { s: Pick<OnlineSession, 'code' | 'cfg'>; game: 'Doppelkopf' | 'Skat' | 'Bauernskat' | 'Schafkopf' | 'Mau-Mau' | 'Stiche ansagen' | 'Schwimmen'; children?: ReactNode }) {
   const link = tableLink(s.code, s.cfg);
+  if (useContext(LobbyModeCtx)) return null;
   return (
     <>
       <p>{link ? 'Schick deinen Mitspielern den Link, oder gib ihnen diesen Code:' : 'Gib deinen Mitspielern diesen Code:'}</p>
@@ -44,7 +46,7 @@ export interface DokoLobbyChoice extends Required<Omit<OnlineSetup, 'winChance' 
 }
 
 export function useDokoLobbyChoice() {
-  return useState<DokoLobbyChoice>(() => ({
+  const own = (): DokoLobbyChoice => ({
     seats: 4,
     rounds: 4,
     level: 'mittel',
@@ -53,7 +55,19 @@ export function useDokoLobbyChoice() {
     tips: [],
     rules: structuredClone(PRESETS[0]!.rules),
     moveTime: 0,
-  }));
+  });
+  return useState<DokoLobbyChoice>(
+    useHouseSetup(own, (h) => ({
+      seats: h.seats ?? 4,
+      rounds: h.rounds ?? 4,
+      level: BOT_LEVELS.find((l) => l === h.level) ?? 'mittel',
+      style: BOT_STYLES.find((x) => x === h.style) ?? 'normal',
+      winChance: h.winChance ?? [],
+      tips: h.tips ?? [],
+      rules: sanitizeRules(h.rules),
+      moveTime: h.moveTime ?? 0,
+    })),
+  );
 }
 
 /** Auswahl für den Start: Namen werden zu Teilnehmer-Nummern. */
@@ -76,7 +90,7 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
           <li key={n + i} className="lobby-player">
             <span>
               {n}
-              {i === 0 ? ' (du)' : ''}
+              <Du i={i} />
             </span>
             <Check className="small" checked={choice.winChance.includes(n)} onChange={(on) => set({ winChance: toggle(choice.winChance, n, on) })}>
               Gewinnchance

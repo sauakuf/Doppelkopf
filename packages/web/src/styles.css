@@ -1208,3 +1208,22 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.stiche .me { gap: 2px; }
   .table.stiche.bidding .st-trump .small, .table.stiche.bidding .status { display: none; }
 }
+
+/* Stammtische: Übersicht, Warteraum, zurück nach der Runde */
+.stammtische { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.stammtische > li { border: 1px solid rgba(34, 29, 20, 0.2); border-radius: 10px; padding: 10px 12px; }
+.stammtisch-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.stammtisch-head > div { display: grid; gap: 1px; }
+.stammtisch-head b { font-size: 1.125rem; }
+.stammtisch-head button { flex: none; }
+.stammtische .here.some { color: #1d5537; font-weight: 700; }
+.stammtisch-stats table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.stammtisch-stats :is(td, th) { padding: 3px 6px; border-bottom: 1px solid rgba(34, 29, 20, 0.12); text-align: left; }
+.stammtisch-stats .num { text-align: right; }
+.stammtische ~ form input { flex: 1 1 160px; min-width: 0; }
+.dialog code { letter-spacing: 0.06em; font-weight: 700; user-select: all; }
+.proposal { border: 2px solid #1d5537; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.proposal ul { margin: 4px 0; padding-left: 20px; }
+.lobby-view :is(input, select, .choice, .check) { pointer-events: none; }
+.again-bar { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 16px); background: #1d5537; color: #f3ead7; padding: 8px 14px; border-radius: 10px; z-index: 61; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+.again-bar button { flex: none; }

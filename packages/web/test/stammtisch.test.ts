@@ -1,0 +1,174 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { League } from '../../../server/league';
+import { openSqlite } from '../../../server/sqlite-node';
+import { makeStammtisch } from '../../../server/stammtisch';
+import type { ToClient, ToHost } from '../src/net/protocol';
+import { SecretTable } from '../src/net/secret-table';
+import { cleanSetup, startProblem, toCardGame } from '../src/net/stammtisch';
+
+type Lobby = Extract<ToClient, { t: 'lobby' }>;
+type State = Extract<ToClient, { t: 'state' }>;
+
+const clock = { set: (f: () => void, ms: number) => setTimeout(f, ms), clear: (id: unknown) => clearTimeout(id as never), now: () => Date.now() };
+/** Der Server prüft Konten mit echter Verschlüsselung im Hintergrund, dafür hilft keine falsche Uhr. */
+const realTimeout = setTimeout;
+const flush = () => new Promise<void>((r) => void realTimeout(r, 30));
+
+class Guest {
+  got: ToClient[] = [];
+  private msg: (t: string) => void = () => {};
+  private gone: () => void = () => {};
+  constructor(table: SecretTable, name: string, secret: string | null) {
+    table.connect({ send: (t) => void this.got.push((JSON.parse(t) as { data: ToClient }).data), close: () => this.gone(), onMessage: (cb) => (this.msg = cb), onClose: (cb) => (this.gone = cb) });
+    if (secret) this.msg(JSON.stringify({ konto: secret }));
+    this.send({ t: 'hello', name, token: 'tok-' + name });
+  }
+  send(data: ToHost) {
+    this.msg(JSON.stringify({ data }));
+  }
+  drop() {
+    this.gone();
+  }
+  leave() {
+    this.send({ t: 'leave' });
+    this.gone();
+  }
+  private last<T extends ToClient['t']>(t: T) {
+    return this.got.filter((m) => m?.t === t).at(-1) as Extract<ToClient, { t: T }> | undefined;
+  }
+  get lobby() {
+    return this.last('lobby') as Lobby;
+  }
+  get state() {
+    return this.last('state') as State | undefined;
+  }
+  get me() {
+    return this.last('welcome')!.player;
+  }
+}
+
+async function setup() {
+  const league = new League(openSqlite());
+  const [till, anna, ben] = await Promise.all(['Till', 'Anna', 'Ben'].map((n) => league.createAccount(n)));
+  const g = league.createGroup(till!.id, 'Donnerstag');
+  league.joinGroup(anna!.id, g.code);
+  const open = async () => {
+    const info = (await league.tables.info(g.code))!;
+    const t = new SecretTable(clock, undefined, undefined, undefined, toCardGame(info.game));
+    makeStammtisch(t, info, league.tables);
+    return t;
+  };
+  return { league, till: till!, anna: anna!, ben: ben!, g, open };
+}
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe('Stammtisch', () => {
+  it('zeigt, wer da ist, und bleibt offen, wenn der Erste geht', async () => {
+    const { league, till, anna, g, open } = await setup();
+    const table = await open();
+    const t = new Guest(table, 'Till', till.secret);
+    const a = new Guest(table, 'Anna', anna.secret);
+    await flush();
+    expect(league.tables.list(anna.id).tables).toMatchObject([{ name: 'Donnerstag', code: g.code, here: ['Till', 'Anna'], playing: false }]);
+    expect(league.tables.list(anna.id).tables[0]!.members.sort()).toEqual(['Anna', 'Till']);
+    t.leave();
+    await flush();
+    expect(a.lobby.names).toEqual(['Anna']);
+    expect(a.me).toBe(0);
+    expect(a.got.some((m) => m?.t === 'bye')).toBe(false);
+    a.drop();
+    await flush();
+    expect(league.tables.list(till.id).tables[0]!.here).toEqual([]);
+  });
+
+  it('ändert Spiel und Hausregeln nur, wenn alle anwesenden Mitglieder zustimmen, und merkt sie sich', async () => {
+    const { league, till, anna, ben, g, open } = await setup();
+    const table = await open();
+    const t = new Guest(table, 'Till', till.secret);
+    await flush();
+    t.send({ t: 'propose', game: 'maumau', setup: { rounds: 5, level: 'schwer', rules: { sayMau: true }, tips: [], winChance: [] } });
+    // Allein beschließt man nichts.
+    expect(t.lobby.stammtisch).toMatchObject({ game: 'doppelkopf', proposal: { by: 'Till', yes: [0], needed: [0] } });
+    // Gäste stimmen nicht mit und können nichts vorschlagen oder ablehnen.
+    const b = new Guest(table, 'Ben', ben.secret);
+    await flush();
+    b.send({ t: 'proposevote', yes: false });
+    expect(t.lobby.stammtisch!.proposal).not.toBeNull();
+    const a = new Guest(table, 'Anna', anna.secret);
+    await flush();
+    expect(a.lobby.stammtisch!.proposal).toMatchObject({ yes: [0], needed: [0, 2] });
+    a.send({ t: 'proposevote', yes: true });
+    await flush();
+    expect(a.lobby).toMatchObject({ game: 'maumau', stammtisch: { game: 'maumau', proposal: null, setups: { maumau: { rounds: 5, level: 'schwer' } } } });
+    expect(await league.tables.info(g.code)).toMatchObject({ game: 'maumau', setups: { maumau: { rounds: 5, rules: { sayMau: true } } } });
+    // Zurück zu Doppelkopf: Anna lehnt ab.
+    t.send({ t: 'propose', game: 'doppelkopf' });
+    expect(a.lobby.stammtisch!.proposal).not.toBeNull();
+    a.send({ t: 'proposevote', yes: false });
+    expect(a.lobby.stammtisch).toMatchObject({ game: 'maumau', proposal: null });
+    // Starten darf jeder, auch der Gast; es gelten die gespeicherten Einstellungen, nicht die der Nachricht.
+    b.send({ t: 'start', rounds: 1, level: 'leicht' });
+    expect((a.state!.table as unknown as { games: number }).games).toBe(5);
+    expect(a.state!.stammtisch).toEqual({ name: 'Donnerstag', done: false });
+    await flush();
+    expect(league.tables.list(till.id).tables[0]!.playing).toBe(true);
+    table.stop();
+  });
+
+  it('kehrt nach der Runde in den Warteraum zurück und zählt jede Runde einmal', async () => {
+    const { league, till, anna, open, g } = await setup();
+    const table = await open();
+    const t = new Guest(table, 'Till', till.secret);
+    const a = new Guest(table, 'Anna', anna.secret);
+    await flush();
+    t.send({ t: 'start', rounds: 1, level: 'mittel' });
+    t.send({ t: 'again' });
+    expect(table.room.started).toBe(true); // mitten im Spiel geht das nicht
+    // Runde als beendet hinstellen, ohne sie auszuspielen.
+    const core = table.core!;
+    const s = core.table.session;
+    const finished = { ...s, finished: true, dealsDone: 3, totals: s.players.map((p, i) => (p.name === 'Anna' ? 7 : i === 0 ? -7 : 0)), games: Array(3).fill({ report: { result: { type: 'normal' } } }) as never };
+    vi.spyOn(core as never as { changed(): void }, 'changed').mockImplementation(() => core.onChanged?.());
+    core.onSessionFinished = null;
+    (core as never as { set(t: unknown): void }).set({ ...core.table, session: finished });
+    core.onChanged?.();
+    await flush();
+    const mine = () => league.tables.stats(g.id).games[0]!;
+    expect(mine()).toMatchObject({ game: 'doppelkopf', rounds: 1 });
+    expect(mine().players).toMatchObject([
+      { name: 'Anna', points: 7, wins: 1, rounds: 1 },
+      { name: 'Till', points: -7, wins: 0, rounds: 1 },
+    ]);
+    // Computer stehen bei den letzten Runden, nicht in der Summe.
+    expect(mine().recent[0]!.players).toHaveLength(4);
+    a.send({ t: 'again' });
+    await flush();
+    expect(table.room.started).toBe(false);
+    expect(t.lobby.names).toEqual(['Till', 'Anna']);
+    t.send({ t: 'start', rounds: 1, level: 'mittel' });
+    expect(table.core).not.toBeNull();
+    expect(table.core).not.toBe(core);
+    table.stop();
+  });
+
+  it('prüft Einstellungen und Spielerzahl', () => {
+    expect(cleanSetup('x')).toBeNull();
+    expect(cleanSetup({ rounds: 4, level: 'mittel', rules: { x: 'y'.repeat(7000) } })).toBeNull();
+    expect(cleanSetup({ rounds: 'viele', tips: [1, 'Till'], fremd: 1 })).toEqual({ rounds: 4, level: 'mittel', tips: ['Till'], winChance: [] });
+    expect(startProblem('bauernskat', 3)).toMatch(/zu zweit/);
+    expect(startProblem('skat', 5)).toMatch(/höchstens 4/);
+    expect(startProblem('skat', 5, { rounds: 4, level: 'mittel', variant: 'fuenf-alle-spielen', tips: [], winChance: [] })).toBeNull();
+    expect(startProblem('doppelkopf', 1)).toBeNull();
+  });
+
+  it('gibt Tische und Statistik nur Mitgliedern', async () => {
+    const { league, ben, till, g } = await setup();
+    expect(await league.handle('stammtische', { secret: ben.secret })).toEqual({ tables: [] });
+    await expect(league.handle('stammtisch-statistik', { secret: ben.secret, group: g.id })).rejects.toThrow(/nicht in dieser Gruppe/);
+    expect(await league.handle('stammtisch-statistik', { secret: till.secret, group: g.id })).toEqual({ games: [] });
+    await league.tables.save(g.id, 'skat', null, ben.secret);
+    expect((await league.tables.info(g.code))!.game).toBe('doppelkopf');
+  });
+});

@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { type Action, MAX_PLAYERS, matchFinished } from '@doppelkopf/stiche-engine';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { GearMenu } from '../../components/HeaderTools';
 import { RoomCode } from '../../components/Lobby';
@@ -16,18 +17,18 @@ import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { StBoard } from './StBoard';
 import { OptionsFields, StRules, StSheet } from './StDialogs';
 import { StHostCore } from './st-online';
-import { MORE_GAMES, type StOptions, type StTable, loadOptions, newStTable, saveOptions } from './st-table';
+import { MORE_GAMES, type StOptions, type StTable, loadOptions, newStTable, sanitizeOptions, saveOptions } from './st-table';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
 /** Warteraum für den, der den Tisch eröffnet hat. */
 function StLobby({ title, s, names, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: StOptions) => void }) {
-  const [o, setO] = useState(loadOptions);
+  const [o, setO] = useState(useHouseSetup(loadOptions, (h) => sanitizeOptions(h.rules)));
   const free = Math.max(0, o.seats - names.length);
   return (
     <div className="app skat-app">
-      <Dialog title={title}>
+      <Dialog title={useLobbyTitle(title)}>
         <RoomCode s={s} game="Stiche ansagen">
           {note}
         </RoomCode>
@@ -36,7 +37,7 @@ function StLobby({ title, s, names, note, error, onLeave, onStart }: { title: st
           {names.map((n, i) => (
             <li key={n + i}>
               {n}
-              {i === 0 ? ' (du)' : ''}
+              <Du i={i} />
             </li>
           ))}
           {Array.from({ length: free }, (_, i) => (
@@ -48,19 +49,13 @@ function StLobby({ title, s, names, note, error, onLeave, onStart }: { title: st
         <OptionsFields o={o} humans={names.length} onChange={setO} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
-          <button onClick={onLeave}>Tisch schließen</button>
-          <button
-            className="primary"
-            disabled={names.length < 2 || names.length > MAX_PLAYERS}
-            onClick={() => {
+          <LeaveLobby onLeave={onLeave} />
+          <StartButton disabled={names.length < 2 || names.length > MAX_PLAYERS} onClick={() => {
               saveOptions(o);
               onStart(o);
-            }}
-          >
-            Spiel starten
-          </button>
+            }} />
         </div>
-        {names.length < 2 && <p className="small">Sobald jemand beigetreten ist, kannst du starten.</p>}
+        {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
     </div>
   );

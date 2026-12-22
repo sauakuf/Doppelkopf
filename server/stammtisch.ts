@@ -1,0 +1,163 @@
+/**
+ * Stammtische: der feste Tisch jeder Gruppe. Der Tischcode ist der Gruppencode. Hier liegt, was über die Abende hinweg
+ * bleibt: Spiel und Hausregeln, wer gerade am Tisch ist, und die Punkte aller dort gespielten Runden (auch mit
+ * Computern und Gästen; die Rangliste der Gruppe in league.ts wertet strenger). Der Tisch selbst ist ein normaler
+ * Server-Tisch (Durable Object `Room`), der sich beim Hineingehen von selbst öffnet.
+ */
+import type { SecretTable, StammtischRound } from '../packages/web/src/net/secret-table';
+import type { TableGame, TableSetup } from '../packages/web/src/net/protocol';
+import { Stammtisch, type StammtischInfo, cleanSetup, tableGame } from '../packages/web/src/net/stammtisch';
+import type { GameStats, MyTable } from '../packages/web/src/stammtisch';
+import type { League } from './league';
+import type { SqlLike } from './shared';
+
+/** Was ein Tisch von der Gruppe braucht: im Testserver direkt `Tables`, im Worker über das Durable Object `RatingsStore`. */
+export interface TableStore {
+  info(code: string): Promise<StammtischInfo | null>;
+  isMember(gid: string, account: string): Promise<boolean>;
+  save(gid: string, game: TableGame, setup: TableSetup | null, account: string): Promise<void>;
+  round(r: StammtischRound): Promise<void>;
+  here(gid: string, names: string[], playing: boolean): Promise<void>;
+}
+
+/** Einen Server-Tisch zum Stammtisch machen. */
+export function makeStammtisch(table: SecretTable, info: StammtischInfo, store: TableStore, onError: (e: unknown) => void = () => undefined) {
+  table.onRound = (r) => void store.round(r).catch(onError);
+  table.onHere = (names, playing) => void store.here(info.id, names, playing).catch(onError);
+  table.setStammtisch(
+    new Stammtisch(info, {
+      isMember: (account) => store.isMember(info.id, account),
+      save: (game, setup, account) => void store.save(info.id, game, setup, account).catch(onError),
+    }),
+  );
+}
+
+/** So viele letzte Runden zeigt die Statistik. */
+const RECENT = 10;
+
+export class Tables implements TableStore {
+  constructor(
+    private sql: SqlLike,
+    private league: League,
+  ) {
+    for (const q of [
+      `CREATE TABLE IF NOT EXISTS stammtisch (gid TEXT PRIMARY KEY, game TEXT NOT NULL, setups TEXT NOT NULL, here TEXT NOT NULL, playing INTEGER NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS stammtisch_runden (id INTEGER PRIMARY KEY AUTOINCREMENT, gid TEXT NOT NULL, t INTEGER NOT NULL, game TEXT NOT NULL, deals INTEGER NOT NULL)`,
+      `CREATE INDEX IF NOT EXISTS stammtisch_runden_gid ON stammtisch_runden (gid, id)`,
+      // `who`: Konto, sonst `gast:<Name>` oder `computer`.
+      `CREATE TABLE IF NOT EXISTS stammtisch_punkte (gid TEXT NOT NULL, runde INTEGER NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, points REAL NOT NULL, won INTEGER NOT NULL)`,
+      `CREATE INDEX IF NOT EXISTS stammtisch_punkte_runde ON stammtisch_punkte (gid, runde)`,
+    ])
+      sql.exec(q);
+  }
+
+  private rows(q: string, ...b: unknown[]) {
+    return this.sql.exec(q, ...b).toArray();
+  }
+
+  private row(gid: string) {
+    const r = this.rows(`SELECT game, setups, here, playing FROM stammtisch WHERE gid = ?`, gid)[0];
+    return {
+      game: tableGame(r?.game) ?? ('doppelkopf' as const),
+      setups: JSON.parse(String(r?.setups ?? '{}')) as StammtischInfo['setups'],
+      here: JSON.parse(String(r?.here ?? '[]')) as string[],
+      playing: !!r?.playing,
+    };
+  }
+
+  private ensure(gid: string) {
+    this.sql.exec(`INSERT OR IGNORE INTO stammtisch (gid, game, setups, here, playing) VALUES (?, 'doppelkopf', '{}', '[]', 0)`, gid);
+  }
+
+  async info(code: string): Promise<StammtischInfo | null> {
+    const id = this.rows(`SELECT id FROM groups WHERE code = ?`, code)[0]?.id;
+    const g = id === undefined ? null : this.league.group(String(id));
+    if (!g) return null;
+    const { game, setups } = this.row(g.id);
+    return { id: g.id, name: g.name, game, setups, members: g.members.length };
+  }
+
+  async isMember(gid: string, account: string): Promise<boolean> {
+    const me = await this.league.find(account);
+    return !!me && this.rows(`SELECT 1 FROM members WHERE gid = ? AND account = ?`, gid, me.id).length > 0;
+  }
+
+  /** Beschlossenes Spiel und dessen Hausregeln (null: die bisherigen bleiben). */
+  async save(gid: string, game: TableGame, setup: TableSetup | null, account: string): Promise<void> {
+    if (!tableGame(game) || !(await this.isMember(gid, account))) return;
+    const { setups } = this.row(gid);
+    const clean = setup && cleanSetup(setup);
+    this.ensure(gid);
+    this.sql.exec(`UPDATE stammtisch SET game = ?, setups = ? WHERE gid = ?`, game, JSON.stringify(clean ? { ...setups, [game]: clean } : setups), gid);
+  }
+
+  async here(gid: string, names: string[], playing: boolean): Promise<void> {
+    this.ensure(gid);
+    this.sql.exec(`UPDATE stammtisch SET here = ?, playing = ? WHERE gid = ?`, JSON.stringify(names), playing ? 1 : 0, gid);
+  }
+
+  async round(r: StammtischRound, now = Date.now()): Promise<void> {
+    const who = await Promise.all(r.players.map(async (p) => (p.computer ? 'computer' : ((await this.league.find(p.account))?.id ?? `gast:${p.name}`))));
+    const best = Math.max(...r.players.map((p) => p.points));
+    this.sql.exec(`INSERT INTO stammtisch_runden (gid, t, game, deals) VALUES (?, ?, ?, ?)`, r.id, now, r.game, r.deals);
+    const id = Number(this.rows(`SELECT MAX(id) AS id FROM stammtisch_runden WHERE gid = ?`, r.id)[0]!.id);
+    r.players.forEach((p, i) => this.sql.exec(`INSERT INTO stammtisch_punkte (gid, runde, who, name, points, won) VALUES (?, ?, ?, ?, ?, ?)`, r.id, id, who[i], p.name, p.points, p.points === best ? 1 : 0));
+  }
+
+  /** Die Stammtische eines Kontos mit denen, die gerade dort sind. */
+  list(account: string): { tables: MyTable[] } {
+    return {
+      tables: this.league.groupsOf(account).map((g) => {
+        const { game, here, playing } = this.row(g.id);
+        return { id: g.id, name: g.name, code: g.code, game, here, playing, members: g.members.map((m) => m.name) };
+      }),
+    };
+  }
+
+  /** Punkte je Spiel über alle Runden, dazu die letzten Runden. Computer zählen in den Summen nicht mit. */
+  stats(gid: string): { games: GameStats[] } {
+    const sums = this.rows(
+      `SELECT r.game AS game, p.who AS who, COALESCE(a.name, p.name) AS name, COUNT(*) AS rounds, SUM(p.won) AS wins, SUM(p.points) AS points
+       FROM stammtisch_punkte p JOIN stammtisch_runden r ON r.id = p.runde LEFT JOIN accounts a ON a.id = p.who
+       WHERE p.gid = ? AND p.who <> 'computer' GROUP BY r.game, p.who ORDER BY points DESC, wins DESC`,
+      gid,
+    );
+    const counts = this.rows(`SELECT game, COUNT(*) AS n, MAX(id) AS last FROM stammtisch_runden WHERE gid = ? GROUP BY game ORDER BY last DESC`, gid);
+    return {
+      games: counts.map((c) => ({
+        game: tableGame(c.game) ?? 'doppelkopf',
+        rounds: Number(c.n),
+        players: sums.filter((s) => s.game === c.game).map((s) => ({ id: String(s.who), name: String(s.name), guest: String(s.who).startsWith('gast:'), rounds: Number(s.rounds), wins: Number(s.wins), points: Number(s.points) })),
+        recent: this.rows(`SELECT id, t, deals FROM stammtisch_runden WHERE gid = ? AND game = ? ORDER BY id DESC LIMIT ${RECENT}`, gid, c.game).map((r) => ({
+          t: new Date(Number(r.t)).toISOString(),
+          deals: Number(r.deals),
+          players: this.rows(`SELECT COALESCE(a.name, p.name) AS name, p.points AS points FROM stammtisch_punkte p LEFT JOIN accounts a ON a.id = p.who WHERE p.gid = ? AND p.runde = ? ORDER BY p.points DESC`, gid, r.id).map((p) => ({ name: String(p.name), points: Number(p.points) })),
+        })),
+      })),
+    };
+  }
+
+  /** Anfrage eines Tisches im Worker (nur intern erreichbar): Name der Methode und ihre Argumente. */
+  async call(op: string, args: unknown[]): Promise<unknown> {
+    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { info: this.info, isMember: this.isMember, save: this.save, round: (r: never) => this.round(r), here: this.here };
+    const f = Object.hasOwn(ops, op) ? ops[op] : undefined;
+    if (!f) throw new Error('Unbekannte Anfrage: ' + op);
+    return (await f.apply(this, args as never[])) ?? null;
+  }
+}
+
+/** Dieselben Anfragen über das Durable Object `RatingsStore`. */
+export function remoteTables(stub: { fetch(url: string, init: RequestInit): Promise<{ ok: boolean; status: number; json(): Promise<unknown> }> }): TableStore {
+  const call = async <T>(op: keyof TableStore, ...args: unknown[]): Promise<T> => {
+    const r = await stub.fetch(`https://ratings/stammtisch/${op}`, { method: 'POST', body: JSON.stringify(args) });
+    if (!r.ok) throw new Error(`Stammtisch ${op}: ${r.status}`);
+    return (await r.json()) as T;
+  };
+  return {
+    info: (code) => call('info', code),
+    isMember: (gid, account) => call('isMember', gid, account),
+    save: (gid, game, setup, account) => call('save', gid, game, setup, account),
+    round: (r) => call('round', r),
+    here: (gid, names, playing) => call('here', gid, names, playing),
+  };
+}

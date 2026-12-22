@@ -26,6 +26,7 @@ import { type DailySkatScore, dailySkatTie, replayDailySkat } from '../packages/
 import type { FinishedGame } from '../packages/web/src/net/secret-table';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { CORS, type SqlLike } from './shared';
+import { Tables } from './stammtisch';
 
 export class LeagueError extends Error {
   constructor(
@@ -115,7 +116,11 @@ export interface Leaderboard {
 }
 
 export class League {
+  /** Feste Tische der Gruppen (Stammtische). */
+  readonly tables: Tables;
+
   constructor(private sql: SqlLike) {
+    this.tables = new Tables(sql, this);
     for (const q of [
       `CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT NOT NULL UNIQUE, secret TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, season INTEGER NOT NULL, created INTEGER NOT NULL)`,
@@ -225,7 +230,7 @@ export class League {
     return this.rows(`SELECT gid FROM members WHERE account = ? ORDER BY joined`, account).map((r) => this.group(String(r.gid))!);
   }
 
-  private mustMember(account: string, gid: string): GroupInfo {
+  mustMember(account: string, gid: string): GroupInfo {
     const g = this.group(gid);
     if (!g || !g.members.some((m) => m.id === account)) throw new LeagueError(403, 'Du bist nicht in dieser Gruppe.');
     return g;
@@ -436,6 +441,11 @@ export class League {
       case 'tages-liste':
         this.mustMember(me.id, gid);
         return daily(gid);
+      case 'stammtische':
+        return this.tables.list(me.id);
+      case 'stammtisch-statistik':
+        this.mustMember(me.id, gid);
+        return this.tables.stats(gid);
       case 'konto-name':
         return this.rename(me.id, body.name);
       case 'gruppe-neu':

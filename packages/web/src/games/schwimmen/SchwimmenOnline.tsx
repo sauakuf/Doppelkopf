@@ -1,6 +1,7 @@
 /** Schwimmen online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useState } from 'react';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
@@ -16,18 +17,18 @@ import { DeckRow, Frame } from './SchwimmenApp';
 import { SchwimmenRules } from './SchwimmenRules';
 import { SetupFields } from './SchwimmenSetup';
 import { type OnlineMatch, SchwimmenHostCore, newOnlineMatch } from './online';
-import { type Setup, loadSetup, saveSetup } from './table';
+import { type Setup, loadSetup, sanitizeLevel, sanitizeRules, sanitizeSeats, saveSetup } from './table';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
 /** Warteraum für den, der den Tisch eröffnet hat. */
 function Lobby({ title, s, names, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Setup) => void }) {
-  const [o, setO] = useState(loadSetup);
+  const [o, setO] = useState(useHouseSetup(loadSetup, (h) => ({ seats: sanitizeSeats(h.seats), level: sanitizeLevel(h.level), rules: sanitizeRules(h.rules) })));
   const seats = Math.max(o.seats, names.length);
   return (
     <div className="app skat-app">
-      <Dialog title={title}>
+      <Dialog title={useLobbyTitle(title)}>
         <RoomCode s={s} game="Schwimmen">
           {note}
         </RoomCode>
@@ -36,7 +37,7 @@ function Lobby({ title, s, names, note, error, onLeave, onStart }: { title: stri
           {names.map((n, i) => (
             <li key={n + i}>
               {n}
-              {i === 0 ? ' (du)' : ''}
+              <Du i={i} />
             </li>
           ))}
           {Array.from({ length: seats - names.length }, (_, i) => (
@@ -48,19 +49,13 @@ function Lobby({ title, s, names, note, error, onLeave, onStart }: { title: stri
         <SetupFields o={o} onChange={setO} humans={names.length} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
-          <button onClick={onLeave}>Tisch schließen</button>
-          <button
-            className="primary"
-            disabled={names.length < 2}
-            onClick={() => {
+          <LeaveLobby onLeave={onLeave} />
+          <StartButton disabled={names.length < 2} onClick={() => {
               saveSetup(o);
               onStart({ ...o, seats });
-            }}
-          >
-            Spiel starten
-          </button>
+            }} />
         </div>
-        {names.length < 2 && <p className="small">Sobald jemand beigetreten ist, kannst du starten.</p>}
+        {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
     </div>
   );

@@ -24,7 +24,7 @@ export type OnlineSession =
   | { kind: 'client'; link: LiveLink; code: string; cfg: NetConfig; secret?: boolean; /** Nur zuschauen; `look` merkt sich die gewählten Karten fürs Wiederverbinden. */ watch?: { look: Look } };
 
 /** An einen offenen Tisch setzen (oder nur zuschauen). Wirft mit einer Meldung, wenn das nicht geht. */
-async function joinTable(cfg: NetConfig, code: string, name: string, token: string, watching = false): Promise<OnlineSession> {
+export async function joinTable(cfg: NetConfig, code: string, name: string, token: string, watching = false): Promise<OnlineSession> {
   const first = await joinHost(cfg, code);
   const watch: { look: Look } | undefined = watching ? { look: 'all' } : undefined;
   const link = reconnecting(first, () => joinHost(cfg, code), () => ({ t: 'hello', name, token, ...pushHello(cfg.serverUrl), away: hidden(), ...(watch ? { watch: true, look: watch.look } : {}) }));
@@ -32,7 +32,7 @@ async function joinTable(cfg: NetConfig, code: string, name: string, token: stri
 }
 
 /** Verbindung samt Spielerkonto für diesen Server (nur über den eigenen Server, und dort wertet es nur der Server-Tisch). */
-function netConfig(way: NetConfig['way'], serverUrl: string) {
+export function netConfig(way: NetConfig['way'], serverUrl: string) {
   const account = way === 'server' ? loadAccount(serverUrl) : null;
   const cfg: NetConfig = { way, serverUrl, peerServer: testPeerServer(), ...(account ? { account: account.secret } : {}) };
   return { account, cfg };

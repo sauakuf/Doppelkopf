@@ -1,0 +1,127 @@
+import { type Browser, type Page, expect, test } from '@playwright/test';
+import { freshStart } from './helpers';
+
+const serverUrl = 'http://127.0.0.1:8799';
+
+const shot = async (p: Page, name: string) => {
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${name}.png` });
+};
+
+async function newPage(browser: Browser, storage: Record<string, string> = {}) {
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = test.info().project.use;
+  const page = await (await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL })).newPage();
+  await freshStart(page, {}, { 'skat.prefs.v1': JSON.stringify({ tempo: 'schnell' }), ...storage }, serverUrl);
+  return page;
+}
+
+const openTables = async (p: Page) => {
+  await p.getByLabel('Menü und Einstellungen').click();
+  await p.getByRole('button', { name: 'Stammtische' }).click();
+  return p.getByRole('dialog', { name: 'Stammtische' });
+};
+
+async function signUp(p: Page, name: string) {
+  const dlg = await openTables(p);
+  await dlg.getByLabel('Name für das Konto').fill(name);
+  await dlg.getByRole('button', { name: 'Konto anlegen' }).click();
+  await expect(dlg.getByLabel('Name des Stammtischs')).toBeVisible();
+  return dlg;
+}
+
+test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurück in den Warteraum, Statistik', async ({ browser }) => {
+  // Der Testserver ist für alle Läufe derselbe, Kontonamen sind dort eindeutig.
+  const id = `${test.info().project.name.slice(0, 1)}${Date.now().toString(36).slice(-5)}`;
+  const till = await newPage(browser);
+  const anna = await newPage(browser, { 'doppelkopf.game.v1': 'maumau' });
+  let dlg = await signUp(till, `Till ${id}`);
+  await dlg.getByLabel('Name des Stammtischs').fill('Donnerstagsrunde');
+  await dlg.getByRole('button', { name: 'Anlegen' }).click();
+  const code = (await dlg.locator('.stammtische code').textContent())!;
+  await dlg.getByRole('button', { name: /Hineingehen/ }).click();
+  const room = till.getByRole('dialog', { name: 'Donnerstagsrunde' });
+  await expect(room.locator('.lobby li')).toHaveCount(1);
+
+  // Anna tritt mit dem Code bei (sie hat gerade Mau-Mau offen) und sieht, dass Till schon da ist.
+  if (await anna.getByRole('button', { name: 'Austeilen' }).isVisible()) await anna.getByRole('button', { name: 'Austeilen' }).click();
+  dlg = await signUp(anna, `Anna ${id}`);
+  await dlg.getByLabel('Code des Stammtischs').fill(code);
+  await dlg.getByRole('button', { name: 'Beitreten' }).click();
+  await expect(dlg.getByText('1 Person da')).toBeVisible();
+  await shot(anna, 'uebersicht');
+  await dlg.getByRole('button', { name: /Hineingehen/ }).click();
+  const annaRoom = anna.getByRole('dialog', { name: 'Donnerstagsrunde' });
+  await expect(room.locator('.lobby li')).toHaveCount(2);
+
+  // Till schlägt Schwimmen vor, dann zu zweit mit nur einem Leben, Anna stimmt zu.
+  await room.getByRole('combobox', { name: 'Anderes Spiel' }).selectOption('schwimmen');
+  await room.getByRole('button', { name: 'Vorschlagen' }).click();
+  await expect(annaRoom.getByText(`Vorschlag von Till ${id}`)).toBeVisible();
+  await annaRoom.getByRole('button', { name: 'Dafür' }).click();
+  await expect(room.locator('p b')).toHaveText('Schwimmen');
+  await room.getByRole('button', { name: 'Einstellungen ändern' }).click();
+  await shot(till, 'hausregeln');
+  await till.getByRole('dialog').getByLabel('Spieler am Tisch').selectOption('2');
+  await till.getByRole('dialog').getByRole('combobox', { name: /^Leben/ }).selectOption('1');
+  await till.getByRole('button', { name: 'Änderung vorschlagen' }).click();
+  await expect(annaRoom.getByText(/2 am Tisch/)).toBeVisible();
+  await shot(anna, 'abstimmung');
+  await annaRoom.getByRole('button', { name: 'Dafür' }).click();
+  await expect(room.getByText(/2 am Tisch .* eigene Hausregeln/)).toBeVisible();
+
+  // Anna startet; Till ist auch dabei.
+  await annaRoom.getByRole('button', { name: 'Spiel starten' }).click();
+  for (const p of [till, anna]) await expect(p.locator('.online-chip')).toContainText(code);
+
+  // Partie zu Ende spielen: schieben oder zumachen, bis einer übrig ist.
+  const over = async () => till.locator('.again-bar').isVisible();
+  for (let i = 0; i < 800 && !(await over()); i++) {
+    for (const p of [till, anna]) {
+      for (const name of ['Behalten', 'Klopfen', 'Schieben', 'Nächstes Spiel']) {
+        const b = p.getByRole('button', { name, exact: true, disabled: false });
+        if (await b.isVisible()) {
+          await b.click({ timeout: 2000 }).catch(() => undefined);
+          break;
+        }
+      }
+    }
+    await till.waitForTimeout(40);
+  }
+  await expect(till.locator('.again-bar')).toBeVisible();
+  await shot(till, 'runde-zu-ende');
+  await till.getByRole('button', { name: 'Zurück an den Stammtisch' }).click();
+  await expect(room.locator('.lobby li')).toHaveCount(2);
+  // Anna liest noch das Ergebnis und kommt nach.
+  await expect(anna.getByText(/Die anderen sind schon zurück/)).toBeVisible();
+  await anna.getByRole('button', { name: 'Zurück an den Stammtisch' }).click();
+  await expect(annaRoom.getByRole('button', { name: 'Spiel starten' })).toBeEnabled();
+  await shot(anna, 'warteraum');
+  await annaRoom.getByRole('button', { name: 'Verlassen' }).click();
+  await expect(room.locator('.lobby li')).toHaveCount(1);
+
+  dlg = await openTables(anna);
+  await dlg.getByRole('button', { name: 'Statistik einblenden' }).click();
+  await expect(dlg.locator('.stammtisch-stats tbody tr')).toHaveCount(2);
+  await shot(anna, 'statistik');
+  await dlg.getByRole('button', { name: 'Statistik ausblenden' }).click();
+  await expect(dlg.locator('.stammtisch-stats')).toHaveCount(0);
+});
+
+test('Der Link zum Stammtisch gilt auch, wenn niemand da ist; ohne Konto ist man Gast', async ({ browser }) => {
+  const id = `${test.info().project.name.slice(0, 1)}${Date.now().toString(36).slice(-5)}`;
+  const till = await newPage(browser);
+  const dlg = await signUp(till, `Tom ${id}`);
+  await dlg.getByLabel('Name des Stammtischs').fill('Linkrunde');
+  await dlg.getByRole('button', { name: 'Anlegen' }).click();
+  const code = (await dlg.locator('.stammtische code').textContent())!;
+  const guest = await newPage(browser);
+  await guest.goto(`${serverUrl}/?tisch=${code}`);
+  await guest.getByLabel('Dein Name').fill('Gerd');
+  await guest.getByRole('button', { name: 'An den Tisch' }).click();
+  const room = guest.getByRole('dialog', { name: 'Linkrunde' });
+  await expect(room.getByText('Du bist als Gast hier.')).toBeVisible();
+  await expect(room.getByRole('button', { name: 'Einstellungen ansehen' })).toBeVisible();
+  await expect(room.getByRole('button', { name: 'Vorschlagen' })).toHaveCount(0);
+  // Allein gegen Computer starten geht auch.
+  await room.getByRole('button', { name: 'Spiel starten' }).click();
+  await expect(guest.locator('.online-chip')).toContainText(code);
+});

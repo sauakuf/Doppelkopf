@@ -65,7 +65,7 @@ const PRESETS: { id: string; name: string; text: string; rules: RuleSet }[] = [
 ];
 
 const SETUP_KEY = 'skat.setup.v1';
-const ROUND_CHOICES: readonly number[] = [2, 4, 8, 12];
+export const ROUND_CHOICES: readonly number[] = [2, 4, 8, 12];
 export function loadSetup(): SkatTableOptions {
   const d: SkatTableOptions = { rules: ISKO_RULES, rounds: 4, levels: ['mittel', 'mittel', 'mittel', 'mittel'], variant: 'normal' };
   const r = readJson<Partial<SkatTableOptions>>(SETUP_KEY) ?? {};

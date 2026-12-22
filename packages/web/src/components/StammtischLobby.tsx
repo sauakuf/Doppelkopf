@@ -1,0 +1,187 @@
+/** Warteraum am Stammtisch: Wer ist da, welches Spiel und welche Hausregeln gelten, Änderungen per Abstimmung, Start. */
+import { type ComponentType, useEffect, useState } from 'react';
+import { type Account, liga, loadAccount } from '../account';
+import { rulesSummary, sanitizeRules } from '../rules';
+import { CARD_GAMES, type StammtischProposal, type StammtischView, type TableGame, type TableSetup, type ToHost, type WatchInfo } from '../net/protocol';
+import { TABLE_GAMES, startProblem, tableGameName } from '../net/stammtisch';
+import { SKAT_LEVEL_LABEL } from '../games/skat/SkatSetup';
+import { tableLink } from '../table-link';
+import { Dialog } from './Dialog';
+import { Select } from './Field';
+import { LEVEL_LABEL } from './Setup';
+import { type LobbyMode, LobbyModeCtx } from './LobbyMode';
+import type { OnlineSession } from './Online';
+import { TextShareButton } from './Share';
+import { LobbyWatchers } from './Watchers';
+
+type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
+type Editors = Record<TableGame, ComponentType<{ s: ClientSession; names: string[]; watch: WatchInfo; onLeave: () => void }>>;
+
+/** Regeln als Zeilen, soweit es dafür Texte gibt (Doppelkopf). */
+const ruleLines = (game: TableGame, s?: TableSetup | null): string[] => (game === 'doppelkopf' ? rulesSummary(sanitizeRules(s?.rules)) : []);
+
+/** Namen der Computerstufen, wie das jeweilige Spiel sie zeigt. */
+const levelLabels = (game: TableGame): Record<string, string> =>
+  game === 'doppelkopf' ? LEVEL_LABEL : game === 'skat' ? SKAT_LEVEL_LABEL : game === 'schafkopf' || game === 'schwimmen' ? { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' } : { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
+
+/** Eckdaten einer Einstellung in einer Zeile. */
+function setupText(game: TableGame, s?: TableSetup | null): string {
+  if (!s) return 'Standardregeln';
+  const games = game === 'bauernskat' || game === 'maumau';
+  const level = levelLabels(game)[s.level];
+  return [
+    // „Stiche ansagen“ und Schwimmen haben keine Rundenzahl.
+    ...(game === 'stiche' || game === 'schwimmen' ? [] : [s.rounds === 0 ? 'ohne Ende' : `${s.rounds} ${games ? 'Spiele' : s.rounds === 1 ? 'Runde' : 'Runden'}`]),
+    ...(s.seats ? [`${s.seats} am Tisch`] : []),
+    ...(level && game !== 'bauernskat' ? [`Computer: ${level}`] : []),
+    'eigene Hausregeln',
+  ].join(' · ');
+}
+
+/** Was sich gegenüber den jetzigen Einstellungen ändert. */
+function changes(view: StammtischView, p: StammtischProposal): string[] {
+  const before = view.setups[p.game];
+  const after = p.setup ?? before;
+  const out: string[] = p.game !== view.game ? [`Spiel: ${tableGameName(p.game)} statt ${tableGameName(view.game)}`] : [];
+  if (!p.setup) return [...out, before ? 'mit euren gespeicherten Hausregeln' : 'mit den Standardregeln'];
+  if (setupText(p.game, before) !== setupText(p.game, after)) out.push(setupText(p.game, after));
+  const old = ruleLines(p.game, before);
+  const now = ruleLines(p.game, after);
+  const fresh = now.filter((l) => !old.includes(l));
+  out.push(...fresh);
+  if (!fresh.length && JSON.stringify(before?.rules ?? null) !== JSON.stringify(after?.rules ?? null) && (now.length === 0 || now.length !== old.length)) out.push('Regeln geändert (siehe „Vorschlag ansehen“)');
+  return out;
+}
+
+export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbies, onLeave }: { s: ClientSession; view: StammtischView; names: string[]; me: number; watch: WatchInfo; reconnecting: boolean; lobbies: Editors; onLeave: () => void }) {
+  const [edit, setEdit] = useState<{ game: TableGame; setup?: TableSetup | null; readOnly: boolean } | null>(null);
+  const [other, setOther] = useState<TableGame>(view.game);
+  useEffect(() => setOther(view.game), [view.game]);
+  const send = (m: ToHost) => s.link.send(m);
+  const p = view.proposal;
+  const member = view.present.includes(me);
+  const setup = view.setups[view.game];
+  const problem = startProblem(view.game, names.length, setup);
+  const link = tableLink(s.code, s.cfg);
+
+  if (edit) {
+    const Editor = lobbies[edit.game];
+    const shown = names.slice(0, edit.game === 'doppelkopf' ? 7 : CARD_GAMES[edit.game].maxPlayers);
+    const mode: LobbyMode = { me, title: `${edit.readOnly ? 'Ansehen' : 'Hausregeln'}: ${tableGameName(edit.game)}`, setup: edit.setup ?? undefined, readOnly: edit.readOnly };
+    // Der Editor ist der Warteraum des Spiels; seine Startnachricht wird hier zum Vorschlag.
+    const propose = (m: unknown) => {
+      const x = m as ToHost;
+      if (x.t !== 'start') return;
+      const byName = (list: number[] | undefined) => (list ?? []).flatMap((i) => shown[i] ?? []);
+      send({ t: 'propose', game: edit.game, setup: { rounds: x.rounds, level: x.level, seats: x.seats, style: x.style, moveTime: x.moveTime, variant: x.variant, rules: x.rules, tips: byName(x.tips), winChance: byName(x.winChance) } });
+      setEdit(null);
+    };
+    return (
+      <LobbyModeCtx.Provider value={mode}>
+        <div className={edit.readOnly ? 'lobby-view' : undefined}>
+          <Editor key={edit.game} s={{ ...s, link: { ...s.link, send: propose } }} names={shown} watch={watch} onLeave={() => setEdit(null)} />
+        </div>
+      </LobbyModeCtx.Provider>
+    );
+  }
+  const mine = p?.by === names[me];
+  return (
+    <div className="app">
+      <Dialog title={view.name}>
+        <p>{reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : 'Der Tisch ist immer offen. Warte hier auf die anderen, sie kommen mit demselben Link oder Code dazu.'}</p>
+        <h3 className="sub">Am Tisch ({names.length})</h3>
+        <ol className="lobby">
+          {names.map((n, i) => (
+            <li key={n + i}>
+              {n}
+              {i === me ? ' (du)' : view.present.includes(i) ? '' : ' (Gast)'}
+            </li>
+          ))}
+        </ol>
+        <LobbyWatchers info={watch} />
+        {me >= 0 && !member && <BecomeMember s={s} />}
+        <h3 className="sub">Spiel und Hausregeln</h3>
+        <p>
+          <b>{tableGameName(view.game)}</b>
+          <br />
+          <span className="small">{setupText(view.game, setup)}</span>
+        </p>
+        <div className="row">
+          <button onClick={() => setEdit({ game: view.game, setup, readOnly: !member || !!p })}>{member && !p ? 'Einstellungen ändern' : 'Einstellungen ansehen'}</button>
+        </div>
+        {member && !p && (
+          <div className="row">
+            <label className="field">
+              Anderes Spiel
+              <Select value={other} options={TABLE_GAMES.map((g) => [g, tableGameName(g)] as const)} onChange={setOther} />
+            </label>
+            <button disabled={other === view.game} onClick={() => send({ t: 'propose', game: other })}>
+              Vorschlagen
+            </button>
+          </div>
+        )}
+        {member && !p && <p className="small">Änderungen gelten, sobald alle anwesenden Mitglieder zustimmen, mindestens zwei. Danach bleiben sie für die nächsten Abende gespeichert.</p>}
+        {p && (
+          <div className="proposal" role="status">
+            <b>{mine ? 'Dein Vorschlag' : `Vorschlag von ${p.by}`}</b>
+            <ul className="small">
+              {changes(view, p).map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+            <p className="small">
+              Dafür: {p.yes.map((i) => names[i]).join(', ')}.{' '}
+              {p.needed.length < Math.min(2, view.members) ? 'Es muss noch ein Mitglied dazukommen und zustimmen.' : `Es fehlt: ${p.needed.filter((i) => !p.yes.includes(i)).map((i) => names[i]).join(', ')}.`}
+            </p>
+            <div className="row">
+              {member && !p.yes.includes(me) && (
+                <button className="primary" onClick={() => send({ t: 'proposevote', yes: true })}>
+                  Dafür
+                </button>
+              )}
+              {member && <button onClick={() => send({ t: 'proposevote', yes: false })}>{mine ? 'Zurückziehen' : 'Dagegen'}</button>}
+              <button onClick={() => setEdit({ game: p.game, setup: p.setup ?? view.setups[p.game], readOnly: true })}>Vorschlag ansehen</button>
+            </div>
+          </div>
+        )}
+        <h3 className="sub">Einladen</h3>
+        <div className="row">
+          <span>
+            Code <code aria-label="Tischcode">{s.code}</code>
+          </span>
+          <TextShareButton title={view.name} label={link ? 'Link teilen' : 'Einladung teilen'} text={() => stammtischInvite(view.name, s.code, link)} />
+        </div>
+        <div className="row end sticky-foot">
+          <button onClick={onLeave}>Verlassen</button>
+          {me >= 0 && (
+            <button className="primary" disabled={!!problem} onClick={() => send({ t: 'start', rounds: setup?.rounds ?? 4, level: 'mittel' })}>
+              Spiel starten
+            </button>
+          )}
+        </div>
+        {problem && <p className="small">{problem}</p>}
+      </Dialog>
+    </div>
+  );
+}
+
+export const stammtischInvite = (name: string, code: string, link: string | null): string => `Komm an unseren Stammtisch „${name}“! ${link ? `${link}\nDer Link gilt immer. ` : ''}Der Code ist ${code}.`;
+
+/** Gast mit Spielerkonto: Mitglied werden. Der Code des Tisches ist der Einladungscode der Gruppe. */
+function BecomeMember({ s }: { s: ClientSession }) {
+  const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
+  const [error, setError] = useState('');
+  if (!account || !s.cfg.account) return <p className="small">Du bist als Gast hier. Mit einem Spielerkonto wirst du Mitglied: im Zahnrad unter „Stammtische“ anlegen und dort den Code eingeben.</p>;
+  const join = () =>
+    liga(account.server, 'gruppe-beitreten', { secret: account.secret, code: s.code })
+      // Der Tisch prüft beim erneuten Abgleich, ob man jetzt dazugehört.
+      .then(() => s.link.send({ t: 'sync' }))
+      .catch((e: Error) => setError(e.message));
+  return (
+    <div className="row">
+      <span className="small">Du bist noch kein Mitglied und kannst nicht mit abstimmen.</span>
+      <button onClick={() => void join()}>Mitglied werden</button>
+      {error && <span className="small share-error">{error}</span>}
+    </div>
+  );
+}

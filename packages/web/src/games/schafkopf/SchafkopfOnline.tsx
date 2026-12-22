@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SchafkopfLevel } from '@doppelkopf/schafkopf-engine';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { Check } from '../../components/Field';
 import { GearMenu } from '../../components/HeaderTools';
@@ -17,7 +18,7 @@ import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { LevelSelect, RoundsField, RulesDialog, RulesFields, SheetDialog } from './SchafkopfDialogs';
 import { type BoardProps, SchafkopfBoard } from './SchafkopfScreen';
 import { type OnlineSchafkopfTable, SCHAFKOPF_PLAYERS, SchafkopfHostCore, newOnlineTable } from './online';
-import { type SchafkopfOptions, loadSetup } from './table';
+import { type SchafkopfOptions, loadSetup, sanitizeLevel, sanitizeRounds, sanitizeRules } from './table';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
@@ -25,13 +26,18 @@ type Start = Pick<SchafkopfOptions, 'rules' | 'rounds'> & { level: SchafkopfLeve
 
 /** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Runden, Computer und Regeln. */
 function Lobby({ title, s, names, minPlayers, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; minPlayers: number; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Start) => void }) {
-  const [o, setO] = useState<Start>(() => {
-    const { rules, rounds } = loadSetup();
-    return { rules, rounds, level: 'mittel', tips: false };
-  });
+  const [o, setO] = useState<Start>(
+    useHouseSetup<Start>(
+      () => {
+        const { rules, rounds } = loadSetup();
+        return { rules, rounds, level: 'mittel', tips: false };
+      },
+      (h) => ({ rules: sanitizeRules(h.rules), rounds: sanitizeRounds(h.rounds), level: sanitizeLevel(h.level), tips: !!h.tips?.length }),
+    ),
+  );
   return (
     <div className="app skat-app">
-      <Dialog title={title}>
+      <Dialog title={useLobbyTitle(title)}>
         <RoomCode s={s} game="Schafkopf">
           {note}
         </RoomCode>
@@ -40,7 +46,7 @@ function Lobby({ title, s, names, minPlayers, note, error, onLeave, onStart }: {
           {names.map((n, i) => (
             <li key={n + i}>
               {n}
-              {i === 0 ? ' (du)' : ''}
+              <Du i={i} />
             </li>
           ))}
           {Array.from({ length: SCHAFKOPF_PLAYERS - names.length }, (_, i) => (
@@ -61,12 +67,10 @@ function Lobby({ title, s, names, minPlayers, note, error, onLeave, onStart }: {
         <RulesFields rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
-          <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" disabled={names.length < minPlayers} onClick={() => onStart(o)}>
-            Spiel starten
-          </button>
+          <LeaveLobby onLeave={onLeave} />
+          <StartButton disabled={names.length < minPlayers} onClick={() => onStart(o)} />
         </div>
-        {names.length < minPlayers && <p className="small">Sobald jemand beigetreten ist, kannst du starten.</p>}
+        {names.length < minPlayers && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
     </div>
   );

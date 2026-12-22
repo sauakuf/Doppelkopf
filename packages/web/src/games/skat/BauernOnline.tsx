@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { type BauernSeat, otherBauernSeat } from '@doppelkopf/skat-engine';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
@@ -14,7 +15,7 @@ import type { ClientStatus } from '../../net/useClientGame';
 import { BauernBoard, type BauernBoardProps } from './BauernScreen';
 import { SkatOnlineFrame } from './SkatOnline';
 import { BauernGamesField, BauernRulesEditor, loadBauernSetup } from './SkatSetup';
-import { BAUERN_PLAYERS, BauernHostCore, type OnlineBauernTable, newOnlineBauernTable } from './bauern-online';
+import { BAUERN_PLAYERS, BauernHostCore, type OnlineBauernTable, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from './bauern-online';
 import { BAUERN_MORE_GAMES } from './skat-table';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 
@@ -23,10 +24,10 @@ type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
 /** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Spiele und Regeln. */
 function BauernLobby({ title, s, names, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: { rules: OnlineBauernTable['rules']; games: number }) => void }) {
-  const [o, setO] = useState(loadBauernSetup);
+  const [o, setO] = useState(useHouseSetup(loadBauernSetup, (h) => ({ rules: sanitizeBauernRules(h.rules), games: sanitizeBauernGames(h.rounds) })));
   return (
     <div className="app skat-app">
-      <Dialog title={title}>
+      <Dialog title={useLobbyTitle(title)}>
         <RoomCode s={s} game="Bauernskat">
           {note}
         </RoomCode>
@@ -35,7 +36,7 @@ function BauernLobby({ title, s, names, note, error, onLeave, onStart }: { title
           {names.map((n, i) => (
             <li key={n + i}>
               {n}
-              {i === 0 ? ' (du)' : ''}
+              <Du i={i} />
             </li>
           ))}
           {names.length < BAUERN_PLAYERS && <li className="small">frei: dein Gegner</li>}
@@ -45,12 +46,10 @@ function BauernLobby({ title, s, names, note, error, onLeave, onStart }: { title
         <BauernRulesEditor rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
-          <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" disabled={names.length !== BAUERN_PLAYERS} onClick={() => onStart(o)}>
-            Spiel starten
-          </button>
+          <LeaveLobby onLeave={onLeave} />
+          <StartButton disabled={names.length !== BAUERN_PLAYERS} onClick={() => onStart(o)} />
         </div>
-        {names.length < BAUERN_PLAYERS && <p className="small">Sobald dein Gegner beigetreten ist, kannst du starten.</p>}
+        {names.length < BAUERN_PLAYERS && <LobbyOnly><p className="small">Sobald dein Gegner beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
     </div>
   );

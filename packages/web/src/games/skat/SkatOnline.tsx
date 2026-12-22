@@ -1,6 +1,7 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useState } from 'react';
 import { type GameAction, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
+import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { Check } from '../../components/Field';
 import { GearMenu } from '../../components/HeaderTools';
@@ -17,9 +18,9 @@ import { SKAT_DECKS } from './cards';
 import { ReizHilfe } from './ReizHilfe';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
-import { RoundsField, SkatLevelSelect, SkatRulesEditor, VariantChoice, loadSetup } from './SkatSetup';
+import { RoundsField, SkatLevelSelect, ROUND_CHOICES, SkatRulesEditor, VariantChoice, loadSetup } from './SkatSetup';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
-import { type OnlineSkatTable, SkatHostCore, maxHumans, newOnlineSkatTable } from './skat-online';
+import { type OnlineSkatTable, SkatHostCore, maxHumans, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from './skat-online';
 import { listId, recordSkatList } from './skat-stats';
 import { SkatStats } from './SkatStats';
 
@@ -86,7 +87,7 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
         {names.map((n, i) => (
           <li key={n + i}>
             {n}
-            {i === 0 ? ' (du)' : ''}
+            <Du i={i} />
           </li>
         ))}
         {Array.from({ length: Math.max(0, places - names.length) }, (_, i) => (
@@ -113,22 +114,20 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
 
 /** Server-Tisch: Wer eröffnet hat, wartet hier auf die anderen und startet. Der Server mischt und rechnet. */
 export function SkatSecretLobby({ s, names, watch, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; watch: WatchInfo; onLeave: () => void }) {
-  const [setup, setSetup] = useState(loadSetup);
-  const [level, setLevel] = useState<SkatBotLevel>('mittel');
-  const [tips, setTips] = useState(false);
+  const [setup, setSetup] = useState(useHouseSetup(loadSetup, (h) => ({ ...loadSetup(), rules: sanitizeSkatRules(h.rules), rounds: ROUND_CHOICES.includes(h.rounds ?? 0) ? h.rounds! : 4, variant: sanitizeSkatVariant(h.variant) })));
+  const [level, setLevel] = useState<SkatBotLevel>(useHouseSetup<SkatBotLevel>(() => 'mittel', (h) => sanitizeSkatLevel(h.level)));
+  const [tips, setTips] = useState(useHouseSetup(() => false, (h) => !!h.tips?.length));
   return (
     <div className="app skat-app">
-      <Dialog title="Dein Skat-Tisch ist offen (geheim)">
+      <Dialog title={useLobbyTitle('Dein Skat-Tisch ist offen (geheim)')}>
         <RoomCode s={s} game="Skat">
           <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
         </RoomCode>
         <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
         <WatchAllowed info={watch} onChange={(on) => s.link.send({ t: 'watching', on })} />
         <div className="row end sticky-foot">
-          <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" disabled={names.length > maxHumans(setup.variant)} onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, tips: tips ? [0] : [], variant: setup.variant ?? 'normal' })}>
-            Spiel starten
-          </button>
+          <LeaveLobby onLeave={onLeave} />
+          <StartButton disabled={names.length > maxHumans(setup.variant)} onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, tips: tips ? [0] : [], variant: setup.variant ?? 'normal' })} />
         </div>
       </Dialog>
     </div>
@@ -154,12 +153,10 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
         <WatchAllowed info={s.room.watchInfo()} onChange={(on) => s.room.setWatchAllowed(on)} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end sticky-foot">
-          <button onClick={leave}>Tisch schließen</button>
-          <button className="primary" disabled={names.length < 2 || names.length > maxHumans(setup.variant)} onClick={start}>
-            Spiel starten
-          </button>
+          <LeaveLobby onLeave={leave} />
+          <StartButton disabled={names.length < 2 || names.length > maxHumans(setup.variant)} onClick={start} />
         </div>
-        {names.length < 2 && <p className="small">Sobald jemand beigetreten ist, kannst du starten.</p>}
+        {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
     </div>
   );

@@ -1,6 +1,7 @@
 /** Mau-Mau online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useState } from 'react';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
@@ -17,18 +18,18 @@ import { MauBoard } from './MauBoard';
 import { MauRulesHelp } from './MauRulesHelp';
 import { MauOptionsFields, loadMauSetup, saveMauSetup } from './MauSetup';
 import { MauHostCore } from './mau-online';
-import { type MauOptions, type MauTable, MAU_MORE_GAMES, newMauTable } from './mau-table';
+import { type MauOptions, type MauTable, MAU_MORE_GAMES, newMauTable, sanitizeMauOptions } from './mau-table';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
 /** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Einstellungen. */
 function MauLobby({ title, s, names, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: MauOptions) => void }) {
-  const [o, setO] = useState(loadMauSetup);
+  const [o, setO] = useState(useHouseSetup(loadMauSetup, (h) => sanitizeMauOptions({ ...h, games: h.rounds })));
   const free = Math.max(0, o.seats - names.length);
   return (
     <div className="app skat-app">
-      <Dialog title={title}>
+      <Dialog title={useLobbyTitle(title)}>
         <RoomCode s={s} game="Mau-Mau">
           {note}
         </RoomCode>
@@ -37,7 +38,7 @@ function MauLobby({ title, s, names, note, error, onLeave, onStart }: { title: s
           {names.map((n, i) => (
             <li key={n + i}>
               {n}
-              {i === 0 ? ' (du)' : ''}
+              <Du i={i} />
             </li>
           ))}
           {Array.from({ length: free }, (_, i) => (
@@ -49,19 +50,13 @@ function MauLobby({ title, s, names, note, error, onLeave, onStart }: { title: s
         <MauOptionsFields o={o} humans={Math.max(2, names.length)} onChange={setO} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
-          <button onClick={onLeave}>Tisch schließen</button>
-          <button
-            className="primary"
-            disabled={names.length < 2}
-            onClick={() => {
+          <LeaveLobby onLeave={onLeave} />
+          <StartButton disabled={names.length < 2} onClick={() => {
               saveMauSetup(o);
               onStart(o);
-            }}
-          >
-            Spiel starten
-          </button>
+            }} />
         </div>
-        {names.length < 2 && <p className="small">Sobald jemand beigetreten ist, kannst du starten.</p>}
+        {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
     </div>
   );

@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Env, Room } from '../../../server/worker';
+import { openSqlite } from '../../../server/sqlite-node';
+import { type Env, RatingsStore, Room } from '../../../server/worker';
 
 /** Server-Seite einer WebSocket, wie sie das Durable Object sieht. */
 class FakeSocket {
@@ -54,8 +55,8 @@ function fakeState(storage: ReturnType<typeof fakeStorage>) {
   };
 }
 
-async function boot(storage = fakeStorage()) {
-  const room = new Room(fakeState(storage) as unknown as DurableObjectState, {} as Env);
+async function boot(storage = fakeStorage(), env: Partial<Env> = {}) {
+  const room = new Room(fakeState(storage) as unknown as DurableObjectState, env as Env);
   await Promise.resolve();
   await vi.advanceTimersByTimeAsync(0);
   return { room, storage };
@@ -264,5 +265,41 @@ describe('Tisch-Objekt: Server-Tisch übersteht einen Neustart', () => {
     const { room } = await boot(storage);
     await room.alarm();
     expect(storage.data.has('secret')).toBe(false);
+  });
+
+  it('Stammtisch: öffnet sich beim Hineingehen von selbst, übersteht den Neustart und ist danach wieder frei', async () => {
+    const store = new RatingsStore({ storage: { sql: openSqlite() } } as unknown as DurableObjectState, {} as Env);
+    const env = { RATINGS: { idFromName: () => 'global', get: () => ({ fetch: (u: string, i?: RequestInit) => store.fetch(new Request(u, i)) }) } } as unknown as Partial<Env>;
+    const post = async <T>(op: string, body: unknown) => (await (await store.fetch(new Request(`https://x/liga/${op}`, { method: 'POST', body: JSON.stringify(body) }))).json()) as T;
+    const { secret } = await post<{ secret: string }>('konto-neu', { name: 'Till' });
+    const { code } = await post<{ code: string }>('gruppe-neu', { secret, name: 'Donnerstag' });
+    const here = async () => (await post<{ tables: { here: string[] }[] }>('stammtische', { secret })).tables[0]!.here;
+    const enter = async (room: Room, name: string) => {
+      await room.fetch(new Request(`https://dk.test/room/${code}?role=client`));
+      say(last, { t: 'hello', name, token: name });
+      return last;
+    };
+    const storage = fakeStorage();
+    const first = await boot(storage, env);
+    const till = await enter(first.room, 'Till');
+    expect(till.sent[0]).toEqual({ type: 'ok' });
+    await enter(first.room, 'Anna');
+    say(till, { t: 'start', rounds: 1, level: 'leicht' });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await here()).toEqual(['Till', 'Anna']);
+
+    // Neustart: Bis jemand zurück ist, steht niemand mehr in der Übersicht.
+    const { room } = await boot(storage, env);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await here()).toEqual([]);
+    const back = await enter(room, 'Till');
+    expect(got(back).find((m) => m?.t === 'state')).toMatchObject({ stammtisch: { name: 'Donnerstag', done: false } });
+    drop(back);
+    // Angefangen und liegen gelassen: Nach einer halben Stunde ist der Tisch wieder frei.
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    const ben = await enter(room, 'Ben');
+    expect(names(ben)).toEqual(['Ben']);
+    // Ein unbekannter Code bleibt zu.
+    expect((await connect((await boot(fakeStorage(), env)).room, 'role=client')).sent[0]).toEqual({ type: 'error', text: 'Unter diesem Code ist kein Tisch offen.' });
   });
 });
