@@ -7,6 +7,7 @@
  * - Mit Schlüssel (?hk=) darf der Gastgeber binnen 2 Minuten zurückkommen; die Mitspieler warten solange,
  *   und er erfährt beim Zurückkommen ({type:'sync', ids}), wer noch da ist. Das gilt auch nach einem
  *   Neustart des Servers: Dann steht nur noch der Schlüssel im Speicher, und die Wartezeit beginnt.
+ *   Mit demselben Schlüssel darf er auch eine noch offene Verbindung ersetzen („Karten neu laden“).
  * - Kennungen der Mitspieler sind zufällig, damit ein Neuer nie die Kennung eines früheren bekommt.
  */
 
@@ -81,13 +82,24 @@ export class Relay<S extends RelaySocket> {
   async acceptHost(ws: S, key: string) {
     const away = await this.hostAway();
     const stored = await this.io.get<string>('hostKey');
-    if (this.hostSocket() || (away && (!key || key !== stored))) return this.io.reject(ws, 'Dieser Spielcode ist schon vergeben.');
+    // Derselbe Gastgeber (gleicher Schlüssel) darf eine alte Verbindung ersetzen: Sie kann tot sein, ohne dass der Server es merkt.
+    const old = this.hostSocket();
+    const takeover = !!old && !!key && key === stored;
+    if ((old && !takeover) || (away && (!key || key !== stored))) return this.io.reject(ws, 'Dieser Spielcode ist schon vergeben.');
+    if (old) this.io.forget(old);
     this.io.accept(ws, { role: 'host' });
     await this.io.delete(['awayUntil']);
     if (key) await this.io.put('hostKey', key);
     else await this.io.delete(['hostKey']);
     // Wer in der Zwischenzeit gegangen ist (oder nach einem Neustart neu kam), fehlt in der Liste.
-    if (away) ws.send(JSON.stringify({ type: 'sync', ids: this.clientIds() }));
+    if (away || takeover) ws.send(JSON.stringify({ type: 'sync', ids: this.clientIds() }));
+    if (old) {
+      try {
+        old.close(1000, 'ersetzt');
+      } catch {
+        // schon zu
+      }
+    }
   }
 
   async acceptClient(ws: S) {

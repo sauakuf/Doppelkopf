@@ -276,6 +276,14 @@ npm run dev -w @doppelkopf/web     # Entwicklungsserver
 npm run build -w @doppelkopf/web   # Build nach packages/web/dist
 ```
 
+## Karten neu laden (online)
+
+Der Knopf ↻ in der Kopfzeile (`components/ReloadCards.tsx`) holt den ganzen Stand neu. Mitspieler schicken `sync`
+und bekommen den letzten Stand noch einmal; bleibt die Antwort 4 Sekunden aus, wird neu verbunden (`net/reconnect.ts`).
+Dieselbe Prüfung läuft von selbst, wenn nach einem eigenen Zug kein neuer Stand kommt und wenn die App wieder nach vorn
+kommt: Eine Verbindung kann tot sein, ohne dass das Gerät es merkt. Der Gastgeber erneuert seine Verbindung zum Server
+(`HostEndpoint.refresh`, gleicher Schlüssel) und schickt allen den Stand noch einmal.
+
 ## Benachrichtigungen (online, standardmäßig aus)
 
 Einstellungen → „Benachrichtigungen (online)“. Gemeldet wird, wenn man am Online-Tisch gebraucht wird
