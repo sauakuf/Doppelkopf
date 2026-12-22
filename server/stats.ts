@@ -10,9 +10,10 @@
  *   {e:'game', mode:'computer'|'gastgeber'|'mitspieler'|'server'|'tutorial', c:'normal'|'solo'|…}
  *   {e:'runde', mode} (eine ganze Spielrunde zu Ende)
  * Der Server-Tisch meldet seine beendeten Spielrunden selbst (`server-runde`).
- * GET /stats zeigt die Übersicht (hinter dem Beta-Passwort), ?format=json liefert die Rohzahlen.
+ * GET /stats zeigt die Übersicht (nur für den Betreiber, siehe `adminGate` in worker.ts), ?format=json liefert die Rohzahlen.
  */
-import type { SqlLike } from './league';
+import { isoWeek } from '../packages/web/src/iso-week';
+import { type SqlLike, adminPage, esc, shortTime } from './shared';
 
 /** So lange bleiben Tageszähler liegen. */
 const KEEP_DAYS = 400;
@@ -126,8 +127,9 @@ export interface ErrorSummary {
   count: number;
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const fmt = (n: number) => n.toLocaleString('de-DE');
+/** Tag und Monat, z. B. „24.12.“. */
+const dayMonth = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.`;
 const sum = (days: StatsDay[], key: string) => days.reduce((a, d) => a + (d.counts[key] ?? 0), 0);
 
 const PLATFORM_LABEL: Record<string, string> = { web: 'Browser', pwa: 'Installierte Web-App', android: 'Android-App', ios: 'iOS-App' };
@@ -144,12 +146,12 @@ function bars(days: StatsDay[], key: string, label: string): string {
     .map((d, i) => {
       const n = d.counts[key] ?? 0;
       const bh = Math.round((n / max) * (h - 4));
-      return `<rect x="${i * w + 1}" y="${h - bh}" width="${w - 2}" height="${Math.max(bh, n ? 2 : 0)}" rx="2"><title>${d.day.slice(8, 10)}.${d.day.slice(5, 7)}.: ${fmt(n)}</title></rect>`;
+      return `<rect x="${i * w + 1}" y="${h - bh}" width="${w - 2}" height="${Math.max(bh, n ? 2 : 0)}" rx="2"><title>${dayMonth(d.day)}: ${fmt(n)}</title></rect>`;
     })
     .join('');
   return `<figure><figcaption>${esc(label)} <span>(höchstens ${fmt(max)} am Tag)</span></figcaption>
 <svg viewBox="0 0 ${list.length * w} ${h}" preserveAspectRatio="none" role="img" aria-label="${esc(label)} je Tag">${cols}</svg>
-<div class="axis"><span>${list[0]!.day.slice(8, 10)}.${list[0]!.day.slice(5, 7)}.</span><span>heute</span></div></figure>`;
+<div class="axis"><span>${dayMonth(list[0]!.day)}</span><span>heute</span></div></figure>`;
 }
 
 function breakdown(title: string, days: StatsDay[], prefix: string, labels: Record<string, string>): string {
@@ -164,32 +166,7 @@ function breakdown(title: string, days: StatsDay[], prefix: string, labels: Reco
     .join('')}</table></section>`;
 }
 
-export function statsPage(days: StatsDay[], totals: Record<string, number>, errors: ErrorSummary[] | null, now = new Date()): string {
-  const d1 = days.slice(0, 1);
-  const d7 = days.slice(0, 7);
-  const d30 = days.slice(0, 30);
-  const weekErrors = errors ? errors.filter((e) => now.getTime() - new Date(e.at).getTime() < 7 * 86_400_000) : [];
-  const tile = (label: string, v: number | string, note = '') => `<div class="tile"><b>${typeof v === 'number' ? fmt(v) : v}</b><span>${esc(label)}</span>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
-  const time = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
-  const errList = !errors
-    ? '<p class="muted">Fehlerberichte sind nicht eingerichtet.</p>'
-    : weekErrors.length
-      ? `<ul class="errs">${weekErrors
-          .slice(0, 8)
-          .map((e) => `<li><span class="muted">${esc(time(e.at))}${e.count > 1 ? ` · ${e.count}×` : ''}</span> ${esc(e.message)}</li>`)
-          .join('')}</ul>${weekErrors.length > 8 ? `<p class="muted">und ${weekErrors.length - 8} weitere</p>` : ''}`
-      : '<p>In den letzten 7 Tagen keine Fehler gemeldet.</p>';
-  const rows = d30
-    .map(
-      (d) =>
-        `<tr><td>${d.day.slice(8, 10)}.${d.day.slice(5, 7)}.</td><td class="num">${fmt(d.counts['aktiv:tag'] ?? 0)}</td><td class="num">${fmt(d.counts['neu'] ?? 0)}</td><td class="num">${fmt(d.counts['start'] ?? 0)}</td><td class="num">${fmt(d.counts['spiel'] ?? 0)}</td><td class="num">${fmt((d.counts['runde'] ?? 0) + (d.counts['server-runde'] ?? 0))}</td></tr>`,
-    )
-    .join('');
-  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Doppelkopf · Nutzung</title>
-<link rel="stylesheet" href="/fonts/fonts.css"><style>
-body{margin:0;background:#f1eadb;color:#2a2318;font:16px/1.45 'Alegreya Sans',system-ui,sans-serif;padding:20px}
-main{max-width:900px;margin:0 auto}h1{font:700 30px/1.1 'Alegreya SC',Georgia,serif;color:#8a6420;margin:0 0 4px}
-h2{font:700 20px/1.2 'Alegreya SC',Georgia,serif;color:#5e4515;margin:0 0 8px}
+const STATS_CSS = `h2{font:700 20px/1.2 'Alegreya SC',Georgia,serif;color:#5e4515;margin:0 0 8px}
 nav a{color:#1d5537;font-weight:700;margin-right:14px}.muted,figcaption span,small{color:#6a5f48}
 section,figure{background:#f6efdf;border-radius:12px;padding:12px 14px;margin:12px 0;box-shadow:0 2px 8px rgba(60,45,20,.12)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
@@ -200,13 +177,33 @@ figure svg{width:100%;height:90px;display:block}figure rect{fill:#1d5537}.axis{d
 figcaption{font-weight:600;margin-bottom:6px}
 table{border-collapse:collapse;width:100%}td,th{padding:3px 6px;border-bottom:1px solid rgba(34,29,20,.1);text-align:left}th{font-size:14px;color:#6a5f48}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.bar{width:35%}.bar i{display:block;height:10px;border-radius:5px;background:#8a6420}
-.errs{margin:0;padding-left:18px}.errs li{margin:4px 0;word-break:break-word}
-</style></head><body><main>
+.errs{margin:0;padding-left:18px}.errs li{margin:4px 0;word-break:break-word}`;
+
+export function statsPage(days: StatsDay[], totals: Record<string, number>, errors: ErrorSummary[] | null, now = new Date()): Response {
+  const d7 = days.slice(0, 7);
+  const d30 = days.slice(0, 30);
+  const weekErrors = errors ? errors.filter((e) => now.getTime() - new Date(e.at).getTime() < 7 * 86_400_000) : [];
+  const tile = (label: string, v: number | string, note = '') => `<div class="tile"><b>${typeof v === 'number' ? fmt(v) : v}</b><span>${esc(label)}</span>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
+  const errList = !errors
+    ? '<p class="muted">Fehlerberichte sind nicht eingerichtet.</p>'
+    : weekErrors.length
+      ? `<ul class="errs">${weekErrors
+          .slice(0, 8)
+          .map((e) => `<li><span class="muted">${esc(shortTime(e.at))}${e.count > 1 ? ` · ${e.count}×` : ''}</span> ${esc(e.message)}</li>`)
+          .join('')}</ul>${weekErrors.length > 8 ? `<p class="muted">und ${weekErrors.length - 8} weitere</p>` : ''}`
+      : '<p>In den letzten 7 Tagen keine Fehler gemeldet.</p>';
+  const rows = d30
+    .map(
+      (d) =>
+        `<tr><td>${dayMonth(d.day)}</td><td class="num">${fmt(d.counts['aktiv:tag'] ?? 0)}</td><td class="num">${fmt(d.counts['neu'] ?? 0)}</td><td class="num">${fmt(d.counts['start'] ?? 0)}</td><td class="num">${fmt(d.counts['spiel'] ?? 0)}</td><td class="num">${fmt((d.counts['runde'] ?? 0) + (d.counts['server-runde'] ?? 0))}</td></tr>`,
+    )
+    .join('');
+  return adminPage('Nutzung', 900, STATS_CSS, `
 <h1>Nutzung</h1>
 <nav><a href="/stats">Nutzung</a><a href="/errors">Fehlerberichte</a></nav>
 <p class="muted">Nur Zähler je Tag (UTC), ohne Geräte-Kennung, Namen oder IP-Adresse. Wer die Statistik in den Einstellungen abschaltet, fehlt hier.</p>
 <div class="tiles">
-${tile('Aktive Geräte heute', d1[0]?.counts['aktiv:tag'] ?? 0)}
+${tile('Aktive Geräte heute', days[0]?.counts['aktiv:tag'] ?? 0)}
 ${tile('Aktive Geräte diese Woche', sum(days.filter((d) => isoWeek(d.day) === isoWeek(dayOf(now))), 'aktiv:woche'), 'seit Montag')}
 ${tile('Aktive Geräte diesen Monat', sum(days.filter((d) => d.day.slice(0, 7) === dayOf(now).slice(0, 7)), 'aktiv:monat'), 'seit dem 1.')}
 ${tile('Spiele in 7 Tagen', sum(d7, 'spiel'), `${fmt(sum(d30, 'spiel'))} in 30 Tagen`)}
@@ -234,16 +231,5 @@ ${breakdown('Spiele nach Spielart (30 Tage)', d30, 'vertrag:', CONTRACT_LABEL)}
 </div>
 <section><h2>Die letzten 30 Tage</h2><table><tr><th>Tag</th><th class="num">Aktive Geräte</th><th class="num">Neu</th><th class="num">Starts</th><th class="num">Spiele</th><th class="num">Spielrunden</th></tr>${rows}</table>
 <p class="muted">Ein Online-Spiel zählt auf jedem beteiligten Gerät, an einem Tisch mit vier Menschen also viermal (nach Art getrennt). „Spielrunde“ heißt die ganze Runde bis zur Abrechnung am Ende.</p></section>
-</main></body></html>`;
-}
-
-/** ISO-Kalenderwoche eines Tages (JJJJ-MM-TT), z. B. „2026-W50“. */
-export function isoWeek(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  const wd = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - wd + 3);
-  const year = d.getUTCFullYear();
-  const first = new Date(Date.UTC(year, 0, 4));
-  const week = 1 + Math.round(((d.getTime() - first.getTime()) / 86_400_000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
-  return `${year}-W${String(week).padStart(2, '0')}`;
+`);
 }

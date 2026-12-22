@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDecipheriv, createECDH, createHmac, randomBytes } from 'node:crypto';
 import { type Seat, botAction } from '@doppelkopf/engine';
-import { PushService, b64u, encryptPayload, validSubscription } from '../../../server/push';
+import { PushService, encryptPayload, validSubscription } from '../../../server/push';
+import { toB64u } from '../src/base64url';
 import { openSqlite } from '../../../server/sqlite-node';
 import { SecretTable, type SocketLike } from '../src/net/secret-table';
 import type { ToClient } from '../src/net/protocol';
@@ -36,7 +37,7 @@ function browserSub() {
   const ua = createECDH('prime256v1');
   ua.generateKeys();
   const auth = randomBytes(16);
-  return { ua, auth, sub: { endpoint: 'https://push.example.org/send/xyz', keys: { p256dh: b64u(ua.getPublicKey()), auth: b64u(auth) } } };
+  return { ua, auth, sub: { endpoint: 'https://push.example.org/send/xyz', keys: { p256dh: toB64u(ua.getPublicKey()), auth: toB64u(auth) } } };
 }
 
 describe('Web Push', () => {

@@ -43,7 +43,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
             const p = PRESETS.find((x) => x.id === e.target.value);
             const o = own.find((x) => `own-${x.n}` === e.target.value);
             const src = p?.rules ?? o?.rules;
-            if (src) onChange({ ...(JSON.parse(JSON.stringify(src)) as RuleSet), ...keep });
+            if (src) onChange({ ...structuredClone(src), ...keep });
             setNaming(null);
           }}
         >

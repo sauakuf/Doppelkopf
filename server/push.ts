@@ -11,28 +11,15 @@
  *   über den Server beliebige Nachrichten verschicken kann. Höchstens eine Meldung je Gerät alle 20 s.
  */
 
+import { fromB64u, toB64u } from '../packages/web/src/base64url';
 import { type PushKind, PUSH_KINDS, pushMessage } from '../packages/web/src/net/push-texts';
-
-export type { PushKind };
+import { CORS, type SqlLike } from './shared';
 
 const MIN_GAP_MS = 20_000;
 
-// ---------- Hilfen ----------
+// ---------- Verschlüsselung ----------
 
 const enc = new TextEncoder();
-
-export function b64u(bytes: ArrayBuffer | Uint8Array): string {
-  const a = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let s = '';
-  for (const b of a) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function fromB64u(s: string): Uint8Array {
-  const t = s.replace(/-/g, '+').replace(/_/g, '/');
-  const bin = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
-  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
-}
 
 const concat = (...parts: Uint8Array[]): Uint8Array => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -77,19 +64,24 @@ export async function encryptPayload(sub: PushSubscriptionData, payload: string,
   return concat(header, asPublic, cipher);
 }
 
-/** VAPID-Kopfzeile (RFC 8292): signiertes JWT für den Push-Dienst des Abos. */
-async function vapidAuth(endpoint: string, keys: { privateJwk: JsonWebKey; publicRaw: string }, subject: string, now = Date.now()): Promise<string> {
-  const aud = new URL(endpoint).origin;
-  const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-  const body = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(now / 1000) + 12 * 3600, sub: subject })));
-  const key = await crypto.subtle.importKey('jwk', keys.privateJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(`${head}.${body}`));
-  return `vapid t=${head}.${body}.${b64u(sig)}, k=${keys.publicRaw}`;
+interface VapidKeys {
+  privateJwk: JsonWebKey;
+  publicRaw: string;
 }
 
-async function newVapidKeys(): Promise<{ privateJwk: JsonWebKey; publicRaw: string }> {
+/** VAPID-Kopfzeile (RFC 8292): signiertes JWT für den Push-Dienst des Abos. */
+async function vapidAuth(endpoint: string, keys: VapidKeys, subject: string, now = Date.now()): Promise<string> {
+  const aud = new URL(endpoint).origin;
+  const head = toB64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = toB64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(now / 1000) + 12 * 3600, sub: subject })));
+  const key = await crypto.subtle.importKey('jwk', keys.privateJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(`${head}.${body}`));
+  return `vapid t=${head}.${body}.${toB64u(new Uint8Array(sig))}, k=${keys.publicRaw}`;
+}
+
+async function newVapidKeys(): Promise<VapidKeys> {
   const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
-  return { privateJwk: (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey, publicRaw: b64u((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer) };
+  return { privateJwk: (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey, publicRaw: toB64u(new Uint8Array((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer)) };
 }
 
 /** Nur echte Push-Dienste der Browser (https), damit der Server nicht als Sprungbrett für beliebige Adressen dient. */
@@ -113,10 +105,6 @@ export function validSubscription(x: unknown): PushSubscriptionData | null {
 
 // ---------- Speicher ----------
 
-export interface PushSql {
-  exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
-}
-
 const rows = <T>(r: { toArray(): Record<string, unknown>[] }) => r.toArray() as unknown as T[];
 
 export type PushSender = (url: string, init: RequestInit) => Promise<{ status: number }>;
@@ -124,7 +112,7 @@ export type PushSender = (url: string, init: RequestInit) => Promise<{ status: n
 /** Abos und Versand, unabhängig vom Durable Object (auch für Tests und den Testserver). */
 export class PushService {
   constructor(
-    private sql: PushSql,
+    private sql: SqlLike,
     private send: PushSender = (u, i) => fetch(u, i),
     private now: () => number = () => Date.now(),
   ) {
@@ -132,12 +120,10 @@ export class PushService {
     sql.exec(`CREATE TABLE IF NOT EXISTS push_meta (k TEXT PRIMARY KEY, v TEXT)`);
   }
 
-  private async keys(): Promise<{ privateJwk: JsonWebKey; publicRaw: string }> {
-    const row = rows<{ v: string }>(this.sql.exec(`SELECT v FROM push_meta WHERE k = 'vapid'`))[0];
-    if (row) return JSON.parse(row.v) as { privateJwk: JsonWebKey; publicRaw: string };
-    const k = await newVapidKeys();
-    this.sql.exec(`INSERT OR IGNORE INTO push_meta (k, v) VALUES ('vapid', ?)`, JSON.stringify(k));
-    return JSON.parse(rows<{ v: string }>(this.sql.exec(`SELECT v FROM push_meta WHERE k = 'vapid'`))[0]!.v) as { privateJwk: JsonWebKey; publicRaw: string };
+  private async keys(): Promise<VapidKeys> {
+    const saved = () => rows<{ v: string }>(this.sql.exec(`SELECT v FROM push_meta WHERE k = 'vapid'`))[0];
+    if (!saved()) this.sql.exec(`INSERT OR IGNORE INTO push_meta (k, v) VALUES ('vapid', ?)`, JSON.stringify(await newVapidKeys()));
+    return JSON.parse(saved()!.v) as VapidKeys;
   }
 
   async publicKey(): Promise<string> {
@@ -150,7 +136,7 @@ export class PushService {
       this.sql.exec(`UPDATE push_subs SET p256dh = ?, auth = ? WHERE id = ?`, sub.keys.p256dh, sub.keys.auth, known.id);
       return known.id;
     }
-    const id = b64u(crypto.getRandomValues(new Uint8Array(18)));
+    const id = toB64u(crypto.getRandomValues(new Uint8Array(18)));
     this.sql.exec(`INSERT INTO push_subs (id, endpoint, p256dh, auth, created) VALUES (?, ?, ?, ?, ?)`, id, sub.endpoint, sub.keys.p256dh, sub.keys.auth, this.now());
     return id;
   }
@@ -187,7 +173,7 @@ export class PushService {
 
   /** Antwort auf /push/<op>. `subject`: Kontaktadresse für die Push-Dienste (die eigene Webadresse). */
   async respond(req: Request, op: string, subject: string): Promise<Response> {
-    const cors = { 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
+    const cors = { ...CORS, 'cache-control': 'no-store' };
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     if (op === 'key') return Response.json({ key: await this.publicKey() }, { headers: cors });
     if (op === 'register') {

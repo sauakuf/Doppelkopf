@@ -1,6 +1,7 @@
 import { DIALECT_COMPANIONS } from './companions-dialect';
 import { pronounce } from './dialect-speech';
 import { type Gender, speakLong } from './speech';
+import { readJson, writeJson } from './storage';
 
 /** Stellen im Tutorial, an denen eine Dialekt-Figur einen eigenen Spruch hat. */
 export type AsideKey = 'blatt' | 'punkte' | 'truempfe' | 'fehl' | 'stich' | 'partner' | 'abrechnung' | 'sonder' | 'spiel1' | 'spiel2' | 'fertig';
@@ -192,23 +193,12 @@ export interface CompanionChoice {
 }
 
 export function loadCompanion(): CompanionChoice | null {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<CompanionChoice> | null;
-    if (!raw || typeof raw !== 'object') return null;
-    const id = COMPANIONS.some((c) => c.id === raw.id) ? raw.id! : null;
-    return { id, autoRead: raw.autoRead === true };
-  } catch {
-    return null;
-  }
+  const raw = readJson<Partial<CompanionChoice>>(KEY);
+  if (!raw || typeof raw !== 'object') return null;
+  return { id: companionById(raw.id ?? null)?.id ?? null, autoRead: raw.autoRead === true };
 }
 
-export function saveCompanion(c: CompanionChoice): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(c));
-  } catch {
-    // egal
-  }
-}
+export const saveCompanion = (c: CompanionChoice): void => writeJson(KEY, c);
 
 export const companionById = (id: string | null): Companion | null => COMPANIONS.find((c) => c.id === id) ?? null;
 

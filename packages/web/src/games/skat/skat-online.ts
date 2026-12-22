@@ -57,7 +57,7 @@ export interface OnlineSkatOptions {
  */
 export function sanitizeSkatRules(raw: unknown): RuleSet {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const out: RuleSet = JSON.parse(JSON.stringify(ISKO_RULES)) as RuleSet;
+  const out: RuleSet = structuredClone(ISKO_RULES);
   const bools = ['ramsch', 'ramschJungfrau', 'ramschDurchmarsch', 'schieberamsch', 'schiebenBuben', 'partner', 'kontra', 'bock', 'ramschAfterBock'] as const;
   for (const k of bools) if (typeof r[k] === 'boolean') out[k] = r[k] as boolean;
   const pick = <K extends keyof RuleSet>(k: K, allowed: readonly RuleSet[K][]) => {

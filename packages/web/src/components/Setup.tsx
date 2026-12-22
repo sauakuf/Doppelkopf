@@ -6,6 +6,7 @@ import { Dialog } from './Dialog';
 import { loadArchive } from '../persist';
 import type { RoundOptions } from '../useTable';
 import { formatPoints } from '../points';
+import { readJson, writeJson } from '../storage';
 
 export const LEVEL_LABEL: Record<BotLevel, string> = {
   random: 'Random',
@@ -84,26 +85,22 @@ const SETUP_KEY = 'doppelkopf.setup.v1';
 const BOTS_MAX = PLAYER_COUNT_RANGE.max - 1;
 type SetupChoice = { seats: number; rounds: number; levels: BotLevel[]; styles: BotStyle[]; rules: RuleSet };
 function loadChoice(): SetupChoice {
-  const d: SetupChoice = { seats: 4, rounds: 4, levels: Array<BotLevel>(BOTS_MAX).fill('mittel'), styles: Array<BotStyle>(BOTS_MAX).fill('normal'), rules: JSON.parse(JSON.stringify(PRESETS[0]!.rules)) as RuleSet };
-  try {
-    const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SetupChoice> & { pflichtsolo?: string };
-    // „profi2“ gibt es nicht mehr: alte Auswahl wird zu Profi.
-    if (Array.isArray(r.levels)) r.levels = r.levels.map((l) => ((l as string) === 'profi2' ? 'profi' : l));
-    let rules = r.rules ? sanitizeRules(r.rules) : d.rules;
-    // Ältere Speicherstände kannten nur die Pflichtsolo-Wahl.
-    if (!r.rules && (r.pflichtsolo === 'strafpunkte' || r.pflichtsolo === 'vorfuehrung')) rules = { ...rules, pflichtsolo: true, pflichtsoloMode: r.pflichtsolo };
-    // Ältere Speicherstände haben nur drei Computer: Die übrigen bekommen die Standardwerte.
-    const pad = <T,>(own: unknown, ok: readonly T[], std: T[]): T[] => (Array.isArray(own) && own.length >= 3 && own.every((x) => ok.includes(x as T)) ? std.map((x, i) => (own[i] as T | undefined) ?? x) : std);
-    return {
-      seats: SEAT_CHOICES.includes(r.seats ?? 0) ? r.seats! : d.seats,
-      rounds: [4, 8, 16].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
-      levels: pad(r.levels, BOT_LEVELS, d.levels),
-      styles: pad(r.styles, BOT_STYLES, d.styles),
-      rules,
-    };
-  } catch {
-    return d;
-  }
+  const d: SetupChoice = { seats: 4, rounds: 4, levels: Array<BotLevel>(BOTS_MAX).fill('mittel'), styles: Array<BotStyle>(BOTS_MAX).fill('normal'), rules: structuredClone(PRESETS[0]!.rules) };
+  const r = readJson<Partial<SetupChoice> & { pflichtsolo?: string }>(SETUP_KEY) ?? {};
+  // „profi2“ gibt es nicht mehr: alte Auswahl wird zu Profi.
+  if (Array.isArray(r.levels)) r.levels = r.levels.map((l) => ((l as string) === 'profi2' ? 'profi' : l));
+  let rules = r.rules ? sanitizeRules(r.rules) : d.rules;
+  // Ältere Speicherstände kannten nur die Pflichtsolo-Wahl.
+  if (!r.rules && (r.pflichtsolo === 'strafpunkte' || r.pflichtsolo === 'vorfuehrung')) rules = { ...rules, pflichtsolo: true, pflichtsoloMode: r.pflichtsolo };
+  // Ältere Speicherstände haben nur drei Computer: Die übrigen bekommen die Standardwerte.
+  const pad = <T,>(own: unknown, ok: readonly T[], std: T[]): T[] => (Array.isArray(own) && own.length >= 3 && own.every((x) => ok.includes(x as T)) ? std.map((x, i) => (own[i] as T | undefined) ?? x) : std);
+  return {
+    seats: SEAT_CHOICES.includes(r.seats ?? 0) ? r.seats! : d.seats,
+    rounds: [4, 8, 16].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
+    levels: pad(r.levels, BOT_LEVELS, d.levels),
+    styles: pad(r.styles, BOT_STYLES, d.styles),
+    rules,
+  };
 }
 
 export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: number, opts: RoundOptions) => void; onCancel: () => void }) {
@@ -116,11 +113,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          try {
-            localStorage.setItem(SETUP_KEY, JSON.stringify(choice));
-          } catch {
-            // egal
-          }
+          writeJson(SETUP_KEY, choice);
           onStart('Du', rounds, { seats: choice.seats, levels: choice.levels, styles: choice.styles, rules: choice.rules });
         }}
       >

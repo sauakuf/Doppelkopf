@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { readJson, readText, writeJson, writeText } from '../../storage';
 import type { SkatDeck } from './cards';
 
 /** Welches Spiel die App zeigt. Doppelkopf bleibt der Standard. */
@@ -11,21 +12,11 @@ export const GAMES: readonly { id: GameChoice; name: string; text: string }[] = 
 ];
 
 export function loadGameChoice(): GameChoice {
-  try {
-    const v = localStorage.getItem(GAME_KEY);
-    return v === 'skat' || v === 'bauernskat' ? v : 'doppelkopf';
-  } catch {
-    return 'doppelkopf';
-  }
+  const v = readText(GAME_KEY);
+  return v === 'skat' || v === 'bauernskat' ? v : 'doppelkopf';
 }
 
-export function saveGameChoice(g: GameChoice): void {
-  try {
-    localStorage.setItem(GAME_KEY, g);
-  } catch {
-    // egal
-  }
-}
+export const saveGameChoice = (g: GameChoice): void => writeText(GAME_KEY, g);
 
 export interface SkatPrefs {
   deck: SkatDeck;
@@ -41,12 +32,8 @@ const PREFS_KEY = 'skat.prefs.v1';
 const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true, bidInput: false };
 
 export function loadSkatPrefs(): SkatPrefs {
-  try {
-    const r = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<SkatPrefs>;
-    return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true };
-  } catch {
-    return DEFAULT;
-  }
+  const r = readJson<Partial<SkatPrefs>>(PREFS_KEY) ?? {};
+  return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true };
 }
 
 export function useSkatPrefs(): [SkatPrefs, (p: Partial<SkatPrefs>) => void] {
@@ -54,11 +41,7 @@ export function useSkatPrefs(): [SkatPrefs, (p: Partial<SkatPrefs>) => void] {
   const update = useCallback((p: Partial<SkatPrefs>) => {
     setPrefs((old) => {
       const n = { ...old, ...p };
-      try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(n));
-      } catch {
-        // egal
-      }
+      writeJson(PREFS_KEY, n);
       return n;
     });
   }, []);

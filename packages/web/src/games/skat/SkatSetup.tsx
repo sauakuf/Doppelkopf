@@ -16,6 +16,7 @@ import {
   tablePlaces,
 } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
+import { readJson, writeJson } from '../../storage';
 import { BAUERN_GAMES, BOT_NAMES, type SkatTableOptions } from './skat-table';
 
 /** Tischformen zur Auswahl. */
@@ -63,17 +64,13 @@ const PRESETS: { id: string; name: string; text: string; rules: RuleSet }[] = [
 const SETUP_KEY = 'skat.setup.v1';
 export function loadSetup(): SkatTableOptions {
   const d: SkatTableOptions = { rules: ISKO_RULES, rounds: 4, levels: ['mittel', 'mittel', 'mittel', 'mittel'], variant: 'normal' };
-  try {
-    const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SkatTableOptions>;
-    return {
-      rules: { ...ISKO_RULES, ...(r.rules ?? {}), bockTriggers: { ...ISKO_RULES.bockTriggers, ...(r.rules?.bockTriggers ?? {}) } },
-      rounds: [2, 4, 8, 12].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
-      levels: d.levels.map((l, i) => (Array.isArray(r.levels) && SKAT_BOT_LEVELS.includes(r.levels[i] as SkatBotLevel) ? r.levels[i]! : (r.levels?.[0] && SKAT_BOT_LEVELS.includes(r.levels[0]) ? r.levels[0] : l))),
-      variant: VARIANT_IDS.includes(r.variant as SkatVariant) ? r.variant : 'normal',
-    };
-  } catch {
-    return d;
-  }
+  const r = readJson<Partial<SkatTableOptions>>(SETUP_KEY) ?? {};
+  return {
+    rules: { ...ISKO_RULES, ...(r.rules ?? {}), bockTriggers: { ...ISKO_RULES.bockTriggers, ...(r.rules?.bockTriggers ?? {}) } },
+    rounds: [2, 4, 8, 12].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
+    levels: d.levels.map((l, i) => (Array.isArray(r.levels) && SKAT_BOT_LEVELS.includes(r.levels[i] as SkatBotLevel) ? r.levels[i]! : (r.levels?.[0] && SKAT_BOT_LEVELS.includes(r.levels[0]) ? r.levels[0] : l))),
+    variant: VARIANT_IDS.includes(r.variant as SkatVariant) ? r.variant : 'normal',
+  };
 }
 
 function Check({ label, checked, onChange, disabled, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; hint?: string }) {
@@ -98,7 +95,7 @@ export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { varia
     <>
       <div className="choices" role="group" aria-label="Regelvorlage">
         {PRESETS.map((p) => (
-          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange({ ...(JSON.parse(JSON.stringify(p.rules)) as RuleSet), ...five })}>
+          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange({ ...structuredClone(p.rules), ...five })}>
             <b>{p.name}</b>
             <span className="small">{p.text}</span>
           </button>
@@ -185,11 +182,7 @@ export function SkatSetup({ onStart, onCancel }: { onStart: (o: SkatTableOptions
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          try {
-            localStorage.setItem(SETUP_KEY, JSON.stringify(o));
-          } catch {
-            // egal
-          }
+          writeJson(SETUP_KEY, o);
           onStart(o);
         }}
       >
@@ -261,16 +254,12 @@ export interface BauernOptions {
 const BAUERN_SETUP_KEY = 'skat.bauern.setup.v1';
 export function loadBauernSetup(): BauernOptions {
   const d: BauernOptions = { rules: BAUERN_RULES, level: 'mittel', games: 10 };
-  try {
-    const r = JSON.parse(localStorage.getItem(BAUERN_SETUP_KEY) ?? '{}') as Partial<BauernOptions>;
-    return {
-      rules: { ...BAUERN_RULES, ...(r.rules ?? {}) },
-      level: BAUERN_BOT_LEVELS.includes(r.level as BauernBotLevel) ? r.level! : d.level,
-      games: (BAUERN_GAMES as readonly number[]).includes(r.games ?? -1) ? r.games! : d.games,
-    };
-  } catch {
-    return d;
-  }
+  const r = readJson<Partial<BauernOptions>>(BAUERN_SETUP_KEY) ?? {};
+  return {
+    rules: { ...BAUERN_RULES, ...(r.rules ?? {}) },
+    level: BAUERN_BOT_LEVELS.includes(r.level as BauernBotLevel) ? r.level! : d.level,
+    games: (BAUERN_GAMES as readonly number[]).includes(r.games ?? -1) ? r.games! : d.games,
+  };
 }
 
 /** Spiele je Partie (Setup und Online-Warteraum). */
@@ -316,11 +305,7 @@ export function BauernSetup({ onStart, onCancel }: { onStart: (o: BauernOptions)
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          try {
-            localStorage.setItem(BAUERN_SETUP_KEY, JSON.stringify(o));
-          } catch {
-            // egal
-          }
+          writeJson(BAUERN_SETUP_KEY, o);
           onStart(o);
         }}
       >

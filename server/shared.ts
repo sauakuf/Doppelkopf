@@ -1,0 +1,29 @@
+/** Kleine Helfer, die mehrere Teile des Servers brauchen. */
+
+/** Minimal-Typ für `ctx.storage.sql` der Durable Objects (und den Adapter im Testserver). */
+export interface SqlLike {
+  exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
+}
+
+/** Die Apps kommen von einem anderen Ursprung: Jeder darf die Antwort lesen. */
+export const CORS = { 'access-control-allow-origin': '*' };
+
+/** Antwort auf die Vorabanfrage (OPTIONS) vor einem POST mit JSON. */
+export const preflight = () => new Response(null, { headers: { ...CORS, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
+
+/** Text für HTML. */
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** Datum und Uhrzeit in deutscher Zeit. */
+export const shortTime = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
+
+/** Übersichtsseite für den Betreiber im Aussehen der App. */
+export function adminPage(title: string, width: number, css: string, body: string): Response {
+  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Doppelkopf · ${title}</title>
+<link rel="stylesheet" href="/fonts/fonts.css"><style>
+body{margin:0;background:#f1eadb;color:#2a2318;font:16px/1.45 'Alegreya Sans',system-ui,sans-serif;padding:20px}
+main{max-width:${width}px;margin:0 auto}h1{font:700 30px/1.1 'Alegreya SC',Georgia,serif;color:#8a6420;margin:0 0 4px}
+${css}
+</style></head><body><main>${body}</main></body></html>`;
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}

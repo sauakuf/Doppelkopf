@@ -1,5 +1,6 @@
 import type { RuleSet } from '@doppelkopf/engine';
 import { PRESETS, genitive, presetOf, rulesKey, sanitizeRules } from './rules';
+import { readJson, writeJson } from './storage';
 
 /** Ein eigenes Regelset, auf diesem Gerät gespeichert. `n` bleibt fest, auch wenn andere gelöscht werden. */
 export interface OwnRules {
@@ -11,24 +12,14 @@ export interface OwnRules {
 const KEY = 'doppelkopf.myrules.v1';
 
 export function loadOwnRules(): OwnRules[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown;
-    if (!Array.isArray(raw)) return [];
-    return raw
-      .filter((x): x is OwnRules => !!x && Number.isInteger(x.n) && x.n > 0 && typeof x.name === 'string')
-      .map((x) => ({ n: x.n, name: x.name.slice(0, 40), rules: sanitizeRules(x.rules) }));
-  } catch {
-    return [];
-  }
+  const raw = readJson<unknown>(KEY);
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is OwnRules => !!x && Number.isInteger(x.n) && x.n > 0 && typeof x.name === 'string')
+    .map((x) => ({ n: x.n, name: x.name.slice(0, 40), rules: sanitizeRules(x.rules) }));
 }
 
-export function saveOwnRules(list: OwnRules[]): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    // Speicher voll: nicht gespeichert
-  }
-}
+export const saveOwnRules = (list: OwnRules[]): void => writeJson(KEY, list);
 
 /** Neues Set anlegen; Nummer = höchste bisher vergebene plus eins. */
 export function addOwnRules(list: OwnRules[], name: string, rules: RuleSet): OwnRules[] {

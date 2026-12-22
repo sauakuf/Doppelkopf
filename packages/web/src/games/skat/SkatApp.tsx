@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
+import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from './GamePicker';
 import { GearMenu } from '../../components/GameScreen';
 import { SKAT_DECKS } from './cards';
@@ -26,18 +27,11 @@ import {
 } from './skat-table';
 
 const TUTORIAL_SEEN = 'skat.tutorial.v1';
-const seenTutorial = () => {
-  try {
-    return localStorage.getItem(TUTORIAL_SEEN) === '1';
-  } catch {
-    return true;
-  }
-};
 
-/** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
 /** Einstellungen aus Doppelkopf, die bei Skat wirken (die zweireihige Hand etwa lohnt bei zehn Karten nicht). */
 const SKAT_SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
 
+/** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
 export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean; onOnline: () => void }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
@@ -48,7 +42,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
   const [setupOpen, setSetupOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [tutorial, setTutorial] = useState<number | null>(() => (seenTutorial() ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
+  const [tutorial, setTutorial] = useState<number | null>(() => (seenBefore(TUTORIAL_SEEN) ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
   useEffect(() => saveSkatTable(skat), [skat]);
   // Beendete Liste in Statistik und Rangliste (einmal je Liste).
   useEffect(() => {
@@ -58,11 +52,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
   useEffect(() => saveBauernTable(bauern), [bauern]);
   const closeTutorial = () => {
     setTutorial(null);
-    try {
-      localStorage.setItem(TUTORIAL_SEEN, '1');
-    } catch {
-      // egal
-    }
+    writeFlag(TUTORIAL_SEEN, true);
   };
   const current = game === 'skat' ? skat : bauern;
   // Ohne laufendes Spiel gleich die Einstellungen zeigen (nach dem Tutorial).

@@ -33,8 +33,8 @@ import {
   skatBotAction,
   tablePlaces,
 } from '@doppelkopf/skat-engine';
-
 import { isMoreRounds } from '../../more-rounds';
+import { readJson, writeJson } from '../../storage';
 
 const SKAT_TABLE_KEY = 'skat.table.v1';
 const BAUERN_TABLE_KEY = 'skat.bauern.v1';
@@ -174,25 +174,11 @@ export function queueSkatLevel(t: SkatTable, player: number, level: SkatBotLevel
   return Object.keys(pendingLevels).length ? { ...rest, pendingLevels } : rest;
 }
 
-export function saveSkatTable(t: SkatTable | null): void {
-  try {
-    if (t) localStorage.setItem(SKAT_TABLE_KEY, JSON.stringify(t));
-    else localStorage.removeItem(SKAT_TABLE_KEY);
-  } catch {
-    // Speicher voll oder gesperrt: dann eben nicht.
-  }
-}
+export const saveSkatTable = (t: SkatTable | null): void => writeJson(SKAT_TABLE_KEY, t);
 
 export function loadSkatTable(): SkatTable | null {
-  try {
-    const raw = localStorage.getItem(SKAT_TABLE_KEY);
-    if (!raw) return null;
-    const t = JSON.parse(raw) as SkatTable;
-    if (!t.session || !t.game || !t.next) return null;
-    return t;
-  } catch {
-    return null;
-  }
+  const t = readJson<SkatTable>(SKAT_TABLE_KEY);
+  return t?.session && t.game && t.next ? t : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -280,22 +266,9 @@ export function queueBauernLevel(t: BauernTable, level: BauernBotLevel): BauernT
   return level === t.level ? rest : { ...rest, pendingLevel: level };
 }
 
-export function saveBauernTable(t: BauernTable | null): void {
-  try {
-    if (t) localStorage.setItem(BAUERN_TABLE_KEY, JSON.stringify(t));
-    else localStorage.removeItem(BAUERN_TABLE_KEY);
-  } catch {
-    // egal
-  }
-}
+export const saveBauernTable = (t: BauernTable | null): void => writeJson(BAUERN_TABLE_KEY, t);
 
 export function loadBauernTable(): BauernTable | null {
-  try {
-    const raw = localStorage.getItem(BAUERN_TABLE_KEY);
-    if (!raw) return null;
-    const t = JSON.parse(raw) as BauernTable;
-    return t.game && t.totals ? t : null;
-  } catch {
-    return null;
-  }
+  const t = readJson<BauernTable>(BAUERN_TABLE_KEY);
+  return t?.game && t.totals ? t : null;
 }

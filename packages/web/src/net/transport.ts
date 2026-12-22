@@ -5,7 +5,7 @@
  *   (PeerJS); danach laufen die Daten direkt. Klappt in manchen Netzen nicht.
  * - `server`: über einen kleinen eigenen Server, der Nachrichten nur weiterreicht (siehe server/).
  */
-import { withKey } from '../beta';
+import { normServer, withKey } from '../beta';
 import type { CardGame } from './protocol';
 
 export interface Link {
@@ -317,7 +317,7 @@ export async function joinHost(cfg: NetConfig, code: string, secret = false, gam
 }
 
 function serverBase(cfg: NetConfig): string {
-  const u = cfg.serverUrl.trim().replace(/\/+$/, '');
+  const u = normServer(cfg.serverUrl);
   if (!u) throw new Error('Keine Serveradresse eingetragen (Einstellungen → Online).');
   return u.replace(/^http/, 'ws');
 }

@@ -1,4 +1,5 @@
 import { type AnnouncementLevel, levelIndex } from '@doppelkopf/engine';
+import { readText, writeText } from './storage';
 
 /**
  * Stärke einer Ansage-Meldung, 0–5: steigt mit der Stufe (Re/Kontra bis schwarz)
@@ -50,21 +51,11 @@ export const REMINDER_SOUNDS: readonly ReminderSound[] = [
 
 /** Stummschalter am Tisch: gilt für diesen Tab, bis er wieder ausgeschaltet wird (auch nach Neuladen). */
 const MUTE_KEY = 'doppelkopf.muted';
-let muted = (() => {
-  try {
-    return sessionStorage.getItem(MUTE_KEY) === '1';
-  } catch {
-    return false;
-  }
-})();
+let muted = readText(MUTE_KEY, 'sessionStorage') === '1';
 export const isMuted = () => muted;
 export function setMuted(on: boolean): void {
   muted = on;
-  try {
-    sessionStorage.setItem(MUTE_KEY, on ? '1' : '0');
-  } catch {
-    // egal
-  }
+  writeText(MUTE_KEY, on ? '1' : null, 'sessionStorage');
 }
 
 /** Tonausgabe, beim ersten Gebrauch gestartet. Wirft, wenn es keine gibt. */

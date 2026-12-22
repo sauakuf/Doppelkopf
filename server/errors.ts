@@ -1,8 +1,10 @@
 /**
  * Fehlerberichte der Mitspieler und des Servers: ein Durable Object (SQLite), höchstens 500 Einträge.
  * POST /errors nimmt einen Bericht an (JSON, siehe packages/web/src/error-report.ts),
- * GET /errors zeigt die letzten Berichte als Seite (hinter dem Beta-Passwort), ?format=json als JSON.
+ * GET /errors zeigt die letzten Berichte als Seite (nur für den Betreiber, siehe `adminGate` in worker.ts), ?format=json als JSON.
  */
+import { adminPage, esc, shortTime } from './shared';
+
 const KEEP = 500;
 
 export interface StoredError {
@@ -45,35 +47,28 @@ export class ErrorLog {
       return new Response('ok');
     }
     const rows = this.sql
-      .exec<{ id: number; at: string; kind: string; message: string; stack: string; at_where: string; page: string; agent: string; context: string; count: number }>(`SELECT * FROM errors ORDER BY at DESC LIMIT 200`)
-      .toArray()
-      .map((r) => ({ id: r.id, at: r.at, kind: r.kind, message: r.message, stack: r.stack, where: r.at_where, page: r.page, agent: r.agent, context: r.context, count: r.count }) satisfies StoredError);
+      .exec(`SELECT id, at, kind, message, stack, at_where AS "where", page, agent, context, count FROM errors ORDER BY at DESC LIMIT 200`)
+      .toArray() as unknown as StoredError[];
     if (url.searchParams.get('format') === 'json') return Response.json(rows, { headers: { 'cache-control': 'no-store' } });
-    return new Response(errorsPage(rows), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    return errorsPage(rows);
   }
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const KIND: Record<string, string> = { error: 'Fehler', promise: 'Fehler (async)', react: 'Absturz der Oberfläche', net: 'Verbindung', server: 'Server' };
 
-function errorsPage(rows: StoredError[]): string {
-  const time = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
+function errorsPage(rows: StoredError[]): Response {
   const items = rows.length
     ? rows
         .map(
-          (r) => `<article><header><b>${esc(KIND[r.kind] ?? r.kind)}</b> · ${esc(time(r.at))}${r.count > 1 ? ` · ${r.count}×` : ''}${r.context ? ` · ${esc(r.context)}` : ''}</header>
+          (r) => `<article><header><b>${esc(KIND[r.kind] ?? r.kind)}</b> · ${esc(shortTime(r.at))}${r.count > 1 ? ` · ${r.count}×` : ''}${r.context ? ` · ${esc(r.context)}` : ''}</header>
 <p class="msg">${esc(r.message)}</p>
 <details><summary>Details</summary><pre>${esc([r.where && `Stelle: ${r.where}`, r.page && `Seite: ${r.page}`, r.agent && `Gerät: ${r.agent}`, r.stack].filter(Boolean).join('\n'))}</pre></details></article>`,
         )
         .join('\n')
     : '<p>Keine Fehler gemeldet. Gut so.</p>';
-  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Doppelkopf · Fehlerberichte</title>
-<link rel="stylesheet" href="/fonts/fonts.css"><style>
-body{margin:0;background:#f1eadb;color:#2a2318;font:16px/1.45 'Alegreya Sans',system-ui,sans-serif;padding:20px}
-main{max-width:860px;margin:0 auto}h1{font:700 30px/1.1 'Alegreya SC',Georgia,serif;color:#8a6420;margin:0 0 4px}
-article{background:#f6efdf;border-radius:12px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 8px rgba(60,45,20,.12)}
-header{color:#6a5f48;font-size:14px}.msg{margin:6px 0;font-weight:600;word-break:break-word}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#fff;padding:8px;border-radius:8px}
-</style></head><body><main><h1>Fehlerberichte</h1><p><a href="/stats" style="color:#1d5537;font-weight:700">Zur Nutzungsübersicht</a></p><p>Die letzten ${rows.length} Meldungen (gleiche Fehler am selben Tag zusammengefasst, Zeiten deutscher Zeit).</p>${items}</main></body></html>`;
+  const css = `article{background:#f6efdf;border-radius:12px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 8px rgba(60,45,20,.12)}
+header{color:#6a5f48;font-size:14px}.msg{margin:6px 0;font-weight:600;word-break:break-word}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#fff;padding:8px;border-radius:8px}`;
+  return adminPage('Fehlerberichte', 860, css, `<h1>Fehlerberichte</h1><p><a href="/stats" style="color:#1d5537;font-weight:700">Zur Nutzungsübersicht</a></p><p>Die letzten ${rows.length} Meldungen (gleiche Fehler am selben Tag zusammengefasst, Zeiten deutscher Zeit).</p>${items}`);
 }
 
 /** Bericht an das Fehlerprotokoll (vom Server selbst). */
