@@ -7,12 +7,16 @@ import { trickSummary } from '../src/a11y';
 import { MAX_WATCHERS } from '../src/net/room';
 import { viewFor } from '../src/net/redact';
 import { SecretTable, type SocketLike } from '../src/net/secret-table';
-import type { ToClient, ToHost } from '../src/net/protocol';
+import type { Look, ToClient, ToHost } from '../src/net/protocol';
 import { Final, Result } from '../src/components/Results';
 import { Opponent, Watching } from '../src/components/Seats';
 import { WatchersNote } from '../src/components/Watchers';
 import { DEFAULT_PREFS } from '../src/prefs';
 import { PrefsCtx } from '../src/prefs-context';
+import { ISKO_RULES, applyAction, cardId as skatId, createRng, formatOf, legalBids, legalCalls, partnerOf, skatBotAction } from '@doppelkopf/skat-engine';
+import { type OnlineSkatTable, newOnlineSkatTable, skatViewFor, skatViewForWatcher } from '../src/games/skat/skat-online';
+import { skatCardLabel } from '../src/games/skat/cards';
+import { SkatBoard } from '../src/games/skat/SkatScreen';
 
 const html = (el: React.ReactElement) => renderToStaticMarkup(<PrefsCtx.Provider value={DEFAULT_PREFS}>{el}</PrefsCtx.Provider>);
 
@@ -184,7 +188,7 @@ describe('Zuschauen am Online-Tisch', () => {
     expect(ben.state().table).toEqual(till.state().table);
   });
 
-  it('Mitspieler bleiben Mitspieler; Rückkehr behält die Auswahl; es gibt eine Obergrenze; Skat lehnt ab', () => {
+  it('Mitspieler bleiben Mitspieler; Rückkehr behält die Auswahl; es gibt eine Obergrenze; Bauernskat lehnt ab', () => {
     const t = start();
     // Wer schon einen Platz hat, bekommt mit „Zuschauen“ keine fremden Karten.
     const anna = connect(t.table, { name: 'Anna', watch: true });
@@ -200,8 +204,8 @@ describe('Zuschauen am Online-Tisch', () => {
     for (let i = 1; i < MAX_WATCHERS; i++) expect(connect(t.table, { name: `Z${i}`, watch: true }).bye()).toBeUndefined();
     expect(connect(t.table, { name: 'Zuviel', watch: true }).bye()).toContain('genug');
     expect(connect(t.table, { name: 'Cleo' }).bye()).toContain('„Zuschauen“');
-    const skat = new SecretTable(t.clock, undefined, undefined, undefined, 'skat');
-    expect(connect(skat, { name: 'Ben', watch: true }).bye()).toContain('nur beim Doppelkopf');
+    const bauern = new SecretTable(t.clock, undefined, undefined, undefined, 'bauernskat');
+    expect(connect(bauern, { name: 'Ben', watch: true }).bye()).toContain('Bauernskat');
   });
 
   it('Anzeige: offene Karten nur, wo sie erlaubt sind, und nichts klingt nach „Du“', () => {
@@ -231,5 +235,121 @@ describe('Zuschauen am Online-Tisch', () => {
     const end = html(<Final table={done} onRestart={() => {}} />);
     expect(end).toContain('Till');
     expect(end).not.toContain('Legacy');
+  });
+});
+
+describe('Zuschauen am Skat-Tisch', () => {
+  const plain = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+  const skatOf = (s: State) => s.table as unknown as OnlineSkatTable;
+
+  function startSkat(names = ['Till', 'Anna'], extra: Partial<Extract<ToHost, { t: 'start' }>> = {}) {
+    const c = fakeClock();
+    const table = new SecretTable(c.clock, undefined, undefined, undefined, 'skat');
+    const people = names.map((name) => connect(table, { name }));
+    people[0]!.send({ t: 'start', rounds: 2, level: 'leicht', ...extra });
+    return { ...c, table, people, core: table.skat! };
+  }
+
+  /** Bis zum Spielende: Menschen über ihre Verbindung (mit den Zügen eines Computers), Computer über die Uhr. */
+  function playSkat(t: ReturnType<typeof startSkat>, each: () => void = () => {}) {
+    const rng = createRng(3);
+    for (let i = 0; i < 400 && t.core.table.game.phase !== 'finished'; i++) {
+      each();
+      const g = t.core.table.game;
+      const p = t.core.table.next.seatPlayers[g.turn!]!;
+      if (p >= t.people.length) t.step();
+      else t.people[p]!.send({ t: 'act', action: skatBotAction(g, g.turn!, 'leicht', rng) as never });
+    }
+    expect(t.core.table.game.phase).toBe('finished');
+  }
+
+  const board = (s: State) => {
+    const noop = () => {};
+    return html(<SkatBoard table={skatOf(s)} me={-1} look={s.look} lookPicker="Wahl" act={noop} onNext={noop} onMore={noop} onSheet={noop} onHelp={noop} deck="franzoesisch" />);
+  };
+
+  it('kommt ins laufende Spiel, sieht alle Karten samt Skat oder genau die Sicht einer Person', () => {
+    const t = startSkat();
+    const ben = connect(t.table, { name: 'Ben', watch: true });
+    expect(ben.got.find((m) => m.t === 'welcome')).toEqual({ t: 'welcome', player: -1, game: 'skat' });
+    playSkat(t, () => {
+      const real = t.core.table;
+      ben.send({ t: 'look', look: 'all' });
+      expect(ben.state().look).toBe('all');
+      expect(skatOf(ben.state())).toEqual(plain({ ...real, seed: 0 }));
+      ben.send({ t: 'look', look: 1 });
+      expect(ben.state().look).toBe(1);
+      // Nicht mehr, als Anna selbst sieht.
+      expect(skatOf(ben.state())).toEqual(plain(skatViewFor(real, 1)));
+      expect(ben.state().table).toEqual(t.people[1]!.state().table);
+      expect(skatOf(t.people[0]!.state())).toEqual(plain(skatViewFor(real, 0)));
+    });
+    expect(t.people[0]!.state().watchers).toEqual([{ name: 'Ben', look: 1 }]);
+    // Der Zuschauer entscheidet nichts und hält das nächste Spiel nicht auf.
+    const end = board(ben.state());
+    expect(end).toContain('Spielliste');
+    expect(end).not.toContain('Nächstes Spiel');
+    ben.send({ t: 'ready', game: 0 });
+    expect(t.core.ready).toEqual([]);
+    for (const p of t.people) p.send({ t: 'ready', game: 0 });
+    expect(t.core.table.session.games.length).toBe(1);
+  });
+
+  it('kann nichts auslösen, und wer eröffnet hat, schaltet das Zuschauen aus', () => {
+    const t = startSkat();
+    const ben = connect(t.table, { name: 'Ben', watch: true });
+    const before = t.core.table;
+    const g = before.game;
+    ben.send({ t: 'act', action: skatBotAction(g, g.turn!, 'leicht', createRng(1)) as never });
+    ben.send({ t: 'more', rounds: 2 });
+    ben.send({ t: 'watching', on: false });
+    expect(t.core.table).toBe(before);
+    expect(ben.isClosed()).toBe(false);
+    t.people[0]!.send({ t: 'watching', on: false });
+    expect(ben.bye()).toContain('keine Zuschauer');
+    expect(connect(t.table, { name: 'Cleo' }).bye()).not.toContain('„Zuschauen“');
+    t.people[0]!.send({ t: 'watching', on: true });
+    expect(connect(t.table, { name: 'Cleo' }).bye()).toContain('„Zuschauen“');
+  });
+
+  it('Anzeige: alle Hände und der Skat offen, sonst nur die gewählte Person unten; wer aussetzt, zeigt keine', () => {
+    const t = startSkat(['Till', 'Anna', 'Cleo', 'Dora']);
+    const ben = connect(t.table, { name: 'Ben', watch: true });
+    const { game, next, session } = t.core.table;
+    const all = board(ben.state());
+    expect(all.match(/Karten von /g)).toHaveLength(3);
+    for (const c of game.skat) expect(all).toContain(`aria-label="${skatCardLabel(c, 'franzoesisch')}"`);
+    expect(all).toContain('Wahl');
+    expect(all).toContain('gibt und setzt aus');
+    expect(all).not.toContain('Du ');
+    ben.send({ t: 'look', look: next.seatPlayers[1]! });
+    const one = board(ben.state());
+    expect(one.match(/Karten von /g)).toHaveLength(1);
+    expect(one).toContain(`openhand fan" role="group" aria-label="Karten von ${session.players[next.seatPlayers[1]!]!.name}"`);
+    for (const c of game.hands[1]!) expect(one).toContain(`aria-label="${skatCardLabel(c, 'franzoesisch')}"`);
+    ben.send({ t: 'look', look: [0, 1, 2, 3].find((p) => !next.seatPlayers.includes(p))! });
+    expect(board(ben.state())).not.toContain('Karten von ');
+    expect(new Set(skatOf(ben.state()).game.hands.flat().map(skatId)).size).toBe(1);
+  });
+
+  it('zu fünft mit Partner: wer alle Karten sieht, sieht den Partner sofort, sonst nur beim Partner selbst', () => {
+    const names = ['Till', 'Anna', 'Cleo', 'Dora', 'Emil'];
+    let t = newOnlineSkatTable(names, { rules: { ...ISKO_RULES, partner: true }, rounds: 1, level: 'leicht', variant: 'fuenf-alle-spielen' }, 3, 0);
+    const act = (a: Parameters<typeof applyAction>[1]) => (t = { ...t, game: applyAction(t.game, a) });
+    while (t.game.phase === 'bidding') {
+      const seat = t.game.turn!;
+      act(t.game.bidding.awaitingAnswer || t.game.bidding.value ? { type: 'pass', seat } : { type: 'bid', seat, value: legalBids(t.game)[0]! });
+    }
+    const seat = t.game.soloist!;
+    act({ type: 'pickup', seat });
+    act({ type: 'discard', seat, cards: t.game.hands[seat]!.filter((c) => c.rank !== 'A').slice(0, formatOf(t.game).skatSize).map(skatId) });
+    const ruf = legalCalls(t.game, seat, { kind: 'grand', hand: false })[0]!;
+    act({ type: 'declare', seat, declaration: { kind: 'grand', hand: false, schneider: false, schwarz: false, ouvert: false, ruf } });
+    const partner = partnerOf(t.game)!;
+    const seen = (look: Look) => board({ table: skatViewForWatcher(t, look), look } as unknown as State);
+    const shows = (look: Look) => seen(look).includes('>Partner<');
+    expect(shows('all')).toBe(true);
+    for (let s = 0; s < 5; s++) expect(shows(t.next.seatPlayers[s]!)).toBe(s === partner);
+    expect(seen('all')).toContain('Gedrückt');
   });
 });

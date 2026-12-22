@@ -1,7 +1,5 @@
 /** Zuschauer am Online-Tisch: wer zuschaut (für alle sichtbar), erlauben oder nicht, und wessen Karten man sieht. */
 import type { Look, WatchInfo } from '../net/protocol';
-import type { Table } from '../useTable';
-import { sittersOf } from '../table-info';
 import { Check, Select } from './Field';
 
 /** „Anna (alle Karten)“ bzw. „Anna (Karten von Ben)“. */
@@ -47,15 +45,14 @@ export function WatchAllowedButton({ info, onChange }: { info: WatchInfo; onChan
   return <button onClick={() => onChange(!on)}>{on ? 'Zuschauer nicht mehr erlauben' : 'Zuschauer erlauben'}</button>;
 }
 
-/** Unten am Tisch, wenn man nur zuschaut: wessen Karten offen liegen. */
-export function LookPicker({ table, look, onLook }: { table: Table; look: Look; onLook: (l: Look) => void }) {
-  const out = sittersOf(table);
+/** Unten am Tisch, wenn man nur zuschaut: wessen Karten offen liegen. `out`: wer in diesem Spiel aussetzt. */
+export function LookPicker({ players, out, look, onLook }: { players: readonly { name: string }[]; out: readonly number[]; look: Look; onLook: (l: Look) => void }) {
   return (
     <>
-      <span>{look !== 'all' && out.includes(look) ? `Du schaust zu. ${table.session.players[look]!.name} setzt dieses Spiel aus.` : 'Du schaust zu.'}</span>
+      <span>{look !== 'all' && out.includes(look) ? `Du schaust zu. ${players[look]!.name} setzt dieses Spiel aus.` : 'Du schaust zu.'}</span>
       <label className="look">
         Karten zeigen
-        <Select value={look} options={[['all', 'von allen'], ...table.session.players.map((p, i) => [i, `nur von ${p.name}`] as const)]} onChange={onLook} />
+        <Select value={look} options={[['all', 'von allen'], ...players.map((p, i) => [i, `nur von ${p.name}`] as const)]} onChange={onLook} />
       </label>
     </>
   );

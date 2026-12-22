@@ -176,13 +176,13 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join()}>
           Beitreten
         </button>
-        {!game && (
+        {game !== 'bauernskat' && (
           <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join(true)}>
             Zuschauen
           </button>
         )}
       </div>
-      {!game && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
+      {game !== 'bauernskat' && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
       {!name && <p className="small">Gib zuerst deinen Namen ein.</p>}
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}
