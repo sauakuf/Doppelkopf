@@ -1,5 +1,5 @@
 import { type Browser, type Page, expect, test } from '@playwright/test';
-import { freshStart } from './helpers';
+import { fastBots, freshStart } from './helpers';
 
 /**
  * Online „Kurz weg“: Ein Mitspieler bittet über das Zahnrad-Menü, dass ein Computer für ihn spielt; der
@@ -90,6 +90,9 @@ test('Kurz weg: Computer spielt nach Zustimmung für den Spieler, bis er zurück
   for (const p of [host.page, guest.page]) await expect(p.locator('.online-chip')).toContainText(code);
   // Alle sehen zuerst die Regeln des Tisches.
   for (const p of [host.page, guest.page]) await p.getByRole('button', { name: 'Los geht’s' }).click();
+
+  // Die Computer ziehen am Gerät des Gastgebers: dort das Tempo stellen.
+  await fastBots(host.page);
 
   // Anna muss kurz weg und fragt; Till stimmt zu.
   await askBrb(guest.page);

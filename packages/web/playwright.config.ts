@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: 'e2e',
   timeout: 180_000,
   fullyParallel: true,
+  // Die Tests warten meist (Pausen der Computergegner), deshalb auf GitHub alle Kerne statt nur der Hälfte.
+  workers: process.env.CI ? '100%' : undefined,
   retries: 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
