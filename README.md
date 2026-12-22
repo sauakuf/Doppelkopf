@@ -27,6 +27,12 @@ zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten läs
 `packages/web/src/games/schafkopf`. Blatt, Tempo und Tipp-Knopf teilt es sich mit Skat (`skat-prefs.ts`), der Online-Tisch
 nutzt denselben Kern (`TableHost`). Zählt nicht für die Rangliste, kein Zuschauen.
 
+**Mau-Mau** (`packages/web/src/games/maumau`): zu zweit bis zu sechst (ab fünf mit zwei Blättern), gegen Computer oder online
+über alle drei Wege. 7: zwei ziehen, 8: aussetzen, Bube: Farbe wünschen; weitere Regeln einstellbar (`MauRules`). `engine.ts`
+und `bot.ts` sind reine Spiellogik (Leicht zufällig, Mittel Faustregeln, Schwer 100 Probespiele je Karte), `mau-table.ts` ist die
+Partie mit Minuspunkten, `mau-online.ts` der Online-Tisch (`mauView`: fremde Karten und Stapel verlassen den Gastgeber
+nicht). Zählt nicht für die Rangliste.
+
 ## Spiellogik (`@doppelkopf/engine`)
 
 Reines TypeScript ohne Laufzeitabhängigkeiten, läuft im Browser, in Node und in

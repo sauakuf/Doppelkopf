@@ -17,8 +17,18 @@ export interface WatchInfo {
 }
 
 /** Spiele am Online-Tisch neben Doppelkopf (ohne Angabe läuft Doppelkopf). */
-export type CardGame = 'skat' | 'bauernskat' | 'schafkopf';
-export const cardGame = (x: unknown): CardGame | undefined => (x === 'skat' || x === 'bauernskat' || x === 'schafkopf' ? x : undefined);
+export type CardGame = 'skat' | 'bauernskat' | 'schafkopf' | 'maumau';
+/** Name, Höchstzahl der Menschen und Text beim Eröffnen. Skat: fünf nur bei Skat zu fünft. */
+export const CARD_GAMES: Record<CardGame, { name: string; maxPlayers: number; seats: string }> = {
+  skat: { name: 'Skat', maxPlayers: 5, seats: 'bis zu vier Spieler' },
+  bauernskat: { name: 'Bauernskat', maxPlayers: 2, seats: 'zwei Spieler' },
+  schafkopf: { name: 'Schafkopf', maxPlayers: 4, seats: 'bis zu vier Spieler' },
+  maumau: { name: 'Mau-Mau', maxPlayers: 6, seats: 'bis zu sechs Spieler' },
+};
+export const cardGame = (x: unknown): CardGame | undefined => (Object.keys(CARD_GAMES).includes(x as string) ? (x as CardGame) : undefined);
+
+/** Zuschauen gibt es bei Doppelkopf und Skat. Bei Bauernskat kennt auch der Besitzer seine verdeckten Karten nicht. */
+export const canWatch = (game?: CardGame): boolean => !game || game === 'skat';
 
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =

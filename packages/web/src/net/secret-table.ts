@@ -3,11 +3,13 @@ import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import { type Link, buffered } from './transport';
-import type { CardGame } from './protocol';
+import { CARD_GAMES, type CardGame } from './protocol';
 import { BAUERN_PLAYERS, BauernHostCore, type SavedBauernCore, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../games/skat/bauern-online';
-import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
-import { SCHAFKOPF_PLAYERS, type SavedSchafkopfCore, SchafkopfHostCore, newOnlineTable as newOnlineSchafkopf } from '../games/schafkopf/online';
+import { type SavedSkatCore, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
+import { type SavedSchafkopfCore, SchafkopfHostCore, newOnlineTable as newOnlineSchafkopf } from '../games/schafkopf/online';
 import { sanitizeLevel as schafkopfLevel, sanitizeRounds as schafkopfRounds, sanitizeRules as schafkopfRules } from '../games/schafkopf/table';
+import { MauHostCore, type SavedMauCore } from '../games/maumau/mau-online';
+import { newMauTable, sanitizeMauOptions } from '../games/maumau/mau-table';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -36,13 +38,14 @@ export interface FinishedGame {
 /** Gespeicherter Server-Tisch (nur laufende Spiele; die Wartephase wird nicht gespeichert). */
 export interface SavedSecret {
   v: 1;
-  /** Skat oder Bauernskat statt Doppelkopf (dann steht der Stand in `skat` bzw. `bauern`). */
+  /** Anderes Spiel statt Doppelkopf (dann steht der Stand in `skat`, `bauern`, `schafkopf` bzw. `mau`). */
   game?: CardGame;
   room: SavedRoom;
   core?: SavedCore;
   skat?: SavedSkatCore;
   bauern?: SavedBauernCore;
   schafkopf?: SavedSchafkopfCore;
+  mau?: SavedMauCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
 }
@@ -64,6 +67,8 @@ export class SecretTable {
   bauern: BauernHostCore | null = null;
   /** Schafkopf-Tisch (wenn mit `game: 'schafkopf'` eröffnet). Zählt nicht für die Rangliste. */
   schafkopf: SchafkopfHostCore | null = null;
+  /** Mau-Mau-Tisch (wenn mit `game: 'maumau'` eröffnet). Zählt nicht für die Rangliste. */
+  mau: MauHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -84,11 +89,17 @@ export class SecretTable {
       '',
       {
         start: (setup) => {
-          if (this.core || this.skat || this.bauern || this.schafkopf) return;
+          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau) return;
           if (this.game === 'schafkopf') {
             const names = this.room.names();
             this.humans = new Set(names);
             this.wireSchafkopf(new SchafkopfHostCore(this.room, newOnlineSchafkopf(names, { rules: schafkopfRules(setup.rules), rounds: schafkopfRounds(setup.rounds), level: schafkopfLevel(setup.level), tips: setup.tips.length > 0 }), this.clock));
+            return;
+          }
+          if (this.game === 'maumau') {
+            const names = this.room.names();
+            this.humans = new Set(names);
+            this.wireMau(new MauHostCore(this.room, newMauTable(names, sanitizeMauOptions({ ...setup, games: setup.rounds })), this.clock));
             return;
           }
           if (this.game === 'bauernskat') {
@@ -111,7 +122,7 @@ export class SecretTable {
           this.wire(core);
         },
       },
-      { remoteHost: true, ...(game ? { game, maxPlayers: game === 'skat' ? SKAT_MAX_PLAYERS : game === 'schafkopf' ? SCHAFKOPF_PLAYERS : BAUERN_PLAYERS } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
+      { remoteHost: true, ...(game ? { game, maxPlayers: CARD_GAMES[game].maxPlayers } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
   }
 
@@ -157,6 +168,12 @@ export class SecretTable {
     this.scheduleSave();
   }
 
+  private wireMau(mau: MauHostCore) {
+    mau.subscribe(() => this.scheduleSave());
+    this.mau = mau;
+    this.scheduleSave();
+  }
+
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       const s = unbookedPart(t.session);
@@ -182,6 +199,7 @@ export class SecretTable {
     if (this.skat) return { ...base, game: 'skat', skat: this.skat.snapshot() };
     if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
     if (this.schafkopf) return { ...base, game: 'schafkopf', schafkopf: this.schafkopf.snapshot() };
+    if (this.mau) return { ...base, game: 'maumau', mau: this.mau.snapshot() };
     return this.core && { ...base, core: this.core.snapshot() };
   }
 
@@ -194,6 +212,7 @@ export class SecretTable {
     if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
     else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
     else if (saved.game === 'schafkopf') t.wireSchafkopf(SchafkopfHostCore.restore(t.room, saved.schafkopf!, clock));
+    else if (saved.game === 'maumau') t.wireMau(MauHostCore.restore(t.room, saved.mau!, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -244,6 +263,7 @@ export class SecretTable {
     this.skat?.stop();
     this.bauern?.stop();
     this.schafkopf?.stop();
+    this.mau?.stop();
     if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
     this.saveTimer = null;
     this.save = undefined;
