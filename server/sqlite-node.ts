@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import type { SqlLike } from './league';
+import type { SqlLike } from './shared';
 
 interface Stmt {
   all(...b: unknown[]): unknown[];

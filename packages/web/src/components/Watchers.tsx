@@ -2,6 +2,7 @@
 import type { Look, WatchInfo } from '../net/protocol';
 import type { Table } from '../useTable';
 import { sittersOf } from '../table-info';
+import { Check, Select } from './Field';
 
 /** „Anna (alle Karten)“ bzw. „Anna (Karten von Ben)“. */
 function watcherText(w: { name: string; look: Look }, players: readonly { name: string }[], me: number): string {
@@ -31,10 +32,9 @@ export function WatchAllowed({ info, onChange }: { info: WatchInfo; onChange: (o
   return (
     <>
       <h3 className="sub">Zuschauer</h3>
-      <label className="check">
-        <input type="checkbox" checked={info.watchAllowed !== false} onChange={(e) => onChange(e.target.checked)} />
+      <Check checked={info.watchAllowed !== false} onChange={onChange}>
         Freunde dürfen zuschauen
-      </label>
+      </Check>
       <p className="small">Wer mit dem Code zuschaut, kann alle Karten sehen. Am Tisch steht für alle, wer zuschaut und wessen Karten er sieht.</p>
       <LobbyWatchers info={info} />
     </>
@@ -55,14 +55,7 @@ export function LookPicker({ table, look, onLook }: { table: Table; look: Look; 
       <span>{look !== 'all' && out.includes(look) ? `Du schaust zu. ${table.session.players[look]!.name} setzt dieses Spiel aus.` : 'Du schaust zu.'}</span>
       <label className="look">
         Karten zeigen
-        <select value={String(look)} onChange={(e) => onLook(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
-          <option value="all">von allen</option>
-          {table.session.players.map((p, i) => (
-            <option key={i} value={i}>
-              nur von {p.name}
-            </option>
-          ))}
-        </select>
+        <Select value={look} options={[['all', 'von allen'], ...table.session.players.map((p, i) => [i, `nur von ${p.name}`] as const)]} onChange={onLook} />
       </label>
     </>
   );

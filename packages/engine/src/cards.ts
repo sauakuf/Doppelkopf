@@ -33,7 +33,10 @@ export const sameCard = (a: Card, b: Card): boolean =>
   a.suit === b.suit && a.rank === b.rank && a.copy === b.copy;
 
 /** Gleiche Farbe und gleicher Wert (Exemplar egal). */
-export const sameFace = (a: Card, b: Card): boolean => a.suit === b.suit && a.rank === b.rank;
+export const sameFace = (a: Pick<Card, 'suit' | 'rank'>, b: Pick<Card, 'suit' | 'rank'>): boolean => a.suit === b.suit && a.rank === b.rank;
+
+/** Gleiche Karten (zwei Exemplare) nur einmal. */
+export const distinctFaces = (cards: readonly Card[]): Card[] => cards.filter((c, i) => cards.findIndex((d) => sameFace(c, d)) === i);
 
 const EYES: Record<Rank, number> = { A: 11, '10': 10, K: 4, D: 3, B: 2, '9': 0 };
 

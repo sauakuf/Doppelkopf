@@ -1,4 +1,4 @@
-import { type Card, type Rank, type Suit, SUITS, sameFace } from './cards.js';
+import { type Card, type Rank, type Suit, SUITS, eyes, sameFace } from './cards.js';
 
 /**
  * Soloarten.
@@ -116,12 +116,20 @@ const isDulle = (c: Card, scheme: TrumpScheme) => c.suit === 'herz' && c.rank ==
  * Karten, die weder Trumpf noch die ausgespielte Farbe sind, haben Stärke -1.
  */
 function strength(card: Card, led: PlaySuit, scheme: TrumpScheme, promoted: readonly Face[]): number {
-  const pi = promoted.findIndex((p) => p.suit === card.suit && p.rank === card.rank);
+  const pi = promoted.findIndex((p) => sameFace(p, card));
   if (pi >= 0) return 2000 - pi;
   const ti = trumpIndex(card, scheme);
   if (ti >= 0) return 1000 - ti;
   if (card.suit !== led) return -1;
   return 100 - SIDE_ORDER.indexOf(card.rank);
+}
+
+/** Stärke einer Karte unabhängig vom Stich (höher ist stärker): Schweine ab 1990, Trümpfe bis 1000, Fehl nach Augen. */
+export function cardPower(card: Card, scheme: TrumpScheme, promoted: readonly Face[]): number {
+  const pi = promoted.findIndex((p) => sameFace(p, card));
+  if (pi >= 0) return 2000 - pi;
+  const ti = trumpIndex(card, scheme);
+  return ti >= 0 ? 1000 - ti : eyes(card);
 }
 
 /**
@@ -157,7 +165,7 @@ export function legalCards(hand: readonly Card[], trickSoFar: readonly Card[], s
 export function sortHand(hand: readonly Card[], scheme: TrumpScheme, promoted: readonly Face[] = []): Card[] {
   const suitOrder: Suit[] = ['kreuz', 'pik', 'herz', 'karo'];
   const key = (c: Card) => {
-    const pi = promoted.findIndex((p) => p.suit === c.suit && p.rank === c.rank);
+    const pi = promoted.findIndex((p) => sameFace(p, c));
     if (pi >= 0) return -100 + pi;
     const ti = trumpIndex(c, scheme);
     if (ti >= 0) return ti;
@@ -166,6 +174,6 @@ export function sortHand(hand: readonly Card[], scheme: TrumpScheme, promoted: r
   return hand.slice().sort((a, b) => key(a) - key(b) || a.copy - b.copy);
 }
 
-export const isKreuzDame = (c: Card) => sameFace(c, { suit: 'kreuz', rank: 'D', copy: 1 });
-export const isKaroAss = (c: Card) => sameFace(c, { suit: 'karo', rank: 'A', copy: 1 });
-export const isKreuzBube = (c: Card) => sameFace(c, { suit: 'kreuz', rank: 'B', copy: 1 });
+export const isKreuzDame = (c: Card) => sameFace(c, { suit: 'kreuz', rank: 'D' });
+export const isKaroAss = (c: Card) => sameFace(c, { suit: 'karo', rank: 'A' });
+export const isKreuzBube = (c: Card) => sameFace(c, { suit: 'kreuz', rank: 'B' });

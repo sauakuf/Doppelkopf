@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MORE_ROUNDS, type MoreVote } from '../more-rounds';
+import { Select } from './Field';
 
 /**
  * Am Rundenende (Skat: Ende der Liste): noch ein paar Runden dranhängen. Allein geht es sofort weiter;
@@ -55,14 +56,12 @@ export function PlayOn({
       <div className="row">
         <label>
           Noch{' '}
-          <select aria-label={games ? 'Weitere Spiele' : 'Weitere Runden'} value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
-            {(games ?? MORE_ROUNDS).map((n) => (
-              <option key={n} value={n}>
-                {label(n)}
-                {!games && ` (${n * players.length + rest} Spiele)`}
-              </option>
-            ))}
-          </select>
+          <Select
+            aria-label={games ? 'Weitere Spiele' : 'Weitere Runden'}
+            value={rounds}
+            options={(games ?? MORE_ROUNDS).map((n) => [n, games ? label(n) : `${label(n)} (${n * players.length + rest} Spiele)`])}
+            onChange={setRounds}
+          />
         </label>
         <button onClick={() => onMore(rounds)}>Doch weiterspielen</button>
       </div>

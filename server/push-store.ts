@@ -2,16 +2,16 @@
  * Durable Object für Push-Benachrichtigungen (Logik und Verschlüsselung in push.ts, hier nur die Hülle,
  * damit push.ts ohne Cloudflare-Typen testbar bleibt).
  */
-import { type PushKind, PushService, type PushSql } from './push';
-
-export type { PushKind };
+import type { PushKind } from '../packages/web/src/net/push-texts';
+import { PushService } from './push';
+import type { SqlLike } from './shared';
 
 /** Durable Object (eine Instanz „push“). */
 export class PushStore {
   private svc: PushService;
 
   constructor(state: DurableObjectState) {
-    this.svc = new PushService(state.storage.sql as unknown as PushSql);
+    this.svc = new PushService(state.storage.sql as SqlLike);
   }
 
   async fetch(req: Request): Promise<Response> {

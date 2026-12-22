@@ -26,8 +26,8 @@ export type ToHost =
    * `push`: Nummer des Push-Abos dieses Geräts beim eigenen Server (Benachrichtigungen eingeschaltet).
    * `nudge`: Die App zeigt selbst eine Meldung, solange die Verbindung steht (Android-App, ohne Web Push).
    * `away`: Seite oder App liegt gerade im Hintergrund.
+   * `watch`: nur zuschauen (kein Platz am Tisch); `look`: wessen Karten man dabei sehen möchte.
    */
-  /** `watch`: nur zuschauen (kein Platz am Tisch); `look`: wessen Karten man dabei sehen möchte. */
   | { t: 'hello'; name: string; token: string; push?: string; nudge?: boolean; away?: boolean; watch?: boolean; look?: Look }
   /** Zuschauer: andere Karten zeigen. */
   | { t: 'look'; look: Look }
@@ -62,14 +62,12 @@ export type ToHost =
   | { t: 'emoji'; e: string }
   /** Chatnachricht an den Tisch. */
   | { t: 'chat'; text: string }
-  /** Nur am Server-Tisch, von Teilnehmer 0. */
-  /** `seats`: Teilnehmer am Tisch (Doppelkopf 4–7), freie Plätze bekommen Computer. */
+  /** Nur am Server-Tisch, von Teilnehmer 0. `seats`: Teilnehmer am Tisch (Doppelkopf 4–7), freie Plätze bekommen Computer. */
   | { t: 'start'; seats?: number; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[]; variant?: string };
 
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
 export type ToClient =
-  /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
-  /** Zuschauer bekommen `player` -1. */
+  /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). Zuschauer bekommen `player` -1. */
   | { t: 'welcome'; player: number; game?: CardGame }
   | ({ t: 'lobby'; names: string[]; game?: CardGame } & WatchInfo)
   | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)

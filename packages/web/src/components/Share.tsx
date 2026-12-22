@@ -2,21 +2,12 @@ import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { type SharedGame, decodeShared, describeShared, encodeShared } from '../share';
+import { useFlash } from '../hooks';
 import { Dialog } from './Dialog';
 
-/**
- * Knopf „Spiel teilen“: packt das Spiel in einen Code und öffnet das Teilen-Menü des Handys,
- * sonst kopiert er den Code. Klappt beides nicht, steht der Code zum Markieren da.
- */
+/** Knopf „Spiel teilen“: packt das Spiel in einen Code, mit einem Satz davor, worum es geht. */
 export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => SharedGame; label?: string }) {
-  const [state, setState] = useState<'idle' | 'copied'>('idle');
-  const [fallback, setFallback] = useState<string | null>(null);
-  useEffect(() => {
-    if (state !== 'copied') return;
-    const id = window.setTimeout(() => setState('idle'), 2500);
-    return () => window.clearTimeout(id);
-  }, [state]);
-  const share = async () => {
+  const text = async () => {
     const g = game();
     const code = await encodeShared(g);
     let intro = 'Doppelkopf-Spiel zum Nachspielen (Zahnrad → „Spiel teilen oder einfügen“).';
@@ -25,36 +16,17 @@ export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => Shar
     } catch {
       // Beschreibung ist nur Beiwerk
     }
-    const text = `${intro}\n\n${code}`;
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: 'Doppelkopf-Spiel', text });
-        return;
-      }
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return;
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      setState('copied');
-    } catch {
-      setFallback(text);
-    }
+    return `${intro}\n\n${code}`;
   };
-  return (
-    <>
-      <button onClick={() => void share()}>{state === 'copied' ? 'Kopiert' : label}</button>
-      {fallback && <CopyByHand title="Spiel teilen" text={fallback} rows={6} onClose={() => setFallback(null)} />}
-    </>
-  );
+  return <TextShareButton title="Spiel teilen" shareTitle="Doppelkopf-Spiel" label={label} text={text} />;
 }
 
 /** Wenn Teilen und Zwischenablage nicht gehen: Text zum Markieren und Kopieren zeigen. */
-function CopyByHand({ title, text, rows, onClose }: { title: string; text: string; rows: number; onClose: () => void }) {
+function CopyByHand({ title, text, onClose }: { title: string; text: string; onClose: () => void }) {
   return (
     <Dialog title={title} onClose={onClose}>
       <p>Markiere den Text und kopiere ihn:</p>
-      <textarea className="code" readOnly rows={rows} value={text} onFocus={(e) => e.currentTarget.select()} />
+      <textarea className="code" readOnly rows={8} value={text} onFocus={(e) => e.currentTarget.select()} />
       <div className="row end">
         <button className="primary" onClick={onClose}>
           Fertig
@@ -64,36 +36,38 @@ function CopyByHand({ title, text, rows, onClose }: { title: string; text: strin
   );
 }
 
-/** Knopf, der einen fertigen Text teilt (Handy) oder kopiert; sonst zum Markieren anzeigt. */
-export function TextShareButton({ text, label, title }: { text: () => string; label: string; title: string }) {
-  const [copied, setCopied] = useState(false);
+/** Wie ein Text beim Empfänger landete: über das Teilen-Menü (auch abgebrochen), in der Zwischenablage oder gar nicht. */
+async function shareText(title: string, text: string): Promise<'geteilt' | 'kopiert' | 'ging nicht'> {
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      await navigator.share({ title, text });
+      return 'geteilt';
+    }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return 'geteilt';
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return 'kopiert';
+  } catch {
+    return 'ging nicht';
+  }
+}
+
+/** Knopf, der einen Text über das Teilen-Menü des Handys weitergibt, sonst kopiert er ihn. Klappt beides nicht, steht er in einem Dialog `title` zum Markieren da. */
+export function TextShareButton({ text, label, title, shareTitle = title }: { text: () => string | Promise<string>; label: string; title: string; shareTitle?: string }) {
+  const [copied, setCopied] = useFlash(2500);
   const [fallback, setFallback] = useState<string | null>(null);
-  useEffect(() => {
-    if (!copied) return;
-    const id = window.setTimeout(() => setCopied(false), 2500);
-    return () => window.clearTimeout(id);
-  }, [copied]);
   const share = async () => {
-    const t = text();
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title, text: t });
-        return;
-      }
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return;
-    }
-    try {
-      await navigator.clipboard.writeText(t);
-      setCopied(true);
-    } catch {
-      setFallback(t);
-    }
+    const t = await text();
+    const how = await shareText(shareTitle, t);
+    if (how === 'kopiert') setCopied('Kopiert');
+    else if (how === 'ging nicht') setFallback(t);
   };
   return (
     <>
-      <button onClick={() => void share()}>{copied ? 'Kopiert' : label}</button>
-      {fallback && <CopyByHand title={title} text={fallback} rows={10} onClose={() => setFallback(null)} />}
+      <button onClick={() => void share()}>{copied ?? label}</button>
+      {fallback && <CopyByHand title={title} text={fallback} onClose={() => setFallback(null)} />}
     </>
   );
 }
@@ -153,12 +127,7 @@ export async function saveFile(filename: string, text: string, type = 'text/csv;
 
 /** Knopf „herunterladen“ mit kurzer Rückmeldung, wohin die Datei ging. */
 export function DownloadButton({ filename, text, label, type, bom = true }: { filename: () => string; text: () => string; label: string; type?: string; /** Byte-Order-Mark voranstellen (Excel braucht sie für Umlaute). */ bom?: boolean }) {
-  const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => {
-    if (!msg) return;
-    const id = window.setTimeout(() => setMsg(null), 4000);
-    return () => window.clearTimeout(id);
-  }, [msg]);
+  const [msg, setMsg] = useFlash(4000);
   const save = async () => {
     try {
       const where = await saveFile(filename(), text(), type, bom);

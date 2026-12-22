@@ -5,7 +5,7 @@
  *   (PeerJS); danach laufen die Daten direkt. Klappt in manchen Netzen nicht.
  * - `server`: über einen kleinen eigenen Server, der Nachrichten nur weiterreicht (siehe server/).
  */
-import { withKey } from '../beta';
+import { normServer, withKey } from '../beta';
 import type { CardGame } from './protocol';
 
 export interface Link {
@@ -116,6 +116,22 @@ function translatePeerError(e: { type?: string; message?: string }): string {
   }
 }
 
+/** Beim Vermittlungsdienst anmelden: als Tisch mit `id` oder als Mitspieler ohne feste Nummer. */
+async function openPeer(cfg: NetConfig, id?: string): Promise<import('peerjs').Peer> {
+  const { Peer } = await import('peerjs');
+  const peer = id ? new Peer(id, peerOptions(cfg)) : new Peer(peerOptions(cfg));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      peer.on('open', () => resolve());
+      peer.on('error', (e) => reject(new Error(translatePeerError(e))));
+    });
+  } catch (e) {
+    peer.destroy();
+    throw e;
+  }
+  return peer;
+}
+
 /** Tisch öffnen. */
 export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoint> {
   const links: ((l: Link) => void)[] = [];
@@ -123,12 +139,7 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
   const emitLink = (l: Link) => links.forEach((f) => f(l));
   const emitError = (t: string) => errors.forEach((f) => f(t));
   if (cfg.way === 'p2p') {
-    const { Peer } = await import('peerjs');
-    const peer = new Peer(PEER_PREFIX + code, peerOptions(cfg));
-    await new Promise<void>((resolve, reject) => {
-      peer.on('open', () => resolve());
-      peer.on('error', (e) => reject(new Error(translatePeerError(e))));
-    });
+    const peer = await openPeer(cfg, PEER_PREFIX + code);
     peer.on('connection', (conn) => conn.on('open', () => emitLink(wrapPeer(conn))));
     peer.on('error', (e) => emitError(translatePeerError(e)));
     return { onLink: (cb) => links.push(cb), onError: (cb) => errors.push(cb), close: () => peer.destroy() };
@@ -137,8 +148,9 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
   // Bricht sie ab, verbindet der Gastgeber sich mit seinem Schlüssel neu; der Server hält die
   // Mitspieler solange fest (2 Minuten) und meldet danach, wer noch da ist.
   const key = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  const connect = () => openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=host&hk=${key}`));
   const clients = new Map<string, { msg: ((m: unknown) => void)[]; close: (() => void)[] }>();
-  let ws: WebSocket = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=host&hk=${key}`));
+  let ws: WebSocket = await connect();
   let closedByUser = false;
   let renewing = false;
   const dropClient = (id: string) => {
@@ -183,7 +195,7 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
     for (let i = 0; Date.now() < until && !closedByUser; i++) {
       await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** i, 8000)));
       try {
-        const next = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=host&hk=${key}`));
+        const next = await connect();
         ws = next;
         wire(next);
         emitError('');
@@ -202,7 +214,7 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
     const old = ws;
     let next: WebSocket | null = null;
     try {
-      const sock = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=host&hk=${key}`));
+      const sock = await connect();
       next = sock;
       await new Promise<void>((resolve, reject) => {
         const t = setTimeout(() => reject(new Error('Der Server antwortet nicht.')), 5000);
@@ -247,24 +259,22 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
  */
 export async function joinHost(cfg: NetConfig, code: string, secret = false, game?: CardGame): Promise<Link> {
   if (cfg.way === 'p2p') {
-    const { Peer } = await import('peerjs');
-    const peer = new Peer(peerOptions(cfg));
-    await new Promise<void>((resolve, reject) => {
-      peer.on('open', () => resolve());
-      peer.on('error', (e) => reject(new Error(translatePeerError(e))));
-    });
+    const peer = await openPeer(cfg);
     const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
-    await new Promise<void>((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error('Keine Antwort vom Tisch. Stimmt der Code, und ist der Gastgeber online?')), 15000);
-      conn.on('open', () => {
-        clearTimeout(t);
-        resolve();
+    let t: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        t = setTimeout(() => reject(new Error('Keine Antwort vom Tisch. Stimmt der Code, und ist der Gastgeber online?')), 15000);
+        conn.on('open', () => resolve());
+        peer.on('error', (e) => reject(new Error(translatePeerError(e))));
       });
-      peer.on('error', (e) => {
-        clearTimeout(t);
-        reject(new Error(translatePeerError(e)));
-      });
-    });
+    } catch (e) {
+      // Sonst bliebe jeder vergebliche Versuch beim Vermittlungsdienst angemeldet.
+      peer.destroy();
+      throw e;
+    } finally {
+      clearTimeout(t);
+    }
     return wrapPeer(conn, () => peer.destroy());
   }
   const ws = await openSocket(withKey(`${serverBase(cfg)}/room/${code}?role=${secret ? 'secret' : 'client'}${secret && game ? `&game=${game}` : ''}`));
@@ -275,7 +285,16 @@ export async function joinHost(cfg: NetConfig, code: string, secret = false, gam
   const close: (() => void)[] = [];
   // Erst die Antwort des Servers abwarten: Gibt es den Tisch?
   await new Promise<void>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('Der Server antwortet nicht.')), 10000);
+    const fail = (text: string) => {
+      ws.onclose = null;
+      ws.close();
+      reject(new Error(text));
+    };
+    const t = setTimeout(() => fail('Der Server antwortet nicht.'), 10000);
+    ws.onclose = () => {
+      clearTimeout(t);
+      fail('Die Verbindung zum Server ist abgebrochen.');
+    };
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data)) as { type?: string; text?: string; data?: unknown };
       clearTimeout(t);
@@ -285,10 +304,7 @@ export async function joinHost(cfg: NetConfig, code: string, secret = false, gam
           msg.forEach((f) => f(x.data));
         };
         resolve();
-      } else {
-        ws.close();
-        reject(new Error(m.text ?? 'Unter diesem Code ist kein Tisch offen.'));
-      }
+      } else fail(m.text ?? 'Unter diesem Code ist kein Tisch offen.');
     };
   });
   ws.onclose = () => close.forEach((f) => f());
@@ -301,7 +317,7 @@ export async function joinHost(cfg: NetConfig, code: string, secret = false, gam
 }
 
 function serverBase(cfg: NetConfig): string {
-  const u = cfg.serverUrl.trim().replace(/\/+$/, '');
+  const u = normServer(cfg.serverUrl);
   if (!u) throw new Error('Keine Serveradresse eingetragen (Einstellungen → Online).');
   return u.replace(/^http/, 'ws');
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type BotLevel, type GameAction, type QuitChoice, applyAction, humanCount, isStandingIn } from '@doppelkopf/engine';
+import { type BotLevel, type GameAction, type QuitChoice, applyAction, isStandingIn } from '@doppelkopf/engine';
 import { archiveRound, saveTable } from './persist';
 import { computeBotAction } from './bot-client';
-
+import type { LevelVote } from './net/protocol';
 import {
+  ACCUSE_MS,
   type Speed,
   type Table,
   type RoundOptions,
@@ -18,6 +19,7 @@ import {
   isWatching,
   lastCardPlay,
   levelOf,
+  moveLimitSec,
   newTable,
   playOn,
   quitAlone,
@@ -28,10 +30,6 @@ import {
   undoLastPlay,
 } from './table-logic';
 export * from './table-logic';
-import type { LevelVote } from './net/protocol';
-
-/** Pause, bevor ein Computer „Falsch bedient!“ ruft (ms). */
-const DELAY_ACCUSE = 900;
 
 export interface TableOptions {
   /** Wie lange nach einer An- oder Absage niemand eine Karte legen darf (ms). */
@@ -99,8 +97,8 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   useEffect(() => {
     const g = table.game;
     const actor = actorOf(g);
-    const limit = g.config.rules.moveTimeSec ?? 0;
-    if (limit <= 0 || paused || actor === null || g.phase === 'finished' || isComputerSeat(table, actor) || humanCount(table.session) < 2) return;
+    const limit = moveLimitSec(table);
+    if (limit <= 0 || paused || actor === null) return;
     let cancelled = false;
     const id = window.setTimeout(() => {
       void computeBotAction(g, actor, 'mittel').then((a) => {
@@ -131,7 +129,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     // Hat ein Computer ein Falschbedienen bemerkt, ruft er zuerst (kurz nachdem die Karte liegt).
     const accusation = paused || hold ? null : botAccusationOf(table);
     if (accusation) {
-      const id = window.setTimeout(() => act(accusation), DELAY_ACCUSE);
+      const id = window.setTimeout(() => act(accusation), ACCUSE_MS);
       return () => window.clearTimeout(id);
     }
     // Der eigene Sitz zieht nur, wenn ein Computer vertretungsweise spielt (Online-Gastgeber „kurz weg“).

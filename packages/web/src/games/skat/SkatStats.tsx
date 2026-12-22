@@ -10,10 +10,7 @@ import { declarationLabel, minus } from './labels';
 import { useSkatPrefs } from './skat-prefs';
 import { computerLabel } from '../../level-names';
 import { onlineServer } from '../../online-choice';
-
-
-const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+import { percent, shortDateTime, signed } from '../../format';
 
 type Tab = 'uebersicht' | 'rangliste' | 'listen' | 'online';
 
@@ -97,11 +94,11 @@ function Overview({ stats, running }: { stats: SkatPlayerStats[]; running?: bool
                 <td className="num">{s.lists}</td>
                 <td className="num">{s.listWins}</td>
                 <td className="num">{s.games}</td>
-                <td className="num">{s.solo ? `${s.solo} (${pct(s.solo, s.games)})` : '–'}</td>
-                <td className="num">{pct(s.soloWon, s.solo)}</td>
+                <td className="num">{s.solo ? `${s.solo} (${percent(s.solo, s.games)})` : '–'}</td>
+                <td className="num">{percent(s.soloWon, s.solo)}</td>
                 {(['farbe', 'grand', 'null'] as const).map((k) => (
                   <td key={k} className="num">
-                    {s.byKind[k].n ? `${s.byKind[k].n} · ${pct(s.byKind[k].won, s.byKind[k].n)}` : '–'}
+                    {s.byKind[k].n ? `${s.byKind[k].n} · ${percent(s.byKind[k].won, s.byKind[k].n)}` : '–'}
                   </td>
                 ))}
                 <td className="num">{s.ramsch ? `${s.ramschLost}/${s.ramsch}` : '–'}</td>
@@ -138,8 +135,6 @@ function LocalRating({ running }: { running?: boolean }) {
   );
 }
 
-const date = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-
 /** Die jüngsten Listen mit ihren Spielen; jedes Spiel lässt sich Zug für Zug ansehen. */
 function RecentLists({ archive, deck, onReplay }: { archive: readonly ArchivedList[]; deck: ReturnType<typeof useSkatPrefs>[0]['deck']; onReplay: (l: ArchivedList, game: number) => void }) {
   const lists = archive.filter((l) => l.reports?.length);
@@ -149,7 +144,7 @@ function RecentLists({ archive, deck, onReplay }: { archive: readonly ArchivedLi
       {lists.map((l, li) => (
         <details key={l.t + li} open={li === 0}>
           <summary>
-            {date(l.t)}
+            {shortDateTime(l.t)}
             {l.online ? ' · online' : ''}: {l.keys.map((k, i) => `${k} ${minus(l.totals[i] ?? 0)}`).join(' · ')}
           </summary>
           <ol className="small">

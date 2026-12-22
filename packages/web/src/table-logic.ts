@@ -65,6 +65,8 @@ export interface Table {
 
 /** Hat der Mensch an diesem Gerät in diesem Spiel keinen Sitz (er setzt aus oder schaut nur zu)? */
 export const isWatching = (t: Pick<Table, 'human'>): boolean => t.human < 0;
+/** Teilnehmer-Nummern der Menschen am Tisch (ohne die, für die gerade ein Computer zieht). */
+export const humansOf = (t: Pick<Table, 'session'>): number[] => t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
 /** Schaut nur zu, ohne Teilnehmer am Tisch zu sein? */
 export const isSpectator = (t: Pick<Table, 'look'>): boolean => t.look !== undefined;
 
@@ -86,6 +88,19 @@ export function actorOf(g: GameState): Seat | null {
   return g.turn;
 }
 
+/**
+ * Zeitlimit für den Zug, der gerade ansteht (Sekunden, 0 = keins): gilt nur für Menschen und nur, wenn
+ * mindestens zwei am Tisch sitzen. Danach zieht ein Computer (Mittel) für den Spieler.
+ */
+export function moveLimitSec(t: Table): number {
+  const actor = actorOf(t.game);
+  if (actor === null || isComputerSeat(t, actor) || humansOf(t).length < 2) return 0;
+  return Math.max(0, t.game.config.rules.moveTimeSec ?? 0);
+}
+
+/** Pause, bevor ein Computer „Falsch bedient!“ ruft (ms). */
+export const ACCUSE_MS = 900;
+
 /** So lange wartet der Tisch auf die letzte Handkarte eines Menschen, dann wird sie von selbst gelegt (ms). */
 export const LAST_CARD_MS = 10_000;
 
@@ -96,7 +111,8 @@ export function lastCardPlay(g: GameState): GameAction | null {
   return hand.length === 1 ? { type: 'play', seat: g.turn, card: cardId(hand[0]!) } : null;
 }
 
-function randomSeed(): number {
+/** Startwert zum Mischen, nicht vorhersagbar. */
+export function randomSeed(): number {
   const a = new Uint32Array(1);
   crypto.getRandomValues(a);
   return a[0]!;
@@ -150,15 +166,8 @@ export function levelOf(t: Table, seat: Seat): BotLevel {
 }
 
 /** Neuer Tisch: der Mensch (Index 0) gegen Computergegner (drei, auf Wunsch bis sechs). */
-export function newTable(name: string, rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
-  const rules = opts.rules ?? PRESETS[0]!.rules;
-  const settings = resolveTableSettings({ playerCount: 1, rounds, rules });
-  const seats = tableSize(1, opts.seats);
-  const session = createSession([name || 'Du'], settings, { seats, firstDealer: seed % seats, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(seats - 1, [name], createRng(seed ^ 0x5eed)) });
-  return startGame(session, seed)!;
-}
+export const newTable = (name: string, rounds: number, seed?: number, opts?: RoundOptions): Table => newOnlineTable([name || 'Du'], rounds, seed, opts);
 
-/** Online-Tisch: Gastgeber (Index 0) und Mitspieler, freie Plätze bekommen Computer. */
 /** Regeln am Online-Tisch: die Standardvorlage, dazu wem die Gewinnchance gezeigt wird. */
 export function onlineRules(winChance: number[] = [], moveTimeSec = 0, base: unknown = PRESETS[0]!.rules, tips: number[] = []): RuleSet {
   return {
@@ -186,12 +195,36 @@ export function undoLastPlay(t: Table): Table | null {
   return { ...t, game: s };
 }
 
+/** Online-Tisch: Gastgeber (Index 0) und Mitspieler, freie Plätze bekommen Computer. */
 export function newOnlineTable(names: string[], rounds: number, seed = randomSeed(), opts: RoundOptions = {}): Table {
   const rules = opts.rules ?? PRESETS[0]!.rules;
   const settings = resolveTableSettings({ playerCount: names.length, rounds, rules });
   const seats = tableSize(names.length, opts.seats);
   const session = createSession(names, settings, { seats, firstDealer: seed % seats, levels: opts.levels, styles: opts.styles, botNames: randomBotNames(seats - names.length, names, createRng(seed ^ 0x5eed)) });
   return startGame(session, seed)!;
+}
+
+/** Was vor dem Start eines Online-Tischs eingestellt wird (Warteraum des Gastgebers, Startnachricht an den Server). */
+export interface OnlineSetup {
+  /** Teilnehmer am Tisch, 4–7; sitzen mehr Menschen im Warteraum, zählen die. */
+  seats?: number;
+  rounds: number;
+  /** Stärke und Spielweise aller Computer. */
+  level: BotLevel;
+  style: BotStyle;
+  /** Wem die Gewinnchance gezeigt wird und wer Tipps bekommt (Teilnehmer-Nummern). */
+  winChance: number[];
+  tips: number[];
+  /** Zeitlimit je Zug in Sekunden (0 = aus). */
+  moveTime: number;
+  /** Regeln, wie sie ankommen; sie werden geprüft und ergänzt. */
+  rules?: unknown;
+}
+
+/** Online-Tisch mit diesen Einstellungen eröffnen. */
+export function startOnlineTable(names: string[], o: OnlineSetup, seed?: number): Table {
+  const forAll = <T>(x: T): T[] => Array(PLAYER_COUNT_RANGE.max).fill(x);
+  return newOnlineTable(names, o.rounds, seed, { seats: o.seats, levels: forAll(o.level), styles: forAll(o.style), rules: onlineRules(o.winChance, o.moveTime, o.rules ?? undefined, o.tips) });
 }
 
 /**
@@ -243,6 +276,12 @@ export function withdrawVote(t: Table, seed = randomSeed()): Table {
   if (!t.pendingVote) return t;
   const session = { ...t.session, quitRequested: t.session.players.map(() => false) };
   return startGame(session, seed) ?? { ...t, session, pendingVote: false };
+}
+
+/** Teilnehmer `p` möchte doch nicht aufhören. Will es niemand mehr, fällt die Abstimmung aus. */
+export function withdrawQuit(t: Table, p: number): Table {
+  const next = { ...t, session: setQuitRequest(t.session, p, false) };
+  return t.pendingVote && !next.session.quitRequested!.some(Boolean) ? withdrawVote(next) : next;
 }
 
 /**
@@ -335,7 +374,7 @@ export function withComputer(t: Table, p: number, on: boolean): Table {
  */
 export function attentionOf(t: Table, ready: readonly number[], votes: readonly number[]): Map<number, 'turn' | 'ready' | 'vote'> {
   const out = new Map<number, 'turn' | 'ready' | 'vote'>();
-  const humans = t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
+  const humans = humansOf(t);
   if (t.session.finished) return out;
   if (t.pendingVote) {
     for (const h of humans) if (!votes.includes(h)) out.set(h, 'vote');

@@ -1,13 +1,14 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import { type Contract, type GameState, type Party } from '@doppelkopf/engine';
+import { type RefObject, useContext, useEffect, useRef, useState } from 'react';
+import { type Contract, type GameState, type Party, allPlays } from '@doppelkopf/engine';
 import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
 import { PrefsCtx } from './prefs-context';
 import { intensityOf, playAnnounceSound, playReminderSound } from './notify';
 import { SOLO_LABEL, announcementLabel } from './labels';
 
-const FINDING_WIN = { erster: 'den ersten fremden Stich', fehl: 'den ersten Fehlstich', trumpf: 'den ersten Trumpfstich' } as const;
 import { nameOf } from './table-info';
+
+const FINDING_WIN = { erster: 'den ersten fremden Stich', fehl: 'den ersten Fehlstich', trumpf: 'den ersten Trumpfstich' } as const;
 
 /** Erinnert per Ton (und Hervorhebung), wenn der Mensch lange nicht reagiert. */
 export function useReminder(table: Table, prefs: Prefs, paused = false): boolean {
@@ -88,7 +89,7 @@ const RANK_LABEL: Record<string, string> = { A: 'Ass', '10': '10', K: 'König', 
 
 /** Schweine gelten erst als angesagt, wenn ihr Halter die erste solche Karte legt. */
 export function revealedSchweine(g: GameState): GameState['schweine'] {
-  const plays = [...g.tricks.flatMap((t) => t.plays), ...(g.currentTrick?.plays ?? [])];
+  const plays = allPlays(g);
   return g.schweine.filter((p) => plays.some((x) => x.seat === p.holder && x.card.suit === p.suit && x.card.rank === p.rank));
 }
 
@@ -159,6 +160,32 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
     return () => window.clearTimeout(id);
   }, [banner, hideAfter]);
   return banner;
+}
+
+/** Aufgeklapptes Menü schließen, wenn man daneben tippt oder Escape drückt. */
+export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void): void {
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && close();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+}
+
+/** Kurze Rückmeldung, die nach `ms` von selbst verschwindet. */
+export function useFlash(ms: number): [string | null, (text: string) => void] {
+  const [shown, setShown] = useState<{ text: string } | null>(null);
+  useEffect(() => {
+    if (!shown) return;
+    const id = window.setTimeout(() => setShown(null), ms);
+    return () => window.clearTimeout(id);
+  }, [shown, ms]);
+  return [shown?.text ?? null, (text) => setShown({ text })];
 }
 
 /** Takt für die Vorschauen in den Einstellungen. */

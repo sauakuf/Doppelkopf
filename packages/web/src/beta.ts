@@ -1,4 +1,6 @@
 import { Capacitor } from '@capacitor/core';
+import { sha256Hex } from './sha256';
+import { readJson, writeJson } from './storage';
 
 /**
  * Beta-Passwort für die Apps. Im Browser hält der Server ein Cookie, die Android-/iOS-App kommt aber von
@@ -18,8 +20,7 @@ export interface BetaAccess {
 /** Prüfwert des Passworts, wie ihn der Server als Cookie setzt (SHA-256, hex). null ohne Web Crypto. */
 export async function betaToken(pw: string): Promise<string | null> {
   try {
-    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('doppelkopf-beta:' + pw));
-    return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return await sha256Hex('doppelkopf-beta:' + pw);
   } catch {
     return null;
   }
@@ -45,24 +46,14 @@ export const isNativeApp = (): boolean => {
 };
 
 export function loadBeta(): BetaAccess | null {
-  try {
-    const r = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<BetaAccess> | null;
-    if (!r || typeof r.server !== 'string' || typeof r.key !== 'string') return null;
-    return r.hashed ? { server: r.server, key: r.key, hashed: true } : { server: r.server, key: r.key };
-  } catch {
-    return null;
-  }
+  const r = readJson<Partial<BetaAccess>>(KEY);
+  if (typeof r?.server !== 'string' || typeof r.key !== 'string') return null;
+  return { server: r.server, key: r.key, ...(r.hashed ? { hashed: true } : {}) };
 }
 
-export function saveBeta(a: BetaAccess | null): void {
-  try {
-    if (a) localStorage.setItem(KEY, JSON.stringify(a));
-    else localStorage.removeItem(KEY);
-  } catch {
-    // egal
-  }
-}
+export const saveBeta = (a: BetaAccess | null): void => writeJson(KEY, a);
 
+/** Serveradresse ohne Leerzeichen und ohne Schrägstrich am Ende. */
 export const normServer = (u: string) => u.trim().replace(/\/+$/, '');
 
 /** Hängt den gespeicherten Zugang an eine Server-Adresse (http/https/ws/wss), wenn es einen gibt. */

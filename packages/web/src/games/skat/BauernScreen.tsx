@@ -17,13 +17,15 @@ import {
 import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
 import { type SkatDeck, skatCardLabel } from './cards';
-import { bauernResultText, kindName, minus, signed } from './labels';
+import { bauernResultText, kindName, minus } from './labels';
 import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernBotMove, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
 import { BAUERN_LEVEL_LABEL } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
 import { TrickZone, shownTrick } from './TrickZone';
 import { useBotLoop, useLastCard } from './useBotLoop';
+import { Select } from '../../components/Field';
+import { signed } from '../../format';
 
 /** Vor der Ansage sind nur die ersten vier offenen Karten jedes Spielers ausgeteilt. */
 const visibleTop = (g: BauernTable['game'], i: number): boolean => g.phase !== 'declare' || i < 4;
@@ -180,13 +182,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
       </button>
       <label>
         Noch{' '}
-        <select aria-label="Weitere Spiele" value={more} onChange={(e) => setMore(Number(e.target.value))}>
-          {BAUERN_MORE_GAMES.map((n) => (
-            <option key={n} value={n}>
-              {n} Spiele
-            </option>
-          ))}
-        </select>
+        <Select aria-label="Weitere Spiele" value={more} options={BAUERN_MORE_GAMES.map((n) => [n, `${n} Spiele`])} onChange={setMore} />
       </label>
       <button onClick={() => onMore(more)}>Doch weiterspielen</button>
     </div>
@@ -210,7 +206,7 @@ function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end }: Pic
   }
   if (g.phase === 'finished') {
     const r = g.result!;
-    const over = bauernFinished(bauernNextGameDry(table));
+    const over = table.games > 0 && table.history.length + 1 >= table.games;
     return (
       <div className="panel skat-result" role="status">
         <p>
@@ -253,6 +249,3 @@ function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end }: Pic
     </div>
   );
 }
-
-/** Wie viele Spiele nach diesem gezählt sind (ohne neu zu geben). */
-const bauernNextGameDry = (t: BauernTable): BauernTable => ({ ...t, history: [...t.history, { kind: null, declarer: null, won: false, scores: [0, 0] }] });

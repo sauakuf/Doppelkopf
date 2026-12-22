@@ -1,4 +1,5 @@
 import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, PLAYER_COUNT_RANGE, type QuitChoice } from '@doppelkopf/engine';
+import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type WatchInfo, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
@@ -38,28 +39,36 @@ const pushIdOf = (x: unknown): string | undefined => (typeof x === 'string' && /
 const cleanName = (x: unknown): string => String(x ?? '').slice(0, 20).trim() || 'Gast';
 const isLook = (x: unknown): x is Look => x === 'all' || (Number.isInteger(x) && (x as number) >= 0 && (x as number) < PLAYER_COUNT_RANGE.max);
 
+/** Was der Raum weitergibt. Alles freiwillig: Im Warteraum hört nur `lobby`, das Spiel meldet beim Start seine eigenen Handler an. */
 export interface RoomHandlers {
-  lobby(names: string[]): void;
-  act(player: number, action: GameAction): void;
-  ready(player: number, game: number): void;
-  quit(player: number, wanted: boolean): void;
-  vote(player: number, choice: QuitChoice): void;
-  withdraw(player: number): void;
+  lobby?(names: string[]): void;
+  act?(player: number, action: GameAction): void;
+  ready?(player: number, game: number): void;
+  quit?(player: number, wanted: boolean): void;
+  vote?(player: number, choice: QuitChoice): void;
+  withdraw?(player: number): void;
   /** Nach dem Rundenende: Teilnehmer möchte noch so viele Runden weiterspielen (0 = doch nicht). */
   more?(player: number, rounds: number): void;
   /** Verbindung eines Mitspielers ist weg (false) oder wieder da (true). */
-  presence(player: number, online: boolean): void;
+  presence?(player: number, online: boolean): void;
   /** Alle haben zugestimmt: Für diesen Spieler zieht ein Computer, bis er zurück ist. */
   replace?(player: number): void;
   /** Computer, deren Spielstärke man ändern kann (keine Vertretungen für Menschen). */
   computers?(): number[];
   /** Alle haben zugestimmt: Spielstärke ändern (`target` -1 = alle Computer aus `computers()`). */
   setLevel?(target: number, level: BotLevel): void;
-
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
-  start?(player: number, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown, seats?: number): void;
+  start?(setup: StartSetup): void;
 }
 
+/** Einstellungen aus der Startnachricht an den Server-Tisch, soweit hier schon geprüft. Regeln und Stufe prüft das jeweilige Spiel. */
+export interface StartSetup extends OnlineSetup {
+  /** Nur Skat: Tischform (zu dritt, zu fünft). */
+  variant?: unknown;
+}
+
+/** Teilnehmer-Nummern aus einer Nachricht, alles andere fällt weg. */
+const playerList = (x: unknown): number[] => (Array.isArray(x) ? x.filter((p) => Number.isInteger(p) && p >= 0 && p < PLAYER_COUNT_RANGE.max) : []);
 
 /** Ein Zuschauer: kein Teilnehmer, wird nie gebraucht und kann nichts am Tisch auslösen. */
 export interface RoomWatcher {
@@ -172,15 +181,15 @@ export class HostRoom {
         case 'sync':
           return this.sync(player);
         case 'act':
-          return this.handlers.act(player, m.action);
+          return this.handlers.act?.(player, m.action);
         case 'ready':
-          return this.handlers.ready(player, m.game);
+          return this.handlers.ready?.(player, m.game);
         case 'quit':
-          return this.handlers.quit(player, !!m.wanted);
+          return this.handlers.quit?.(player, !!m.wanted);
         case 'vote':
-          return this.handlers.vote(player, m.choice === 'sofort' ? 'sofort' : 'volle-runden');
+          return this.handlers.vote?.(player, m.choice === 'sofort' ? 'sofort' : 'volle-runden');
         case 'withdraw':
-          return this.handlers.withdraw(player);
+          return this.handlers.withdraw?.(player);
         case 'more':
           return this.handlers.more?.(player, Number(m.rounds) || 0);
         case 'emoji':
@@ -202,8 +211,19 @@ export class HostRoom {
           return this.recheck(player);
         }
         case 'start':
-          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, this.game === 'bauernskat' && m.rounds === 0 ? 0 : Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal', m.rules, Array.isArray(m.tips) ? m.tips.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max) : [], m.variant, Number(m.seats) || undefined);
-          return;
+          if (!this.remoteHost || player !== 0 || this.started) return;
+          return this.handlers.start?.({
+            // Bei Bauernskat heißt 0 „ohne Ende“.
+            rounds: this.game === 'bauernskat' && m.rounds === 0 ? 0 : Number(m.rounds) || 4,
+            seats: Number(m.seats) || undefined,
+            level: m.level,
+            style: BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal',
+            winChance: playerList(m.winChance),
+            tips: playerList(m.tips),
+            moveTime: Number(m.moveTime) || 0,
+            rules: m.rules,
+            variant: m.variant,
+          });
       }
     });
     link.onClose(() => {
@@ -223,7 +243,7 @@ export class HostRoom {
         // Wer geht, zählt bei einer laufenden Abstimmung nicht mehr mit.
         if (this.botVote) this.botVoteCheck();
         if (this.levelVote) this.levelVoteCheck();
-        this.handlers.presence(player, false);
+        this.handlers.presence?.(player, false);
         this.recheck(player);
       }
     });
@@ -318,8 +338,10 @@ export class HostRoom {
     const known = token ? this.players.findIndex((p, i) => i >= this.firstRemote && p.token === token) : -1;
     if (known >= 0) {
       const p = this.players[known]!;
-      p.link?.close();
+      // Erst tauschen, dann schließen: Meldet sich die alte Verbindung dabei ab, gehört ihr der Platz schon nicht mehr.
+      const old = p.link;
       p.link = link;
+      old?.close();
       Object.assign(p, extra);
       if (!p.away) this.back(known);
       if (link.account) p.account = link.account;
@@ -328,7 +350,7 @@ export class HostRoom {
         if (this.botVote?.target === known && !this.botVote.self) this.botVote = null;
         // Wer „kurz weg“ ist, bleibt vertreten, auch wenn die Verbindung zwischendurch neu aufgebaut wird.
         if (p.brb) this.sendMeta();
-        else this.handlers.presence(known, true);
+        else this.handlers.presence?.(known, true);
         // Wer zurückkommt, stimmt bei einer laufenden Abstimmung über die Spielstärke mit.
         if (this.levelVote) this.levelVoteCheck();
         const last = this.last.get(known);
@@ -358,7 +380,7 @@ export class HostRoom {
 
   private sendLobby() {
     this.broadcast(this.lobbyMsg());
-    this.handlers.lobby(this.names());
+    this.handlers.lobby?.(this.names());
   }
 
   broadcast(msg: ToClient) {
@@ -520,7 +542,7 @@ export class HostRoom {
       if (this.botVote?.self && this.botVote.target === player) this.botVote = null;
       else if (p.brb) {
         p.brb = false;
-        this.handlers.presence(player, true);
+        this.handlers.presence?.(player, true);
         if (this.botVote) return this.botVoteCheck();
         if (this.levelVote) return this.levelVoteCheck();
       } else return;
@@ -578,8 +600,8 @@ export class HostRoom {
       if (v) this.levelVote = null;
       return this.sendMeta();
     }
-    const valid = (target === -1 || (Number.isInteger(target) && (this.handlers.computers?.() ?? []).includes(target))) && (this.handlers.computers?.() ?? []).length > 0;
-    if (!valid) return;
+    const computers = this.handlers.computers?.() ?? [];
+    if (target === -1 ? !computers.length : !computers.includes(target)) return;
     const proposal = level !== undefined && BOT_LEVELS.includes(level);
     if (v && v.target === target && (!proposal || v.level === level)) {
       if (!v.yes.includes(player)) this.levelVote = { ...v, yes: [...v.yes, player] };
@@ -658,8 +680,7 @@ export class HostRoom {
     if (!link) return;
     link.send({ t: 'welcome', player, ...this.gameTag() } satisfies ToClient);
     const last = this.last.get(player);
-    if (last) link.send(last);
-    else link.send({ t: 'lobby', names: this.names(), ...this.gameTag() } satisfies ToClient);
+    link.send(last ?? this.lobbyMsg());
     if (this.chatLog.length) link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
   }
 

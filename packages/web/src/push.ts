@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { betaFetchInit, isNativeApp, loadBeta, withKey } from './beta';
+import { betaFetchInit, isNativeApp, loadBeta, normServer, withKey } from './beta';
+import { fromB64u, toB64u } from './base64url';
 import { savedServerUrl } from './online-choice';
 import { type PushKind, pushMessage } from './net/push-texts';
+import { readJson, writeJson } from './storage';
 
 /**
  * Benachrichtigungen, wenn man online gebraucht wird (am Zug, „Weiter“, Abstimmung, Spielbeginn), während
@@ -23,20 +25,12 @@ interface Saved {
 }
 
 function load(): Saved {
-  try {
-    const r = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>;
-    return { on: r.on === true, ...(typeof r.server === 'string' ? { server: r.server } : {}), ...(typeof r.id === 'string' ? { id: r.id } : {}) };
-  } catch {
-    return { on: false };
-  }
+  const r = readJson<Partial<Saved>>(KEY);
+  return { on: r?.on === true, ...(typeof r?.server === 'string' ? { server: r.server } : {}), ...(typeof r?.id === 'string' ? { id: r.id } : {}) };
 }
 
 function save(s: Saved) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s));
-  } catch {
-    // egal
-  }
+  writeJson(KEY, s);
   listeners.forEach((f) => f());
 }
 
@@ -47,7 +41,7 @@ export function onPushChange(f: () => void): () => void {
   return () => void listeners.delete(f);
 }
 
-const norm = (u: string) => u.trim().replace(/\/+$/, '').replace(/^ws/, 'http');
+const norm = (u: string) => normServer(u).replace(/^ws/, 'http');
 
 export type PushMode = 'web' | 'app' | null;
 
@@ -58,7 +52,6 @@ function pushMode(): PushMode {
   const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   return secure && import.meta.env.PROD ? 'web' : null;
 }
-
 
 /** Angaben für `hello` und `{t:'push'}` am Tisch auf diesem Server. */
 export function pushHello(serverUrl: string): { push?: string; nudge?: boolean } {
@@ -75,11 +68,6 @@ async function post<T>(server: string, op: string, body: unknown): Promise<T> {
   return (await r.json()) as T;
 }
 
-const fromB64u = (s: string) => {
-  const t = s.replace(/-/g, '+').replace(/_/g, '/');
-  return Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (c) => c.charCodeAt(0));
-};
-
 async function registration(): Promise<ServiceWorkerRegistration> {
   const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register('./sw.js'));
   await navigator.serviceWorker.ready;
@@ -93,7 +81,7 @@ async function subscribe(server: string): Promise<string> {
   let sub = await reg.pushManager.getSubscription();
   // Ein Abo für einen anderen Serverschlüssel taugt nicht: neu abonnieren.
   const old = sub?.options.applicationServerKey;
-  if (sub && (!old || btoa(String.fromCharCode(...new Uint8Array(old))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== key)) {
+  if (sub && (!old || toB64u(new Uint8Array(old)) !== key)) {
     await sub.unsubscribe().catch(() => false);
     sub = null;
   }

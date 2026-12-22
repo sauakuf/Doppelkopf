@@ -56,7 +56,7 @@ function ClientCtl({ link, st, out }: { link: Link; st: ClientStatus & { table: 
 
 /** Gastgeber Till, Mitspielerin Anna, zwei Computer; der Tisch ist pausiert, damit nur der Test zieht. */
 function setup() {
-  const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
+  const room = new HostRoom('Till', {});
   const { atHost, guest, shut } = pair();
   room.attach(atHost);
   guest.send({ t: 'hello', name: 'Anna', token: 'anna' });
@@ -123,7 +123,7 @@ describe('Online in der Oberfläche (useHostGame, useClientGame)', () => {
   });
 
   it('Verbindungsabbruch: Mitspielerin sieht „neu verbinden“ bzw. das Ende, der Gastgeber hält ihren Platz', () => {
-    const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
+    const room = new HostRoom('Till', {});
     const { atHost, guest, shut } = pair();
     const status: ((s: LinkState) => void)[] = [];
     const live = Object.assign(guest, { onStatus: (cb: (s: LinkState) => void) => status.push(cb), retryNow: () => {} });

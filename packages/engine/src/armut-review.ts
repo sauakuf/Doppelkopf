@@ -1,7 +1,7 @@
-import { type Card, type CardId, type Suit, SUITS, cardId, createDeck, parseCardId, sameCard, sameFace } from './cards.js';
+import { createRng, shuffle } from '@doppelkopf/core';
+import { type Card, type CardId, type Suit, SUITS, cardId, parseCardId, sameCard, sameFace } from './cards.js';
 import { applyAction, createGame } from './game.js';
-import { openPlayoutValue } from './pimc.js';
-import { createRng, shuffle } from './random.js';
+import { openPlayoutValue, unseenCards } from './pimc.js';
 import { isKreuzDame, isTrump } from './rules.js';
 import { armutReturnVoids } from './simple-bot.js';
 import { BOT_TUNING } from './smart-bot.js';
@@ -27,7 +27,7 @@ const ARMUT_MIN_LOSS = 20;
  * Abgeben keinen Trumpf mehr; wer eine Hochzeit gemeldet hatte, hält beide Kreuz Damen.
  */
 function sampleWorld(s: GameState, seat: Seat, poor: Seat, given: readonly Card[], unseen: readonly Card[], rng: () => number): GameState | null {
-  const pool = shuffle(unseen.slice(), rng);
+  const pool = shuffle(unseen, rng);
   const take = (n: number, ok: (c: Card) => boolean) => {
     const got: Card[] = [];
     for (let i = 0; i < pool.length && got.length < n; ) {
@@ -77,10 +77,9 @@ export function reviewArmutReturn(game: GameState, seat: Seat, samples = 400, mi
   const none: ArmutReview = { returned: action.cards.slice(), best: null, loss: 0, frees: [] };
   if (best.every((b) => returned.some((r) => sameCard(r, b)))) return none;
 
-  const unseen = createDeck(s.config.rules.withNines).filter((x) => !hand.some((h) => sameCard(h, x)));
+  const unseen = unseenCards(s, seat);
   const rng = createRng(4711);
-  const opts = { special: BOT_TUNING.special, careful: BOT_TUNING.careful };
-  const value = (world: GameState, cards: readonly Card[]) => openPlayoutValue(applyAction(world, { type: 'armut-return', seat, cards: cards.map(cardId) }), seat, opts);
+  const value = (world: GameState, cards: readonly Card[]) => openPlayoutValue(applyAction(world, { type: 'armut-return', seat, cards: cards.map(cardId) }), seat, { special: BOT_TUNING.special });
   const diffs: number[] = [];
   for (let i = 0; i < samples * 3 && diffs.length < samples; i++) {
     const w = sampleWorld(s, seat, c.poor, given, unseen, rng);

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMPANIONS, companionById, speechText } from '../src/companions';
 import { PRONUNCIATION, pronounce } from '../src/dialect-speech';
 import { pageParts } from '../src/components/Tutorial';
-import { pickVoice, rankVoices, sentences } from '../src/speech';
+import { isSpeaking, pickVoice, rankVoices, sentences, speak } from '../src/speech';
 
 const voice = (name: string, lang = 'de-DE', localService = true) => ({ name, lang, localService, voiceURI: name });
 const names = (v: { name: string }[]) => v.map((x) => x.name);
@@ -73,6 +73,27 @@ describe('Lautschrift der Dialekte', () => {
       }
     });
   }
+});
+
+describe('Vorlesen am Tisch', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('ein abgebrochener Satz, der sein Ende spät meldet, zählt nicht mehr: Der Tisch wartet auf den neuen', () => {
+    const said: { text: string; onend: () => void }[] = [];
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [], cancel: vi.fn(), speak: (u: never) => said.push(u) });
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        constructor(public text: string) {}
+      },
+    );
+    expect(isSpeaking()).toBe(false);
+    speak('Alt');
+    speak('Neu', 1, true);
+    said[0]!.onend();
+    expect(isSpeaking()).toBe(true);
+    said[1]!.onend();
+    expect(isSpeaking()).toBe(false);
+  });
 });
 
 describe('Vorlesen im Tutorial', () => {

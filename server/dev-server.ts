@@ -10,6 +10,7 @@ import { SecretTable } from '../packages/web/src/net/secret-table';
 import { cardGame } from '../packages/web/src/net/protocol';
 import { League } from './league';
 import { Relay, type RelayIO, type RelayTag } from './relay';
+import { CORS, preflight } from './shared';
 import { openSqlite } from './sqlite-node';
 
 interface DevRoom {
@@ -60,16 +61,16 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
       const chunks: Buffer[] = [];
       for await (const c of req) chunks.push(c as Buffer);
       const r = req.method === 'OPTIONS'
-        ? new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } })
+        ? preflight()
         : await league.respond(new Request('http://x' + req.url, { method: 'POST', body: Buffer.concat(chunks) }), liga[1]!);
       res.writeHead(r.status, Object.fromEntries(r.headers));
       return res.end(await r.text());
     }
     if (req.url === '/server-info') {
-      res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+      res.writeHead(200, { 'content-type': 'application/json', ...CORS });
       return res.end('{"doppelkopf":1}');
     }
-    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' });
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', ...CORS });
     res.end('Doppelkopf-Server läuft.');
   });
   const wss = new WebSocketServer({ noServer: true });

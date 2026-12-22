@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { QUICK_EMOJIS } from '../net/protocol';
+import { useDismiss } from '../hooks';
 
 /** Je Teilnehmer das zuletzt geschickte Schnell-Emoji; n zählt hoch, damit dasselbe Emoji erneut erscheint. */
 export type EmojiMap = Record<number, { e: string; n: number }>;
@@ -31,17 +32,7 @@ export function SeatEmoji({ player }: { player: number | undefined }) {
 export function EmojiButton({ onPick }: { onPick: (e: string) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (ev: PointerEvent) => !ref.current?.contains(ev.target as Node) && setOpen(false);
-    const esc = (ev: KeyboardEvent) => ev.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useDismiss(ref, open, () => setOpen(false));
   return (
     <div className="emoji-pick" ref={ref}>
       <button className="icon" aria-label="Emoji schicken" aria-expanded={open} title="Emoji schicken" onClick={() => setOpen((o) => !o)}>

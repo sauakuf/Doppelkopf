@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { WinLimit, WinLimitReference } from './WinLimit';
 import {
   type BauernBotLevel,
   type BauernRules,
@@ -16,11 +15,14 @@ import {
   tablePlaces,
 } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
+import { Check, Select, labelled, setAt } from '../../components/Field';
+import { readJson, writeJson } from '../../storage';
+import { WinLimit, WinLimitReference } from './WinLimit';
 import { BAUERN_GAMES, BOT_NAMES, type SkatTableOptions } from './skat-table';
 import { sanitizeSkatLevel } from './skat-online';
 
 /** Tischformen zur Auswahl. */
-export const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = [
+const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = [
   { id: 'normal', name: 'Zu dritt', text: 'Normales Skat mit 32 Karten.' },
   {
     id: 'fuenf-geber-setzt-aus',
@@ -63,31 +65,44 @@ const PRESETS: { id: string; name: string; text: string; rules: RuleSet }[] = [
 ];
 
 const SETUP_KEY = 'skat.setup.v1';
+const ROUND_CHOICES: readonly number[] = [2, 4, 8, 12];
 export function loadSetup(): SkatTableOptions {
   const d: SkatTableOptions = { rules: ISKO_RULES, rounds: 4, levels: ['mittel', 'mittel', 'mittel', 'mittel'], variant: 'normal' };
-  try {
-    const r = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') as Partial<SkatTableOptions>;
-    return {
-      rules: { ...ISKO_RULES, ...(r.rules ?? {}), bockTriggers: { ...ISKO_RULES.bockTriggers, ...(r.rules?.bockTriggers ?? {}) } },
-      rounds: [2, 4, 8, 12].includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
-      levels: d.levels.map((_, i) => sanitizeSkatLevel(Array.isArray(r.levels) ? (r.levels[i] ?? r.levels[0]) : undefined)),
-      variant: VARIANT_IDS.includes(r.variant as SkatVariant) ? r.variant : 'normal',
-    };
-  } catch {
-    return d;
-  }
+  const r = readJson<Partial<SkatTableOptions>>(SETUP_KEY) ?? {};
+  return {
+    rules: { ...ISKO_RULES, ...(r.rules ?? {}), bockTriggers: { ...ISKO_RULES.bockTriggers, ...(r.rules?.bockTriggers ?? {}) } },
+    rounds: ROUND_CHOICES.includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
+    levels: d.levels.map((_, i) => sanitizeSkatLevel(Array.isArray(r.levels) ? (r.levels[i] ?? r.levels[0]) : undefined)),
+    variant: VARIANT_IDS.includes(r.variant as SkatVariant) ? r.variant : 'normal',
+  };
 }
 
-function Check({ label, checked, onChange, disabled, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; hint?: string }) {
+/** Auswahl der Tischform (neue Liste und Online-Warteraum). */
+export function VariantChoice({ variant = 'normal', onChange }: { variant?: SkatVariant; onChange: (v: SkatVariant) => void }) {
   return (
-    <label className="check">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span>
-        {label}
-        {hint && <span className="small"> ({hint})</span>}
-      </span>
+    <div className="choices" role="group" aria-label="Tisch">
+      {SKAT_VARIANTS.map((v) => (
+        <button key={v.id} type="button" className="choice" aria-pressed={variant === v.id} onClick={() => onChange(v.id)}>
+          <b>{v.name}</b>
+          <span className="small">{v.text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Runden je Liste, mit der Zahl der Spiele bei `seats` Teilnehmern. */
+export function RoundsField({ rounds, seats, onChange }: { rounds: number; seats: number; onChange: (n: number) => void }) {
+  return (
+    <label className="field">
+      Runden
+      <Select value={rounds} options={ROUND_CHOICES.map((n) => [n, `${n} (${n * seats} Spiele)`])} onChange={onChange} />
     </label>
   );
+}
+
+export function SkatLevelSelect({ level, onChange }: { level: SkatBotLevel; onChange: (l: SkatBotLevel) => void }) {
+  return <Select value={level} options={labelled(SKAT_BOT_LEVELS, SKAT_LEVEL_LABEL)} onChange={onChange} />;
 }
 
 export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { variant?: SkatVariant; rules: RuleSet; onChange: (r: RuleSet) => void }) {
@@ -100,7 +115,7 @@ export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { varia
     <>
       <div className="choices" role="group" aria-label="Regelvorlage">
         {PRESETS.map((p) => (
-          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange({ ...(JSON.parse(JSON.stringify(p.rules)) as RuleSet), ...five })}>
+          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange({ ...structuredClone(p.rules), ...five })}>
             <b>{p.name}</b>
             <span className="small">{p.text}</span>
           </button>
@@ -110,7 +125,7 @@ export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { varia
       {variant === 'fuenf-alle-spielen' && (
         <>
           <h4 className="sub">Partner</h4>
-          <Check label="Mit Partner" hint="Alleinspieler darf ein Ass rufen, dessen Besitzer heimlich mit ihm spielt; sonst einer gegen vier" checked={rules.partner} onChange={(v) => set({ partner: v })} />
+          <Check hint="Alleinspieler darf ein Ass rufen, dessen Besitzer heimlich mit ihm spielt; sonst einer gegen vier" checked={rules.partner} onChange={(v) => set({ partner: v })}>Mit Partner</Check>
           <h4 className="sub">Ab wann ist gewonnen?</h4>
           <WinLimit kind="solo" limit={five.soloWinAt} seeger={seeger} onChange={(soloWinAt) => set({ soloWinAt })} />
           {rules.partner && <WinLimit kind="partner" limit={five.partnerWinAt} seeger={seeger} onChange={(partnerWinAt) => set({ partnerWinAt })} />}
@@ -119,60 +134,45 @@ export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { varia
       )}
       <label className="field">
         Wertung
-        <select value={rules.scoring} onChange={(e) => set({ scoring: e.target.value as RuleSet['scoring'] })}>
-          <option value="seeger-fabian">Seeger-Fabian (±50, Gegenspieler-Prämie)</option>
-          <option value="einfach">Nur Spielwert</option>
-        </select>
+        <Select value={rules.scoring} options={[['seeger-fabian', 'Seeger-Fabian (±50, Gegenspieler-Prämie)'], ['einfach', 'Nur Spielwert']]} onChange={(scoring) => set({ scoring })} />
       </label>
       <h4 className="sub">Ramsch</h4>
-      <Check label="Ramsch, wenn alle passen" hint="sonst neu geben" checked={rules.ramsch} onChange={(v) => set({ ramsch: v })} />
-      <Check label="Schieberamsch" hint="Skat aufnehmen und zwei Karten weiterschieben, jedes Schieben verdoppelt" checked={rules.schieberamsch} disabled={!rules.ramsch} onChange={(v) => set({ schieberamsch: v })} />
-      <Check label="Buben dürfen geschoben werden" checked={rules.schiebenBuben} disabled={!rules.ramsch || !rules.schieberamsch} onChange={(v) => set({ schiebenBuben: v })} />
-      <Check label="Jungfrau verdoppelt" hint="wer keinen Stich macht" checked={rules.ramschJungfrau} disabled={!rules.ramsch} onChange={(v) => set({ ramschJungfrau: v })} />
-       <Check label="Durchmarsch" hint="alle Stiche: alle Augen als Pluspunkte" checked={rules.ramschDurchmarsch} disabled={!rules.ramsch} onChange={(v) => set({ ramschDurchmarsch: v })} />
+      <Check hint="sonst neu geben" checked={rules.ramsch} onChange={(v) => set({ ramsch: v })}>Ramsch, wenn alle passen</Check>
+      <Check hint="Skat aufnehmen und zwei Karten weiterschieben, jedes Schieben verdoppelt" checked={rules.schieberamsch} disabled={!rules.ramsch} onChange={(v) => set({ schieberamsch: v })}>Schieberamsch</Check>
+      <Check checked={rules.schiebenBuben} disabled={!rules.ramsch || !rules.schieberamsch} onChange={(v) => set({ schiebenBuben: v })}>Buben dürfen geschoben werden</Check>
+      <Check hint="wer keinen Stich macht" checked={rules.ramschJungfrau} disabled={!rules.ramsch} onChange={(v) => set({ ramschJungfrau: v })}>Jungfrau verdoppelt</Check>
+      <Check hint="alle Stiche: alle Augen als Pluspunkte" checked={rules.ramschDurchmarsch} disabled={!rules.ramsch} onChange={(v) => set({ ramschDurchmarsch: v })}>Durchmarsch</Check>
       <h4 className="sub">Kontra und Re</h4>
-      <Check label="Kontra/Re erlaubt" checked={rules.kontra} onChange={(v) => set({ kontra: v })} />
+      <Check checked={rules.kontra} onChange={(v) => set({ kontra: v })}>Kontra/Re erlaubt</Check>
       {rules.kontra && (
         <>
           <label className="field">
             Wer darf Kontra sagen?
-            <select value={rules.kontraWho} onChange={(e) => set({ kontraWho: e.target.value as RuleSet['kontraWho'] })}>
-              <option value="gereizt">Nur wer mitgereizt hat (mindestens 18, zu fünft 16)</option>
-              <option value="alle">Jeder Gegenspieler</option>
-            </select>
+            <Select value={rules.kontraWho} options={[['gereizt', 'Nur wer mitgereizt hat (mindestens 18, zu fünft 16)'], ['alle', 'Jeder Gegenspieler']]} onChange={(kontraWho) => set({ kontraWho })} />
           </label>
           <label className="field">
             Bis wann?
-            <select value={rules.kontraUntil} onChange={(e) => set({ kontraUntil: e.target.value as RuleSet['kontraUntil'] })}>
-              <option value="erste-karte">Bis zur ersten Karte</option>
-              <option value="eigene-karte">Bis zur eigenen ersten Karte</option>
-            </select>
+            <Select value={rules.kontraUntil} options={[['erste-karte', 'Bis zur ersten Karte'], ['eigene-karte', 'Bis zur eigenen ersten Karte']]} onChange={(kontraUntil) => set({ kontraUntil })} />
           </label>
           <label className="field">
             Stufen
-            <select value={rules.kontraMax} onChange={(e) => set({ kontraMax: e.target.value as RuleSet['kontraMax'] })}>
-              <option value="re">Kontra und Re</option>
-              <option value="hirsch">Auch Bock und Hirsch</option>
-            </select>
+            <Select value={rules.kontraMax} options={[['re', 'Kontra und Re'], ['hirsch', 'Auch Bock und Hirsch']]} onChange={(kontraMax) => set({ kontraMax })} />
           </label>
         </>
       )}
       <h4 className="sub">Bockrunden</h4>
-      <Check label="Bockrunden" hint="jeder gibt einmal, alles zählt doppelt" checked={rules.bock} onChange={(v) => set({ bock: v })} />
+      <Check hint="jeder gibt einmal, alles zählt doppelt" checked={rules.bock} onChange={(v) => set({ bock: v })}>Bockrunden</Check>
       {rules.bock && (
         <>
           <p className="small">Eine Bockrunde gibt es nach:</p>
           {BOCK_TRIGGERS.map((t) => (
-            <Check key={t} label={BOCK_LABEL[t]} checked={rules.bockTriggers[t]} onChange={(v) => set({ bockTriggers: { ...rules.bockTriggers, [t]: v } })} />
+            <Check key={t} checked={rules.bockTriggers[t]} onChange={(v) => set({ bockTriggers: { ...rules.bockTriggers, [t]: v } })}>{BOCK_LABEL[t]}</Check>
           ))}
           <label className="field">
             Mehrere Bockrunden
-            <select value={rules.bockStacking} onChange={(e) => set({ bockStacking: e.target.value as RuleSet['bockStacking'] })}>
-              <option value="nacheinander">nacheinander spielen</option>
-              <option value="gleichzeitig">gleichzeitig zählen (×4, ×8 …)</option>
-            </select>
+            <Select value={rules.bockStacking} options={[['nacheinander', 'nacheinander spielen'], ['gleichzeitig', 'gleichzeitig zählen (×4, ×8 …)']]} onChange={(bockStacking) => set({ bockStacking })} />
           </label>
-          <Check label="Nach jeder Bockrunde eine Ramschrunde" checked={rules.ramschAfterBock} disabled={!rules.ramsch} onChange={(v) => set({ ramschAfterBock: v })} />
+          <Check checked={rules.ramschAfterBock} disabled={!rules.ramsch} onChange={(v) => set({ ramschAfterBock: v })}>Nach jeder Bockrunde eine Ramschrunde</Check>
         </>
       )}
     </>
@@ -187,46 +187,20 @@ export function SkatSetup({ onStart, onCancel }: { onStart: (o: SkatTableOptions
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          try {
-            localStorage.setItem(SETUP_KEY, JSON.stringify(o));
-          } catch {
-            // egal
-          }
+          writeJson(SETUP_KEY, o);
           onStart(o);
         }}
       >
-        <div className="choices" role="group" aria-label="Tisch">
-          {SKAT_VARIANTS.map((v) => (
-            <button key={v.id} type="button" className="choice" aria-pressed={(o.variant ?? 'normal') === v.id} onClick={() => setO({ ...o, variant: v.id })}>
-              <b>{v.name}</b>
-              <span className="small">{v.text}</span>
-            </button>
-          ))}
-        </div>
+        <VariantChoice variant={o.variant} onChange={(variant) => setO({ ...o, variant })} />
         <p>
           {places === 3 ? 'Du spielst zu dritt gegen zwei Computer.' : 'Ihr seid zu fünft: du und vier Computer.'} Eine Runde heißt: jeder gibt einmal.
         </p>
-        <label className="field">
-          Runden
-          <select value={o.rounds} onChange={(e) => setO({ ...o, rounds: Number(e.target.value) })}>
-            {[2, 4, 8, 12].map((n) => (
-              <option key={n} value={n}>
-                {n} ({n * places} Spiele)
-              </option>
-            ))}
-          </select>
-        </label>
+        <RoundsField rounds={o.rounds} seats={places} onChange={(rounds) => setO({ ...o, rounds })} />
         <h3 className="sub">Computergegner</h3>
         {o.levels.slice(0, places - 1).map((l, i) => (
           <label key={i} className="field">
             {BOT_NAMES[i]}
-            <select value={l} onChange={(e) => setO({ ...o, levels: o.levels.map((x, j) => (j === i ? (e.target.value as SkatBotLevel) : x)) })}>
-              {SKAT_BOT_LEVELS.map((b) => (
-                <option key={b} value={b}>
-                  {SKAT_LEVEL_LABEL[b]}
-                </option>
-              ))}
-            </select>
+            <SkatLevelSelect level={l} onChange={(x) => setO({ ...o, levels: setAt(o.levels, i, x) })} />
           </label>
         ))}
         <details className="levels-help">
@@ -263,16 +237,12 @@ export interface BauernOptions {
 const BAUERN_SETUP_KEY = 'skat.bauern.setup.v1';
 export function loadBauernSetup(): BauernOptions {
   const d: BauernOptions = { rules: BAUERN_RULES, level: 'mittel', games: 10 };
-  try {
-    const r = JSON.parse(localStorage.getItem(BAUERN_SETUP_KEY) ?? '{}') as Partial<BauernOptions>;
-    return {
-      rules: { ...BAUERN_RULES, ...(r.rules ?? {}) },
-      level: BAUERN_BOT_LEVELS.includes(r.level as BauernBotLevel) ? r.level! : d.level,
-      games: (BAUERN_GAMES as readonly number[]).includes(r.games ?? -1) ? r.games! : d.games,
-    };
-  } catch {
-    return d;
-  }
+  const r = readJson<Partial<BauernOptions>>(BAUERN_SETUP_KEY) ?? {};
+  return {
+    rules: { ...BAUERN_RULES, ...(r.rules ?? {}) },
+    level: BAUERN_BOT_LEVELS.includes(r.level as BauernBotLevel) ? r.level! : d.level,
+    games: (BAUERN_GAMES as readonly number[]).includes(r.games ?? -1) ? r.games! : d.games,
+  };
 }
 
 /** Spiele je Partie (Setup und Online-Warteraum). */
@@ -280,13 +250,7 @@ export function BauernGamesField({ games, onChange }: { games: number; onChange:
   return (
     <label className="field">
       Spiele
-      <select value={games} onChange={(e) => onChange(Number(e.target.value))}>
-        {BAUERN_GAMES.map((n) => (
-          <option key={n} value={n}>
-            {n === 0 ? 'ohne Ende' : n}
-          </option>
-        ))}
-      </select>
+      <Select value={games} options={BAUERN_GAMES.map((n) => [n, n === 0 ? 'ohne Ende' : String(n)])} onChange={onChange} />
     </label>
   );
 }
@@ -298,15 +262,12 @@ export function BauernRulesEditor({ rules, onChange }: { rules: BauernRules; onC
     <>
       <label className="field">
         Wertung
-        <select value={rules.scoring} onChange={(e) => set({ scoring: e.target.value as BauernRules['scoring'] })}>
-          <option value="spielwert">Spielwert wie beim Skat</option>
-          <option value="einfach">Einfach (2, 3 oder 4 Punkte)</option>
-        </select>
+        <Select value={rules.scoring} options={[['spielwert', 'Spielwert wie beim Skat'], ['einfach', 'Einfach (2, 3 oder 4 Punkte)']]} onChange={(scoring) => set({ scoring })} />
       </label>
-      <Check label="Kontra und Re" checked={rules.kontra} onChange={(v) => set({ kontra: v })} />
-      <Check label="Null als Ansage" checked={rules.nullspiel} onChange={(v) => set({ nullspiel: v })} />
-      <Check label="Passen erlaubt" hint="dann sagt der Geber an" checked={rules.passen} onChange={(v) => set({ passen: v, ramsch: v && rules.ramsch })} />
-      <Check label="Ramsch, wenn beide passen" checked={rules.ramsch} disabled={!rules.passen} onChange={(v) => set({ ramsch: v })} />
+      <Check checked={rules.kontra} onChange={(v) => set({ kontra: v })}>Kontra und Re</Check>
+      <Check checked={rules.nullspiel} onChange={(v) => set({ nullspiel: v })}>Null als Ansage</Check>
+      <Check hint="dann sagt der Geber an" checked={rules.passen} onChange={(v) => set({ passen: v, ramsch: v && rules.ramsch })}>Passen erlaubt</Check>
+      <Check checked={rules.ramsch} disabled={!rules.passen} onChange={(v) => set({ ramsch: v })}>Ramsch, wenn beide passen</Check>
     </>
   );
 }
@@ -318,11 +279,7 @@ export function BauernSetup({ onStart, onCancel }: { onStart: (o: BauernOptions)
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          try {
-            localStorage.setItem(BAUERN_SETUP_KEY, JSON.stringify(o));
-          } catch {
-            // egal
-          }
+          writeJson(BAUERN_SETUP_KEY, o);
           onStart(o);
         }}
       >
@@ -330,13 +287,7 @@ export function BauernSetup({ onStart, onCancel }: { onStart: (o: BauernOptions)
         <BauernGamesField games={o.games} onChange={(games) => setO({ ...o, games })} />
         <label className="field">
           Computer
-          <select value={o.level} onChange={(e) => setO({ ...o, level: e.target.value as BauernBotLevel })}>
-            {BAUERN_BOT_LEVELS.map((b) => (
-              <option key={b} value={b}>
-                {BAUERN_LEVEL_LABEL[b]}
-              </option>
-            ))}
-          </select>
+          <Select value={o.level} options={labelled(BAUERN_BOT_LEVELS, BAUERN_LEVEL_LABEL)} onChange={(level) => setO({ ...o, level })} />
         </label>
         <h3 className="sub">Regeln</h3>
         <BauernRulesEditor rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />

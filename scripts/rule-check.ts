@@ -10,6 +10,7 @@ import {
   DEFAULT_RULES, PROFI_TUNING, type GameState, type Seat, applyAction, botAction, createGame, createRng, dealHands, defaultConfig, legalPlays,
   tableRules, visibleSchweine,
 } from '../packages/engine/src/index.ts';
+import { actorOf } from './lib.ts';
 
 const [n = '20', start = '0', list] = process.argv.slice(2);
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
@@ -17,13 +18,12 @@ const BASE_OFF = [...PROFI_TUNING.rulesOff];
 const RULES = (list ?? 'aces,noTrump10Lead,topLead,soloNoTrumpLead,lastNoValue,lastLow,ruffLast,dulleHome,soloSmear,dulle,partner,noSmear,aceKeep,karo10,ruffHigh').split(',');
 /** Regelsatz, wenn Regel r umgeschaltet ist. */
 const toggled = (r: string) => (BASE_OFF.includes(r) ? BASE_OFF.filter((x) => x !== r) : [...BASE_OFF, r]);
-const actor = (s: GameState) => (s.turn ?? (s.contract?.type === 'armut' ? (s.phase === 'armut-geben' ? s.contract.poor : s.contract.partner) : 0)) as Seat;
 const key = (cs: { suit: string; rank: string }[]) => cs.map((c) => c.suit + c.rank).sort().join(',');
 
 function play(seed: number, offFor: (seat: Seat) => string[], watch?: (s: GameState, seat: Seat) => void): GameState {
   let s = createGame({ ...defaultConfig((seed % 4) as Seat), rules }, dealHands(seed, rules));
   while (s.phase !== 'finished') {
-    const seat = actor(s);
+    const seat = actorOf(s);
     if (watch && s.phase === 'playing' && s.turn === seat) watch(s, seat);
     PROFI_TUNING.rulesOff = offFor(seat);
     const a = botAction(s, seat, 'profi', createRng(seed * 1009 + s.actions.length * 7919 + seat));

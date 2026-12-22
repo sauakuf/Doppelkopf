@@ -12,7 +12,7 @@ Aufbau:
 - `server/` – Cloudflare Worker: Online-Tische, Server-Tische, Spielerkonten und Ligen, Push, Statistik
 - `scripts/` – Messwerkzeuge für die Computergegner (Duplikat-Arenen, Eichungen), Aufruf mit `npx vite-node`
 
-Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer oder online,
+Nebenprojekt in derselben App: **Skat** (zu dritt bis zu fünft) und **Bauernskat** (zu zweit) gegen den Computer oder online,
 erreichbar über Zahnrad → „Spiel wechseln“. Spiellogik in `packages/skat-engine` (eigenes README),
 Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`. Nach dem Ende der Liste oder
 Partie geht es mit „Doch weiterspielen“ weiter; Skat online stimmt ab wie Doppelkopf (`src/more-rounds.ts`).
@@ -39,8 +39,8 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - `rating.ts` – Rangliste: Start 120 Rangpunkte, neu berechnet einmal je beendeter Spielrunde (in Tills Worten:
   je Spiel, gleich ob 12, 16 oder 24 Runden) aus den Endständen. Die Formel steckt allein in `ratingChange`
   (Platzhalter: paarweise Elo gegen jeden am Tisch, Stellschrauben in `RATING_TUNING`). Gespeichert wird auf dem Gerät
-  (`doppelkopf.rating.v2`, „Du“ und die Computer je Stärke) und für Server-Tische im Durable Object
-  `RatingsStore` (SQLite, je Spielername, `GET /ratings`, siehe `server/worker.ts`). Anzeige mit Verlaufsdiagramm
+  (`doppelkopf.rating.v2`, „Du“ und die Computer je Stärke) und je Gruppe
+  und Jahr in der Liga auf dem Server (`server/league.ts`). Anzeige mit Verlaufsdiagramm
   in der Statistik unter „Rangliste“.
 
 ### Einstellbare Regeln (`RuleSet`, Standard in Klammern)
@@ -97,17 +97,17 @@ Fleischloser, Asse, Zehnen, Könige, Neunen), Schweine bis Wildsau, Vorbehaltsra
 (Pflichtsolo > Lustsolo > Schmeißen > Armut > Hochzeit), Re/Kontra und Absagen mit Fristen,
 Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spielern.
 
-`simpleBotAction` (simple-bot.ts) ist der einfache Computergegner der Oberfläche: meldet gesund,
+`simpleBotAction` (simple-bot.ts) ist die schnelle Spielregel, auf der die Stufen aufbauen: meldet gesund,
 spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
 Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
 
 `botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet sieben Stärken, alle außer „Gott“ nur mit Tischwissen
 (eigene Hand, gespielte Karten, Ansagen, offen bekannte Parteien):
 `random` (zufällige erlaubte Karte), `random+` (beliebige Karte, darf falsch bedienen; nur wenn
-`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (= `simpleBotAction`), `mittel`, `schwer`, `profi` und `gott` (kennt alle Karten; siehe unten).
+`GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (`beginnerAction`: nimmt den Stich billig, wenn es geht), `mittel`, `schwer`, `profi` und `gott` (kennt alle Karten; siehe unten).
 Mittel und schwer verteilen die unbekannten Karten mehrfach zufällig passend zum Tischwissen
 (wer nicht bedient hat, hat die Farbe nicht; offene Re/Kontra und Kreuz Damen) und spielen jede eigene
-Karte schnell zu Ende (12 bzw. 40 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
+Karte schnell zu Ende (30 bzw. 80 Stichproben). Bewertet werden Augen, das Erreichen der Gewinngrenze und
 Sonderpunkte (Fuchs, Karlchen, Doppelkopf; `BOT_TUNING.special` Augen je Punkt). In den Probespielen holt der
 Ausspieler zuerst sichere Stiche ab (Fehl vor Trumpf), der Solist zieht mit dem höchsten Trumpf und hebt Trümpfe
 zum Stechen auf, niemand schmiert in unsichere Stiche, Fuchs und Karlchen werden geschont.
@@ -133,7 +133,7 @@ verbesserten Probespiele). Die neue Ausspielweise bringt +0,07 gegenüber der al
 der Spiele, davon rund 74 % gewonnen. tills Beispielhände (Dezember 2026, Punkte Solo minus gesund): A reines Pik-Solo +3,2,
 B Kreuz-Solo +5,4, C Kreuz-Solo +0,3 (gleichauf; Pik −4,6, Karo −2,3), D Bubensolo +4,8.
 
-**Profi** (`botAction(…, 'profi')`, Stellschrauben in `PROFI_TUNING`) ist die sechste, stärkste Stufe. Sie nutzt alles von
+**Profi** (`botAction(…, 'profi')`, Stellschrauben in `PROFI_TUNING`) ist die sechste Stufe, die stärkste ohne Schummeln. Sie nutzt alles von
 „Schwer“ und ändert, was in Duplikatspielen gegen „Schwer“ gemessen besser war (`scripts/profi-run.sh`, alle Messungen
 in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangspunkt):
 
@@ -150,12 +150,10 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   Am fertigen Profi mit der alten Faustregel statt dessen: +0,12 statt rund +0,19, die Ansage bringt also etwa +0,07.
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
-- Eingebaut, aber aus, weil ohne messbaren Nutzen oder schädlich: Schadensbegrenzung (till, `saveBelow`: unter 10 %
-  Gewinnchance nach Spielpunkten bewerten; allein +0,08, am fertigen Profi aber eher schlechter), Risiko nach Lage (`riskBelow`), Ansage vor dem
-  Ausspielen eines frischen Asses (`annTiming: 'ace'`), Absagen nach Wahrscheinlichkeit (`absage`, auch nur beim
-  Aufspielen eines frischen Asses: −0,07; die Probespiele mit offenen Karten sind zu optimistisch), Bewertung nach
-  Spielpunkten (`pointValue`), 4 Stiche exakt (`exactTricks`, +0,01 für 37 % mehr Rechenzeit), Stichproben nach Spielphase
-  (`sampleCurve`), Rückschluss aus fremden Ansagen (`annInfer`), geänderte Schwellen von Schwer (`bot`).
+- Gemessen und wieder ausgebaut, weil ohne Nutzen oder schädlich: Schadensbegrenzung unter 10 % Gewinnchance (till; allein
+  +0,08, am fertigen Profi eher schlechter), Risiko nach Lage, Ansage vor dem Ausspielen eines frischen Asses, Absagen
+  nach Wahrscheinlichkeit (−0,07; die Probespiele mit offenen Karten sind zu optimistisch), Bewertung nach
+  Spielpunkten, 4 Stiche exakt (+0,01 für 37 % mehr Rechenzeit), Stichproben nach Spielphase, Rückschluss aus fremden Ansagen.
 - Das exakte Endspiel rechnet jetzt mit Alpha-Beta-Schnitt (gleiches Ergebnis, viel weniger Knoten); `trumpIndex` nutzt
   eine Nachschlagetabelle (Probespiele rund 10 % schneller). Beides gilt für alle Stufen und ändert keinen Zug.
 
@@ -167,13 +165,12 @@ Auf den Abstimm-Blättern: gegen Schwer +0,22 ± 0,03. Rechenzeit je Zug im Schn
 Gemischter Tisch (`ONE=1 scripts/profi-run.sh …`): Ein Profi unter drei Schwer holt je Spiel +0,30 ± 0,04 Punkte mehr
 als ein Schwer auf demselben Platz, unter drei Mittel +0,73 ± 0,04 mehr als ein Mittel.
 
-Weitere Versuche am fertigen Profi (alle eingebaut, aber aus, weil ohne messbaren Gewinn; Basis +0,22 auf den Abstimm-Blättern):
-klügeres Bedienen in den Probespielen (`smartFollow`: +0,18 / +0,19), Rechenzeit auf knappe Karten (`halving`: +0,21),
-exaktes Endspiel ab 4 Stichen (+0,23, langsamer), doppelte Rechenzeit für Vorbehalte (+0,23), Absage mit Nachprüfung
-durch frische Stichproben (`absageConfirm`: +0,22; ohne Nachprüfung kosteten Absagen etwa 0,07), Baumsuche über
-Informationsmengen (`ismcts`, `ismctsLeaf`: je tiefer, desto schwächer; 1 Karte = bisherige Suche, 2 Karten +0,18,
-4 Karten +0,12) und ein gelernter Rückschluss (`learned`, `infer-model.ts`, trainiert mit `scripts/infer-data.ts` und
-`scripts/infer-train.py`: auf den Abstimm-Blättern +0,27, auf 2.400 neuen Blättern aber +0,25 wie ohne). Die Eichung
+Weitere Versuche am fertigen Profi, ebenfalls ausgebaut (Basis +0,22 auf den Abstimm-Blättern): klügeres Bedienen in den
+Probespielen (+0,18 / +0,19), Rechenzeit auf knappe Karten (+0,21), exaktes Endspiel ab 4 Stichen (+0,23, langsamer),
+doppelte Rechenzeit für Vorbehalte (+0,23), Absage mit Nachprüfung durch frische Stichproben (+0,22), Baumsuche über
+Informationsmengen (je tiefer, desto schwächer: 2 Karten +0,18, 4 Karten +0,12) und ein gelernter Rückschluss (auf den
+Abstimm-Blättern +0,27, auf 2.400 neuen Blättern aber +0,25 wie ohne). Der Code dieser Versuche steht im Git-Verlauf
+bis `b47dd1a`; die Namen der Schalter in `scripts/profi-results.txt` beziehen sich darauf. Die Eichung
 (`scripts/profi-calib.ts`, 3.300 Schätzungen) zeigt: Gewinnchance und Augen-Schätzung treffen gut (95 % → 94 %).
 
 **Profi 2** (entfernt) war Profi mit zwei Stellschrauben, die in simulierten Spielen gegen Profi abgestimmt wurden: Solo erst ab 1,5 statt 1 Punkt erwartetem Vorsprung
@@ -189,7 +186,7 @@ wurde er wieder herausgenommen (alte Spielstände und Einstellungen mit `profi2`
 Abstand jeder Stufe zur nächstschwächeren (Duplikat, neue Blätter, Punkte je Spieler und Spiel): Leicht–Zufall
 +0,76 ± 0,03, Mittel–Leicht +0,52 ± 0,03, Schwer–Mittel +0,24 ± 0,04, Profi–Schwer +0,26 ± 0,02, Gott–Profi +0,34 ± 0,06.
 
-**Gott** (`botAction(…, 'gott')`, `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
+**Gott** (`botAction(…, 'gott')`, Stellschrauben in `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
 flachen Baumsuche über die echten Hände (4 Karten tief, danach Probespiel und die letzten 5 Stiche exakt), wählt Soli
 wie Profi, verwirft aber jedes, das mit den echten Karten verloren geht, und sagt an, wenn das offene Probespiel klar
 gewinnt. Gegen Profi: +0,34 ± 0,06 (1.200 Spiele). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
@@ -224,7 +221,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Log, Chat, Abrechnung, Einstellungen, Dialoge)
 - Gemeinsam für Doppelkopf und Skat: `src/components/Lobby.tsx` (Online-Warteraum, Einladung teilen),
   `src/components/AwayBar.tsx` (Verbindungshinweise, Abstimmung „Computer übernimmt“), `src/components/RatingView.tsx`
-  (`RatingTable`, `RatingChart`), `src/online-choice.ts` (Name und Server aus „Online spielen“)
+  (`RatingTable`, `RatingChart`), `src/online-choice.ts` (Name und Server aus „Online spielen“),
+  `src/components/Field.tsx` (Auswahllisten und Häkchen in Formularen), `src/format.ts` (Zahlen und Daten),
+  `src/storage.ts` (Speichern im Browser). Die Online-Tische von Skat und Bauernskat teilen sich den Kern
+  `src/games/skat/host-core.ts` (`TableHost`: Bereitmelden, Abstimmungen, Vertretung durch Computer)
 - `src/chat-size.ts` – Chat neben dem Tisch an der oberen linken Ecke größer ziehen (je Gerät gemerkt)
 - `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
 - `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
@@ -290,8 +290,6 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - `public/cards/` – Kartenbilder als WebP (aus den PNGs im Projektordner, Dateiname = Karten-ID,
   z. B. `kreuz-D-1.webp`; Rückseite `back.webp` aus „LO TR 1.png“)
 
-Vorerst: 1 Mensch gegen 3 Computer, Pflichtsolo aus (die Computer spielen keine Soli), Runden wählbar (4/8/16).
-
 ```sh
 npm test -w @doppelkopf/web        # Vitest: Sortierung, Einstellungen, ganze Spielrunde
 npm run dev -w @doppelkopf/web     # Entwicklungsserver
@@ -335,8 +333,6 @@ npm run coverage  # Testabdeckung (Spiellogik ~99 %, Oberfläche ~77 % der Anwei
 
 ## Offene Ideen
 
-- **Computergegner:** Soli besser spielen, Sonderpunkte (Fuchs, Karlchen, Doppelkopf) in der Vorausschau bewerten,
-  Absagen auch auf Verdacht.
 - **Tutorial:** Vorbehalte (Hochzeit, Armut, Solo, Schweine) ausführlicher erklären.
 
 ## Android- und iOS-App (Capacitor)

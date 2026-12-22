@@ -1,5 +1,5 @@
 import { type ArmutReview, type CardId, type GameState, type PlayReview, type ReservationReview, type ReviewChoice, type Seat, cardLabel, parseCardId, reviewArmutReturn, reviewPlays, reviewReservation } from '@doppelkopf/engine';
-import { SOLO_LABEL } from './labels';
+import { SOLO_LABEL, SUIT_NAME } from './labels';
 import { formatPoints } from './points';
 
 /** Ergebnis von „Was hätte ich besser spielen können?“: teure Karten, die Spielwahl (Solo oder kein Solo) und die Rückgabe bei der Armut. */
@@ -27,7 +27,6 @@ const points = (v: number) => formatPoints(Math.round(v * 10) / 10);
 export const choiceGain = (x: ReservationReview): string =>
   `(im Schnitt etwa ${points(x.bestPts)} statt ${points(x.playedPts)} Spielpunkte, Gewinnchance ${Math.round(x.bestWin * 100)} statt ${Math.round(x.playedWin * 100)} %)`;
 
-const SUIT_NAME = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' } as const;
 const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words.at(-1)}`);
 
 /** Kartenliste, gleiche Karten zusammengefasst, z. B. „Kreuz König, beide Pik 9 und Karo 9“. */

@@ -53,7 +53,7 @@ describe('Online: jeder sieht nur seine Karten', () => {
 
   it('der Raum schickt jedem Gast seine eigene Sicht, auch nach dem Wiederkommen', () => {
     const t = newOnlineTable(['Till', 'Anna', 'Bert'], 1, 7);
-    const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
+    const room = new HostRoom('Till', {});
     const got: Record<string, ToClient[]> = {};
     const join = (name: string) => {
       const subsA: ((m: unknown) => void)[] = [];

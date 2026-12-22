@@ -22,8 +22,6 @@ function pair() {
   return { host, guest };
 }
 
-const noop: RoomHandlers = { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} };
-
 /** Uhr zum Vorspulen. */
 function fakeTimer() {
   let now = 0;
@@ -49,7 +47,7 @@ function fakeTimer() {
 
 describe('Wiederverbinden', () => {
   it('nach einem Abbruch kommt der Spieler mit demselben Platz und seinem letzten Stand zurück', async () => {
-    const room = new HostRoom('Till', noop);
+    const room = new HostRoom('Till', {});
     const timer = fakeTimer();
     const first = pair();
     room.attach(first.host);
@@ -122,7 +120,7 @@ describe('Karten neu laden und tote Verbindungen', () => {
   /** Mitspielerin am laufenden Tisch; `dead` schaltet die aktuelle Leitung stumm, ohne dass jemand einen Abbruch merkt. */
   function seated() {
     const acts: unknown[] = [];
-    const room = new HostRoom('Till', { ...noop, act: (_p, a) => void acts.push(a) });
+    const room = new HostRoom('Till', { act: (_p, a) => void acts.push(a) });
     const timer = fakeTimer();
     const tries: number[] = [];
     let line = { dead: false };
@@ -187,7 +185,7 @@ describe('Karten neu laden und tote Verbindungen', () => {
   });
 
   it('im Warteraum kommen die Namen noch einmal', () => {
-    const room = new HostRoom('Till', noop);
+    const room = new HostRoom('Till', {});
     const a = pair();
     room.attach(a.host);
     a.guest.send({ t: 'hello', name: 'Anna', token: 'a' });
@@ -195,13 +193,30 @@ describe('Karten neu laden und tote Verbindungen', () => {
     a.guest.onMessage((m) => got.push(m as ToClient));
     got.length = 0;
     a.guest.send({ t: 'sync' });
-    expect(got).toEqual([{ t: 'welcome', player: 1 }, { t: 'lobby', names: ['Till', 'Anna'] }]);
+    expect(got).toEqual([{ t: 'welcome', player: 1 }, { t: 'lobby', names: ['Till', 'Anna'], watchers: [], watchAllowed: true }]);
+  });
+
+  it('wer mit neuer Verbindung kommt, bevor die alte weg ist, behält seinen Platz', () => {
+    const log: string[] = [];
+    const room = new HostRoom('Till', { presence: (p, on) => log.push(`${p} ${on}`) });
+    const join = () => {
+      const x = pair();
+      room.attach(x.host);
+      x.guest.send({ t: 'hello', name: 'Anna', token: 'a' });
+    };
+    join();
+    join();
+    expect(room.names()).toEqual(['Till', 'Anna']);
+    room.started = true;
+    join();
+    expect(log).toEqual(['1 true']);
+    expect(room.isOnline(1)).toBe(true);
   });
 });
 
 describe('Schnell-Emojis', () => {
   it('gehen an alle, nur aus der Liste und höchstens eins pro Sekunde', () => {
-    const room = new HostRoom('Till', noop);
+    const room = new HostRoom('Till', {});
     const a = pair();
     room.attach(a.host);
     const got: ToClient[] = [];
@@ -223,7 +238,7 @@ describe('Schnell-Emojis', () => {
 
 describe('Tischchat', () => {
   it('geht an alle, bereinigt, gebremst, und Rückkehrer bekommen die letzten Zeilen', () => {
-    const room = new HostRoom('Till', noop);
+    const room = new HostRoom('Till', {});
     const a = pair();
     room.attach(a.host);
     const got: ToClient[] = [];
@@ -281,7 +296,7 @@ describe('Fehlerberichte', () => {
 describe('Verbindung verloren: warten oder per Abstimmung Computer einsetzen', () => {
   function table4() {
     const log: string[] = [];
-    const h: RoomHandlers = { ...noop, presence: (p, o) => log.push(`presence ${p} ${o}`), replace: (p) => log.push(`replace ${p}`) };
+    const h: RoomHandlers = { presence: (p, o) => log.push(`presence ${p} ${o}`), replace: (p) => log.push(`replace ${p}`) };
     const room = new HostRoom('Till', h);
     const guests = ['Anna', 'Ben', 'Cem'].map((name) => {
       const c = pair();
@@ -336,7 +351,7 @@ describe('Verbindung verloren: warten oder per Abstimmung Computer einsetzen', (
 describe('Kurz weg: Spieler bittet selbst um Vertretung durch den Computer', () => {
   function table4() {
     const log: string[] = [];
-    const h: RoomHandlers = { ...noop, presence: (p, o) => log.push(`presence ${p} ${o}`), replace: (p) => log.push(`replace ${p}`) };
+    const h: RoomHandlers = { presence: (p, o) => log.push(`presence ${p} ${o}`), replace: (p) => log.push(`replace ${p}`) };
     const room = new HostRoom('Till', h);
     const guests = ['Anna', 'Ben', 'Cem'].map((name) => {
       const c = pair();
@@ -387,7 +402,7 @@ describe('Kurz weg: Spieler bittet selbst um Vertretung durch den Computer', () 
     expect(log).not.toContain('replace 1');
 
     const solo: string[] = [];
-    const r = new HostRoom('Till', { ...noop, replace: (p) => solo.push(`replace ${p}`) });
+    const r = new HostRoom('Till', { replace: (p) => solo.push(`replace ${p}`) });
     r.started = true;
     r.brbFrom(0, true);
     expect(solo).toEqual(['replace 0']);
@@ -412,7 +427,7 @@ describe('Kurz weg: Spieler bittet selbst um Vertretung durch den Computer', () 
 describe('Spielstärke eines Computers per Abstimmung ändern', () => {
   function table2(computers = [2, 3]) {
     const log: string[] = [];
-    const h: RoomHandlers = { ...noop, computers: () => computers, setLevel: (t, l) => log.push(`level ${t} ${l}`) };
+    const h: RoomHandlers = { computers: () => computers, setLevel: (t, l) => log.push(`level ${t} ${l}`) };
     const room = new HostRoom('Till', h);
     const guest = pair();
     room.attach(guest.host);

@@ -10,12 +10,12 @@
 import { type Card, SUITS, cardId, createDeck, eyes, sameCard } from './cards.js';
 import { formatOf } from './format.js';
 import { checkDeclaration, legalBids, legalKontra, legalPlays } from './game.js';
-import { createRng, shuffle } from './random.js';
+import { createRng, shuffle } from '@doppelkopf/core';
 import { BASE_VALUE, bidValuesOf, matadors, nextBidValue } from './rules.js';
 import { rolloutValue } from './skat-bot.js';
 import { SOLO_KINDS, type SoloKind, type Stakes, bidOutlook, expectedPoints, forecast, outcome, outlookAt, plansFor, winChance } from './skat-eval.js';
 import { Solver, cardKey, kindTables } from './skat-solver.js';
-import type { Declaration, GameAction, GameState, Seat } from './types.js';
+import { type Declaration, type GameAction, type GameState, type Seat, allPlays, allTricks } from './types.js';
 
 /** Stellschrauben, abgestimmt in Vergleichsspielen gegen `schwer`. */
 export const PRO = {
@@ -61,7 +61,7 @@ function sampler(state: GameState, seat: Seat, rng: () => number): () => World |
   const f = formatOf(state);
   const t = kindTables(state.kind!, f);
   const code = (c: Card) => t.codeOf[cardKey(c)]!;
-  const plays = [...state.tricks.map((x) => x.plays), ...(state.currentTrick ? [state.currentTrick.plays] : [])];
+  const plays = allTricks(state);
   const known: Card[] = [...state.hands[seat]!, ...plays.flat().map((p) => p.card)];
   const soloKnows = seat === state.soloist && state.pickedUp;
   if (soloKnows) known.push(...state.discarded);
@@ -140,8 +140,7 @@ function plausibility(state: GameState, seat: Seat): (w: World) => number {
   const t = kindTables(state.kind!, formatOf(state));
   const info = bidInfo(state);
   const played: Card[][] = [[], [], []];
-  for (const tr of state.tricks) for (const p of tr.plays) played[p.seat]!.push(p.card);
-  for (const p of state.currentTrick?.plays ?? []) played[p.seat]!.push(p.card);
+  for (const p of allPlays(state)) played[p.seat]!.push(p.card);
   const solo = state.soloist!;
   const stakes: Stakes = { ...stakesOf(state), bid: state.bid };
   return (w) => {
@@ -200,7 +199,7 @@ export function targetEyes(state: GameState, seat: Seat, open = false): number {
   // (oder wer alle Karten sieht: `open`).
   if (((seat === state.soloist && state.pickedUp) || open) && d.kind !== 'null') {
     const solo = state.soloist!;
-    const played = [...state.tricks.map((t) => t.plays), state.currentTrick?.plays ?? []].flat().filter((p) => p.seat === solo);
+    const played = allPlays(state).filter((p) => p.seat === solo);
     const spitzen = Math.abs(matadors([...state.hands[solo]!, ...played.map((p) => p.card), ...state.discarded], d.kind));
     schneider ||= BASE_VALUE[d.kind] * (spitzen + 1 + Number(d.hand)) < state.bid;
   }

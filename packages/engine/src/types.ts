@@ -377,3 +377,9 @@ export interface GameState {
   /** Alle angewendeten Aktionen in Reihenfolge, Grundlage für den Spielbericht. */
   actions: GameAction[];
 }
+
+/** Karten aller Stiche, der laufende zuletzt (auch wenn darin noch keine liegt). */
+export const allTricks = (s: Pick<GameState, 'tricks' | 'currentTrick'>): (readonly Play[])[] => [...s.tricks.map((t) => t.plays), ...(s.currentTrick ? [s.currentTrick.plays] : [])];
+
+/** Alle bisher gelegten Karten der Reihe nach. */
+export const allPlays = (s: Pick<GameState, 'tricks' | 'currentTrick'>): Play[] => allTricks(s).flat();

@@ -10,7 +10,7 @@ import { PRESETS } from './rules';
 import { type Table, newTable } from './table-logic';
 
 /** Stärke der drei Computer: „Könner“ spielt gut und rechnet auch auf dem Handy schnell. */
-export const DAILY_LEVEL: BotLevel = 'schwer';
+const DAILY_LEVEL: BotLevel = 'schwer';
 
 /** Kalendertag in Deutschland (JJJJ-MM-TT), damit das Blatt für alle zur selben Zeit wechselt. */
 export function dailyDay(now: Date | number = Date.now()): string {

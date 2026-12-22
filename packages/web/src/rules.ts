@@ -23,21 +23,19 @@ export interface RulePreset {
   rules: RuleSet;
 }
 
-const clone = (r: RuleSet): RuleSet => JSON.parse(JSON.stringify(r)) as RuleSet;
-
 export const PRESETS: readonly RulePreset[] = [
   {
     id: 'haus',
     name: 'Hausregeln',
     text: 'Verbreitete Runde: Schweine bis Wildsau, zweite Dulle sticht die erste, alle Sonderpunkte, viele Soli, Pflichtsolo (sonst Strafpunkte).',
-    rules: { ...clone(DEFAULT_RULES), pflichtsolo: true },
+    rules: { ...structuredClone(DEFAULT_RULES), pflichtsolo: true },
   },
   {
     id: 'einsteiger',
     name: 'Einsteiger',
     text: 'Weniger Sonderregeln: keine Schweine, kein Schmeißen, nur die üblichen Soli, kein Pflichtsolo.',
     rules: {
-      ...clone(DEFAULT_RULES),
+      ...structuredClone(DEFAULT_RULES),
       maxSchwein: null,
       armut4: false,
       schmeissenVolle: false,
@@ -50,7 +48,7 @@ export const PRESETS: readonly RulePreset[] = [
     id: 'ddv',
     name: 'Turnier (DDV)',
     text: 'Offizielle Turnierregeln des Deutschen Doppelkopf-Verbands: keine Schweine, Dullen gleichrangig, Pflichtsolo mit Vorführung.',
-    rules: clone(DDV_RULES),
+    rules: structuredClone(DDV_RULES),
   },
 ];
 
@@ -93,12 +91,12 @@ export function ruleErrors(rules: RuleSet): string[] {
 /** Gespeicherte Regeln reparieren: Unbekanntes und Fehlendes durch Hausregeln ersetzen. */
 export function sanitizeRules(raw: unknown): RuleSet {
   const base = PRESETS[0]!.rules;
-  if (!raw || typeof raw !== 'object') return clone(base);
+  if (!raw || typeof raw !== 'object') return structuredClone(base);
   const r = raw as Partial<RuleSet>;
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
   const scopes: SpecialScope[] = ['aus', 'ohne-soli', 'alle'];
   const out: RuleSet = {
-    ...clone(base),
+    ...structuredClone(base),
     announcementsDouble: bool(r.announcementsDouble, base.announcementsDouble),
     onePointPerAnnouncement: bool(r.onePointPerAnnouncement, base.onePointPerAnnouncement),
     withNines: bool(r.withNines, base.withNines),

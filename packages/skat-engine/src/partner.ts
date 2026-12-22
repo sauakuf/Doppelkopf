@@ -4,7 +4,7 @@
  */
 import { type Card, type Suit, sameCard } from './cards.js';
 import { type SkatFormat, formatOf } from './format.js';
-import type { Declaration, GameConfig, GameState, Seat } from './types.js';
+import { type Declaration, type GameConfig, type GameState, type Seat, allPlays } from './types.js';
 
 /** Darf in diesem Spiel ein Partner gerufen werden? Nur, wenn alle fünf spielen. */
 export const partnerRule = (config: Pick<GameConfig, 'rules' | 'variant'>): boolean => !!config.rules.partner && config.variant === 'fuenf-alle-spielen';
@@ -50,8 +50,7 @@ export function partnerOf(state: Pick<GameState, 'declaration' | 'initialHands'>
 export function knownPartner(state: GameState, viewer: Seat): Seat | null {
   const ace = calledAce(state);
   if (!ace) return null;
-  const plays = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
-  const shown = plays.find((p) => sameCard(p.card, ace));
+  const shown = allPlays(state).find((p) => sameCard(p.card, ace));
   if (shown) return shown.seat;
   const partner = partnerOf(state);
   return partner !== null && (partner === viewer || state.phase === 'finished') ? partner : null;
