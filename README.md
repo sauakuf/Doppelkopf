@@ -230,6 +230,12 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
   Reiter „Verlauf“ (`src/components/HistoryView.tsx`): Punktekurve über alle archivierten Runden (bis 100) und je Runde
   Punkte, Platz, Siegquote, Ansagen und Soli (Kurzform je Spiel in `ArchivedRound.me`).
+- Blatt des Tages (Zahnrad → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
+  dieselben Karten, derselbe Platz und dieselben Computer („Könner“). Alles folgt aus dem Datum (deutsche Zeit), die Computer rechnen
+  mit festem Zufall (`botSeed`). Hausregeln ohne Pflichtsolo; Blätter mit Armut oder Schmeißen werden übersprungen. Ein Versuch, keine
+  Tipps, kein Zurücknehmen; zählt nicht in Statistik und Rangliste. Mit Spielerkonto geht das Ergebnis an den Server
+  (`/liga/tages-ergebnis`, `/liga/tages-liste`), der die Züge nachspielt und selbst abrechnet; Vergleich mit allen oder einer Gruppe,
+  auch für die sechs Tage davor. Ob die Computerzüge echt sind, prüft der Server nicht.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
