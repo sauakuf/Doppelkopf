@@ -1,4 +1,6 @@
 import { DIALECT_COMPANIONS } from './companions-dialect';
+import { pronounce } from './dialect-speech';
+import { type Gender, speakLong } from './speech';
 
 /** Stellen im Tutorial, an denen eine Dialekt-Figur einen eigenen Spruch hat. */
 export type AsideKey = 'blatt' | 'punkte' | 'truempfe' | 'fehl' | 'stich' | 'partner' | 'abrechnung' | 'sonder' | 'spiel1' | 'spiel2' | 'fertig';
@@ -11,8 +13,8 @@ export interface Companion {
   tagline: string;
   /** Begrüßung nach der Wahl. */
   hello: string;
-  /** Vorlesestimme: Tonhöhe und Tempo für die Sprachausgabe des Geräts. */
-  voice: { pitch: number; rate: number };
+  /** Vorlesestimme: Tonhöhe, Tempo, Geschlecht und Land (für die passende Stimme des Geräts). */
+  voice: { pitch: number; rate: number; gender: Gender; region?: string };
   svg: string;
   /** Mundart der Figur (nur Dialekt-Figuren). */
   dialect?: string;
@@ -26,7 +28,7 @@ const STANDARD_COMPANIONS: readonly Companion[] = [
     name: 'Reineke, der Fuchs',
     tagline: 'Schlau und verschmitzt. Er ist das Karo Ass und weiß genau, wie oft er gefangen wird.',
     hello: 'Mich fängt man nicht so leicht. Komm, ich zeig dir, wie das Spiel läuft.',
-    voice: { pitch: 1.25, rate: 1.08 },
+    voice: { pitch: 1.25, rate: 1.08, gender: 'm' },
     svg: `<ellipse cx="110" cy="208" rx="70" ry="8" fill="rgba(0,0,0,.08)"/>
       <path d="M150 190 C200 180 205 120 175 110 C185 140 170 165 145 170Z" fill="#d9772b"/>
       <path d="M175 110 C190 125 192 140 185 150 C178 135 176 122 175 110Z" fill="#fff6ea"/>
@@ -50,7 +52,7 @@ const STANDARD_COMPANIONS: readonly Companion[] = [
     name: 'Oma Gertrud',
     tagline: 'Spielt seit 50 Jahren jeden Freitag in der Dorfkneipe. Geduldig, herzlich, trockener Humor.',
     hello: 'Setz dich, Kind. Wir fangen ganz von vorne an, ich hab Zeit.',
-    voice: { pitch: 0.9, rate: 0.88 },
+    voice: { pitch: 0.9, rate: 0.88, gender: 'w' },
     svg: `<ellipse cx="110" cy="208" rx="70" ry="8" fill="rgba(0,0,0,.08)"/>
       <path d="M58 205 C56 150 78 128 110 128 C142 128 164 150 162 205Z" fill="#9b4a5a"/>
       <path d="M96 130 L110 175 L124 130Z" fill="#f4ebdc"/>
@@ -79,7 +81,7 @@ const STANDARD_COMPANIONS: readonly Companion[] = [
     name: 'Professor Eule',
     tagline: 'Gründlich und klar. Erklärt Regeln Schritt für Schritt und trägt die Dulle als Orden.',
     hello: 'Willkommen. Wir gehen die Regeln systematisch durch, eine nach der anderen.',
-    voice: { pitch: 0.8, rate: 0.95 },
+    voice: { pitch: 0.8, rate: 0.95, gender: 'm' },
     svg: `<ellipse cx="110" cy="208" rx="62" ry="8" fill="rgba(0,0,0,.08)"/>
       <path d="M70 120 C64 160 76 204 110 204 C144 204 156 160 150 120Z" fill="#8a6a4a"/>
       <path d="M88 140 C86 170 94 196 110 196 C126 196 134 170 132 140 C124 150 96 150 88 140Z" fill="#e8d6b8"/>
@@ -105,7 +107,7 @@ const STANDARD_COMPANIONS: readonly Companion[] = [
     name: 'Karlchen',
     tagline: 'Der Kreuz Bube als junger Knappe. Übermütig, lernt selbst noch und macht die Fehler, aus denen man lernt.',
     hello: 'Hey! Ich lerne das auch gerade. Lass uns zusammen loslegen!',
-    voice: { pitch: 1.4, rate: 1.12 },
+    voice: { pitch: 1.4, rate: 1.12, gender: 'm' },
     svg: `<ellipse cx="110" cy="208" rx="60" ry="8" fill="rgba(0,0,0,.08)"/>
       <path d="M70 205 C68 156 84 132 110 132 C136 132 152 156 150 205Z" fill="#2f4a78"/>
       <path d="M90 136 L110 150 L130 136 L130 205 L90 205Z" fill="#e8dcc4"/>
@@ -131,7 +133,7 @@ const STANDARD_COMPANIONS: readonly Companion[] = [
     name: 'Wirtin Rosi',
     tagline: 'Führt die Kneipe, in der jeden Abend gespielt wird. Schreibt die Punkte auf den Bierdeckel und hat alles schon gesehen.',
     hello: 'Na, Schätzchen, neu hier? Setz dich, ich erklär dir das. Den Bierdeckel führ ich.',
-    voice: { pitch: 1.05, rate: 1.0 },
+    voice: { pitch: 1.05, rate: 1.0, gender: 'w' },
     svg: `<ellipse cx="110" cy="208" rx="70" ry="8" fill="rgba(0,0,0,.08)"/>
       <path d="M60 205 C58 154 80 130 110 130 C140 130 162 154 160 205Z" fill="#3d6b5a"/>
       <path d="M84 150 L136 150 L140 205 L80 205Z" fill="#f4ebdc"/>
@@ -157,7 +159,7 @@ const STANDARD_COMPANIONS: readonly Companion[] = [
     name: 'Dame Clara',
     tagline: 'Die Kreuz Dame persönlich. Elegant, souverän, ein wenig hochnäsig. Wer sie hat, spielt Re.',
     hello: 'Wie schön, dass du da bist. Ich zeige dir, wie man mit Stil gewinnt.',
-    voice: { pitch: 1.1, rate: 0.92 },
+    voice: { pitch: 1.1, rate: 0.92, gender: 'w' },
     svg: `<ellipse cx="110" cy="208" rx="66" ry="8" fill="rgba(0,0,0,.08)"/>
       <path d="M56 205 C60 150 80 128 110 128 C140 128 160 150 164 205Z" fill="#4a3a6a"/>
       <path d="M86 132 C96 150 124 150 134 132 C126 128 94 128 86 132Z" fill="#f4ebdc"/>
@@ -210,23 +212,16 @@ export function saveCompanion(c: CompanionChoice): void {
 
 export const companionById = (id: string | null): Companion | null => COMPANIONS.find((c) => c.id === id) ?? null;
 
-/** Kann das Gerät vorlesen? */
-export const canSpeak = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window;
-
-/** Liest einen Text mit der Stimme der Figur vor (Sprachausgabe des Geräts, deutsch). */
-export function speak(text: string, c: Companion | null): void {
-  if (!canSpeak()) return;
-  const synth = window.speechSynthesis;
-  synth.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'de-DE';
-  const voice = synth.getVoices().find((v) => v.lang.startsWith('de'));
-  if (voice) u.voice = voice;
-  u.pitch = c?.voice.pitch ?? 1;
-  u.rate = c?.voice.rate ?? 1;
-  synth.speak(u);
+/** Ein Stück Vorlesetext; Mundart bekommt vor dem Sprechen eine Lautschrift. */
+export interface SpeechPart {
+  text: string;
+  dialect?: boolean;
 }
 
-export function stopSpeaking(): void {
-  if (canSpeak()) window.speechSynthesis.cancel();
+/** Text für die Sprachausgabe: nur die Mundart wird umgeschrieben, die Regeln bleiben Hochdeutsch. */
+export const speechText = (parts: readonly SpeechPart[], c: Companion | null): string => parts.map((p) => (p.dialect ? pronounce(p.text, c?.dialect) : p.text)).join('\n');
+
+/** Liest Text mit der Stimme der Figur vor; `uri` ist die in den Einstellungen gewählte Stimme. */
+export function speak(parts: readonly SpeechPart[], c: Companion | null, uri = ''): void {
+  speakLong(speechText(parts, c), { ...c?.voice, uri });
 }

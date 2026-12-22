@@ -1,0 +1,161 @@
+/**
+ * Aussprachehilfe für die Dialekt-Figuren: Die Sprachausgabe der Geräte kann nur Hochdeutsch und liest
+ * Mundart nach hochdeutschen Regeln vor („Schpiel“ wird sogar buchstabiert). Deshalb bekommt sie eine
+ * Lautschrift aus gewöhnlichen Buchstaben, bei der eine hochdeutsche Stimme möglichst richtig klingt.
+ * Angezeigt wird immer der Originaltext aus companions-dialect.ts.
+ *
+ * Schlüssel: Wort in Kleinschreibung mit geradem Apostroph. Kürze wird mit Doppelkonsonant erzwungen
+ * („datt“), Länge mit Doppelvokal oder h. Fehlt ein Wort hier, wird es unverändert gelesen.
+ */
+type Lexicon = Readonly<Record<string, string>>;
+
+export const PRONUNCIATION: Readonly<Record<string, Lexicon>> = {
+  Kölsch: {
+    dat: 'datt',
+    wat: 'watt',
+    et: 'ett',
+    es: 'ess',
+    ens: 'enns',
+    eäns: 'ähns',
+    em: 'emm',
+    en: 'enn',
+    met: 'mett',
+    bes: 'bess',
+    häs: 'häss',
+    nit: 'nitt',
+    sin: 'sinn',
+    mer: 'merr',
+    och: 'ooch',
+    dovun: 'dowunn',
+    ävver: 'äwwer',
+    üvver: 'üwwer',
+    passop: 'passopp',
+    jrößte: 'jerößte',
+    farv: 'farf',
+    jläuv: 'jeläuf',
+    jäjner: 'jehchner',
+    stich: 'stisch',
+    dich: 'disch',
+    ich: 'isch',
+    zeich: 'zeisch',
+    richtije: 'rischtije',
+    jeckche: 'jecksche',
+    stäche: 'stäsche',
+    lääsch: 'lähsch',
+    luur: 'luhr',
+    weed: 'weht',
+    jod: 'joht',
+    jemaht: 'jemaat',
+    '240': 'zweihundertveezisch',
+    '121': 'hunderteinunzwanzisch',
+  },
+  Plattdeutsch: {
+    dat: 'datt',
+    wat: 'watt',
+    is: 'iss',
+    rin: 'rinn',
+    vun: 'vunn',
+    dorvun: 'dorvunn',
+    em: 'emm',
+    op: 'opp',
+    "in't": 'int',
+    een: 'ehn',
+    ween: 'wehn',
+    to: 'tuh',
+    teihn: 'tein',
+    bruukt: 'bruhkt',
+    hööchste: 'höhchste',
+    farv: 'farf',
+    korten: 'koorten',
+    kort: 'koort',
+    doröm: 'dorömm',
+    '240': 'tweehunnertveertich',
+    '121': 'hunnerteenuntwintich',
+  },
+  Ruhrpott: {
+    dat: 'datt',
+    wat: 'watt',
+    et: 'ett',
+    is: 'iss',
+    en: 'enn',
+    has: 'hass',
+    gibbet: 'gibbett',
+    deswegn: 'deswehgn',
+    übere: 'über de',
+  },
+  Bairisch: {
+    is: 'iss',
+    ned: 'nedd',
+    spuin: 'spujn',
+    spui: 'spuj',
+    spuit: 'spujt',
+    spuier: 'spuja',
+    zwoamoi: 'zwoamoj',
+    zwoate: 'zwoahte',
+    amoi: 'ammoj',
+    gspannt: 'geschpannt',
+    gmacht: 'gemacht',
+    '240': 'zwoahundertvierzig',
+    '121': 'hundertoanazwanzig',
+  },
+  Berlinerisch: {
+    wat: 'watt',
+    dit: 'ditt',
+    is: 'iss',
+    jrößte: 'jerößte',
+    keene: 'kehne',
+    deswejen: 'deswehjen',
+    jegner: 'jehgner',
+    "'n": 'enn',
+  },
+  Sächsisch: {
+    is: 'iss',
+    sin: 'sinn',
+    schbannend: 'spannend',
+    oochn: 'oochen',
+    sachn: 'saachn',
+    geechner: 'gehchner',
+    n: 'enn',
+    "'s": 'es',
+  },
+  Schwäbisch: {
+    dr: 'där',
+    mr: 'mer',
+    "mr's": 'mers',
+    drvo: 'derfoh',
+    ben: 'benn',
+    em: 'emm',
+    en: 'enn',
+    net: 'nedd',
+    drom: 'dromm',
+    schpielet: 'spielet',
+    schpielt: 'spielt',
+    schpiel: 'spiel',
+    schpannend: 'spannend',
+    zwoimol: 'zweumohl',
+    hoißt: 'heußt',
+    oifach: 'eufach',
+    woiß: 'weuß',
+    "d'dulle": 'de dulle',
+    "d'herz": 'de herz',
+    "d'zwoite": 'de zweute',
+    "d'erschte": 'de erschte',
+    "d'hechschte": 'de hechschte',
+    "d'schulter": 'de schulter',
+    "hot's": 'hotts',
+    gmacht: 'gemacht',
+    '240': 'zweuhundertvierzig',
+    '121': 'hunderteunazwanzig',
+  },
+};
+
+/** Lautschrift eines Mundart-Satzes für die Sprachausgabe; ohne bekannten Dialekt nur bereinigt. */
+export function pronounce(text: string, dialect?: string): string {
+  const lex = (dialect && PRONUNCIATION[dialect]) || {};
+  return text.replace(/’/g, "'").replace(/[\p{L}\d']+/gu, (w) => {
+    const say = lex[w.toLowerCase()];
+    if (!say) return w;
+    // Großer Anfang bleibt groß: daran erkennt speech.ts den nächsten Satz.
+    return /^\p{Lu}/u.test(w) ? say[0]!.toUpperCase() + say.slice(1) : say;
+  });
+}

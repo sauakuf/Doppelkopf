@@ -129,7 +129,7 @@ export function useSkatNews(g: GameState, key: number, h: number, name: (s: numb
     setLines((old) => [...old, ...news.map((n) => ({ id: ++seq, text: n.text }))].slice(-6));
     if (prefs.speech) {
       const say = news.filter((n) => skatSpoken(n, prefs)).map((n) => n.text);
-      if (say.length) speak(say.join(' '), prefs.speechRate);
+      if (say.length) speak(say.join(' '), prefs.speechRate, false, prefs.speechVoice);
     }
     // name hängt am Tisch: neu berechnet, wenn sich der Tisch ändert, also reicht g.
     // eslint-disable-next-line react-hooks/exhaustive-deps
