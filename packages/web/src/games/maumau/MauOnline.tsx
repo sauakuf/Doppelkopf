@@ -96,7 +96,7 @@ function OnlineTable({ t, me, chip, ready, waiting, act, onNext, onMore, childre
   const [prefs] = useSkatPrefs();
   const [help, setHelp] = useState(false);
   return (
-    <SkatOnlineFrame {...frame} title="Mau-Mau" code={chip} onRules={() => setHelp(true)}>
+    <SkatOnlineFrame {...frame} title="Mau-Mau" code={chip} menu={<button onClick={() => setHelp(true)}>Regeln lernen</button>}>
       <MauBoard
         table={t}
         me={me}

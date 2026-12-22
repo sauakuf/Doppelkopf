@@ -84,13 +84,15 @@ Online-Warteraum; online zählen mindestens die Menschen im Raum. Wer aussetzt, 
 was am Tisch offen liegt, und kann gegen Computer bis zum Ergebnis vorspulen. Online wartet „Nächstes Spiel“ nur auf die, die
 mitgespielt haben (`readyNeeded`).
 
-### Zuschauer am Online-Tisch (nur Doppelkopf)
+### Zuschauer am Online-Tisch (Doppelkopf und Skat)
 
 Mit dem Tischcode kann man statt „Beitreten“ auch „Zuschauen“ wählen, auch wenn das Spiel schon läuft (höchstens 10). Zuschauer
 sind keine Teilnehmer: `HostRoom.watchers`, beim Client `player`/`me` = -1 und `Table.look` (`isSpectator`). Sie sehen alle Karten
-oder genau die Sicht einer Person (`viewForWatcher`; der Gastgeber bzw. Server schickt nur diese Karten). Gegen Verrat: Alle am
-Tisch sehen, wer zuschaut und wessen Karten er sieht, Zuschauer können weder chatten noch Emojis schicken, wer einen Platz hat,
-bleibt Mitspieler, und wer den Tisch eröffnet hat, kann das Zuschauen jederzeit ausschalten.
+oder genau die Sicht einer Person (`viewForWatcher`, bei Skat `skatViewForWatcher`, dort mit Skat und gedrückten Karten; der
+Gastgeber bzw. Server schickt nur diese Karten). Gegen Verrat: Alle am Tisch sehen, wer zuschaut und wessen Karten er sieht,
+Zuschauer können weder chatten noch Emojis schicken, wer einen Platz hat, bleibt Mitspieler, und wer den Tisch eröffnet hat,
+kann das Zuschauen jederzeit ausschalten. Bauernskat hat keine Zuschauer: Dort kennt auch der Besitzer seine verdeckten
+Karten nicht.
 
 ### Tisch-Einstellungen (`TableSettings`)
 

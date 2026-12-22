@@ -7,6 +7,7 @@ import type { Prefs } from '../prefs';
 import { useLobbySound } from '../hooks';
 import { isStandingIn } from '@doppelkopf/engine';
 import { type Table, startOnlineTable } from '../table-logic';
+import { sittersOf } from '../table-info';
 import { ruleErrors } from '../rules';
 import { AwayBar, ClientNetNote, HostNetNote } from './AwayBar';
 import { ReloadCards, reloadAsHost } from './ReloadCards';
@@ -177,10 +178,9 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
   }
   if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
   if (s.secret && st.player === 0 && st.game) {
-    const Lobby = st.game === 'skat' ? SkatSecretLobby : st.game === 'maumau' ? MauSecretLobby : BauernSecretLobby;
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
-        <Lobby s={s} names={st.lobby} onLeave={leave} />
+        {st.game === 'skat' ? <SkatSecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} /> : st.game === 'maumau' ? <MauSecretLobby s={s} names={st.lobby} onLeave={leave} /> : <BauernSecretLobby s={s} names={st.lobby} onLeave={leave} />}
       </Loading>
     );
   }
@@ -246,7 +246,8 @@ function ClientGame({
         look={
           spectator ? (
             <LookPicker
-              table={st.table}
+              players={players}
+              out={sittersOf(st.table)}
               look={st.table.look ?? 'all'}
               onLook={(look) => {
                 if (s.watch) s.watch.look = look;

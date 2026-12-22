@@ -1115,6 +1115,12 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .openhand.fan span { flex: 0 1 calc(var(--cw) * 0.75); min-width: 0; }
 .openhand.fan span:last-child { flex-shrink: 0; }
 .openhand.fan img { display: block; width: calc(var(--cw) * 0.75); max-width: none; }
+/* Skat: Offene Karten aller brauchen Platz. Ohne eigene Hand muss unten nichts kleben, sonst läge es über den Karten der anderen. */
+.skat-app .me.watching { position: static; }
+@media (max-width: 600px) {
+  .table.skat4 .open-hand img, .table.skat5 .open-hand img { width: calc(var(--cw) * 0.44); }
+  .table.skat4 .open-hand, .table.skat5 .open-hand { max-width: 100%; }
+}
 .look { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Online: „Karten neu laden“ */
