@@ -9,14 +9,17 @@ import { GearMenu } from '../../components/HeaderTools';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
+import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../../components/Watchers';
 import { useLobbySound } from '../../hooks';
-import type { ToHost } from '../../net/protocol';
+import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { usePartyStats } from '../PartyStats';
 import { SKAT_DECKS } from '../skat/cards';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { LevelSelect, RoundsField, RulesDialog, RulesFields, SheetDialog } from './SchafkopfDialogs';
 import { type BoardProps, SchafkopfBoard } from './SchafkopfScreen';
+import { SchafkopfStats, schafkopfParty } from './SchafkopfStats';
 import { type OnlineSchafkopfTable, SCHAFKOPF_PLAYERS, SchafkopfHostCore, newOnlineTable } from './online';
 import { type SchafkopfOptions, loadSetup, sanitizeLevel, sanitizeRounds, sanitizeRules } from './table';
 
@@ -25,7 +28,7 @@ type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 type Start = Pick<SchafkopfOptions, 'rules' | 'rounds'> & { level: SchafkopfLevel; tips: boolean };
 
 /** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Runden, Computer und Regeln. */
-function Lobby({ title, s, names, minPlayers, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; minPlayers: number; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Start) => void }) {
+function Lobby({ title, s, names, minPlayers, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; minPlayers: number; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Start) => void }) {
   const [o, setO] = useState<Start>(
     useHouseSetup<Start>(
       () => {
@@ -65,6 +68,7 @@ function Lobby({ title, s, names, minPlayers, note, error, onLeave, onStart }: {
         <Check checked={o.tips} onChange={(tips) => setO({ ...o, tips })}>Tipps erlaubt (Knopf „💡 Tipp“ für alle)</Check>
         <h3 className="sub">Regeln</h3>
         <RulesFields rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
+        <WatchAllowed info={watch} onChange={onWatch} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
           <LeaveLobby onLeave={onLeave} />
@@ -77,13 +81,15 @@ function Lobby({ title, s, names, minPlayers, note, error, onLeave, onStart }: {
 }
 
 /** Server-Tisch: Wer eröffnet hat, wartet hier und startet. Der Server mischt und rechnet. */
-export function SchafkopfSecretLobby({ s, names, onLeave }: { s: ClientSession; names: string[]; onLeave: () => void }) {
+export function SchafkopfSecretLobby({ s, names, watch, onLeave }: { s: ClientSession; names: string[]; watch: WatchInfo; onLeave: () => void }) {
   return (
     <Lobby
       title="Dein Schafkopf-Tisch ist offen (geheim)"
       s={s}
       names={names}
       minPlayers={1}
+      watch={watch}
+      onWatch={(on) => s.link.send({ t: 'watching', on })}
       note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
       onLeave={onLeave}
       onStart={(o) => s.link.send({ t: 'start', rounds: o.rounds, level: o.level, rules: o.rules, tips: o.tips ? [0] : [] })}
@@ -98,18 +104,21 @@ export function SchafkopfOnlineHost({ s, onLeave }: { s: HostSession; onLeave: (
   useLobbySound(names, 'schafkopf', !core);
   useEffect(() => () => core?.stop(), [core]);
   if (core) return <HostGame s={s} core={core} netError={netError} onLeave={leave} />;
-  return <Lobby title="Dein Schafkopf-Tisch ist offen" s={s} names={names} minPlayers={2} error={netError} onLeave={leave} onStart={(o) => setCore(new SchafkopfHostCore(s.room, newOnlineTable(s.room.names(), o)))} />;
+  return <Lobby title="Dein Schafkopf-Tisch ist offen" s={s} names={names} minPlayers={2} watch={s.room.watchInfo()} onWatch={(on) => s.room.setWatchAllowed(on)} error={netError} onLeave={leave} onStart={(o) => setCore(new SchafkopfHostCore(s.room, newOnlineTable(s.room.names(), o)))} />;
 }
 
-/** Kopfzeile und Tisch aus Sicht von Teilnehmer `me`; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, code, ready, waiting, leaveLabel, onLeave, onReload, children, ...board }: { t: OnlineSchafkopfTable; code: string; ready: number[]; waiting: number[]; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode } & Pick<BoardProps, 'me' | 'act' | 'onNext' | 'onMore'>) {
+/** Kopfzeile und Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer); `children` ist die Zeile zu den Verbindungen. */
+function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, onReload, children, ...board }: { t: OnlineSchafkopfTable; watch: WatchProps; code: string; ready: number[]; waiting: number[]; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode } & Pick<BoardProps, 'me' | 'act' | 'onNext' | 'onMore'>) {
   const [prefs, updatePrefs] = useSkatPrefs();
-  const [open, setOpen] = useState<'sheet' | 'rules' | null>(null);
+  const [open, setOpen] = useState<'sheet' | 'rules' | 'stats' | null>(null);
+  usePartyStats('schafkopf', me >= 0 ? schafkopfParty(t, me) : null, true);
   return (
     <div className="app skat-app">
       <header className="bar">
         <h1>Schafkopf</h1>
-        <div className="info" />
+        <div className="info">
+          <WatchersNote info={watch.info} players={t.session.players} me={me} />
+        </div>
         <div className="tools">
           <span className="online-chip">Online · {code}</span>
           <ReloadCards onReload={onReload} />
@@ -123,7 +132,9 @@ function OnlineTable({ t, me, code, ready, waiting, leaveLabel, onLeave, onReloa
                 </button>
               ))}
             </div>
+            <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
+            {watch.menu}
             <button onClick={onLeave}>{leaveLabel}</button>
           </GearMenu>
         </div>
@@ -132,6 +143,8 @@ function OnlineTable({ t, me, code, ready, waiting, leaveLabel, onLeave, onReloa
         {...board}
         table={t}
         me={me}
+        look={watch.look}
+        lookPicker={watch.lookPicker}
         deck={prefs.deck}
         tips={!!t.tips}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.session.players[p]!.name).join(', ')}` : undefined}
@@ -139,6 +152,7 @@ function OnlineTable({ t, me, code, ready, waiting, leaveLabel, onLeave, onReloa
       />
       {children}
       {open === 'sheet' && <SheetDialog session={t.session} me={me} deck={prefs.deck} onClose={() => setOpen(null)} />}
+      {open === 'stats' && <SchafkopfStats onClose={() => setOpen(null)} />}
       {open === 'rules' && <RulesDialog deck={prefs.deck} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -154,6 +168,7 @@ function HostGame({ s, core, netError, onLeave }: { s: HostSession; core: Schafk
     <OnlineTable
       t={t}
       me={0}
+      watch={hostWatch(s.room)}
       code={s.code}
       ready={core.ready}
       waiting={core.waitingFor().filter((p) => p !== 0)}
@@ -190,13 +205,14 @@ export function SchafkopfClientGame({ s, st, onLeave }: { s: ClientSession; st: 
     <OnlineTable
       t={t}
       me={me}
+      watch={clientWatch(s, st, players)}
       code={secret ? `${s.code} · geheim` : s.code}
       ready={st.ready}
       waiting={seats.filter((p) => p !== me && !players[p]!.computer && st.online[p] !== false && !st.ready.includes(p))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: games.length })}
       onMore={(rounds) => send({ t: 'more', rounds })}
-      leaveLabel="Online-Tisch verlassen"
+      leaveLabel={me < 0 ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}
       onReload={() => s.link.refresh()}
     >
@@ -204,6 +220,7 @@ export function SchafkopfClientGame({ s, st, onLeave }: { s: ClientSession; st: 
         <AwayBar
           names={players.map((p) => p.name)}
           me={me}
+          readOnly={me < 0}
           gone={seats.filter((i) => i !== me && (secret || i > 0) && st.online[i] === false && (!players[i]!.computer || t.standIns.includes(i)))}
           isReplaced={(i) => t.standIns.includes(i)}
           botVote={st.botVote}

@@ -67,8 +67,8 @@ export interface StammtischView {
   proposal: StammtischProposal | null;
 }
 
-/** Zuschauen gibt es bei Doppelkopf und Skat. Bei Bauernskat kennt auch der Besitzer seine verdeckten Karten nicht. */
-export const canWatch = (game?: CardGame): boolean => !game || game === 'skat';
+/** Zuschauen gibt es überall außer bei Bauernskat: Dort kennt auch der Besitzer seine verdeckten Karten nicht. */
+export const canWatch = (game?: CardGame): boolean => game !== 'bauernskat';
 
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =

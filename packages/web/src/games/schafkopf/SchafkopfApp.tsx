@@ -5,11 +5,13 @@ import { GearMenu } from '../../components/HeaderTools';
 import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
 import { seenBefore, writeFlag } from '../../storage';
+import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { SKAT_DECKS } from '../skat/cards';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { RulesDialog, SchafkopfSetup, SheetDialog } from './SchafkopfDialogs';
 import { SchafkopfScreen } from './SchafkopfScreen';
+import { SchafkopfStats, schafkopfParty } from './SchafkopfStats';
 import { type SchafkopfTable, loadTable, newTable, saveTable } from './table';
 
 const RULES_SEEN = 'schafkopf.rules.v1';
@@ -24,8 +26,9 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
   const updateApp = usePrefsUpdate();
   const [table, setTable] = useState<SchafkopfTable | null>(loadTable);
   useEffect(() => saveTable(table), [table]);
+  usePartyStats('schafkopf', table && schafkopfParty(table), false);
   const [rules, setRules] = useState(() => !seenBefore(RULES_SEEN));
-  const [open, setOpen] = useState<'setup' | 'sheet' | 'settings' | null>(null);
+  const [open, setOpen] = useState<'setup' | 'sheet' | 'settings' | 'stats' | null>(null);
   const close = () => setOpen(null);
   // Ohne laufendes Spiel gleich die Einstellungen der Runde zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && !rules);
@@ -43,6 +46,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
             <button onClick={() => setOpen('setup')}>Neue Runde</button>
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
+            <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setRules(true)}>Regeln lernen</button>
           </GearMenu>
         </div>
@@ -67,6 +71,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
         />
       )}
       {open === 'sheet' && table && <SheetDialog session={table.session} deck={deck} onClose={close} />}
+      {open === 'stats' && <SchafkopfStats onClose={close} />}
       {open === 'settings' && (
         <Settings
           prefs={appPrefs}

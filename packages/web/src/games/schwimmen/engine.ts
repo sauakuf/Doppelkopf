@@ -79,7 +79,15 @@ export interface Round {
   result: Result | null;
 }
 
+/** Zähler je Sitz für die Statistik. `punkte`: Summe der Punkte am Spielende. */
+export type Counts = Record<'spiele' | 'verloren' | 'punkte' | 'geklopft' | 'geklopftPlus' | 'einunddreissig' | 'feuer', number>;
+const NO_COUNTS: Counts = { spiele: 0, verloren: 0, punkte: 0, geklopft: 0, geklopftPlus: 0, einunddreissig: 0, feuer: 0 };
+
 export interface Match {
+  /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
+  id?: string;
+  /** Zähler der ganzen Partie (fehlt bei Partien aus älteren Versionen). */
+  counts?: Counts[];
   players: Player[];
   rules: Rules;
   /** Laufende Nummer des Spiels, ab 1. */
@@ -122,7 +130,7 @@ function nextAlive(players: readonly Player[], from: number): number {
 export function createMatch(players: readonly Omit<Player, 'lives'>[], rules: Rules, seed: number): Match {
   if (players.length < PLAYER_RANGE.min || players.length > PLAYER_RANGE.max) throw new Error('Schwimmen geht mit 2 bis 9 Spielern');
   const ps = players.map((p) => ({ ...p, lives: rules.lives }));
-  return deal({ players: ps, rules, no: 1, seed, outOrder: [], winner: null }, seed % ps.length);
+  return deal({ players: ps, rules, no: 1, seed, outOrder: [], winner: null, counts: ps.map(() => NO_COUNTS) }, seed % ps.length);
 }
 
 function deal(m: Omit<Match, 'round'>, dealer: number): Match {
@@ -151,10 +159,16 @@ function deal(m: Omit<Match, 'round'>, dealer: number): Match {
   return choice ? next : checkDealt(next);
 }
 
+/** Kennzeichen der Revanche: „abc“, „abc-2“, „abc-3“ … */
+const rematchId = (id: string): string => {
+  const [base, n] = id.split('-');
+  return `${base}-${Number(n ?? 1) + 1}`;
+};
+
 /** Nächstes Spiel geben; nach dem Ende der Partie eine neue Partie mit denselben Spielern. */
 export function nextRound(m: Match, seed: number): Match {
   if (m.round.phase !== 'finished') throw new Error('Das Spiel läuft noch');
-  if (m.winner !== null) return createMatch(m.players, m.rules, seed);
+  if (m.winner !== null) return { ...createMatch(m.players, m.rules, seed), ...(m.id ? { id: rematchId(m.id) } : {}) };
   const { round, ...rest } = m;
   return deal({ ...rest, no: m.no + 1, seed }, nextAlive(m.players, round.dealer));
 }
@@ -187,8 +201,23 @@ function finish(m: Match, kind: Result['kind'], by: number): Match {
   const result: Result = { kind, by, points: pts, losers: replay ? [] : losers, out: replay ? [] : out, ...(replay ? { replay } : {}) };
   const players = m.players.map((p, i) => (result.losers.includes(i) ? { ...p, lives: p.lives - 1 } : p));
   const left = players.flatMap((p, i) => (isAlive(p) ? [i] : []));
+  const knocker = m.round.knockedBy;
+  const counts = m.counts?.map((c, i): Counts => {
+    if (!alive.includes(i)) return c;
+    const lost = result.losers.includes(i);
+    return {
+      spiele: c.spiele + 1,
+      verloren: c.verloren + (lost ? 1 : 0),
+      punkte: c.punkte + pts[i]!,
+      geklopft: c.geklopft + (knocker === i ? 1 : 0),
+      geklopftPlus: c.geklopftPlus + (knocker === i && !lost ? 1 : 0),
+      einunddreissig: c.einunddreissig + (kind === '31' && by === i ? 1 : 0),
+      feuer: c.feuer + (kind === 'feuer' && by === i ? 1 : 0),
+    };
+  });
   return {
     ...m,
+    ...(counts ? { counts } : {}),
     players,
     outOrder: result.out.length ? [...m.outOrder, result.out] : m.outOrder,
     winner: left.length === 1 ? left[0]! : null,

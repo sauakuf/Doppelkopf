@@ -5,12 +5,14 @@ import { Select } from '../../components/Field';
 import { GearMenu } from '../../components/HeaderTools';
 import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
+import { usePartyStats } from '../PartyStats';
 import { SKAT_DECKS } from '../skat/cards';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop } from '../skat/useBotLoop';
 import { MauBoard } from './MauBoard';
 import { MauRulesHelp } from './MauRulesHelp';
+import { MauStats, mauParty } from './MauStats';
 import { MauSetup, loadMauSetup } from './MauSetup';
 import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauComputerMove, mauDelay, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
 
@@ -23,8 +25,9 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();
   const [table, setTable] = useState<MauTable | null>(loadMauTable);
-  const [open, setOpen] = useState<null | 'setup' | 'rules' | 'settings'>(null);
+  const [open, setOpen] = useState<null | 'setup' | 'rules' | 'settings' | 'stats'>(null);
   useEffect(() => saveMauTable(table), [table]);
+  usePartyStats('maumau', table && mauParty(table), false);
   const waiting = paused || open !== null;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.
   useBotLoop(table, waiting, mauComputerMove, (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]));
@@ -41,6 +44,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
             <button onClick={() => setOpen('setup')}>Neue Partie</button>
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
+            <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
           </GearMenu>
         </div>
@@ -65,6 +69,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
         />
       )}
       {open === 'rules' && <MauRulesHelp rules={table?.rules ?? loadMauSetup().rules} deck={prefs.deck} onClose={() => setOpen(null)} />}
+      {open === 'stats' && <MauStats onClose={() => setOpen(null)} />}
       {open === 'settings' && (
         <Settings
           prefs={appPrefs}

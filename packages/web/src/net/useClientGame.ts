@@ -39,7 +39,7 @@ export interface ClientStatus {
   game?: CardGame;
   /** Alle Spiele außer Doppelkopf: der Tisch aus eigener Sicht, wie der Gastgeber ihn schickt (statt `table`). */
   skat?: unknown;
-  /** Skat, nur Zuschauer: wessen Karten der Stand in `skat` zeigt (bei Doppelkopf steht das im Tisch). */
+  /** Nur Zuschauer: wessen Karten der Stand in `skat` zeigt (bei Doppelkopf steht das im Tisch). */
   look?: Look;
   /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
   emojis?: Record<number, { e: string; n: number }>;

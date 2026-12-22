@@ -26,7 +26,7 @@ zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten läs
 
 **Schafkopf** (zu viert, gegen Computer oder online): Spiellogik in `packages/schafkopf-engine` (eigenes README), Oberfläche in
 `packages/web/src/games/schafkopf`. Blatt, Tempo und Tipp-Knopf teilt es sich mit Skat (`skat-prefs.ts`), der Online-Tisch
-nutzt denselben Kern (`TableHost`). Zählt nicht für die Rangliste, kein Zuschauen.
+nutzt denselben Kern (`TableHost`). Zählt nicht für die Rangliste.
 
 **Mau-Mau** (`packages/web/src/games/maumau`): zu zweit bis zu sechst (ab fünf mit zwei Blättern), gegen Computer oder online
 über alle drei Wege. 7: zwei ziehen, 8: aussetzen, Bube: Farbe wünschen; weitere Regeln einstellbar (`MauRules`). `engine.ts`
@@ -104,6 +104,11 @@ Online-Warteraum; online zählen mindestens die Menschen im Raum. Wer aussetzt, 
 was am Tisch offen liegt, und kann gegen Computer bis zum Ergebnis vorspulen. Online wartet „Nächstes Spiel“ nur auf die, die
 mitgespielt haben (`readyNeeded`).
 
+**Statistik** für Schafkopf, Mau-Mau, „Stiche ansagen“ und Schwimmen (Zahnrad → „Statistik“, gegen Computer und online): `games/party-stats.ts`
+speichert je Partie einen Eintrag mit Zählern je Teilnehmer auf dem Gerät (`<spiel>.archive.v1`, höchstens 500 Partien) und erneuert ihn nach jedem
+eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und angezeigt wird, steht je Spiel in `*Stats.tsx`, der Dialog in
+`games/PartyStats.tsx`. Zuschauer sammeln nichts.
+
 ### Link zum Tisch
 
 „Link teilen“ im Warteraum verschickt `…/?tisch=CODE` (`src/table-link.ts`), bei „direkt“ mit `&weg=direkt`. Wer ihn öffnet, gibt
@@ -126,11 +131,11 @@ spielen mit, stimmen aber nicht ab. Zum Einstellen dienen die normalen Warteräu
 `server/stammtisch.ts` speichert Hausregeln und jede zu Ende gespielte Runde aller Spiele, auch mit Gästen und Computern. Die
 Gruppenwertung der Liga läuft unverändert daneben.
 
-### Zuschauer am Online-Tisch (Doppelkopf und Skat)
+### Zuschauer am Online-Tisch (alle Spiele außer Bauernskat)
 
 Mit dem Tischcode kann man statt „Beitreten“ auch „Zuschauen“ wählen, auch wenn das Spiel schon läuft (höchstens 10). Zuschauer
 sind keine Teilnehmer: `HostRoom.watchers`, beim Client `player`/`me` = -1 und `Table.look` (`isSpectator`). Sie sehen alle Karten
-oder genau die Sicht einer Person (`viewForWatcher`, bei Skat `skatViewForWatcher`, dort mit Skat und gedrückten Karten; der
+oder genau die Sicht einer Person (`viewForWatcher`, bei Skat `skatViewForWatcher`, dort mit Skat und gedrückten Karten; in den anderen Spielen `…WatchView`, verdeckte Stapel bleiben zu; der
 Gastgeber bzw. Server schickt nur diese Karten). Gegen Verrat: Alle am Tisch sehen, wer zuschaut und wessen Karten er sieht,
 Zuschauer können weder chatten noch Emojis schicken, wer einen Platz hat, bleibt Mitspieler, und wer den Tisch eröffnet hat,
 kann das Zuschauen jederzeit ausschalten. Bauernskat hat keine Zuschauer: Dort kennt auch der Besitzer seine verdeckten

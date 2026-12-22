@@ -9,11 +9,13 @@ import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { seenBefore, writeFlag } from '../../storage';
+import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop, useLastCard } from '../skat/useBotLoop';
 import { StBoard } from './StBoard';
 import { StRules, StSetup, StSheet } from './StDialogs';
+import { StStats, stParty } from './StStats';
 import { MORE_GAMES, type StTable, loadStTable, newStTable, queueLevel, saveStTable, stAct, stBotMove, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
 
 const RULES_SEEN = 'stiche.rules.v1';
@@ -24,11 +26,12 @@ const SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile'
 export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; paused: boolean; onOnline: () => void }) {
   const [table, setTable] = useState<StTable | null>(loadStTable);
   useEffect(() => saveStTable(table), [table]);
+  usePartyStats('stiche', table && stParty(table), false);
   // Tempo und Tipps gelten wie bei Skat.
   const [gamePrefs, updateGame] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();
-  const [open, setOpen] = useState<'setup' | 'sheet' | 'rules' | 'settings' | null>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
+  const [open, setOpen] = useState<'setup' | 'sheet' | 'rules' | 'settings' | 'stats' | null>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const close = () => setOpen(null);
   // Ohne laufende Partie gleich die Einstellungen zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && open === null);
@@ -45,6 +48,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
             <button onClick={() => setOpen('setup')}>Neue Partie</button>
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
+            <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
           </GearMenu>
         </div>
@@ -68,6 +72,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
         />
       )}
       {open === 'sheet' && table && <StSheet table={table} onClose={close} />}
+      {open === 'stats' && <StStats onClose={close} />}
       {open === 'settings' && (
         <Settings
           prefs={appPrefs}

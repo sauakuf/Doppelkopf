@@ -6,11 +6,14 @@ import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { type MauAction, type MauRules, type MauState, MAU_HANDS, MAU_PLAYERS, MAU_RULES, applyMau, createMauGame, handPoints } from './engine';
+import { newPartyId } from '../party-stats';
 import { type MauLevel, MAU_LEVELS, mauBotMove } from './bot';
 
 const TABLE_KEY = 'maumau.table.v1';
 
 export interface MauTable {
+  /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
+  id?: string;
   players: { name: string; computer: boolean }[];
   /** Stärke je Teilnehmer (zählt nur, solange ein Computer für ihn zieht). */
   levels: MauLevel[];
@@ -23,7 +26,8 @@ export interface MauTable {
   totals: number[];
   /** Gewonnene Spiele je Teilnehmer. */
   wins: number[];
-  history: { winner: number; points: number[] }[];
+  /** `drawn`, `forgot`: gezogene Karten und vergessene „Mau“ je Teilnehmer. */
+  history: { winner: number; points: number[]; drawn?: number[]; forgot?: number[] }[];
   dealer: number;
   game: MauState;
   seed: number;
@@ -53,7 +57,7 @@ export function newMauTable(humans: readonly string[], o: MauOptions, seed = ran
   const players = Array.from({ length: seats }, (_, i) => (i < humans.length ? { name: humans[i]!, computer: false } : { name: free[i - humans.length] ?? `Computer ${i}`, computer: true }));
   const dealer = seed % seats;
   const zero = players.map(() => 0);
-  return { players, levels: players.map(() => o.level), rules: o.rules, games: o.games, totals: zero, wins: zero, history: [], dealer, game: createMauGame(o.rules, seats, dealer, seed), seed, standIns: [] };
+  return { id: newPartyId(), players, levels: players.map(() => o.level), rules: o.rules, games: o.games, totals: zero, wins: zero, history: [], dealer, game: createMauGame(o.rules, seats, dealer, seed), seed, standIns: [] };
 }
 
 export const mauFinished = (t: MauTable): boolean => t.games > 0 && t.history.length >= t.games;
@@ -75,7 +79,7 @@ export function mauNextGame(t: MauTable): MauTable {
   const winner = t.game.winner;
   if (winner === null || mauFinished(t)) return t;
   const points = gamePoints(t.game);
-  const done = { ...t, history: [...t.history, { winner, points }], totals: t.totals.map((x, i) => x + points[i]!), wins: t.wins.map((x, i) => x + (i === winner ? 1 : 0)) };
+  const done = { ...t, history: [...t.history, { winner, points, ...t.game.counts }], totals: t.totals.map((x, i) => x + points[i]!), wins: t.wins.map((x, i) => x + (i === winner ? 1 : 0)) };
   return mauFinished(done) ? done : deal(done);
 }
 
@@ -138,5 +142,5 @@ export const saveMauTable = (t: MauTable | null): void => writeJson(TABLE_KEY, t
 
 export function loadMauTable(): MauTable | null {
   const t = readJson<MauTable>(TABLE_KEY);
-  return t?.game?.hands && Array.isArray(t.players) && Array.isArray(t.totals) ? t : null;
+  return t?.game?.hands && Array.isArray(t.players) && Array.isArray(t.totals) ? { ...t, id: t.id ?? newPartyId() } : null;
 }

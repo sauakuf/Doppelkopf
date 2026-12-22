@@ -6,6 +6,7 @@ import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
 import { seenBefore, writeFlag } from '../../storage';
 import { randomSeed } from '../../table-logic';
+import { usePartyStats } from '../PartyStats';
 import { SKAT_DECKS } from '../skat/cards';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { type SkatPrefs, TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
@@ -14,6 +15,7 @@ import { type Match, applyAction, isAlive, nextRound } from './engine';
 import { SchwimmenBoard } from './SchwimmenBoard';
 import { SchwimmenRules } from './SchwimmenRules';
 import { SchwimmenSetup } from './SchwimmenSetup';
+import { SchwimmenStats, schwimmenParty } from './SchwimmenStats';
 import { botDelay, botMove, fastForward, loadMatch, newMatch, saveMatch } from './table';
 import './schwimmen.css';
 
@@ -34,12 +36,12 @@ export function DeckRow({ deck, onChange }: { deck: SkatPrefs['deck']; onChange:
 }
 
 /** Kopfzeile und Rahmen, gleich für lokal und online. */
-export function Frame({ tools, menu, children }: { tools: ReactNode; menu: ReactNode; children: ReactNode }) {
+export function Frame({ notes, tools, menu, children }: { /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; tools: ReactNode; menu: ReactNode; children: ReactNode }) {
   return (
     <div className="app skat-app">
       <header className="bar">
         <h1>Schwimmen</h1>
-        <div className="info" />
+        <div className="info">{notes}</div>
         <div className="tools">
           {tools}
           <GearMenu>{menu}</GearMenu>
@@ -56,7 +58,8 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
   const updateApp = usePrefsUpdate();
   const [m, setM] = useState<Match | null>(loadMatch);
   useEffect(() => saveMatch(m), [m]);
-  const [dialog, setDialog] = useState<null | 'setup' | 'settings' | 'rules'>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
+  usePartyStats('schwimmen', m && schwimmenParty(m), false);
+  const [dialog, setDialog] = useState<null | 'setup' | 'settings' | 'rules' | 'stats'>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const setup = dialog === 'setup' || (!m && dialog === null);
   useBotLoop(m, paused || dialog !== null, botMove, (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo]);
   const out = !!m && m.winner === null && !isAlive(m.players[0]!);
@@ -69,6 +72,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           <button onClick={() => setDialog('setup')}>Neue Partie</button>
           <button onClick={onOnline}>Online spielen</button>
           <StammtischButton />
+          <button onClick={() => setDialog('stats')}>Statistik</button>
           <button onClick={() => setDialog('rules')}>Regeln lernen</button>
         </>
       }
@@ -101,6 +105,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           }}
         />
       )}
+      {dialog === 'stats' && <SchwimmenStats onClose={() => setDialog(null)} />}
       {dialog === 'settings' && (
         <Settings
           prefs={appPrefs}
