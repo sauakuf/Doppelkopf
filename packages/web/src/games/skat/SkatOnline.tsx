@@ -14,6 +14,7 @@ import { LookPicker, WatchAllowed, WatchAllowedButton, WatchersNote } from '../.
 import type { Look, ToHost, WatchInfo } from '../../net/protocol';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useLobbySound } from '../../hooks';
+import { CardSizeRow } from './CardSizeRow';
 import { SKAT_DECKS } from './cards';
 import { ReizHilfe } from './ReizHilfe';
 import { ScoreSheet } from './ScoreSheet';
@@ -36,7 +37,7 @@ export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, on
   const [prefs, updatePrefs] = useSkatPrefs();
   const [stats, setStats] = useState(false);
   return (
-    <div className="app skat-app">
+    <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
         <h1>{title}</h1>
         <div className="info">{notes}</div>
@@ -53,6 +54,7 @@ export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, on
                 </button>
               ))}
             </div>
+            {title !== 'Mau-Mau' && <CardSizeRow prefs={prefs} update={updatePrefs} />}
             {title === 'Skat' && (
               <>
                 <Check checked={prefs.bidInput} onChange={(bidInput) => updatePrefs({ bidInput })}>Beim Reizen Zahl eintippen</Check>

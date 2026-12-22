@@ -21,8 +21,9 @@ import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
-import type { OnlineSession } from './Online';
 import { StammtischLobby } from './StammtischLobby';
+import { type OnlineSession, joinTable } from './Online';
+import { loadOnline } from '../online-choice';
 import { Loading, lazyNamed } from '../lazy';
 
 const loadSkatOnline = () => import('../games/skat/SkatOnline');
@@ -155,8 +156,9 @@ function HostGame({
 }
 
 /** Mitspieler: warten, dann das Spiel. */
-export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
+export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void; /** Das Spiel läuft schon: stattdessen als Zuschauer verbunden. */ onWatch?: (s: OnlineSession) => void }) {
   const st = useClientConnection(s.link, s.code);
+  const [watchNote, setWatchNote] = useState<string | null>(null);
   useLobbySound(st.lobby, st.game ?? 'doppelkopf', !st.table && !st.skat && !st.closed);
   // Benachrichtigungen ein- oder ausgeschaltet, oder Abo für diesen Server neu angemeldet: dem Tisch sagen.
   useEffect(() => {
@@ -173,15 +175,30 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
     s.link.close();
     onLeave();
   };
+  const watch = () => {
+    const { name, token } = loadOnline();
+    setWatchNote('Verbinde …');
+    joinTable(s.cfg, s.code, name, token, true).then(onWatch, (e: Error) => setWatchNote(e.message));
+  };
   if (st.closed)
     return (
       <div className="app">
-        <Dialog title="Online-Spiel beendet">
+        <Dialog title={st.mayWatch ? 'Das Spiel läuft schon' : 'Online-Spiel beendet'}>
           <p>{st.closed}</p>
+          {watchNote && (
+            <p className="small" role="status">
+              {watchNote}
+            </p>
+          )}
           <div className="row end">
-            <button className="primary" onClick={onLeave}>
+            <button className={st.mayWatch && onWatch ? undefined : 'primary'} onClick={onLeave}>
               Zurück
             </button>
+            {st.mayWatch && onWatch && (
+              <button className="primary" disabled={watchNote === 'Verbinde …'} onClick={watch}>
+                Zuschauen
+              </button>
+            )}
           </div>
         </Dialog>
       </div>

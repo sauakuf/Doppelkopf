@@ -123,6 +123,14 @@ test('Kurz weg: Computer spielt nach Zustimmung für den Spieler, bis er zurück
   await guest.page.getByRole('button', { name: 'Nächstes Spiel' }).first().click();
   // Neues Geben (nach Schmeißen bleibt die Nummer gleich): Die Abrechnung ist zu.
   await expect(guest.page.getByRole('button', { name: 'Nächstes Spiel' })).toHaveCount(0);
+  // Beide Geräte haben das Spiel für den Jahresrückblick festgehalten, für Anna als vertreten (außer es wurde geschmissen).
+  for (const [i, p] of [host.page, guest.page].entries()) {
+    const [year] = await p.evaluate(() => JSON.parse(localStorage.getItem('doppelkopf.year.v1') ?? '[]') as { me: number; games: { k: string; bot?: number[] }[] }[]);
+    expect(year!.me).toBe(i);
+    expect(year!.games).toHaveLength(1);
+    // Till hat sich schon vor „Weiter“ abgemeldet und kann deshalb ebenfalls darin stehen.
+    if (year!.games[0]!.k !== 'kein') expect(year!.games[0]!.bot).toContain(1);
+  }
   // Der Computer meldet für Till; Anna sieht den Hinweis.
   await expect(guest.page.locator('.away-bar')).toContainText('Till ist kurz weg');
   await shot(guest.page, 'spiel2-gast');

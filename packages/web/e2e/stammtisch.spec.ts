@@ -32,7 +32,7 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   // Der Testserver ist für alle Läufe derselbe, Kontonamen sind dort eindeutig.
   const id = `${test.info().project.name.slice(0, 1)}${Date.now().toString(36).slice(-5)}`;
   const till = await newPage(browser);
-  const anna = await newPage(browser, { 'doppelkopf.game.v1': 'maumau' });
+  const anna = await newPage(browser, { 'doppelkopf.game.v1': 'maumau', 'maumau.rules.v1': '1' });
   let dlg = await signUp(till, `Till ${id}`);
   await dlg.getByLabel('Name des Stammtischs').fill('Donnerstagsrunde');
   await dlg.getByRole('button', { name: 'Anlegen' }).click();
@@ -42,7 +42,7 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await expect(room.locator('.lobby li')).toHaveCount(1);
 
   // Anna tritt mit dem Code bei (sie hat gerade Mau-Mau offen) und sieht, dass Till schon da ist.
-  if (await anna.getByRole('button', { name: 'Austeilen' }).isVisible()) await anna.getByRole('button', { name: 'Austeilen' }).click();
+  await anna.getByRole('button', { name: 'Austeilen' }).click();
   dlg = await signUp(anna, `Anna ${id}`);
   await dlg.getByLabel('Code des Stammtischs').fill(code);
   await dlg.getByRole('button', { name: 'Beitreten' }).click();
@@ -96,6 +96,11 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await anna.getByRole('button', { name: 'Zurück an den Stammtisch' }).click();
   await expect(annaRoom.getByRole('button', { name: 'Spiel starten' })).toBeEnabled();
   await shot(anna, 'warteraum');
+  await annaRoom.getByRole('button', { name: 'Freunde einladen' }).click();
+  const friends = anna.getByRole('dialog', { name: /Freunde/ });
+  await expect(friends).toBeVisible();
+  await shot(anna, 'freunde');
+  await friends.getByRole('button', { name: /Schließen|Fertig/ }).click();
   await annaRoom.getByRole('button', { name: 'Verlassen' }).click();
   await expect(room.locator('.lobby li')).toHaveCount(1);
 

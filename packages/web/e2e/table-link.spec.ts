@@ -62,6 +62,24 @@ for (const [secret, game] of [[false, undefined], [true, undefined], [true, 'sch
     await expect(guest.locator('.online-chip')).toContainText(code);
   });
 
+test('Das Spiel läuft schon: über den Link kann man gleich zuschauen', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const { host, code, link } = await openTable(browser, true, 'schwimmen');
+  const anna = await newPage(browser);
+  await freshStart(anna, {}, { 'doppelkopf.online.v1': JSON.stringify({ name: 'Anna' }) }, link);
+  await expect(host.locator('.lobby')).toContainText('Anna');
+  await host.getByRole('button', { name: 'Spiel starten' }).click();
+  await expect(anna.locator('.online-chip')).toContainText(code);
+  const ben = await newPage(browser);
+  await freshStart(ben, {}, { 'doppelkopf.online.v1': JSON.stringify({ name: 'Ben' }) }, link);
+  await expect(ben.getByRole('dialog', { name: 'Das Spiel läuft schon' })).toBeVisible();
+  await shot(ben, 'link-laeuft-schon');
+  await ben.getByRole('button', { name: 'Zuschauen', exact: true }).click();
+  await expect(ben.getByText('Du schaust zu.')).toBeVisible();
+  await expect(ben.getByLabel('Karten zeigen')).toBeVisible();
+  await expect(host.getByText(/Schaut zu: Ben/)).toBeVisible();
+});
+
 test('Der Tisch ist zu: klarer Hinweis statt Fehlermeldung, danach geht es normal weiter', async ({ browser }) => {
   const { host, link } = await openTable(browser, true);
   await host.getByRole('button', { name: 'Tisch schließen' }).click();

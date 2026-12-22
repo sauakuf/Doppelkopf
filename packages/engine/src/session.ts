@@ -19,6 +19,8 @@ export interface SessionGame {
   report: GameReport;
   /** Welcher Tischspieler (Index in `players`) auf Spielsitz 0–3 saß. */
   seatPlayers: [number, number, number, number];
+  /** Revanche: dieselben Karten wie im Spiel davor, jeder mit dem Blatt eines anderen. */
+  rematch?: boolean;
 }
 
 /**
@@ -61,6 +63,8 @@ export interface SessionState {
   booked?: { games: number; totals: number[]; penalties: number; standInGames?: number[] };
   /** Nach dem Rundenende: Vorschlag, noch so viele Runden zu spielen, und welche Teilnehmer dafür sind. */
   more?: { rounds: number; yes: number[] };
+  /** Hausregel Revanche: welche Teilnehmer nach dem beendeten Spiel dieselben Karten noch einmal wollen. */
+  rematch?: number[];
 }
 
 /** Spielt gerade ein Computer vertretungsweise für diesen (menschlichen) Teilnehmer? */
@@ -83,6 +87,8 @@ export type QuitChoice = 'sofort' | 'volle-runden';
 export interface NextGame {
   config: GameConfig;
   seatPlayers: [number, number, number, number];
+  /** Revanche mit den Karten des vorigen Spiels. */
+  rematch?: boolean;
 }
 
 /**
@@ -165,6 +171,21 @@ function firstFrom(s: SessionState, from: number, pred: (p: number) => boolean):
   return null;
 }
 
+/**
+ * Blätter für die Revanche: Jeder bekommt das Blatt, das eben der Spieler rechts von ihm hatte. Meist ist der Geber
+ * eins weitergerückt, dann bleiben die Blätter auf ihren Spielsitzen und die Vorhand hat wieder das Vorhand-Blatt.
+ * Gibt derselbe noch einmal (nach einem Pflichtsolo), wandern die Blätter.
+ */
+export function rematchHands<T>(hands: readonly T[], before: readonly number[], now: readonly number[]): T[] {
+  return before.every((p, i) => p === now[i]) ? hands.map((_, i) => hands[(i + 3) % 4]!) : [...hands];
+}
+
+/**
+ * Zählt die Runde für die Rangliste? Nicht, wenn bei einer Revanche Computer am Tisch saßen: Die Menschen kannten
+ * dann alle Karten, die Computer nicht.
+ */
+export const ratedSession = (s: SessionState): boolean => !(s.games.some((g) => g.rematch) && s.players.some((p, i) => p.computer && !s.excused?.[i]));
+
 /** Einstellungen für das nächste Spiel, oder null, wenn die Runde beendet ist. */
 export function nextGame(s: SessionState): NextGame | null {
   if (s.finished) return null;
@@ -229,7 +250,7 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
     totals,
     dealer: counts && !pflicht ? (s.dealer + 1) % s.players.length : s.dealer,
     dealsDone: counts ? s.dealsDone + 1 : s.dealsDone,
-    games: [...s.games, { report, seatPlayers: next.seatPlayers }],
+    games: [...s.games, { report, seatPlayers: next.seatPlayers, ...(next.rematch ? { rematch: true } : {}) }],
   };
   if (nextGame(out) === null) out = finishSession(out);
   return out;

@@ -12,8 +12,8 @@ const next = (p: Page) => p.getByRole('button', { name: 'Nächstes Spiel' });
 const over = (p: Page) => p.getByRole('button', { name: 'Revanche' });
 
 /** Ein Schritt als Mensch: Päckchen behalten oder klopfen bzw. schieben. */
-async function step(p: Page) {
-  for (const name of ['Behalten', 'Klopfen', 'Schieben']) {
+async function step(p: Page, names = ['Behalten', 'Klopfen', 'Schieben']) {
+  for (const name of names) {
     const b = p.getByRole('button', { name, exact: true, disabled: false });
     if (await b.isVisible()) return b.click({ timeout: 2000 }).catch(() => undefined);
   }
@@ -35,9 +35,11 @@ test('Schwimmen gegen Computer: aus der Spielauswahl, tauschen und eine ganze Pa
   await expect(page.locator('.sw-others .sw-seat')).toHaveCount(3);
 
   let swapped = false;
-  for (let i = 0; i < 1500 && !(await over(page).isVisible()); i++) {
+  for (let i = 0; i < 1500 && !(swapped && (await over(page).isVisible())); i++) {
     const skip = page.getByRole('button', { name: 'Bis zum Ende vorspulen' });
     if (await skip.isVisible()) await skip.click();
+    // Das Blatt ist zufällig: War die Partie vorbei, bevor man tauschen konnte, noch eine.
+    else if (await over(page).isVisible()) await over(page).click();
     else if (await next(page).isVisible()) await next(page).click();
     else if (!swapped && (await page.getByRole('button', { name: 'Schieben', disabled: false }).isVisible())) {
       const mine = page.getByRole('group', { name: 'Deine Karten' }).getByRole('button').first();
@@ -50,7 +52,8 @@ test('Schwimmen gegen Computer: aus der Spielauswahl, tauschen und eine ganze Pa
       await expect(page.getByRole('group', { name: 'Deine Karten' }).getByRole('button', { name: label!, exact: true })).toBeVisible();
       swapped = true;
     } else {
-      await step(page);
+      // Vor dem Tauschen nicht klopfen: Man kann seit der Abfrage oben gerade erst an die Reihe gekommen sein.
+      await step(page, swapped ? undefined : ['Behalten']);
       await page.waitForTimeout(40);
     }
   }

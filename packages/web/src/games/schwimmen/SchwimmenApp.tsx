@@ -16,7 +16,7 @@ import { SchwimmenBoard } from './SchwimmenBoard';
 import { SchwimmenRules } from './SchwimmenRules';
 import { SchwimmenSetup } from './SchwimmenSetup';
 import { SchwimmenStats, schwimmenParty } from './SchwimmenStats';
-import { botDelay, botMove, fastForward, loadMatch, newMatch, saveMatch } from './table';
+import { botDelay, botMove, fastForward, loadMatch, loadSetup, newMatch, saveMatch } from './table';
 import './schwimmen.css';
 
 const RULES_SEEN = 'schwimmen.rules.v1';
@@ -98,6 +98,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
       )}
       {dialog === 'rules' && (
         <SchwimmenRules
+          rules={m?.rules ?? loadSetup().rules}
           deck={prefs.deck}
           onClose={() => {
             writeFlag(RULES_SEEN, true);

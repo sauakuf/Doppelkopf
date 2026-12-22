@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { Check, Select, labelled } from '../../components/Field';
 import { readJson, writeJson } from '../../storage';
+import { useSkatPrefs } from '../skat/skat-prefs';
+import { MauRulesText } from './MauRulesHelp';
 import { MAU_HANDS, MAU_PLAYERS, type MauRules, mauPacks } from './engine';
 import { type MauLevel, MAU_LEVELS } from './bot';
 import { type MauOptions, MAU_GAMES, sanitizeMauOptions } from './mau-table';
@@ -15,6 +17,7 @@ export const saveMauSetup = (o: MauOptions): void => writeJson(SETUP_KEY, o);
 
 /** Spieler, Spiele, Computerstärke und Regeln. `humans`: Menschen am Tisch (mindestens so viele Plätze). */
 export function MauOptionsFields({ o, humans, onChange }: { o: MauOptions; humans: number; onChange: (o: MauOptions) => void }) {
+  const [{ deck }] = useSkatPrefs();
   const seats = Math.max(o.seats, humans);
   const set = (p: Partial<MauOptions>) => onChange({ ...o, ...p });
   const rule = (p: Partial<MauRules>) => set({ rules: { ...o.rules, ...p } });
@@ -49,6 +52,10 @@ export function MauOptionsFields({ o, humans, onChange }: { o: MauOptions; human
       <Check hint="wer es vergisst, zieht eine Karte" checked={r.sayMau} onChange={(v) => rule({ sayMau: v })}>„Mau“ sagen bei der vorletzten Karte</Check>
       <Check checked={r.nineReverses} onChange={(v) => rule({ nineReverses: v })}>9 wechselt die Richtung</Check>
       <Check checked={r.aceAgain} onChange={(v) => rule({ aceAgain: v })}>Nach einem Ass noch einmal legen</Check>
+      <details className="rules-help">
+        <summary>So geht Mau-Mau</summary>
+        <MauRulesText rules={r} deck={deck} />
+      </details>
     </>
   );
 }

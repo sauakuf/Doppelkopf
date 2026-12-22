@@ -26,6 +26,7 @@ import { formatLegacy, legacyFilename, sessionToLegacy } from '../legacy-report'
 import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
 import { accusationText } from './Accuse';
+import { SaveHandButton } from './SaveHand';
 import { ArmutLine } from './ArmutLine';
 import { TrickTable } from './TrickTable';
 
@@ -229,9 +230,14 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
   );
 }
 
-export function Result({ table, onNext, button, onToggleQuit, onAccuse }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void }) {
+export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
+  const me = myPlayer(table);
+  const wishes = table.session.rematch ?? [];
+  const wants = wishes.includes(me);
+  const asking = wishes.filter((p) => p !== me).map((p) => playerName(table, p));
+  const ask = onRematch && asking.length ? `${asking.join(' und ')} ${asking.length === 1 ? 'möchte' : 'möchten'} eine Revanche mit denselben Karten. ` : '';
   const info = button ? { next: null } : dealInfo(table);
   return (
     <ResultView
@@ -242,7 +248,7 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse }: { tabl
       spectator={isSpectator(table)}
       tricks={g.tricks}
       game={g}
-      note={info.next ? `Nächstes Spiel: ${info.next}` : null}
+      note={ask + (info.next ? `Nächstes Spiel: ${info.next}` : '') || null}
       button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
       onClose={onNext}
       extra={
@@ -250,6 +256,12 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse }: { tabl
           {onAccuse && (
             <button className="accuse-btn" onClick={onAccuse}>
               Falsch bedient!
+            </button>
+          )}
+          {canSave && table.human >= 0 && g.result!.scoring !== 'kein-spiel' && <SaveHandButton game={() => sharedFromTable(table)} />}
+          {onRematch && table.human >= 0 && (
+            <button aria-pressed={wants} onClick={() => onRematch(!wants)} title="Dieselben Karten noch einmal, jeder mit dem Blatt seines rechten Nachbarn">
+              {wants ? 'Revanche gewünscht ✓' : 'Revanche, gleiches Blatt'}
             </button>
           )}
           {!button && <ShareButton game={() => sharedFromTable(table)} />}
@@ -295,7 +307,14 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
       button="Schließen"
       onClose={onClose}
       escapable
-      extra={game ? <ShareButton game={() => sharedFromLastGame(table, game, sg.seatPlayers)} /> : null}
+      extra={
+        game ? (
+          <>
+            {!isSpectator(table) && sg.seatPlayers.includes(myPlayer(table)) && sg.report.result.scoring !== 'kein-spiel' && <SaveHandButton game={() => sharedFromLastGame(table, game, sg.seatPlayers)} />}
+            <ShareButton game={() => sharedFromLastGame(table, game, sg.seatPlayers)} />
+          </>
+        ) : null
+      }
     />
   );
 }

@@ -49,6 +49,8 @@ export interface RoomHandlers {
   lobby?(names: string[]): void;
   act?(player: number, action: GameAction): void;
   ready?(player: number, game: number): void;
+  /** Hausregel Revanche: dieselben Karten noch einmal (true) oder doch nicht. */
+  rematch?(player: number, game: number, on: boolean): void;
   quit?(player: number, wanted: boolean): void;
   vote?(player: number, choice: QuitChoice): void;
   withdraw?(player: number): void;
@@ -223,6 +225,8 @@ export class HostRoom {
           return this.handlers.act?.(player, m.action);
         case 'ready':
           return this.handlers.ready?.(player, m.game);
+        case 'rematch':
+          return this.handlers.rematch?.(player, m.game, !!m.on);
         case 'quit':
           return this.handlers.quit?.(player, !!m.wanted);
         case 'vote':
@@ -390,8 +394,8 @@ export class HostRoom {
     this.watchersChanged();
   }
 
-  private refuse(link: Link, text: string) {
-    link.send({ t: 'bye', text } satisfies ToClient);
+  private refuse(link: Link, text: string, mayWatch = false) {
+    link.send({ t: 'bye', text, ...(mayWatch ? { mayWatch } : {}) } satisfies ToClient);
     link.close();
   }
 
@@ -480,7 +484,8 @@ export class HostRoom {
     }
     // Am Stammtisch ist die Runde vorbei: Wer jetzt kommt, setzt sich schon in den Warteraum.
     if (this.started && !this.renew?.()) {
-      return this.refuse(link, `Das Spiel läuft schon.${this.watchAllowed && this.watchable ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`);
+      const mayWatch = this.watchAllowed && this.watchable;
+      return this.refuse(link, `Das Spiel läuft schon.${mayWatch ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, mayWatch);
     }
     if (this.players.length >= this.maxPlayers) {
       return this.refuse(link, 'Der Tisch ist voll.');

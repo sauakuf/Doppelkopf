@@ -120,19 +120,20 @@ for (const secret of [false, true])
     for (const p of [till, anna, ben]) expect(p.errors).toEqual([]);
   });
 
-test('zuschauen bei Skat zu fünft: Auswahl und Hände überdecken sich nicht', async ({ browser }) => {
-  const [till, ben] = await Promise.all([open(browser, 'Till', SKAT), open(browser, 'Ben')]);
-  await till.dlg.getByRole('button', { name: /Der Server \(geheim\)/ }).click();
-  await till.dlg.getByRole('button', { name: 'Tisch eröffnen' }).click();
-  await expect(till.page.locator('.room-code')).toHaveText(/^[A-Z0-9]{6}$/);
-  const code = (await till.page.locator('.room-code').textContent())!.trim();
-  await till.page.getByRole('button', { name: /Zu fünft, alle spielen/ }).click();
-  await till.page.getByRole('button', { name: 'Spiel starten' }).click();
-  await ben.dlg.getByLabel('Spielcode').fill(code);
-  await ben.dlg.getByRole('button', { name: 'Zuschauen' }).click();
-  await expect(ben.page.getByRole('group', { name: /^Karten von / })).toHaveCount(5);
-  await shot(ben.page, 'skat-fuenf');
-  const [hands, me] = await ben.page.evaluate(() => [Math.max(...[...document.querySelectorAll('.opp')].map((e) => e.getBoundingClientRect().bottom)), document.querySelector('.me')!.getBoundingClientRect().top]);
-  expect(hands).toBeLessThanOrEqual(me!);
-  expect(await ben.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-});
+for (const cardSize of ['', 'sehrgross'])
+  test(`zuschauen bei Skat zu fünft${cardSize ? `, Karten ${cardSize}` : ''}: Auswahl und Hände überdecken sich nicht`, async ({ browser }) => {
+    const [till, ben] = await Promise.all([open(browser, 'Till', SKAT), open(browser, 'Ben', cardSize ? { 'skat.prefs.v1': JSON.stringify({ cardSize }) } : {})]);
+    await till.dlg.getByRole('button', { name: /Der Server \(geheim\)/ }).click();
+    await till.dlg.getByRole('button', { name: 'Tisch eröffnen' }).click();
+    await expect(till.page.locator('.room-code')).toHaveText(/^[A-Z0-9]{6}$/);
+    const code = (await till.page.locator('.room-code').textContent())!.trim();
+    await till.page.getByRole('button', { name: /Zu fünft, alle spielen/ }).click();
+    await till.page.getByRole('button', { name: 'Spiel starten' }).click();
+    await ben.dlg.getByLabel('Spielcode').fill(code);
+    await ben.dlg.getByRole('button', { name: 'Zuschauen' }).click();
+    await expect(ben.page.getByRole('group', { name: /^Karten von / })).toHaveCount(5);
+    await shot(ben.page, `skat-fuenf${cardSize}`);
+    const [hands, me] = await ben.page.evaluate(() => [Math.max(...[...document.querySelectorAll('.opp')].map((e) => e.getBoundingClientRect().bottom)), document.querySelector('.me')!.getBoundingClientRect().top]);
+    expect(hands).toBeLessThanOrEqual(me!);
+    expect(await ben.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });

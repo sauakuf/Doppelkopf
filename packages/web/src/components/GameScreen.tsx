@@ -17,7 +17,7 @@ import {
   isStandingIn,
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
-import { isSpectator } from '../table-logic';
+import { isSpectator, rematchPossible } from '../table-logic';
 import { type TableControl, actorOf, gameKeyOf, isWatching } from '../useTable';
 import { type Prefs } from '../prefs';
 import { usePrefsUpdate } from '../prefs-context';
@@ -43,6 +43,7 @@ import { CardMark } from './CardMark';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
+import { logSession } from '../year';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
 import { GearMenu, MuteButton } from './HeaderTools';
@@ -74,6 +75,8 @@ export interface DailyTableOptions {
   /** Nach der Abrechnung: Knopftext und was dann passiert. */
   endLabel: string;
   onGameEnd: () => void;
+  /** Schon ein gespeichertes Blatt: nicht noch einmal zum Speichern anbieten. */
+  saved?: boolean;
 }
 
 interface GameScreenProps {
@@ -117,6 +120,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
+  useYearLog(ctl.table, !tutorial && !daily && !spectator);
   useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'), spectator);
   useEffect(() => {
     if (!finished) {
@@ -316,6 +320,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               ? `Runde beendet nach ${table.session.games.length} ${table.session.games.length === 1 ? 'Spiel' : 'Spielen'}`
               : `Spiel ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
           </span>}
+          {table.next.rematch && <span>Revanche: gleiche Karten, jeder mit dem Blatt seines rechten Nachbarn</span>}
           {!tutorial && <UpdateHint />}
           {!tutorial && <SitOutInfo table={table} />}
           {notes}
@@ -508,6 +513,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onNext={spectator ? () => setResultShown(false) : ((tutorial ?? daily)?.onGameEnd ?? continueSession)}
           button={spectator ? 'Schließen' : ((tutorial ?? daily)?.endLabel ?? ctl.nextLabel)}
           onToggleQuit={tutorial || daily || spectator ? undefined : onQuit}
+          onRematch={tutorial || daily || spectator || !rematchPossible(table) ? undefined : ctl.rematch}
+          canSave={!tutorial && !daily?.saved && !spectator}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
         />
       )}
@@ -554,6 +561,16 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
     </div>
     </>
   );
+}
+
+/** Hält jede Partie für den Jahresrückblick fest: nach jedem Spiel und am Rundenende, lokal und online. */
+function useYearLog(table: TableControl['table'], on: boolean) {
+  const s = table.session;
+  const first = useRef(true);
+  useEffect(() => {
+    if (on) logSession(s, table.me ?? 0, first.current);
+    first.current = false;
+  }, [s.games.length, s.finished, on]);
 }
 
 /** Zählt beendete Spiele und Spielrunden für die Nutzungsstatistik, je einmal (nicht beim Laden eines Spielstands). */

@@ -6,8 +6,10 @@ import { CARD_GAMES, type StammtischProposal, type StammtischView, type TableGam
 import { TABLE_GAMES, startProblem, tableGameName } from '../net/stammtisch';
 import { SKAT_LEVEL_LABEL } from '../games/skat/SkatSetup';
 import { tableLink } from '../table-link';
+import { friendsServer } from '../friends';
 import { Dialog } from './Dialog';
 import { Select } from './Field';
+import { FriendsDialog } from './Friends';
 import { LEVEL_LABEL } from './Setup';
 import { type LobbyMode, LobbyModeCtx } from './LobbyMode';
 import type { OnlineSession } from './Online';
@@ -63,6 +65,8 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const setup = view.setups[view.game];
   const problem = startProblem(view.game, names.length, setup);
   const link = tableLink(s.code, s.cfg);
+  const friendsAt = friendsServer(s.cfg);
+  const [inviting, setInviting] = useState(false);
 
   if (edit) {
     const Editor = lobbies[edit.game];
@@ -150,6 +154,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
             Code <code aria-label="Tischcode">{s.code}</code>
           </span>
           <TextShareButton title={view.name} label={link ? 'Link teilen' : 'Einladung teilen'} text={() => stammtischInvite(view.name, s.code, link)} />
+          {friendsAt && <button onClick={() => setInviting(true)}>Freunde einladen</button>}
         </div>
         <div className="row end sticky-foot">
           <button onClick={onLeave}>Verlassen</button>
@@ -161,6 +166,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         </div>
         {problem && <p className="small">{problem}</p>}
       </Dialog>
+      {inviting && friendsAt && <FriendsDialog server={friendsAt} table={{ code: s.code, way: s.cfg.way, ...(view.game === 'doppelkopf' ? {} : { game: view.game }) }} onClose={() => setInviting(false)} />}
     </div>
   );
 }

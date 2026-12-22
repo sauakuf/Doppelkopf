@@ -48,6 +48,11 @@ Mittel +1,3/+0,6/+1,7, Schwer +1,3/+0,8/+0,6 (Messfehler 0,2–0,4).
 mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die drei Computerstärken, `online.ts` den Tisch beim
 Gastgeber oder am Server. Messen: `npx vite-node scripts/schwimmen-arena.ts schwer mittel 3 400`. Zählt nicht für die Rangliste.
 
+**Einführung in die neuen Spiele:** Schafkopf hat ein Übungsspiel (`schafkopf/practice.ts` mit festem Blatt und den Erklärungen,
+`SchafkopfPractice.tsx` am normalen Tisch), erreichbar über die Regeln und das Zahnrad-Menü. Die Regeltexte von Mau-Mau, Schwimmen
+und Stiche ansagen richten sich nach den eingestellten Regeln; sie kommen beim ersten Öffnen und stehen aufklappbar bei „Neue Partie“
+und im Warteraum. Wer dort eine Regel ergänzt, ergänzt auch `MauRulesText`, `SchwimmenRulesText` oder `StRulesText`.
+
 ## Spiellogik (`@doppelkopf/engine`)
 
 Reines TypeScript ohne Laufzeitabhängigkeiten, läuft im Browser, in Node und in
@@ -86,6 +91,9 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
+- Revanche (aus; `rematch`): Nach dem Spiel können alle, die mitgespielt haben, dieselben Karten noch einmal verlangen, jeder mit
+  dem Blatt seines rechten Nachbarn (`rematchHands`). Die Revanche zählt als nächstes Spiel der Runde. Saßen Computer am Tisch,
+  zählt die Runde nicht für die Rangliste (`ratedSession`).
 - Falsch bedienen erlaubt (aus; `revoke`): Die Bedienpflicht wird nicht erzwungen, `GameState.revokes` merkt sich geheim,
   wer wo falsch bedient hat. Wer es bemerkt, ruft „Falsch bedient!“ (Aktion `accuse` mit Spieler und Farbe; die Farbe der
   falsch gelegten Karte oder die des Stichs zählt), bis zum Ende der Abrechnung. Stimmt es, endet das Spiel und der Schuldige
@@ -113,7 +121,7 @@ eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und 
 
 „Link teilen“ im Warteraum verschickt `…/?tisch=CODE` (`src/table-link.ts`), bei „direkt“ mit `&weg=direkt`. Wer ihn öffnet, gibt
 höchstens seinen Namen ein (`JoinByLink` in `Online.tsx`); ist der Gastgeber gerade kurz weg, wartet die Seite bis zu zwei
-Minuten. Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
+Minuten. Läuft das Spiel schon, bietet der Hinweis „Zuschauen“ an (`mayWatch` in `bye`). Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
 nie im Link; nach der Anmeldung geht es dort weiter (`safeNext` im Worker). In der Android-/iOS-App öffnet ein Link den Browser,
 man kann ihn aber statt des Codes einfügen. Am Server-Tisch hält der Warteraum bei einem Abbruch den Platz frei: 30 Sekunden, für
 den Eröffnenden 10 Minuten (`SEAT_HOLD_MS`, `OPENER_HOLD_MS` in `room.ts`); geht er, schließt der Tisch.
@@ -298,6 +306,11 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
   Reiter „Verlauf“ (`src/components/HistoryView.tsx`): Punktekurve über alle archivierten Runden (bis 100) und je Runde
   Punkte, Platz, Siegquote, Ansagen und Soli (Kurzform je Spiel in `ArchivedRound.me`).
+- Jahresrückblick (Statistik → „Jahresrückblick“, `src/year.ts`, `src/year-stats.ts`, `src/components/YearView.tsx`): je Spieler Pflicht- und
+  Lustsoli, Soli nach Art, Verteilung/Siege/Ø/Median je Runde einer Partie (von vorn oder vom Ende gezählt), Ansagen je Stufe und alle
+  Paarungen. `logSession` hält jede Partie auf dem Gerät fest (`doppelkopf.year.v1`), lokal und online, nach jedem Spiel und ohne Karten.
+  Ältere Partien kommen aus dem Archiv (`archivedToYear`: Runde, Solospieler, Partner und Pflichtsolo aus den Punkten erschlossen, `est`)
+  und aus Spielberichten des alten Programms, die sich dort auch gesammelt einlesen lassen. `mergeRounds` verhindert Doppelzählungen.
 - Blatt des Tages (Zahnrad → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
   dieselben Karten, derselbe Platz und dieselben Computer („Könner“). Alles folgt aus dem Datum (deutsche Zeit), die Computer rechnen
   mit festem Zufall (`botSeed`). Hausregeln ohne Pflichtsolo; Blätter mit Armut oder Schmeißen werden übersprungen. Ein Versuch, keine
@@ -310,6 +323,11 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   erzeugt mit `npx vite-node scripts/skat-tagescomputer.ts`): Änderungen an `skat-bot.ts` wirken hier nicht, damit an einem Tag
   alle gegen dieselben spielen. Sollen sie neu werden, die neue Fassung erst ab einem späteren Datum verwenden und die alte bis
   dahin behalten.
+- Gespeicherte Blätter (`src/saved-hands.ts`, `src/saved-hands-store.ts`, `src/components/SavedHands.tsx`, Server: `server/saved-hands.ts`):
+  „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, mit Spielerkonto auf dem Server (höchstens 50 Blätter, je 10
+  Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
+  die anderen wie damals (`scriptedMove`), danach entscheiden Computer mit festem Zufall. Am Ende steht der Vergleich mit damals
+  (`compareGames`). Zählt nicht in Statistik und Rangliste.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
@@ -381,6 +399,18 @@ Hintergrund liegt oder die Verbindung weg ist; danach erst wieder, wenn man zur�
   es Firebase Cloud Messaging.
 - Wer gebraucht wird, rechnet `attentionOf` (table-logic.ts); `HostRoom` (net/room.ts) wartet, prüft und löst
   aus, am Server-Tisch und beim Gastgeber am eigenen Gerät gleich.
+
+## Freunde einladen
+
+Im Warteraum jedes Spiels öffnet „Freunde einladen“ die Freundesliste; ein Tippen auf einen Namen schickt eine
+Benachrichtigung mit dem Link zum Tisch. Beide brauchen ein Spielerkonto auf demselben Server. Ist die App offen oder wird sie
+innerhalb einer Stunde geöffnet, steht die Einladung oben als Leiste (`InviteBar`), auch ohne eingeschaltete Benachrichtigungen
+und in der Android-/iOS-App. Verwaltet wird die Liste unter „Online spielen“ → „Freunde“ (`components/Friends.tsx`, `src/friends.ts`).
+
+Schutz vor Belästigung (`server/friends.ts`): Einladen können nur bestätigte Freunde und Mitglieder derselben Gruppe. Eine
+Freundschaftsanfrage löst nie eine Benachrichtigung aus, und nach Ablehnen oder Entfernen kommt vom selben Konto keine neue an. Jede Person
+lässt sich stummschalten, ohne dass sie es erfährt. Höchstens alle 3 Minuten eine Einladung und 10 am Tag je Empfänger, 40 am
+Tag je Absender. Text und Link baut der Server; über `/push/notify` lässt sich keine Einladung verschicken.
 
 ## Entwicklung
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type BotLevel, type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, useTable } from '../useTable';
-import { applyLevelVote, attentionOf, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, voteMore, withComputer, withdrawQuit } from '../table-logic';
+import { applyLevelVote, attentionOf, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, voteMore, wishRematch, withComputer, withdrawQuit } from '../table-logic';
 import { viewFor, viewForWatcher } from './redact';
 import type { HostRoom } from './room';
 
@@ -37,6 +37,9 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       ready: (p, game) => {
         if (game === ref.current.session.games.length) markReady(p);
       },
+      rematch: (p, game, on) => {
+        if (game === ref.current.session.games.length) wantRematch(p, on);
+      },
       quit: (p, wanted) => {
         // Nach dem Spiel zählt „Ich möchte aufhören“ zugleich als „weiter“.
         if (wanted && ref.current.game.phase === 'finished' && !ref.current.pendingVote) markReady(p);
@@ -56,6 +59,12 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
     });
   });
 
+  // Der Wunsch zählt zugleich als „Weiter“; sind alle bereit, entscheidet `advance`, ob es die Revanche gibt.
+  const wantRematch = (p: number, on: boolean) => {
+    if (ref.current.game.phase !== 'finished') return;
+    ctl.update((t) => wishRematch(t, p, on));
+    markReady(p);
+  };
   const withdraw = (p: number) => ctl.update((t) => withdrawQuit(t, p));
 
   // Alle bereit: nächstes Spiel geben.
@@ -90,6 +99,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
     () => ({
       ...ctl,
       continueSession: () => markReady(0),
+      rematch: (on: boolean) => wantRematch(0, on),
       vote: (choice: QuitChoice) => setVotes((v) => ({ ...v, 0: choice })),
       withdraw: () => withdraw(0),
       more: (rounds: number) => ctl.update((t) => voteMore(t, 0, rounds)),

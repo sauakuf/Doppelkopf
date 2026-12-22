@@ -4,6 +4,7 @@ import { freshStart } from './helpers';
 /** Testserver aus playwright.config.ts (e2e/dev-server-runner.mjs). */
 const serverUrl = 'http://127.0.0.1:8799';
 const storage = (setup: object = {}) => ({
+  'maumau.rules.v1': '1',
   'skat.prefs.v1': JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell' }),
   'maumau.setup.v1': JSON.stringify(setup),
 });
@@ -41,10 +42,20 @@ async function playGame(pages: Page[]) {
 test('Mau-Mau gegen Computer: über die Spielauswahl, ein Spiel bis zum Ergebnis, Stand bleibt', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await freshStart(page, {}, storage());
+  const { 'maumau.rules.v1': _, ...first } = storage();
+  await freshStart(page, {}, first);
   await page.getByRole('button', { name: 'Spiel wechseln' }).click();
   await page.getByRole('group', { name: 'Spiele' }).getByRole('button', { name: /^Mau-Mau/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Neue Partie Mau-Mau' })).toBeVisible();
+  // Beim ersten Mal kommen die Regeln, dann die Einstellungen der Partie.
+  await page.getByRole('dialog', { name: 'So geht Mau-Mau' }).getByRole('button', { name: 'Verstanden' }).click();
+  const setup = page.getByRole('dialog', { name: 'Neue Partie Mau-Mau' });
+  await expect(setup).toBeVisible();
+  // Die Regeln zum Aufklappen folgen den Schaltern.
+  await setup.getByText('So geht Mau-Mau').click();
+  await expect(setup.getByText(/Die Richtung wechselt/)).toHaveCount(0);
+  await setup.getByRole('checkbox', { name: /^9 wechselt/ }).check();
+  await expect(setup.getByText(/Die Richtung wechselt/)).toBeVisible();
+  await setup.getByRole('checkbox', { name: /^9 wechselt/ }).uncheck();
   await shot(page, 'setup');
   await page.getByRole('button', { name: 'Austeilen' }).click();
   await expect(page.getByRole('heading', { name: 'Mau-Mau' })).toBeVisible();

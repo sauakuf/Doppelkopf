@@ -2,9 +2,13 @@
  * Durable Object für Push-Benachrichtigungen (Logik und Verschlüsselung in push.ts, hier nur die Hülle,
  * damit push.ts ohne Cloudflare-Typen testbar bleibt).
  */
-import type { PushKind } from '../packages/web/src/net/push-texts';
-import { PushService } from './push';
+import type { PushKind, PushNote } from '../packages/web/src/net/push-texts';
+import type { InvitePush } from './friends';
+import { PushService, validSubscription } from './push';
 import type { SqlLike } from './shared';
+
+/** Kontaktadresse für die Push-Dienste, wenn die eigene Webadresse nicht bekannt ist. */
+const DEFAULT_SUBJECT = 'https://doppelkopf.dokotisch.workers.dev';
 
 /** Durable Object (eine Instanz „push“). */
 export class PushStore {
@@ -16,9 +20,19 @@ export class PushStore {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    const subject = req.headers.get('x-push-subject') ?? DEFAULT_SUBJECT;
+    // Nur vom Server selbst erreichbar: Der Worker reicht von außen allein /push/… weiter.
+    if (url.pathname === '/intern/register') {
+      const sub = validSubscription(await req.json().catch(() => null));
+      return Response.json({ id: sub && this.svc.register(sub) });
+    }
+    if (url.pathname === '/intern/invite') {
+      const { id, note } = (await req.json()) as { id: string; note: PushNote };
+      return Response.json({ result: await this.svc.invite(id, note, subject) });
+    }
     const m = /^\/push\/([a-z]+)$/.exec(url.pathname);
     if (!m || req.method !== 'POST') return new Response('Nicht gefunden', { status: 404 });
-    return this.svc.respond(req, m[1]!, req.headers.get('x-push-subject') ?? 'https://doppelkopf.dokotisch.workers.dev');
+    return this.svc.respond(req, m[1]!, subject);
   }
 }
 
@@ -28,4 +42,14 @@ export function serverPush(ns: DurableObjectNamespace | undefined, subject: stri
   ns.get(ns.idFromName('push'))
     .fetch('https://push/push/notify', { method: 'POST', headers: { 'x-push-subject': subject }, body: JSON.stringify({ id, kind, code }) })
     .catch(() => {});
+}
+
+/** Einladungen aus der Freundesliste (friends.ts) über denselben Speicher verschicken. */
+export function invitePush(ns: DurableObjectNamespace | undefined): InvitePush | null {
+  if (!ns) return null;
+  const ask = async <T>(op: string, body: unknown) => (await (await ns.get(ns.idFromName('push')).fetch(`https://push/intern/${op}`, { method: 'POST', body: JSON.stringify(body ?? null) })).json()) as T;
+  return {
+    register: async (sub) => (await ask<{ id: string | null }>('register', sub)).id,
+    send: async (id, note) => (await ask<{ result: 'sent' | 'gone' | 'failed' }>('invite', { id, note })).result,
+  };
 }

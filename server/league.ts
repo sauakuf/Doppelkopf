@@ -25,17 +25,12 @@ import { type DailyBoard, type RankedBoard, dailyDay, daysBefore, replayDaily } 
 import { type DailySkatScore, dailySkatTie, replayDailySkat } from '../packages/web/src/games/skat/daily-skat';
 import type { FinishedGame } from '../packages/web/src/net/secret-table';
 import { sha256Hex } from '../packages/web/src/sha256';
-import { CORS, type SqlLike } from './shared';
+import { Friends, type InvitePush } from './friends';
+import { SavedHands } from './saved-hands';
+import { CORS, LeagueError, type SqlLike } from './shared';
 import { Tables } from './stammtisch';
 
-export class LeagueError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { LeagueError };
 
 /** So viele Stimmen beenden eine Saison. */
 const SEASON_VOTES = 4;
@@ -118,8 +113,14 @@ export interface Leaderboard {
 export class League {
   /** Feste Tische der Gruppen (Stammtische). */
   readonly tables: Tables;
+  readonly friends: Friends;
+  private hands: SavedHands;
 
-  constructor(private sql: SqlLike) {
+  constructor(
+    private sql: SqlLike,
+    push: InvitePush | null = null,
+  ) {
+    this.hands = new SavedHands(sql, (status, message) => new LeagueError(status, message));
     this.tables = new Tables(sql, this);
     for (const q of [
       `CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT NOT NULL UNIQUE, secret TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
@@ -135,6 +136,7 @@ export class League {
       `CREATE TABLE IF NOT EXISTS daily_skat (day TEXT NOT NULL, account TEXT NOT NULL, points REAL NOT NULL, tie REAL NOT NULL, score TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (day, account))`,
     ])
       sql.exec(q);
+    this.friends = new Friends(sql, push);
   }
 
   private rows(q: string, ...b: unknown[]) {
@@ -432,6 +434,10 @@ export class League {
     const daily = (group?: string) => (body.game === 'skat' ? this.dailySkatBoard(body.day, group) : this.dailyBoard(body.day, group));
     if (op === 'tages-liste' && !body.group) return daily();
     const me = await this.auth(body.secret);
+    const social = this.friends.handle(op, me, body);
+    if (social !== undefined) return social;
+    const saved = op.startsWith('blatt-') ? await this.hands.handle(op, me.id, body) : null;
+    if (saved) return saved;
     const gid = String(body.group ?? '');
     switch (op) {
       case 'konto':
