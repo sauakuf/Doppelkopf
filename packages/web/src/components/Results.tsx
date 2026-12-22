@@ -10,6 +10,7 @@ import {
   replayReport,
 } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
+import { isSpectator } from '../table-logic';
 import { itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
@@ -34,6 +35,8 @@ export interface ResultViewProps {
   /** Name je Spielsitz dieses Spiels. */
   name: (seat: number) => string;
   human: number;
+  /** Nur Zuschauer am Online-Tisch (`human` ist dann -1). */
+  spectator?: boolean;
   tricks?: TrickData[];
   note?: string | null;
   button: string;
@@ -47,7 +50,7 @@ export interface ResultViewProps {
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-function ResultView({ result: r, contract, name, human, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
+function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
   const [replay, setReplay] = useState(false);
   // undefined: nicht angefragt, null: wird gerechnet.
   const [review, setReview] = useState<GameReview | null | undefined>(undefined);
@@ -88,7 +91,7 @@ function ResultView({ result: r, contract, name, human, tricks, note, button, on
       ) : (
         <>
           <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
-            {satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
+            {spectator ? 'Du hast zugeschaut' : satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
           </p>
           <p className="small">{contractLabel(contract, name)}</p>
           {(r.accusations ?? []).map((a, i) => (
@@ -236,6 +239,7 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse }: { tabl
       contract={g.contract}
       name={(s) => nameOf(table, s)}
       human={table.human}
+      spectator={isSpectator(table)}
       tricks={g.tricks}
       game={g}
       note={info.next ? `Nächstes Spiel: ${info.next}` : null}
@@ -285,6 +289,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
       contract={sg.report.contract}
       name={(s) => playerName(table, sg.seatPlayers[s]!)}
       human={sg.seatPlayers.indexOf(myPlayer(table))}
+      spectator={isSpectator(table)}
       tricks={tricks}
       game={game}
       button="Schließen"
@@ -320,13 +325,13 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
         <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
         <DownloadButton label="Tabelle (CSV) herunterladen" filename={csvName} text={() => roundReportCsv(s, 'Ich', myPlayer(table))} />
         {canShareFiles() && <button onClick={() => void shareFile(csvName(), roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>}
-        <DownloadButton
+        {!isSpectator(table) && <DownloadButton
           label="Legacy-Spielbericht herunterladen"
           filename={() => legacyFilename(new Date(), s.players.filter((p) => !p.computer).length > 1)}
           text={() => formatLegacy(sessionToLegacy(s, s.players[myPlayer(table)]!.name, myPlayer(table)))}
           type="text/plain;charset=utf-8"
           bom={false}
-        />
+        />}
       </div>
       <div className="row end">
         <button onClick={() => setStats(true)}>Statistik</button>

@@ -5,6 +5,7 @@ import { Loading, lazyNamed } from '../lazy';
 import { StatsView } from "./StatsView";
 import { loadStats } from "../persist";
 import { type Table } from "../useTable";
+import { isSpectator } from "../table-logic";
 import { PrefsCtx } from "../prefs-context";
 import { partyLabel } from "../labels";
 import { contractLabel, dealInfo, myPlayer, nameOf, sittersOf } from "../table-info";
@@ -153,7 +154,7 @@ export function Scores({
                             ? "Du"
                             : s.players[sg.seatPlayers[x]!]!.name,
                         )}
-                        {prefs.showTotals && (
+                        {prefs.showTotals && !isSpectator(table) && (
                           <span
                             className={`num ${pts !== null && pts > 0 ? "plus" : pts !== null && pts < 0 ? "minus" : ""}`}
                           >

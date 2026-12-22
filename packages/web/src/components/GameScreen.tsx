@@ -21,6 +21,7 @@ import {
   isStandingIn,
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
+import { isSpectator } from '../table-logic';
 import { type Speed, type TableControl, actorOf, gameKeyOf, isWatching, levelTargets, nextLevelOf } from '../useTable';
 import { computeBotAction } from '../bot-client';
 import { SpeakerIcon } from './SpeakerIcon';
@@ -32,7 +33,7 @@ import { Loading, lazyNamed } from '../lazy';
 const Settings = lazyNamed(() => import('./Settings'), 'Settings');
 import { sortOwnHand } from '../sort';
 import { useDragReorder } from '../drag';
-import { cardSrc, myPlayer, nameOf } from '../table-info';
+import { bottomSeat, cardSrc, myPlayer, nameOf } from '../table-info';
 import { revealedSchweine, useAnnounceBanner, useReminder, useVibration } from '../hooks';
 import { isMuted, setMuted } from '../notify';
 import { AnnounceBar } from './AnnounceBar';
@@ -41,7 +42,7 @@ import { Chat } from './Chat';
 import { Reservations } from './Reservations';
 import { Final, LastReport, Result } from './Results';
 import { Scores } from './Scores';
-import { Opponent, SeatInfo, SitOutInfo, WATCH_SEAT, Watching } from './Seats';
+import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
 import { QuitAlone, QuitVote } from './QuitVote';
 import { LEVEL_LABEL } from './Setup';
 import { ShareButton } from './Share';
@@ -77,6 +78,8 @@ interface GameScreenProps {
   prefs: Prefs;
   /** Von außen pausiert, z. B. weil die Einstellungen offen sind. */
   paused: boolean;
+  /** Hinweise in der Kopfzeile neben der Rundenanzeige, z. B. wer zuschaut. */
+  notes?: ReactNode;
   /** Zusätzliche Knöpfe, die in der Kopfzeile sichtbar bleiben. */
   tools: ReactNode;
   /** Rechts neben der eigenen Sitzanzeige (Name, Stiche, Partei), z. B. der Emoji-Knopf. */
@@ -86,25 +89,29 @@ interface GameScreenProps {
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
   tutorial?: TutorialTableOptions;
+  /** Nur Zuschauer am Online-Tisch: Auswahl, wessen Karten offen liegen. */
+  look?: ReactNode;
   /** Art des Tisches für die Nutzungsstatistik (ohne Angabe: Tutorial oder gegen Computer). */
   statsMode?: StatsMode;
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, onNewRound, tutorial, statsMode, look, notes }: GameScreenProps) {
   const { table, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
   const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
   const act = standIn ? () => {} : ctl.act;
   // Allein mit Computern gibt es keine Abstimmung: Der Mensch entscheidet sofort. (Wer vertreten wird, sitzt an einem Online-Tisch.)
   const alone = humanCount(table.session) === 1 && !standIn;
+  // Zuschauer am Online-Tisch: kein Teilnehmer, darf nichts auslösen.
+  const spectator = isSpectator(table);
   const [quitAsk, setQuitAsk] = useState(false);
   const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
   const [reportOpen, setReportOpen] = useState(false);
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
-  useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'));
+  useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'), spectator);
   useEffect(() => {
     if (!finished) {
       setResultShown(false);
@@ -231,7 +238,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const tipsOn = online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
   // Online beim ersten Spiel: alle sehen zuerst die Regeln des Tisches.
   const [rulesSeen, setRulesSeen] = useState(false);
-  const showRules = online && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
+  const showRules = online && !spectator && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
   const hintTurn = tipsOn && !tutorial && actor === h && g.phase === 'playing';
   // Der Tisch erlaubt Tipps, die eigene Einstellung „Tipp-Knopf“ ist aber aus: Der Knopf bleibt, erklärt das aber nur.
   const tipsOff = tipsOn && !prefs.tips;
@@ -411,6 +418,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           </span>}
           {!tutorial && <UpdateHint />}
           {!tutorial && <SitOutInfo table={table} />}
+          {notes}
           {revealedSchweine(g).length > 0 && <span>Schweine: {revealedSchweine(g).map((s) => `${name(s.holder)} (Karo ${s.rank === 'A' ? 'Ass' : s.rank === 'K' ? 'König' : s.rank})`).join(', ')}</span>}
         </div>
         <div className="tools">
@@ -422,7 +430,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             </button>
             {menu}
             {!tutorial && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
-            {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
+            {!tutorial && !spectator && !table.session.finished && table.session.endAfterDeals == null && (
               <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
                 {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
               </button>
@@ -444,7 +452,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               {banner.text}
             </div>
           )}
-          {SEATS.filter((s) => s !== (watching ? WATCH_SEAT : h)).map((s) => (
+          {SEATS.filter((s) => s !== bottomSeat(table)).map((s) => (
             <Opponent key={s} table={table} seat={s} active={actor === s} open={tutorial?.openCards} onLevel={pickLevel} />
           ))}
           <Trick
@@ -463,7 +471,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           </Trick>
           {tutorial?.hint && !hintInMiddle && <div className="hint inline">{tutorial.hint}</div>}
           {watching ? (
-            <Watching table={table} active={actor === WATCH_SEAT} onLevel={pickLevel} onSkip={canHold ? ctl.skipGame : undefined} skipping={ctl.skipping} tools={seatTools} />
+            <Watching table={table} active={actor === bottomSeat(table)} onLevel={pickLevel} onSkip={canHold ? ctl.skipGame : undefined} skipping={ctl.skipping} tools={seatTools} look={look} />
           ) : (
           <div className={`me ${nudge ? 'nudge' : ''}`}>
             <div className="me-head">
@@ -623,9 +631,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
         <Result
           table={table}
-          onNext={tutorial ? tutorial.onGameEnd : continueSession}
-          button={tutorial?.endLabel ?? ctl.nextLabel}
-          onToggleQuit={tutorial ? undefined : onQuit}
+          onNext={spectator ? () => setResultShown(false) : tutorial ? tutorial.onGameEnd : continueSession}
+          button={spectator ? 'Schließen' : (tutorial?.endLabel ?? ctl.nextLabel)}
+          onToggleQuit={tutorial || spectator ? undefined : onQuit}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
         />
       )}
@@ -639,7 +647,12 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onCancel={() => setQuitAsk(false)}
         />
       )}
-      {table.pendingVote && !table.session.finished && (
+      {table.pendingVote && !table.session.finished && spectator && (
+        <div className="net-note" role="status">
+          Die Spieler stimmen ab, ob die Runde vorzeitig endet.
+        </div>
+      )}
+      {table.pendingVote && !table.session.finished && !spectator && (
         <QuitVote
           table={table}
           waiting={ctl.voteWaiting}
@@ -647,7 +660,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onWithdraw={withdraw}
         />
       )}
-      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay ? undefined : ctl.more} />}
+      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog
@@ -718,17 +731,17 @@ export function GearMenu({ children }: { children: ReactNode }) {
 }
 
 /** Zählt beendete Spiele und Spielrunden für die Nutzungsstatistik, je einmal (nicht beim Laden eines Spielstands). */
-function useUsageStats(table: TableControl['table'], mode: StatsMode) {
+function useUsageStats(table: TableControl['table'], mode: StatsMode, off = false) {
   const g = table.game;
   const key = String(gameKeyOf(table));
   const gameDone = g.phase === 'finished';
   const sessionDone = !!table.session.finished;
   const seen = useRef({ game: gameDone ? key : '', session: sessionDone });
   useEffect(() => {
-    if (table.session.replay) return;
+    if (table.session.replay || off) return;
     if (gameDone && seen.current.game !== key) trackGame(mode, g.contract?.type);
     seen.current.game = gameDone ? key : '';
     if (sessionDone && !seen.current.session) trackSession(mode);
     seen.current.session = sessionDone;
-  }, [key, gameDone, sessionDone, mode, g.contract, table.session.replay]);
+  }, [key, gameDone, sessionDone, mode, g.contract, table.session.replay, off]);
 }

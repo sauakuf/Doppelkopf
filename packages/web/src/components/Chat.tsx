@@ -13,7 +13,8 @@ export interface ChatLine {
 export interface OnlineChat {
   lines: ChatMsg[];
   me: number;
-  send(text: string): void;
+  /** Fehlt bei Zuschauern: Sie lesen nur mit, damit niemand Karten verrät. */
+  send?(text: string): void;
 }
 
 /** Ohne Angabe (gegen Computer) bleibt der Chat auf dem Gerät. */
@@ -46,7 +47,7 @@ export function Chat({ table }: { table: Table }) {
     if (!msg) return;
     setText('');
     if (online) {
-      online.send(msg);
+      online.send?.(msg);
       return;
     }
     setLocal((l) => [...l, { from: 'Du', text: msg, me: true }]);
@@ -71,12 +72,12 @@ export function Chat({ table }: { table: Table }) {
           </li>
         ))}
       </ol>
-      <form onSubmit={send}>
+      {online && !online.send ? <p className="small">Zuschauer lesen nur mit.</p> : <form onSubmit={send}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Nachricht an den Tisch" maxLength={CHAT_MAX} aria-label="Nachricht" />
         <button type="submit" disabled={!text.trim()}>
           Senden
         </button>
-      </form>
+      </form>}
     </section>
   );
 }

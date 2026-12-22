@@ -7,7 +7,7 @@ import { type LiveLink, reconnecting } from '../net/reconnect';
 
 import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
 import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
-import { newRoomCode, normalizeCode } from '../net/protocol';
+import { type Look, newRoomCode, normalizeCode } from '../net/protocol';
 
 import { pushHello, sendPush, showLocalNotice } from '../push';
 
@@ -23,7 +23,7 @@ function testPeerServer(): NetConfig['peerServer'] {
 
 export type OnlineSession =
   | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig; game?: 'skat' }
-  | { kind: 'client'; link: LiveLink; code: string; cfg: NetConfig; secret?: boolean };
+  | { kind: 'client'; link: LiveLink; code: string; cfg: NetConfig; secret?: boolean; /** Nur zuschauen; `look` merkt sich die gewählten Karten fürs Wiederverbinden. */ watch?: { look: Look } };
 
 /** Einstieg: Name, Weg, Tisch eröffnen oder mit Code beitreten. */
 export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string; game?: 'skat' }) {
@@ -93,14 +93,15 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
     }
     setBusy(null);
   };
-  const join = async () => {
+  const join = async (watching = false) => {
     setError(null);
     setBusy('Verbinde …');
     try {
       const roomCode = normalizeCode(code);
       const first = await joinHost(cfg, roomCode);
-      const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, ...pushHello(cfg.serverUrl), away: hidden() }));
-      onReady({ kind: 'client', link, code: roomCode, cfg });
+      const watch: { look: Look } | undefined = watching ? { look: 'all' } : undefined;
+      const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, ...pushHello(cfg.serverUrl), away: hidden(), ...(watch ? { watch: true, look: watch.look } : {}) }));
+      onReady({ kind: 'client', link, code: roomCode, cfg, ...(watch ? { watch } : {}) });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(null);
@@ -152,7 +153,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
             </button>
             <button className="choice" aria-pressed={c.secret} onClick={() => update({ secret: true })}>
               <b>Der Server (geheim)</b>
-              <span className="small">Niemand kann fremde Karten auslesen, auch du nicht. Die Computer rechnet der Server.</span>
+              <span className="small">Kein Mitspieler kann fremde Karten auslesen, auch du nicht. Die Computer rechnet der Server.</span>
             </button>
           </div>
         </>
@@ -176,7 +177,13 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join()}>
           Beitreten
         </button>
+        {!game && (
+          <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join(true)}>
+            Zuschauen
+          </button>
+        )}
       </div>
+      {!game && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
       {!name && <p className="small">Gib zuerst deinen Namen ein.</p>}
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}

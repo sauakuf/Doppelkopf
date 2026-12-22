@@ -1,7 +1,7 @@
 import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, PLAYER_COUNT_RANGE, type QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type ChatMsg, type LevelVote, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
+import { type BotVote, type ChatMsg, type LevelVote, type Look, type WatchInfo, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 
 export interface RoomPlayer {
@@ -35,6 +35,9 @@ export interface RoomNotify {
 
 const pushIdOf = (x: unknown): string | undefined => (typeof x === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(x) ? x : undefined);
 
+const cleanName = (x: unknown): string => String(x ?? '').slice(0, 20).trim() || 'Gast';
+const isLook = (x: unknown): x is Look => x === 'all' || (Number.isInteger(x) && (x as number) >= 0 && (x as number) < PLAYER_COUNT_RANGE.max);
+
 export interface RoomHandlers {
   lobby(names: string[]): void;
   act(player: number, action: GameAction): void;
@@ -58,10 +61,23 @@ export interface RoomHandlers {
 }
 
 
+/** Ein Zuschauer: kein Teilnehmer, wird nie gebraucht und kann nichts am Tisch auslösen. */
+export interface RoomWatcher {
+  name: string;
+  token: string;
+  link: Link;
+  look: Look;
+}
+
+/** So viele können höchstens gleichzeitig zuschauen. */
+export const MAX_WATCHERS = 10;
+
 /** Gespeicherter Raum (ohne Verbindungen). */
 export interface SavedRoom {
   players: Omit<RoomPlayer, 'link' | 'away' | 'notified'>[];
   started: boolean;
+  /** Zuschauer nicht erlaubt (fehlt: erlaubt). Die Zuschauer selbst melden sich nach einem Neustart neu. */
+  noWatching?: boolean;
 }
 
 /**
@@ -107,6 +123,7 @@ export class HostRoom {
     return {
       players: this.players.map(({ name, token, account, push, nudge, brb }) => ({ name, token, ...(account ? { account } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}), ...(brb ? { brb } : {}) })),
       started: this.started,
+      ...(this.watchAllowed ? {} : { noWatching: true }),
     };
   }
 
@@ -114,6 +131,7 @@ export class HostRoom {
   restore(s: SavedRoom) {
     this.players = s.players.map((p) => ({ ...p, link: null }));
     this.started = s.started;
+    this.watchAllowed = !s.noWatching;
   }
 
   setHandlers(h: RoomHandlers) {
@@ -139,12 +157,18 @@ export class HostRoom {
       if (!greeted) {
         if (m.t !== 'hello') return;
         greeted = true;
-        this.join(link, String(m.name ?? '').slice(0, 20).trim() || 'Gast', String(m.token ?? ''), { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away });
+        if (m.watch && this.watch(link, cleanName(m.name), String(m.token ?? ''), m.look)) return;
+        this.join(link, cleanName(m.name), String(m.token ?? ''), { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away });
         return;
       }
+      const watcher = this.watchers.find((w) => w.link === link);
+      if (watcher) return this.fromWatcher(watcher, m);
       const player = me();
       if (player < 0) return;
       switch (m.t) {
+        case 'watching':
+          if (this.remoteHost && player === 0) this.setWatchAllowed(!!m.on);
+          return;
         case 'act':
           return this.handlers.act(player, m.action);
         case 'ready':
@@ -181,6 +205,10 @@ export class HostRoom {
       }
     });
     link.onClose(() => {
+      if (this.watchers.some((w) => w.link === link)) {
+        this.watchers = this.watchers.filter((w) => w.link !== link);
+        return this.watchersChanged();
+      }
       const player = me();
       if (player < 0) return;
       if (!this.started) {
@@ -197,6 +225,91 @@ export class HostRoom {
         this.recheck(player);
       }
     });
+  }
+
+  // ---------- Zuschauer ----------
+
+  /** Wer nur zuschaut. Das sehen alle am Tisch, auch wessen Karten jemand sieht. */
+  watchers: RoomWatcher[] = [];
+  /** Dürfen Freunde mit dem Code zuschauen? */
+  watchAllowed = true;
+  /** Letzter Spielstand für Zuschauer (deren Sicht entsteht erst beim Schicken). */
+  private watchState: { viewOf: (look: Look) => TableView; ready: number[]; votes: number[] } | null = null;
+
+  watchInfo(): Required<WatchInfo> {
+    return { watchers: this.watchers.map(({ name, look }) => ({ name, look })), watchAllowed: this.watchAllowed };
+  }
+
+  /** Zuschauer erlauben oder nicht (dann gehen auch die, die gerade zuschauen). */
+  setWatchAllowed(on: boolean) {
+    if (on === this.watchAllowed) return;
+    this.watchAllowed = on;
+    const gone = on ? [] : this.watchers;
+    if (!on) this.watchers = [];
+    for (const w of gone) this.refuse(w.link, 'An diesem Tisch sind keine Zuschauer mehr erlaubt.');
+    this.watchersChanged();
+  }
+
+  private refuse(link: Link, text: string) {
+    link.send({ t: 'bye', text } satisfies ToClient);
+    link.close();
+  }
+
+  /** Als Zuschauer aufnehmen oder abweisen. Liefert false, wenn derjenige schon einen Platz am Tisch hat: Dann spielt er weiter. */
+  private watch(link: Link, name: string, token: string, look: unknown): boolean {
+    if (token && this.players.some((p, i) => i >= this.firstRemote && p.token === token)) return false;
+    const known = token ? this.watchers.find((w) => w.token === token) : undefined;
+    if (this.game) this.refuse(link, 'Zuschauen geht bisher nur beim Doppelkopf.');
+    else if (!this.watchAllowed) this.refuse(link, 'An diesem Tisch sind keine Zuschauer erlaubt.');
+    else if (known) {
+      const old = known.link;
+      known.link = link;
+      old.close();
+      if (isLook(look)) known.look = look;
+      this.welcomeWatcher(link);
+    } else if (this.watchers.length >= MAX_WATCHERS) this.refuse(link, 'Es schauen schon genug Leute zu.');
+    else {
+      this.watchers.push({ name: this.freeName(name), token, link, look: isLook(look) ? look : 'all' });
+      this.welcomeWatcher(link);
+    }
+    return true;
+  }
+
+  private welcomeWatcher(link: Link) {
+    link.send({ t: 'welcome', player: -1 } satisfies ToClient);
+    this.watchersChanged();
+    if (this.chatLog.length) link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
+  }
+
+  /** Zuschauer dürfen nur die Karten wechseln: kein Chat und keine Emojis, damit niemand etwas verrät. */
+  private fromWatcher(w: RoomWatcher, m: ToHost) {
+    if (m.t === 'look' && isLook(m.look) && m.look !== w.look) {
+      w.look = m.look;
+      this.watchersChanged();
+    } else if ((m as { t: string }).t === 'sync') this.sendWatcher(w); // „Karten neu laden“
+  }
+
+  /** Alle erfahren, wer zuschaut und wessen Karten er sieht. */
+  private watchersChanged() {
+    if (this.started && this.watchState) this.sendMeta();
+    else this.sendLobby();
+  }
+
+  private sendWatcher(w: RoomWatcher) {
+    const s = this.watchState;
+    if (!s) return w.link.send(this.lobbyMsg());
+    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}) } satisfies ToClient);
+  }
+
+  private onlineList(): boolean[] {
+    return this.players.map((_, i) => this.isOnline(i));
+  }
+
+  private freeName(name: string): string {
+    const taken = new Set([...this.players, ...this.watchers].map((p) => p.name));
+    let unique = name;
+    for (let i = 2; taken.has(unique); i++) unique = `${name} ${i}`;
+    return unique;
   }
 
   private join(link: Link, name: string, token: string, extra: Pick<RoomPlayer, 'push' | 'nudge' | 'away'> = {}): void {
@@ -223,19 +336,12 @@ export class HostRoom {
       return;
     }
     if (this.started) {
-      link.send({ t: 'bye', text: 'Das Spiel läuft schon.' } satisfies ToClient);
-      link.close();
-      return;
+      return this.refuse(link, `Das Spiel läuft schon.${this.watchAllowed && !this.game ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`);
     }
     if (this.players.length >= this.maxPlayers) {
-      link.send({ t: 'bye', text: 'Der Tisch ist voll.' } satisfies ToClient);
-      link.close();
-      return;
+      return this.refuse(link, 'Der Tisch ist voll.');
     }
-    const taken = new Set(this.players.map((p) => p.name));
-    let unique = name;
-    for (let i = 2; taken.has(unique); i++) unique = `${name} ${i}`;
-    this.players.push({ name: unique, token, link, ...extra, ...(link.account ? { account: link.account } : {}) });
+    this.players.push({ name: this.freeName(name), token, link, ...extra, ...(link.account ? { account: link.account } : {}) });
     link.send({ t: 'welcome', player: this.players.length - 1, ...this.gameTag() } satisfies ToClient);
     this.sendLobby();
   }
@@ -244,28 +350,34 @@ export class HostRoom {
     return this.game ? { game: this.game } : {};
   }
 
+  private lobbyMsg(): ToClient {
+    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo() };
+  }
+
   private sendLobby() {
-    const msg: ToClient = { t: 'lobby', names: this.names(), ...this.gameTag() };
-    this.broadcast(msg);
+    this.broadcast(this.lobbyMsg());
     this.handlers.lobby(this.names());
   }
 
   broadcast(msg: ToClient) {
     for (const p of this.players) p.link?.send(msg);
+    for (const w of this.watchers) w.link.send(msg);
   }
 
   /**
    * Spielstand an alle, jeder sieht nur, was er am Tisch sehen darf (eigene Karten, gespielte Karten).
    * Wird auch für spätere Rückkehrer gemerkt.
    */
-  sendState(viewOf: (player: number) => TableView, ready: number[], votes: number[], attention?: Map<number, PushKind>) {
-    const online = this.players.map((p, i) => (i === 0 && !this.remoteHost) || !!p.link);
+  sendState(viewOf: (player: number) => TableView, ready: number[], votes: number[], attention?: Map<number, PushKind>, watchView?: (look: Look) => TableView) {
+    const online = this.onlineList();
     this.players.forEach((p, i) => {
       if (i < this.firstRemote) return;
-      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, ...(this.remoteHost ? { secret: true } : {}) };
+      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}) };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
+    if (watchView) this.watchState = { viewOf: watchView, ready, votes };
+    this.watchers.forEach((w) => this.sendWatcher(w));
     if (attention) this.need(attention);
   }
 
@@ -440,10 +552,11 @@ export class HostRoom {
     this.players.forEach((p, i) => {
       const last = this.last.get(i);
       if (last?.t !== 'state') return;
-      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote };
+      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote, ...this.watchInfo() };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
+    this.watchers.forEach((w) => this.sendWatcher(w));
     this.metaSubs.forEach((f) => f());
   }
 
@@ -543,11 +656,13 @@ export class HostRoom {
       const last = this.last.get(i);
       if (last && p.link) p.link.send(last);
     });
+    this.watchers.forEach((w) => this.sendWatcher(w));
   }
 
   kickAll(text: string) {
     for (const i of [...this.pending.keys()]) this.cancel(i);
     this.broadcast({ t: 'bye', text });
     for (const p of this.players) p.link?.close();
+    for (const w of [...this.watchers]) w.link.close();
   }
 }

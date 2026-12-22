@@ -13,7 +13,8 @@ import { setErrorContext } from '../error-report';
 import { AwayBar, ClientNetNote } from './AwayBar';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { ChatContext, type OnlineChat } from './Chat';
-import type { ChatMsg } from '../net/protocol';
+import { LobbyWatchers, LookPicker, WatchAllowed, WatchAllowedButton, WatchersNote } from './Watchers';
+import type { ChatMsg, WatchInfo } from '../net/protocol';
 import { type NetConfig } from '../net/transport';
 import { useHostGame } from '../net/useHostGame';
 import { MAX_BOTS, SERVER_BOT_LEVELS } from '../net/host-core';
@@ -74,6 +75,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
       <Dialog title="Dein Tisch ist offen">
         <RoomCode code={s.code} invite={inviteText(s.code, s.cfg)} />
         <DokoLobbySettings names={names} choice={choice} onChange={setChoice} />
+        <WatchAllowed info={s.room.watchInfo()} onChange={(on) => s.room.setWatchAllowed(on)} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end">
           <button onClick={leave}>Tisch schließen</button>
@@ -115,6 +117,7 @@ function HostGame({
   const players = ctl.table.session.players;
   const gone = players.map((_p, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link);
   const brb = players.map((_p, i) => i).filter((i) => s.room.players[i]?.brb && s.room.isOnline(i));
+  const watch = s.room.watchInfo();
   return (
     <>
       <EmojiContext.Provider value={emojis}>
@@ -124,12 +127,14 @@ function HostGame({
         statsMode="gastgeber"
         prefs={prefs}
         paused={paused}
+        notes={<WatchersNote info={watch} players={players} me={0} />}
         tools={<span className="online-chip">Online · {s.code}</span>}
         seatTools={<EmojiButton onPick={(e) => s.room.emoji(0, e)} />}
         menu={
           <>
             {menu}
             <BrbButton disabled={!!s.room.botVote || brb.includes(0) || ctl.table.session.finished} onClick={() => s.room.brbFrom(0, true)} />
+            <WatchAllowedButton info={watch} onChange={(on) => s.room.setWatchAllowed(on)} />
             <button onClick={onLeave}>Online-Tisch schließen</button>
           </>
         }
@@ -202,11 +207,11 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
         <SkatSecretLobby s={s} names={st.lobby} onLeave={leave} />
       </Loading>
     );
-  if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} onLeave={leave} />;
+  if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} />;
   return (
     <div className="app">
       <Dialog title={`${st.game === 'skat' ? 'Skat-Tisch' : 'Tisch'} ${s.code}`}>
-        <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
+        <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : st.player === -1 ? 'Du bist als Zuschauer verbunden.' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">
           {st.lobby.map((n, i) => (
@@ -216,6 +221,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
             </li>
           ))}
         </ol>
+        <LobbyWatchers info={st.watch} />
         <div className="row end">
           <button onClick={leave}>Verlassen</button>
         </div>
@@ -240,6 +246,8 @@ function ClientGame({
   onLeave: () => void;
 }) {
   const ctl = useClientControl(s.link, st);
+  // Nur Zuschauer: kein Platz am Tisch, keine Stimme, kein Chat.
+  const spectator = st.player < 0;
   // Am Server-Tisch ist auch Teilnehmer 0 nur ein Mitspieler; sonst ist er der Gastgeber.
   const secret = s.secret || st.secret;
   const hostGone = !secret && st.online.length > 0 && !st.online[0];
@@ -247,7 +255,7 @@ function ClientGame({
   const gone = useMemo(() => players.map((_, i) => i).filter((i) => i !== st.player && (secret || i > 0) && st.online[i] === false), [players, st.online, st.player, secret]);
   // Verbunden und doch vom Computer vertreten: „kurz weg“.
   const brb = players.map((_, i) => i).filter((i) => st.online[i] !== false && isStandingIn(st.table.session, i));
-  const chat = useMemo<OnlineChat>(() => ({ lines: st.chat ?? [], me: st.player, send: (text) => s.link.send({ t: 'chat', text }) }), [st.chat, st.player, s.link]);
+  const chat = useMemo<OnlineChat>(() => ({ lines: st.chat ?? [], me: st.player, ...(spectator ? {} : { send: (text: string) => s.link.send({ t: 'chat', text }) }) }), [st.chat, st.player, s.link]);
   return (
     <>
       <EmojiContext.Provider value={st.emojis ?? {}}>
@@ -257,13 +265,27 @@ function ClientGame({
         statsMode={secret ? 'server' : 'mitspieler'}
         prefs={prefs}
         paused={paused}
+        notes={<WatchersNote info={st.watch} players={players} me={st.player} />}
+        look={
+          spectator ? (
+            <LookPicker
+              table={st.table}
+              look={st.table.look ?? 'all'}
+              onLook={(look) => {
+                if (s.watch) s.watch.look = look;
+                s.link.send({ t: 'look', look });
+              }}
+            />
+          ) : undefined
+        }
         tools={<span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>}
-        seatTools={<EmojiButton onPick={(e) => s.link.send({ t: 'emoji', e })} />}
+        seatTools={spectator ? undefined : <EmojiButton onPick={(e) => s.link.send({ t: 'emoji', e })} />}
         menu={
           <>
             {menu}
-            <BrbButton disabled={!!st.botVote || brb.includes(st.player) || st.table.session.finished} onClick={() => s.link.send({ t: 'brb', on: true })} />
-            <button onClick={onLeave}>Online-Tisch verlassen</button>
+            {!spectator && <BrbButton disabled={!!st.botVote || brb.includes(st.player) || st.table.session.finished} onClick={() => s.link.send({ t: 'brb', on: true })} />}
+            {secret && st.player === 0 && <WatchAllowedButton info={st.watch} onChange={(on) => s.link.send({ t: 'watching', on })} />}
+            <button onClick={onLeave}>{spectator ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}</button>
           </>
         }
         onNewRound={onLeave}
@@ -277,6 +299,7 @@ function ClientGame({
           away={gone.filter((i) => !players[i]!.computer)}
           replaced={gone.filter((i) => players[i]!.computer)}
           brb={brb}
+          readOnly={spectator}
           botVote={st.botVote}
           onVote={(target, yes) => s.link.send({ t: 'botvote', target, yes })}
           onBrb={(on) => s.link.send({ t: 'brb', on })}
@@ -298,7 +321,7 @@ function BrbButton({ disabled, onClick }: { disabled: boolean; onClick: () => vo
 }
 
 /** Server-Tisch: Wer eröffnet hat, wartet hier auf die anderen und startet. */
-function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; onLeave: () => void }) {
+function SecretLobby({ s, names, watch, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; watch: WatchInfo; onLeave: () => void }) {
   const [choice, setChoice] = useDokoLobbyChoice();
   const start = () => {
     const { seats, rounds, level, style, winChance, moveTime, rules, tips } = choice;
@@ -308,9 +331,10 @@ function SecretLobby({ s, names, onLeave }: { s: Extract<OnlineSession, { kind: 
     <div className="app">
       <Dialog title="Dein Tisch ist offen (geheim)">
         <RoomCode code={s.code} invite={inviteText(s.code, s.cfg)}>
-          <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
+          <p className="small">Der Server mischt und rechnet. Kein Mitspieler, auch du nicht, kann fremde Karten auslesen.</p>
         </RoomCode>
         <DokoLobbySettings names={names} choice={choice} onChange={setChoice} levels={SERVER_BOT_LEVELS} />
+        <WatchAllowed info={watch} onChange={(on) => s.link.send({ t: 'watching', on })} />
         <div className="row end">
           <button onClick={onLeave}>Tisch schließen</button>
           <button className="primary" disabled={ruleErrors(choice.rules).length > 0} onClick={start}>
