@@ -41,6 +41,33 @@ describe('Weiterleitung Ende zu Ende (Testserver = Worker-Logik)', () => {
     host.close();
   });
 
+  it('Gastgeber erneuert seine Verbindung, ohne dass Mitspieler getrennt werden', async () => {
+    const host = await openHost(cfg, 'EZE005');
+    const errors: string[] = [];
+    host.onError((t) => errors.push(t));
+    let resumed = 0;
+    host.onResume!(() => resumed++);
+    const linked = next<Link>((cb) => host.onLink(cb));
+    const guest = await joinHost(cfg, 'EZE005');
+    const atHost = await linked;
+    let left = false;
+    atHost.onClose(() => (left = true));
+    guest.onClose(() => (left = true));
+    expect(await host.refresh!()).toBe(true);
+    expect(resumed).toBe(1);
+    const there = next<unknown>((cb) => atHost.onMessage(cb));
+    guest.send('hin');
+    expect(await there).toBe('hin');
+    const back = next<unknown>((cb) => guest.onMessage(cb));
+    atHost.send('her');
+    expect(await back).toBe('her');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(left).toBe(false);
+    expect(errors).toEqual([]);
+    guest.close();
+    host.close();
+  });
+
   it('ohne offenen Tisch und bei vergebenem Code klare Fehlermeldungen', async () => {
     await expect(joinHost(cfg, 'EZE002')).rejects.toThrow('Unter diesem Code ist kein Tisch offen.');
     const host = await openHost(cfg, 'EZE003');

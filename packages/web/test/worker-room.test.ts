@@ -119,6 +119,23 @@ describe('Tisch-Objekt: Weiterleitung mit Ruhezustand', () => {
     expect(back.sent).toEqual([{ type: 'sync', ids: [id] }]);
   });
 
+  it('derselbe Gastgeber ersetzt eine alte, noch offene Verbindung; ein Fremder nicht', async () => {
+    const { room } = await boot();
+    const host = await connect(room, 'role=host&hk=K1');
+    const guest = await connect(room, 'role=client');
+    const id = host.sent[0]!.id as string;
+    expect((await connect(room, 'role=host&hk=falsch')).sent[0]!.type).toBe('error');
+    expect((await connect(room, 'role=host')).sent[0]!.type).toBe('error');
+    expect(host.closed).toBe(false);
+    const fresh = await connect(room, 'role=host&hk=K1');
+    expect(fresh.sent).toEqual([{ type: 'sync', ids: [id] }]);
+    expect(host.closed).toBe(true);
+    await room.webSocketClose(host as unknown as WebSocket, 1000);
+    await send(room, guest, { data: 'x' });
+    expect(fresh.sent[1]).toEqual({ type: 'msg', id, data: 'x' });
+    expect(guest.closed).toBe(false);
+  });
+
   it('nach einem Neustart (Update) wartet der Tisch auf den Gastgeber; alte Kennungen gelten nicht mehr', async () => {
     const storage = fakeStorage();
     const first = await boot(storage);

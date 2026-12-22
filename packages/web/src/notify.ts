@@ -67,6 +67,19 @@ export function setMuted(on: boolean): void {
   }
 }
 
+/**
+ * Ton freischalten: Vor allem iPhones erlauben Töne nur, wenn die Tonausgabe beim Antippen gestartet wurde.
+ * Beim Eröffnen oder Beitreten aufrufen, damit der Warteraum später von selbst klingeln darf.
+ */
+export function unlockSound(): void {
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
+  } catch {
+    // Kein Ton verfügbar.
+  }
+}
+
 function playNotes(notes: readonly Note[]): void {
   if (muted) return;
   try {

@@ -56,7 +56,8 @@ export function LeagueView({ serverUrl, suggestedName, game }: { serverUrl: stri
   );
 }
 
-function AccountSetup({ serverUrl, suggestedName, onDone }: { serverUrl: string; suggestedName: string; onDone: (a: Account) => void }) {
+/** Konto anlegen oder anmelden. `intro`: Erklärung, wenn es nicht um die Rangliste geht. */
+export function AccountSetup({ serverUrl, suggestedName, onDone, intro }: { serverUrl: string; suggestedName: string; onDone: (a: Account) => void; intro?: string }) {
   const [name, setName] = useState(suggestedName);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -75,8 +76,8 @@ function AccountSetup({ serverUrl, suggestedName, onDone }: { serverUrl: string;
   return (
     <div className="league-setup">
       <p className="small">
-        Für die Online-Rangliste brauchst du ein Spielerkonto. Es hat kein Passwort: Du bekommst einen Anmeldecode, mit dem du dich auch auf anderen Geräten anmeldest. Gewertet
-        werden beendete Runden an Server-Tischen („Server spielt“).
+        {intro ??
+          'Für die Online-Rangliste brauchst du ein Spielerkonto. Es hat kein Passwort: Du bekommst einen Anmeldecode, mit dem du dich auch auf anderen Geräten anmeldest. Gewertet werden beendete Runden an Server-Tischen („Server spielt“).'}
       </p>
       <h3 className="sub">Neues Konto</h3>
       <div className="row">

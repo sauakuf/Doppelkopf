@@ -20,6 +20,7 @@ const OnlineStart = lazyNamed(() => import('./components/Online'), 'OnlineStart'
 const loadOnlineGame = () => import('./components/OnlineGame');
 const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
 const OnlineClient = lazyNamed(loadOnlineGame, 'OnlineClient');
+const Daily = lazyNamed(() => import('./components/Daily'), 'Daily');
 const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
 const SkatApp = lazyNamed(() => import('./games/skat/SkatApp'), 'SkatApp');
 const SkatOnlineHost = lazyNamed(() => import('./games/skat/SkatOnline'), 'SkatOnlineHost');
@@ -36,6 +37,7 @@ export default function App() {
   const [inTutorial, setInTutorial] = useState<false | true | 'puzzles'>(false);
   const [learnOpen, setLearnOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [inDaily, setInDaily] = useState(false);
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [online, setOnline] = useState<OnlineSession | null>(null);
   useEffect(() => setOnlineTable(!!online), [online]);
@@ -43,7 +45,7 @@ export default function App() {
   const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
-    paused: dialogs || !!inTutorial || !!online || game !== 'doppelkopf',
+    paused: dialogs || !!inTutorial || inDaily || !!online || game !== 'doppelkopf',
   });
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
@@ -55,6 +57,7 @@ export default function App() {
     <>
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
+      <button onClick={() => setInDaily(true)}>Blatt des Tages</button>
       <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
       <button onClick={() => setShareOpen(true)}>Spiel teilen oder einfügen</button>
     </>
@@ -72,6 +75,8 @@ export default function App() {
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'client' ? (
         <OnlineClient s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={() => setOnline(null)} />
+      ) : inDaily ? (
+        <Daily prefs={prefs} onExit={() => setInDaily(false)} />
       ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === 'puzzles' ? 'puzzles' : undefined} />
       ) : (
