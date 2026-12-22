@@ -54,11 +54,6 @@ export default function App() {
   const [iosHelp, setIosHelp] = useState(false);
   const menu = (
     <>
-      {pwa.updateReady && (
-        <button className="primary" onClick={pwa.applyUpdate}>
-          Neue Version laden
-        </button>
-      )}
       {pwa.canInstall && <button onClick={() => void pwa.install()}>Als App installieren</button>}
       {!pwa.canInstall && pwa.iosHint && <button onClick={() => setIosHelp(true)}>Als App installieren</button>}
       {!early && tutorialBtn}

@@ -53,3 +53,21 @@ test.describe('Doppelkopf', () => {
     await expect(page.getByRole('dialog', { name: 'Online spielen' })).toBeVisible();
   });
 });
+
+test.describe('Einstellungen durchsuchen', () => {
+  test('bei einem Tippfehler erscheint die ähnlichste Einstellung', async ({ page }) => {
+    await freshStart(page);
+    await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    const dlg = page.getByRole('dialog', { name: 'Einstellungen' });
+    const field = dlg.getByLabel('Einstellung suchen');
+    await field.fill('Vibriren');
+    await expect(dlg.getByRole('status')).toContainText('Das ist am ähnlichsten');
+    await expect(dlg.getByRole('checkbox', { name: /Vibrieren, wenn du am Zug bist/ })).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/suche-${test.info().project.name}.png` });
+    await field.fill('Vibrieren');
+    await expect(dlg.getByText('Das ist am ähnlichsten')).toHaveCount(0);
+    await field.fill('xyzzy');
+    await expect(dlg.getByRole('status')).toContainText('Nichts gefunden');
+  });
+});

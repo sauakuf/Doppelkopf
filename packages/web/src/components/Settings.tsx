@@ -12,6 +12,7 @@ import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
 import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, MARK_DEMO, OrderEditor, PushSettings, StatsToggle } from './SettingsParts';
 import { GearIcon } from './icons';
+import { search } from '../setting-search';
 
 type Update = (p: Partial<Prefs>) => void;
 
@@ -36,25 +37,10 @@ export interface SettingItem {
   body: ReactNode;
 }
 
-/** Für die Suche: klein, ohne Umlaute und Satzzeichen. */
-export const norm = (t: string) =>
-  t
-    .toLowerCase()
-    .replace(/ä/g, 'ae')
-    .replace(/ö/g, 'oe')
-    .replace(/ü/g, 'ue')
-    .replace(/ß/g, 'ss')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9 ]+/g, ' ');
-
-/** Passt eine Einstellung zur Suche? Jedes Wort der Suche muss irgendwo vorkommen. */
-export function matches(item: { title: string; keys?: string; group?: SettingGroup }, query: string): boolean {
-  const words = norm(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return false;
+/** Worin die Suche bei einer Einstellung nachsieht. */
+export function searchText(item: { title: string; keys?: string; group?: SettingGroup }): string {
   const group = SETTING_GROUPS.find((g) => g.id === item.group);
-  const hay = norm(`${item.title} ${item.keys ?? ''} ${group?.name ?? ''}`);
-  return words.every((w) => hay.includes(w));
+  return `${item.title} ${item.keys ?? ''} ${group?.name ?? ''}`;
 }
 
 const COMMON_SEARCH = { title: 'Häufig', keys: 'ton toene sound schrift schriftgroesse text gross' };
@@ -93,8 +79,11 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
   const [query, setQuery] = useState('');
   const items = settingItems(prefs, update, tipsBlocked).filter((it) => !only || only.includes(it.id));
   const searching = query.trim() !== '';
-  const hits = searching ? items.filter((it) => matches(it, query)) : items;
-  const gameHit = !searching || (!!game && matches(GAME_SEARCH, query)) || matches(COMMON_SEARCH, query);
+  // „Häufig“ und die Zeilen des laufenden Spiels stehen in einer Karte und suchen mit.
+  const common = [searchText(COMMON_SEARCH), ...(game ? [searchText(GAME_SEARCH)] : [])];
+  const found = search([...common, ...items.map(searchText)], query);
+  const hits = searching ? items.filter((_, i) => found.hits[common.length + i]) : items;
+  const gameHit = !searching || common.some((_, i) => found.hits[i]);
   return (
     <Dialog title="Einstellungen" wide onClose={onClose}>
       <input
@@ -105,6 +94,10 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+      <div role="status">
+        {searching && found.similar && <p className="small">Nichts Genaues zu „{query.trim()}“ gefunden. Das ist am ähnlichsten:</p>}
+        {searching && hits.length === 0 && !gameHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
+      </div>
       {gameHit && (
         <section className="settings-card" aria-labelledby="common-head">
           <h3 className="card-head" id="common-head">
@@ -129,7 +122,6 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
           </label>
         </section>
       )}
-      {searching && hits.length === 0 && !gameHit && <p className="small">Nichts gefunden. Versuch es mit einem anderen Wort, z. B. „Ton“, „Karten“ oder „Farbe“.</p>}
       {SETTING_GROUPS.map((g) => {
         const mine = hits.filter((it) => it.group === g.id);
         if (only && !items.some((it) => it.group === g.id)) return null;
@@ -148,7 +140,7 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
             >
               <span className="gt">
                 <b>{g.name}</b>
-                <span className="small">{searching ? (empty ? 'kein Treffer' : `${mine.length} Treffer`) : only ? items.filter((it) => it.group === g.id).map((it) => it.title).join(' · ') : groupSummary(g.id, prefs, tipsBlocked)}</span>
+                <span className="small">{searching ? (empty ? 'kein Treffer' : found.similar ? 'ähnlich' : `${mine.length} Treffer`) : only ? items.filter((it) => it.group === g.id).map((it) => it.title).join(' · ') : groupSummary(g.id, prefs, tipsBlocked)}</span>
               </span>
               <span className="chev" aria-hidden="true">
                 {expanded ? '▴' : '▾'}
