@@ -2,84 +2,49 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
-import { DokoLobbySettings, RoomCode, useDokoLobbyChoice } from './Lobby';
+import { DokoLobbySettings, RoomCode, onlineSetup, useDokoLobbyChoice } from './Lobby';
 import type { Prefs } from '../prefs';
 import { useLobbySound } from '../hooks';
 import { isStandingIn } from '@doppelkopf/engine';
-import { type Table, newOnlineTable } from '../useTable';
-import { onlineRules } from '../table-logic';
+import { type Table, startOnlineTable } from '../table-logic';
 import { ruleErrors } from '../rules';
-import { withOwnTag } from '../own-rules';
-import { setErrorContext } from '../error-report';
 import { AwayBar, ClientNetNote } from './AwayBar';
 import { ReloadCards, reloadAsHost } from './ReloadCards';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { ChatContext, type OnlineChat } from './Chat';
 import { LobbyWatchers, LookPicker, WatchAllowed, WatchAllowedButton, WatchersNote } from './Watchers';
 import type { ChatMsg, WatchInfo } from '../net/protocol';
-import { type NetConfig } from '../net/transport';
 import { useHostGame } from '../net/useHostGame';
-import { MAX_BOTS, SERVER_BOT_LEVELS } from '../net/host-core';
+import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
+import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
-import { type OnlineSession, hidden } from './Online';
+import type { OnlineSession } from './Online';
 import { Loading, lazyNamed } from '../lazy';
 
-const SkatClientGame = lazyNamed(() => import('../games/skat/SkatOnline'), 'SkatClientGame');
+const loadSkatOnline = () => import('../games/skat/SkatOnline');
 const loadBauernOnline = () => import('../games/skat/BauernOnline');
+const SkatClientGame = lazyNamed(loadSkatOnline, 'SkatClientGame');
+const SkatSecretLobby = lazyNamed(loadSkatOnline, 'SkatSecretLobby');
 const BauernClientGame = lazyNamed(loadBauernOnline, 'BauernClientGame');
 const BauernSecretLobby = lazyNamed(loadBauernOnline, 'BauernSecretLobby');
-const SkatSecretLobby = lazyNamed(() => import('../games/skat/SkatOnline'), 'SkatSecretLobby');
-
-export function inviteText(code: string, cfg: NetConfig) {
-  return cfg.way === 'server'
-    ? `Komm an meinen Doppelkopf-Tisch! Zahnrad → „Online spielen“ → „Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → Code ${code}`
-    : `Komm an meinen Doppelkopf-Tisch! Zahnrad → „Online spielen“ → Code ${code}`;
-}
 
 /** Gastgeber: Warteraum, dann das Spiel. */
 export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
-  const [names, setNames] = useState<string[]>(s.room.names());
+  const { names, netError, leave } = useHostRoom(s, onLeave);
   const [table, setTable] = useState<Table | null>(null);
   useLobbySound(names, 'doppelkopf', !table);
   const [choice, setChoice] = useDokoLobbyChoice();
-  const [netError, setNetError] = useState<string | null>(null);
-  useEffect(() => {
-    s.room.setHandlers({ lobby: setNames, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
-    s.endpoint.onError((t) => setNetError(t || null));
-    // Nach einer kurzen Unterbrechung bekommen alle den letzten Stand noch einmal.
-    s.endpoint.onResume?.(() => s.room.resend());
-    setErrorContext(`Online-Tisch ${s.code}, Gastgeber`);
-    return () => setErrorContext('');
-  }, [s]);
-  // Benachrichtigungen für den Gastgeber selbst: eingeschaltet? Seite im Hintergrund?
-  useEffect(() => {
-    const sync = () => s.room.setSelf({ push: undefined, nudge: undefined, ...pushHello(s.cfg.serverUrl), away: hidden() });
-    sync();
-    void ensurePushFor(s.cfg.serverUrl);
-    document.addEventListener('visibilitychange', sync);
-    const off = onPushChange(sync);
-    return () => {
-      document.removeEventListener('visibilitychange', sync);
-      off();
-    };
-  }, [s]);
-  const leave = () => {
-    s.room.kickAll('Der Gastgeber hat den Tisch geschlossen.');
-    s.endpoint.close();
-    onLeave();
-  };
   if (table)
     return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
   const start = () => {
     s.room.started = true;
-    const { seats, rounds, level, style, winChance, moveTime, rules, tips } = choice;
-    setTable(newOnlineTable(s.room.names(), rounds, undefined, { seats, levels: MAX_BOTS.map(() => level), styles: MAX_BOTS.map(() => style), rules: onlineRules(winChance, moveTime, withOwnTag(rules), tips) }));
+    setTable(startOnlineTable(s.room.names(), onlineSetup(choice, s.room.names())));
   };
   return (
     <div className="app">
       <Dialog title="Dein Tisch ist offen">
-        <RoomCode code={s.code} invite={inviteText(s.code, s.cfg)} />
+        <RoomCode s={s} game="Doppelkopf" />
         <DokoLobbySettings names={names} choice={choice} onChange={setChoice} />
         <WatchAllowed info={s.room.watchInfo()} onChange={(on) => s.room.setWatchAllowed(on)} />
         {netError && <p className="small share-error">{netError}</p>}
@@ -185,10 +150,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
     void ensurePushFor(s.cfg.serverUrl);
     return onPushChange(send);
   }, [s]);
-  useEffect(() => {
-    setErrorContext(`Online-Tisch ${s.code}${s.secret ? ' (Server)' : ''}, Mitspieler`);
-    return () => setErrorContext('');
-  }, [s]);
+  useOnlineErrorContext(s.code, s.secret ? 'Mitspieler (Server-Tisch)' : 'Mitspieler', st.game);
   const leave = () => {
     s.link.close();
     onLeave();
@@ -344,14 +306,11 @@ function BrbButton({ disabled, onClick }: { disabled: boolean; onClick: () => vo
 /** Server-Tisch: Wer eröffnet hat, wartet hier auf die anderen und startet. */
 function SecretLobby({ s, names, watch, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; watch: WatchInfo; onLeave: () => void }) {
   const [choice, setChoice] = useDokoLobbyChoice();
-  const start = () => {
-    const { seats, rounds, level, style, winChance, moveTime, rules, tips } = choice;
-    s.link.send({ t: 'start', seats, rounds, level, winChance, moveTime, style, rules: withOwnTag(rules), tips });
-  };
+  const start = () => s.link.send({ t: 'start', ...onlineSetup(choice, names) });
   return (
     <div className="app">
       <Dialog title="Dein Tisch ist offen (geheim)">
-        <RoomCode code={s.code} invite={inviteText(s.code, s.cfg)}>
+        <RoomCode s={s} game="Doppelkopf">
           <p className="small">Der Server mischt und rechnet. Kein Mitspieler, auch du nicht, kann fremde Karten auslesen.</p>
         </RoomCode>
         <DokoLobbySettings names={names} choice={choice} onChange={setChoice} levels={SERVER_BOT_LEVELS} />

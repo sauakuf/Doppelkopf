@@ -4,12 +4,12 @@
  * Teilnehmer 0 (eröffnet den Tisch) sitzt auf Sitz 0, der andere auf Sitz 1. Ein Computer zieht nur als
  * Vertretung, wenn jemand die Verbindung verliert. Ohne React (testbar mit eigener Uhr).
  */
-import { type BauernAction, type BauernBotLevel, type BauernRules, type BauernSeat, type BauernState, type Card, BAUERN_RULES, bauernBotAction, createRng, legalBauernKontra, otherBauernSeat } from '@doppelkopf/skat-engine';
+import { type BauernAction, type BauernBotLevel, type BauernRules, type BauernSeat, type BauernState, BAUERN_RULES, bauernBotAction, createRng, legalBauernKontra, otherBauernSeat } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
-import type { SkatClock } from './skat-online';
+import { HIDDEN, REAL_CLOCK, type SkatClock } from './skat-online';
 import { type BauernTable, BAUERN_GAMES, BAUERN_MORE_GAMES, bauernAct, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, newBauernTable } from './skat-table';
 
 export const BAUERN_PLAYERS = 2;
@@ -53,9 +53,6 @@ export function newOnlineBauernTable(names: readonly string[], o: { rules: Bauer
   return { ...newBauernTable(o.rules, STAND_IN_LEVEL, o.games, seed), players: names.map((name) => ({ name, computer: false })), standIns: [] };
 }
 
-/** Platzhalter für eine verdeckte Karte (Rückseite). Sagt nichts über die echte Karte. */
-const HIDDEN: Card = { suit: 'karo', rank: '7' };
-
 /**
  * Was am Tisch offen liegt. Das ist für beide gleich, denn auch die eigenen unteren Karten kennt man nicht:
  * offene und gespielte Karten, vor der Ansage nur die ersten vier offenen je Spieler. Nach dem Spiel ist alles offen.
@@ -75,12 +72,10 @@ export function bauernView(t: OnlineBauernTable): OnlineBauernTable {
   return { ...t, seed: 0, game };
 }
 
-const REAL_CLOCK: SkatClock = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
-
 /** Der Tisch beim Gastgeber oder am Server: nimmt Züge an, vertritt Abwesende und verteilt den Stand. */
 export class BauernHostCore {
   table: OnlineBauernTable;
-  ready: number[] = [];
+  ready: number[];
   /** Wartezeit des vertretenden Computers (Faktor auf die Standard-Pausen). */
   tempo = 1;
   private timer: unknown = null;
@@ -96,12 +91,8 @@ export class BauernHostCore {
     this.ready = ready;
     room.started = true;
     room.setHandlers({
-      lobby: () => {},
       act: (p, action) => this.act(p, action as unknown as BauernAction),
       ready: (p, game) => this.markReady(p, game),
-      quit: () => {},
-      vote: () => {},
-      withdraw: () => {},
       more: (p, games) => this.more(p, games),
       presence: (p, online) => {
         // Zurück: Der Computer gibt den Platz wieder ab.
@@ -109,7 +100,6 @@ export class BauernHostCore {
         else this.changed();
       },
       replace: (p) => this.setStandIn(p, true),
-      computers: () => [],
     });
     this.changed();
   }

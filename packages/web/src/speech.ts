@@ -7,9 +7,16 @@ import { useSyncExternalStore } from 'react';
 
 export const speechSupported = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 
-let speaking = 0;
+/** Sätze, die gerade gesprochen werden oder noch warten. Abgebrochene fallen sofort heraus, auch wenn ihr Ende erst später gemeldet wird. */
+const speaking = new Set<SpeechSynthesisUtterance>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
+/** Alles Laufende und Wartende verwerfen. */
+function cancelAll() {
+  window.speechSynthesis.cancel();
+  speaking.clear();
+  emit();
+}
 
 export type Gender = 'w' | 'm';
 /** Welche Stimme gewünscht ist; alles ist ein Wunsch, kein Muss. */
@@ -100,37 +107,28 @@ export function sentences(text: string): string[] {
 /** Spricht den Text. Mit `interrupt` wird alles noch Wartende verworfen (z. B. beim Verlassen des Tisches). */
 export function speak(text: string, rate = 1, interrupt = false, uri = ''): void {
   if (!speechSupported() || !text) return;
-  const synth = window.speechSynthesis;
-  if (interrupt) {
-    synth.cancel();
-    speaking = 0;
-  }
+  if (interrupt) cancelAll();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'de-DE';
   const v = pickVoice(loadVoices(), { uri, local: true });
   if (v) u.voice = v;
   u.rate = rate;
-  speaking++;
+  speaking.add(u);
   emit();
-  let done = false;
   const finish = () => {
-    if (done) return;
-    done = true;
-    speaking = Math.max(0, speaking - 1);
-    emit();
+    if (speaking.delete(u)) emit();
   };
   u.onend = finish;
   u.onerror = finish;
   // Manche Browser melden das Ende nie (z. B. wenn der Tab im Hintergrund war): spätestens nach einer Schätzung freigeben.
   window.setTimeout(finish, 1500 + (text.length * 110) / rate);
-  synth.speak(u);
+  window.speechSynthesis.speak(u);
 }
 
 /** Liest einen längeren Text Satz für Satz mit einer Wunschstimme vor (Tutorial). Ersetzt, was gerade läuft. */
 export function speakLong(text: string, { pitch = 1, rate = 1, ...wish }: VoiceWish & { pitch?: number; rate?: number } = {}): void {
   if (!speechSupported()) return;
-  const synth = window.speechSynthesis;
-  synth.cancel();
+  cancelAll();
   const v = pickVoice(loadVoices(), { ...wish, local: wish.local || !navigator.onLine });
   // Verstellte Tonhöhe klingt schnell blechern. Passt die Stimme schon zur Figur, reicht ein Hauch davon.
   const fits = !!v && !!wish.gender && voiceGender(v) === wish.gender;
@@ -140,25 +138,24 @@ export function speakLong(text: string, { pitch = 1, rate = 1, ...wish }: VoiceW
     if (v) u.voice = v;
     u.pitch = 1 + (pitch - 1) * (fits || wish.uri ? 0.3 : 0.7);
     u.rate = rate;
-    synth.speak(u);
+    window.speechSynthesis.speak(u);
   }
 }
 
 export function stopSpeaking(): void {
-  if (!speechSupported()) return;
-  window.speechSynthesis.cancel();
-  speaking = 0;
-  emit();
+  if (speechSupported()) cancelAll();
 }
 
-/** true, solange noch etwas vorgelesen wird oder in der Warteschlange steht. */
+/** Wird noch etwas vorgelesen oder steht in der Warteschlange? */
+export const isSpeaking = (): boolean => speaking.size > 0;
+
 export function useSpeaking(): boolean {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => speaking > 0,
+    isSpeaking,
     () => false,
   );
 }

@@ -7,7 +7,7 @@
  * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
-import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createSession, tablePlaces } from '@doppelkopf/skat-engine';
 import { computeSkatMove } from '../../bot-client';
 import type { HostRoom } from '../../net/room';
 import { LAST_CARD_MS } from '../../table-logic';
@@ -105,7 +105,7 @@ export function newOnlineSkatTable(names: readonly string[], o: OnlineSkatOption
 // ---------------------------------------------------------------------------
 
 /** Platzhalter für Karten, die man nicht sehen darf (Rückseite). Sagt nichts über die echte Karte. */
-const HIDDEN: Card = { suit: 'karo', rank: '7' };
+export const HIDDEN: Card = { suit: 'karo', rank: '7' };
 const hide = (cards: readonly Card[]): Card[] => cards.map(() => HIDDEN);
 
 /**
@@ -132,9 +132,6 @@ export function skatViewFor(t: OnlineSkatTable, p: number): OnlineSkatTable {
   return { ...t, seed: 0, game };
 }
 
-/** Ein Zug, der nichts Verdecktes preisgibt? (Platzhalter-Karten dürfen nie in einem Zug stehen.) */
-export const isHiddenCard = (c: Card) => sameCard(c, HIDDEN);
-
 // ---------------------------------------------------------------------------
 // Ablauf beim Gastgeber
 // ---------------------------------------------------------------------------
@@ -144,7 +141,7 @@ export interface SkatClock {
   clear(id: unknown): void;
 }
 
-const REAL_CLOCK: SkatClock = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
+export const REAL_CLOCK: SkatClock = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
 
 /** Menschen am Tisch (ohne Computer auf freien Plätzen, mit vertretenen Menschen). */
 const skatHumans = (t: OnlineSkatTable): number[] => t.session.players.flatMap((pl, i) => (!pl.computer || t.standIns.includes(i) ? [i] : []));
@@ -168,7 +165,7 @@ function skatAttention(t: OnlineSkatTable, ready: number[]): Map<number, PushKin
  */
 export class SkatHostCore {
   table: OnlineSkatTable;
-  ready: number[] = [];
+  ready: number[];
   private timer: unknown = null;
   /** Zählt bei jedem Anhalten hoch: Ein Zug, der noch gerechnet wurde, gilt dann nicht mehr. */
   private run = 0;
@@ -183,16 +180,14 @@ export class SkatHostCore {
     private room: HostRoom,
     table: OnlineSkatTable,
     private clock: SkatClock = REAL_CLOCK,
+    ready: number[] = [],
   ) {
     this.table = table;
+    this.ready = ready;
     room.started = true;
     room.setHandlers({
-      lobby: () => {},
       act: (p, action) => this.act(p, action as unknown as GameAction),
       ready: (p, game) => this.markReady(p, game),
-      quit: () => {},
-      vote: () => {},
-      withdraw: () => {},
       more: (p, rounds) => this.more(p, rounds),
       presence: (p, online) => {
         // Zurück: Der Computer gibt den Platz wieder ab.
@@ -200,7 +195,6 @@ export class SkatHostCore {
         else this.changed();
       },
       replace: (p) => this.setStandIn(p, true),
-      computers: () => [],
     });
     this.changed();
   }
@@ -213,10 +207,8 @@ export class SkatHostCore {
   /** Gespeicherten Tisch fortsetzen (nach einem Neustart des Servers). */
   static restore(room: HostRoom, saved: SavedSkatCore, clock: SkatClock = REAL_CLOCK): SkatHostCore {
     if (!saved?.table?.game || !saved.table.session) throw new Error('Unbekannter Skat-Stand');
-    const core = new SkatHostCore(room, { ...saved.table, standIns: Array.isArray(saved.table.standIns) ? saved.table.standIns : [] }, clock);
-    core.ready = Array.isArray(saved.ready) ? saved.ready.filter((x) => Number.isInteger(x)) : [];
-    core.changed();
-    return core;
+    const table = { ...saved.table, standIns: Array.isArray(saved.table.standIns) ? saved.table.standIns : [] };
+    return new SkatHostCore(room, table, clock, Array.isArray(saved.ready) ? saved.ready.filter((x) => Number.isInteger(x)) : []);
   }
 
   /** Für die Anzeige beim Gastgeber. Liefert eine Abmeldung. */
@@ -284,7 +276,8 @@ export class SkatHostCore {
 
   changed() {
     const t = this.table;
-    if (t.game.phase === 'finished' && !t.session.finished && this.waitingFor().length === 0) {
+    // Weiter erst, wenn ein Anwesender gedrückt hat: Ist gerade niemand verbunden, bleibt die Abrechnung stehen.
+    if (t.game.phase === 'finished' && !t.session.finished && this.ready.some((p) => this.room.isOnline(p)) && this.waitingFor().length === 0) {
       this.ready = [];
       // Wer gerade vertreten wird, hat dieses Spiel nicht selbst gespielt.
       const standInGames = t.session.players.map((_, i) => (t.standInGames?.[i] ?? 0) + (t.standIns.includes(i) ? 1 : 0));

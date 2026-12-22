@@ -2,17 +2,13 @@ import { useEffect, useState } from 'react';
 import { Dialog } from './Dialog';
 import { loadAccount } from '../account';
 import { unlockSound } from '../notify';
-
 import { HostRoom } from '../net/room';
 import { type LiveLink, reconnecting } from '../net/reconnect';
-
+import { hidden } from '../net/useHostRoom';
 import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
 import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
 import { type CardGame, type Look, newRoomCode, normalizeCode } from '../net/protocol';
-
 import { pushHello, sendPush, showLocalNotice } from '../push';
-
-export const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 /** Testhilfe: eigener PeerJS-Vermittler über ?peer=host:port */
 function testPeerServer(): NetConfig['peerServer'] {
@@ -77,7 +73,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
           return;
         }
         const endpoint = await openHost(cfg, roomCode);
-        const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, {
+        const room = new HostRoom(name, {}, {
           // Skat: bis zu fünf (Skat zu fünft); normales Skat startet nur mit höchstens vier. Bauernskat: zwei.
           ...(game ? { game, maxPlayers: game === 'skat' ? 5 : 2 } : {}),
           notify: { push: (id, kind) => sendPush(cfg.serverUrl, id, kind, roomCode), self: (kind) => void showLocalNotice(kind, roomCode) },

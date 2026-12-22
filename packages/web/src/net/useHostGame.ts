@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type BotLevel, type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, type TableControl, resolveVote, useTable, withdrawVote } from '../useTable';
-import { applyLevelVote, attentionOf, levelTargets, readyNeeded, withComputer, moreAgreed, playOn, voteMore } from '../table-logic';
+import { type Table, type TableControl, useTable } from '../useTable';
+import { applyLevelVote, attentionOf, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, voteMore, withComputer, withdrawQuit } from '../table-logic';
 import { viewFor, viewForWatcher } from './redact';
 import type { HostRoom } from './room';
-
-/** Menschen am Tisch, die gerade verbunden sind (Teilnehmer-Nummern). */
-const humansOf = (t: Table) => t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
 
 /**
  * Online als Gastgeber: Die Partie läuft hier. Züge der Mitspieler kommen über den Raum, der Stand
@@ -24,13 +21,13 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   const [votes, setVotes] = useState<Record<number, QuitChoice>>({});
   const [, setPresenceTick] = useState(0);
   useEffect(() => setReady([]), [gameKey, table.session.finished]);
+  const markReady = (p: number) => setReady((r) => (r.includes(p) ? r : [...r, p]));
   useEffect(() => {
     if (!table.pendingVote) setVotes({});
   }, [table.pendingVote]);
 
   useEffect(() => {
     room.setHandlers({
-      lobby: () => {},
       act: (p, action) => {
         const t = ref.current;
         // Wer vertreten wird („kurz weg“), zieht nicht selbst.
@@ -38,11 +35,11 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
         ctl.actRemote(action);
       },
       ready: (p, game) => {
-        if (game === ref.current.session.games.length) setReady((r) => (r.includes(p) ? r : [...r, p]));
+        if (game === ref.current.session.games.length) markReady(p);
       },
       quit: (p, wanted) => {
         // Nach dem Spiel zählt „Ich möchte aufhören“ zugleich als „weiter“.
-        if (wanted && ref.current.game.phase === 'finished' && !ref.current.pendingVote) setReady((r) => (r.includes(p) ? r : [...r, p]));
+        if (wanted && ref.current.game.phase === 'finished' && !ref.current.pendingVote) markReady(p);
         ctl.update((t) => ({ ...t, session: setQuitRequest(t.session, p, wanted) }));
       },
       vote: (p, choice) => setVotes((v) => ({ ...v, [p]: choice })),
@@ -59,13 +56,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
     });
   });
 
-  function withdraw(p: number) {
-    ctl.update((t) => {
-      const quitRequested = t.session.players.map((_, i) => (i === p ? false : (t.session.quitRequested?.[i] ?? false)));
-      const next = { ...t, session: { ...t.session, quitRequested } };
-      return t.pendingVote && !quitRequested.some(Boolean) ? withdrawVote(next) : next;
-    });
-  }
+  const withdraw = (p: number) => ctl.update((t) => withdrawQuit(t, p));
 
   // Alle bereit: nächstes Spiel geben.
   // Wer gerade nicht verbunden ist, hält „Weiter“ und das Abstimmen über das Aufhören nicht auf.
@@ -98,7 +89,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   return useMemo(
     () => ({
       ...ctl,
-      continueSession: () => setReady((r) => (r.includes(0) ? r : [...r, 0])),
+      continueSession: () => markReady(0),
       vote: (choice: QuitChoice) => setVotes((v) => ({ ...v, 0: choice })),
       withdraw: () => withdraw(0),
       more: (rounds: number) => ctl.update((t) => voteMore(t, 0, rounds)),

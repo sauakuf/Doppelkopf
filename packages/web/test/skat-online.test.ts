@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ISKO_RULES, KNEIPE_RULES, type GameAction, applyAction, cardId, legalPlays, skatBotAction, createRng } from '@doppelkopf/skat-engine';
+import { ISKO_RULES, KNEIPE_RULES, type Card, type GameAction, applyAction, cardId, legalPlays, sameCard, skatBotAction, createRng } from '@doppelkopf/skat-engine';
 import { HostRoom } from '../src/net/room';
 import { buffered } from '../src/net/transport';
 import type { ToClient } from '../src/net/protocol';
-import { type OnlineSkatTable, SkatHostCore, isHiddenCard, newOnlineSkatTable, skatViewFor } from '../src/games/skat/skat-online';
+import { type OnlineSkatTable, HIDDEN, SkatHostCore, newOnlineSkatTable, skatViewFor } from '../src/games/skat/skat-online';
 import { playerAt } from '../src/games/skat/skat-table';
+
+/** Platzhalter statt einer Karte, die man nicht sehen darf? */
+const isHiddenCard = (c: Card) => sameCard(c, HIDDEN);
 
 function pair() {
   const subsA: ((m: unknown) => void)[] = [];
@@ -47,7 +50,7 @@ function fakeClock() {
 const opts = { rules: ISKO_RULES, rounds: 1, level: 'leicht' as const };
 
 function room3(names = ['Till', 'Anna']) {
-  const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, { game: 'skat', maxPlayers: 5 });
+  const room = new HostRoom('Till', {}, { game: 'skat', maxPlayers: 5 });
   const guests = names.slice(1).map((n, i) => {
     const p = pair();
     room.attach(p.host);
@@ -316,6 +319,41 @@ describe('Skat am Server-Tisch (geheim)', () => {
     expect(again.game).toBe('skat');
     expect(again.skat!.table.game.initialHands).toEqual(core.table.game.initialHands);
     table.stop();
+    again.stop();
+  });
+});
+
+describe('Skat am Server-Tisch: niemand verbunden', () => {
+  it('Abrechnung und „weiter“ bleiben stehen, bis jemand zurück ist, auch nach einem Neustart', () => {
+    const clock = { ...fakeClock(), now: () => 0 };
+    const start = new SecretTable(clock, undefined, undefined, undefined, 'skat');
+    const hello = (t: SecretTable) => {
+      const w = sock();
+      t.connect(w.ws);
+      w.send({ t: 'hello', name: 'Till', token: 't' });
+      return w;
+    };
+    const till = hello(start);
+    till.send({ t: 'start', rounds: 2, level: 'leicht', rules: ISKO_RULES });
+    const core = start.skat!;
+    const rng = createRng(2);
+    for (let i = 0; core.table.game.phase !== 'finished' && i < 500; i++) {
+      const seat = core.table.next.seatPlayers.indexOf(0);
+      const a = skatBotAction(core.table.game, seat as 0, 'leicht', rng);
+      if (a) till.send({ t: 'act', action: a });
+      else clock.run(1);
+    }
+    const n = core.table.session.games.length;
+    till.ws.close();
+    expect(core.table.game.phase).toBe('finished');
+    expect(core.table.session.games).toHaveLength(n);
+    const again = SecretTable.restore(JSON.parse(JSON.stringify(start.snapshot())), clock);
+    expect(again.skat!.table.session.games).toHaveLength(n);
+    const back = hello(again);
+    expect(again.skat!.table.game.phase).toBe('finished');
+    back.send({ t: 'ready', game: n });
+    expect(again.skat!.table.session.games).toHaveLength(n + 1);
+    start.stop();
     again.stop();
   });
 });

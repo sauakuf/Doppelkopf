@@ -67,7 +67,6 @@ function pair() {
   return { atHost, guest };
 }
 const cfg = { way: 'p2p', serverUrl: '' } as const;
-const noop = { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} };
 function joinRoom(room: HostRoom, name: string) {
   const { atHost, guest } = pair();
   act(() => {
@@ -77,10 +76,22 @@ function joinRoom(room: HostRoom, name: string) {
   return guest;
 }
 
+describe('Benachrichtigungen für den Gastgeber selbst', () => {
+  for (const [title, Host, game] of [['Doppelkopf', OnlineHost, undefined], ['Skat', SkatOnlineHost, 'skat'], ['Bauernskat', BauernOnlineHost, 'bauernskat']] as const)
+    it(`${title}: Der Raum weiß, ob Meldungen an sind und die Seite im Hintergrund liegt`, () => {
+      localStorage.setItem('doppelkopf.push.v1', JSON.stringify({ on: true }));
+      const room = new HostRoom('Till', {}, game ? { game } : {});
+      const s = { kind: 'host', room, endpoint: { onError() {}, close() {} }, code: 'ABCDEF', cfg, game } as never;
+      act(() => root.render(<Host s={s} prefs={DEFAULT_PREFS} paused={false} menu={null} onLeave={() => {}} />));
+      expect(room.players[0]).toMatchObject({ nudge: true, away: false });
+      localStorage.clear();
+    });
+});
+
 describe('Ton in den echten Warteräumen', () => {
   for (const [title, game, silent] of [['Doppelkopf', undefined, 2], ['Skat', 'skat', 1]] as const)
     it(`Gastgeber ${title}`, () => {
-      const room = new HostRoom('Till', noop, game ? { game, maxPlayers: 5 } : {});
+      const room = new HostRoom('Till', {}, game ? { game, maxPlayers: 5 } : {});
       const s = { kind: 'host', room, endpoint: { onError() {}, close() {} }, code: 'ABCDEF', cfg, game } as never;
       act(() => root.render(game ? <SkatOnlineHost s={s} onLeave={() => {}} /> : <OnlineHost s={s} prefs={DEFAULT_PREFS} paused={false} menu={null} onLeave={() => {}} />));
       for (let i = 0; i < silent; i++) joinRoom(room, `Gast ${i}`);
@@ -92,7 +103,7 @@ describe('Ton in den echten Warteräumen', () => {
     });
 
   it('Gastgeber Bauernskat: schon beim ersten Gegner', () => {
-    const room = new HostRoom('Till', noop, { game: 'bauernskat', maxPlayers: 2 });
+    const room = new HostRoom('Till', {}, { game: 'bauernskat', maxPlayers: 2 });
     const s = { kind: 'host', room, endpoint: { onError() {}, close() {} }, code: 'ABCDEF', cfg, game: 'bauernskat' } as never;
     act(() => root.render(<BauernOnlineHost s={s} onLeave={() => {}} />));
     expect(play).toHaveBeenCalledTimes(0);
@@ -101,7 +112,7 @@ describe('Ton in den echten Warteräumen', () => {
   });
 
   it('wartender Mitspieler am Skat-Tisch', () => {
-    const room = new HostRoom('Till', noop, { game: 'skat', maxPlayers: 5 });
+    const room = new HostRoom('Till', {}, { game: 'skat', maxPlayers: 5 });
     const link = joinRoom(room, 'Anna');
     const s = { kind: 'client', link, code: 'ABCDEF', cfg } as never;
     act(() => root.render(<OnlineClient s={s} prefs={DEFAULT_PREFS} paused={false} menu={null} onLeave={() => {}} />));

@@ -3,7 +3,7 @@ import { applyAction, createGame, legalReservations, tricksPerGame, trumpScheme 
 import { isKaroAss, isKreuzBube, isKreuzDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, type TrumpScheme } from './rules.js';
 import { goalEyes, isSoloScoring } from './scoring.js';
 import { knownParty } from './simple-bot.js';
-import type { GameState, Party, Schwein, Seat } from './types.js';
+import type { GameState, Party, Play, Schwein, Seat } from './types.js';
 import type { SoloKind } from './rules.js';
 import { createRng } from './random.js';
 import { learnedWeight } from './infer-model.js';
@@ -478,6 +478,21 @@ interface Ctx {
   sp: { doppelkopf: boolean; fuchs: boolean; karlchen: boolean; karlchenGefangen: boolean; fuchsAmSchwanz: boolean };
 }
 
+/** Welche Farben jeder Spieler nicht mehr hat: Er hat sie nicht bedient (und auch später keine davon gelegt). */
+export function knownVoids(tricks: readonly (readonly Play[])[], scheme: TrumpScheme): Set<string>[] {
+  const voids = SEATS.map(() => new Set<string>());
+  for (const plays of tricks) {
+    for (const p of plays) {
+      const led = playSuit(plays[0]!.card, scheme);
+      const own = playSuit(p.card, scheme);
+      if (own !== led) voids[p.seat]!.add(led);
+      // Wer eine Farbe später doch legt, hat falsch bedient: Er kann noch mehr davon haben.
+      voids[p.seat]!.delete(own);
+    }
+  }
+  return voids;
+}
+
 function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
   const scheme = trumpScheme(state);
   const scopes = state.config.rules.specials;
@@ -488,13 +503,8 @@ function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
   // Unbekannt: alle Karten des Blatts außer der eigenen Hand und den gespielten.
   const seen = [...mine, ...played.map((p) => p.card)];
   const unseen = createDeck(state.config.rules.withNines).filter((c) => !seen.some((s) => sameCard(s, c)));
-  const voids = SEATS.map(() => new Set<string>());
   const tricks = [...state.tricks.map((t) => t.plays), ...(state.currentTrick ? [state.currentTrick.plays] : [])];
-  for (const plays of tricks) {
-    if (!plays.length) continue;
-    const led = playSuit(plays[0]!.card, scheme);
-    for (const p of plays.slice(1)) if (playSuit(p.card, scheme) !== led) voids[p.seat]!.add(led);
-  }
+  const voids = knownVoids(tricks, scheme);
   const kdPlayed = SEATS.map((s) => played.filter((p) => p.seat === s && isKreuzDame(p.card)).length);
   const trumpCap: (number | null)[] = SEATS.map(() => null);
   const c = state.contract;

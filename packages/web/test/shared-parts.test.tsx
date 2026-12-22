@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
 import { actorOf, newTable } from '../src/useTable';
 import { TrickTable } from '../src/components/TrickTable';
-import { DokoLobbySettings } from '../src/components/Lobby';
+import { DokoLobbySettings, onlineSetup } from '../src/components/Lobby';
 import { RatingTable } from '../src/components/RatingView';
 import { PRESETS } from '../src/rules';
 import { loadOnline, onlineServer, presetOnlineServer, savedServerUrl } from '../src/online-choice';
@@ -48,7 +48,7 @@ describe('TrickTable', () => {
 });
 
 describe('DokoLobbySettings', () => {
-  const choice = { seats: 4, rounds: 4, level: 'mittel' as const, style: 'normal' as const, winChance: [1], tips: [], rules: structuredClone(PRESETS[0]!.rules), moveTime: 0 };
+  const choice = { seats: 4, rounds: 4, level: 'mittel' as const, style: 'normal' as const, winChance: ['Anna'], tips: [], rules: structuredClone(PRESETS[0]!.rules), moveTime: 0 };
   it('freie Plätze bekommen Computer, die Stufen lassen sich einschränken', () => {
     const out = renderToStaticMarkup(<DokoLobbySettings names={['Du', 'Anna']} choice={choice} onChange={() => {}} levels={['leicht', 'mittel']} />);
     expect(out.match(/frei: Computer/g)!.length).toBe(2);
@@ -69,6 +69,14 @@ describe('DokoLobbySettings', () => {
     expect(five).toContain('4 (20 Spiele)');
     expect(five).toContain('setzt der Geber aus');
     expect(five).not.toContain('frei: Computer');
+  });
+});
+
+describe('onlineSetup', () => {
+  it('Gewinnchance und Tipps bleiben bei der Person, auch wenn im Warteraum jemand geht', () => {
+    const choice = { seats: 4, rounds: 4, level: 'mittel' as const, style: 'normal' as const, winChance: ['Ben'], tips: ['Anna', 'Cleo'], rules: structuredClone(PRESETS[0]!.rules), moveTime: 0 };
+    expect(onlineSetup(choice, names)).toMatchObject({ winChance: [2], tips: [1, 3] });
+    expect(onlineSetup(choice, ['Du', 'Ben', 'Cleo'])).toMatchObject({ winChance: [1], tips: [2] });
   });
 });
 

@@ -21,7 +21,6 @@ export interface ReminderSound {
 const seq = (freqs: number[], step: number, dur: number, wave: OscillatorType, vol: number): Note[] =>
   freqs.map((f, i) => [f, i * step, dur, wave, vol]);
 
-/** Zehn Erinnerungssignale zur Auswahl. */
 /** Glockenschlag: Grundton plus kurzer, leiser Oberton (ratio), zu jedem Zeitpunkt in `at`. */
 function bell(freq: number, at: number[], dur: number, vol: number, ratio = 2): Note[] {
   return at.flatMap((t, i): Note[] => [
@@ -30,6 +29,7 @@ function bell(freq: number, at: number[], dur: number, vol: number, ratio = 2): 
   ]);
 }
 
+/** Erinnerungssignale zur Auswahl. */
 export const REMINDER_SOUNDS: readonly ReminderSound[] = [
   { id: 'gong', name: 'Doppelgong', notes: seq([659, 523], 0.35, 0.9, 'sine', 0.18) },
   { id: 'glocke', name: 'Glocke', notes: [[880, 0, 1.4, 'sine', 0.16], [1760, 0, 0.6, 'sine', 0.05], [880, 0.6, 1.2, 'sine', 0.12]] },
@@ -67,14 +67,20 @@ export function setMuted(on: boolean): void {
   }
 }
 
+/** Tonausgabe, beim ersten Gebrauch gestartet. Wirft, wenn es keine gibt. */
+function audio(): AudioContext {
+  ctx ??= new AudioContext();
+  if (ctx.state === 'suspended') void ctx.resume();
+  return ctx;
+}
+
 /**
  * Ton freischalten: Vor allem iPhones erlauben Töne nur, wenn die Tonausgabe beim Antippen gestartet wurde.
  * Beim Eröffnen oder Beitreten aufrufen, damit der Warteraum später von selbst klingeln darf.
  */
 export function unlockSound(): void {
   try {
-    ctx ??= new AudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
+    audio();
   } catch {
     // Kein Ton verfügbar.
   }
@@ -83,8 +89,7 @@ export function unlockSound(): void {
 function playNotes(notes: readonly Note[]): void {
   if (muted) return;
   try {
-    ctx ??= new AudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
+    const ctx = audio();
     const now = ctx.currentTime;
     for (const [freq, start, dur, wave, vol] of notes) {
       const t0 = now + start;
@@ -111,27 +116,7 @@ export function playReminderSound(id = 'gong'): void {
 
 /** Kurze Tonfolge: je stärker die Ansage, desto mehr, höhere und lautere Töne. */
 export function playAnnounceSound(intensity: number): void {
-  try {
-    ctx ??= new AudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
-    const now = ctx.currentTime;
-    const notes = 2 + intensity;
-    const base = 440 * Math.pow(2, intensity / 12);
-    const volume = 0.08 + intensity * 0.035;
-    for (let i = 0; i < notes; i++) {
-      const t0 = now + i * 0.11;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle'; // für alle Stufen: warm statt elektrisch
-      osc.frequency.value = base * Math.pow(2, (i * 4) / 12);
-      gain.gain.setValueAtTime(0, t0);
-      gain.gain.linearRampToValueAtTime(volume, t0 + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0 + 0.2);
-    }
-  } catch {
-    // Kein Ton verfügbar.
-  }
+  const base = 440 * 2 ** (intensity / 12);
+  const freqs = Array.from({ length: 2 + intensity }, (_, i) => base * 2 ** ((i * 4) / 12));
+  playNotes(seq(freqs, 0.11, 0.18, 'triangle', 0.08 + intensity * 0.035)); // für alle Stufen: warm statt elektrisch
 }

@@ -7,10 +7,9 @@ import { AwayBar, ClientNetNote } from '../../components/AwayBar';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
-import type { NetConfig } from '../../net/transport';
 import type { ClientStatus } from '../../net/useClientGame';
 import type { ToHost } from '../../net/protocol';
-import { setErrorContext } from '../../error-report';
+import { useHostRoom } from '../../net/useHostRoom';
 import { useLobbySound } from '../../hooks';
 import { SKAT_DECKS } from './cards';
 import { ReizHilfe } from './ReizHilfe';
@@ -27,12 +26,6 @@ function useRecordList(t: OnlineSkatTable, me: number, code: string) {
   useEffect(() => {
     if (t.session.finished) recordSkatList(t.session, me, t.levels, true, `online:${code}:${listId(t.session)}`);
   }, [t.session.finished]);
-}
-
-export function skatInviteText(code: string, cfg: NetConfig, game: 'Skat' | 'Bauernskat' = 'Skat') {
-  return cfg.way === 'server'
-    ? `Komm an meinen ${game}-Tisch! Zahnrad → „Online spielen“ → „Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → Code ${code}`
-    : `Komm an meinen ${game}-Tisch! Zahnrad → „Online spielen“ → Code ${code}`;
 }
 
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
@@ -148,7 +141,7 @@ export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSessio
   return (
     <div className="app skat-app">
       <Dialog title="Dein Skat-Tisch ist offen (geheim)">
-        <RoomCode code={s.code} invite={skatInviteText(s.code, s.cfg)}>
+        <RoomCode s={s} game="Skat">
           <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
         </RoomCode>
         <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
@@ -165,33 +158,19 @@ export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSessio
 
 /** Gastgeber: Warteraum (Code, wer da ist, Regeln), dann der Tisch. */
 export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; onLeave: () => void }) {
-  const [names, setNames] = useState<string[]>(s.room.names());
+  const { names, netError, leave } = useHostRoom(s, onLeave);
   const [core, setCore] = useState<SkatHostCore | null>(null);
   useLobbySound(names, 'skat', !core);
-  const [netError, setNetError] = useState<string | null>(null);
   const [setup, setSetup] = useState(loadSetup);
   const [level, setLevel] = useState<SkatBotLevel>('mittel');
   const [tips, setTips] = useState(false);
-  useEffect(() => {
-    s.room.setHandlers({ lobby: setNames, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} });
-    s.endpoint.onError((t) => setNetError(t || null));
-    s.endpoint.onResume?.(() => s.room.resend());
-    setErrorContext(`Skat-Online-Tisch ${s.code}, Gastgeber`);
-    return () => setErrorContext('');
-  }, [s]);
   useEffect(() => () => core?.stop(), [core]);
-  const leave = () => {
-    core?.stop();
-    s.room.kickAll('Der Gastgeber hat den Tisch geschlossen.');
-    s.endpoint.close();
-    onLeave();
-  };
   if (core) return <SkatHostGame s={s} core={core} netError={netError} onLeave={leave} />;
   const start = () => setCore(new SkatHostCore(s.room, newOnlineSkatTable(s.room.names(), { rules: setup.rules, rounds: setup.rounds, level, tips, variant: setup.variant ?? 'normal' })));
   return (
     <div className="app skat-app">
       <Dialog title="Dein Skat-Tisch ist offen">
-        <RoomCode code={s.code} invite={skatInviteText(s.code, s.cfg)} />
+        <RoomCode s={s} game="Skat" />
         <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end sticky-foot">
@@ -261,10 +240,6 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
   const t = st.skat as OnlineSkatTable;
   const send = (m: ToHost) => s.link.send(m);
   useRecordList(t, st.player, s.code);
-  useEffect(() => {
-    setErrorContext(`Skat-Online-Tisch ${s.code}, Mitspieler`);
-    return () => setErrorContext('');
-  }, [s]);
   const names = t.session.players.map((p) => p.name);
   const humans = useMemo(() => t.session.players.flatMap((p, i) => (!p.computer ? [i] : [])), [t]);
   const waiting = humans.filter((h) => h !== st.player && st.online[h] !== false && !st.ready.includes(h));
