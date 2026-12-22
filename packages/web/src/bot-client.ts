@@ -1,5 +1,5 @@
 import { type BotLevel, type GameAction, type GameState, type Seat, botAction, createRng } from '@doppelkopf/engine';
-import type { GameAction as SkatAction } from '@doppelkopf/skat-engine';
+import { type BidAdvice, type GameAction as SkatAction, type GameState as SkatState, bidAdvice } from '@doppelkopf/skat-engine';
 import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import { type GameReview, gameReview } from './review';
 import { type Chances, type ChoiceKind, soloChances } from './win-chance';
@@ -84,4 +84,9 @@ export function computeReview(state: GameState, seat: Seat): Promise<GameReview 
 /** Computerzug beim Skat (im Worker). */
 export function computeSkatMove(job: SkatBotJob): Promise<SkatAction | null> {
   return viaWorker({ skat: job }, orNull(() => runSkatBotJob(job)));
+}
+
+/** Empfehlung beim Reizen (im Worker). */
+export function computeBidAdvice(game: SkatState, seat: number): Promise<BidAdvice | null> {
+  return viaWorker({ bidding: game, seat }, orNull(() => bidAdvice(game, seat)));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type GameState, type RuleSet, ISKO_RULES, KNEIPE_RULES, applyAction, cardId, createGame, createRng, dealCards, defaultConfig, sameCard, skatBotAction } from '../src/index.js';
+import { type GameState, type RuleSet, ISKO_RULES, KNEIPE_RULES, applyAction, bidAdvice, cardId, createDeck, createGame, createRng, dealCards, defaultConfig, sameCard, skatBotAction } from '../src/index.js';
 import { bidOutlook, forecast, outcome, plansFor, winChance } from '../src/skat-eval.js';
 import { cards } from './helpers.js';
 
@@ -31,6 +31,34 @@ describe('Gewinnchance', () => {
       for (let i = 1; i < evs.length; i++) expect(evs[i]!).toBeLessThanOrEqual(evs[i - 1]!);
       expect(Math.sign(bidOutlook(hand, 0)[0])).toBe(Math.sign(evs[0]!));
     }
+  });
+});
+
+describe('Reizempfehlung', () => {
+  const at = (hand: string, value = 0): GameState => {
+    const own = cards(hand);
+    const rest = createDeck().filter((c) => !own.some((h) => sameCard(h, c)));
+    // Sitz 1 ist Vorhand, Sitz 2 Mittelhand und sagt zuerst.
+    const g = createGame(defaultConfig(0, ISKO_RULES), [rest.slice(0, 10), rest.slice(10, 20), own], rest.slice(20));
+    return value ? { ...g, bidding: { ...g.bidding, value } } : g;
+  };
+  const strong = 'kreuz-B pik-B herz-B herz-A herz-10 herz-K herz-9 kreuz-A kreuz-10 pik-A';
+
+  it('starkes Blatt: weiter, auch über 40; schwaches: passen', () => {
+    const good = bidAdvice(at(strong), 2)!;
+    expect(good).toMatchObject({ value: 18, play: true, close: false });
+    expect(good.win).toBeGreaterThan(0.9);
+    expect(good.upTo).toBeGreaterThanOrEqual(40);
+    const bad = bidAdvice(at('herz-8 herz-D pik-9 pik-K kreuz-8 kreuz-D karo-9 karo-K herz-K pik-D'), 2)!;
+    expect(bad).toMatchObject({ play: false, upTo: 0 });
+  });
+
+  it('zu hoch gereizt: passen, obwohl das Blatt stark ist', () => {
+    expect(bidAdvice(at(strong, 240), 2)!.play).toBe(false);
+  });
+
+  it('nur für den, der gerade reizt', () => {
+    expect(bidAdvice(at(strong), 1)).toBeNull();
   });
 });
 

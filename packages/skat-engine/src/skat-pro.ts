@@ -11,7 +11,7 @@ import { type Card, SUITS, cardId, createDeck, eyes, sameCard } from './cards.js
 import { formatOf } from './format.js';
 import { checkDeclaration, legalBids, legalKontra, legalPlays } from './game.js';
 import { createRng, shuffle } from './random.js';
-import { BASE_VALUE, matadors, nextBidValue } from './rules.js';
+import { BASE_VALUE, bidValuesOf, matadors, nextBidValue } from './rules.js';
 import { rolloutValue } from './skat-bot.js';
 import { SOLO_KINDS, type SoloKind, type Stakes, bidOutlook, expectedPoints, forecast, outcome, outlookAt, plansFor, winChance } from './skat-eval.js';
 import { Solver, cardKey, kindTables } from './skat-solver.js';
@@ -276,12 +276,77 @@ const posOf = (state: GameState, seat: Seat) => (seat - state.config.dealer - 1 
 /** Fester Zufall je Blatt, damit dieselben Karten immer gleich weit reizen. */
 const handRng = (hand: readonly Card[]) => createRng(hand.reduce((n, c) => (n * 31 + cardKey(c)) >>> 0, 7));
 
-/** Spielt der Bot bei Reizwert `value` noch selbst? */
-function wantsGame(state: GameState, seat: Seat, value: number): boolean {
+/** Reizwert, um den es für den Spieler am Zug gerade geht: halten oder als Nächstes sagen. */
+const bidAtStake = (state: GameState): number | undefined => (state.bidding.awaitingAnswer ? state.bidding.value : legalBids(state)[0]);
+
+/** Empfehlung beim Reizen, nur aus den eigenen zehn Karten. */
+export interface BidAdvice {
+  /** Der Reizwert, um den es gerade geht. */
+  value: number;
+  /** Mitgehen (sagen, halten, spielen) oder passen? */
+  play: boolean;
+  /** Knappe Sache: Beides ist vertretbar. */
+  close: boolean;
+  /** Erwartete Punkte und Gewinnchance (0–1), wenn man das Spiel bei `value` bekommt. */
+  ev: number;
+  win: number;
+  /** Bis zu diesem Reizwert lohnt es sich (0 = gar nicht). */
+  upTo: number;
+}
+
+/** Bis zu so vielen erwarteten Punkten Abstand ist die Empfehlung knapp. */
+const CLOSE_CALL = 10;
+
+/** Aussichten der eigenen zehn Karten, wenn man das Spiel zu einem Reizwert bekommt: mit Skat oder aus der Hand. */
+function prospects(state: GameState, seat: Seat): (bid: number) => { ev: number; win: number } {
   const hand = state.hands[seat]!;
   const fc = forecast(hand, posOf(state, seat), stakesOf(state), handRng(hand), PRO.skats);
-  const ev = Math.max(fc.withSkat(value).ev, fc.handGame(value).ev);
-  return ev > (state.bidding.stage === 3 ? PRO.passLast : PRO.pass);
+  return (bid) => {
+    const skat = fc.withSkat(bid);
+    const own = fc.handGame(bid);
+    return own.ev > skat.ev ? own : skat;
+  };
+}
+
+/** So viele Punkte muss ein Spiel erwarten lassen, damit es sich lohnt. */
+const bidLimit = (state: GameState) => (state.bidding.stage === 3 ? PRO.passLast : PRO.pass);
+
+/**
+ * Berichtigte Gewinnchance. Die Schätzung vor dem Reizen ist zu hoch, vor allem bei mittleren Blättern: Sie
+ * nimmt je Skat die beste von vielen Drückungen und lernte an schwächeren Gegenspielern. Angepasst an 1.820
+ * Zufallsblätter, die der stärkste Computer zu 18 ausgespielt hat (geschätzt 63 %, gewonnen 48 %; 87 % zu 84 %).
+ */
+export function realWin(win: number): number {
+  const p = Math.min(0.99, Math.max(0.01, win));
+  return win <= 0 ? 0 : 1 / (1 + Math.exp(0.312 - 0.901 * Math.log(p / (1 - p))));
+}
+
+/** Punkte zwischen gewonnen und verloren bei einem üblichen Spielwert (28). */
+const swing = (s: Omit<Stakes, 'bid'>) => (s.scoring === 'einfach' ? 0 : 140) + 3 * 28 * s.bockFactor;
+
+/**
+ * Lohnt es sich, weiter zu reizen? Null, wenn `seat` gerade nicht reizt oder es kein normales Skat ist.
+ * Der Computer selbst reizt mit der unberichtigten Schätzung etwas mutiger; im Vergleich der Spielstärke
+ * machte das keinen Unterschied, eine angezeigte Chance soll aber stimmen.
+ */
+export function bidAdvice(state: GameState, seat: Seat): BidAdvice | null {
+  if (state.phase !== 'bidding' || state.turn !== seat || formatOf(state).variant !== 'normal') return null;
+  const value = bidAtStake(state);
+  if (value === undefined) return null;
+  const raw = prospects(state, seat);
+  const at = (bid: number) => {
+    const r = raw(bid);
+    const win = realWin(r.win);
+    return { win, ev: r.ev + (win - r.win) * swing(stakesOf(state)) };
+  };
+  const limit = bidLimit(state);
+  const { ev, win } = at(value);
+  let upTo = 0;
+  for (const v of bidValuesOf()) {
+    if (at(v).ev <= limit) break;
+    upTo = v;
+  }
+  return { value, play: ev > limit, close: Math.abs(ev - limit) < CLOSE_CALL, ev, win, upTo };
 }
 
 const plain = (kind: SoloKind, hand: boolean): Declaration => ({ kind, hand, schneider: false, schwarz: false, ouvert: false });
@@ -342,10 +407,9 @@ export function proSetup(state: GameState, seat: Seat, rng: () => number): GameA
   const stakes: Stakes = { ...stakesOf(state), bid: state.bid };
   switch (state.phase) {
     case 'bidding': {
-      const b = state.bidding;
-      if (b.awaitingAnswer) return wantsGame(state, seat, b.value) ? { type: 'hold', seat } : { type: 'pass', seat };
-      const next = legalBids(state)[0];
-      return next !== undefined && wantsGame(state, seat, next) ? { type: 'bid', seat, value: next } : { type: 'pass', seat };
+      const value = bidAtStake(state);
+      if (value === undefined || prospects(state, seat)(value).ev <= bidLimit(state)) return { type: 'pass', seat };
+      return state.bidding.awaitingAnswer ? { type: 'hold', seat } : { type: 'bid', seat, value };
     }
     case 'skat': {
       const fc = forecast(hand, pos, stakesOf(state), handRng(hand), 80);

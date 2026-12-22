@@ -102,6 +102,19 @@ test.describe('Skat', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Reizempfehlung: aus, bis man sie in den Einstellungen einschaltet', async ({ page }) => {
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['leicht', 'leicht'] }) }));
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    await playUntil(page, () => page.locator('.bid-panel').isVisible());
+    await expect(page.locator('.bid-panel')).toContainText('Schätzung für dein Blatt');
+    await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await page.getByRole('checkbox', { name: /Reizempfehlung zeigen/ }).check();
+    await page.keyboard.press('Escape');
+    const advice = page.locator('.bid-advice');
+    await expect(advice).toContainText(/Empfehlung: (Weiter reizen|Spielen|Passen|Knapp, eher (weiter reizen|spielen|passen))\. Gewinnchance mit \d+: etwa \d+\s%/);
+  });
+
   test('Bauernskat: nach dem Ende der Partie doch weiterspielen', async ({ page }) => {
     await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'bauernskat' }));
     await page.getByRole('button', { name: 'Austeilen' }).click();
