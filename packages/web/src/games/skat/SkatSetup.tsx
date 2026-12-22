@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WinLimit, WinLimitReference } from './WinLimit';
 import {
   type BauernBotLevel,
   type BauernRules,
@@ -15,7 +16,6 @@ import {
   tablePlaces,
 } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
-import { WinLimit, WinLimitReference } from './WinLimit';
 import { BOT_NAMES, type SkatTableOptions } from './skat-table';
 
 /** Tischformen zur Auswahl. */
