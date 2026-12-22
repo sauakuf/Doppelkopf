@@ -19,6 +19,7 @@
  * an Server-Tischen verwendet und nie an den Gastgeber weitergereicht.
  */
 import { type FinishedGame, type SavedSecret, SecretTable } from '../packages/web/src/net/secret-table';
+import { type CardGame, cardGame } from '../packages/web/src/net/protocol';
 import { League } from './league';
 import { Relay, type RelayTag } from './relay';
 import { RoomMeter, reportUsage } from './usage';
@@ -349,7 +350,7 @@ export class Room {
       .catch(() => {});
   };
 
-  private newSecret(code: string, origin: string, saved?: SavedSecret, game?: 'skat'): SecretTable {
+  private newSecret(code: string, origin: string, saved?: SavedSecret, game?: CardGame): SecretTable {
     const clock = { set: (f: () => void, ms: number) => setTimeout(() => this.guard(f), ms), clear: (id: unknown) => clearTimeout(id as number), now: () => Date.now() };
     const push = (id: string, kind: PushKind) => serverPush(this.env.PUSH, origin, id, kind, code);
     const save = (table: SavedSecret) => {
@@ -406,7 +407,7 @@ export class Room {
         return;
       }
       const code = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname)?.[1] ?? '';
-      this.secret = this.newSecret(code, url.origin, undefined, url.searchParams.get('game') === 'skat' ? 'skat' : undefined);
+      this.secret = this.newSecret(code, url.origin, undefined, cardGame(url.searchParams.get('game')));
     }
     const table = this.secret;
     table.connect(

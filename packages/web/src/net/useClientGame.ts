@@ -4,7 +4,7 @@ import { type Speed, type Table, type TableControl, announcementTracker, gameKey
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import { type BotVote, type ChatMsg, type LevelVote, type ToClient, type ToHost, mergeChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type ToClient, type ToHost, mergeChat } from './protocol';
 import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
@@ -25,9 +25,9 @@ export interface ClientStatus {
   levelVote?: LevelVote | null;
   /** Verbindung kurz weg, es wird neu verbunden. */
   reconnecting?: boolean;
-  /** Am Tisch läuft Skat (ohne Angabe Doppelkopf). */
-  game?: 'skat';
-  /** Skat: der Tisch aus eigener Sicht, wie der Gastgeber ihn schickt (statt `table`). */
+  /** Welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
+  game?: CardGame;
+  /** Skat und Bauernskat: der Tisch aus eigener Sicht, wie der Gastgeber ihn schickt (statt `table`). */
   skat?: unknown;
   /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
   emojis?: Record<number, { e: string; n: number }>;
@@ -39,18 +39,18 @@ export interface ClientStatus {
 export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatus' | 'retryNow'>>, code = ''): ClientStatus {
   const [s, setS] = useState<ClientStatus>({ player: null, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
   const player = useRef<number | null>(null);
-  const game = useRef<'skat' | undefined>(undefined);
+  const game = useRef<CardGame | undefined>(undefined);
   useEffect(() => {
     link.onMessage((raw) => {
       const m = raw as ToClient;
       if (!m || typeof m !== 'object') return;
       if (m.t === 'welcome') {
         player.current = m.player;
-        if (m.game === 'skat') game.current = 'skat';
-        setS((x) => ({ ...x, player: m.player, ...(m.game === 'skat' ? { game: 'skat' as const } : {}) }));
-      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, ...(m.game === 'skat' ? { game: 'skat' as const } : {}) }));
-      else if (m.t === 'state' && game.current === 'skat') {
-        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, ready: m.ready, votes: m.votes, online: m.online, botVote: m.botVote ?? null }));
+        if (m.game) game.current = m.game;
+        setS((x) => ({ ...x, player: m.player, ...(m.game ? { game: m.game } : {}) }));
+      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, ...(m.game ? { game: m.game } : {}) }));
+      else if (m.t === 'state' && game.current) {
+        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
       } else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0);
         if (t) setS((x) => ({ ...x, table: t, ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));

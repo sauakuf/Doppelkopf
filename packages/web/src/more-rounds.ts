@@ -20,15 +20,16 @@ interface MoreSession {
 /**
  * Teilnehmer `p` möchte noch `rounds` Runden weiterspielen (0 = doch nicht). Eine andere Anzahl ist ein
  * neuer Vorschlag, dem die anderen neu zustimmen müssen. Ungültiges lässt die Runde unverändert.
+ * `allowed`: erlaubte Anzahlen (Bauernskat zählt Spiele statt Runden).
  */
-export function voteMoreIn<S extends MoreSession>(s: S, p: number, rounds: number): S {
+export function voteMoreIn<S extends MoreSession>(s: S, p: number, rounds: number, allowed: readonly number[] = MORE_ROUNDS): S {
   if (!s.finished || !s.players[p] || s.players[p]!.computer) return s;
   const { more } = s;
   if (rounds === 0) {
     const yes = (more?.yes ?? []).filter((x) => x !== p);
     return { ...s, more: more && yes.length ? { ...more, yes } : undefined };
   }
-  if (!isMoreRounds(rounds)) return s;
+  if (!allowed.includes(rounds)) return s;
   return { ...s, more: { rounds, yes: more?.rounds === rounds ? [...new Set([...more.yes, p])] : [p] } };
 }
 

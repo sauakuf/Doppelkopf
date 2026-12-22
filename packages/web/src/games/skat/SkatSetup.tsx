@@ -15,7 +15,7 @@ import {
   tablePlaces,
 } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
-import { BOT_NAMES, type SkatTableOptions } from './skat-table';
+import { BAUERN_GAMES, BOT_NAMES, type SkatTableOptions } from './skat-table';
 
 /** Tischformen zur Auswahl. */
 export const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = [
@@ -244,23 +244,58 @@ export interface BauernOptions {
   games: number;
 }
 const BAUERN_SETUP_KEY = 'skat.bauern.setup.v1';
-function loadBauernSetup(): BauernOptions {
+export function loadBauernSetup(): BauernOptions {
   const d: BauernOptions = { rules: BAUERN_RULES, level: 'mittel', games: 10 };
   try {
     const r = JSON.parse(localStorage.getItem(BAUERN_SETUP_KEY) ?? '{}') as Partial<BauernOptions>;
     return {
       rules: { ...BAUERN_RULES, ...(r.rules ?? {}) },
       level: BAUERN_BOT_LEVELS.includes(r.level as BauernBotLevel) ? r.level! : d.level,
-      games: [6, 10, 20, 0].includes(r.games ?? -1) ? r.games! : d.games,
+      games: (BAUERN_GAMES as readonly number[]).includes(r.games ?? -1) ? r.games! : d.games,
     };
   } catch {
     return d;
   }
 }
 
+/** Spiele je Partie (Setup und Online-Warteraum). */
+export function BauernGamesField({ games, onChange }: { games: number; onChange: (n: number) => void }) {
+  return (
+    <label className="field">
+      Spiele
+      <select value={games} onChange={(e) => onChange(Number(e.target.value))}>
+        {BAUERN_GAMES.map((n) => (
+          <option key={n} value={n}>
+            {n === 0 ? 'ohne Ende' : n}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Regeln von Bauernskat (Setup und Online-Warteraum). */
+export function BauernRulesEditor({ rules, onChange }: { rules: BauernRules; onChange: (r: BauernRules) => void }) {
+  const set = (p: Partial<BauernRules>) => onChange({ ...rules, ...p });
+  return (
+    <>
+      <label className="field">
+        Wertung
+        <select value={rules.scoring} onChange={(e) => set({ scoring: e.target.value as BauernRules['scoring'] })}>
+          <option value="spielwert">Spielwert wie beim Skat</option>
+          <option value="einfach">Einfach (2, 3 oder 4 Punkte)</option>
+        </select>
+      </label>
+      <Check label="Kontra und Re" checked={rules.kontra} onChange={(v) => set({ kontra: v })} />
+      <Check label="Null als Ansage" checked={rules.nullspiel} onChange={(v) => set({ nullspiel: v })} />
+      <Check label="Passen erlaubt" hint="dann sagt der Geber an" checked={rules.passen} onChange={(v) => set({ passen: v, ramsch: v && rules.ramsch })} />
+      <Check label="Ramsch, wenn beide passen" checked={rules.ramsch} disabled={!rules.passen} onChange={(v) => set({ ramsch: v })} />
+    </>
+  );
+}
+
 export function BauernSetup({ onStart, onCancel }: { onStart: (o: BauernOptions) => void; onCancel: () => void }) {
   const [o, setO] = useState(loadBauernSetup);
-  const set = (p: Partial<BauernRules>) => setO({ ...o, rules: { ...o.rules, ...p } });
   return (
     <Dialog title="Neue Partie Bauernskat" onClose={onCancel}>
       <form
@@ -275,16 +310,7 @@ export function BauernSetup({ onStart, onCancel }: { onStart: (o: BauernOptions)
         }}
       >
         <p>Du spielst zu zweit gegen den Computer. Jeder hat acht Stapel: eine Karte verdeckt, eine offen darauf.</p>
-        <label className="field">
-          Spiele
-          <select value={o.games} onChange={(e) => setO({ ...o, games: Number(e.target.value) })}>
-            {[6, 10, 20, 0].map((n) => (
-              <option key={n} value={n}>
-                {n === 0 ? 'ohne Ende' : n}
-              </option>
-            ))}
-          </select>
-        </label>
+        <BauernGamesField games={o.games} onChange={(games) => setO({ ...o, games })} />
         <label className="field">
           Computer
           <select value={o.level} onChange={(e) => setO({ ...o, level: e.target.value as BauernBotLevel })}>
@@ -296,17 +322,7 @@ export function BauernSetup({ onStart, onCancel }: { onStart: (o: BauernOptions)
           </select>
         </label>
         <h3 className="sub">Regeln</h3>
-        <label className="field">
-          Wertung
-          <select value={o.rules.scoring} onChange={(e) => set({ scoring: e.target.value as BauernRules['scoring'] })}>
-            <option value="spielwert">Spielwert wie beim Skat</option>
-            <option value="einfach">Einfach (2, 3 oder 4 Punkte)</option>
-          </select>
-        </label>
-        <Check label="Kontra und Re" checked={o.rules.kontra} onChange={(v) => set({ kontra: v })} />
-        <Check label="Null als Ansage" checked={o.rules.nullspiel} onChange={(v) => set({ nullspiel: v })} />
-        <Check label="Passen erlaubt" hint="dann sagt der Geber an" checked={o.rules.passen} onChange={(v) => set({ passen: v, ramsch: v && o.rules.ramsch })} />
-        <Check label="Ramsch, wenn beide passen" checked={o.rules.ramsch} disabled={!o.rules.passen} onChange={(v) => set({ ramsch: v })} />
+        <BauernRulesEditor rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
         <div className="row end sticky-foot">
           <button type="button" onClick={onCancel}>
             Abbrechen

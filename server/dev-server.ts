@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { SecretTable } from '../packages/web/src/net/secret-table';
+import { cardGame } from '../packages/web/src/net/protocol';
 import { League } from './league';
 import { Relay, type RelayIO, type RelayTag } from './relay';
 import { openSqlite } from './sqlite-node';
@@ -86,7 +87,7 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
           ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
           return ws.close();
         }
-        room.secret ??= new SecretTable(clock, (g) => void league.record(g), undefined, undefined, url.searchParams.get('game') === 'skat' ? 'skat' : undefined);
+        room.secret ??= new SecretTable(clock, (g) => void league.record(g), undefined, undefined, cardGame(url.searchParams.get('game')));
         room.secret.connect(
           {
             send: (t) => ws.send(t),

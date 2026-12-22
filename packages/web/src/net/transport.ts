@@ -6,6 +6,8 @@
  * - `server`: über einen kleinen eigenen Server, der Nachrichten nur weiterreicht (siehe server/).
  */
 import { withKey } from '../beta';
+import type { CardGame } from './protocol';
+
 export interface Link {
   /** Nur am Server-Tisch: geheimer Kontoschlüssel, den der Server aus der Verbindungsadresse kennt. */
   account?: string;
@@ -205,7 +207,7 @@ export async function openHost(cfg: NetConfig, code: string): Promise<HostEndpoi
  * Einem Tisch beitreten. Mit `secret` eröffnet man einen Server-Tisch: Der Server spielt, und man
  * sitzt selbst als Mitspieler daran (sieht also auch nur die eigenen Karten).
  */
-export async function joinHost(cfg: NetConfig, code: string, secret = false, game?: 'skat'): Promise<Link> {
+export async function joinHost(cfg: NetConfig, code: string, secret = false, game?: CardGame): Promise<Link> {
   if (cfg.way === 'p2p') {
     const { Peer } = await import('peerjs');
     const peer = new Peer(peerOptions(cfg));
