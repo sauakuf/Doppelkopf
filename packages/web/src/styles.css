@@ -1052,6 +1052,13 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .recent-lists li { justify-content: flex-start; align-items: center; }
 .recent-lists summary { cursor: pointer; padding: 4px 0; }
 
+/* Am PC stehen die Mitspieler links und rechts fest unter der Kopfzeile, statt mittig in der Restfläche: sonst
+   springen ihre Karten, sobald das Feld zum Reizen erscheint oder mit „Mehr …“ wächst. */
+@media (min-width: 601px) and (min-height: 501px) {
+  .table[class*='skat'] > .opp.left, .table[class*='skat'] > .opp.right { align-self: start; margin-top: calc(var(--ch) * 0.4); }
+  .table.skat4 > .opp.left, .table.skat4 > .opp.right, .table.skat5 > .opp.left, .table.skat5 > .opp.right { margin-top: 0; }
+}
+
 /* ---- Skat zu fünft: vier oder fünf aktive Spieler ---- */
 .table.skat4 { grid-template-areas: 'info info info' 'pile top .' 'left mid right' 'me me me'; grid-template-rows: auto auto 1fr auto; }
 .table.skat5 { grid-template-columns: minmax(70px, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(70px, 1fr); grid-template-areas: 'info info info info' 'pile topl topr .' 'left mid mid right' 'me me me me'; grid-template-rows: auto auto 1fr auto; }
