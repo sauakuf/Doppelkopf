@@ -49,7 +49,9 @@ async function playByClick(page: Page, done: () => Promise<boolean>) {
     const card = page.locator('button.card.playable').first();
     if (await card.isVisible().catch(() => false)) {
       // Auf dem Handy überdecken sich die Karten im Fächer: den Klick direkt an die Karte schicken.
-      await card.evaluate((el: HTMLElement) => el.click()).catch(() => undefined);
+      // Mit Zeitgrenze: Ist die Karte inzwischen gelegt (etwa die letzte des Spiels), gibt es keine spielbare mehr,
+      // und ohne Grenze würde hier endlos auf eine gewartet.
+      await card.evaluate((el: HTMLElement) => el.click(), undefined, { timeout: 1000 }).catch(() => undefined);
       continue;
     }
     await page.waitForTimeout(150);

@@ -8,7 +8,7 @@ import { type LiveLink, reconnecting } from '../net/reconnect';
 
 import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
 import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
-import { type Look, newRoomCode, normalizeCode } from '../net/protocol';
+import { type CardGame, type Look, newRoomCode, normalizeCode } from '../net/protocol';
 
 import { pushHello, sendPush, showLocalNotice } from '../push';
 
@@ -23,11 +23,11 @@ function testPeerServer(): NetConfig['peerServer'] {
 }
 
 export type OnlineSession =
-  | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig; game?: 'skat' }
+  | { kind: 'host'; room: HostRoom; endpoint: HostEndpoint; code: string; cfg: NetConfig; game?: CardGame }
   | { kind: 'client'; link: LiveLink; code: string; cfg: NetConfig; secret?: boolean; /** Nur zuschauen; `look` merkt sich die gewählten Karten fürs Wiederverbinden. */ watch?: { look: Look } };
 
 /** Einstieg: Name, Weg, Tisch eröffnen oder mit Code beitreten. */
-export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string; game?: 'skat' }) {
+export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string; game?: CardGame }) {
   const [c, setC] = useState(loadOnline);
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState<string | null>(null);
@@ -78,8 +78,8 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         }
         const endpoint = await openHost(cfg, roomCode);
         const room = new HostRoom(name, { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, {
-          // Skat: bis zu fünf (Skat zu fünft); normales Skat startet nur mit höchstens vier.
-          ...(game ? { game, maxPlayers: 5 } : {}),
+          // Skat: bis zu fünf (Skat zu fünft); normales Skat startet nur mit höchstens vier. Bauernskat: zwei.
+          ...(game ? { game, maxPlayers: game === 'skat' ? 5 : 2 } : {}),
           notify: { push: (id, kind) => sendPush(cfg.serverUrl, id, kind, roomCode), self: (kind) => void showLocalNotice(kind, roomCode) },
         });
         endpoint.onLink((l) => room.attach(l));
@@ -112,7 +112,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
   };
   const serverMissing = c.way === 'server' && !c.serverUrl.trim();
   return (
-    <Dialog title={game === 'skat' ? 'Skat online spielen' : 'Online spielen'} onClose={busy ? undefined : onClose}>
+    <Dialog title={game === 'skat' ? 'Skat online spielen' : game === 'bauernskat' ? 'Bauernskat online spielen' : 'Online spielen'} onClose={busy ? undefined : onClose}>
       {embedded && (
         <p className="small share-error">
           In der Vorschau auf claude.ai sind Verbindungen nach außen gesperrt. Online-Spielen klappt in der App oder unter der eigenen Webadresse.
@@ -122,7 +122,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         Dein Name
         <input value={c.name} maxLength={20} onChange={(e) => update({ name: e.target.value })} placeholder="z. B. Till" />
       </label>
-      {account ? (
+      {game === 'bauernskat' ? null : account ? (
         <p className="small">
           Spielerkonto <b>{account.name}</b>: Runden am Server-Tisch („Server spielt“) zählen für deine Rangliste.
         </p>
@@ -162,7 +162,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         </>
       )}
       <h3 className="sub">Tisch</h3>
-      {game === 'skat' && <p className="small">Du eröffnest einen Skat-Tisch für bis zu vier Spieler. Zum Beitreten ist es egal, welches Spiel gerade offen ist: Der Code führt an den richtigen Tisch.</p>}
+      {game && <p className="small">{game === 'skat' ? 'Du eröffnest einen Skat-Tisch für bis zu vier Spieler.' : 'Du eröffnest einen Bauernskat-Tisch für zwei.'} Zum Beitreten ist es egal, welches Spiel gerade offen ist: Der Code führt an den richtigen Tisch.</p>}
       <div className="row">
         <button className="primary" disabled={!name || !!busy || serverMissing} onClick={() => void host()}>
           Tisch eröffnen
@@ -191,7 +191,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}
       <p className="small">
-        {c.way === 'server' && c.secret ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} {game !== 'skat' && 'Bis zu sieben können mitspielen, ab fünf wird reihum ausgesetzt. '}Freie Plätze übernehmen Computer. Wer die Verbindung verliert,
+        {c.way === 'server' && c.secret ? 'Der Server spielt die Partie, alle verbinden sich mit dem Code.' : 'Der Gastgeber spielt die Partie auf seinem Gerät, die anderen verbinden sich mit dem Code.'} {!game && 'Bis zu sieben können mitspielen, ab fünf wird reihum ausgesetzt. '}{game !== 'bauernskat' && 'Freie Plätze übernehmen Computer. '}Wer die Verbindung verliert,
         wird vertreten, bis er wieder da ist.
       </p>
       <div className="row end">

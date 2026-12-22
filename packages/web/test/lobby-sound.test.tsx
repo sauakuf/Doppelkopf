@@ -12,6 +12,7 @@ import { DEFAULT_PREFS } from '../src/prefs';
 import { PrefsCtx } from '../src/prefs-context';
 import { OnlineClient, OnlineHost } from '../src/components/OnlineGame';
 import { SkatOnlineHost } from '../src/games/skat/SkatOnline';
+import { BauernOnlineHost } from '../src/games/skat/BauernOnline';
 import { HostRoom } from '../src/net/room';
 import { buffered } from '../src/net/transport';
 
@@ -89,6 +90,15 @@ describe('Ton in den echten Warteräumen', () => {
       joinRoom(room, 'Ben');
       expect(play).toHaveBeenCalledTimes(2);
     });
+
+  it('Gastgeber Bauernskat: schon beim ersten Gegner', () => {
+    const room = new HostRoom('Till', noop, { game: 'bauernskat', maxPlayers: 2 });
+    const s = { kind: 'host', room, endpoint: { onError() {}, close() {} }, code: 'ABCDEF', cfg, game: 'bauernskat' } as never;
+    act(() => root.render(<BauernOnlineHost s={s} onLeave={() => {}} />));
+    expect(play).toHaveBeenCalledTimes(0);
+    joinRoom(room, 'Anna');
+    expect(play).toHaveBeenCalledTimes(1);
+  });
 
   it('wartender Mitspieler am Skat-Tisch', () => {
     const room = new HostRoom('Till', noop, { game: 'skat', maxPlayers: 5 });

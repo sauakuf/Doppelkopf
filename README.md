@@ -12,10 +12,15 @@ Aufbau:
 - `server/` – Cloudflare Worker: Online-Tische, Server-Tische, Spielerkonten und Ligen, Push, Statistik
 - `scripts/` – Messwerkzeuge für die Computergegner (Duplikat-Arenen, Eichungen), Aufruf mit `npx vite-node`
 
-Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer,
+Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer oder online,
 erreichbar über Zahnrad → „Spiel wechseln“. Spiellogik in `packages/skat-engine` (eigenes README),
 Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`. Nach dem Ende der Liste oder
 Partie geht es mit „Doch weiterspielen“ weiter; Skat online stimmt ab wie Doppelkopf (`src/more-rounds.ts`).
+
+**Bauernskat online** (`bauern-online.ts`, `BauernOnline.tsx`): genau zwei Menschen, über alle drei Wege (direkt, eigener
+Server, Server-Tisch). Verdeckte Karten der Stapel verlassen den Gastgeber nicht, auch die eigenen nicht (`bauernView`).
+Nach der Ansage wartet die erste Karte 4 Sekunden (`KONTRA_MS`), damit der Gegner Kontra sagen kann. Ein Computer
+zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten lässt. Zählt nicht für die Rangliste.
 
 ## Spiellogik (`@doppelkopf/engine`)
 
@@ -275,6 +280,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   und zeigt bei Tippfehlern die ähnlichste Einstellung (`search` in `src/setting-search.ts`);
   „Tutorial“ bleibt sichtbar, bis die erste Runde zu Ende gespielt ist.
 - Einstellung „Tisch“: Standard oder Kompakt (Gegnerkarten klein und eng gestapelt, kleinerer Stich, mehr Platz für die Hand).
+- `src/speech.ts` – Sprachausgabe des Geräts: sucht die beste deutsche Stimme (oder die in den Einstellungen gewählte).
+- `src/dialect-speech.ts` – Lautschrift je Dialekt, nur fürs Vorlesen; neue Mundart-Sprüche hier mit ergänzen.
 - `src/companions.ts`, `src/companions-dialect.ts` – Begleitfiguren fürs Tutorial (SVG, Stimme fürs Vorlesen):
   sechs hochdeutsche und hinter dem Knopf „Figuren mit Dialekt“ sieben mit Mundart (Kölsch, Plattdeutsch,
   Ruhrpott, Bairisch, Berlinerisch, Sächsisch, Schwäbisch). Die Regeln bleiben Hochdeutsch, die Dialekt-Figuren

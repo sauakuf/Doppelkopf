@@ -26,6 +26,9 @@ import { type OnlineSession, hidden } from './Online';
 import { Loading, lazyNamed } from '../lazy';
 
 const SkatClientGame = lazyNamed(() => import('../games/skat/SkatOnline'), 'SkatClientGame');
+const loadBauernOnline = () => import('../games/skat/BauernOnline');
+const BauernClientGame = lazyNamed(loadBauernOnline, 'BauernClientGame');
+const BauernSecretLobby = lazyNamed(loadBauernOnline, 'BauernSecretLobby');
 const SkatSecretLobby = lazyNamed(() => import('../games/skat/SkatOnline'), 'SkatSecretLobby');
 
 export function inviteText(code: string, cfg: NetConfig) {
@@ -203,23 +206,27 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
         </Dialog>
       </div>
     );
-  if (st.game === 'skat' && st.skat && st.player != null)
+  if (st.game && st.skat && st.player != null) {
+    const Game = st.game === 'skat' ? SkatClientGame : BauernClientGame;
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
-        <SkatClientGame s={s} st={{ ...st, player: st.player }} onLeave={leave} />
+        <Game s={s} st={{ ...st, player: st.player }} onLeave={leave} />
       </Loading>
     );
+  }
   if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
-  if (s.secret && st.player === 0 && st.game === 'skat')
+  if (s.secret && st.player === 0 && st.game) {
+    const Lobby = st.game === 'skat' ? SkatSecretLobby : BauernSecretLobby;
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
-        <SkatSecretLobby s={s} names={st.lobby} onLeave={leave} />
+        <Lobby s={s} names={st.lobby} onLeave={leave} />
       </Loading>
     );
+  }
   if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} />;
   return (
     <div className="app">
-      <Dialog title={`${st.game === 'skat' ? 'Skat-Tisch' : 'Tisch'} ${s.code}`}>
+      <Dialog title={`${st.game === 'skat' ? 'Skat-Tisch' : st.game === 'bauernskat' ? 'Bauernskat-Tisch' : 'Tisch'} ${s.code}`}>
         <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : st.player === -1 ? 'Du bist als Zuschauer verbunden.' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">

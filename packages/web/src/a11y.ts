@@ -145,14 +145,14 @@ export function useTableNews(table: Table, prefs: Prefs): { lines: { id: number;
     setLines((old) => [...old, ...news.map((n) => ({ id: ++seq, text: n.text }))].slice(-6));
     if (prefs.speech) {
       const say = news.filter((n) => spoken(n, prefs)).map((n) => n.text);
-      if (say.length) speak(say.join(' '), prefs.speechRate);
+      if (say.length) speak(say.join(' '), prefs.speechRate, false, prefs.speechVoice);
     }
   }, [table, prefs]);
   // Beim Verlassen des Tisches nicht weiterreden.
   useEffect(() => () => stopSpeaking(), []);
   const say = (text: string) => {
     setLines((old) => [...old, { id: ++seq, text }].slice(-6));
-    if (prefs.speech) speak(text, prefs.speechRate, true);
+    if (prefs.speech) speak(text, prefs.speechRate, true, prefs.speechVoice);
   };
   const repeat = () => {
     const last = lines[lines.length - 1];

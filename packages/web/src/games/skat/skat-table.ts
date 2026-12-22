@@ -212,12 +212,19 @@ export function bauernBotMove(t: BauernTable): BauernAction | null {
   return bauernBotAction(t.game, 1, t.level, createRng(t.seed + t.game.actions.length * 7919));
 }
 
-/** Der Mensch (Sitz 0) ist mit seiner letzten Karte am Zug: der einzig mögliche Zug. Sonst null. */
-export function bauernLastCard(t: BauernTable): BauernAction | null {
+/** Pause, bevor ein Computer zieht (negativ: niemand muss ziehen). */
+export function bauernDelay(g: BauernState): number {
+  if (g.phase === 'finished') return -1;
+  if (g.phase === 'playing' && g.tricks.length > 0 && (g.currentTrick?.plays.length ?? 0) === 0) return 1300;
+  return 750;
+}
+
+/** Der Mensch auf Sitz `seat` ist mit seiner letzten Karte am Zug: der einzig mögliche Zug. Sonst null. */
+export function bauernLastCard(t: BauernTable, seat: BauernSeat = 0): BauernAction | null {
   const g = t.game;
-  if (g.phase !== 'playing' || g.turn !== 0) return null;
-  const left = g.stacks[0]!.flatMap((st) => [st.top, st.bottom]).filter((c) => c !== null);
-  return left.length === 1 ? { type: 'play', seat: 0, card: cardId(left[0]!) } : null;
+  if (g.phase !== 'playing' || g.turn !== seat) return null;
+  const left = g.stacks[seat]!.flatMap((st) => [st.top, st.bottom]).filter((c) => c !== null);
+  return left.length === 1 ? { type: 'play', seat, card: cardId(left[0]!) } : null;
 }
 
 export function bauernNextGame(t: BauernTable): BauernTable {
@@ -235,6 +242,9 @@ function bauernDeal(t: BauernTable): BauernTable {
   const dealer = (t.game.config.dealer === 0 ? 1 : 0) as BauernSeat;
   return { ...t, seed, game: createBauernGame(defaultBauernConfig(dealer, t.rules), dealBauern(seed)) };
 }
+
+/** Auswahl der Spiele je Partie (0 = ohne Ende). */
+export const BAUERN_GAMES = [6, 10, 20, 0] as const;
 
 /** Auswahl beim Weiterspielen nach dem Ende der Partie (Anzahl weiterer Spiele). */
 export const BAUERN_MORE_GAMES = [2, 6, 10, 20] as const;

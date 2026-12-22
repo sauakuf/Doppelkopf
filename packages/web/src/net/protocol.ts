@@ -16,6 +16,10 @@ export interface WatchInfo {
   watchAllowed?: boolean;
 }
 
+/** Spiele am Online-Tisch neben Doppelkopf (ohne Angabe läuft Doppelkopf). */
+export type CardGame = 'skat' | 'bauernskat';
+export const cardGame = (x: unknown): CardGame | undefined => (x === 'skat' || x === 'bauernskat' ? x : undefined);
+
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =
   /**
@@ -66,8 +70,8 @@ export type ToHost =
 export type ToClient =
   /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
   /** Zuschauer bekommen `player` -1. */
-  | { t: 'welcome'; player: number; game?: 'skat' }
-  | ({ t: 'lobby'; names: string[]; game?: 'skat' } & WatchInfo)
+  | { t: 'welcome'; player: number; game?: CardGame }
+  | ({ t: 'lobby'; names: string[]; game?: CardGame } & WatchInfo)
   | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
   | { t: 'emoji'; player: number; e: string }
   /** Chatzeilen (neue einzeln, nach dem Zurückkommen die letzten zusammen); `id` zählt hoch, doppelte werden verworfen. */

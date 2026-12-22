@@ -11,7 +11,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     dialect: 'Kölsch',
     tagline: 'Funkenmariechen im Ruhestand. Spielt Doppelkopp im Brauhaus und findet alles halb so wild.',
     hello: 'Hallo, Jeckche! Setz dich bei mir, mer spille jetz Doppelkopp. Dat es janz einfach, wirste sinn.',
-    voice: { pitch: 1.15, rate: 1.05 },
+    voice: { pitch: 1.15, rate: 1.05, gender: 'w' },
     asides: {
       blatt: 'Zwölf Kaate kriss do, un jede Kaat jitt et zweimol. Dröm heiß dat Spill jo och Doppelkopp.',
       punkte: 'Zälle muss mer künne: 240 Auge sin em Spill, un Re bruch 121 dovun.',
@@ -48,7 +48,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     dialect: 'Plattdeutsch',
     tagline: 'Aus Ostfriesland, immer mit Tee und Friesennerz. Sagt wenig, aber jedes Wort sitzt.',
     hello: 'Moin! Ik bün Frauke. Kumm man rin un sett di dal, wi speelt nu Doppelkopp. Dat is gor nich so swoor.',
-    voice: { pitch: 0.95, rate: 0.9 },
+    voice: { pitch: 0.95, rate: 0.9, gender: 'w' },
     asides: {
       blatt: 'Twalf Korten kriggst du, un jede Kort gifft dat twee Mol. Doröm heet dat ja Doppelkopp.',
       punkte: 'Tellen muttst du könen: 240 Oogen sünd in’t Spill, un Re bruukt 121 dorvun.',
@@ -85,7 +85,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     dialect: 'Ruhrpott',
     tagline: 'Ex-Bergmann aus dem Pott. Hat unter Tage Doppelkopp gelernt und sagt, was Sache ist.',
     hello: 'Glück auf! Ich bin der Jupp. Komma bei mich bei, wir spieln getz Doppelkopp. Dat krisse schomma hin.',
-    voice: { pitch: 0.75, rate: 1.0 },
+    voice: { pitch: 0.75, rate: 1.0, gender: 'm' },
     asides: {
       blatt: 'Zwölf Kaatn krisse, un jede gibbet zweima. Deswegn heißt dat ja Doppelkopp, woll?',
       punkte: 'Zählen musse können: 240 Augen sind im Spiel, un Re braucht 121 davon.',
@@ -120,7 +120,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     dialect: 'Bairisch',
     tagline: 'Bedienung im Biergarten mit Brezn in der Hand. Herzlich, schlagfertig und unschlagbar im Kopfrechnen.',
     hello: 'Servus! Hock di her, mia spuin jetz an Doppelkopf. Des is gar ned so schwaar, wirst scho seng.',
-    voice: { pitch: 1.1, rate: 1.0 },
+    voice: { pitch: 1.1, rate: 1.0, gender: 'w', region: 'AT' },
     asides: {
       blatt: 'Zwölf Kartn kriagst, und a jede gibt’s zwoamoi. Drum hoaßt’s Doppelkopf, gell.',
       punkte: 'Zähln muasst scho kenna: 240 Augn san im Spui, und Re braucht 121 davo.',
@@ -156,7 +156,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     dialect: 'Berlinerisch',
     tagline: 'Betreibt einen Späti in Kreuzberg. Große Klappe, großes Herz, Schiebermütze immer auf.',
     hello: 'Na, wat is? Setz dir hin, ick zeig dir dit mit’m Doppelkopp. Is keene Hexerei, wirste sehn.',
-    voice: { pitch: 0.9, rate: 1.12 },
+    voice: { pitch: 0.9, rate: 1.12, gender: 'm' },
     asides: {
       blatt: 'Zwölf Karten kriegste, und jede jibt’s zweimal. Deswejen heeßt dit ja Doppelkopp.',
       punkte: 'Zählen musste könn: 240 Oogen sind im Spiel, und Re braucht 121 davon.',
@@ -194,7 +194,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     dialect: 'Sächsisch',
     tagline: 'Aus Dresden, mit Dauerwelle und Kaffeekanne. Hat für jede Lage einen Spruch und immer Kuchen dabei.',
     hello: 'Nu gugge ma da! Setz disch hin, mir mach’n jetz Doppelkopp. Das is gar ni so schwer, gloob’s mir.',
-    voice: { pitch: 1.2, rate: 0.95 },
+    voice: { pitch: 1.2, rate: 0.95, gender: 'w' },
     asides: {
       blatt: 'Zwölf Kaartn griechste, un jede gibbts zweimal. Drum heeßt das ja Doppelkopp, nu.',
       punkte: 'Zähln musste gönn: 240 Oochn sin im Spiel, un Re brauch 121 dorvon.',
@@ -231,7 +231,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     dialect: 'Schwäbisch',
     tagline: 'Tüftler aus Stuttgart, macht die Kehrwoche pünktlich und spielt sparsam: Keine Karte wird verschenkt.',
     hello: 'Griaß Gott! I ben dr Gottlob. Hock di na, mir schpielet jetzt Doppelkopf. Des isch gar net so schwär, glaub mr’s.',
-    voice: { pitch: 0.85, rate: 0.95 },
+    voice: { pitch: 0.85, rate: 0.95, gender: 'm' },
     asides: {
       blatt: 'Zwölf Karta kriagsch, ond jede gibt’s zwoimol. Drom hoißt des Schpiel jo Doppelkopf.',
       punkte: 'Zähla muasch kenna: 240 Auga send em Schpiel, ond Re brauchd 121 drvo.',

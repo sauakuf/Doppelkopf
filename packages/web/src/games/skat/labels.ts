@@ -66,7 +66,7 @@ export function bauernResultText(r: BauernResult, name: (s: number) => string, d
   if (r.type === 'eingepasst') return 'Beide haben gepasst. Neu geben.';
   if (r.type === 'ramsch') {
     const loser = r.eyes[0] > r.eyes[1] ? 0 : r.eyes[1] > r.eyes[0] ? 1 : null;
-    return loser === null ? 'Ramsch: Gleichstand.' : `Ramsch: ${name(loser)} ${loser === 0 ? 'verlierst' : 'verliert'} mit ${r.eyes[loser]} Augen.`;
+    return loser === null ? 'Ramsch: Gleichstand.' : `Ramsch: ${name(loser)} ${name(loser) === 'Du' ? 'verlierst' : 'verliert'} mit ${r.eyes[loser]} Augen.`;
   }
   const who = name(r.declarer!);
   const du = who === 'Du';

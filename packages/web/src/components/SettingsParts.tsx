@@ -9,6 +9,7 @@ import { faceSrc } from '../table-info';
 import { useTick } from '../hooks';
 import { pushServerGuess, usePush } from '../push';
 import { setStatsEnabled, statsEnabled } from '../usage-stats';
+import { rankVoices, speak, useVoices } from '../speech';
 import { errorReportsEnabled, setErrorReportsEnabled } from '../error-report';
 
 
@@ -234,6 +235,34 @@ export function ErrorsToggle() {
         Stürzt das Spiel ab, geht eine kurze technische Fehlermeldung (Fehlertext, Stelle im Programm, Browser) an unseren Server, damit wir den Fehler beheben können. Ohne
         Namen und ohne Karten. Du kannst das hier jederzeit ausschalten.
       </p>
+    </>
+  );
+}
+
+/** Auswahl der Vorlesestimme aus den deutschen Stimmen des Geräts, beste zuerst. Gilt am Tisch und im Tutorial. */
+export function VoicePicker({ prefs, update }: { prefs: Prefs; update: (p: Partial<Prefs>) => void }) {
+  const voices = rankVoices(useVoices());
+  // Eine auf einem anderen Gerät gewählte Stimme gibt es hier vielleicht nicht: dann gilt „Automatisch“.
+  const chosen = voices.some((v) => v.voiceURI === prefs.speechVoice) ? prefs.speechVoice : '';
+  return (
+    <>
+      <label className="field">
+        Stimme
+        <select value={chosen} onChange={(e) => update({ speechVoice: e.target.value })} style={{ minWidth: 0, maxWidth: '65%' }}>
+          <option value="">Automatisch, passend zur Figur</option>
+          {voices.map((v) => (
+            <option key={v.voiceURI} value={v.voiceURI}>
+              {v.name}
+              {v.localService ? '' : ' (online)'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="field-note">
+        {voices.length === 0 ? 'Auf diesem Gerät ist keine deutsche Stimme zu finden. ' : ''}
+        Gilt am Tisch und im Tutorial.{voices.some((v) => !v.localService) ? ' Bei „online“ geht der vorgelesene Text zum Sprechen an den Anbieter des Browsers.' : ''}
+      </p>
+      <button onClick={() => speak('Flauschiger Fuchs legt Kreuz Dame. Du bekommst den Stich, 25 Augen. Du bist am Zug.', prefs.speechRate, true, prefs.speechVoice)}>Probe anhören</button>
     </>
   );
 }

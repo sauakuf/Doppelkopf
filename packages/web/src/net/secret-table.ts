@@ -3,6 +3,8 @@ import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Link } from './transport';
+import type { CardGame } from './protocol';
+import { BAUERN_PLAYERS, BauernHostCore, type SavedBauernCore, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../games/skat/bauern-online';
 import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
@@ -37,11 +39,12 @@ export interface FinishedGame {
 /** Gespeicherter Server-Tisch (nur laufende Spiele; die Wartephase wird nicht gespeichert). */
 export interface SavedSecret {
   v: 1;
-  /** Skat statt Doppelkopf (dann steht der Stand in `skat`). */
-  game?: 'skat';
+  /** Skat oder Bauernskat statt Doppelkopf (dann steht der Stand in `skat` bzw. `bauern`). */
+  game?: CardGame;
   room: SavedRoom;
   core?: SavedCore;
   skat?: SavedSkatCore;
+  bauern?: SavedBauernCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
 }
@@ -54,6 +57,8 @@ export class SecretTable {
   core: HostCore | null = null;
   /** Skat-Tisch (wenn mit `game: 'skat'` eröffnet). */
   skat: SkatHostCore | null = null;
+  /** Bauernskat-Tisch (wenn mit `game: 'bauernskat'` eröffnet). Zählt nicht für die Rangliste. */
+  bauern: BauernHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -67,7 +72,7 @@ export class SecretTable {
     /** Stand speichern (gebündelt, höchstens alle 1,5 s), damit ein Update des Servers das Spiel nicht beendet. */
     private save?: (s: SavedSecret) => void,
     /** Welches Spiel (ohne Angabe Doppelkopf). */
-    readonly game?: 'skat',
+    readonly game?: CardGame,
   ) {
     this.lastSeen = clock.now();
     this.room = new HostRoom(
@@ -81,7 +86,14 @@ export class SecretTable {
         withdraw() {},
         presence() {},
         start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown, seats?: number) => {
-          if (this.core || this.skat) return;
+          if (this.core || this.skat || this.bauern) return;
+          if (this.game === 'bauernskat') {
+            const names = this.room.names();
+            if (names.length !== BAUERN_PLAYERS) return;
+            this.humans = new Set(names);
+            this.wireBauern(new BauernHostCore(this.room, newOnlineBauernTable(names, { rules: sanitizeBauernRules(rules), games: sanitizeBauernGames(rounds) }), this.clock));
+            return;
+          }
           if (this.game === 'skat') {
             const r = [2, 4, 8, 12].includes(rounds) ? rounds : 4;
             const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(rules), rounds: r, level: sanitizeSkatLevel(level), tips: Array.isArray(tips) && tips.length > 0, variant: sanitizeSkatVariant(variant) }), this.clock);
@@ -95,7 +107,7 @@ export class SecretTable {
           this.wire(core);
         },
       },
-      { remoteHost: true, ...(game === 'skat' ? { game, maxPlayers: SKAT_MAX_PLAYERS } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
+      { remoteHost: true, ...(game ? { game, maxPlayers: game === 'skat' ? SKAT_MAX_PLAYERS : BAUERN_PLAYERS } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
   }
 
@@ -121,6 +133,12 @@ export class SecretTable {
       });
     };
     this.skat = skat;
+    this.scheduleSave();
+  }
+
+  private wireBauern(bauern: BauernHostCore) {
+    bauern.subscribe(() => this.scheduleSave());
+    this.bauern = bauern;
     this.scheduleSave();
   }
 
@@ -151,6 +169,7 @@ export class SecretTable {
   /** Stand zum Speichern, oder null, solange das Spiel noch nicht begonnen hat. */
   snapshot(): SavedSecret | null {
     if (this.skat) return { v: 1, game: 'skat', room: this.room.snapshot(), skat: this.skat.snapshot(), humans: [...this.humans] };
+    if (this.bauern) return { v: 1, game: 'bauernskat', room: this.room.snapshot(), bauern: this.bauern.snapshot(), humans: [...this.humans] };
     if (!this.core) return null;
     return { v: 1, room: this.room.snapshot(), core: this.core.snapshot(), humans: [...this.humans] };
   }
@@ -158,10 +177,11 @@ export class SecretTable {
   /** Gespeicherten Tisch fortsetzen: Alle Teilnehmer kommen mit ihrem Kennzeichen an ihren Platz zurück. */
   static restore(saved: SavedSecret, clock: CoreClock, onGame?: (g: FinishedGame) => void, push?: RoomNotify['push'], save?: (s: SavedSecret) => void): SecretTable {
     if (saved?.v !== 1) throw new Error('Unbekannter Tischstand');
-    const t = new SecretTable(clock, onGame, push, save, saved.game === 'skat' ? 'skat' : undefined);
+    const t = new SecretTable(clock, onGame, push, save, saved.game);
     t.room.restore(saved.room);
     t.humans = new Set(saved.humans);
     if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
+    else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -220,6 +240,7 @@ export class SecretTable {
   stop() {
     this.core?.stop();
     this.skat?.stop();
+    this.bauern?.stop();
     if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
     this.saveTimer = null;
     this.save = undefined;

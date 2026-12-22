@@ -9,7 +9,8 @@ import { computeBotAction } from '../bot-client';
 import { GameScreen } from './GameScreen';
 import { SpeakerIcon } from './SpeakerIcon';
 import { SettingsButton } from './Settings';
-import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, canSpeak, companionById, loadCompanion, saveCompanion, speak, stopSpeaking } from '../companions';
+import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, type SpeechPart, companionById, loadCompanion, saveCompanion, speak } from '../companions';
+import { speechSupported as canSpeak, stopSpeaking } from '../speech';
 
 /** Zeichnung einer Begleitfigur. Die SVG-Inhalte sind feste Daten aus companions.ts. */
 export function Avatar({ c, className }: { c: Companion; className?: string }) {
@@ -17,10 +18,10 @@ export function Avatar({ c, className }: { c: Companion; className?: string }) {
 }
 
 /** Vorlesen-Knopf; liest den Text mit der Stimme der Figur. */
-function ReadButton({ text, c }: { text: () => string; c: Companion | null }) {
+function ReadButton({ text, c, voice }: { text: () => SpeechPart[]; c: Companion | null; voice: string }) {
   if (!canSpeak()) return null;
   return (
-    <button type="button" className="read" onClick={() => speak(text(), c)} title="Vorlesen">
+    <button type="button" className="read" onClick={() => speak(text(), c, voice)} title="Vorlesen">
       <SpeakerIcon className="read-icon" /> Vorlesen
     </button>
   );
@@ -64,6 +65,19 @@ function CompanionPicker({ choice, onPick }: { choice: CompanionChoice | null; o
       </div>
     </>
   );
+}
+
+/** Vorlesetext einer Seite: Sprüche der Figur getrennt vom Hochdeutschen, ohne Knöpfe und bloße Kartennummern. */
+export function pageParts(page: HTMLElement | null): SpeechPart[] {
+  return [...(page?.children ?? [])]
+    .filter((el) => !el.classList.contains('row'))
+    .map((el) => ({
+      text: ((el as HTMLElement).innerText ?? el.textContent ?? '')
+        .split('\n')
+        .filter((l) => !/^\s*\d+\.\s*$/.test(l))
+        .join('\n'),
+      dialect: el.classList.contains('hello'),
+    }));
 }
 
 export { TutorialOffer, tutorialOffered } from './TutorialOffer';
@@ -469,6 +483,7 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
         : 'Jetzt mit Sonderpunkten. Die Karten der anderen sind verdeckt, du kannst sie aber aufdecken. Ansagen sind erlaubt. '
       : '');
   const tipText = showTips ? intro + hint.text : '';
+  const tipParts = (): SpeechPart[] => [{ text: cheer ?? '', dialect: true }, { text: tipText.slice(cheer?.length ?? 0) }];
   useEffect(() => {
     setNudgeWeiter(false);
     if (!mustRead) return;
@@ -479,8 +494,10 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
   }, [mustRead, g.tricks.length]);
   const thinking = myTurn && pro?.key !== proKey;
   useEffect(() => {
-    if (autoRead && tipText && !thinking) speak(tipText, companion);
-  }, [autoRead, tipText, thinking, companion]);
+    if (autoRead && tipText && !thinking) speak(tipParts(), companion, prefs.speechVoice);
+    // tipParts gehört zu tipText.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRead, tipText, thinking, companion, prefs.speechVoice]);
   return (
     <GameScreen
       ctl={ctl}
@@ -512,7 +529,7 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
                 <p>{intro + hint.text}</p>
               </div>
               <div className="row end">
-                <ReadButton text={() => intro + hint.text} c={companion} />
+                <ReadButton text={tipParts} c={companion} voice={prefs.speechVoice} />
                 {mustRead && (
                   <button className={`primary${nudgeWeiter ? ' nudge-weiter' : ''}`} autoFocus onClick={() => setReadTricks(g.tricks.length)}>
                     Weiter
@@ -540,12 +557,12 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
   const companion = companionById(choice?.id ?? null);
   const autoRead = !!choice?.autoRead;
   const pageRef = useRef<HTMLDivElement>(null);
-  const pageText = () => pageRef.current?.innerText ?? '';
+  const pageText = () => pageParts(pageRef.current);
   useEffect(() => {
     stopSpeaking();
-    if (autoRead && (step.kind === 'lesson' || step.kind === 'done')) speak(pageText(), companion);
+    if (autoRead && (step.kind === 'lesson' || step.kind === 'done')) speak(pageText(), companion, prefs.speechVoice);
     return stopSpeaking;
-  }, [index, autoRead, companion, step.kind]);
+  }, [index, autoRead, companion, step.kind, prefs.speechVoice]);
   const next = () => setIndex((i) => Math.min(i + 1, STEPS.length - 1));
   const back = () => setIndex((i) => Math.max(i - 1, 0));
   const exit = <button onClick={onExit}>Tutorial beenden</button>;
@@ -603,7 +620,7 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
                 saveCompanion(c);
                 setChoice(c);
                 const fig = companionById(c.id);
-                if (fig && c.autoRead) speak(fig.hello, fig);
+                if (fig && c.autoRead) speak([{ text: fig.hello, dialect: true }], fig, prefs.speechVoice);
                 next();
               }}
             />
@@ -617,7 +634,7 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
                 {step.lesson.body}
               </div>
               <div className="row end">
-                <ReadButton text={pageText} c={companion} />
+                <ReadButton text={pageText} c={companion} voice={prefs.speechVoice} />
                 <button onClick={back}>
                   Zurück
                 </button>
@@ -657,7 +674,7 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
               </ul>
               <p>Tipps findest du dort keine mehr. Viel Spaß!</p>
               <div className="row end">
-                <ReadButton text={pageText} c={companion} />
+                <ReadButton text={pageText} c={companion} voice={prefs.speechVoice} />
                 <button onClick={() => setIndex(0)}>Noch einmal von vorn</button>
                 <button onClick={() => setIndex(PUZZLE_STEP)}>Übungsaufgaben</button>
                 <button className="primary" autoFocus onClick={onExit}>
