@@ -25,6 +25,8 @@ const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
 const SkatApp = lazyNamed(() => import('./games/skat/SkatApp'), 'SkatApp');
 const BauernOnlineHost = lazyNamed(() => import('./games/skat/BauernOnline'), 'BauernOnlineHost');
 const SkatOnlineHost = lazyNamed(() => import('./games/skat/SkatOnline'), 'SkatOnlineHost');
+const StApp = lazyNamed(() => import('./games/stiche/StApp'), 'StApp');
+const StOnlineHost = lazyNamed(() => import('./games/stiche/StOnline'), 'StOnlineHost');
 
 export default function App() {
   const { prefs, update } = usePrefs();
@@ -68,12 +70,16 @@ export default function App() {
     <PrefsCtx.Provider value={prefs}>
       <PrefsUpdateCtx.Provider value={update}>
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
-      {game !== 'doppelkopf' && !online ? (
+      {game === 'stiche' && !online ? (
+        <StApp paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+      ) : game !== 'doppelkopf' && game !== 'stiche' && !online ? (
         <SkatApp game={game} paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
         <SkatOnlineHost s={online} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'host' && online.game === 'bauernskat' ? (
         <BauernOnlineHost s={online} onLeave={() => setOnline(null)} />
+      ) : online?.kind === 'host' && online.game === 'stiche' ? (
+        <StOnlineHost s={online} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'host' ? (
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'client' ? (

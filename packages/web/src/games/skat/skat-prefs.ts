@@ -3,17 +3,18 @@ import { readJson, readText, writeJson, writeText } from '../../storage';
 import type { SkatDeck } from './cards';
 
 /** Welches Spiel die App zeigt. Doppelkopf bleibt der Standard. */
-export type GameChoice = 'doppelkopf' | 'skat' | 'bauernskat';
+export type GameChoice = 'doppelkopf' | 'skat' | 'bauernskat' | 'stiche';
 const GAME_KEY = 'doppelkopf.game.v1';
 export const GAMES: readonly { id: GameChoice; name: string; text: string }[] = [
   { id: 'doppelkopf', name: 'Doppelkopf', text: 'Zu viert, 48 Karten.' },
   { id: 'skat', name: 'Skat', text: 'Zu dritt gegen zwei Computer, mit Reizen und Skat.' },
   { id: 'bauernskat', name: 'Bauernskat', text: 'Zu zweit gegen den Computer oder online, mit offenen Stapeln.' },
+  { id: 'stiche', name: 'Stiche ansagen', text: 'Zu dritt bis zu sechst, gegen Computer oder online: Sag vorher, wie viele Stiche du machst.' },
 ];
 
 export function loadGameChoice(): GameChoice {
   const v = readText(GAME_KEY);
-  return v === 'skat' || v === 'bauernskat' ? v : 'doppelkopf';
+  return GAMES.find((g) => g.id === v)?.id ?? 'doppelkopf';
 }
 
 export const saveGameChoice = (g: GameChoice): void => writeText(GAME_KEY, g);

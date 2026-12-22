@@ -7,6 +7,7 @@ Aufbau:
 
 - `packages/engine` – Spiellogik Doppelkopf mit Tests und Computergegnern
 - `packages/skat-engine` – Spiellogik Skat und Bauernskat
+- `packages/stiche-engine` – Spiellogik „Stiche ansagen“ mit Computergegnern
 - `packages/core` – spielunabhängige Bausteine (Zufall, Rangliste, Fehler)
 - `packages/web` – Oberfläche (Vite + React), zugleich die Capacitor-Apps für Android und iOS
 - `server/` – Cloudflare Worker: Online-Tische, Server-Tische, Spielerkonten und Ligen, Push, Statistik
@@ -21,6 +22,15 @@ Partie geht es mit „Doch weiterspielen“ weiter; Skat online stimmt ab wie Do
 Server, Server-Tisch). Verdeckte Karten der Stapel verlassen den Gastgeber nicht, auch die eigenen nicht (`bauernView`).
 Nach der Ansage wartet die erste Karte 4 Sekunden (`KONTRA_MS`), damit der Gegner Kontra sagen kann. Ein Computer
 zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten lässt. Zählt nicht für die Rangliste.
+
+**Stiche ansagen** (frei bekannt als „Oh Hell“): 3 bis 6 Spieler, 52 Karten (2 bis 6 als eigene Bilder aus den Siebenern
+gebaut). Jeder sagt seine Stiche an, Punkte gibt es fürs genaue Treffen. Spiellogik in `packages/stiche-engine`
+(`game.ts` ein Spiel, `match.ts` die Partie, `bot.ts` Computer), Oberfläche in `packages/web/src/games/stiche`. Online über
+alle drei Wege mit Computern auf freien Plätzen, fremde Hände sind Platzhalter (`stViewFor`). Einstellbar: Wertung,
+„Ansagen dürfen nicht aufgehen“, Trumpf, Kartenzahl je Spiel. Zählt nicht für die Rangliste.
+Computer: `leicht` nach Faustregel, `mittel` mit 6 und `schwer` mit 120 Probespielen je Zug, alle nur mit Tischwissen.
+Messung mit `scripts/stiche-arena.ts`, Punkte je Spiel mehr als die Stufe darunter (3/4/6 Spieler, 80–90 Blätter):
+Mittel +1,3/+0,6/+1,7, Schwer +1,3/+0,8/+0,6 (Messfehler 0,2–0,4).
 
 ## Spiellogik (`@doppelkopf/engine`)
 

@@ -1124,3 +1124,74 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .reload-note { position: fixed; left: 50%; top: max(64px, env(safe-area-inset-top)); transform: translateX(-50%); background: #1d5537; color: #fff; padding: 8px 14px; border-radius: 10px; z-index: 60; font-size: 0.875rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
 /* Handy: Der zusätzliche Knopf soll die Kopfzeile nicht um eine Zeile höher machen. */
 @media (max-width: 600px) { .tools:has(.reload-cards) { gap: 5px; } }
+
+/* ---- Stiche ansagen ---- */
+.table.stiche { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'info' 'top' 'mid' 'me'; grid-template-rows: auto auto 1fr auto; }
+/* Bis zu fünf Mitspieler reihum in einer Reihe, auf dem Handy höchstens drei nebeneinander. */
+.st-opps { grid-area: top; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.st-opps .lvl-btn { min-height: 32px; margin: -5px 0; }
+.st-mine { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: center; }
+.table.stiche .me > .panel { backdrop-filter: blur(16px); }
+.st-opps.n2 { --cols: 2; } .st-opps.n3 { --cols: 3; } .st-opps.n4 { --cols: 4; } .st-opps.n5 { --cols: 5; }
+.st-opps .seatinfo { flex: 0 1 min(220px, calc((100% - (var(--cols) - 1) * 6px) / var(--cols))); flex-direction: column; flex-wrap: nowrap; border-radius: 12px; gap: 2px; padding: 5px 6px; }
+.st-opps .seatinfo b { line-height: 1.15; overflow-wrap: anywhere; }
+.st-bid { font-variant-numeric: tabular-nums; }
+.st-bid.hit { background: #1d5537; color: #fff; }
+.st-bid.over { background: #8c2a1a; color: #fff; }
+[data-profile='farbenblind'] .st-bid.hit { background: #0062a8; }
+[data-profile='farbenblind'] .st-bid.over { background: #8a4500; }
+.st-mid { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 4vw, 48px); width: 100%; }
+.st-trump { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: calc(var(--cw) * 1.2); text-align: center; }
+.st-trump img { display: block; width: calc(var(--cw) * 0.8); border-radius: 5px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+.st-trick { --slot: calc(var(--cw) * 0.95); display: grid; grid-template-columns: repeat(var(--cols), var(--slot)); gap: 8px 12px; }
+.st-trick.n3 { --cols: 3; } .st-trick.n4 { --cols: 4; } .st-trick.n5 { --cols: 5; } .st-trick.n6 { --cols: 6; }
+.st-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.st-slot .small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+.st-slot .tc { position: static; width: var(--slot); }
+.st-empty { width: var(--slot); aspect-ratio: 208 / 296; border: 2px dashed var(--line); border-radius: 6px; }
+.st-trick.done .tc:not(.best) { filter: brightness(0.8); }
+.st-bids button { min-width: 48px; padding: 8px 10px; font-weight: 700; font-size: 1.125rem; }
+.st-result table { width: 100%; border-collapse: collapse; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.st-result th, .st-result td { padding: 3px 8px; text-align: right; font-weight: 400; }
+.st-result thead th { color: var(--muted); font-size: 0.875rem; }
+.st-result th:first-child { text-align: left; }
+.st-result td { white-space: nowrap; }
+.st-result .mine > * { font-weight: 700; background: var(--panel-soft); }
+.st-sheet { overflow-x: auto; }
+.st-sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.st-sheet th, .st-sheet td { padding: 5px 6px; text-align: center; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
+.st-sheet thead th { vertical-align: bottom; font-size: 0.875rem; line-height: 1.15; }
+.st-sheet td .small { display: block; white-space: nowrap; }
+.st-sheet .hit { background: rgba(29, 85, 55, 0.12); }
+.st-sheet tfoot > tr > * { border-top: 2px solid rgba(34, 29, 20, 0.4); border-bottom: 0; }
+@media (max-width: 600px) {
+  .st-opps.n4 { --cols: 2; } .st-opps.n5 { --cols: 3; }
+  .st-opps .seatinfo { font-size: min(0.875rem, 3.8vw); padding: 4px; gap: 1px; }
+  .st-opps .seatinfo .tricks { font-size: 0.8125rem; line-height: 1.2; }
+  /* Platz fürs Ansagen und die Abrechnung: leere Stichplätze weg; wer wie viele Stiche hat, steht dann in der Tabelle. */
+  .table.stiche.bidding .st-trick, .table.stiche.finished .st-opps, .table.stiche.finished .st-mine { display: none; }
+  .st-mine > .seatinfo { flex-direction: row; padding: 2px 10px; }
+  .table.stiche .me > .panel { padding: 8px 10px; }
+  .st-bids { flex-wrap: wrap; gap: 6px; }
+  .st-bids button { flex: 0 1 38px; min-width: 38px; padding: 8px 4px; }
+  .st-trick { --slot: min(calc(var(--cw) * 0.95), 17vw); gap: 6px 8px; }
+  .st-trick.n4 { --cols: 2; } .st-trick.n5, .st-trick.n6 { --cols: 3; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .table.stiche .hand { max-width: 100%; }
+  /* Beim Ansagen steht der Trumpf in der Kopfzeile; wer dran ist, zeigt der Rahmen. */
+  .table.stiche.bidding .trickzone, .table.stiche .status, .table.stiche.finished :is(.st-opps, .st-mine, .trickzone) { display: none; }
+  .table.stiche .me > .panel { padding: 6px 12px; }
+  .st-result th, .st-result td { padding-block: 1px; }
+  .st-opps .seatinfo { flex-flow: row wrap; }
+  .st-trick { --slot: calc(var(--cw) * 0.8); }
+}
+/* Niedrige Handys (etwa 360×640): Ansage, Trumpfkarte und Hand sollen ohne Überdecken zusammen passen. */
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-opps .lvl-wrap, .table.stiche.finished .trickzone { display: none; }
+  .st-trump img { width: calc(var(--cw) * 0.6); }
+  .st-trick { --slot: min(calc(var(--cw) * 0.8), 15vw); gap: 2px 8px; }
+  .table.stiche .trickzone { gap: 2px; }
+  .table.stiche .me { gap: 2px; }
+  .table.stiche.bidding .st-trump .small, .table.stiche.bidding .status { display: none; }
+}
