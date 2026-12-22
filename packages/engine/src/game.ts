@@ -1,8 +1,7 @@
-import { IllegalActionError } from '@doppelkopf/core';
-import { type Card, type CardId, type Rank, cardId, createDeck, parseCardId, sameCard, sumEyes } from './cards.js';
-import { createRng, shuffle } from './random.js';
+import { IllegalActionError, clone, createRng, shuffle } from '@doppelkopf/core';
+import { type Card, type CardId, type Rank, cardId, createDeck, parseCardId, sameCard, sumEyes, sameFace } from './cards.js';
 import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex, isKaroAss } from './rules.js';
-import { abortedResult, noGameResult, revokeValue, scoreGame, withAccusations } from './scoring.js';
+import { abortedResult, noGameResult, partyLevel, revokeValue, scoreGame, withAccusations } from './scoring.js';
 import {
   type AccuseSuit,
   ACCUSE_SUITS,
@@ -32,7 +31,6 @@ const fail = (msg: string): never => {
   throw new IllegalActionError(msg);
 };
 
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** Karten je Spieler und damit Anzahl der Stiche: 12 mit Neunen, 10 ohne. */
 export const handSizeFor = (rules: RuleSet): number => (rules.withNines ? 12 : 10);
@@ -532,7 +530,7 @@ function accuse(s: GameState, seat: Seat, accused: Seat, suit: AccuseSuit): void
  * normale Karo-Karten, und Stufen darüber entfallen auch.
  */
 export function pigActivation(s: GameState, seat: Seat, card: Card): 'activate' | 'drop' | null {
-  const p = s.pendingSchweine?.find((x) => x.holder === seat && x.suit === card.suit && x.rank === card.rank);
+  const p = s.pendingSchweine?.find((x) => x.holder === seat && sameFace(x, card));
   if (!p) return null;
   const lower = SCHWEIN_LEVELS[SCHWEIN_LEVELS.indexOf(p.level) - 1];
   const plays = s.currentTrick?.plays ?? [];
@@ -546,8 +544,8 @@ function updatePendingSchweine(s: GameState, seat: Seat, card: Card, hand: Card[
   const what = pigActivation(s, seat, card);
   if (!what) return;
   // Nur die erste der beiden Karten entscheidet (wer sie hält, hat dann noch beide).
-  if (hand.filter((c) => c.suit === card.suit && c.rank === card.rank).length < 2) return;
-  const p = s.pendingSchweine!.find((x) => x.holder === seat && x.suit === card.suit && x.rank === card.rank)!;
+  if (hand.filter((c) => sameFace(c, card)).length < 2) return;
+  const p = s.pendingSchweine!.find((x) => x.holder === seat && sameFace(x, card))!;
   s.pendingSchweine = s.pendingSchweine!.filter((x) => x !== p);
   if (what === 'activate') {
     s.schweine = [...s.schweine, p].sort((a, b) => SCHWEIN_LEVELS.indexOf(b.level) - SCHWEIN_LEVELS.indexOf(a.level));
@@ -580,13 +578,6 @@ function clarifyHochzeit(s: GameState, winner: Seat): void {
 // ---------------------------------------------------------------------------
 // An- und Absagen (TSR 6)
 // ---------------------------------------------------------------------------
-
-/** Höchste Stufe, die eine Partei angesagt hat (-1 = keine Ansage). */
-export function partyLevel(state: GameState, party: Party): number {
-  return state.announcements
-    .filter((a) => a.party === party)
-    .reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
-}
 
 /** Verschiebung der Fristen bei einer Hochzeit (TSR 6.4.2). */
 function deadlineShift(state: GameState): number {

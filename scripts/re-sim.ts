@@ -5,14 +5,13 @@
  * 2. Die echte Verteilung, mehrfach mit „schwer“ durchgespielt.
  * Aufruf: npx vite-node scripts/re-sim.ts <Datei> <Sitz,...> [Verteilungen] [echte Läufe]
  */
-import { readFileSync } from 'node:fs';
 import {
   type Card, type GameState, type Seat, type BotLevel, BOT_TUNING, applyAction, botAction, cardId, createDeck, createGame,
-  createRng, legalAnnouncements, parseCardId, scoreGame,
+  createRng, legalAnnouncements, parseCardId, scoreGame, shuffle,
 } from '../packages/engine/src/index.ts';
-import { decodeShared } from '../packages/web/src/share.ts';
+import { loadShared } from './lib.ts';
 
-const g = await decodeShared(readFileSync(process.argv[2]!, 'utf8'));
+const g = await loadShared(process.argv[2]!);
 const seats = (process.argv[3] ?? '').split(',').map(Number) as Seat[];
 const N = Number(process.argv[4] ?? 300);
 const REAL = Number(process.argv[5] ?? 20);
@@ -29,13 +28,6 @@ function play(hands: Card[][], announcer: Seat | null, level: BotLevel, rng: () 
 }
 
 const real = g.hands.map((h) => h.map(parseCardId));
-const shuffle = <T>(a: T[], rng: () => number) => {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-};
 const fmt = (x: number) => (x >= 0 ? '+' : '') + x.toFixed(2);
 
 for (const seat of seats) {

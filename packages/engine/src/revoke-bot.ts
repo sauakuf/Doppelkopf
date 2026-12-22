@@ -2,8 +2,7 @@ import { cardId } from './cards.js';
 import { canAccuse, trumpScheme } from './game.js';
 import { playSuit } from './rules.js';
 import type { BotLevel } from './smart-bot.js';
-import type { GameAction, GameState, Seat } from './types.js';
-import { SEATS } from './types.js';
+import { type GameAction, type GameState, SEATS, type Seat, allTricks } from './types.js';
 
 /**
  * Falschbedienen, das jeder am Tisch beweisen kann: Ein Spieler hat eine Farbe (oder Trumpf) nicht bedient
@@ -13,7 +12,7 @@ import { SEATS } from './types.js';
 export function provableRevokes(state: GameState): { seat: Seat; trick: number }[] {
   if (!state.contract) return [];
   const scheme = trumpScheme(state);
-  const tricks = [...state.tricks.map((t) => t.plays), ...(state.currentTrick?.plays.length ? [state.currentTrick.plays] : [])];
+  const tricks = allTricks(state).filter((plays) => plays.length > 0);
   const out: { seat: Seat; trick: number }[] = [];
   for (const seat of SEATS) {
     for (let i = 0; i < tricks.length; i++) {
@@ -52,7 +51,7 @@ export function botAccusation(state: GameState, seat: Seat, level: BotLevel): Ga
     if (r.seat === seat) continue;
     if (level === 'mittel' && !coin(state, seat, r.seat, r.trick)) continue;
     // Gerufen wird die ausgespielte Farbe des Stichs.
-    const led = (r.trick === state.tricks.length + 1 ? state.currentTrick! : state.tricks[r.trick - 1]!).plays[0]!.card;
+    const led = allTricks(state)[r.trick - 1]![0]!.card;
     const suit = playSuit(led, trumpScheme(state));
     return { type: 'accuse', seat, accused: r.seat, suit };
   }

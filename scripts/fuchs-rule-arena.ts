@@ -4,18 +4,18 @@
  * wirklich etwas ändert. Aufruf: npx vite-node scripts/fuchs-rule-arena.ts [Blätter] [Start]
  */
 import { DEFAULT_RULES, PROFI_TUNING, type GameState, type Seat, applyAction, botAction, createGame, createRng, dealHands, defaultConfig } from '../packages/engine/src/index.ts';
+import { actorOf } from './lib.ts';
 
 const [n = '50', start = '0'] = process.argv.slice(2);
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
 const FUCHS = (process.env.RULES ?? 'fuchsSafe,fuchsSmear,fuchsPenult,noFuchsLead').split(',');
 // Vergleich: Profi mit Fuchs-Regeln (BASE_OFF) gegen Profi ohne (heute Standard).
 const BASE_OFF = PROFI_TUNING.rulesOff.filter((r) => !FUCHS.includes(r));
-const actor = (s: GameState) => (s.turn ?? (s.contract?.type === 'armut' ? (s.phase === 'armut-geben' ? s.contract.poor : s.contract.partner) : 0)) as Seat;
 
 function play(seed: number, offSeat: (s: Seat) => boolean): GameState {
   let s = createGame({ ...defaultConfig((seed % 4) as Seat), rules }, dealHands(seed, rules));
   while (s.phase !== 'finished') {
-    const seat = actor(s);
+    const seat = actorOf(s);
     PROFI_TUNING.rulesOff = offSeat(seat) ? [...BASE_OFF, ...FUCHS] : BASE_OFF;
     const a = botAction(s, seat, 'profi', createRng(seed * 1009 + s.actions.length * 7919 + seat));
     PROFI_TUNING.rulesOff = BASE_OFF;

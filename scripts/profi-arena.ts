@@ -5,14 +5,13 @@
  * Umgebung: PROFI_A / PROFI_B (JSON, Stellschrauben von PROFI_TUNING je Seite).
  * ONE=1: A sitzt allein unter drei B (jeder Sitz einmal), verglichen mit demselben Blatt nur mit B.
  */
-import { DEFAULT_RULES, GOTT_TUNING, PROFI_TUNING, type BotLevel, type GameState, type Seat, applyAction, botAction, createGame, createRng, dealHands, defaultConfig } from '../packages/engine/src/index.ts';
+import { DEFAULT_RULES, PROFI_TUNING, type BotLevel, type GameState, type Seat, applyAction, botAction, createGame, createRng, dealHands, defaultConfig } from '../packages/engine/src/index.ts';
+import { actorOf } from './lib.ts';
 
 const [a = 'profi', b = 'schwer', n = '100', start = '0'] = process.argv.slice(2);
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
 const BASE = { ...PROFI_TUNING };
 const SIDE = { A: JSON.parse(process.env.PROFI_A ?? '{}'), B: JSON.parse(process.env.PROFI_B ?? '{}') };
-// Stellschrauben für „gott“ (nur Seite A): PROFI_A='{"gott":{"depth":1}}'.
-if (SIDE.A.gott) Object.assign(GOTT_TUNING, SIDE.A.gott);
 
 function play(seed: number, levels: BotLevel[], sideOf: (s: Seat) => 'A' | 'B'): GameState {
   const rng = createRng(seed * 7 + 1);
@@ -20,7 +19,7 @@ function play(seed: number, levels: BotLevel[], sideOf: (s: Seat) => 'A' | 'B'):
   let s = createGame(cfg, dealHands(seed, rules));
   let guard = 0;
   while (s.phase !== 'finished' && guard++ < 500) {
-    const actor = (s.turn ?? (s.contract?.type === 'armut' ? (s.phase === 'armut-geben' ? s.contract.poor : s.contract.partner) : 0)) as Seat;
+    const actor = actorOf(s);
     Object.assign(PROFI_TUNING, BASE, SIDE[sideOf(actor)]);
     const act = botAction(s, actor, levels[actor]!, rng);
     if (!act) throw new Error('keine Aktion ' + s.phase);

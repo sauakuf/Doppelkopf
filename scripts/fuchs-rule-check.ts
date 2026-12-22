@@ -4,7 +4,8 @@
  * werden beide Karten je R-mal mit Profi zu Ende gespielt und die Spielpunkte der eigenen Partei verglichen.
  * Aufruf: npx vite-node scripts/fuchs-rule-check.ts [Blätter] [Start] [R]
  */
-import { DEFAULT_RULES, PROFI_TUNING, type GameState, type Seat, applyAction, botAction, cardId, createGame, createRng, dealHands, defaultConfig } from '../packages/engine/src/index.ts';
+import { DEFAULT_RULES, PROFI_TUNING, type GameState, type Seat, applyAction, botAction, createGame, createRng, dealHands, defaultConfig } from '../packages/engine/src/index.ts';
+import { actorOf } from './lib.ts';
 
 const [n = '50', start = '0', reps = '3'] = process.argv.slice(2);
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
@@ -20,9 +21,8 @@ function act(s: GameState, seat: Seat, rng: () => number, noFuchs = false) {
     PROFI_TUNING.rulesOff = BASE_OFF;
   }
 }
-const actor = (s: GameState) => (s.turn ?? (s.contract?.type === 'armut' ? (s.phase === 'armut-geben' ? s.contract.poor : s.contract.partner) : 0)) as Seat;
 function finish(s: GameState, rng: () => number): GameState {
-  while (s.phase !== 'finished') s = applyAction(s, act(s, actor(s), rng));
+  while (s.phase !== 'finished') s = applyAction(s, act(s, actorOf(s), rng));
   return s;
 }
 
@@ -33,7 +33,7 @@ for (let d = 0; d < Number(n); d++) {
   const rng = createRng(seed * 13 + 5);
   let s = createGame({ ...defaultConfig((seed % 4) as Seat), rules }, dealHands(seed, rules));
   while (s.phase !== 'finished') {
-    const seat = actor(s);
+    const seat = actorOf(s);
     const k = Math.floor(rng() * 1e9);
     const a = act(s, seat, createRng(k));
     if (s.phase === 'playing' && a.type === 'play' && s.contract?.type !== 'solo' && s.hands[seat]!.some((c) => c.suit === 'karo' && c.rank === 'A')) {

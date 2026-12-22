@@ -5,6 +5,7 @@
  * Aufteilen auf mehrere Prozesse).
  */
 import { BOT_TUNING, DEFAULT_RULES, type BotLevel, type GameState, type Seat, applyAction, botAction, createGame, createRng, dealHands, defaultConfig } from '../packages/engine/src/index.ts';
+import { actorOf } from './lib.ts';
 
 const [a = 'mittel', b = 'leicht', n = '2000'] = process.argv.slice(2);
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
@@ -21,7 +22,7 @@ function play(seed: number, levels: BotLevel[]): GameState {
   let s = createGame(cfg, dealHands(seed, rules));
   let guard = 0;
   while (s.phase !== 'finished' && guard++ < 500) {
-    const actor = (s.turn ?? (s.contract?.type === 'armut' ? (s.phase === 'armut-geben' ? s.contract.poor : s.contract.partner) : 0)) as Seat;
+    const actor = actorOf(s);
     Object.assign(BOT_TUNING, BASE, SIDE[sideOf(actor)]);
     const act = botAction(s, actor, levels[actor]!, rng);
     if (!act) throw new Error('keine Aktion ' + s.phase);
@@ -30,8 +31,8 @@ function play(seed: number, levels: BotLevel[]): GameState {
   return s;
 }
 
-const total: Record<string, number> = { A: 0, B: 0 };
-const eyesBy: Record<string, number> = { A: 0, B: 0 };
+const total: Record<'A' | 'B', number> = { A: 0, B: 0 };
+const eyesBy: Record<'A' | 'B', number> = { A: 0, B: 0 };
 const stats = { soli: 0, soloWon: 0, hochzeit: 0, armut: 0, ann: 0 };
 for (let i = 0; i < Number(n); i++) {
   const swap = i % 2 === 1;
@@ -54,4 +55,4 @@ for (let i = 0; i < Number(n); i++) {
   stats.ann += s.announcements.length;
 }
 const per = (x: number) => (x / Number(n) / 2).toFixed(3);
-console.log(`${a} vs ${b}: ${per(total.A!)} / ${per(total.B!)} Punkte je Spieler und Spiel, Augen ${per(eyesBy.A!)} / ${per(eyesBy.B!)}`, JSON.stringify(stats));
+console.log(`${a} vs ${b}: ${per(total.A)} / ${per(total.B)} Punkte je Spieler und Spiel, Augen ${per(eyesBy.A)} / ${per(eyesBy.B)}`, JSON.stringify(stats));

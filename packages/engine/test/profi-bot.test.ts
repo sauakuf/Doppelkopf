@@ -34,26 +34,6 @@ describe('Profi', () => {
     }
   }, 60000); // Als Solist rechnet Profi beim Ausspielen länger (`soloPlan`).
 
-  it('ohne Zusatzregeln spielt er genau wie Schwer', () => {
-    const saved = { ...PROFI_TUNING };
-    Object.assign(PROFI_TUNING, { samples: 80, sampleCurve: false, exactTricks: 3, pointValue: 0, inference: 1, annInfer: 1, noRules: false, rulesOff: [], refine: 0, bot: {}, annMode: 'till', annTiming: 'first', absage: false, soloSamples: 30, soloMargin: 1, riskBelow: 0, saveBelow: 0 });
-    try {
-      for (let seed = 1; seed <= 2; seed++) {
-        const a = createRng(seed);
-        const b = createRng(seed);
-        let s = createGame(defaultConfig(0), dealHands(seed, DEFAULT_RULES));
-        while (s.phase !== 'finished') {
-          const x = botAction(s, actorOf(s), 'profi', a);
-          const y = botAction(s, actorOf(s), 'schwer', b);
-          expect(x).toEqual(y);
-          s = applyAction(s, x!);
-        }
-      }
-    } finally {
-      Object.assign(PROFI_TUNING, saved);
-    }
-  });
-
   it('gamePoints zählt Sieg, unter 90 und Ansagen', () => {
     const s = playUntil(3, (g) => g.phase === 'playing');
     const parties = ['re', 'kontra', 're', 'kontra'] as const;

@@ -32,14 +32,16 @@ function wins(own: PartyStats, opp: PartyStats, party: Party): boolean {
   return own.eyes >= (own.level === 0 && opp.level < 0 ? 121 : 120);
 }
 
+/** Höchste Stufe, die eine Partei angesagt hat (-1 = keine Ansage). */
+export const partyLevel = (state: GameState, party: Party): number => state.announcements.filter((a) => a.party === party).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
+
 /**
  * Augen, die `party` zum Sieg braucht, nach den bisherigen An- und Absagen (wie `wins`; schwarz
  * näherungsweise als 240 bzw. 1 Auge). Für die Probespiele der Computergegner.
  */
 export function goalEyes(state: GameState, party: Party): number {
-  const level = (p: Party) => state.announcements.filter((a) => a.party === p).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
-  const own = level(party);
-  const opp = level(party === 're' ? 'kontra' : 're');
+  const own = partyLevel(state, party);
+  const opp = partyLevel(state, otherParty(party));
   if (own >= 1) return own === 4 ? 240 : MEET_ABSAGE[own]!;
   if (opp >= 1) return opp === 4 ? 1 : BREAK_ABSAGE[opp]!;
   if (party === 're') return opp === 0 && own < 0 ? 120 : 121;
@@ -129,7 +131,7 @@ export function scoreGame(state: GameState): GameResult {
     return {
       eyes: sumEyes(won.flatMap((t) => t.plays.map((p) => p.card))),
       tricks: won.length,
-      level: state.announcements.filter((a) => a.party === party).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1),
+      level: partyLevel(state, party),
     };
   };
   const re = stats('re');
@@ -206,17 +208,16 @@ export function revokeValue(state: GameState, culprit: Seat): number {
   const parties = state.parties.map((p) => p ?? 'kontra') as Party[];
   const own = parties[culprit]!;
   const opp = otherParty(own);
-  const level = (p: Party) => state.announcements.filter((a) => a.party === p).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
   if (rules.revokePenalty === 'fest' || rules.revokePenalty === 'fest-weiter') return 1;
-  if (rules.revokePenalty === 'ddv') return 4 + Math.max(0, level(opp));
+  if (rules.revokePenalty === 'ddv') return 4 + Math.max(0, partyLevel(state, opp));
   // „Verloren“: Die Gegenpartei bekommt, was sie für einen Sieg bekäme, ohne Augen-Punkte (unter 90 …).
   let value = 1;
   for (const p of ['re', 'kontra'] as const) {
-    const lvl = level(p);
+    const lvl = partyLevel(state, p);
     if (lvl >= 0 && !rules.announcementsDouble) value += rules.onePointPerAnnouncement ? 1 : 2;
     if (lvl >= 1) value += lvl;
   }
-  if (rules.announcementsDouble) for (const p of ['re', 'kontra'] as const) if (level(p) >= 0) value *= 2;
+  if (rules.announcementsDouble) for (const p of ['re', 'kontra'] as const) if (partyLevel(state, p) >= 0) value *= 2;
   const complete = state.tricks.length === (rules.withNines ? 12 : 10);
   const solo = state.contract ? isSoloScoring(state.contract) : false;
   for (const it of specialItems(state, parties, null, solo, complete)) value += it.party === opp ? it.points : -it.points;

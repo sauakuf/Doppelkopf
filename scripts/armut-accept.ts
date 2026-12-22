@@ -1,8 +1,7 @@
 /** Armut annehmen oder ablehnen? Aus Sicht des Gefragten (nur eigene Karten) und mit den echten Karten. Aufruf: <Datei> [Läufe] */
-import { readFileSync } from 'node:fs';
 import { type GameState, type Seat, type Card, applyAction, botAction, createGame, createRng, parseCardId, scoreGame, isTrump, createDeck, sameCard, shuffle } from '../packages/engine/src/index.ts';
-import { decodeShared } from '../packages/web/src/share.ts';
-const g = await decodeShared(readFileSync(process.argv[2]!, 'utf8'));
+import { loadShared } from './lib.ts';
+const g = await loadShared(process.argv[2]!);
 const N = Number(process.argv[3] ?? 30);
 const hands0 = g.hands.map((h) => h.map(parseCardId));
 let s: GameState = createGame(g.config, hands0);

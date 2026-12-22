@@ -1,8 +1,7 @@
 import { type Card, cardId, eyes, sumEyes } from './cards.js';
-import { currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations } from './game.js';
-import { isKreuzDame, isTrump, trumpIndex } from './rules.js';
-import type { GameAction, GameState, Party, Reservation, Seat } from './types.js';
-import { SEATS } from './types.js';
+import { currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
+import { cardPower, isKreuzDame, isTrump } from './rules.js';
+import { type GameAction, type GameState, type Party, type Reservation, SEATS, type Seat, allPlays } from './types.js';
 
 /**
  * Was `viewer` über die Partei von `seat` wissen kann, ohne fremde Karten zu sehen.
@@ -23,7 +22,7 @@ export function knownParty(state: GameState, viewer: Seat, seat: Seat): Party | 
   const known: (Party | null)[] = SEATS.map(() => null);
   known[viewer] = state.parties[viewer] ?? null;
   for (const a of state.announcements) known[a.seat] = a.party;
-  const played = [...state.tricks.flatMap((t) => t.plays), ...(state.currentTrick?.plays ?? [])];
+  const played = allPlays(state);
   for (const p of played) if (isKreuzDame(p.card)) known[p.seat] = 're';
   // Wer aussetzt und zuschaut (kein Spielsitz), hat keine Hand.
   const ownDamen = (state.hands[viewer] ?? []).filter(isKreuzDame).length + played.filter((p) => p.seat === viewer && isKreuzDame(p.card)).length;
@@ -39,24 +38,13 @@ export function knownParty(state: GameState, viewer: Seat, seat: Seat): Party | 
 }
 
 /** Spielstärke einer Karte für die Auswahl (höher ist stärker). */
-function power(state: GameState, card: Card): number {
-  const promoted = state.schweine.findIndex((p) => p.suit === card.suit && p.rank === card.rank);
-  if (promoted >= 0) return 2000 - promoted;
-  const scheme = state.contract?.type === 'solo' ? state.contract.kind : 'karo';
-  const ti = trumpIndex(card, scheme);
-  if (ti >= 0) return 1000 - ti;
-  return eyes(card);
-}
+const power = (state: GameState, card: Card): number => cardPower(card, trumpScheme(state), state.schweine);
 
 const weakest = (state: GameState, cards: Card[]) =>
   cards.slice().sort((a, b) => eyes(a) - eyes(b) || power(state, a) - power(state, b))[0]!;
 
-function scheme(state: GameState) {
-  return state.contract?.type === 'solo' ? state.contract.kind : 'karo';
-}
-
 /** Würde `seat` den Stich mit `card` gerade gewinnen? */
-function wouldWin(state: GameState, seat: Seat, card: Card): boolean {
+export function takesTrick(state: GameState, seat: Seat, card: Card): boolean {
   const trick = state.currentTrick!;
   const probe = { ...state, currentTrick: { ...trick, plays: [...trick.plays, { seat, card }] } };
   return currentWinningPlayIndex(probe) === trick.plays.length;
@@ -74,7 +62,7 @@ export function partnerIsSafe(state: GameState, seat: Seat, partner: Seat): bool
   const mine = state.parties[seat];
   if (after.every((s) => knownParty(state, seat, s) === mine)) return true;
   const card = trick.plays.find((p) => p.seat === partner)!.card;
-  const sch = scheme(state);
+  const sch = trumpScheme(state);
   if (isTrump(card, sch)) return power(state, card) >= 1000 - 4;
   const led = trick.plays[0]!.card;
   if (isTrump(led, sch) || led.suit !== card.suit) return false;
@@ -85,7 +73,7 @@ export function partnerIsSafe(state: GameState, seat: Seat, partner: Seat): bool
 function chooseCard(state: GameState, seat: Seat): Card {
   const legal = legalPlays(state);
   const trick = state.currentTrick!;
-  const sch = scheme(state);
+  const sch = trumpScheme(state);
   if (legal.length === 1) return legal[0]!;
 
   if (trick.plays.length === 0) {
@@ -100,7 +88,7 @@ function chooseCard(state: GameState, seat: Seat): Card {
   const partnerWins = mine !== null && knownParty(state, seat, winnerSeat) === mine;
   const last = trick.plays.length === 3;
   const trickEyes = sumEyes(trick.plays.map((p) => p.card));
-  const winners = legal.filter((c) => wouldWin(state, seat, c));
+  const winners = legal.filter((c) => takesTrick(state, seat, c));
   const safe = partnerWins && partnerIsSafe(state, seat, winnerSeat);
 
   if (safe) {
@@ -119,9 +107,10 @@ function chooseCard(state: GameState, seat: Seat): Card {
   return weakest(state, legal);
 }
 
-/** Starke Hand: viele Trümpfe und mehrere sehr hohe. */
+/** Re/Kontra (falls noch erlaubt und niemand der Partei angesagt hat) mit starker Hand: viele Trümpfe und mehrere sehr hohe. */
 function wantsToAnnounce(state: GameState, seat: Seat): boolean {
-  const sch = scheme(state);
+  if (state.announcements.some((a) => a.party === state.parties[seat]) || !legalAnnouncements(state, seat).includes('re-kontra')) return false;
+  const sch = trumpScheme(state);
   const hand = state.hands[seat]!;
   const trumps = hand.filter((c) => isTrump(c, sch));
   const high = trumps.filter((c) => power(state, c) >= 1000 - 2).length;
@@ -133,12 +122,6 @@ function chooseReservation(state: GameState, seat: Seat): Reservation {
   return options.find((r) => r.type === 'gesund') ?? options.find((r) => r.type === 'solo' && r.kind === 'normal') ?? options[0]!;
 }
 
-/**
- * Einfacher Computergegner: meldet "gesund", spielt mit wenigen Faustregeln
- * (Fehl-Ass vorspielen, Partner schmieren, billig stechen, sonst abwerfen) und
- * sagt bei sehr starker Hand Re/Kontra an. Sieht nur, was ein Spieler am Tisch sieht.
- * Liefert die Aktion von `seat`, oder null, wenn dieser Spieler gerade nichts tun muss.
- */
 /**
  * Rückgabe bei der Armut (till): Fehl möglichst so zurückgeben, dass man selbst in möglichst wenigen
  * Farben Karten behält (frei werden, um abzustechen). Asse bleiben lieber, sonst die kleinsten Karten.
@@ -170,6 +153,12 @@ export function armutReturnVoids(state: GameState, hand: Card[], count: number):
   return [...best, ...trumps.slice(0, needTrumps)];
 }
 
+/**
+ * Einfacher Computergegner: meldet "gesund", spielt mit wenigen Faustregeln
+ * (Fehl-Ass vorspielen, Partner schmieren, billig stechen, sonst abwerfen) und
+ * sagt bei sehr starker Hand Re/Kontra an. Sieht nur, was ein Spieler am Tisch sieht.
+ * Liefert die Aktion von `seat`, oder null, wenn dieser Spieler gerade nichts tun muss.
+ */
 export function simpleBotAction(state: GameState, seat: Seat): GameAction | null {
   const c = state.contract;
   switch (state.phase) {
@@ -203,12 +192,7 @@ export function simpleBotAction(state: GameState, seat: Seat): GameAction | null
     }
     case 'playing': {
       if (state.turn !== seat) return null;
-      const ann = legalAnnouncements(state, seat);
-      const party = state.parties[seat];
-      const alreadyOwn = state.announcements.some((a) => a.party === party);
-      if (!alreadyOwn && ann.includes('re-kontra') && wantsToAnnounce(state, seat)) {
-        return { type: 'announce', seat, level: 're-kontra' };
-      }
+      if (wantsToAnnounce(state, seat)) return { type: 'announce', seat, level: 're-kontra' };
       return { type: 'play', seat, card: cardId(chooseCard(state, seat)) };
     }
     default:
@@ -230,17 +214,14 @@ export function beginnerAction(state: GameState, seat: Seat): GameAction | null 
   }
   if (state.phase !== 'playing') return simpleBotAction(state, seat);
   if (state.turn !== seat) return null;
-  const party = state.parties[seat];
-  if (!state.announcements.some((a) => a.party === party) && legalAnnouncements(state, seat).includes('re-kontra') && wantsToAnnounce(state, seat)) {
-    return { type: 'announce', seat, level: 're-kontra' };
-  }
+  if (wantsToAnnounce(state, seat)) return { type: 'announce', seat, level: 're-kontra' };
   return { type: 'play', seat, card: cardId(beginnerCard(state, seat)) };
 }
 
 function beginnerCard(state: GameState, seat: Seat): Card {
   const legal = legalPlays(state);
   if (legal.length === 1) return legal[0]!;
-  const sch = scheme(state);
+  const sch = trumpScheme(state);
   const trick = state.currentTrick!;
   const low = (cards: Card[]) => cards.slice().sort((a, b) => power(state, a) - power(state, b) || eyes(a) - eyes(b))[0]!;
   if (trick.plays.length === 0) {
@@ -260,7 +241,7 @@ function beginnerCard(state: GameState, seat: Seat): Card {
     }
     return low(legal);
   }
-  const winners = legal.filter((c) => wouldWin(state, seat, c));
+  const winners = legal.filter((c) => takesTrick(state, seat, c));
   if (winners.length === 0) return low(legal);
   const lead = trick.plays[0]!.card;
   if (!isTrump(lead, sch)) {
