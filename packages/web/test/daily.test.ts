@@ -3,9 +3,10 @@ import { type GameAction, type GameState, type Seat, SEATS, applyAction, botActi
 import { League } from '../../../server/league';
 import { openSqlite } from '../../../server/sqlite-node';
 import { dailyDay, dailyRanks, dailyScore, dailySeed, dailyTable, daysBefore, replayDaily } from '../src/daily';
-import { dailyResult, keepDailyResult, loadDaily, saveDaily, sendDailyResults } from '../src/daily-store';
+import { doppelkopfDailyStore } from '../src/daily-store';
 import { type Table, actorOf } from '../src/table-logic';
 
+const { result: dailyResult, keep: keepDailyResult, load: loadDaily, save: saveDaily, send: sendDailyResults } = doppelkopfDailyStore;
 const DAY = '2026-12-22';
 const NOON = Date.parse(`${DAY}T11:00:00Z`);
 

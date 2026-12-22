@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { freshStart } from './helpers';
+import { freshStart, playSkat } from './helpers';
 
 /** Skat-Einstellungen: Tutorial gesehen, schnelle Computer, dazu weitere Einträge. */
 const skatStorage = (extra: Record<string, string> = {}, deck = 'franzoesisch') => ({
@@ -11,36 +11,6 @@ const skatStorage = (extra: Record<string, string> = {}, deck = 'franzoesisch') 
 async function switchGame(page: Page, name: 'Skat' | 'Bauernskat' | 'Doppelkopf') {
   await page.getByRole('button', { name: 'Spiel wechseln' }).click();
   await page.getByRole('group', { name: 'Spiele' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
-}
-
-/** Spielt Skat als Mensch: reizt nicht (Passe), legt die erste erlaubte Karte, bis die Bedingung erfüllt ist. */
-async function playSkat(page: Page, done: () => Promise<boolean>, maxSteps = 600) {
-  for (let i = 0; i < maxSteps; i++) {
-    if (await done()) return;
-    const pass = page.locator('.bid-panel').getByRole('button', { name: /^Passe/ });
-    if (await pass.isVisible().catch(() => false)) {
-      await pass.click();
-      continue;
-    }
-    const weiter = page.getByRole('button', { name: 'Weitergeben' });
-    if (await weiter.isVisible().catch(() => false)) {
-      await weiter.click();
-      continue;
-    }
-    const card = page.locator('.skat-hand button.card.playable, .stacks.mine button.card.playable').first();
-    if (await card.isVisible().catch(() => false)) {
-      await card.focus().catch(() => undefined);
-      await page.keyboard.press('Enter').catch(() => undefined);
-      continue;
-    }
-    const decl = page.locator('.declare-panel .row button').first();
-    if (await decl.isVisible().catch(() => false)) {
-      await decl.click();
-      continue;
-    }
-    await page.waitForTimeout(150);
-  }
-  expect(await done(), 'Spielende nicht erreicht').toBe(true);
 }
 
 /** Spielt (passend) weiter, auch über mehrere Spiele, bis `ready` eintritt, z. B. eine spielbare Karte in der eigenen Hand. */
