@@ -129,7 +129,7 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
         <span>Tipps erlaubt (Knopf „💡 Tipp“ für alle)</span>
       </label>
       <h3 className="sub">Regeln</h3>
-      <SkatRulesEditor rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
+      <SkatRulesEditor variant={variant} rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
     </>
   );
 }

@@ -13,7 +13,7 @@ export interface SheetRow {
   bock: number;
 }
 
-/** Zeilen der Spielliste: Eintrag beim Alleinspieler (Ramsch: bei den Verlierern), dazu laufende Summen. */
+/** Zeilen der Spielliste: Eintrag beim Alleinspieler, zur Hälfte beim Partner (Ramsch: bei den Verlierern), dazu laufende Summen. */
 export function sheetRows(s: SessionState, deck: SkatDeck): SheetRow[] {
   return s.games.map((g, i) => {
     const r = g.report.result;
@@ -28,18 +28,20 @@ export function sheetRows(s: SessionState, deck: SkatDeck): SheetRow[] {
     } else {
       label = `${r.declaration ? declarationLabel(r.declaration, deck) : ''}${r.won ? '' : ' (verloren)'}`;
       entries[g.seatPlayers[r.soloist!]!] = r.listValue;
+      if (r.partner !== undefined) entries[g.seatPlayers[r.partner]!] = Math.floor(r.listValue / 2);
     }
     return { no: i + 1, label, entries, bock: r.bockFactor };
   });
 }
 
-/** Gewonnene und verlorene Spiele je Tischspieler (für Seeger-Fabian). */
-export function wonLost(s: SessionState): { won: number; lost: number }[] {
+/** Gewonnene und verlorene Spiele je Tischspieler (für Seeger-Fabian), als Alleinspieler oder als Partner. */
+export function wonLost(s: SessionState, as: 'soloist' | 'partner' = 'soloist'): { won: number; lost: number }[] {
   const out = s.players.map(() => ({ won: 0, lost: 0 }));
   for (const g of s.games) {
     const r = g.report.result;
-    if (r.type !== 'spiel') continue;
-    const p = g.seatPlayers[r.soloist!]!;
+    const seat = r[as];
+    if (r.type !== 'spiel' || seat === undefined || seat === null) continue;
+    const p = g.seatPlayers[seat]!;
     if (r.won) out[p]!.won++;
     else out[p]!.lost++;
   }
@@ -50,6 +52,8 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
   const rows = sheetRows(session, deck);
   const sums = session.players.map(() => 0);
   const wl = wonLost(session);
+  const asPartner = wonLost(session, 'partner');
+  const partners = asPartner.some((x) => x.won + x.lost > 0);
   const sf = session.settings.rules.scoring === 'seeger-fabian';
   // Prämie aus verlorenen Spielen der anderen, so wie sie je Spiel verbucht wurde (40, 30 oder 20 je Gegenspieler).
   const bonusOf = session.players.map(() => 0);
@@ -58,12 +62,13 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
     const r = g.report.result;
     if (r.type !== 'spiel' || r.won) continue;
     g.seatPlayers.forEach((p, seat) => {
-      if (seat === r.soloist) return;
+      if (seat === r.soloist || seat === r.partner) return;
       bonusOf[p]! += r.scores[seat] ?? 0;
       if (r.scores[seat]) bonusValues.add(r.scores[seat]!);
     });
   }
-  const bonus = bonusValues.size === 1 ? [...bonusValues][0]! : session.players.length === 4 ? 30 : 40;
+  // Mit Partner kommen 20 und 30 gemischt vor: dann ohne festen Faktor.
+  const bonus = bonusValues.size > 1 ? null : ([...bonusValues][0] ?? (session.players.length === 4 ? 30 : 40));
   const [replay, setReplay] = useState<number | null>(null);
   const shown = replay !== null ? session.games[replay] : undefined;
   if (shown)
@@ -150,9 +155,19 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
                       <td key={i}>{signed((x.won - x.lost) * 50)}</td>
                     ))}
                   </tr>
+                  {partners && (
+                    <tr>
+                      <th scope="row" colSpan={3}>
+                        Als Partner (gewonnen − verloren) × 25
+                      </th>
+                      {asPartner.map((x, i) => (
+                        <td key={i}>{signed((x.won - x.lost) * 25)}</td>
+                      ))}
+                    </tr>
+                  )}
                   <tr>
                     <th scope="row" colSpan={3}>
-                      Verlorene Spiele der anderen × {bonus}
+                      {bonus === null ? 'Prämie für verlorene Spiele der anderen' : `Verlorene Spiele der anderen × ${bonus}`}
                     </th>
                     {bonusOf.map((v, i) => (
                       <td key={i}>{signed(v)}</td>
@@ -173,7 +188,7 @@ export function ScoreSheet({ session, deck, onClose }: { session: SessionState; 
         </div>
       )}
       <p className="small">
-        In der Liste steht beim Alleinspieler die laufende Summe seiner Spielwerte; verlorene Spiele zählen doppelt negativ. Beim Ramsch werden die Minuspunkte beim Verlierer eingetragen.
+        In der Liste steht beim Alleinspieler die laufende Summe seiner Spielwerte; verlorene Spiele zählen doppelt negativ.{partners && ' Der Partner bekommt die Hälfte.'} Beim Ramsch werden die Minuspunkte beim Verlierer eingetragen.
       </p>
       <div className="row end">
         <button className="primary" onClick={onClose}>

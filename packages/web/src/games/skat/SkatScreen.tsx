@@ -10,6 +10,7 @@ import {
   type GameState,
   type Seat,
   type SkatBotLevel,
+  type Suit,
   SKAT_BOT_LEVELS,
   canSchieben,
   cardId,
@@ -18,16 +19,20 @@ import {
   formatOf,
   hinterhandOf,
   kindsOf,
+  knownPartner,
   legalBids,
+  legalCalls,
   legalKontra,
   legalPlays,
   maxBid,
   minBidOf,
   mittelhandOf,
+  partnerRule,
   sameCard,
   sortHand,
   totalDeals,
   vorhandOf,
+  winAtOf,
 } from '@doppelkopf/skat-engine';
 import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
@@ -158,6 +163,9 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
   const { plays, last, showingLast } = shownTrick(g);
   const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : g.phase === 'playing' ? currentWinningPlayIndex(g) : null;
 
+  // Nur zeigen, was man selbst wissen darf: man ist selbst der Partner, oder das gerufene Ass ist gefallen.
+  const partner = knownPartner(g, h);
+
   let status = '';
   if (g.phase === 'playing') {
     const who = myTurn ? 'Du bist dran' : g.turn !== null ? `${name(g.turn)} spielt …` : '';
@@ -179,8 +187,10 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
           {g.declaration && g.soloist !== null && (
             <span className="contract">
               {name(g.soloist)} {g.soloist === h ? 'spielst' : 'spielt'} {declarationLabel(g.declaration, deck)}, gereizt bis {g.bid}
+              {g.config.variant === 'fuenf-alle-spielen' && g.kind !== 'null' && `, gewonnen ab ${winAtOf(g)}`}
             </span>
           )}
+          {partner !== null && partner === h && g.phase !== 'finished' && <span className="contract">Du bist der Partner</span>}
           {g.kind === 'ramsch' && <span className="contract">Ramsch{g.schieben.some((x) => x.geschoben) ? `, ${g.schieben.filter((x) => x.geschoben).length}× geschoben` : ''}</span>}
           {g.kontra.map((k, i) => (
             <span key={i} className={`badge ${k.level === 'kontra' || k.level === 'bock' ? 'kontra' : 're'}`}>
@@ -226,6 +236,7 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
                 {s === hinterhandOf(g) && dealerPlays && <span className="badge quiet">gibt</span>}
                 {g.phase === 'bidding' && bidStatus(g, s) && <span className="badge said">{bidStatus(g, s)}</span>}
                 {g.soloist === s && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
+                {partner === s && <span className="badge lead">Partner</span>}
               </span>
               <span className="tricks">{g.tricks.filter((t) => t.winner === s).length} Stiche</span>
             </div>
@@ -285,6 +296,7 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
               {h === hinterhandOf(g) && dealerPlays && <span className="badge quiet">gibst</span>}
               {g.phase === 'bidding' && bidStatus(g, h) && <span className="badge said">{bidStatus(g, h).replace('sagt', 'sagst').replace('hält', 'hältst')}</span>}
               {g.soloist === h && g.phase !== 'bidding' && <span className="badge lead">Alleinspieler</span>}
+              {partner === h && <span className="badge lead">Partner</span>}
             </span>
             <span className="tricks">{g.tricks.filter((t) => t.winner === h).length} Stiche</span>
           </div>
@@ -425,7 +437,7 @@ function ActionPanel({
 
   if (g.phase === 'bidding') {
     const b = g.bidding;
-    const est = maxBid(hand, f);
+    const est = maxBid(hand, f, partnerRule(g.config));
     const min = minBidOf(f);
     const tip = <p className="small">Schätzung für dein Blatt: {est >= min ? `bis etwa ${est}` : 'eher passen'}.</p>;
     if (b.awaitingAnswer) {
@@ -534,6 +546,8 @@ function DeclarePanel({ g, h, act, deck, onBack }: { g: GameState; h: Seat; act:
   const [kind, setKind] = useState<Declaration['kind']>('grand');
   const [level, setLevel] = useState<'' | 'schneider' | 'schwarz'>('');
   const [ouvert, setOuvert] = useState(false);
+  const [ruf, setRuf] = useState<Suit | null>(null);
+  const calls = legalCalls(g, h, { kind, hand });
   const isNull = kind === 'null';
   const d: Declaration = {
     kind,
@@ -541,6 +555,7 @@ function DeclarePanel({ g, h, act, deck, onBack }: { g: GameState; h: Seat; act:
     schneider: !isNull && (level !== '' || ouvert),
     schwarz: !isNull && (level === 'schwarz' || ouvert),
     ouvert,
+    ...(ruf && calls.includes(ruf) ? { ruf } : {}),
   };
   const err = checkDeclaration(g, h, d);
   const cards = [...g.hands[h]!, ...g.discarded];
@@ -557,6 +572,22 @@ function DeclarePanel({ g, h, act, deck, onBack }: { g: GameState; h: Seat; act:
           </button>
         ))}
       </div>
+      {partnerRule(g.config) &&
+        (calls.length > 0 ? (
+          <label className="field">
+            Partner (bekommt halb so viele Punkte)
+            <select value={d.ruf ?? ''} onChange={(e) => setRuf((e.target.value || null) as Suit | null)}>
+              <option value="">keiner, ich spiele allein</option>
+              {calls.map((s) => (
+                <option key={s} value={s}>
+                  wer {skatCardLabel({ suit: s, rank: 'A' }, deck)} hat
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="small">{hand ? 'Hand spielt man allein.' : isNull ? 'Null spielt man allein.' : 'Du kannst kein Ass rufen und spielst allein.'}</p>
+        ))}
       {(hand || isNull) && (
         <div className="row" role="group" aria-label="Zusätze">
           {hand && !isNull && (

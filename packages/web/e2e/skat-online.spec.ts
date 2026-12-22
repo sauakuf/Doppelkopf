@@ -47,8 +47,9 @@ async function step(page: Page, bidder = false): Promise<boolean> {
   if (await pass.isVisible().catch(() => false)) return pass.click({ timeout: 2000 }).then(() => true, () => false);
   const card = page.locator('.skat-hand button.card.playable').first();
   if (await card.isVisible().catch(() => false)) {
-    // Auf die Karte selbst drücken (nicht blind Enter: Sonst träfe es nach Spielende „Nächstes Spiel“).
-    return card.press('Enter', { timeout: 2000 }).then(() => true, () => false);
+    // Klick direkt auf das Kartenelement, keine Taste: Verschwindet die Karte zwischen Fokus und Enter, träfe die
+    // Taste nach Spielende das automatisch fokussierte „Nächstes Spiel“, und der Test wartet dort vergeblich.
+    return card.dispatchEvent('click', undefined, { timeout: 2000 }).then(() => true, () => false);
   }
   const decl = page.locator('.declare-panel').getByRole('button', { name: / ansagen$/ });
   if (await decl.isVisible().catch(() => false)) return decl.click({ timeout: 2000 }).then(() => true, () => false);
