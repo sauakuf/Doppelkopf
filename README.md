@@ -249,6 +249,12 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Tipps, kein Zurücknehmen; zählt nicht in Statistik und Rangliste. Mit Spielerkonto geht das Ergebnis an den Server
   (`/liga/tages-ergebnis`, `/liga/tages-liste`), der die Züge nachspielt und selbst abrechnet; Vergleich mit allen oder einer Gruppe,
   auch für die sechs Tage davor. Ob die Computerzüge echt sind, prüft der Server nicht.
+- Blatt des Tages für Skat (bei Skat: Zahnrad → „Blatt des Tages“, `src/games/skat/daily-skat.ts`, `SkatDaily.tsx`): genauso, mit
+  eigener Liste (dieselben Anfragen mit `game: 'skat'`). Turnierregeln mit Ramsch, wenn alle passen, gegen zwei „Könner“. Bei
+  gleichen Punkten steht oben, wer mehr Augen hat (Ramsch: weniger). Die beiden Computer sind eingefroren (`tagescomputer.js`,
+  erzeugt mit `npx vite-node scripts/skat-tagescomputer.ts`): Änderungen an `skat-bot.ts` wirken hier nicht, damit an einem Tag
+  alle gegen dieselben spielen. Sollen sie neu werden, die neue Fassung erst ab einem späteren Datum verwenden und die alte bis
+  dahin behalten.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
