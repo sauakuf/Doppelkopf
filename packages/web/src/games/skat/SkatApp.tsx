@@ -38,7 +38,7 @@ const seenTutorial = () => {
 /** Einstellungen aus Doppelkopf, die bei Skat wirken (die zweireihige Hand etwa lohnt bei zehn Karten nicht). */
 const SKAT_SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
 
-export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean; onOnline?: () => void }) {
+export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean; onOnline: () => void }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();
@@ -86,7 +86,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
           <GearMenu>
             <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
             <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
-            {onOnline && <button onClick={onOnline}>Online spielen</button>}
+            <button onClick={onOnline}>Online spielen</button>
             {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
             {game === 'skat' && skat && <button onClick={() => setHelpOpen(true)}>Reizhilfe</button>}
             <button onClick={() => setTutorial(game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0)}>Regeln lernen</button>

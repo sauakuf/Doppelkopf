@@ -29,20 +29,20 @@ function useRecordList(t: OnlineSkatTable, me: number, code: string) {
   }, [t.session.finished]);
 }
 
-export function skatInviteText(code: string, cfg: NetConfig) {
+export function skatInviteText(code: string, cfg: NetConfig, game: 'Skat' | 'Bauernskat' = 'Skat') {
   return cfg.way === 'server'
-    ? `Komm an meinen Skat-Tisch! Zahnrad → „Online spielen“ → „Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → Code ${code}`
-    : `Komm an meinen Skat-Tisch! Zahnrad → „Online spielen“ → Code ${code}`;
+    ? `Komm an meinen ${game}-Tisch! Zahnrad → „Online spielen“ → „Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → Code ${code}`
+    : `Komm an meinen ${game}-Tisch! Zahnrad → „Online spielen“ → Code ${code}`;
 }
 
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
-function SkatOnlineFrame({ code, onSheet, onHelp, leaveLabel, onLeave, onReload, children }: { code: string; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+export function SkatOnlineFrame({ title = 'Skat', code, onSheet, onHelp, leaveLabel, onLeave, onReload, children }: { title?: 'Skat' | 'Bauernskat'; code: string; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const [stats, setStats] = useState(false);
   return (
     <div className="app skat-app">
       <header className="bar">
-        <h1>Skat</h1>
+        <h1>{title}</h1>
         <div className="info" />
         <div className="tools">
           <span className="online-chip">Online · {code}</span>
@@ -57,12 +57,16 @@ function SkatOnlineFrame({ code, onSheet, onHelp, leaveLabel, onLeave, onReload,
                 </button>
               ))}
             </div>
-            <label className="check">
-              <input type="checkbox" checked={prefs.bidInput} onChange={(e) => updatePrefs({ bidInput: e.target.checked })} />
-              <span>Beim Reizen Zahl eintippen</span>
-            </label>
-            {onHelp && <button onClick={onHelp}>Reizhilfe</button>}
-            <button onClick={() => setStats(true)}>Statistik</button>
+            {title === 'Skat' && (
+              <>
+                <label className="check">
+                  <input type="checkbox" checked={prefs.bidInput} onChange={(e) => updatePrefs({ bidInput: e.target.checked })} />
+                  <span>Beim Reizen Zahl eintippen</span>
+                </label>
+                {onHelp && <button onClick={onHelp}>Reizhilfe</button>}
+                <button onClick={() => setStats(true)}>Statistik</button>
+              </>
+            )}
             <button onClick={onLeave}>{leaveLabel}</button>
           </GearMenu>
         </div>

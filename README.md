@@ -12,10 +12,15 @@ Aufbau:
 - `server/` – Cloudflare Worker: Online-Tische, Server-Tische, Spielerkonten und Ligen, Push, Statistik
 - `scripts/` – Messwerkzeuge für die Computergegner (Duplikat-Arenen, Eichungen), Aufruf mit `npx vite-node`
 
-Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer,
+Nebenprojekt in derselben App: **Skat** (zu dritt) und **Bauernskat** (zu zweit) gegen den Computer oder online,
 erreichbar über Zahnrad → „Spiel wechseln“. Spiellogik in `packages/skat-engine` (eigenes README),
 Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`. Nach dem Ende der Liste oder
 Partie geht es mit „Doch weiterspielen“ weiter; Skat online stimmt ab wie Doppelkopf (`src/more-rounds.ts`).
+
+**Bauernskat online** (`bauern-online.ts`, `BauernOnline.tsx`): genau zwei Menschen, über alle drei Wege (direkt, eigener
+Server, Server-Tisch). Verdeckte Karten der Stapel verlassen den Gastgeber nicht, auch die eigenen nicht (`bauernView`).
+Nach der Ansage wartet die erste Karte 4 Sekunden (`KONTRA_MS`), damit der Gegner Kontra sagen kann. Ein Computer
+zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten lässt. Zählt nicht für die Rangliste.
 
 ## Spiellogik (`@doppelkopf/engine`)
 

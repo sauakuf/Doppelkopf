@@ -1,7 +1,7 @@
 import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, PLAYER_COUNT_RANGE, type QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type ChatMsg, type LevelVote, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type LevelVote, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 
 export interface RoomPlayer {
@@ -80,15 +80,15 @@ export class HostRoom {
    * nur verbunden und bekommt wie alle anderen nur seine eigene Sicht.
    */
   readonly remoteHost: boolean;
-  /** Plätze am Tisch (Doppelkopf 7, ab 5 wird reihum ausgesetzt; Skat 5). */
+  /** Plätze am Tisch (Doppelkopf 7, ab 5 wird reihum ausgesetzt; Skat 5, Bauernskat 2). */
   readonly maxPlayers: number;
   /** Welches Spiel hier läuft (ohne Angabe: Doppelkopf). Geht mit an die Mitspieler. */
-  readonly game?: 'skat';
+  readonly game?: CardGame;
 
   constructor(
     hostName: string,
     private handlers: RoomHandlers,
-    opts: { remoteHost?: boolean; notify?: RoomNotify; maxPlayers?: number; game?: 'skat' } = {},
+    opts: { remoteHost?: boolean; notify?: RoomNotify; maxPlayers?: number; game?: CardGame } = {},
   ) {
     this.remoteHost = !!opts.remoteHost;
     this.maxPlayers = opts.maxPlayers ?? PLAYER_COUNT_RANGE.max;
@@ -178,7 +178,7 @@ export class HostRoom {
           return this.recheck(player);
         }
         case 'start':
-          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal', m.rules, Array.isArray(m.tips) ? m.tips.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max) : [], m.variant, Number(m.seats) || undefined);
+          if (this.remoteHost && player === 0 && !this.started) this.handlers.start?.(player, this.game === 'bauernskat' && m.rounds === 0 ? 0 : Number(m.rounds) || 4, m.level, Array.isArray(m.winChance) ? m.winChance.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max) : [], Number(m.moveTime) || 0, BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal', m.rules, Array.isArray(m.tips) ? m.tips.filter((x) => Number.isInteger(x) && x >= 0 && x < PLAYER_COUNT_RANGE.max) : [], m.variant, Number(m.seats) || undefined);
           return;
       }
     });
@@ -242,7 +242,7 @@ export class HostRoom {
     this.sendLobby();
   }
 
-  private gameTag(): { game?: 'skat' } {
+  private gameTag(): { game?: CardGame } {
     return this.game ? { game: this.game } : {};
   }
 

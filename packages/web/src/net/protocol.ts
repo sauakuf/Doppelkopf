@@ -2,6 +2,10 @@ import type { BotLevel, BotStyle, GameAction, QuitChoice } from '@doppelkopf/eng
 import type { TableView } from './redact';
 import type { PushKind } from './push-texts';
 
+/** Spiele am Online-Tisch neben Doppelkopf (ohne Angabe läuft Doppelkopf). */
+export type CardGame = 'skat' | 'bauernskat';
+export const cardGame = (x: unknown): CardGame | undefined => (x === 'skat' || x === 'bauernskat' ? x : undefined);
+
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =
   /**
@@ -46,8 +50,8 @@ export type ToHost =
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
 export type ToClient =
   /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
-  | { t: 'welcome'; player: number; game?: 'skat' }
-  | { t: 'lobby'; names: string[]; game?: 'skat' }
+  | { t: 'welcome'; player: number; game?: CardGame }
+  | { t: 'lobby'; names: string[]; game?: CardGame }
   | { t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null }
   | { t: 'emoji'; player: number; e: string }
   /** Chatzeilen (neue einzeln, nach dem Zurückkommen die letzten zusammen); `id` zählt hoch, doppelte werden verworfen. */

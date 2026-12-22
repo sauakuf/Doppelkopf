@@ -7,7 +7,7 @@ const GAME_KEY = 'doppelkopf.game.v1';
 export const GAMES: readonly { id: GameChoice; name: string; text: string }[] = [
   { id: 'doppelkopf', name: 'Doppelkopf', text: 'Zu viert, 48 Karten.' },
   { id: 'skat', name: 'Skat', text: 'Zu dritt gegen zwei Computer, mit Reizen und Skat.' },
-  { id: 'bauernskat', name: 'Bauernskat', text: 'Zu zweit gegen den Computer, mit offenen Stapeln.' },
+  { id: 'bauernskat', name: 'Bauernskat', text: 'Zu zweit gegen den Computer oder online, mit offenen Stapeln.' },
 ];
 
 export function loadGameChoice(): GameChoice {
