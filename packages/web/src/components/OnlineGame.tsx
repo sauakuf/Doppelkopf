@@ -32,6 +32,9 @@ const SkatClientGame = lazyNamed(loadSkatOnline, 'SkatClientGame');
 const SkatSecretLobby = lazyNamed(loadSkatOnline, 'SkatSecretLobby');
 const SchafkopfClientGame = lazyNamed(loadSchafkopfOnline, 'SchafkopfClientGame');
 const SchafkopfSecretLobby = lazyNamed(loadSchafkopfOnline, 'SchafkopfSecretLobby');
+const loadSchwimmenOnline = () => import('../games/schwimmen/SchwimmenOnline');
+const SchwimmenClientGame = lazyNamed(loadSchwimmenOnline, 'SchwimmenClientGame');
+const SchwimmenSecretLobby = lazyNamed(loadSchwimmenOnline, 'SchwimmenSecretLobby');
 const BauernClientGame = lazyNamed(loadBauernOnline, 'BauernClientGame');
 const BauernSecretLobby = lazyNamed(loadBauernOnline, 'BauernSecretLobby');
 const MauClientGame = lazyNamed(loadMauOnline, 'MauClientGame');
@@ -39,8 +42,8 @@ const MauSecretLobby = lazyNamed(loadMauOnline, 'MauSecretLobby');
 const StClientGame = lazyNamed(loadStOnline, 'StClientGame');
 const StSecretLobby = lazyNamed(loadStOnline, 'StSecretLobby');
 /** Mitspieler-Ansicht und Warteraum je Spiel. */
-const CLIENT_GAME = { skat: SkatClientGame, bauernskat: BauernClientGame, schafkopf: SchafkopfClientGame, maumau: MauClientGame, stiche: StClientGame };
-const SECRET_LOBBY = { skat: SkatSecretLobby, bauernskat: BauernSecretLobby, schafkopf: SchafkopfSecretLobby, maumau: MauSecretLobby, stiche: StSecretLobby };
+const CLIENT_GAME = { skat: SkatClientGame, bauernskat: BauernClientGame, schafkopf: SchafkopfClientGame, maumau: MauClientGame, stiche: StClientGame, schwimmen: SchwimmenClientGame };
+const SECRET_LOBBY = { skat: SkatSecretLobby, bauernskat: BauernSecretLobby, schafkopf: SchafkopfSecretLobby, maumau: MauSecretLobby, stiche: StSecretLobby, schwimmen: SchwimmenSecretLobby };
 
 /** Gastgeber: Warteraum, dann das Spiel. */
 export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {

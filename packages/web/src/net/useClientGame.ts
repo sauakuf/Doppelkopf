@@ -29,7 +29,7 @@ export interface ClientStatus {
   reconnecting?: boolean;
   /** Welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
   game?: CardGame;
-  /** Skat und Bauernskat: der Tisch aus eigener Sicht, wie der Gastgeber ihn schickt (statt `table`). */
+  /** Alle Spiele außer Doppelkopf: der Tisch aus eigener Sicht, wie der Gastgeber ihn schickt (statt `table`). */
   skat?: unknown;
   /** Skat, nur Zuschauer: wessen Karten der Stand in `skat` zeigt (bei Doppelkopf steht das im Tisch). */
   look?: Look;

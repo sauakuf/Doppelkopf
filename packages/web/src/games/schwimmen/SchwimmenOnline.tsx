@@ -1,0 +1,195 @@
+/** Schwimmen online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { type ReactNode, useEffect, useState } from 'react';
+import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { Dialog } from '../../components/Dialog';
+import { RoomCode } from '../../components/Lobby';
+import type { OnlineSession } from '../../components/Online';
+import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
+import { useLobbySound } from '../../hooks';
+import type { ToHost } from '../../net/protocol';
+import type { ClientStatus } from '../../net/useClientGame';
+import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
+import { type Action, isAlive } from './engine';
+import { SchwimmenBoard } from './SchwimmenBoard';
+import { DeckRow, Frame } from './SchwimmenApp';
+import { SchwimmenRules } from './SchwimmenRules';
+import { SetupFields } from './SchwimmenSetup';
+import { type OnlineMatch, SchwimmenHostCore, newOnlineMatch } from './online';
+import { type Setup, loadSetup, saveSetup } from './table';
+
+type HostSession = Extract<OnlineSession, { kind: 'host' }>;
+type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
+
+/** Warteraum für den, der den Tisch eröffnet hat. */
+function Lobby({ title, s, names, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Setup) => void }) {
+  const [o, setO] = useState(loadSetup);
+  const seats = Math.max(o.seats, names.length);
+  return (
+    <div className="app skat-app">
+      <Dialog title={title}>
+        <RoomCode s={s} game="Schwimmen">
+          {note}
+        </RoomCode>
+        <h3 className="sub">Am Tisch</h3>
+        <ol className="lobby">
+          {names.map((n, i) => (
+            <li key={n + i}>
+              {n}
+              {i === 0 ? ' (du)' : ''}
+            </li>
+          ))}
+          {Array.from({ length: seats - names.length }, (_, i) => (
+            <li key={'c' + i} className="small">
+              frei: Computer
+            </li>
+          ))}
+        </ol>
+        <SetupFields o={o} onChange={setO} humans={names.length} />
+        {error && <p className="small share-error">{error}</p>}
+        <div className="row end sticky-foot">
+          <button onClick={onLeave}>Tisch schließen</button>
+          <button
+            className="primary"
+            disabled={names.length < 2}
+            onClick={() => {
+              saveSetup(o);
+              onStart({ ...o, seats });
+            }}
+          >
+            Spiel starten
+          </button>
+        </div>
+        {names.length < 2 && <p className="small">Sobald jemand beigetreten ist, kannst du starten.</p>}
+      </Dialog>
+    </div>
+  );
+}
+
+/** Server-Tisch: Wer eröffnet hat, wartet hier und startet. Der Server mischt und rechnet. */
+export function SchwimmenSecretLobby({ s, names, onLeave }: { s: ClientSession; names: string[]; onLeave: () => void }) {
+  return (
+    <Lobby
+      title="Dein Schwimmen-Tisch ist offen (geheim)"
+      s={s}
+      names={names}
+      note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
+      onLeave={onLeave}
+      onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: 1, level: o.level, rules: o.rules })}
+    />
+  );
+}
+
+/** Gastgeber: Warteraum, dann der Tisch. */
+export function SchwimmenOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => void }) {
+  const { names, netError, leave } = useHostRoom(s, onLeave);
+  const [core, setCore] = useState<SchwimmenHostCore | null>(null);
+  useLobbySound(names, 'schwimmen', !core);
+  useEffect(() => () => core?.stop(), [core]);
+  if (core) return <HostGame s={s} core={core} netError={netError} onLeave={leave} />;
+  return <Lobby title="Dein Schwimmen-Tisch ist offen" s={s} names={names} error={netError} onLeave={leave} onStart={(o) => setCore(new SchwimmenHostCore(s.room, newOnlineMatch(s.room.names(), o)))} />;
+}
+
+/** Der Tisch aus Sicht von Teilnehmer `me`; `waiting`: auf wen das nächste Spiel noch wartet. */
+function OnlineTable({ m, me, chip, ready, waiting, act, onNext, leaveLabel, onLeave, onReload, children }: { m: OnlineMatch; me: number; chip: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+  const [prefs, updatePrefs] = useSkatPrefs();
+  const [rules, setRules] = useState(false);
+  const humanLeft = m.players.some((p, i) => isAlive(p) && (!p.computer || m.standIns.includes(i)));
+  return (
+    <Frame
+      tools={
+        <>
+          <span className="online-chip">Online · {chip}</span>
+          <ReloadCards onReload={onReload} />
+        </>
+      }
+      menu={
+        <>
+          <DeckRow deck={prefs.deck} onChange={(deck) => updatePrefs({ deck })} />
+          <button onClick={() => setRules(true)}>Regeln lernen</button>
+          <button onClick={onLeave}>{leaveLabel}</button>
+        </>
+      }
+    >
+      <SchwimmenBoard
+        m={m}
+        me={me}
+        deck={prefs.deck}
+        act={act}
+        onNext={onNext}
+        canNext={m.winner !== null || isAlive(m.players[me]!) || !humanLeft}
+        nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => m.players[p]!.name).join(', ')}` : undefined}
+      />
+      {children}
+      {rules && <SchwimmenRules deck={prefs.deck} onClose={() => setRules(false)} />}
+    </Frame>
+  );
+}
+
+function HostGame({ s, core, netError, onLeave }: { s: HostSession; core: SchwimmenHostCore; netError: string | null; onLeave: () => void }) {
+  const [prefs] = useSkatPrefs();
+  useHostUpdates(core, s.room);
+  core.tempo = TEMPO_FACTOR[prefs.tempo];
+  const m = core.table;
+  return (
+    <OnlineTable
+      m={m}
+      me={0}
+      chip={s.code}
+      ready={core.ready}
+      waiting={core.waitingFor().filter((p) => p !== 0)}
+      act={(a) => core.act(0, a)}
+      onNext={() => core.markReady(0, m.no)}
+      leaveLabel="Online-Tisch schließen"
+      onLeave={onLeave}
+      onReload={() => reloadAsHost(s)}
+    >
+      <HostNetNote error={netError}>
+        <AwayBar
+          names={m.players.map((p) => p.name)}
+          me={0}
+          gone={s.room.players.flatMap((_, i) => (s.room.isOnline(i) ? [] : [i]))}
+          isReplaced={(i) => m.standIns.includes(i)}
+          botVote={s.room.botVote}
+          onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
+        />
+      </HostNetNote>
+    </OnlineTable>
+  );
+}
+
+/** Mitspieler am Schwimmen-Tisch (am Server-Tisch auch, wer ihn eröffnet hat). */
+export function SchwimmenClientGame({ s, st, onLeave }: { s: ClientSession; st: ClientStatus & { player: number }; onLeave: () => void }) {
+  const m = st.skat as OnlineMatch;
+  const me = st.player;
+  const send = (x: ToHost) => s.link.send(x);
+  const secret = s.secret || st.secret;
+  const seats = m.players.map((_, i) => i);
+  const here = seats.filter((i) => !m.players[i]!.computer && st.online[i] !== false);
+  const playing = here.filter((i) => isAlive(m.players[i]!));
+  return (
+    <OnlineTable
+      m={m}
+      me={me}
+      chip={secret ? `${s.code} · geheim` : s.code}
+      ready={st.ready}
+      waiting={(m.winner === null && playing.length ? playing : here).filter((i) => i !== me && !st.ready.includes(i))}
+      act={(action) => send({ t: 'act', action: action as never })}
+      onNext={() => send({ t: 'ready', game: m.no })}
+      leaveLabel="Online-Tisch verlassen"
+      onLeave={onLeave}
+      onReload={() => s.link.refresh()}
+    >
+      <ClientNetNote reconnecting={!!st.reconnecting} hostGone={!secret && st.online.length > 0 && !st.online[0]}>
+        <AwayBar
+          names={m.players.map((p) => p.name)}
+          me={me}
+          gone={seats.filter((i) => i !== me && st.online[i] === false)}
+          isReplaced={(i) => m.standIns.includes(i)}
+          botVote={st.botVote}
+          onVote={(target, yes) => send({ t: 'botvote', target, yes })}
+        />
+      </ClientNetNote>
+    </OnlineTable>
+  );
+}

@@ -43,6 +43,11 @@ Computer: `leicht` nach Faustregel, `mittel` mit 6 und `schwer` mit 120 Probespi
 Messung mit `scripts/stiche-arena.ts`, Punkte je Spiel mehr als die Stufe darunter (3/4/6 Spieler, 80–90 Blätter):
 Mittel +1,3/+0,6/+1,7, Schwer +1,3/+0,8/+0,6 (Messfehler 0,2–0,4).
 
+**Schwimmen (31)** (zu zweit bis zu neunt, gegen Computer oder online): alles in `packages/web/src/games/schwimmen`.
+`engine.ts` hat die Regeln als reine Funktionen (nach [pagat.com](https://www.pagat.com/commerce/schwimmen.html); bei Gleichstand verlieren alle
+mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die drei Computerstärken, `online.ts` den Tisch beim
+Gastgeber oder am Server. Messen: `npx vite-node scripts/schwimmen-arena.ts schwer mittel 3 400`. Zählt nicht für die Rangliste.
+
 ## Spiellogik (`@doppelkopf/engine`)
 
 Reines TypeScript ohne Laufzeitabhängigkeiten, läuft im Browser, in Node und in

@@ -31,6 +31,8 @@ const MauOnlineHost = lazyNamed(() => import('./games/maumau/MauOnline'), 'MauOn
 const SkatOnlineHost = lazyNamed(() => import('./games/skat/SkatOnline'), 'SkatOnlineHost');
 const StApp = lazyNamed(() => import('./games/stiche/StApp'), 'StApp');
 const StOnlineHost = lazyNamed(() => import('./games/stiche/StOnline'), 'StOnlineHost');
+const SchwimmenApp = lazyNamed(() => import('./games/schwimmen/SchwimmenApp'), 'SchwimmenApp');
+const SchwimmenOnlineHost = lazyNamed(() => import('./games/schwimmen/SchwimmenOnline'), 'SchwimmenOnlineHost');
 
 export default function App() {
   const { prefs, update } = usePrefs();
@@ -80,6 +82,8 @@ export default function App() {
         <MauApp paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'stiche' && !online ? (
         <StApp paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+      ) : game === 'schwimmen' && !online ? (
+        <SchwimmenApp paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
         <SkatApp game={game} paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
@@ -92,6 +96,8 @@ export default function App() {
         <MauOnlineHost s={online} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'host' && online.game === 'stiche' ? (
         <StOnlineHost s={online} onLeave={() => setOnline(null)} />
+      ) : online?.kind === 'host' && online.game === 'schwimmen' ? (
+        <SchwimmenOnlineHost s={online} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'host' ? (
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={() => setOnline(null)} />
       ) : online?.kind === 'client' ? (
