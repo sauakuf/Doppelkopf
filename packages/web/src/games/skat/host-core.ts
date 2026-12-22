@@ -4,6 +4,7 @@
  * `SkatHostCore` und `BauernHostCore`. Ohne React (testbar mit eigener Uhr).
  */
 import type { PushKind } from '../../net/push-texts';
+import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 
 export interface HostClock {
@@ -97,9 +98,9 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
     this.changed();
   }
 
-  /** Jedem seine Sicht schicken und die eigene Anzeige erneuern. */
-  protected publish(view: (p: number) => T, attention: Map<number, PushKind>, schedule: () => void) {
-    this.room.sendState((p) => view(p) as never, this.ready, [], attention);
+  /** Jedem seine Sicht schicken (`watchView`: Sicht der Zuschauer, falls es welche geben kann) und die eigene Anzeige erneuern. */
+  protected publish(view: (p: number) => T, attention: Map<number, PushKind>, schedule: () => void, watchView?: (look: Look) => T) {
+    this.room.sendState((p) => view(p) as never, this.ready, [], attention, watchView && ((look) => watchView(look) as never));
     schedule();
     this.subs.forEach((f) => f());
   }

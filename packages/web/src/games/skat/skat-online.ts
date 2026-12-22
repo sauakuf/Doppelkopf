@@ -9,6 +9,7 @@
  */
 import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createSession, tablePlaces } from '@doppelkopf/skat-engine';
 import { computeSkatMove } from '../../bot-client';
+import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import { LAST_CARD_MS, randomSeed } from '../../table-logic';
 import type { PushKind } from '../../net/push-texts';
@@ -129,6 +130,9 @@ export function skatViewFor(t: OnlineSkatTable, p: number): OnlineSkatTable {
   return { ...t, seed: 0, game };
 }
 
+/** Tischstand für einen Zuschauer: alle Karten offen (auch der Skat), oder genau die Sicht eines Tischspielers. */
+export const skatViewForWatcher = (t: OnlineSkatTable, look: Look): OnlineSkatTable => (look === 'all' ? { ...t, seed: 0 } : skatViewFor(t, look));
+
 // ---------------------------------------------------------------------------
 // Ablauf beim Gastgeber
 // ---------------------------------------------------------------------------
@@ -235,7 +239,7 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
       this.ready = [];
       return this.set({ ...skatPlayOn(t, t.session.more.rounds), ...(t.standInGames ? { bookedStandInGames: t.standInGames } : {}) });
     }
-    this.publish((p) => skatViewFor(t, p), skatAttention(t, this.ready), () => this.schedule());
+    this.publish((p) => skatViewFor(t, p), skatAttention(t, this.ready), () => this.schedule(), (look) => skatViewForWatcher(t, look));
   }
 
   private schedule() {
