@@ -205,6 +205,13 @@ test.describe('Skat', () => {
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
     await expect(page.locator('.skat-hand button.card')).toHaveCount(9);
     await expect(page.locator('.opp')).toHaveCount(4);
+    // Reizhilfe: Knopf am Tisch, mit den Werten für sechs Farben.
+    await page.getByRole('button', { name: 'Reizhilfe' }).click();
+    const help = page.getByRole('dialog', { name: 'Reizhilfe zu fünft' });
+    await expect(help.getByRole('row', { name: /^Voll/ })).toContainText('26');
+    await expect(help.locator('.reiz-table tbody tr')).toHaveCount(7);
+    await help.getByRole('button', { name: 'Schließen' }).click();
+    await expect(help).toHaveCount(0);
     const pickup = page.getByRole('button', { name: 'Skat aufnehmen' });
     for (let i = 0; i < 200 && !(await pickup.isVisible().catch(() => false)); i++) {
       const bid = page.locator('.bid-panel button.primary');
