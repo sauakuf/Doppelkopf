@@ -1032,6 +1032,8 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* Skat: vom Tipp gemeinte Karten */
 .skat-hand .card.tip img { outline: 3px solid var(--accent); outline-offset: -3px; }
 .skat-hand + .tipbar, .me .tipbar { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
+/* Schafkopf am Handy: Der Tipp bricht um, statt über die Karten links und rechts zu laufen. */
+@media (max-width: 600px) { .schafkopf .me .tipbar { flex-wrap: nowrap; max-width: calc(100% - 140px); margin-inline: auto; } .schafkopf .me .tipbar button { flex: none; } }
 /* Skat: Wiederholung eines Spiels */
 .skat-replay .replay-said { min-height: 1.5em; margin: 4px 0 8px; }
 .skat-replay .replay-seat { padding: 4px 8px; border-radius: 8px; margin: 4px 0; }
