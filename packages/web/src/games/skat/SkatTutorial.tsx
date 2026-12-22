@@ -128,7 +128,7 @@ const PAGES: Page[] = [
         </p>
         <Cards deck={deck} cards={[c('voll', 'B'), c('kreuz', 'B'), c('pik', 'B'), c('herz', 'B'), c('karo', 'B'), c('leer', 'B')]} />
         <p>
-          Es gibt sechs Buben, der Voll-Bube ist der höchste. Spitzen zählen wie gewohnt, nur gibt es mehr davon. Gereizt wird ab <b>16</b> (Leer mit oder ohne 1). Gewonnen hat der Alleinspieler mit <b>91 Augen</b>, Schneider ist bei 45 Augen.
+          Es gibt sechs Buben, der Voll-Bube ist der höchste. Spitzen zählen wie gewohnt, nur gibt es mehr davon. Gereizt wird ab <b>16</b> (Leer mit oder ohne 1). Setzt der Geber aus, gewinnt der Alleinspieler ab <b>91 Augen</b>. Spielen alle fünf, gewinnt er allein ab <b>61</b> und mit Partner ab <b>91</b>; das könnt ihr beim Anlegen des Tischs ändern. Schneider ist bei 45 Augen.
         </p>
         <p>
           <b>Geber setzt aus:</b> Vier spielen mit je 11 Karten, 4 liegen im Skat. <b>Alle spielen:</b> Alle fünf spielen mit je 9 Karten, 3 liegen im Skat. Gedrückt werden so viele Karten, wie im Skat lagen. Bei Seeger-Fabian bekommt jeder Gegenspieler für ein verlorenes Spiel 30 Punkte, wenn vier spielen, und 20, wenn fünf spielen.

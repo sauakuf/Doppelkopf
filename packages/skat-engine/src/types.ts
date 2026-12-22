@@ -64,6 +64,13 @@ export interface RuleSet {
    * Augen zusammen; der Partner bekommt die halben Punkte des Alleinspielers.
    */
   partner: boolean;
+  /**
+   * Nur Skat zu fünft, wenn alle spielen: Augen (von 180), mit denen man allein gegen vier gewinnt.
+   * Fehlt bei alten Spielständen: dann 91.
+   */
+  soloWinAt?: number;
+  /** Dasselbe für den Alleinspieler mit seinem Partner zusammen. */
+  partnerWinAt?: number;
 
   /** Kontra/Re erlaubt. */
   kontra: boolean;
@@ -95,6 +102,8 @@ export const ISKO_RULES: RuleSet = {
   schieberamsch: false,
   schiebenBuben: false,
   partner: false,
+  soloWinAt: 61,
+  partnerWinAt: 91,
   kontra: false,
   kontraWho: 'gereizt',
   kontraUntil: 'erste-karte',

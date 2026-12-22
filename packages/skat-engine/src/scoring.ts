@@ -1,6 +1,6 @@
 import { sumEyes } from './cards.js';
 import { formatOf } from './format.js';
-import { partnerOf } from './partner.js';
+import { partnerOf, winAtOf } from './partner.js';
 import { BASE_VALUE, matadors, nullValue } from './rules.js';
 import type { BockTrigger, GameResult, GameState, Seat } from './types.js';
 import { seatsOf } from './types.js';
@@ -59,6 +59,7 @@ function scoreSoloGame(state: GameState): GameResult {
   const partner = partnerOf(state);
   const soloEyes = eyes[soloist]! + (partner === null ? 0 : eyes[partner]!);
   const soloTricks = tricks[soloist]! + (partner === null ? 0 : tricks[partner]!);
+  const winAt = winAtOf(state);
   const kontraFactor = 2 ** state.kontra.length;
   const bockFactor = state.config.bockFactor;
 
@@ -80,7 +81,7 @@ function scoreSoloGame(state: GameState): GameResult {
     multiplier =
       Math.abs(m) + 1 + Number(d.hand) + Number(schneider) + Number(d.schneider) + Number(schwarz) + Number(d.schwarz) + Number(d.ouvert);
     base = BASE_VALUE[d.kind] * multiplier;
-    won = soloEyes >= f.winAt && (!d.schneider || soloEyes >= f.totalEyes - f.schneiderAt) && (!d.schwarz || soloTricks === f.handSize);
+    won = soloEyes >= winAt && (!d.schneider || soloEyes >= f.totalEyes - f.schneiderAt) && (!d.schwarz || soloTricks === f.handSize);
   }
   let gameValue = base;
   let ueberreizt = false;
@@ -105,7 +106,7 @@ function scoreSoloGame(state: GameState): GameResult {
   const events: BockTrigger[] = [];
   if (state.kontra.length >= 1 && !won) events.push('kontra-verloren');
   if (state.kontra.length >= 2) events.push('re');
-  if (d.kind !== 'null' && soloEyes === f.totalEyes / 2) events.push('sechzig');
+  if (d.kind !== 'null' && soloEyes === winAt - 1) events.push('sechzig');
   if (schneider) events.push('schneider');
   if (schwarz) events.push('schwarz');
   if (d.kind === 'grand' && d.hand) events.push('grand-hand');

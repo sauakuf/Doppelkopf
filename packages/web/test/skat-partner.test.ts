@@ -55,6 +55,11 @@ describe('Skat zu fünft mit Partner am Tisch', () => {
     expect(checked).toBeGreaterThan(0);
   });
 
+  it('Gewinngrenze kommt über das Netz an, ungültige Werte fallen auf den Standard', () => {
+    expect(sanitizeSkatRules({ soloWinAt: 75, partnerWinAt: 100 })).toMatchObject({ soloWinAt: 75, partnerWinAt: 100 });
+    for (const bad of [10, 181, 61.5, '70', null]) expect(sanitizeSkatRules({ soloWinAt: bad })).toMatchObject({ soloWinAt: 61, partnerWinAt: 91 });
+  });
+
   it('Regel kommt über das Netz an, der Ruf steht in der Ansage', () => {
     expect(sanitizeSkatRules({ partner: true }).partner).toBe(true);
     expect(sanitizeSkatRules({ partner: 'ja' }).partner).toBe(false);

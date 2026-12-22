@@ -32,6 +32,7 @@ import {
   sortHand,
   totalDeals,
   vorhandOf,
+  winAtOf,
 } from '@doppelkopf/skat-engine';
 import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
@@ -186,6 +187,7 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
           {g.declaration && g.soloist !== null && (
             <span className="contract">
               {name(g.soloist)} {g.soloist === h ? 'spielst' : 'spielt'} {declarationLabel(g.declaration, deck)}, gereizt bis {g.bid}
+              {g.config.variant === 'fuenf-alle-spielen' && g.kind !== 'null' && `, gewonnen ab ${winAtOf(g)}`}
             </span>
           )}
           {partner !== null && partner === h && g.phase !== 'finished' && <span className="contract">Du bist der Partner</span>}

@@ -16,7 +16,7 @@
 import { pick } from '@doppelkopf/core';
 import { type Card, type Suit, SUITS, SUITS6, cardId, createDeck, eyes, isJack, sameCard } from './cards.js';
 import { NORMAL_FORMAT, type SkatFormat, formatOf } from './format.js';
-import { calledAce, knownPartner, legalCalls, partnerRule } from './partner.js';
+import { calledAce, knownPartner, legalCalls, partnerRule, winAtOf } from './partner.js';
 import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
 import { BASE_VALUE, isTrump, legalCards, matadors, minBidOf, nullValue, playSuit, trickWinnerIndex } from './rules.js';
 import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
@@ -91,7 +91,7 @@ const PLAYABLE: Record<'suit' | 'grand', number> = { suit: 6.2, grand: 5.6 };
 /** Schwellen je Format (Skat zu fünft per Probespiele abgestimmt). */
 export const PLAYABLE_FIVE: Record<'fuenf-geber-setzt-aus' | 'fuenf-alle-spielen', Record<'suit' | 'grand', number>> = {
   'fuenf-geber-setzt-aus': { suit: 6.8, grand: 6.2 },
-  'fuenf-alle-spielen': { suit: 7.0, grand: 6.4 },
+  'fuenf-alle-spielen': { suit: 6.5, grand: 7.0 },
 };
 /** Schwellen, wenn ein Partner gerufen werden darf (Probespiele: scripts/skat-fuenf-sim.ts). */
 export const PLAYABLE_PARTNER: Record<'suit' | 'grand', number> = { suit: 6.0, grand: 7.0 };
@@ -230,6 +230,8 @@ interface World {
   /** Aktive Spieler. */
   n: number;
   f: SkatFormat;
+  /** Augen zum Gewinnen. */
+  winAt: number;
   kind: GameKind;
   soloist: Seat | null;
   /** Partner des Alleinspielers (null: keiner, oder dem Spieler noch nicht bekannt). */
@@ -338,7 +340,7 @@ function evaluate(w: World, seat: Seat, skatEyes: number): number {
   if (w.kind === 'null') return (w.tricks[solo] === 0) === mine ? 100 : 0;
   const soloEyes = soloSideEyes(w) + skatEyes;
   const f = w.f;
-  const won = soloEyes >= f.winAt;
+  const won = soloEyes >= w.winAt;
   const own = mine ? soloEyes : f.totalEyes - soloEyes;
   // Augen zählen, Gewinnen zählt viel, Schneider etwas.
   return own + ((mine ? won : !won) ? 60 : 0) + (mine ? (soloEyes >= f.totalEyes - f.schneiderAt ? 15 : 0) : soloEyes <= f.schneiderAt ? 15 : 0);
@@ -425,6 +427,7 @@ function worldFrom(state: GameState, hands: Card[][], partner: Seat | null): Wor
   return {
     n: f.players,
     f,
+    winAt: winAtOf(state),
     kind: state.kind!,
     soloist: state.soloist,
     partner,
@@ -441,7 +444,7 @@ function worldFrom(state: GameState, hands: Card[][], partner: Seat | null): Wor
 function winTarget(state: GameState): number {
   const d = state.declaration;
   const f = formatOf(state);
-  return d?.schwarz ? f.totalEyes : d?.schneider ? f.totalEyes - f.schneiderAt : f.winAt;
+  return d?.schwarz ? f.totalEyes : d?.schneider ? f.totalEyes - f.schneiderAt : winAtOf(state);
 }
 
 /**
@@ -522,7 +525,7 @@ function simulate(kind: GameKind, kept: readonly Card[], discard: readonly Card[
   const others = [0, 1, 2].filter((x) => x !== ctx.soloist);
   hands[others[0]!] = opp[0]!.slice();
   hands[others[1]!] = opp[1]!.slice();
-  const w: World = { n: 3, f: NORMAL_FORMAT, kind, soloist: ctx.soloist, hands, trick: [], leader: ctx.vorhand, eyes: [0, 0, 0], tricks: [0, 0, 0], tricksLeft: 10 };
+  const w: World = { n: 3, f: NORMAL_FORMAT, winAt: NORMAL_FORMAT.winAt, kind, soloist: ctx.soloist, hands, trick: [], leader: ctx.vorhand, eyes: [0, 0, 0], tricks: [0, 0, 0], tricksLeft: 10 };
   rollout(w, ctx.vorhand);
   if (kind === 'null') return listScore(w.tricks[ctx.soloist] === 0, 23, ctx);
   if (kind === 'ramsch') return 0;

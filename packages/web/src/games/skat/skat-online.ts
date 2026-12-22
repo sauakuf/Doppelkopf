@@ -7,7 +7,7 @@
  * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
-import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createSession, sameCard, tablePlaces } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
 import { LAST_CARD_MS } from '../../table-logic';
 import type { PushKind } from '../../net/push-texts';
@@ -67,6 +67,10 @@ export function sanitizeSkatRules(raw: unknown): RuleSet {
   pick('kontraUntil', ['erste-karte', 'eigene-karte']);
   pick('kontraMax', ['re', 'hirsch']);
   pick('bockStacking', ['nacheinander', 'gleichzeitig']);
+  for (const [k, { min, max }] of [['soloWinAt', WIN_AT_RANGE.solo], ['partnerWinAt', WIN_AT_RANGE.partner]] as const) {
+    const n = r[k];
+    if (typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max) out[k] = n;
+  }
   const bt = r.bockTriggers && typeof r.bockTriggers === 'object' ? (r.bockTriggers as Record<string, unknown>) : {};
   for (const k of Object.keys(out.bockTriggers) as (keyof RuleSet['bockTriggers'])[]) if (typeof bt[k] === 'boolean') out.bockTriggers[k] = bt[k] as boolean;
   return out;

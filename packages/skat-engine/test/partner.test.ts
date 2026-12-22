@@ -99,6 +99,17 @@ describe('Skat zu fünft mit Partner', () => {
     expect(seen.lost).toBeGreaterThan(0);
   });
 
+  it('Gewinngrenze: allein ab 61, einstellbar; ohne Angabe (alte Spielstände) 91', () => {
+    const results = (rules: typeof RULES) =>
+      Array.from({ length: 40 }, (_, i) => finish(applyAction(toDeclare(i + 1, rules), { type: 'declare', seat: 1, declaration: { kind: 'grand', ...plain } }), i + 1).result!);
+    const { soloWinAt: _s, partnerWinAt: _p, ...old } = RULES;
+    for (const [rules, limit] of [[RULES, 61], [{ ...RULES, soloWinAt: 80 }, 80], [old, 91]] as const) {
+      const rs = results(rules).filter((r) => !r.ueberreizt);
+      for (const r of rs) expect(r.won).toBe(r.eyes[1]! >= limit);
+      expect(new Set(rs.map((r) => r.won)).size).toBe(2);
+    }
+  });
+
   it('allein bleibt möglich und zählt wie ohne Partner', () => {
     const g = finish(applyAction(toDeclare(3), { type: 'declare', seat: 1, declaration: { kind: 'grand', ...plain } }), 3);
     expect(g.result!.partner).toBeUndefined();

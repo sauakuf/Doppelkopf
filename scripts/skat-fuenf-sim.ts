@@ -12,11 +12,10 @@ const [level, from, count, json] = process.argv.slice(2);
 const o = JSON.parse(json ?? '{}') as { variant?: SkatVariant; partner?: boolean; winAt?: number; suit?: number; grand?: number };
 const variant = o.variant ?? 'fuenf-alle-spielen';
 const players = FORMATS[variant].players;
-const rules = { ...ISKO_RULES, partner: !!o.partner };
+const rules = { ...ISKO_RULES, partner: !!o.partner, ...(o.winAt ? { [o.partner ? 'partnerWinAt' : 'soloWinAt']: o.winAt } : {}) };
 const limits = variant === 'normal' ? null : rules.partner ? PLAYABLE_PARTNER : PLAYABLE_FIVE[variant];
 if (limits && o.suit) limits.suit = o.suit;
 if (limits && o.grand) limits.grand = o.grand;
-if (o.winAt) FORMATS[variant].winAt = o.winAt;
 
 for (let seed = Number(from); seed < Number(from) + Number(count); seed++) {
   const { hands, skat } = dealCards(seed, variant);

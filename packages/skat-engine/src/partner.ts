@@ -3,11 +3,25 @@
  * das ihm fehlt. Wer es hat, spielt heimlich mit ihm zusammen, bis das Ass auf dem Tisch liegt.
  */
 import { type Card, type Suit, sameCard } from './cards.js';
-import { formatOf } from './format.js';
+import { type SkatFormat, formatOf } from './format.js';
 import type { Declaration, GameConfig, GameState, Seat } from './types.js';
 
 /** Darf in diesem Spiel ein Partner gerufen werden? Nur, wenn alle fünf spielen. */
 export const partnerRule = (config: Pick<GameConfig, 'rules' | 'variant'>): boolean => !!config.rules.partner && config.variant === 'fuenf-alle-spielen';
+
+/**
+ * Erlaubte Gewinngrenzen (Augen), wenn alle fünf spielen. Unten endet es über Schneider (45); oben dort, wo sich
+ * ein Spiel für den Alleinspieler im Schnitt nicht mehr lohnt.
+ */
+export const WIN_AT_RANGE = { solo: { min: 46, max: 100 }, partner: { min: 46, max: 130 } } as const;
+
+/** Augen, ab denen die Alleinspieler-Partei dieses Spiel gewinnt (Schneider und Schwarz angesagt kommen dazu). */
+export function winAtOf(state: Pick<GameState, 'config' | 'declaration'>): number {
+  const f: SkatFormat = formatOf(state);
+  if (f.variant !== 'fuenf-alle-spielen') return f.winAt;
+  const { soloWinAt, partnerWinAt } = state.config.rules;
+  return (state.declaration?.ruf ? partnerWinAt : soloWinAt) ?? f.winAt;
+}
 
 /** Das gerufene Ass, oder null. */
 export const calledAce = (state: Pick<GameState, 'declaration'>): Card | null => (state.declaration?.ruf ? { suit: state.declaration.ruf, rank: 'A' } : null);

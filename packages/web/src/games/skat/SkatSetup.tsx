@@ -15,6 +15,7 @@ import {
   tablePlaces,
 } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
+import { WinLimit, WinLimitReference } from './WinLimit';
 import { BOT_NAMES, type SkatTableOptions } from './skat-table';
 
 /** Tischformen zur Auswahl. */
@@ -88,12 +89,15 @@ function Check({ label, checked, onChange, disabled, hint }: { label: string; ch
 
 export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { variant?: SkatVariant; rules: RuleSet; onChange: (r: RuleSet) => void }) {
   const set = (p: Partial<RuleSet>) => onChange({ ...rules, ...p });
-  const preset = PRESETS.find((p) => JSON.stringify(p.rules) === JSON.stringify({ ...rules, partner: p.rules.partner }));
+  // Die Regeln nur für Skat zu fünft gehören zu keiner Vorlage und bleiben beim Umschalten stehen.
+  const five = { partner: rules.partner, soloWinAt: rules.soloWinAt ?? ISKO_RULES.soloWinAt!, partnerWinAt: rules.partnerWinAt ?? ISKO_RULES.partnerWinAt! };
+  const seeger = rules.scoring === 'seeger-fabian';
+  const preset = PRESETS.find((p) => JSON.stringify({ ...p.rules, ...five }) === JSON.stringify({ ...rules, ...five }));
   return (
     <>
       <div className="choices" role="group" aria-label="Regelvorlage">
         {PRESETS.map((p) => (
-          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange({ ...(JSON.parse(JSON.stringify(p.rules)) as RuleSet), partner: rules.partner })}>
+          <button key={p.id} type="button" className="choice" aria-pressed={preset?.id === p.id} onClick={() => onChange({ ...(JSON.parse(JSON.stringify(p.rules)) as RuleSet), ...five })}>
             <b>{p.name}</b>
             <span className="small">{p.text}</span>
           </button>
@@ -104,6 +108,10 @@ export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { varia
         <>
           <h4 className="sub">Partner</h4>
           <Check label="Mit Partner" hint="Alleinspieler darf ein Ass rufen, dessen Besitzer heimlich mit ihm spielt; sonst einer gegen vier" checked={rules.partner} onChange={(v) => set({ partner: v })} />
+          <h4 className="sub">Ab wann ist gewonnen?</h4>
+          <WinLimit kind="solo" limit={five.soloWinAt} seeger={seeger} onChange={(soloWinAt) => set({ soloWinAt })} />
+          {rules.partner && <WinLimit kind="partner" limit={five.partnerWinAt} seeger={seeger} onChange={(partnerWinAt) => set({ partnerWinAt })} />}
+          <WinLimitReference seeger={seeger} />
         </>
       )}
       <label className="field">

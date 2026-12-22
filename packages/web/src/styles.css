@@ -1068,3 +1068,19 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* Ab 5 am Tisch: wer aussetzt, sieht statt der eigenen Hand den Spieler auf dem unteren Platz. */
 .watching .sitout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .sitout-info .seat-emoji { margin-left: 4px; }
+
+/* Skat zu fünft: Regler der Gewinngrenze mit Verteilung (nur in Dialogen, also auf Papier) */
+.win-limit { border: 0; padding: 0; margin: 12px 0; min-width: 0; }
+.win-limit legend { font-weight: 700; padding: 0; }
+.limit-slider { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; margin: 8px 0; }
+.limit-slider output { font-weight: 700; font-variant-numeric: tabular-nums; }
+.limit-slider input { grid-column: 1 / -1; width: 100%; min-height: 32px; margin: 0; accent-color: #1d5537; }
+.eyes-chart { margin: 8px 0; }
+.eyes-chart svg { display: block; width: 100%; height: auto; }
+.eyes-chart text { font-size: 12px; fill: var(--muted); }
+.eyes-chart .grid { stroke: var(--line); stroke-width: 0.5; }
+.eyes-chart .axis { stroke: var(--muted); }
+.eyes-chart .limit { stroke: var(--ink); stroke-width: 2; }
+.eyes-chart .won, .win-limit .key.won { fill: #257de0; background: #257de0; }
+.eyes-chart .lost, .win-limit .key.lost { fill: #b3a994; background: #b3a994; }
+.win-limit .key { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin: 0 2px 0 4px; }

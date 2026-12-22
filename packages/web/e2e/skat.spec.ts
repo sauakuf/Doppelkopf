@@ -237,6 +237,15 @@ test.describe('Skat', () => {
     await partner.check();
     await page.getByRole('button', { name: /^Kneipe/ }).click();
     await expect(partner).toBeChecked();
+    // Gekoppelte Regler: Augen und Siegchance ziehen sich gegenseitig mit, je Spielart getrennt.
+    const solo = page.getByRole('group', { name: 'Gewinngrenze allein gegen vier' });
+    await expect(solo.getByRole('slider', { name: 'Gewonnen ab' })).toHaveValue('61');
+    const chance = Number(await solo.getByRole('slider', { name: 'Siegchance' }).inputValue());
+    await solo.getByRole('slider', { name: 'Gewonnen ab' }).fill('80');
+    await expect(solo.getByRole('slider', { name: 'Siegchance' })).not.toHaveValue(String(chance));
+    await solo.getByRole('slider', { name: 'Siegchance' }).fill(String(chance));
+    await expect(solo.getByRole('slider', { name: 'Gewonnen ab' })).toHaveValue(/^6[0-2]$/);
+    await expect(page.getByRole('group', { name: 'Gewinngrenze mit Partner' }).getByRole('slider', { name: 'Gewonnen ab' })).toHaveValue('91');
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
     await playSkat(page, () => page.locator('.skat-result').isVisible());
   });
