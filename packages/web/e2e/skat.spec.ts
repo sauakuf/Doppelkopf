@@ -223,6 +223,13 @@ test.describe('Skat', () => {
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
     await expect(page.locator('.skat-hand button.card')).toHaveCount(9);
     await expect(page.locator('.opp')).toHaveCount(4);
+    // Reizhilfe: Knopf am Tisch, mit den Werten für sechs Farben.
+    await page.getByRole('button', { name: 'Reizhilfe' }).click();
+    const help = page.getByRole('dialog', { name: 'Reizhilfe zu fünft' });
+    await expect(help.getByRole('row', { name: /^Voll/ })).toContainText('26');
+    await expect(help.locator('.reiz-table tbody tr')).toHaveCount(7);
+    await help.getByRole('button', { name: 'Schließen' }).click();
+    await expect(help).toHaveCount(0);
     const pickup = page.getByRole('button', { name: 'Skat aufnehmen' });
     for (let i = 0; i < 200 && !(await pickup.isVisible().catch(() => false)); i++) {
       const bid = page.locator('.bid-panel button.primary');
@@ -244,6 +251,28 @@ test.describe('Skat', () => {
     const next = page.getByRole('button', { name: 'Nächstes Spiel' });
     await playSkat(page, () => next.isVisible());
     await expect(page.locator('.skat-result')).toContainText(/Du (gewinnst|verlierst) Grand/);
+  });
+
+  test('Skat zu fünft mit Partner: Option einschalten, die Regelvorlage lässt sie an', async ({ page }) => {
+    await freshStart(page, {}, skatStorage());
+    await switchGame(page, 'Skat');
+    const partner = page.getByRole('checkbox', { name: /^Mit Partner/ });
+    await expect(partner).toHaveCount(0);
+    await page.getByRole('button', { name: /^Zu fünft, alle spielen/ }).click();
+    await partner.check();
+    await page.getByRole('button', { name: /^Kneipe/ }).click();
+    await expect(partner).toBeChecked();
+    // Gekoppelte Regler: Augen und Siegchance ziehen sich gegenseitig mit, je Spielart getrennt.
+    const solo = page.getByRole('group', { name: 'Gewinngrenze allein gegen vier' });
+    await expect(solo.getByRole('slider', { name: 'Gewonnen ab' })).toHaveValue('61');
+    const chance = Number(await solo.getByRole('slider', { name: 'Siegchance' }).inputValue());
+    await solo.getByRole('slider', { name: 'Gewonnen ab' }).fill('80');
+    await expect(solo.getByRole('slider', { name: 'Siegchance' })).not.toHaveValue(String(chance));
+    await solo.getByRole('slider', { name: 'Siegchance' }).fill(String(chance));
+    await expect(solo.getByRole('slider', { name: 'Gewonnen ab' })).toHaveValue(/^6[0-2]$/);
+    await expect(page.getByRole('group', { name: 'Gewinngrenze mit Partner' }).getByRole('slider', { name: 'Gewonnen ab' })).toHaveValue('91');
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    await playSkat(page, () => page.locator('.skat-result').isVisible());
   });
 });
 

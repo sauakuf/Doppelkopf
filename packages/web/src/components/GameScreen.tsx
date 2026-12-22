@@ -18,6 +18,7 @@ import {
   revokeAllowedFor,
   type Seat,
   type AccuseSuit,
+  isStandingIn,
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
 import { type Speed, type TableControl, actorOf, gameKeyOf, isWatching, levelTargets, nextLevelOf } from '../useTable';
@@ -71,6 +72,15 @@ export interface TutorialTableOptions {
   onGameEnd: () => void;
 }
 
+/** Besonderheiten beim Blatt des Tages: ein einzelnes Spiel, für alle gleich, also ohne Tipps und mit fester Spielstärke. */
+export interface DailyTableOptions {
+  /** Überschrift in der Kopfzeile. */
+  title: string;
+  /** Nach der Abrechnung: Knopftext und was dann passiert. */
+  endLabel: string;
+  onGameEnd: () => void;
+}
+
 interface GameScreenProps {
   ctl: TableControl;
   prefs: Prefs;
@@ -82,18 +92,24 @@ interface GameScreenProps {
   seatTools?: ReactNode;
   /** Einträge für das Zahnrad-Menü unter „Einstellungen“ (Neue Runde, Online spielen …). */
   menu?: ReactNode;
+  /** „Dieses Spiel teilen“ im Zahnrad-Menü; am eigenen Tisch steckt es im Eintrag „Spiel teilen oder einfügen“. */
+  shareInMenu?: boolean;
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
   tutorial?: TutorialTableOptions;
+  daily?: DailyTableOptions;
   /** Art des Tisches für die Nutzungsstatistik (ohne Angabe: Tutorial oder gegen Computer). */
   statsMode?: StatsMode;
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, onNewRound, tutorial, statsMode }: GameScreenProps) {
-  const { table, act, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
-  // Allein mit Computern gibt es keine Abstimmung: Der Mensch entscheidet sofort.
-  const alone = humanCount(table.session) === 1;
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, tutorial, daily, statsMode }: GameScreenProps) {
+  const { table, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
+  // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
+  const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
+  const act = standIn ? () => {} : ctl.act;
+  // Allein mit Computern gibt es keine Abstimmung: Der Mensch entscheidet sofort. (Wer vertreten wird, sitzt an einem Online-Tisch.)
+  const alone = humanCount(table.session) === 1 && !standIn;
   const [quitAsk, setQuitAsk] = useState(false);
   const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
   const [reportOpen, setReportOpen] = useState(false);
@@ -128,7 +144,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   useEffect(() => {
     if (!canSeeReport) setReportOpen(false);
   }, [canSeeReport]);
-  const nudge = useReminder(table, prefs, paused || !!tutorial);
+  const nudge = useReminder(table, prefs, paused || !!tutorial || standIn);
   // Barrierefreiheit: Tischgeschehen für Bildschirmleser und Sprachausgabe.
   const news = useTableNews(table, prefs);
   const speaking = useSpeaking();
@@ -156,7 +172,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  useVibration(table, prefs, paused);
+  useVibration(table, prefs, paused || standIn);
   const [selected, setSelected] = useState<string[]>([]);
   const [lifted, setLifted] = useState<string | null>(null);
   useEffect(() => setLifted(null), [table.game]);
@@ -165,7 +181,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const h = table.human;
   // Ab 5 am Tisch: Wer aussetzt, schaut zu und hat keinen Spielsitz (h ist dann -1).
   const watching = isWatching(table);
-  const actor = actorOf(g);
+  // Spielt der Computer gerade für einen, ist man selbst nie am Zug (keine Karten zum Anklicken, keine Fragen).
+  const actor = standIn && actorOf(g) === h ? null : actorOf(g);
   const name = (s: number) => nameOf(table, s);
 
   const scheme = g.contract ? trumpScheme(g) : 'karo';
@@ -197,7 +214,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const [tabCard, setTabCard] = useState<string | null>(null);
   const tabStop = tabCard && handIds.includes(tabCard) ? tabCard : (handIds.find((id) => legal.has(id)) ?? handIds[0]);
   const [accusing, setAccusing] = useState(false);
-  const mayAccuse = !tutorial && !watching && !table.session.replay && canAccuse(g, h);
+  const mayAccuse = !tutorial && !watching && !standIn && !table.session.replay && canAccuse(g, h);
   useEffect(() => {
     if (!mayAccuse) setAccusing(false);
   }, [mayAccuse]);
@@ -217,13 +234,13 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const twoRows = prefs.handLayout === 'zwei' || prefs.handLayout === 'versetzt';
   const layoutClass = prefs.handLayout === 'versetzt' ? 'zwei versetzt' : prefs.handLayout;
   // Zurücknehmen nur gegen Computer (ein Mensch am Tisch), lokal und nicht im Tutorial.
-  const canUndo = !tutorial && !ctl.remote && !!ctl.undo && humanCount(table.session) === 1 && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
+  const canUndo = !tutorial && !ctl.remote && !!ctl.undo && alone && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
   // Tipp (Einstellung „Tipp-Knopf“): Was würde „Profi“ (oder „Schwer“, Einstellung) hier tun? Einmal auf Knopfdruck oder dauerhaft.
   const [hint, setHint] = useState<{ key: string; action: GameAction | null; done?: boolean } | null>(null);
   const [hintAlways, setHintAlways] = useState(false);
   // Online legt der Gastgeber fest, wer Tipps bekommt; gegen Computer gilt die eigene Einstellung.
-  const online = !!ctl.remote || humanCount(table.session) > 1;
-  const tipsOn = online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
+  const online = !!ctl.remote || !alone;
+  const tipsOn = daily ? false : online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
   // Online beim ersten Spiel: alle sehen zuerst die Regeln des Tisches.
   const [rulesSeen, setRulesSeen] = useState(false);
   const showRules = online && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
@@ -294,7 +311,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   };
 
   const myParty = g.parties[h] ?? null;
-  const announcements = !watching && g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
+  const announcements = !watching && !standIn && g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
   // Gezählt wird jedes Spiel, auch ein Pflichtsolo: nur nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
@@ -330,7 +347,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const levelPending = !byVote && bots.some((i) => table.pendingLevels?.[i] !== undefined);
   const botLevels = new Set(bots.map(shownLevel));
   const sameLevel = botLevels.size === 1 ? [...botLevels][0]! : null;
-  const pickLevel = !tutorial && !byVote && !ctl.remote ? changeLevel : undefined;
+  const pickLevel = !tutorial && !daily && !byVote && !ctl.remote ? changeLevel : undefined;
   const gameSettings = (
     <>
       <label className="field">
@@ -341,7 +358,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           <option value="schnell">schnell</option>
         </select>
       </label>
-      {!tutorial && (byVote || !ctl.remote) && bots.length > 0 && (
+      {!tutorial && !daily && (byVote || !ctl.remote) && bots.length > 0 && (
         <>
           <label className="field">
             Spielstärke {bots.length > 1 ? '(alle Computer)' : `(${table.session.players[bots[0]!]!.name})`}
@@ -397,7 +414,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       <header className="bar">
         <h1>Doppelkopf</h1>
         <div className="info">
-          {tutorial ? <span>{tutorial.title}</span> : <span>
+          {tutorial || daily ? <span>{(tutorial ?? daily)!.title}</span> : <span>
             {table.session.replay
               ? 'Nachgespieltes Spiel'
               : table.session.finished
@@ -416,11 +433,14 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               Einstellungen
             </button>
             {menu}
-            {!tutorial && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
-            {!tutorial && !table.session.finished && table.session.endAfterDeals == null && (
-              <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
-                {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
-              </button>
+            {!tutorial && !daily && shareInMenu && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
+            {!tutorial && !daily && !table.session.finished && table.session.endAfterDeals == null && (
+              <>
+                <hr />
+                <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
+                  {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+                </button>
+              </>
             )}
           </GearMenu>
         </div>
@@ -618,9 +638,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
         <Result
           table={table}
-          onNext={tutorial ? tutorial.onGameEnd : continueSession}
-          button={tutorial?.endLabel ?? ctl.nextLabel}
-          onToggleQuit={tutorial ? undefined : onQuit}
+          onNext={(tutorial ?? daily)?.onGameEnd ?? continueSession}
+          button={(tutorial ?? daily)?.endLabel ?? ctl.nextLabel}
+          onToggleQuit={tutorial || daily ? undefined : onQuit}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
         />
       )}
@@ -658,7 +678,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       )}
       {settingsOpen && (
         <Loading>
-          <Settings prefs={prefs} update={updatePrefs} game={gameSettings} tipsBlocked={online && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
+          <Settings prefs={prefs} update={updatePrefs} game={gameSettings} tipsBlocked={(online || !!daily) && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
         </Loading>
       )}
     </div>

@@ -51,6 +51,18 @@ const SYMBOL: Record<Suit, string> = {
     "<circle cx='50' cy='74' r='6' fill='#3d2a0e'/><path d='M50 74v14' stroke='#3d2a0e' stroke-width='4'/>",
 };
 
+/** Kreuz, Pik, Herz und Karo im französischen Blatt, gleiches Feld wie SYMBOL. */
+const FRENCH_SYMBOL: Partial<Record<Suit, string>> = {
+  kreuz: "<g fill='#1d1d1d'><circle cx='50' cy='28' r='21'/><circle cx='27' cy='58' r='21'/><circle cx='73' cy='58' r='21'/><path d='M44 44h12c0 26 4 40 14 50H30c10-10 14-24 14-50z'/></g>",
+  pik: "<path d='M50 6C38 28 8 40 8 62c0 21 27 25 38 9-1 11-6 18-14 23h36c-8-5-13-12-14-23 11 16 38 12 38-9C92 40 62 28 50 6z' fill='#1d1d1d'/>",
+  herz: "<path d='M50 92C10 60 6 42 12 26 20 8 42 10 50 30 58 10 80 8 88 26 94 42 90 60 50 92z' fill='#d22a2a'/>",
+  karo: "<path d='M50 4 84 50 50 96 16 50z' fill='#d22a2a'/>",
+};
+
+/** Farbzeichen allein als Bild, z. B. für die Reizhilfe. */
+export const suitIcon = (s: Suit, deck: SkatDeck): string =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='100' height='100'>${(deck === 'franzoesisch' && FRENCH_SYMBOL[s]) || SYMBOL[s]}</svg>`)}`;
+
 const RANK_MARK: Record<Rank, string> = { A: 'A', '10': '10', K: 'K', D: 'O', B: 'U', '9': '9', '8': '8', '7': '7' };
 const FRENCH_MARK: Record<Rank, string> = { A: 'A', '10': '10', K: 'K', D: 'D', B: 'B', '9': '9', '8': '8', '7': '7' };
 const BAND: Record<Suit, string> = { voll: '#1d1d1d', kreuz: '#a8742a', pik: '#4f9a2e', herz: '#c62828', karo: '#d9a520', leer: '#c62828' };

@@ -5,6 +5,8 @@ import { SwitchGameButton } from './GamePicker';
 import { GearMenu } from '../../components/GameScreen';
 import { SKAT_DECKS } from './cards';
 import { BauernScreen } from './BauernScreen';
+import { formatOf } from '@doppelkopf/skat-engine';
+import { ReizHilfe } from './ReizHilfe';
 import { ScoreSheet } from './ScoreSheet';
 import { BauernSetup, SkatSetup } from './SkatSetup';
 import { SkatScreen } from './SkatScreen';
@@ -45,6 +47,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
   const [bauern, setBauern] = useState<BauernTable | null>(loadBauernTable);
   const [setupOpen, setSetupOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [tutorial, setTutorial] = useState<number | null>(() => (seenTutorial() ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
   useEffect(() => saveSkatTable(skat), [skat]);
   // Beendete Liste in Statistik und Rangliste (einmal je Liste).
@@ -64,7 +67,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
   const current = game === 'skat' ? skat : bauern;
   // Ohne laufendes Spiel gleich die Einstellungen zeigen (nach dem Tutorial).
   const needsSetup = !current && tutorial === null;
-  const dialogs = setupOpen || sheetOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || paused;
+  const dialogs = setupOpen || sheetOpen || helpOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || paused;
   const deck = prefs.deck;
   const title = game === 'skat' ? 'Skat' : 'Bauernskat';
 
@@ -85,11 +88,12 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
             <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
             {onOnline && <button onClick={onOnline}>Online spielen</button>}
             {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
+            {game === 'skat' && skat && <button onClick={() => setHelpOpen(true)}>Reizhilfe</button>}
             <button onClick={() => setTutorial(game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0)}>Regeln lernen</button>
           </GearMenu>
         </div>
       </header>
-      {game === 'skat' && skat && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} />}
+      {game === 'skat' && skat && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
       {game === 'bauernskat' && bauern && <BauernScreen table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
       {tutorial !== null && <SkatTutorial deck={deck} start={tutorial} onClose={closeTutorial} />}
       {(setupOpen || needsSetup) &&
@@ -151,6 +155,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
         />
       )}
       {statsOpen && <SkatStats onClose={() => setStatsOpen(false)} running={!!skat && !skat.session.finished} />}
+      {helpOpen && skat && <ReizHilfe format={formatOf(skat.game)} deck={deck} onClose={() => setHelpOpen(false)} />}
       {sheetOpen && skat && <ScoreSheet session={skat.session} deck={deck} onClose={() => setSheetOpen(false)} />}
     </div>
   );

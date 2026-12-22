@@ -3,6 +3,7 @@ export * from './format.js';
 export * from './random.js';
 export * from './rules.js';
 export * from './types.js';
+export * from './partner.js';
 export * from './game.js';
 export * from './scoring.js';
 export * from './report.js';

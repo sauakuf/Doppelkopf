@@ -53,7 +53,8 @@ export class HostCore {
       lobby: () => {},
       act: (p, action) => {
         const t = this.table;
-        if (action.seat !== t.next.seatPlayers.indexOf(p)) return;
+        // Wer vertreten wird („kurz weg“), zieht nicht selbst.
+        if (action.seat !== t.next.seatPlayers.indexOf(p) || t.session.players[p]?.computer) return;
         try {
           this.set({ ...t, game: applyAction(t.game, action) });
         } catch {

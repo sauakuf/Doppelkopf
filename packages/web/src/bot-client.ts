@@ -1,4 +1,4 @@
-import { type BotLevel, type GameAction, type GameState, type Seat, botAction } from '@doppelkopf/engine';
+import { type BotLevel, type GameAction, type GameState, type Seat, botAction, createRng } from '@doppelkopf/engine';
 import type { GameAction as SkatAction } from '@doppelkopf/skat-engine';
 import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import { type GameReview, gameReview } from './review';
@@ -66,8 +66,9 @@ function orNull<T>(f: () => T): () => T | null {
   };
 }
 
-export function computeBotAction(state: GameState, seat: Seat, level: BotLevel): Promise<GameAction | null> {
-  return viaWorker({ state, seat, level }, () => botAction(state, seat, level), true);
+/** `seed`: fester Zufall, damit dieselbe Lage immer denselben Zug ergibt (Blatt des Tages). */
+export function computeBotAction(state: GameState, seat: Seat, level: BotLevel, seed?: number): Promise<GameAction | null> {
+  return viaWorker({ state, seat, level, seed }, () => botAction(state, seat, level, seed === undefined ? undefined : createRng(seed)), true);
 }
 
 /** Gewinnchancen für die Solowahl, im Worker gerechnet (sonst direkt). */

@@ -3,7 +3,7 @@
  * der Spielbericht, der jedes Spiel exakt nachspielbar macht.
  */
 import { useMemo, useState } from 'react';
-import { type Card, type GameAction, type GameReport, type GameState, type Seat, applyAction, cardId, createGame, hinterhandOf, mittelhandOf, parseCardId, sortHand, vorhandOf } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameReport, type GameState, type Seat, applyAction, cardId, createGame, hinterhandOf, mittelhandOf, parseCardId, partnerOf, sortHand, vorhandOf } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { KONTRA_LABEL, declarationLabel, resultText } from './labels';
@@ -112,7 +112,7 @@ export function SkatReplay({ report, names, deck, title, onClose }: { report: Ga
         {g.hands.map((_, s) => (
           <div key={s} className={`replay-seat ${g.turn === s ? 'active' : ''}`}>
             <div className="replay-who">
-              <b>{name(s)}</b> <span className="small">{role(g, s)}{g.soloist === s && g.phase !== 'bidding' ? ' · Alleinspieler' : ''} · {g.tricks.filter((t) => t.winner === s).length} Stiche</span>
+              <b>{name(s)}</b> <span className="small">{role(g, s)}{g.soloist === s && g.phase !== 'bidding' ? ' · Alleinspieler' : ''}{partnerOf(g) === s ? ' · Partner' : ''} · {g.tricks.filter((t) => t.winner === s).length} Stiche</span>
             </div>
             <Cards cards={g.hands[s]!} deck={deck} kind={g.kind} />
           </div>

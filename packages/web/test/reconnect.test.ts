@@ -118,6 +118,87 @@ describe('Wiederverbinden', () => {
   });
 });
 
+describe('Karten neu laden und tote Verbindungen', () => {
+  /** Mitspielerin am laufenden Tisch; `dead` schaltet die aktuelle Leitung stumm, ohne dass jemand einen Abbruch merkt. */
+  function seated() {
+    const acts: unknown[] = [];
+    const room = new HostRoom('Till', { ...noop, act: (_p, a) => void acts.push(a) });
+    const timer = fakeTimer();
+    const tries: number[] = [];
+    let line = { dead: false };
+    const open = () => {
+      const p = pair();
+      const mine = (line = { dead: false });
+      room.attach({ ...p.host, send: (m) => !mine.dead && p.host.send(m) });
+      return { ...p.guest, send: (m: unknown) => !mine.dead && p.guest.send(m) };
+    };
+    const link = reconnecting(open(), async () => (tries.push(1), open()), { t: 'hello', name: 'Anna', token: 'anna' }, { timer });
+    const got: ToClient[] = [];
+    link.onMessage((m) => got.push(m as ToClient));
+    room.started = true;
+    const stand = (marker: string) => room.sendState(() => ({ marker }) as never, [], []);
+    const seen = () => got.flatMap((m) => (m.t === 'state' ? [(m.table as unknown as { marker: string }).marker] : []));
+    stand('eins');
+    return { room, timer, tries, link, stand, seen, acts, kill: () => void (line.dead = true) };
+  }
+
+  it('holt den letzten Stand über die bestehende Verbindung', async () => {
+    const t = seated();
+    expect(await t.link.refresh()).toBe(true);
+    expect(t.seen()).toEqual(['eins', 'eins']);
+    await t.timer.advance(20_000);
+    expect(t.tries).toHaveLength(0);
+  });
+
+  it('antwortet der Tisch nicht, wird neu verbunden und der verpasste Stand kommt an', async () => {
+    const t = seated();
+    t.kill();
+    t.stand('zwei');
+    expect(t.seen()).toEqual(['eins']);
+    const done = t.link.refresh();
+    await t.timer.advance(4000);
+    expect(await done).toBe(true);
+    expect(t.tries).toHaveLength(1);
+    expect(t.seen()).toEqual(['eins', 'zwei']);
+    expect(t.room.isOnline(1)).toBe(true);
+    // Die neue Verbindung funktioniert in beide Richtungen.
+    t.link.send({ t: 'act', action: 'zug' });
+    expect(t.acts).toEqual(['zug']);
+  });
+
+  it('bleibt nach einem eigenen Zug der neue Stand aus, repariert sich die Verbindung von selbst', async () => {
+    const t = seated();
+    t.kill();
+    t.link.send({ t: 'act', action: 'verloren' });
+    await t.timer.advance(4000);
+    expect(t.tries).toHaveLength(0);
+    await t.timer.advance(4000);
+    expect(t.tries).toHaveLength(1);
+    expect(t.seen()).toEqual(['eins', 'eins']);
+  });
+
+  it('meldet einen Fehlschlag, wenn der Tisch gar nicht erreichbar ist', async () => {
+    const timer = fakeTimer();
+    const a = pair();
+    const link = reconnecting(a.guest, () => Promise.reject(new Error('weg')), { t: 'hello' }, { timer });
+    const done = link.refresh();
+    for (let i = 0; i < 16; i++) await timer.advance(1000);
+    expect(await done).toBe(false);
+  });
+
+  it('im Warteraum kommen die Namen noch einmal', () => {
+    const room = new HostRoom('Till', noop);
+    const a = pair();
+    room.attach(a.host);
+    a.guest.send({ t: 'hello', name: 'Anna', token: 'a' });
+    const got: ToClient[] = [];
+    a.guest.onMessage((m) => got.push(m as ToClient));
+    got.length = 0;
+    a.guest.send({ t: 'sync' });
+    expect(got).toEqual([{ t: 'welcome', player: 1 }, { t: 'lobby', names: ['Till', 'Anna'] }]);
+  });
+});
+
 describe('Schnell-Emojis', () => {
   it('gehen an alle, nur aus der Liste und höchstens eins pro Sekunde', () => {
     const room = new HostRoom('Till', noop);
@@ -249,6 +330,82 @@ describe('Verbindung verloren: warten oder per Abstimmung Computer einsetzen', (
     const { room } = table4();
     room.botVoteFrom(0, 2, true);
     expect(room.botVote).toBeNull();
+  });
+});
+
+describe('Kurz weg: Spieler bittet selbst um Vertretung durch den Computer', () => {
+  function table4() {
+    const log: string[] = [];
+    const h: RoomHandlers = { ...noop, presence: (p, o) => log.push(`presence ${p} ${o}`), replace: (p) => log.push(`replace ${p}`) };
+    const room = new HostRoom('Till', h);
+    const guests = ['Anna', 'Ben', 'Cem'].map((name) => {
+      const c = pair();
+      room.attach(c.host);
+      const got: ToClient[] = [];
+      c.guest.onMessage((m) => got.push(m as ToClient));
+      c.guest.send({ t: 'hello', name, token: name });
+      return { ...c, got, name };
+    });
+    room.started = true;
+    room.sendState(() => ({}) as never, [], []);
+    return { room, guests, log };
+  }
+
+  it('die anderen stimmen zu, dann spielt ein Computer; „Ich bin zurück“ gibt den Platz ohne Abstimmung zurück', () => {
+    const { room, guests, log } = table4();
+    guests[0]!.guest.send({ t: 'brb', on: true });
+    expect(room.botVote).toEqual({ target: 1, self: true, yes: [], needed: [0, 2, 3] });
+    const last = guests[1]!.got.at(-1) as Extract<ToClient, { t: 'state' }>;
+    expect(last.botVote?.self).toBe(true);
+    room.botVoteFrom(0, 1, true);
+    guests[1]!.guest.send({ t: 'botvote', target: 1, yes: true });
+    expect(log).not.toContain('replace 1');
+    guests[2]!.guest.send({ t: 'botvote', target: 1, yes: true });
+    expect(log).toContain('replace 1');
+    expect(room.botVote).toBeNull();
+    expect(room.players[1]!.brb).toBe(true);
+    // Neu verbinden ändert nichts: Der Computer spielt weiter, bis der Spieler sich zurückmeldet.
+    guests[0]!.host.close();
+    const again = pair();
+    room.attach(again.host);
+    again.guest.send({ t: 'hello', name: 'Anna', token: 'Anna' });
+    expect(log).not.toContain('presence 1 true');
+    expect(room.snapshot().players[1]).toMatchObject({ brb: true });
+    again.guest.send({ t: 'brb', on: false });
+    expect(log).toContain('presence 1 true');
+    expect(room.players[1]!.brb).toBe(false);
+  });
+
+  it('ein Nein oder das Zurückziehen beendet die Bitte; allein mit Computern gilt sie sofort', () => {
+    const { room, guests, log } = table4();
+    guests[0]!.guest.send({ t: 'brb', on: true });
+    guests[1]!.guest.send({ t: 'botvote', target: 1, yes: false });
+    expect(room.botVote).toBeNull();
+    guests[0]!.guest.send({ t: 'brb', on: true });
+    guests[0]!.guest.send({ t: 'brb', on: false });
+    expect(room.botVote).toBeNull();
+    expect(log).not.toContain('replace 1');
+
+    const solo: string[] = [];
+    const r = new HostRoom('Till', { ...noop, replace: (p) => solo.push(`replace ${p}`) });
+    r.started = true;
+    r.brbFrom(0, true);
+    expect(solo).toEqual(['replace 0']);
+    expect(r.players[0]!.brb).toBe(true);
+  });
+
+  it('wer kurz weg ist, stimmt nicht mit und hält keine Abstimmung auf', () => {
+    const { room, guests, log } = table4();
+    room.brbFrom(0, true);
+    for (const g of guests) g.guest.send({ t: 'botvote', target: 0, yes: true });
+    expect(log).toContain('replace 0');
+    guests[2]!.host.close();
+    guests[0]!.guest.send({ t: 'botvote', target: 3, yes: true });
+    expect(room.botVote?.needed).toEqual([1, 2]);
+    room.botVoteFrom(0, 3, true);
+    expect(room.botVote?.yes).toEqual([1]);
+    guests[1]!.guest.send({ t: 'botvote', target: 3, yes: true });
+    expect(log).toContain('replace 3');
   });
 });
 

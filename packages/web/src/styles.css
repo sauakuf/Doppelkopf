@@ -532,6 +532,7 @@ button.read { font-size: 0.875rem; }
 .gear[open] > summary { background: var(--panel-soft); }
 .gear-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; padding: 12px; border-radius: 12px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); }
 .gear-pop button { width: 100%; text-align: left; }
+.gear-pop hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid rgba(34, 29, 20, 0.25); }
 /* Das Menü ist immer ein heller Zettel: Knöpfe darin auch bei dunklem Hintergrund (Filz, Billard …) in dunkler Schrift. */
 .gear-pop button:not(.primary):not(.on) { color: var(--paper-ink); border-color: rgba(34, 29, 20, 0.25); background: rgba(34, 29, 20, 0.06); }
 .gear-pop button:not(.primary):not(.on):hover { background: rgba(34, 29, 20, 0.12); }
@@ -851,6 +852,12 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .league-members td { padding: 3px 6px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .league-members input { width: 90px; flex: none; }
 .small.error { color: #b8432c; }
+
+/* Blatt des Tages: Liste der Ergebnisse */
+.daily-board { margin: 10px 0; }
+.daily-board th { text-align: left; }
+.daily-board th.num, .daily-board td.num { text-align: right; white-space: nowrap; padding-right: 10px; }
+.daily-board tr.mine td { font-weight: 700; background: rgba(138, 100, 32, 0.14); }
 .series-key { display: inline-block; margin-right: 5px; vertical-align: -1px; flex: none; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; list-style: none; padding: 0; margin: 6px 0 0; }
 .dialog .chart-legend .legend-item { display: inline-flex; align-items: center; padding: 2px 8px; min-height: 28px; font: inherit; border-radius: 999px; background: transparent; }
@@ -965,6 +972,21 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .trick.two { width: calc(var(--cw) * 1.7); height: calc(var(--ch) * 1.8); }
 .open-hand { display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(var(--cw) * 3); padding-left: calc(var(--cw) * 0.2); }
 .open-hand img { width: calc(var(--cw) * 0.55); margin-left: calc(var(--cw) * -0.2); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
+/* Skat zu fünft: Regler der Gewinngrenze mit Verteilung (nur in Dialogen, also auf Papier) */
+.win-limit { border: 0; padding: 0; margin: 12px 0; min-width: 0; }
+.win-limit legend { font-weight: 700; padding: 0; }
+.limit-slider { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; margin: 8px 0; }
+.limit-slider output { font-weight: 700; font-variant-numeric: tabular-nums; }
+.limit-slider input { grid-column: 1 / -1; width: 100%; min-height: 32px; margin: 0; accent-color: #1d5537; }
+.eyes-chart { margin: 8px 0; }
+.eyes-chart svg { display: block; width: 100%; height: auto; }
+.eyes-chart text { font-size: 12px; fill: var(--muted); }
+.eyes-chart .grid { stroke: var(--line); stroke-width: 0.5; }
+.eyes-chart .axis { stroke: var(--muted); }
+.eyes-chart .limit { stroke: var(--ink); stroke-width: 2; }
+.eyes-chart .won, .win-limit .key.won { fill: #257de0; background: #257de0; }
+.eyes-chart .lost, .win-limit .key.lost { fill: #b3a994; background: #b3a994; }
+.win-limit .key { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin: 0 2px 0 4px; }
 .from-skat { position: absolute; top: 4px; left: 50%; transform: translate(-50%, -8px); font-size: 0.6875rem; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent); pointer-events: none; }
 .skat-result, .bid-panel, .declare-panel { text-align: center; }
 .skat-result .more { margin: 0; }
@@ -981,6 +1003,18 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stacks.mine .card.playable img { transform: translateY(-6px); }
 .gear-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .gear-row button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 600; }
+.reiz-table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+.reiz-table th, .reiz-table td { padding: 5px 4px; text-align: right; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
+.reiz-table thead th { border-bottom: 2px solid rgba(34, 29, 20, 0.4); }
+.reiz-table th:first-child { text-align: left; white-space: nowrap; }
+.reiz-table tbody td { width: 11.5%; font-weight: 700; }
+.reiz-table tbody tr:last-child > * { border-bottom: 0; }
+.reiz-table .base { color: var(--muted); font-weight: 400; }
+.reiz-table .suit-icon { display: inline-block; width: 1.05em; height: 1.05em; margin-right: 6px; vertical-align: -0.15em; }
+.reiz-null { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 24px; margin: 12px 0; }
+.reiz-null div { display: flex; justify-content: space-between; }
+.reiz-null dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reiz-steps { font-variant-numeric: tabular-nums; }
 .sheet-wrap { overflow: auto; max-height: 60vh; }
 .sheet { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .sheet th, .sheet td { padding: 4px 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.15); text-align: right; white-space: nowrap; }
@@ -1068,3 +1102,11 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* Ab 5 am Tisch: wer aussetzt, sieht statt der eigenen Hand den Spieler auf dem unteren Platz. */
 .watching .sitout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .sitout-info .seat-emoji { margin-left: 4px; }
+
+/* Online: „Karten neu laden“ */
+.reload-cards.busy svg { animation: reload-spin 0.9s linear infinite; }
+@keyframes reload-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .reload-cards.busy svg { animation: none; opacity: 0.5; } }
+.reload-note { position: fixed; left: 50%; top: max(64px, env(safe-area-inset-top)); transform: translateX(-50%); background: #1d5537; color: #fff; padding: 8px 14px; border-radius: 10px; z-index: 60; font-size: 0.875rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+/* Handy: Der zusätzliche Knopf soll die Kopfzeile nicht um eine Zeile höher machen. */
+@media (max-width: 600px) { .tools:has(.reload-cards) { gap: 5px; } }
