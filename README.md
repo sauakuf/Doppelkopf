@@ -113,6 +113,19 @@ nie im Link; nach der Anmeldung geht es dort weiter (`safeNext` im Worker). In d
 man kann ihn aber statt des Codes einfügen. Am Server-Tisch hält der Warteraum bei einem Abbruch den Platz frei: 30 Sekunden, für
 den Eröffnenden 10 Minuten (`SEAT_HOLD_MS`, `OPENER_HOLD_MS` in `room.ts`); geht er, schließt der Tisch.
 
+### Stammtisch (fester Tisch einer Gruppe)
+
+Jede Liga-Gruppe ist zugleich ein Stammtisch: Der Gruppen-Code ist der Tischcode, Link und Code gelten dauerhaft. Einstellungen →
+„Stammtische“ zeigt die eigenen Tische mit Namen und wie viele gerade da sind (`components/Stammtische.tsx`), dazu die Statistik,
+die man je Tisch ein- und ausblenden kann (gemerkt auf dem Gerät). Der Tisch öffnet sich beim ersten Betreten von selbst
+(`openStammtisch` im Worker) und kehrt nach jeder Runde in den Warteraum zurück (`again`). Starten darf jeder.
+
+Spiel und Hausregeln ändern nur Mitglieder per Abstimmung (`net/stammtisch.ts`, Nachrichten `propose` und `proposevote`): Alle
+anwesenden Mitglieder müssen zustimmen, mindestens zwei; hat die Gruppe nur ein Mitglied, reicht dessen Stimme. Gäste mit Link
+spielen mit, stimmen aber nicht ab. Zum Einstellen dienen die normalen Warteräume der Spiele (`components/LobbyMode.tsx`).
+`server/stammtisch.ts` speichert Hausregeln und jede zu Ende gespielte Runde aller Spiele, auch mit Gästen und Computern. Die
+Gruppenwertung der Liga läuft unverändert daneben.
+
 ### Zuschauer am Online-Tisch (Doppelkopf und Skat)
 
 Mit dem Tischcode kann man statt „Beitreten“ auch „Zuschauen“ wählen, auch wenn das Spiel schon läuft (höchstens 10). Zuschauer

@@ -59,6 +59,7 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await annaRoom.getByRole('button', { name: 'Dafür' }).click();
   await expect(room.locator('p b')).toHaveText('Schwimmen');
   await room.getByRole('button', { name: 'Einstellungen ändern' }).click();
+  await expect(till.getByRole('dialog').getByLabel('Spieler am Tisch')).toBeVisible();
   await shot(till, 'hausregeln');
   await till.getByRole('dialog').getByLabel('Spieler am Tisch').selectOption('2');
   await till.getByRole('dialog').getByRole('combobox', { name: /^Leben/ }).selectOption('1');
