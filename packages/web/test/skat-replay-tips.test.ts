@@ -23,14 +23,14 @@ describe('Skat: Wiederholung', () => {
 });
 
 describe('Skat: Tipps', () => {
-  it('der Tipp ist immer ein erlaubter Zug, auch mit verdeckten Karten (Online-Sicht)', () => {
+  it('der Tipp ist immer ein erlaubter Zug, auch mit verdeckten Karten (Online-Sicht)', async () => {
     let t = newOnlineSkatTable(['Till', 'Anna', 'Ben'], { rules: KNEIPE_RULES, rounds: 1, level: 'leicht' }, 17, 0);
     let tips = 0;
     for (let i = 0; i < 400 && t.game.phase !== 'finished'; i++) {
       const seat = t.game.turn!;
       const p = t.next.seatPlayers[seat]!;
       const view = skatViewFor(t, p);
-      const tip = skatTip(view.game, seat, 'franzoesisch');
+      const tip = await skatTip(view.game, seat, 'franzoesisch');
       expect(tip).not.toBeNull();
       expect(tip!.text.length).toBeGreaterThan(3);
       tips++;

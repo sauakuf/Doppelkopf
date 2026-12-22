@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { useSkatNews } from './skat-news';
@@ -38,7 +38,8 @@ import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
 import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, signed } from './labels';
-import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, skatBotMove, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
+import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, isSlowJob, runSkatBotJob, skatBotJob, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
+import { computeSkatMove } from '../../bot-client';
 import { SKAT_LEVEL_LABEL } from './SkatSetup';
 import { PlayOn } from '../../components/PlayOn';
 import { LevelMenu } from '../../components/LevelMenu';
@@ -78,13 +79,23 @@ function bidStatus(g: GameState, s: Seat): string {
 }
 
 
+const slowTable = (t: SkatTable) => {
+  const job = skatBotJob(t);
+  return !!job && isSlowJob(job);
+};
+/** Zug eines Computers: die stärkste Stufe rechnet im Hintergrund, damit der Tisch flüssig bleibt. */
+const skatMoveOf = (t: SkatTable) => {
+  const job = skatBotJob(t);
+  return job && (isSlowJob(job) ? computeSkatMove(job) : runSkatBotJob(job));
+};
+
 /** Skat gegen den Computer an diesem Gerät: Die Computer ziehen hier. */
 export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, onHelp, tips }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void; onHelp: () => void; tips?: boolean }) {
   const prefs = useContext(PrefsCtx);
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
-  useBotLoop(table, waiting, skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
+  useBotLoop(table, waiting, skatMoveOf, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo, (t) => slowTable(t));
   useLastCard(table, waiting, skatLastCard, (a) => setTable(skatAct(table, a)));
   // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
   return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} deck={deck} onNew={onNew} onSheet={onSheet} onHelp={onHelp} tips={tips} onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
@@ -131,7 +142,23 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
     setHandDeclare(false);
   }, [g.phase, table.session.dealsDone, g.config.dealer]);
   const [tip, setTip] = useState<SkatTip | null>(null);
-  useEffect(() => setTip(null), [g.actions.length, table.session.dealsDone]);
+  const [thinking, setThinking] = useState(false);
+  // Zählt mit jedem Zug hoch: Ein Tipp, der erst danach fertig wird, kommt zu spät und zählt nicht mehr.
+  const moment = useRef(0);
+  useEffect(() => {
+    moment.current++;
+    setTip(null);
+    setThinking(false);
+  }, [g.actions.length, table.session.dealsDone]);
+  const askTip = () => {
+    const at = moment.current;
+    setThinking(true);
+    void skatTip(g, h, deck).then((t) => {
+      if (moment.current !== at) return;
+      setTip(t);
+      setThinking(false);
+    });
+  };
 
   const f = formatOf(g);
   const n = f.players;
@@ -308,8 +335,9 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
           )}
           {(canTip || beforePlay) && (
             <div className="tipbar">
-              {canTip && <button onClick={() => setTip(skatTip(g, h, deck))}>💡 Tipp</button>}
+              {canTip && <button disabled={thinking} onClick={askTip}>💡 Tipp</button>}
               {beforePlay && <button onClick={onHelp}>Reizhilfe</button>}
+              {thinking && <span className="small">Ich rechne …</span>}
               {tip && <span className="small" role="status">{tip.text}</span>}
             </div>
           )}

@@ -319,3 +319,23 @@ describe('Skat am Server-Tisch (geheim)', () => {
     again.stop();
   });
 });
+
+describe('Skat online: stärkste Computerstufe', () => {
+  it('rechnet nebenher; ein neuer Zustand währenddessen löst keinen doppelten Zug aus', async () => {
+    const { room } = room3();
+    const clock = fakeClock();
+    // Geber so, dass ein Computer zuerst reizt.
+    let core: SkatHostCore | null = null;
+    for (let dealer = 0; dealer < 3 && !core; dealer++) {
+      const t = newOnlineSkatTable(['Till', 'Anna'], { ...opts, level: 'profi' }, 5, dealer);
+      if (t.session.players[playerAt(t, t.game.turn!)]!.computer) core = new SkatHostCore(room, t, clock);
+    }
+    core!.changed();
+    expect(clock.pending).toBe(0);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(clock.pending).toBe(1);
+    clock.run(1);
+    expect(core!.table.game.actions).toHaveLength(1);
+    core!.stop();
+  });
+});

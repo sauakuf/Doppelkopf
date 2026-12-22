@@ -1,5 +1,5 @@
 /**
- * Computergegner für Skat. Vier Stärken:
+ * Computergegner für Skat. Die Stärken:
  * - `leicht`: Faustregeln zum Reizen, Drücken und Ausspielen.
  * - `geuebt`: wie mittel, aber mit nur einer Stichprobe je Karte. In Doppelspielen holt es etwa 3 Punkte je
  *   Spiel mehr als leicht, mittel wiederum etwa 4 mehr als geuebt (mittel gegen leicht: etwa 10).
@@ -12,6 +12,7 @@
  *   (`skat-dd.ts`), und Drücken und Ansage werden mit Probespielen über viele mögliche Gegnerblätter gewählt.
  *   In Doppelspielen gegen Mittel (gleiche Karten, Plätze getauscht) holt schwer so etwa 5 Punkte je Spiel
  *   mehr als Mittel, vorher etwa 2,5.
+ * - `profi`: eigenes Reizen, Drücken, Ansagen und Kartenspiel, siehe `skat-pro.ts`.
  */
 import { pick } from '@doppelkopf/core';
 import { type Card, type Suit, SUITS, SUITS6, cardId, createDeck, eyes, isJack, sameCard } from './cards.js';
@@ -21,12 +22,13 @@ import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } fr
 import { BASE_VALUE, isTrump, legalCards, matadors, minBidOf, nullValue, playSuit, trickWinnerIndex } from './rules.js';
 import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
 import { seatsOf } from './types.js';
+import { proAction } from './skat-pro.js';
 import { ddAtLeast } from './skat-dd.js';
 
-export type SkatBotLevel = 'random' | 'leicht' | 'geuebt' | 'mittel' | 'schwer';
-export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['random', 'leicht', 'geuebt', 'mittel', 'schwer'];
+export type SkatBotLevel = 'random' | 'leicht' | 'geuebt' | 'mittel' | 'schwer' | 'profi';
+export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['random', 'leicht', 'geuebt', 'mittel', 'schwer', 'profi'];
 
-const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, geuebt: 1, mittel: 16, schwer: 48 };
+const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, geuebt: 1, mittel: 16, schwer: 48, profi: 48 };
 /** Stellschrauben des starken Computers (gemessen mit Doppelspielen gegen Mittel). */
 export const TUNING = {
   /** Zusätzliche Kosten eines verlorenen Spiels in den Probespielen (die Gegner bekommen ja Punkte). */
@@ -440,6 +442,13 @@ function worldFrom(state: GameState, hands: Card[][], partner: Seat | null): Wor
   };
 }
 
+/** Normales Skat (ohne Partner): Wert der Karte `card` in einer angenommenen Verteilung, wenn danach alle nach Faustregeln weiterspielen. */
+export function rolloutValue(state: GameState, seat: Seat, hands: Card[][], skatEyes: number, card: Card): number {
+  const w = worldFrom(state, hands, null);
+  rollout(w, playCard(w, seat, card));
+  return evaluate(w, seat, skatEyes);
+}
+
 /** Augen, die der Alleinspieler zum Gewinnen braucht (angesagter Schneider: 90, Schwarz: alle). */
 function winTarget(state: GameState): number {
   const d = state.declaration;
@@ -627,6 +636,8 @@ function wantsKontra(state: GameState, seat: Seat, level: SkatBotLevel): boolean
 
 /** Nächste Aktion des Computers für den Spieler am Zug (oder vorher ein Kontra/Re eines Computers auf `seats`). */
 export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel, rng: () => number): GameAction | null {
+  // Der Stärkste rechnet nur im normalen Skat selbst; Ramsch und Skat zu fünft spielt er wie `schwer`.
+  if (level === 'profi') return (formatOf(state).variant === 'normal' ? proAction(state, seat, rng) : null) ?? skatBotAction(state, seat, 'schwer', rng);
   if (state.phase === 'playing') {
     const k = legalKontra(state, seat);
     if (k.length > 0 && wantsKontra(state, seat, level)) return { type: 'kontra', seat, level: k[0]! };

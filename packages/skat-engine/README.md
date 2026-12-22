@@ -21,10 +21,19 @@ Hausregeln sind einzeln schaltbar.
   Karten werden nach dem Stich aufgedeckt. Optionen (`BauernRules`): Passen (dann sagt der Geber an), Ramsch wenn
   beide passen, Nullspiel (23), Kontra/Re (an), Wertung nach Spielwert ((Spitzen + 1) × Grundwert, Schneider ×2,
   Schwarz ×4, verloren doppelt) oder einfach (2/3/4, 60:60 je 1). Eigener Spielbericht und Zufallsbot.
-- `skat-bot.ts` – Computergegner `skatBotAction(state, seat, level, rng)` in vier Stärken: `random`, `leicht`
-  (Faustregeln: Handbewertung fürs Reizen, Drücken von blanken Zehnen und kurzen Farben, Trumpf ziehen, schmieren),
-  `mittel` und `schwer` (Kartenspiel mit 16 bzw. 48 Stichproben passend zum Tischwissen, wie `pimc.ts` bei Doppelkopf).
-  Messung (Duplikat, je Spieler und Spiel): leicht gegen random +58, mittel gegen leicht +14, schwer gegen mittel ±0.
+- `skat-bot.ts` – Computergegner `skatBotAction(state, seat, level, rng)`: `random`, `leicht` (Faustregeln:
+  Handbewertung fürs Reizen, Drücken von blanken Zehnen und kurzen Farben, Trumpf ziehen, schmieren), `geuebt`, `mittel`
+  und `schwer` (Kartenspiel mit 1, 16 bzw. 48 Stichproben passend zum Tischwissen, `schwer` rechnet das Endspiel genau).
+- `skat-pro.ts` – der stärkste Computer `profi` („Großmeister“) für normales Skat: reizt, drückt und sagt an nach
+  gelernter Gewinnchance, löst angenommene Verteilungen ab der ersten Karte und bevorzugt solche, die zum Reizen der
+  anderen passen. Ramsch und Skat zu fünft spielt er wie `schwer`. Messung (`bench/duplicate.ts`, 1.500 Spiele,
+  Seeger-Fabian): je Spiel 10,1 ± 2,2 Punkte mehr als `schwer`, verglichen mit dem Schnitt der Mitspieler (Kneipenregeln:
+  12,3 ± 2,9).
+- `skat-eval.ts` – Gewinnchance eines Blatts vor der ersten Karte: `outcome` (Spielart und Gedrücktes bekannt),
+  `plansFor` (bestes Drücken je Spielart), `forecast` (nur zehn Karten, über viele mögliche Skats). Die Netze in
+  `skat-net.ts` sind aus rund 110.000 Computerspielen gelernt (`bench/eval-data.ts`, `bench/eval-train.py`).
+- `skat-solver.ts` – schneller Löser für offene Karten (Bitmasken, Farbspiel, Grand und Null, drei bis fünf Spieler);
+  `skat-dd.ts` ist die Hülle für Kartenobjekte.
 - `bot.ts` – `randomBotAction`: zufällig, aber regelkonform (Tests, Platzhalter-Computergegner)
 
 ## Regeln (`RuleSet`, Standard ISkO)

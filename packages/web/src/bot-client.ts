@@ -1,4 +1,6 @@
 import { type BotLevel, type GameAction, type GameState, type Seat, botAction, createRng } from '@doppelkopf/engine';
+import type { GameAction as SkatAction } from '@doppelkopf/skat-engine';
+import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import { type GameReview, gameReview } from './review';
 import { type Chances, type ChoiceKind, soloChances } from './win-chance';
 
@@ -77,4 +79,9 @@ export function computeChances(state: GameState, seat: Seat, kinds: ChoiceKind[]
 /** Spielbericht: Stellen, an denen eine andere Karte im Schnitt mehr gebracht hätte, und ob ein (oder kein) Solo besser war (im Worker). */
 export function computeReview(state: GameState, seat: Seat): Promise<GameReview | null> {
   return viaWorker({ state, seat, review: true }, orNull(() => gameReview(state, seat)));
+}
+
+/** Computerzug beim Skat (im Worker). */
+export function computeSkatMove(job: SkatBotJob): Promise<SkatAction | null> {
+  return viaWorker({ skat: job }, orNull(() => runSkatBotJob(job)));
 }

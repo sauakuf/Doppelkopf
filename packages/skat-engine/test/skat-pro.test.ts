@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { type GameState, type RuleSet, ISKO_RULES, KNEIPE_RULES, applyAction, cardId, createGame, createRng, dealCards, defaultConfig, sameCard, skatBotAction } from '../src/index.js';
+import { bidOutlook, forecast, outcome, plansFor, winChance } from '../src/skat-eval.js';
+import { cards } from './helpers.js';
+
+const STAKES = { scoring: 'seeger-fabian' as const, bockFactor: 1 };
+
+describe('Gewinnchance', () => {
+  const strong = cards('kreuz-B pik-B herz-B herz-A herz-10 herz-K herz-9 kreuz-A kreuz-10 pik-A');
+  const weak = cards('herz-8 herz-D pik-9 pik-K kreuz-8 kreuz-D karo-9 karo-K herz-K pik-D');
+
+  it('starkes Blatt gewinnt fast sicher, schwaches fast nie', () => {
+    expect(winChance(outcome('herz', strong, cards('karo-8 karo-9'), 0))).toBeGreaterThan(0.95);
+    expect(winChance(outcome('grand', weak, cards('karo-8 kreuz-7'), 0))).toBeLessThan(0.1);
+    expect(winChance(outcome('null', cards('herz-7 herz-8 herz-9 pik-7 pik-8 pik-9 karo-7 karo-8 kreuz-7 kreuz-8'), cards('karo-A herz-A'), 1))).toBeGreaterThan(0.85);
+  });
+
+  it('das beste Drücken sind zwei eigene Karten, nie Trumpf', () => {
+    const hand = cards('kreuz-B pik-B herz-B herz-A herz-10 herz-K herz-9 herz-8 pik-10 kreuz-A kreuz-7 karo-8');
+    for (const p of plansFor(hand, 0, { ...STAKES, bid: 18 })) {
+      expect(p.discard).toHaveLength(2);
+      expect(p.discard.every((c) => hand.some((h) => sameCard(h, c)))).toBe(true);
+      if (p.kind !== 'null') expect(p.discard.some((c) => c.rank === 'B' || c.suit === p.kind)).toBe(false);
+    }
+  });
+
+  it('je höher gereizt, desto schlechter die Aussicht; das schnelle Netz sieht es ähnlich', () => {
+    for (const hand of [strong, weak]) {
+      const f = forecast(hand, 0, STAKES, createRng(1));
+      const evs = [18, 24, 48, 96].map((b) => f.withSkat(b).ev);
+      for (let i = 1; i < evs.length; i++) expect(evs[i]!).toBeLessThanOrEqual(evs[i - 1]!);
+      expect(Math.sign(bidOutlook(hand, 0)[0])).toBe(Math.sign(evs[0]!));
+    }
+  });
+});
+
+describe('stärkster Computer', () => {
+  const start = (seed: number, rules: RuleSet) => {
+    const { hands, skat } = dealCards(seed);
+    return createGame(defaultConfig(seed % 3, rules), hands, skat);
+  };
+
+  it('spielt regelkonform zu Ende, auch mit Kontra, Ramsch und Schieben', () => {
+    const kneipe: RuleSet = { ...KNEIPE_RULES, schieberamsch: true, kontraWho: 'alle' };
+    for (let seed = 1; seed <= 6; seed++) {
+      let g = start(seed, seed % 2 ? kneipe : ISKO_RULES);
+      const rng = createRng(seed);
+      for (let i = 0; g.phase !== 'finished' && i < 200; i++) {
+        const order = [g.turn!, ...[0, 1, 2].filter((s) => s !== g.turn)];
+        g = applyAction(g, order.map((s) => skatBotAction(g, s, 'profi', rng)).find((a) => a !== null)!);
+      }
+      expect(g.phase).toBe('finished');
+    }
+  }, 60_000);
+
+  it('schaut fremde Karten nicht an: Vertauschte verdeckte Karten ändern keinen Zug', () => {
+    let g = start(4, ISKO_RULES);
+    const rng = createRng(4);
+    let checked = 0;
+    for (let i = 0; g.phase !== 'finished' && i < 60; i++) {
+      const seat = g.turn!;
+      const a = skatBotAction(g, seat, 'profi', createRng(i));
+      const [x, y] = [0, 1, 2].filter((s) => s !== seat) as [number, number];
+      const other: GameState = { ...g, hands: g.hands.slice() };
+      // Karten der beiden anderen zusammenwerfen und neu verteilen (gleich viele je Spieler).
+      const pool = [...g.hands[x]!, ...g.hands[y]!].sort((p, q) => cardId(p).localeCompare(cardId(q)));
+      other.hands[x] = pool.slice(0, g.hands[x]!.length);
+      other.hands[y] = pool.slice(g.hands[x]!.length);
+      expect(skatBotAction(other, seat, 'profi', createRng(i))).toEqual(a);
+      checked++;
+      g = applyAction(g, a ?? skatBotAction(g, seat, 'leicht', rng)!);
+    }
+    expect(checked).toBeGreaterThan(20);
+  }, 60_000);
+});

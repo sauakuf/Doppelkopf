@@ -34,13 +34,14 @@ export const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = 
 ];
 const VARIANT_IDS = SKAT_VARIANTS.map((v) => v.id);
 
-export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Einsteiger', geuebt: 'Geübt', mittel: 'Könner', schwer: 'Meister' };
+export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Einsteiger', geuebt: 'Geübt', mittel: 'Könner', schwer: 'Meister', profi: 'Großmeister' };
 const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   random: 'legt irgendeine erlaubte Karte',
   leicht: 'reizt nach Gefühl und spielt nach Faustregeln',
   geuebt: 'denkt beim Ausspielen kurz an eine mögliche Kartenverteilung',
   mittel: 'probiert viele mögliche Kartenverteilungen durch',
   schwer: 'probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus',
+  profi: 'reizt nach Gewinnchance, rechnet ganze Spiele durch und schließt aus dem Reizen auf die Karten der anderen (Ramsch und zu fünft wie Meister)',
 };
 export const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel' };
 

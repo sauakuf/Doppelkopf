@@ -103,21 +103,40 @@ export function skatAct(t: SkatTable, a: GameAction): SkatTable {
   return { ...t, game: applyAction(t.game, a) };
 }
 
-/** Nächster Zug eines Computers, falls einer dran ist (auch Kontra/Re außer der Reihe). */
-export function skatBotMove(t: SkatTable): GameAction | null {
+/** Auftrag an die Computer: der Stand, wer von ihnen (in dieser Reihenfolge) ziehen darf, und der Zufall. */
+export interface SkatBotJob {
+  game: GameState;
+  bots: { seat: Seat; level: SkatBotLevel }[];
+  seed: number;
+}
+
+export function skatBotJob(t: SkatTable): SkatBotJob | null {
   const g = t.game;
   if (g.phase === 'finished') return null;
-  const rng = createRng(t.seed + g.actions.length * 7919);
   // Computer sind alle Tischspieler mit `computer` (am Online-Tisch auch Vertretungen für Menschen ohne Verbindung).
   const bots = t.next.seatPlayers.map((_, s) => s as Seat).filter((s) => t.session.players[playerAt(t, s)]?.computer);
   // Erst der Spieler am Zug, dann etwaiges Kontra der anderen.
   bots.sort((a, b) => Number(b === g.turn) - Number(a === g.turn));
-  for (const s of bots) {
-    const a = skatBotAction(g, s, t.levels[playerAt(t, s) - 1] ?? 'mittel', rng);
+  return { game: g, bots: bots.map((seat) => ({ seat, level: t.levels[playerAt(t, seat) - 1] ?? 'mittel' })), seed: t.seed + g.actions.length * 7919 };
+}
+
+export function runSkatBotJob(job: SkatBotJob): GameAction | null {
+  const rng = createRng(job.seed);
+  for (const { seat, level } of job.bots) {
+    const a = skatBotAction(job.game, seat, level, rng);
     if (a) return a;
   }
   return null;
 }
+
+/** Nächster Zug eines Computers, falls einer dran ist (auch Kontra/Re außer der Reihe). */
+export function skatBotMove(t: SkatTable): GameAction | null {
+  const job = skatBotJob(t);
+  return job && runSkatBotJob(job);
+}
+
+/** Rechnet ein Computer der stärksten Stufe mit? Dann gehört der Zug in den Hintergrund. */
+export const isSlowJob = (job: SkatBotJob): boolean => job.bots.some((b) => b.level === 'profi');
 
 /** Ein Mensch ist mit seiner letzten Karte am Zug: der einzig mögliche Zug. Sonst null. */
 export function skatLastCard(t: SkatTable): GameAction | null {
