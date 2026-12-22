@@ -17,13 +17,14 @@ export interface WatchInfo {
 }
 
 /** Spiele am Online-Tisch neben Doppelkopf (ohne Angabe läuft Doppelkopf). */
-export type CardGame = 'skat' | 'bauernskat' | 'schafkopf' | 'maumau';
+export type CardGame = 'skat' | 'bauernskat' | 'schafkopf' | 'maumau' | 'stiche';
 /** Name, Höchstzahl der Menschen und Text beim Eröffnen. Skat: fünf nur bei Skat zu fünft. */
 export const CARD_GAMES: Record<CardGame, { name: string; maxPlayers: number; seats: string }> = {
   skat: { name: 'Skat', maxPlayers: 5, seats: 'bis zu vier Spieler' },
   bauernskat: { name: 'Bauernskat', maxPlayers: 2, seats: 'zwei Spieler' },
   schafkopf: { name: 'Schafkopf', maxPlayers: 4, seats: 'bis zu vier Spieler' },
   maumau: { name: 'Mau-Mau', maxPlayers: 6, seats: 'bis zu sechs Spieler' },
+  stiche: { name: 'Stiche ansagen', maxPlayers: 6, seats: 'bis zu sechs Spieler' },
 };
 export const cardGame = (x: unknown): CardGame | undefined => (Object.keys(CARD_GAMES).includes(x as string) ? (x as CardGame) : undefined);
 

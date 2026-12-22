@@ -18,8 +18,8 @@ import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } fr
 import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob, skatAct, skatBotJob, skatLastCard, skatNextGame, skatPlayOn, startGame } from './skat-table';
 
 /**
- * Höchstzahl Menschen je Variante: normales Skat vier Menschen (zu viert setzt der Geber aus), Skat zu fünft fünf. Freie Plätze
- * füllen Computer. Der Raum lässt fünf herein; normales Skat startet nur mit höchstens vier.
+ * Höchstzahl Menschen je Variante: normales Skat vier (zu viert setzt der Geber aus), Skat zu fünft fünf. Freie Plätze
+ * füllen Computer. Der Raum lässt fünf herein (`CARD_GAMES`); normales Skat startet nur mit höchstens vier.
  */
 export const maxHumans = (v: SkatVariant = 'normal') => (v === 'normal' ? 4 : tablePlaces(v));
 

@@ -10,6 +10,8 @@ import { type SavedSchafkopfCore, SchafkopfHostCore, newOnlineTable as newOnline
 import { sanitizeLevel as schafkopfLevel, sanitizeRounds as schafkopfRounds, sanitizeRules as schafkopfRules } from '../games/schafkopf/table';
 import { MauHostCore, type SavedMauCore } from '../games/maumau/mau-online';
 import { newMauTable, sanitizeMauOptions } from '../games/maumau/mau-table';
+import { type SavedStCore, StHostCore } from '../games/stiche/st-online';
+import { newStTable, sanitizeOptions } from '../games/stiche/st-table';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -38,7 +40,7 @@ export interface FinishedGame {
 /** Gespeicherter Server-Tisch (nur laufende Spiele; die Wartephase wird nicht gespeichert). */
 export interface SavedSecret {
   v: 1;
-  /** Anderes Spiel statt Doppelkopf (dann steht der Stand in `skat`, `bauern`, `schafkopf` bzw. `mau`). */
+  /** Ein anderes Spiel statt Doppelkopf (dann steht der Stand in `skat`, `bauern`, `schafkopf`, `mau` bzw. `stiche`). */
   game?: CardGame;
   room: SavedRoom;
   core?: SavedCore;
@@ -46,6 +48,7 @@ export interface SavedSecret {
   bauern?: SavedBauernCore;
   schafkopf?: SavedSchafkopfCore;
   mau?: SavedMauCore;
+  stiche?: SavedStCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
 }
@@ -69,6 +72,8 @@ export class SecretTable {
   schafkopf: SchafkopfHostCore | null = null;
   /** Mau-Mau-Tisch (wenn mit `game: 'maumau'` eröffnet). Zählt nicht für die Rangliste. */
   mau: MauHostCore | null = null;
+  /** „Stiche ansagen“ (wenn mit `game: 'stiche'` eröffnet). Zählt nicht für die Rangliste. */
+  stiche: StHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -89,7 +94,7 @@ export class SecretTable {
       '',
       {
         start: (setup) => {
-          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau) return;
+          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche) return;
           if (this.game === 'schafkopf') {
             const names = this.room.names();
             this.humans = new Set(names);
@@ -100,6 +105,12 @@ export class SecretTable {
             const names = this.room.names();
             this.humans = new Set(names);
             this.wireMau(new MauHostCore(this.room, newMauTable(names, sanitizeMauOptions({ ...setup, games: setup.rounds })), this.clock));
+            return;
+          }
+          if (this.game === 'stiche') {
+            const names = this.room.names();
+            this.humans = new Set(names);
+            this.wireStiche(new StHostCore(this.room, newStTable(names, sanitizeOptions(setup.rules)), this.clock));
             return;
           }
           if (this.game === 'bauernskat') {
@@ -174,6 +185,12 @@ export class SecretTable {
     this.scheduleSave();
   }
 
+  private wireStiche(stiche: StHostCore) {
+    stiche.subscribe(() => this.scheduleSave());
+    this.stiche = stiche;
+    this.scheduleSave();
+  }
+
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       const s = unbookedPart(t.session);
@@ -200,6 +217,7 @@ export class SecretTable {
     if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
     if (this.schafkopf) return { ...base, game: 'schafkopf', schafkopf: this.schafkopf.snapshot() };
     if (this.mau) return { ...base, game: 'maumau', mau: this.mau.snapshot() };
+    if (this.stiche) return { ...base, game: 'stiche', stiche: this.stiche.snapshot() };
     return this.core && { ...base, core: this.core.snapshot() };
   }
 
@@ -213,6 +231,7 @@ export class SecretTable {
     else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
     else if (saved.game === 'schafkopf') t.wireSchafkopf(SchafkopfHostCore.restore(t.room, saved.schafkopf!, clock));
     else if (saved.game === 'maumau') t.wireMau(MauHostCore.restore(t.room, saved.mau!, clock));
+    else if (saved.game === 'stiche') t.wireStiche(StHostCore.restore(t.room, saved.stiche!, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -264,6 +283,7 @@ export class SecretTable {
     this.bauern?.stop();
     this.schafkopf?.stop();
     this.mau?.stop();
+    this.stiche?.stop();
     if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
     this.saveTimer = null;
     this.save = undefined;
