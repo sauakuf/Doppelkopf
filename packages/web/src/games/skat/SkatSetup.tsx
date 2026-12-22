@@ -41,8 +41,8 @@ const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   leicht: 'reizt nach Gefühl und spielt nach Faustregeln',
   geuebt: 'denkt beim Ausspielen kurz an eine mögliche Kartenverteilung',
   mittel: 'probiert viele mögliche Kartenverteilungen durch',
-  schwer: 'probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus',
-  profi: 'reizt nach Gewinnchance, rechnet ganze Spiele durch und schließt aus dem Reizen auf die Karten der anderen (Ramsch und zu fünft wie Meister)',
+  schwer: 'reizt nach Gewinnchance, probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus',
+  profi: 'reizt nach Gewinnchance, rechnet ab der ersten Karte ganze Spiele durch und schließt aus dem Reizen auf die Karten der anderen (Ramsch und zu fünft wie Meister)',
   gott: 'schummelt: kennt alle Karten und den Skat (bei Ramsch und zu fünft mit einfacheren Probespielen)',
 };
 export const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel' };

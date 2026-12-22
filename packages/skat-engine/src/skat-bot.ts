@@ -10,8 +10,8 @@
  *   Mittel nimmt 16 Stichproben, schwer 48. Fremde Karten werden nie angeschaut.
  * - `schwer` zusätzlich: Ab sieben Stichen vor Schluss wird jede Stichprobe mit offenen Karten genau gelöst
  *   (`skat-dd.ts`), und Drücken und Ansage werden mit Probespielen über viele mögliche Gegnerblätter gewählt.
- *   In Doppelspielen gegen Mittel (gleiche Karten, Plätze getauscht) holt schwer so etwa 5 Punkte je Spiel
- *   mehr als Mittel, vorher etwa 2,5.
+ *   Er reizt nach der gelernten Gewinnchance wie `profi`. In Doppelspielen (gleiche Karten, Plätze getauscht)
+ *   holt schwer so etwa 10 Punkte je Spiel mehr als Mittel, vorher etwa 3; profi liegt noch etwa 9 darüber.
  * - `profi`: eigenes Reizen, Drücken, Ansagen und Kartenspiel, siehe `skat-pro.ts`.
  * - `gott`: schummelt und kennt alle Karten, siehe `skat-god.ts`; im Ramsch und zu fünft `openScores`.
  * `random` steht nicht mehr zur Wahl, spielt aber in alten Spielständen weiter (und in Tests).
@@ -24,7 +24,7 @@ import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } fr
 import { BASE_VALUE, isTrump, legalCards, matadors, minBidOf, nullValue, playSuit, trickWinnerIndex } from './rules.js';
 import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
 import { seatsOf } from './types.js';
-import { proAction } from './skat-pro.js';
+import { proAction, proSetup } from './skat-pro.js';
 import { godAction } from './skat-god.js';
 import { ddAtLeast } from './skat-dd.js';
 
@@ -742,6 +742,8 @@ export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel,
   const hand = state.hands[seat]!;
   switch (state.phase) {
     case 'bidding': {
+      // Der Meister reizt nach der gelernten Gewinnchance, wie `profi`.
+      if (level === 'schwer' && formatOf(state).variant === 'normal') return proSetup(state, seat, rng);
       const b = state.bidding;
       const f = formatOf(state);
       const limit = maxBid(hand, f, partnerRule(state.config));
