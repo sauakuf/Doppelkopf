@@ -229,6 +229,25 @@ test.describe('Skat', () => {
     await expect(page.locator('.me .badge.said, .badge.said').filter({ hasText: /sagst/ })).toBeVisible();
   });
 
+  test('Reizen am PC: die Karten der Mitspieler bleiben stehen, wenn „Mehr …“ aufklappt und das Feld verschwindet', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'nur in der PC-Ansicht');
+    await page.setViewportSize({ width: 1920, height: 950 });
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 8, levels: ['random', 'random'] }) }));
+    await page.getByRole('button', { name: 'Mischen und geben' }).click();
+    const panel = page.locator('.bid-panel');
+    const more = panel.getByRole('button', { name: 'Mehr …' });
+    await playUntil(page, () => more.isVisible().catch(() => false));
+    const tops = () => page.locator('.opp .backs').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    const before = await tops();
+    expect(before).toHaveLength(2);
+    await more.click();
+    await expect(panel.getByRole('button', { name: 'Weniger' })).toBeVisible();
+    expect(await tops()).toEqual(before);
+    await panel.getByRole('button', { name: 'Passe' }).click();
+    await expect(panel).toHaveCount(0);
+    expect(await tops()).toEqual(before);
+  });
+
   test('Skat zu fünft (alle spielen): Voll und Leer, drücken mit drei Karten, Spiel bis zum Ergebnis', async ({ page }) => {
     await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random', 'random', 'random'] }) }));
     await page.getByRole('group', { name: 'Tisch' }).getByRole('button', { name: /Zu fünft, alle spielen/ }).click();
