@@ -29,8 +29,8 @@ export const CARD_GAMES: Record<CardGame, { name: string; maxPlayers: number; se
 };
 export const cardGame = (x: unknown): CardGame | undefined => (Object.keys(CARD_GAMES).includes(x as string) ? (x as CardGame) : undefined);
 
-/** Zuschauen gibt es bei Doppelkopf und Skat. Bei Bauernskat kennt auch der Besitzer seine verdeckten Karten nicht. */
-export const canWatch = (game?: CardGame): boolean => !game || game === 'skat';
+/** Zuschauen gibt es überall außer bei Bauernskat: Dort kennt auch der Besitzer seine verdeckten Karten nicht. */
+export const canWatch = (game?: CardGame): boolean => game !== 'bauernskat';
 
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =

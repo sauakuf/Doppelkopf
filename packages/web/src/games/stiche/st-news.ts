@@ -40,7 +40,7 @@ export function stNews(prev: StSeen | null, g: GameState, key: number, me: numbe
       out.push({ kind: 'info', text: `${winner === me ? 'Du bekommst' : `${name(winner)} bekommt`} den Stich.` });
     }
   }
-  if (g.scores && (fresh || g.actions.length > prev.actions)) out.push({ kind: 'info', text: `Spiel beendet. Du hast ${tricksText(g.won[me]!)} von ${g.bids[me]} und bekommst ${g.scores[me]!} Punkte.` });
+  if (g.scores && (fresh || g.actions.length > prev.actions)) out.push({ kind: 'info', text: me < 0 ? 'Spiel beendet.' : `Spiel beendet. Du hast ${tricksText(g.won[me]!)} von ${g.bids[me]} und bekommst ${g.scores[me]!} Punkte.` });
   if (g.turn === me && (fresh || g.actions.length > prev.actions)) out.push({ kind: 'turn', text: g.phase === 'bidding' ? 'Wie viele Stiche machst du?' : `Du bist am Zug. ${legalPlays(g).length === 1 ? 'Eine Karte ist' : `${legalPlays(g).length} Karten sind`} spielbar.` });
   return out;
 }

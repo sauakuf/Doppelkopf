@@ -2,6 +2,7 @@
  * Mau-Mau online für 2 bis 6 Teilnehmer: Menschen auf den ersten Plätzen, freie Plätze spielen Computer.
  * Wie bei Skat spielt der Gastgeber oder der Server, jeder bekommt nur seine Sicht (`mauView`). Ohne React.
  */
+import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
@@ -19,6 +20,12 @@ const hide = (cards: readonly MauCard[]) => cards.map(() => HIDDEN);
 export function mauView(t: MauTable, p: number): MauTable {
   const g = t.game;
   return { ...t, seed: 0, game: { ...g, seed: 0, stock: hide(g.stock), hands: g.hands.map((h, i) => (i === p || g.winner !== null ? h : hide(h))) } };
+}
+
+/** Tischstand für einen Zuschauer: alle Hände offen (nie der Stapel), oder genau die Sicht eines Teilnehmers. */
+export function mauWatchView(t: MauTable, look: Look): MauTable {
+  if (look !== 'all') return mauView(t, look);
+  return { ...t, seed: 0, game: { ...t.game, seed: 0, stock: hide(t.game.stock) } };
 }
 
 /** Der Tisch beim Gastgeber oder am Server: nimmt Züge an, lässt Computer ziehen und verteilt den Stand. */
@@ -76,7 +83,7 @@ export class MauHostCore extends TableHost<MauTable, MauAction> {
       const { more, ...rest } = t;
       return this.set(mauPlayOn(rest, more.rounds));
     }
-    this.publish((p) => mauView(t, p), this.attention(), () => this.schedule());
+    this.publish((p) => mauView(t, p), this.attention(), () => this.schedule(), (look) => mauWatchView(t, look));
   }
 
   /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */

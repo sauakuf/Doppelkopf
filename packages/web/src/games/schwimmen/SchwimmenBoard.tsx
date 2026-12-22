@@ -2,6 +2,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { type Card, cardId } from '@doppelkopf/skat-engine';
 import { UpdateHint } from '../../components/UpdateHint';
+import { bottomOf, isOpenFor } from '../../components/Watchers';
+import type { Look } from '../../net/protocol';
 import { BACK } from '../../table-info';
 import { type SkatDeck, skatCardLabel, skatCardSrc } from '../skat/cards';
 import { type Action, type LogEntry, type Match, isAlive, points } from './engine';
@@ -46,9 +48,9 @@ function Lives({ m, seat }: { m: Match; seat: number }) {
   );
 }
 
-function Seat({ m, seat, me, deck, tools }: { m: Match; seat: number; me: number; deck: SkatDeck; tools?: ReactNode }) {
+function Seat({ m, seat, me, bottom = me, open = false, deck, tools }: { m: Match; seat: number; me: number; /** Wer unten sitzt (Zuschauer: nicht man selbst). */ bottom?: number; /** Zuschauer: Karten offen zeigen. */ open?: boolean; deck: SkatDeck; tools?: ReactNode }) {
   const r = m.round;
-  const own = seat === me;
+  const own = seat === bottom;
   const p = m.players[seat]!;
   const last = [...r.log].reverse().find((e) => e.seat === seat);
   const lost = !!r.result?.losers.includes(seat);
@@ -56,7 +58,7 @@ function Seat({ m, seat, me, deck, tools }: { m: Match; seat: number; me: number
   return (
     <div className={`sw-seat ${own ? 'own' : ''} ${isAlive(p) || played ? '' : 'out'} ${lost ? 'lost' : ''}`}>
       <div className={`seatinfo ${r.turn === seat ? 'active' : ''}`}>
-        <b>{own ? 'Du' : p.name}</b>
+        <b>{seat === me ? 'Du' : p.name}</b>
         {r.dealer === seat && (
           <span className="dealer" title="Geber" aria-label="Geber">
             G
@@ -68,7 +70,7 @@ function Seat({ m, seat, me, deck, tools }: { m: Match; seat: number; me: number
       </div>
       {!own && played && (
         <div className="sw-cards" role="group" aria-label={`Karten von ${p.name}`}>
-          {r.hands[seat]!.map((c, i) => (r.phase === 'finished' ? <img key={i} src={skatCardSrc(c, deck)} alt={skatCardLabel(c, deck)} /> : <img key={i} src={BACK} alt="" />))}
+          {r.hands[seat]!.map((c, i) => (open || r.phase === 'finished' ? <img key={i} src={skatCardSrc(c, deck)} alt={skatCardLabel(c, deck)} /> : <img key={i} src={BACK} alt="" />))}
         </div>
       )}
       {!own && (
@@ -97,8 +99,11 @@ function resultText(m: Match, me: number): string {
 
 export interface BoardProps {
   m: Match;
-  /** Eigener Sitz. */
+  /** Eigener Sitz (nur Zuschauer -1). */
   me: number;
+  /** Nur Zuschauer am Online-Tisch: wessen Karten offen liegen, und die Auswahl dazu (steht unten am Tisch). */
+  look?: Look;
+  lookPicker?: ReactNode;
   deck: SkatDeck;
   act: (a: Action) => void;
   onNext: () => void;
@@ -110,17 +115,19 @@ export interface BoardProps {
   canNext?: boolean;
 }
 
-export function SchwimmenBoard({ m, me, deck, act, onNext, nextLabel, extra, canNext = true }: BoardProps) {
+export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true }: BoardProps) {
   const r = m.round;
-  const hand = r.hands[me]!;
+  const spectator = me < 0;
+  const pov = bottomOf(me, look, m.players.length);
+  const hand = r.hands[pov]!;
   const myTurn = r.turn === me;
   const playing = myTurn && r.phase === 'playing';
   const [pick, setPick] = useState<{ hand?: string; middle?: string; all?: boolean }>({});
   // Nach jedem Zug und in jedem neuen Spiel ist die Auswahl wieder leer.
   useEffect(() => setPick({}), [m.no, r.log.length, r.phase]);
-  const alive = isAlive(m.players[me]!);
+  const alive = isAlive(m.players[pov]!);
   // Reihenfolge am Tisch: ab dem linken Nachbarn, so läuft der Zug von links nach rechts.
-  const others = m.players.map((_, i) => (me + 1 + i) % m.players.length).filter((s) => s !== me);
+  const others = m.players.map((_, i) => (pov + 1 + i) % m.players.length).filter((s) => s !== pov);
 
   const swapped = pick.all ? r.middle : pick.hand && pick.middle ? hand.map((c) => (cardId(c) === pick.hand ? r.middle.find((x) => cardId(x) === pick.middle)! : c)) : null;
   const canKnock = r.knockedBy === null;
@@ -162,14 +169,14 @@ export function SchwimmenBoard({ m, me, deck, act, onNext, nextLabel, extra, can
         <p>
           <b>{resultText(m, me)}</b>
         </p>
-        {m.winner !== null && m.winner !== me && <p className="small">Du bist auf Platz {places(m)[me]}.</p>}
+        {!spectator && m.winner !== null && m.winner !== me && <p className="small">Du bist auf Platz {places(m)[me]}.</p>}
         <div className="row">
           {canNext ? (
             <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
               {nextLabel ?? (m.winner !== null ? 'Revanche' : 'Nächstes Spiel')}
             </button>
           ) : (
-            <span className="small">Die anderen spielen weiter.</span>
+            !spectator && <span className="small">Die anderen spielen weiter.</span>
           )}
           {extra}
         </div>
@@ -196,7 +203,7 @@ export function SchwimmenBoard({ m, me, deck, act, onNext, nextLabel, extra, can
         </div>
         <div className="sw-others">
           {others.map((s) => (
-            <Seat key={s} m={m} seat={s} me={me} deck={deck} />
+            <Seat key={s} m={m} seat={s} me={me} bottom={pov} open={spectator && isOpenFor(look, s)} deck={deck} />
           ))}
         </div>
         <div className="sw-mid">
@@ -209,8 +216,8 @@ export function SchwimmenBoard({ m, me, deck, act, onNext, nextLabel, extra, can
             {status}
           </p>
         </div>
-        <div className="me">
-          {r.phase === 'finished' || (r.phase === 'choose' && myTurn) ? null : !alive ? (
+        <div className={`me ${spectator ? 'watching' : ''}`}>
+          {spectator || r.phase === 'finished' || (r.phase === 'choose' && myTurn) ? null : !alive ? (
             <div className="panel skat-result">
               <p>Du bist raus und schaust zu.</p>
               {extra && <div className="row">{extra}</div>}
@@ -243,12 +250,13 @@ export function SchwimmenBoard({ m, me, deck, act, onNext, nextLabel, extra, can
             </div>
           )}
           {hand.length > 0 && (
-            <div className="sw-row mine" role="group" aria-label="Deine Karten">
+            <div className="sw-row mine" role="group" aria-label={spectator ? `Karten von ${m.players[pov]!.name}` : 'Deine Karten'}>
               {hand.map((c) => card(c, 'hand'))}
             </div>
           )}
-          <Seat m={m} seat={me} me={me} deck={deck} tools={hand.length > 0 && <span className="tricks">{pts(points(hand, m.rules.fire))} Punkte</span>} />
+          <Seat m={m} seat={pov} me={me} bottom={pov} deck={deck} tools={hand.length > 0 && <span className="tricks">{pts(points(hand, m.rules.fire))} Punkte</span>} />
           {playing && !swapped && <p className="small sw-hint">{pick.hand ? 'Jetzt eine Karte aus der Mitte.' : pick.middle ? 'Jetzt eine deiner Karten.' : 'Zum Tauschen eine deiner Karten und eine aus der Mitte antippen.'}</p>}
+          {spectator && <div className="sitout">{lookPicker}</div>}
         </div>
       </section>
     </main>

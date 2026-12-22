@@ -6,16 +6,19 @@ import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import { PlayOn } from '../../components/PlayOn';
 import { reloadAsHost } from '../../components/ReloadCards';
+import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../../components/Watchers';
 import { useLobbySound } from '../../hooks';
-import type { ToHost } from '../../net/protocol';
+import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { usePartyStats } from '../PartyStats';
 import { SkatOnlineFrame } from '../skat/SkatOnline';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import type { MauAction } from './engine';
 import { MauBoard } from './MauBoard';
 import { MauRulesHelp } from './MauRulesHelp';
 import { MauOptionsFields, loadMauSetup, saveMauSetup } from './MauSetup';
+import { MauStats, mauParty } from './MauStats';
 import { MauHostCore } from './mau-online';
 import { type MauOptions, type MauTable, MAU_MORE_GAMES, newMauTable } from './mau-table';
 
@@ -23,7 +26,7 @@ type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
 /** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Einstellungen. */
-function MauLobby({ title, s, names, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: MauOptions) => void }) {
+function MauLobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: MauOptions) => void }) {
   const [o, setO] = useState(loadMauSetup);
   const free = Math.max(0, o.seats - names.length);
   return (
@@ -47,6 +50,7 @@ function MauLobby({ title, s, names, note, error, onLeave, onStart }: { title: s
           ))}
         </ol>
         <MauOptionsFields o={o} humans={Math.max(2, names.length)} onChange={setO} />
+        <WatchAllowed info={watch} onChange={onWatch} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
           <button onClick={onLeave}>Tisch schließen</button>
@@ -68,12 +72,14 @@ function MauLobby({ title, s, names, note, error, onLeave, onStart }: { title: s
 }
 
 /** Server-Tisch: Wer eröffnet hat, wartet hier und startet. Der Server mischt und rechnet. */
-export function MauSecretLobby({ s, names, onLeave }: { s: ClientSession; names: string[]; onLeave: () => void }) {
+export function MauSecretLobby({ s, names, watch, onLeave }: { s: ClientSession; names: string[]; watch: WatchInfo; onLeave: () => void }) {
   return (
     <MauLobby
       title="Dein Mau-Mau-Tisch ist offen (geheim)"
       s={s}
       names={names}
+      watch={watch}
+      onWatch={(on) => s.link.send({ t: 'watching', on })}
       note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
       onLeave={onLeave}
       onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: o.games, level: o.level, rules: o.rules })}
@@ -88,25 +94,30 @@ export function MauOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => v
   useLobbySound(names, 'maumau', !core);
   useEffect(() => () => core?.stop(), [core]);
   if (core) return <MauHostGame s={s} core={core} netError={netError} onLeave={leave} />;
-  return <MauLobby title="Dein Mau-Mau-Tisch ist offen" s={s} names={names} error={netError} onLeave={leave} onStart={(o) => setCore(new MauHostCore(s.room, newMauTable(s.room.names(), o)))} />;
+  return <MauLobby title="Dein Mau-Mau-Tisch ist offen" s={s} names={names} watch={s.room.watchInfo()} onWatch={(on) => s.room.setWatchAllowed(on)} error={netError} onLeave={leave} onStart={(o) => setCore(new MauHostCore(s.room, newMauTable(s.room.names(), o)))} />;
 }
 
-/** Der Tisch aus Sicht von Teilnehmer `me`, gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, chip, ready, waiting, act, onNext, onMore, children, ...frame }: { t: MauTable; me: number; chip: string; ready: number[]; waiting: number[]; act: (a: MauAction) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+/** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
+function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onMore, children, ...frame }: { t: MauTable; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: MauAction) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [prefs] = useSkatPrefs();
   const [help, setHelp] = useState(false);
+  const [stats, setStats] = useState(false);
+  usePartyStats('maumau', me >= 0 ? mauParty(t, me) : null, true);
   return (
-    <SkatOnlineFrame {...frame} title="Mau-Mau" code={chip} menu={<button onClick={() => setHelp(true)}>Regeln lernen</button>}>
+    <SkatOnlineFrame {...frame} title="Mau-Mau" code={chip} notes={<WatchersNote info={watch.info} players={t.players} me={me} />} menu={<><button onClick={() => setStats(true)}>Statistik</button><button onClick={() => setHelp(true)}>Regeln lernen</button>{watch.menu}</>}>
       <MauBoard
         table={t}
         me={me}
+        look={watch.look}
+        lookPicker={watch.lookPicker}
         act={act}
         onNext={onNext}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         deck={prefs.deck}
-        end={<PlayOn players={t.players} me={me} more={t.more} games={MAU_MORE_GAMES} onMore={onMore} />}
+        end={me >= 0 && <PlayOn players={t.players} me={me} more={t.more} games={MAU_MORE_GAMES} onMore={onMore} />}
       />
       {children}
+      {stats && <MauStats onClose={() => setStats(false)} />}
       {help && <MauRulesHelp rules={t.rules} deck={prefs.deck} onClose={() => setHelp(false)} />}
     </SkatOnlineFrame>
   );
@@ -121,6 +132,7 @@ function MauHostGame({ s, core, netError, onLeave }: { s: HostSession; core: Mau
     <OnlineTable
       t={t}
       me={0}
+      watch={hostWatch(s.room)}
       chip={s.code}
       ready={core.ready}
       waiting={core.waitingFor().filter((p) => p !== 0)}
@@ -156,18 +168,19 @@ export function MauClientGame({ s, st, onLeave }: { s: ClientSession; st: Client
     <OnlineTable
       t={t}
       me={me}
+      watch={clientWatch(s, st, t.players)}
       chip={secret ? `${s.code} · geheim` : s.code}
       ready={st.ready}
       waiting={t.players.flatMap((p, i) => (!p.computer && i !== me && st.online[i] !== false && !st.ready.includes(i) ? [i] : []))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: t.history.length })}
       onMore={(rounds) => send({ t: 'more', rounds })}
-      leaveLabel="Online-Tisch verlassen"
+      leaveLabel={me < 0 ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}
       onReload={() => s.link.refresh()}
     >
       <ClientNetNote reconnecting={!!st.reconnecting} hostGone={!secret && gone.includes(0)}>
-        <AwayBar names={t.players.map((p) => p.name)} me={me} gone={gone} isReplaced={(i) => t.standIns.includes(i)} botVote={st.botVote} onVote={(target, yes) => send({ t: 'botvote', target, yes })} />
+        <AwayBar names={t.players.map((p) => p.name)} me={me} readOnly={me < 0} gone={gone} isReplaced={(i) => t.standIns.includes(i)} botVote={st.botVote} onVote={(target, yes) => send({ t: 'botvote', target, yes })} />
       </ClientNetNote>
     </OnlineTable>
   );

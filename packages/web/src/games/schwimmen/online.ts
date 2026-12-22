@@ -3,6 +3,7 @@
  * Teilnehmer = Sitz. Freie Plätze übernehmen Computer. Sind alle Menschen ausgeschieden, wird die Partie gleich zu Ende
  * gerechnet. Ohne React (testbar mit eigener Uhr).
  */
+import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { randomSeed } from '../../table-logic';
@@ -25,6 +26,12 @@ export function viewFor(m: OnlineMatch, p: number): OnlineMatch {
   const hide = (cs: readonly unknown[]) => cs.map(() => HIDDEN);
   const hands = r.phase === 'finished' ? r.hands : r.hands.map((h, i) => (i === p ? h : hide(h)));
   return { ...m, seed: 0, round: { ...r, hands, extra: hide(r.extra), stock: hide(r.stock) } };
+}
+
+/** Tischstand für einen Zuschauer: alle Hände offen (nie Stapel und zweites Päckchen), oder genau die Sicht eines Sitzes. */
+export function watchView(m: OnlineMatch, look: Look): OnlineMatch {
+  const v = viewFor(m, look === 'all' ? -1 : look);
+  return look === 'all' ? { ...v, round: { ...v.round, hands: m.round.hands } } : v;
 }
 
 export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
@@ -80,7 +87,7 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
       const next = m.winner === null && !humanLeft ? fastForward(m) : nextRound(m, randomSeed());
       return this.set({ ...next, standIns: m.standIns });
     }
-    this.publish((p) => viewFor(m, p), this.attention(), () => this.schedule());
+    this.publish((p) => viewFor(m, p), this.attention(), () => this.schedule(), (look) => watchView(m, look));
   }
 
   /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */

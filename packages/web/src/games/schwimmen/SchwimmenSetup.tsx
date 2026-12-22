@@ -5,7 +5,7 @@ import { Check, Select, labelled } from '../../components/Field';
 import { type Level, type Rules, BOT_LEVELS, LIVES, PLAYER_RANGE } from './engine';
 import { type Setup, loadSetup, saveSetup } from './table';
 
-const LEVEL_LABEL: Record<Level, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' };
+export const LEVEL_LABEL: Record<Level, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' };
 
 export function SetupFields({ o, onChange, humans = 1 }: { o: Setup; onChange: (o: Setup) => void; humans?: number }) {
   const min = Math.max(PLAYER_RANGE.min, humans);

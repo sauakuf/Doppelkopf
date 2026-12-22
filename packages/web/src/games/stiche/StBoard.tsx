@@ -23,7 +23,9 @@ import {
 } from '@doppelkopf/stiche-engine';
 import { LevelMenu } from '../../components/LevelMenu';
 import { UpdateHint } from '../../components/UpdateHint';
+import { bottomOf, isOpenFor } from '../../components/Watchers';
 import { signed } from '../../format';
+import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { faceSrc } from '../../table-info';
 import { tricksText, useStNews } from './st-news';
@@ -55,8 +57,11 @@ function BidBadge({ g, seat }: { g: GameState; seat: number }) {
 
 export interface StBoardProps {
   table: StTable;
-  /** Eigener Platz. */
+  /** Eigener Platz (nur Zuschauer -1). */
   me?: number;
+  /** Nur Zuschauer am Online-Tisch: wessen Karten offen liegen, und die Auswahl dazu (steht unten am Tisch). */
+  look?: Look;
+  lookPicker?: ReactNode;
   act: (a: Action) => void;
   onNext: () => void;
   onSheet: () => void;
@@ -70,7 +75,7 @@ export interface StBoardProps {
   end: ReactNode;
 }
 
-export function StBoard({ table, me = 0, act, onNext, onSheet, nextLabel, tips = false, onLevel, end }: StBoardProps) {
+export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet, nextLabel, tips = false, onLevel, end }: StBoardProps) {
   const g = table.game;
   const n = g.hands.length;
   const prefs = useContext(PrefsCtx);
@@ -86,14 +91,28 @@ export function StBoard({ table, me = 0, act, onNext, onSheet, nextLabel, tips =
     setTip(null);
   }, [step]);
 
+  const spectator = me < 0;
+  const pov = bottomOf(me, look, n);
   const myTurn = g.turn === me;
   const trump = trumpOf(g);
   const legal = myTurn ? legalPlays(g) : [];
-  const others = Array.from({ length: n - 1 }, (_, i) => (me + 1 + i) % n);
+  const others = Array.from({ length: n - 1 }, (_, i) => (pov + 1 + i) % n);
   const last = g.tricks[g.tricks.length - 1];
   const showingLast = g.current.length === 0 && !!last;
   const plays = showingLast ? last.plays : g.current;
   const best = winningIndex(plays, trump);
+
+  /** Offene Hand für Zuschauer; bleibt zu, wenn sie nur einer anderen Person zusehen. */
+  const openHand = (s: number, fan = false) =>
+    spectator && isOpenFor(look, s) && (
+      <div className={fan ? 'openhand fan' : 'open-hand'} role="group" aria-label={`Karten von ${name(s)}`}>
+        {sortHand(g.hands[s]!, trump).map((c) => (
+          <span key={cardId(c)} role="img" aria-label={cardLabel(c)}>
+            <CardImg card={c} />
+          </span>
+        ))}
+      </div>
+    );
 
   const onCard = (c: Card) => {
     const id = cardId(c);
@@ -131,6 +150,7 @@ export function StBoard({ table, me = 0, act, onNext, onSheet, nextLabel, tips =
                 {s === g.dealer && <span className="badge quiet">gibt</span>}
               </span>
               <span className="tricks">{points(table.totals[s]!)} Punkte</span>
+              {openHand(s)}
             </div>
           ))}
         </div>
@@ -145,7 +165,7 @@ export function StBoard({ table, me = 0, act, onNext, onSheet, nextLabel, tips =
               <span className="small">{trump ? `Trumpf ${suitLabel(trump)}` : 'Ohne Trumpf'}</span>
             </div>
             <div className={`st-trick n${n} ${showingLast ? 'done' : ''}`} role="group" aria-label={showingLast ? 'Letzter Stich' : 'Stich'}>
-              {[...others, me].map((s) => {
+              {[...others, pov].map((s) => {
                 const i = plays.findIndex((p) => p.seat === s);
                 const p = plays[i];
                 return (
@@ -168,15 +188,15 @@ export function StBoard({ table, me = 0, act, onNext, onSheet, nextLabel, tips =
             {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, g.cards)}</span>}
           </p>
         </div>
-        <div className="me">
+        <div className={`me ${spectator ? 'watching' : ''}`}>
           <div className="st-mine">
-            <div className={`seatinfo ${myTurn ? 'active' : ''}`}>
-              <b>Du</b>
+            <div className={`seatinfo ${g.turn === pov ? 'active' : ''}`}>
+              <b>{name(pov)}</b>
               <span className="badges">
-                {(g.bids[me] !== null || !myTurn) && <BidBadge g={g} seat={me} />}
-                {me === g.dealer && <span className="badge quiet">gibst</span>}
+                {(g.bids[pov] !== null || !myTurn) && <BidBadge g={g} seat={pov} />}
+                {pov === g.dealer && <span className="badge quiet">{spectator ? 'gibt' : 'gibst'}</span>}
               </span>
-              <span className="tricks">{points(table.totals[me]!)} Punkte</span>
+              <span className="tricks">{points(table.totals[pov]!)} Punkte</span>
             </div>
             {tips && myTurn && (
               <div className="tipbar">
@@ -191,7 +211,9 @@ export function StBoard({ table, me = 0, act, onNext, onSheet, nextLabel, tips =
           </div>
           {g.phase === 'bidding' && myTurn && <BidPanel g={g} me={me} act={act} tip={tip?.type === 'bid' ? tip.tricks : null} />}
           {g.scores && <ResultPanel table={table} me={me} name={name} onNext={onNext} onSheet={onSheet} nextLabel={nextLabel} end={end} />}
-          <div className="hand skat-hand" role="group" aria-label="Deine Karten">
+          {openHand(pov, true)}
+          {spectator && <div className="sitout">{lookPicker}</div>}
+          {!spectator && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {sortHand(g.hands[me]!, trump).map((c) => {
               const id = cardId(c);
               const playable = legal.some((x) => sameCard(x, c));
@@ -208,7 +230,7 @@ export function StBoard({ table, me = 0, act, onNext, onSheet, nextLabel, tips =
                 </button>
               );
             })}
-          </div>
+          </div>}
         </div>
       </section>
       <div className="sr-only" aria-live="polite" aria-relevant="additions">
@@ -248,8 +270,9 @@ function ResultPanel({ table, me, name, onNext, onSheet, nextLabel, end }: Pick<
   const totals = table.totals.map((t, i) => t + (over ? 0 : g.scores![i]!));
   const places = placesOf(totals);
   const first = totals.flatMap((_, i) => (places[i] === 1 ? [i] : []));
+  const watching = me < 0;
   const hit = g.bids[me] === g.won[me];
-  const order = over ? totals.map((_, i) => i).sort((a, b) => totals[b]! - totals[a]!) : totals.map((_, i) => (me + i) % totals.length);
+  const order = over ? totals.map((_, i) => i).sort((a, b) => totals[b]! - totals[a]!) : totals.map((_, i) => (Math.max(0, me) + i) % totals.length);
   return (
     <div className="panel skat-result st-result" role="status">
       <p>
@@ -258,6 +281,8 @@ function ResultPanel({ table, me, name, onNext, onSheet, nextLabel, end }: Pick<
             ? first.length > 1
               ? `Gleichstand: ${first.map(name).join(' und ')} gewinnen die Partie.`
               : `${name(first[0]!)} ${first[0] === me ? 'gewinnst' : 'gewinnt'} die Partie.`
+            : watching
+              ? 'Spiel beendet.'
             : hit
               ? `Genau getroffen! ${signed(g.scores![me]!)} Punkte für dich.`
               : `Daneben: ${g.bids[me]} angesagt, ${g.won[me]} gemacht. ${g.scores![me] ? `${signed(g.scores![me]!)} Punkte` : 'Keine Punkte'} für dich.`}
@@ -301,9 +326,11 @@ function ResultPanel({ table, me, name, onNext, onSheet, nextLabel, end }: Pick<
         </>
       ) : (
         <div className="row">
-          <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
-            {nextLabel ?? (table.history.length + 1 >= table.plan.length ? 'Partie abschließen' : 'Nächstes Spiel')}
-          </button>
+          {!watching && (
+            <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
+              {nextLabel ?? (table.history.length + 1 >= table.plan.length ? 'Partie abschließen' : 'Nächstes Spiel')}
+            </button>
+          )}
           <button onClick={onSheet}>Punkteblatt</button>
         </div>
       )}

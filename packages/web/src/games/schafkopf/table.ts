@@ -10,6 +10,7 @@ import {
 import { isMoreRounds } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
+import { newPartyId } from '../party-stats';
 
 const TABLE_KEY = 'schafkopf.table.v1';
 const SETUP_KEY = 'schafkopf.setup.v1';
@@ -18,6 +19,8 @@ const BOT_NAMES = ['Resi', 'Sepp', 'Vroni', 'Xaver', 'Zenzi', 'Korbinian', 'Burg
 export const ROUND_CHOICES: readonly number[] = [1, 2, 4, 8, 12];
 
 export interface SchafkopfTable {
+  /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
+  id?: string;
   session: SessionState;
   game: GameState;
   /** Stärke der Computer auf den Plätzen 1, 2, 3. */
@@ -64,7 +67,7 @@ export function newTable(names: readonly string[], o: SchafkopfOptions, dealer =
   const session = createSession(names, o.rules, o.rounds, dealer);
   const free = BOT_NAMES.filter((n) => !names.includes(n));
   const players = session.players.map((p, i) => (p.computer ? { ...p, name: free[i - names.length]! } : p));
-  return { ...deal({ ...session, players }), levels: [0, 1, 2].map((i) => o.levels[i] ?? o.levels[0] ?? 'mittel') };
+  return { id: newPartyId(), ...deal({ ...session, players }), levels: [0, 1, 2].map((i) => o.levels[i] ?? o.levels[0] ?? 'mittel') };
 }
 
 export const act = (t: SchafkopfTable, a: GameAction): SchafkopfTable => ({ ...t, game: applyAction(t.game, a) });
@@ -126,5 +129,5 @@ export function queueLevel(t: SchafkopfTable, seat: number, level: SchafkopfLeve
 export const saveTable = (t: SchafkopfTable | null): void => writeJson(TABLE_KEY, t);
 export function loadTable(): SchafkopfTable | null {
   const t = readJson<SchafkopfTable>(TABLE_KEY);
-  return t?.session?.players && t.game?.hands && Array.isArray(t.levels) ? t : null;
+  return t?.session?.players && t.game?.hands && Array.isArray(t.levels) ? { ...t, id: t.id ?? newPartyId() } : null;
 }

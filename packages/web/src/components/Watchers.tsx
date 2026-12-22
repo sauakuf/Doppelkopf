@@ -1,5 +1,9 @@
 /** Zuschauer am Online-Tisch: wer zuschaut (für alle sichtbar), erlauben oder nicht, und wessen Karten man sieht. */
+import type { ReactNode } from 'react';
 import type { Look, WatchInfo } from '../net/protocol';
+import type { HostRoom } from '../net/room';
+import type { ClientStatus } from '../net/useClientGame';
+import type { OnlineSession } from './Online';
 import { Check, Select } from './Field';
 
 /** „Anna (alle Karten)“ bzw. „Anna (Karten von Ben)“. */
@@ -57,3 +61,37 @@ export function LookPicker({ players, out, look, onLook }: { players: readonly {
     </>
   );
 }
+
+/** Alles zum Zuschauen für einen Online-Tisch (Schafkopf, Mau-Mau, Stiche ansagen, Schwimmen). */
+export interface WatchProps {
+  info: WatchInfo;
+  /** Punkt im Zahnrad-Menü für den, der den Tisch eröffnet hat. */
+  menu?: ReactNode;
+  /** Nur Zuschauer: wessen Karten offen liegen, und die Auswahl dazu. */
+  look?: Look;
+  lookPicker?: ReactNode;
+}
+
+/** Beim Gastgeber am eigenen Gerät. */
+export function hostWatch(room: HostRoom): WatchProps {
+  const info = room.watchInfo();
+  return { info, menu: <WatchAllowedButton info={info} onChange={(on) => room.setWatchAllowed(on)} /> };
+}
+
+/** Bei Mitspielern und Zuschauern. */
+export function clientWatch(s: Extract<OnlineSession, { kind: 'client' }>, st: ClientStatus & { player: number }, players: readonly { name: string }[]): WatchProps {
+  const info = st.watch;
+  if (st.player >= 0) return { info, menu: (s.secret || st.secret) && st.player === 0 && <WatchAllowedButton info={info} onChange={(on) => s.link.send({ t: 'watching', on })} /> };
+  const look = st.look ?? 'all';
+  const onLook = (l: Look) => {
+    if (s.watch) s.watch.look = l;
+    s.link.send({ t: 'look', look: l });
+  };
+  return { info, look, lookPicker: <LookPicker players={players} out={[]} look={look} onLook={onLook} /> };
+}
+
+/** Wer unten am Tisch sitzt: man selbst, bei Zuschauern (`me` -1) der, dem sie zusehen. */
+export const bottomOf = (me: number, look: Look | undefined, players: number): number => (me >= 0 ? me : typeof look === 'number' && look < players ? look : 0);
+
+/** Liegt die Hand von `seat` für diesen Zuschauer offen? */
+export const isOpenFor = (look: Look | undefined, seat: number): boolean => look === 'all' || look === seat;

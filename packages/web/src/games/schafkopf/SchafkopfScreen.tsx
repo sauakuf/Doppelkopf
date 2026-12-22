@@ -9,7 +9,9 @@ import { Check } from '../../components/Field';
 import { LevelMenu } from '../../components/LevelMenu';
 import { PlayOn } from '../../components/PlayOn';
 import { UpdateHint } from '../../components/UpdateHint';
+import { bottomOf, isOpenFor } from '../../components/Watchers';
 import { signed } from '../../format';
+import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { BACK } from '../../table-info';
@@ -49,7 +51,11 @@ export function SchafkopfScreen({ table, setTable, paused, tempo, ...board }: { 
 export interface BoardProps {
   /** Tisch aus Sicht von `me` (online: nur die eigenen Karten sind echt). */
   table: SchafkopfTable;
+  /** Eigener Platz (nur Zuschauer -1). */
   me: number;
+  /** Nur Zuschauer am Online-Tisch: wessen Karten offen liegen, und die Auswahl dazu (steht unten am Tisch). */
+  look?: Look;
+  lookPicker?: ReactNode;
   act: (a: GameAction) => void;
   /** Nach dem Spiel: weiter (lokal sofort, online sobald alle bereit sind). */
   onNext: () => void;
@@ -67,7 +73,7 @@ export interface BoardProps {
 }
 
 /** Der Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SchafkopfBoard({ table, me, act, onNext, onMore, nextLabel, deck, tips, onSheet, onNew, onLevel }: BoardProps) {
+export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMore, nextLabel, deck, tips, onSheet, onNew, onLevel }: BoardProps) {
   const { game: g, session } = table;
   const prefs = useContext(PrefsCtx);
   const name = useCallback((s: number) => (s === me ? 'Du' : session.players[s]!.name), [me, session]);
@@ -87,13 +93,16 @@ export function SchafkopfBoard({ table, me, act, onNext, onMore, nextLabel, deck
     setPicked(null);
   }, [g.actions.length, session.games.length]);
 
+  const spectator = me < 0;
+  const pov = bottomOf(me, look, session.players.length);
   const myTurn = g.turn === me;
   const legal = myTurn ? legalPlays(g) : [];
   // Beim Ansagen liegt die Hand schon so, wie sie im gewählten Spiel sortiert wäre.
-  const hand = sortHand(g.hands[me]!, modeOf(g.phase === 'bidding' && myTurn ? (picked ?? g.contract) : g.contract));
+  const hand = sortHand(g.hands[me] ?? [], modeOf(g.phase === 'bidding' && myTurn ? (picked ?? g.contract) : g.contract));
   const { plays, last, showingLast } = shownTrick(g);
   const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : currentWinningIndex(g);
-  const partner = knownPartner(g, me);
+  // Zuschauer wissen so viel wie der, dem sie zusehen; mit allen Karten sehen sie den Partner gleich.
+  const partner = look === 'all' ? ([0, 1, 2, 3].map((s) => knownPartner(g, s)).find((p) => p !== null) ?? null) : knownPartner(g, spectator ? pov : me);
   const tricksOf = (s: number) => g.tricks.filter((t) => t.winner === s).length;
 
   const askTip = () => {
@@ -138,7 +147,24 @@ export function SchafkopfBoard({ table, me, act, onNext, onMore, nextLabel, deck
     </div>
   );
 
-  const kontra = legalKontra(g, me)[0];
+  const handOf = (s: number, fan = false) =>
+    spectator && isOpenFor(look, s) ? (
+      <div className={fan ? 'openhand fan' : 'open-hand'} role="group" aria-label={`Karten von ${name(s)}`}>
+        {sortHand(g.hands[s]!, modeOf(g.contract)).map((c) => (
+          <span key={cardId(c)} role="img" aria-label={cardLabel(c, deck)}>
+            <CardImg card={c} deck={deck} />
+          </span>
+        ))}
+      </div>
+    ) : (
+      <div className="backs" role="img" aria-label={`${g.hands[s]!.length} Karten`}>
+        {g.hands[s]!.map((_, i) => (
+          <img key={i} src={BACK} alt="" />
+        ))}
+      </div>
+    );
+
+  const kontra = spectator ? undefined : legalKontra(g, me)[0];
   const deals = totalDeals(session);
   return (
     <main className="layout skat-layout">
@@ -152,26 +178,22 @@ export function SchafkopfBoard({ table, me, act, onNext, onMore, nextLabel, deck
             </span>
           )}
           {g.ramsch && <span className="contract">Ramsch: Wer die meisten Augen hat, verliert</span>}
-          {partner === me && g.phase !== 'finished' && <span className="contract">Du bist der Partner</span>}
+          {!spectator && partner === me && g.phase !== 'finished' && <span className="contract">Du bist der Partner</span>}
           {g.kontra.map((k) => (
             <span key={k.level} className={`badge ${k.level}`}>
               {name(k.seat)}: {k.level === 're' ? 'Re' : 'Kontra'}
             </span>
           ))}
         </div>
-        {[1, 2, 3].map((i) => (me + i) % 4).map((s) => (
-          <div key={s} className={`opp ${posOf(s, me)}`}>
+        {[1, 2, 3].map((i) => (pov + i) % 4).map((s) => (
+          <div key={s} className={`opp ${posOf(s, pov)}`}>
             {seatBox(
               s,
               onLevel && session.players[s]!.computer && (
                 <LevelMenu name={name(s)} level={table.levels[s - 1]!} pending={table.pendingLevels?.[s]} levels={SCHAFKOPF_LEVELS} labels={LEVEL_LABEL} onPick={(l) => onLevel(s, l)} />
               ),
             )}
-            <div className="backs" aria-label={`${g.hands[s]!.length} Karten`}>
-              {g.hands[s]!.map((_, i) => (
-                <img key={i} src={BACK} alt="" />
-              ))}
-            </div>
+            {handOf(s)}
           </div>
         ))}
         <div className="trickzone">
@@ -181,7 +203,7 @@ export function SchafkopfBoard({ table, me, act, onNext, onMore, nextLabel, deck
                 key={cardId(p.card)}
                 role="img"
                 aria-label={`${name(p.seat)}: ${cardLabel(p.card, deck)}${i === best ? (showingLast ? ', gewinnt den Stich' : ', liegt vorn') : ''}`}
-                className={`tc ${posOf(p.seat, me)} ${i === best ? 'best' : ''}`}
+                className={`tc ${posOf(p.seat, pov)} ${i === best ? 'best' : ''}`}
                 style={{ zIndex: i + 1 }}
               >
                 <CardImg card={p.card} deck={deck} />
@@ -193,8 +215,10 @@ export function SchafkopfBoard({ table, me, act, onNext, onMore, nextLabel, deck
             {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, HAND_SIZE)}</span>}
           </p>
         </div>
-        <div className="me">
-          {seatBox(me)}
+        <div className={`me ${spectator ? 'watching' : ''}`}>
+          {seatBox(pov)}
+          {spectator && handOf(pov, true)}
+          {spectator && <div className="sitout">{lookPicker}</div>}
           {tips && myTurn && (
             <div className="tipbar">
               <button disabled={thinking} onClick={askTip}>💡 Tipp</button>
@@ -211,7 +235,7 @@ export function SchafkopfBoard({ table, me, act, onNext, onMore, nextLabel, deck
               </button>
             </div>
           )}
-          <div className="hand skat-hand" role="group" aria-label="Deine Karten">
+          {!spectator && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {hand.map((c) => {
               const id = cardId(c);
               const playable = legal.some((x) => sameCard(x, c));
@@ -228,7 +252,7 @@ export function SchafkopfBoard({ table, me, act, onNext, onMore, nextLabel, deck
                 </button>
               );
             })}
-          </div>
+          </div>}
         </div>
       </section>
       <div className="sr-only" aria-live="polite" aria-relevant="additions">
@@ -306,7 +330,7 @@ function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet
       </p>
       {r.type !== 'eingepasst' && (
         <p className="small">
-          {valueText(r, game.config.rules.soloValue)}. Für dich: {signed(r.scores[me]!)}.
+          {valueText(r, game.config.rules.soloValue)}. {me >= 0 && `Für dich: ${signed(r.scores[me]!)}.`}
         </p>
       )}
       {session.finished ? (
@@ -320,13 +344,15 @@ function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet
             </button>
             {onNew && <button onClick={onNew}>Neue Runde</button>}
           </div>
-          <PlayOn compact players={session.players} me={me} more={session.more} onMore={onMore} />
+          {me >= 0 && <PlayOn compact players={session.players} me={me} more={session.more} onMore={onMore} />}
         </>
       ) : (
         <div className="row">
-          <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
-            {nextLabel ?? (session.games.length + 1 >= totalDeals(session) ? 'Runde abschließen' : 'Nächstes Spiel')}
-          </button>
+          {me >= 0 && (
+            <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
+              {nextLabel ?? (session.games.length + 1 >= totalDeals(session) ? 'Runde abschließen' : 'Nächstes Spiel')}
+            </button>
+          )}
           <button onClick={onSheet}>Spielliste</button>
         </div>
       )}

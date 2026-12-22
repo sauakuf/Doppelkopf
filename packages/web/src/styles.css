@@ -1124,6 +1124,12 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.skat4 .open-hand, .table.skat5 .open-hand { max-width: 100%; }
 }
 .look { display: inline-flex; align-items: center; gap: 8px; }
+/* „Stiche ansagen“: offene Hände für Zuschauer in den Feldern der Spieler. */
+.st-opps .open-hand { max-width: 100%; margin-top: 3px; }
+.st-opps .open-hand img { width: calc(var(--cw) * 0.42); }
+/* Zwei etwa gleich lange Reihen statt einer einzelnen Karte in der zweiten. */
+@media (max-width: 600px) { .st-opps .open-hand { max-width: min(100%, calc(var(--cw) * 1.25)); } }
+@media (min-width: 601px) { .table.schafkopf .open-hand { max-width: calc(var(--cw) * 2); } }
 
 /* Online: „Karten neu laden“ */
 .reload-cards.busy svg { animation: reload-spin 0.9s linear infinite; }
