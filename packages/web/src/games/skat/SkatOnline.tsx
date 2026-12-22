@@ -4,12 +4,14 @@ import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel, formatOf, tablePla
 import { Dialog } from '../../components/Dialog';
 import { GearMenu } from '../../components/GameScreen';
 import { AwayBar, ClientNetNote } from '../../components/AwayBar';
+import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import type { NetConfig } from '../../net/transport';
 import type { ClientStatus } from '../../net/useClientGame';
 import type { ToHost } from '../../net/protocol';
 import { setErrorContext } from '../../error-report';
+import { useLobbySound } from '../../hooks';
 import { SKAT_DECKS } from './cards';
 import { ReizHilfe } from './ReizHilfe';
 import { ScoreSheet } from './ScoreSheet';
@@ -34,7 +36,7 @@ export function skatInviteText(code: string, cfg: NetConfig) {
 }
 
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
-function SkatOnlineFrame({ code, onSheet, onHelp, leaveLabel, onLeave, children }: { code: string; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; children: ReactNode }) {
+function SkatOnlineFrame({ code, onSheet, onHelp, leaveLabel, onLeave, onReload, children }: { code: string; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const [stats, setStats] = useState(false);
   return (
@@ -44,6 +46,7 @@ function SkatOnlineFrame({ code, onSheet, onHelp, leaveLabel, onLeave, children 
         <div className="info" />
         <div className="tools">
           <span className="online-chip">Online · {code}</span>
+          <ReloadCards onReload={onReload} />
           {onSheet && <button onClick={onSheet}>Spielliste</button>}
           <GearMenu>
             <div className="gear-row" role="group" aria-label="Blatt">
@@ -160,6 +163,7 @@ export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSessio
 export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; onLeave: () => void }) {
   const [names, setNames] = useState<string[]>(s.room.names());
   const [core, setCore] = useState<SkatHostCore | null>(null);
+  useLobbySound(names, 'skat', !core);
   const [netError, setNetError] = useState<string | null>(null);
   const [setup, setSetup] = useState(loadSetup);
   const [level, setLevel] = useState<SkatBotLevel>('mittel');
@@ -212,7 +216,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
   const waiting = core.waitingFor().filter((p) => p !== 0);
   const gone = names.map((_, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link);
   return (
-    <SkatOnlineFrame code={s.code} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)} leaveLabel="Online-Tisch schließen" onLeave={onLeave}>
+    <SkatOnlineFrame code={s.code} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)}>
       <SkatBoard
         table={t}
         me={0}
@@ -264,7 +268,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
   const secret = s.secret || st.secret;
   const hostGone = !secret && st.online.length > 0 && !st.online[0];
   return (
-    <SkatOnlineFrame code={secret ? `${s.code} · geheim` : s.code} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)} leaveLabel="Online-Tisch verlassen" onLeave={onLeave}>
+    <SkatOnlineFrame code={secret ? `${s.code} · geheim` : s.code} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)} leaveLabel="Online-Tisch verlassen" onLeave={onLeave} onReload={() => s.link.refresh()}>
       <SkatBoard
         table={t}
         me={st.player}

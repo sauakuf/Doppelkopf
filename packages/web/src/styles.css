@@ -851,6 +851,12 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .league-members td { padding: 3px 6px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .league-members input { width: 90px; flex: none; }
 .small.error { color: #b8432c; }
+
+/* Blatt des Tages: Liste der Ergebnisse */
+.daily-board { margin: 10px 0; }
+.daily-board th { text-align: left; }
+.daily-board th.num, .daily-board td.num { text-align: right; white-space: nowrap; padding-right: 10px; }
+.daily-board tr.mine td { font-weight: 700; background: rgba(138, 100, 32, 0.14); }
 .series-key { display: inline-block; margin-right: 5px; vertical-align: -1px; flex: none; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; list-style: none; padding: 0; margin: 6px 0 0; }
 .dialog .chart-legend .legend-item { display: inline-flex; align-items: center; padding: 2px 8px; min-height: 28px; font: inherit; border-radius: 999px; background: transparent; }
@@ -1080,3 +1086,11 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* Ab 5 am Tisch: wer aussetzt, sieht statt der eigenen Hand den Spieler auf dem unteren Platz. */
 .watching .sitout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .sitout-info .seat-emoji { margin-left: 4px; }
+
+/* Online: „Karten neu laden“ */
+.reload-cards.busy svg { animation: reload-spin 0.9s linear infinite; }
+@keyframes reload-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .reload-cards.busy svg { animation: none; opacity: 0.5; } }
+.reload-note { position: fixed; left: 50%; top: max(64px, env(safe-area-inset-top)); transform: translateX(-50%); background: #1d5537; color: #fff; padding: 8px 14px; border-radius: 10px; z-index: 60; font-size: 0.875rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+/* Handy: Der zusätzliche Knopf soll die Kopfzeile nicht um eine Zeile höher machen. */
+@media (max-width: 600px) { .tools:has(.reload-cards) { gap: 5px; } }
