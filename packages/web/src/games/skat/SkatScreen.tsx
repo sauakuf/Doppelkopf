@@ -82,16 +82,30 @@ const skatMoveOf = (t: SkatTable) => {
   return job && (isSlowJob(job) ? computeSkatMove(job) : runSkatBotJob(job));
 };
 
+/** Besonderheiten beim Blatt des Tages: ein einzelnes Spiel, für alle gleich, also mit eigenen, festen Computern. */
+export interface DailySkatOptions extends SingleGame {
+  onGameEnd: () => void;
+  move: (t: SkatTable) => GameAction | null;
+}
+
 /** Skat gegen den Computer an diesem Gerät: Die Computer ziehen hier. */
-export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, onHelp, tips }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void; onHelp: () => void; tips?: boolean }) {
+export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, onHelp, tips, daily }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew?: () => void; onSheet?: () => void; onHelp: () => void; tips?: boolean; daily?: DailySkatOptions }) {
   const prefs = useContext(PrefsCtx);
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
-  useBotLoop(table, waiting, skatMoveOf, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo, (t) => slowTable(t));
+  useBotLoop(table, waiting, daily?.move ?? skatMoveOf, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo, (t) => !daily && slowTable(t));
   useLastCard(table, waiting, skatLastCard, (a) => setTable(skatAct(table, a)));
+  const board = { table, act: (a: GameAction) => setTable(skatAct(table, a)), deck, onHelp };
+  if (daily) return <SkatBoard {...board} single={daily} onNext={daily.onGameEnd} />;
   // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
-  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} deck={deck} onNew={onNew} onSheet={onSheet} onHelp={onHelp} tips={tips} advice onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
+  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
+}
+
+/** Ein Spiel für sich statt einer Liste: eigene Überschrift und eigener Knopf am Ende. */
+export interface SingleGame {
+  title: string;
+  endLabel: string;
 }
 
 export interface SkatBoardProps {
@@ -107,13 +121,14 @@ export interface SkatBoardProps {
   /** Nach dem Spiel: weiter (lokal sofort, online sobald alle bereit sind). */
   onNext: () => void;
   /** Nach dem Ende der Liste: noch so viele Runden weiterspielen (online: dafür stimmen, 0 = doch nicht). */
-  onMore: (rounds: number) => void;
+  onMore?: (rounds: number) => void;
   /** Online: Man hat schon „weiter“ gedrückt und wartet auf andere. */
   nextLabel?: string;
   deck: SkatDeck;
   /** Neue Liste nach dem Ende (lokal; online nicht). */
   onNew?: () => void;
-  onSheet: () => void;
+  /** Spielliste öffnen (fehlt beim einzelnen Spiel). */
+  onSheet?: () => void;
   /** Reizhilfe öffnen (Knopf für alle, solange noch nicht gespielt wird). */
   onHelp: () => void;
   /** Knopf „💡 Tipp“ anbieten. */
@@ -122,10 +137,11 @@ export interface SkatBoardProps {
   advice?: boolean;
   /** Gegen Computer: Stärke eines Computers für das nächste Geben vormerken (Menü neben dem Namen). */
   onLevel?: (player: number, level: SkatBotLevel) => void;
+  single?: SingleGame;
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel, single }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -245,7 +261,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
       <section className={`table skat${n}`} aria-label="Spieltisch">
         <div className="skat-info" aria-live="polite">
           <span>
-            {table.session.finished ? `Liste beendet nach ${table.session.games.length} Spielen` : `Spiel ${gameNo} von ${totalDeals(table.session)}`}
+            {single ? single.title : table.session.finished ? `Liste beendet nach ${table.session.games.length} Spielen` : `Spiel ${gameNo} von ${totalDeals(table.session)}`}
           </span>
           <UpdateHint />
           {!dealerPlays && (!watching || spectator) && <span>{table.session.players[table.session.dealer]?.name} gibt und setzt aus</span>}
@@ -347,7 +363,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
               {tip && <span className="small" role="status">{tip.text}</span>}
             </div>
           )}
-          <ActionPanel table={table} me={me} spectator={spectator} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} tips={advice} />
+          <ActionPanel table={table} me={me} spectator={spectator} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} endLabel={single?.endLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} tips={advice} />
           {!watching && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {hand.map((c) => {
               const id = cardId(c);
@@ -389,6 +405,7 @@ function ActionPanel({
   onNext,
   onMore,
   nextLabel,
+  endLabel,
   picked,
   handDeclare,
   setHandDeclare,
@@ -401,15 +418,16 @@ function ActionPanel({
   /** Darf beim Reizen eine Empfehlung stehen? */
   tips: boolean;
   onNew?: () => void;
-  onSheet: () => void;
+  onSheet?: () => void;
   table: SkatTable;
   me: number;
   /** Nur Zuschauer: Ergebnis ansehen, aber nichts entscheiden. */
   spectator: boolean;
   act: (a: GameAction) => void;
   onNext: () => void;
-  onMore: (rounds: number) => void;
+  onMore?: (rounds: number) => void;
   nextLabel?: string;
+  endLabel?: string;
   picked: string[];
   handDeclare: boolean;
   setHandDeclare: (v: boolean) => void;
@@ -450,16 +468,16 @@ function ActionPanel({
               </button>
               {onNew && <button onClick={onNew}>Neue Liste</button>}
             </div>
-            {!spectator && <PlayOn compact players={table.session.players} me={me} more={table.session.more} onMore={onMore} />}
+            {!spectator && onMore && <PlayOn compact players={table.session.players} me={me} more={table.session.more} onMore={onMore} />}
           </>
         ) : (
           <div className="row">
             {!spectator && (
               <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
-                {nextLabel ?? (table.session.dealsDone + 1 >= totalDeals(table.session) ? 'Liste abschließen' : 'Nächstes Spiel')}
+                {nextLabel ?? endLabel ?? (table.session.dealsDone + 1 >= totalDeals(table.session) ? 'Liste abschließen' : 'Nächstes Spiel')}
               </button>
             )}
-            <button onClick={onSheet}>Spielliste</button>
+            {onSheet && <button onClick={onSheet}>Spielliste</button>}
           </div>
         )}
       </div>

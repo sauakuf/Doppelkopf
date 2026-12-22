@@ -40,11 +40,12 @@ async function step(page: Page, bidder = false): Promise<boolean> {
       const free = page.locator('.skat-hand button.card.playable:not(.picked)').first();
       return click(free);
     }
-    // Der Reizende passt nie, auch wenn sein Knopf gerade wechselt.
-    if (await page.locator('.bid-panel').isVisible().catch(() => false)) return false;
+  } else {
+    // Nur wer nicht reizt, passt. Der Reizende darf hier nie landen: Das Reizfeld kann zwischen zwei Abfragen
+    // erscheinen, dann hätte auch er gepasst und das Spiel wäre eingepasst.
+    const pass = page.locator('.bid-panel').getByRole('button', { name: /^Passe/ });
+    if (await pass.isVisible().catch(() => false)) return click(pass);
   }
-  const pass = page.locator('.bid-panel').getByRole('button', { name: /^Passe/ });
-  if (await pass.isVisible().catch(() => false)) return pass.click({ timeout: 2000 }).then(() => true, () => false);
   const card = page.locator('.skat-hand button.card.playable').first();
   if (await card.isVisible().catch(() => false)) {
     // Klick direkt auf das Kartenelement, keine Taste: Verschwindet die Karte zwischen Fokus und Enter, träfe die

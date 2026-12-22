@@ -48,3 +48,33 @@ export async function playUntil(page: Page, done: () => Promise<boolean>, maxSte
   }
   expect(await done(), 'Spielende nicht erreicht').toBe(true);
 }
+
+/** Spielt Skat als Mensch: reizt nicht (Passe), legt die erste erlaubte Karte, bis die Bedingung erfüllt ist. */
+export async function playSkat(page: Page, done: () => Promise<boolean>, maxSteps = 600) {
+  for (let i = 0; i < maxSteps; i++) {
+    if (await done()) return;
+    const pass = page.locator('.bid-panel').getByRole('button', { name: /^Passe/ });
+    if (await pass.isVisible().catch(() => false)) {
+      await pass.click();
+      continue;
+    }
+    const weiter = page.getByRole('button', { name: 'Weitergeben' });
+    if (await weiter.isVisible().catch(() => false)) {
+      await weiter.click();
+      continue;
+    }
+    const card = page.locator('.skat-hand button.card.playable, .stacks.mine button.card.playable').first();
+    if (await card.isVisible().catch(() => false)) {
+      await card.focus().catch(() => undefined);
+      await page.keyboard.press('Enter').catch(() => undefined);
+      continue;
+    }
+    const decl = page.locator('.declare-panel .row button').first();
+    if (await decl.isVisible().catch(() => false)) {
+      await decl.click();
+      continue;
+    }
+    await page.waitForTimeout(150);
+  }
+  expect(await done(), 'Spielende nicht erreicht').toBe(true);
+}
