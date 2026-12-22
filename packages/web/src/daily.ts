@@ -88,16 +88,13 @@ export function replayDaily(day: string, actions: GameAction[]): DailyScore {
   return score;
 }
 
-/** Eine Zeile der Tagesliste. */
-export interface DailyEntry extends DailyScore {
-  id: string;
-  name: string;
+/** Tagesliste: je Zeile ein Konto mit seinem Ergebnis (`S`), die besten zuerst. */
+export interface RankedBoard<S> {
+  day: string;
+  players: (S & { id: string; name: string })[];
 }
 
-export interface DailyBoard {
-  day: string;
-  players: DailyEntry[];
-}
+export type DailyBoard = RankedBoard<DailyScore>;
 
 /** Platz je Zeile einer nach Punkten sortierten Liste; gleiche Punkte teilen sich den Platz. */
 export const dailyRanks = (rows: readonly { points: number }[]): number[] => rows.map((r) => rows.findIndex((x) => x.points === r.points) + 1);
