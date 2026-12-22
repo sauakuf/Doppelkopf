@@ -164,6 +164,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
   }, [s]);
   useOnlineErrorContext(s.code, s.secret ? 'Mitspieler (Server-Tisch)' : 'Mitspieler', st.game);
   const leave = () => {
+    s.link.send({ t: 'leave' });
     s.link.close();
     onLeave();
   };
@@ -189,7 +190,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
     );
   }
   if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
-  if (s.secret && st.player === 0 && st.game) {
+  if ((s.secret || st.secret) && st.player === 0 && st.game) {
     const Lobby = SECRET_LOBBY[st.game];
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
@@ -197,11 +198,11 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
       </Loading>
     );
   }
-  if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} />;
+  if ((s.secret || st.secret) && st.player === 0) return <SecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} />;
   return (
     <div className="app">
       <Dialog title={`${!st.game ? 'Tisch' : st.game === 'stiche' ? 'Stiche ansagen, Tisch' : `${CARD_GAMES[st.game].name}-Tisch`} ${s.code}`}>
-        <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : st.player === -1 ? 'Du bist als Zuschauer verbunden.' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
+        <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : st.player === -1 ? 'Du bist als Zuschauer verbunden.' : 'Du bist verbunden.'} {s.secret || st.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">
           {st.lobby.map((n, i) => (

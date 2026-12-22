@@ -45,6 +45,8 @@ export type ToHost =
   | { t: 'look'; look: Look }
   /** Nur am Server-Tisch, von Teilnehmer 0: Zuschauer zulassen oder nicht. */
   | { t: 'watching'; on: boolean }
+  /** Den Tisch bewusst verlassen (die Verbindung schließt gleich danach). Ohne das hält der Server-Tisch im Warteraum den Platz kurz frei. */
+  | { t: 'leave' }
   /** Seite/App in den Hintergrund (true) oder wieder vorn (false). */
   | { t: 'away'; away: boolean }
   /** Benachrichtigungen ein- oder ausgeschaltet (während man am Tisch sitzt). */
@@ -81,7 +83,8 @@ export type ToHost =
 export type ToClient =
   /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). Zuschauer bekommen `player` -1. */
   | { t: 'welcome'; player: number; game?: CardGame }
-  | ({ t: 'lobby'; names: string[]; game?: CardGame } & WatchInfo)
+  /** `secret`: Der Tisch läuft auf dem Server. */
+  | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean } & WatchInfo)
   | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
   | { t: 'emoji'; player: number; e: string }
   /** Chatzeilen (neue einzeln, nach dem Zurückkommen die letzten zusammen); `id` zählt hoch, doppelte werden verworfen. */

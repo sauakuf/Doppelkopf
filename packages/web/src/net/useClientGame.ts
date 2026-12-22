@@ -52,7 +52,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         player.current = m.player;
         if (m.game) game.current = m.game;
         setS((x) => ({ ...x, player: m.player, ...(m.game ? { game: m.game } : {}) }));
-      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), ...(m.game ? { game: m.game } : {}) }));
+      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, secret: !!m.secret, watch: watchOf(m), ...(m.game ? { game: m.game } : {}) }));
       else if (m.t === 'state' && game.current) {
         if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
       } else if (m.t === 'state') {

@@ -3,7 +3,10 @@
  * Logik wie im Worker: relay.ts) und Server-Tisch (role=secret).
  * Aufruf: npx vite-node server/dev-server.ts [Port]. In Tests: `startDevServer(0)`.
  */
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { SecretTable } from '../packages/web/src/net/secret-table';
@@ -12,6 +15,10 @@ import { League } from './league';
 import { Relay, type RelayIO, type RelayTag } from './relay';
 import { CORS, preflight } from './shared';
 import { openSqlite } from './sqlite-node';
+
+/** Die gebaute Web-App, die der Worker auch ausliefert (für Links zum Tisch). */
+const DIST = fileURLToPath(new URL('../packages/web/dist/', import.meta.url));
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
 interface DevRoom {
   relay: Relay<WebSocket>;
@@ -70,6 +77,12 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
       res.writeHead(200, { 'content-type': 'application/json', ...CORS });
       return res.end('{"doppelkopf":1}');
     }
+    const path = normalize(new URL(req.url ?? '/', 'http://x').pathname);
+    const file = await readFile(join(DIST, path === '/' ? 'index.html' : path)).catch(() => null);
+    if (file) {
+      res.writeHead(200, { 'content-type': TYPES[path === '/' ? '.html' : extname(path)] ?? 'application/octet-stream' });
+      return res.end(file);
+    }
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', ...CORS });
     res.end('Doppelkopf-Server läuft.');
   });
@@ -88,7 +101,14 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
           ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
           return ws.close();
         }
-        room.secret ??= new SecretTable(clock, (g) => void league.record(g), undefined, undefined, cardGame(url.searchParams.get('game')));
+        if (!room.secret) {
+          const table = new SecretTable(clock, (g) => void league.record(g), undefined, undefined, cardGame(url.searchParams.get('game')));
+          table.onClosed = () => {
+            table.stop();
+            room.secret = null;
+          };
+          room.secret = table;
+        }
         room.secret.connect(
           {
             send: (t) => ws.send(t),
