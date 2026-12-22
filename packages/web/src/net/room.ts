@@ -105,7 +105,7 @@ export class HostRoom {
    * nur verbunden und bekommt wie alle anderen nur seine eigene Sicht.
    */
   readonly remoteHost: boolean;
-  /** Plätze am Tisch (Doppelkopf 7, ab 5 wird reihum ausgesetzt; Skat 5, Bauernskat 2). */
+  /** Plätze am Tisch (Doppelkopf 7, ab 5 wird reihum ausgesetzt; Skat 5, Bauernskat 2, Mau-Mau 6). */
   readonly maxPlayers: number;
   /** Welches Spiel hier läuft (ohne Angabe: Doppelkopf). Geht mit an die Mitspieler. */
   readonly game?: CardGame;
@@ -213,8 +213,8 @@ export class HostRoom {
         case 'start':
           if (!this.remoteHost || player !== 0 || this.started) return;
           return this.handlers.start?.({
-            // Bei Bauernskat heißt 0 „ohne Ende“.
-            rounds: this.game === 'bauernskat' && m.rounds === 0 ? 0 : Number(m.rounds) || 4,
+            // Bei Bauernskat und Mau-Mau heißt 0 „ohne Ende“.
+            rounds: (this.game === 'bauernskat' || this.game === 'maumau') && m.rounds === 0 ? 0 : Number(m.rounds) || 4,
             seats: Number(m.seats) || undefined,
             level: m.level,
             style: BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal',

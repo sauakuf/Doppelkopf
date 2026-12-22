@@ -45,6 +45,7 @@ describe('Ton im Warteraum', () => {
   });
   it('Skat ab drei', () => expect(rings('skat', [1, 2, 3, 4])).toEqual([0, 0, 1, 1]));
   it('Bauernskat ab zwei', () => expect(rings('bauernskat', [1, 2])).toEqual([0, 1]));
+  it('Mau-Mau ab zwei', () => expect(rings('maumau', [1, 2, 3])).toEqual([0, 1, 1]));
   it('nicht, wenn jemand geht, aber wieder, wenn der Platz neu besetzt wird', () => {
     expect(rings('doppelkopf', [3, 4, 3, 4])).toEqual([0, 1, 0, 1]);
   });

@@ -10,7 +10,7 @@ export const hidden = () => typeof document !== 'undefined' && document.visibili
 /** Wohin ein Fehlerbericht gehört, solange der Online-Tisch offen ist. */
 export function useOnlineErrorContext(code: string, role: string, game?: CardGame) {
   useEffect(() => {
-    setErrorContext(`${game === 'skat' ? 'Skat-' : game === 'bauernskat' ? 'Bauernskat-' : ''}Online-Tisch ${code}, ${role}`);
+    setErrorContext(`${game === 'skat' ? 'Skat-' : game === 'bauernskat' ? 'Bauernskat-' : game === 'maumau' ? 'Mau-Mau-' : ''}Online-Tisch ${code}, ${role}`);
     return () => setErrorContext('');
   }, [code, role, game]);
 }

@@ -32,7 +32,7 @@ export function useReminder(table: Table, prefs: Prefs, paused = false): boolean
 }
 
 /** So viele Menschen braucht ein Tisch ohne Computer. */
-const LOBBY_MIN = { doppelkopf: 4, skat: 3, bauernskat: 2 } as const;
+const LOBBY_MIN = { doppelkopf: 4, skat: 3, bauernskat: 2, maumau: 2 } as const;
 
 /**
  * Warteraum: Erinnerungssignal, sobald genug Menschen für das Spiel da sind, und bei jedem weiteren.

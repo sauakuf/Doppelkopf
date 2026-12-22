@@ -22,6 +22,12 @@ Server, Server-Tisch). Verdeckte Karten der Stapel verlassen den Gastgeber nicht
 Nach der Ansage wartet die erste Karte 4 Sekunden (`KONTRA_MS`), damit der Gegner Kontra sagen kann. Ein Computer
 zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten lässt. Zählt nicht für die Rangliste.
 
+**Mau-Mau** (`packages/web/src/games/maumau`): zu zweit bis zu sechst (ab fünf mit zwei Blättern), gegen Computer oder online
+über alle drei Wege. 7: zwei ziehen, 8: aussetzen, Bube: Farbe wünschen; weitere Regeln einstellbar (`MauRules`). `engine.ts`
+und `bot.ts` sind reine Spiellogik (Leicht zufällig, Mittel Faustregeln, Schwer 100 Probespiele je Karte), `mau-table.ts` ist die
+Partie mit Minuspunkten, `mau-online.ts` der Online-Tisch (`mauView`: fremde Karten und Stapel verlassen den Gastgeber
+nicht). Zählt nicht für die Rangliste.
+
 ## Spiellogik (`@doppelkopf/engine`)
 
 Reines TypeScript ohne Laufzeitabhängigkeiten, läuft im Browser, in Node und in
