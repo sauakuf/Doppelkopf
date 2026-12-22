@@ -74,7 +74,7 @@ function bidStatus(g: GameState, s: Seat): string {
 
 
 /** Skat gegen den Computer an diesem Gerät: Die Computer ziehen hier. */
-export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, tips }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void; tips?: boolean }) {
+export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, onHelp, tips }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void; onSheet: () => void; onHelp: () => void; tips?: boolean }) {
   const prefs = useContext(PrefsCtx);
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
@@ -82,7 +82,7 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
   useBotLoop(table, waiting, skatBotMove, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo);
   useLastCard(table, waiting, skatLastCard, (a) => setTable(skatAct(table, a)));
   // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
-  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} deck={deck} onNew={onNew} onSheet={onSheet} tips={tips} onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
+  return <SkatBoard table={table} act={(a) => setTable(skatAct(table, a))} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} deck={deck} onNew={onNew} onSheet={onSheet} onHelp={onHelp} tips={tips} onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
 }
 
 export interface SkatBoardProps {
@@ -101,6 +101,8 @@ export interface SkatBoardProps {
   /** Neue Liste nach dem Ende (lokal; online nicht). */
   onNew?: () => void;
   onSheet: () => void;
+  /** Reizhilfe öffnen (Knopf für alle, solange noch nicht gespielt wird). */
+  onHelp: () => void;
   /** Knopf „💡 Tipp“ anbieten. */
   tips?: boolean;
   /** Gegen Computer: Stärke eines Computers für das nächste Geben vormerken (Menü neben dem Namen). */
@@ -108,7 +110,7 @@ export interface SkatBoardProps {
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck, onNew, onSheet, tips = false, onLevel }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, onLevel }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -136,6 +138,9 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
   const legal = g.phase === 'playing' && myTurn ? legalPlays(g) : [];
   const hand = watching ? [] : sortHand(g.hands[h]!, g.kind);
   const others = Array.from({ length: n }, (_, i) => i).filter((s) => s !== pov);
+  const canTip = tips && myTurn && g.phase !== 'finished';
+  // Reizhilfe für jeden am Tisch, auch wer gerade wartet oder aussetzt; bei Ramsch wird nicht gereizt.
+  const beforePlay = g.kind !== 'ramsch' && ['bidding', 'skat', 'discard', 'declare'].includes(g.phase);
 
   const onCard = (c: Card) => {
     if (g.phase === 'playing' && myTurn && legal.some((x) => sameCard(x, c))) {
@@ -289,9 +294,10 @@ export function SkatBoard({ table, me = 0, act, onNext, onMore, nextLabel, deck,
             <span className="tricks">{g.tricks.filter((t) => t.winner === h).length} Stiche</span>
           </div>
           )}
-          {tips && myTurn && g.phase !== 'finished' && (
+          {(canTip || beforePlay) && (
             <div className="tipbar">
-              <button onClick={() => setTip(skatTip(g, h, deck))}>💡 Tipp</button>
+              {canTip && <button onClick={() => setTip(skatTip(g, h, deck))}>💡 Tipp</button>}
+              {beforePlay && <button onClick={onHelp}>Reizhilfe</button>}
               {tip && <span className="small" role="status">{tip.text}</span>}
             </div>
           )}

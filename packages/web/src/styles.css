@@ -981,6 +981,18 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stacks.mine .card.playable img { transform: translateY(-6px); }
 .gear-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .gear-row button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 600; }
+.reiz-table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+.reiz-table th, .reiz-table td { padding: 5px 4px; text-align: right; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
+.reiz-table thead th { border-bottom: 2px solid rgba(34, 29, 20, 0.4); }
+.reiz-table th:first-child { text-align: left; white-space: nowrap; }
+.reiz-table tbody td { width: 11.5%; font-weight: 700; }
+.reiz-table tbody tr:last-child > * { border-bottom: 0; }
+.reiz-table .base { color: var(--muted); font-weight: 400; }
+.reiz-table .suit-icon { display: inline-block; width: 1.05em; height: 1.05em; margin-right: 6px; vertical-align: -0.15em; }
+.reiz-null { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 24px; margin: 12px 0; }
+.reiz-null div { display: flex; justify-content: space-between; }
+.reiz-null dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reiz-steps { font-variant-numeric: tabular-nums; }
 .sheet-wrap { overflow: auto; max-height: 60vh; }
 .sheet { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .sheet th, .sheet td { padding: 4px 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.15); text-align: right; white-space: nowrap; }
