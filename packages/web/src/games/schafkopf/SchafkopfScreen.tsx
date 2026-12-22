@@ -70,10 +70,12 @@ export interface BoardProps {
   onNew?: () => void;
   /** Gegen Computer: Stärke für das nächste Geben vormerken. */
   onLevel?: (seat: number, level: SchafkopfLevel) => void;
+  /** Übungsspiel: Erklärung über der Hand, vorgeschlagene Karte und das Ende statt „Nächstes Spiel“. */
+  practice?: { hint: ReactNode; card: string | null; end: ReactNode };
 }
 
 /** Der Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMore, nextLabel, deck, tips, onSheet, onNew, onLevel }: BoardProps) {
+export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMore, nextLabel, deck, tips, onSheet, onNew, onLevel, practice }: BoardProps) {
   const { game: g, session } = table;
   const prefs = useContext(PrefsCtx);
   const name = useCallback((s: number) => (s === me ? 'Du' : session.players[s]!.name), [me, session]);
@@ -168,9 +170,9 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
   const deals = totalDeals(session);
   return (
     <main className="layout skat-layout">
-      <section className="table skat4 schafkopf" aria-label="Spieltisch">
+      <section className={`table skat4 schafkopf ${practice ? `practice ${g.phase}` : ''}`} aria-label="Spieltisch">
         <div className="skat-info" aria-live="polite">
-          <span>{session.finished ? `Runde beendet nach ${session.games.length} Spielen` : `Spiel ${session.games.length + 1} von ${deals}`}</span>
+          <span>{practice ? 'Übungsspiel' : session.finished ? `Runde beendet nach ${session.games.length} Spielen` : `Spiel ${session.games.length + 1} von ${deals}`}</span>
           <UpdateHint />
           {g.contract && (
             <span className="contract">
@@ -226,7 +228,8 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
               {tip && <span className="small" role="status">{tip.text}</span>}
             </div>
           )}
-          {g.phase === 'finished' && <ResultPanel {...{ table, me, name, deck, onNext, onMore, nextLabel, onSheet, onNew }} />}
+          {practice?.hint}
+          {g.phase === 'finished' && <ResultPanel {...{ table, me, name, deck, onNext, onMore, nextLabel, onSheet, onNew }} end={practice?.end} />}
           {g.phase === 'bidding' && myTurn && <BidPanel table={table} me={me} deck={deck} name={name} picked={picked} setPicked={setPicked} act={act} />}
           {kontra && (
             <div className="announce">
@@ -243,7 +246,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
               return (
                 <button
                   key={id}
-                  className={`card ${playable ? 'playable' : ''} ${up ? 'lifted' : ''} ${tip?.card === id ? 'tip' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
+                  className={`card ${playable ? 'playable' : ''} ${up ? 'lifted' : ''} ${(tip?.card ?? practice?.card) === id ? 'tip' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
                   aria-label={`${cardLabel(c, deck)}${up ? ', angehoben: noch einmal tippen zum Legen' : ''}`}
                   disabled={!playable}
                   onClick={() => onCard(c)}
@@ -320,7 +323,7 @@ function BidPanel({ table: { game: g }, me, deck, name, picked, setPicked, act }
   );
 }
 
-function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet, onNew }: Pick<BoardProps, 'table' | 'me' | 'deck' | 'onNext' | 'onMore' | 'nextLabel' | 'onSheet' | 'onNew'> & { name: (s: number) => string }) {
+function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet, onNew, end }: Pick<BoardProps, 'table' | 'me' | 'deck' | 'onNext' | 'onMore' | 'nextLabel' | 'onSheet' | 'onNew'> & { name: (s: number) => string; end?: ReactNode }) {
   const { game, session } = table;
   const r = game.result!;
   return (
@@ -333,7 +336,7 @@ function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet
           {valueText(r, game.config.rules.soloValue)}. {me >= 0 && `Für dich: ${signed(r.scores[me]!)}.`}
         </p>
       )}
-      {session.finished ? (
+      {end ?? (session.finished ? (
         <>
           <p>
             <b>Die Runde ist beendet.</b> {session.players.map((_, i) => `${name(i)} ${signed(session.totals[i]!)}`).join(' · ')}
@@ -355,7 +358,7 @@ function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet
           )}
           <button onClick={onSheet}>Spielliste</button>
         </div>
-      )}
+      ))}
     </div>
   );
 }

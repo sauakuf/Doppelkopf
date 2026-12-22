@@ -1,10 +1,11 @@
-/** Dialoge von „Stiche ansagen“: neue Partie, Regeln und Punkteblatt. */
+/** Dialoge von „Stiche ansagen“: neue Partie und Punkteblatt. */
 import { useState } from 'react';
 import { type Course, type Rules, type Scoring, BOT_LEVELS, MAX_PLAYERS, MIN_PLAYERS, SCORINGS, TOP_CARDS, coursePlan, topCards } from '@doppelkopf/stiche-engine';
 import { Dialog } from '../../components/Dialog';
 import { Check, Select, labelled } from '../../components/Field';
 import { signed } from '../../format';
 import { LEVEL_LABEL, points } from './StBoard';
+import { StRulesText } from './StRules';
 import { type StOptions, type StTable, loadOptions, saveOptions } from './st-table';
 
 const SCORING_LABEL: Record<Scoring, string> = {
@@ -56,6 +57,10 @@ export function OptionsFields({ o, humans = 1, onChange }: { o: StOptions; human
       <Check checked={o.rules.trump} hint="aus: immer ohne Trumpf" onChange={(trump) => rule({ trump })}>
         Trumpf wird aufgedeckt
       </Check>
+      <details className="rules-help">
+        <summary>So geht Stiche ansagen</summary>
+        <StRulesText rules={o.rules} plan={coursePlan(o.course, top)} />
+      </details>
     </>
   );
 }
@@ -82,39 +87,6 @@ export function StSetup({ onStart, onCancel }: { onStart: (o: StOptions) => void
           </button>
         </div>
       </form>
-    </Dialog>
-  );
-}
-
-export function StRules({ onClose }: { onClose: () => void }) {
-  return (
-    <Dialog title="So geht Stiche ansagen" onClose={onClose}>
-      <p>
-        <b>Ziel:</b> Sag vorher, wie viele Stiche du machst, und triff die Zahl genau. Zu viele Stiche sind so schlecht wie zu wenige.
-      </p>
-      <ol>
-        <li>
-          <b>Geben:</b> Gespielt wird mit 52 Karten. Im ersten Spiel bekommt jeder eine Karte, dann werden es immer mehr und danach wieder weniger.
-        </li>
-        <li>
-          <b>Trumpf:</b> Eine Karte wird aufgedeckt. Ihre Farbe ist Trumpf und sticht alle anderen.
-        </li>
-        <li>
-          <b>Ansagen:</b> Reihum sagt jeder seine Stiche an, der Geber zuletzt. Er darf die Summe nicht passend machen, deshalb liegt immer mindestens einer daneben.
-        </li>
-        <li>
-          <b>Spielen:</b> Links vom Geber geht es los. Wer die Farbe hat, muss bedienen. Wer sie nicht hat, legt, was er will. Das Ass ist am höchsten, die Zwei am niedrigsten. Wer den Stich macht, spielt aus.
-        </li>
-        <li>
-          <b>Punkte:</b> Genau getroffen gibt 10 Punkte und 1 Punkt je Stich, auch bei null Stichen. Daneben gibt nichts.
-        </li>
-      </ol>
-      <p className="small">Wertung, Trumpf und Kartenzahl kannst du bei „Neue Partie“ ändern.</p>
-      <div className="row end">
-        <button className="primary" autoFocus onClick={onClose}>
-          Los geht’s
-        </button>
-      </div>
     </Dialog>
   );
 }

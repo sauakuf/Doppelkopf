@@ -711,6 +711,20 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .levels-help { margin: 4px 0 10px; }
 .levels-help summary { cursor: pointer; font-size: 0.875rem; }
 .levels-help ul { margin-top: 6px; }
+/* Regeln zum Aufklappen bei „Neue Partie“ und die kleine Punktetabelle darin. */
+.rules-help { margin: 12px 0; }
+.rules-help summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.mini-table { border-collapse: collapse; margin: 6px 0 10px; }
+.mini-table :is(th, td) { padding: 3px 16px 3px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.lesson-cards figure img { width: 100%; }
+/* Übungsspiel Schafkopf: Erklärung über der Hand, der Knopf daneben, damit der Stich Platz behält. */
+.practice-hint { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.practice-hint p { flex: 1; }
+.practice-hint button { flex: none; }
+@media (max-width: 600px) {
+  .practice.bidding > .opp:is(.left, .right) { align-self: start; margin-top: 0; }
+  .practice.bidding > .opp:is(.left, .right) .backs { display: none; }
+}
 .tools button.mute, .tools button.icon-btn { font-size: 1.25rem; line-height: 1; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
 .tools button.mute.on { background: var(--btn-hover); border-color: var(--accent); }
 

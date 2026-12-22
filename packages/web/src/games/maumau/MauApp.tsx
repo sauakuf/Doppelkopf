@@ -5,6 +5,7 @@ import { GearMenu } from '../../components/HeaderTools';
 import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
 import { usePartyStats } from '../PartyStats';
+import { seenBefore, writeFlag } from '../../storage';
 import { SKAT_DECKS } from '../skat/cards';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
@@ -15,6 +16,8 @@ import { MauStats, mauParty } from './MauStats';
 import { MauSetup, loadMauSetup } from './MauSetup';
 import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauComputerMove, mauDelay, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
 
+const RULES_SEEN = 'maumau.rules.v1';
+
 /** Einstellungen der App, die bei Mau-Mau wirken. */
 const MAU_SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'stats', 'errors'] as const;
 
@@ -24,7 +27,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();
   const [table, setTable] = useState<MauTable | null>(loadMauTable);
-  const [open, setOpen] = useState<null | 'setup' | 'rules' | 'settings' | 'stats'>(null);
+  const [open, setOpen] = useState<null | 'setup' | 'rules' | 'settings' | 'stats'>(() => (table || seenBefore(RULES_SEEN) ? null : 'rules'));
   useEffect(() => saveMauTable(table), [table]);
   usePartyStats('maumau', table && mauParty(table), false);
   const waiting = paused || open !== null;
@@ -66,7 +69,16 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           }}
         />
       )}
-      {open === 'rules' && <MauRulesHelp rules={table?.rules ?? loadMauSetup().rules} deck={prefs.deck} onClose={() => setOpen(null)} />}
+      {open === 'rules' && (
+        <MauRulesHelp
+          rules={table?.rules ?? loadMauSetup().rules}
+          deck={prefs.deck}
+          onClose={() => {
+            writeFlag(RULES_SEEN, true);
+            setOpen(null);
+          }}
+        />
+      )}
       {open === 'stats' && <MauStats onClose={() => setOpen(null)} />}
       {open === 'settings' && (
         <Settings

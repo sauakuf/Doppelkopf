@@ -135,7 +135,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLab
       />
       {children}
       {stats && <SchwimmenStats onClose={() => setStats(false)} />}
-      {rules && <SchwimmenRules deck={prefs.deck} onClose={() => setRules(false)} />}
+      {rules && <SchwimmenRules rules={m.rules} deck={prefs.deck} onClose={() => setRules(false)} />}
     </Frame>
   );
 }
