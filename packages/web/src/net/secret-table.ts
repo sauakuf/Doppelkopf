@@ -3,9 +3,11 @@ import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import { type Link, buffered } from './transport';
-import type { CardGame } from './protocol';
+import { type CardGame, ROOM_SIZE } from './protocol';
+import { type SavedSchwimmenCore, SchwimmenHostCore, newOnlineMatch } from '../games/schwimmen/online';
+import { sanitizeLevel, sanitizeRules, sanitizeSeats } from '../games/schwimmen/table';
 import { BAUERN_PLAYERS, BauernHostCore, type SavedBauernCore, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../games/skat/bauern-online';
-import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
+import { type SavedSkatCore, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -34,12 +36,13 @@ export interface FinishedGame {
 /** Gespeicherter Server-Tisch (nur laufende Spiele; die Wartephase wird nicht gespeichert). */
 export interface SavedSecret {
   v: 1;
-  /** Skat oder Bauernskat statt Doppelkopf (dann steht der Stand in `skat` bzw. `bauern`). */
+  /** Ein anderes Spiel als Doppelkopf (dann steht der Stand im Feld dieses Spiels). */
   game?: CardGame;
   room: SavedRoom;
   core?: SavedCore;
   skat?: SavedSkatCore;
   bauern?: SavedBauernCore;
+  schwimmen?: SavedSchwimmenCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
 }
@@ -59,6 +62,8 @@ export class SecretTable {
   skat: SkatHostCore | null = null;
   /** Bauernskat-Tisch (wenn mit `game: 'bauernskat'` eröffnet). Zählt nicht für die Rangliste. */
   bauern: BauernHostCore | null = null;
+  /** Schwimmen-Tisch (wenn mit `game: 'schwimmen'` eröffnet). Zählt nicht für die Rangliste. */
+  schwimmen: SchwimmenHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -79,7 +84,15 @@ export class SecretTable {
       '',
       {
         start: (setup) => {
-          if (this.core || this.skat || this.bauern) return;
+          if (this.core || this.skat || this.bauern || this.schwimmen) return;
+          if (this.game === 'schwimmen') {
+            const names = this.room.names();
+            if (names.length < 2) return;
+            this.humans = new Set(names);
+            const table = { seats: sanitizeSeats(setup.seats, names.length), level: sanitizeLevel(setup.level), rules: sanitizeRules(setup.rules) };
+            this.wireSchwimmen(new SchwimmenHostCore(this.room, newOnlineMatch(names, table), this.clock));
+            return;
+          }
           if (this.game === 'bauernskat') {
             const names = this.room.names();
             if (names.length !== BAUERN_PLAYERS) return;
@@ -100,7 +113,7 @@ export class SecretTable {
           this.wire(core);
         },
       },
-      { remoteHost: true, ...(game ? { game, maxPlayers: game === 'skat' ? SKAT_MAX_PLAYERS : BAUERN_PLAYERS } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
+      { remoteHost: true, ...(game ? { game, maxPlayers: ROOM_SIZE[game] } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
   }
 
@@ -140,6 +153,12 @@ export class SecretTable {
     this.scheduleSave();
   }
 
+  private wireSchwimmen(schwimmen: SchwimmenHostCore) {
+    schwimmen.subscribe(() => this.scheduleSave());
+    this.schwimmen = schwimmen;
+    this.scheduleSave();
+  }
+
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       const s = unbookedPart(t.session);
@@ -164,6 +183,7 @@ export class SecretTable {
     const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans] };
     if (this.skat) return { ...base, game: 'skat', skat: this.skat.snapshot() };
     if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
+    if (this.schwimmen) return { ...base, game: 'schwimmen', schwimmen: this.schwimmen.snapshot() };
     return this.core && { ...base, core: this.core.snapshot() };
   }
 
@@ -175,6 +195,7 @@ export class SecretTable {
     t.humans = new Set(saved.humans);
     if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
     else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
+    else if (saved.game === 'schwimmen') t.wireSchwimmen(SchwimmenHostCore.restore(t.room, saved.schwimmen!, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -224,6 +245,7 @@ export class SecretTable {
     this.core?.stop();
     this.skat?.stop();
     this.bauern?.stop();
+    this.schwimmen?.stop();
     if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
     this.saveTimer = null;
     this.save = undefined;

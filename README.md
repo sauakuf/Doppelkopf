@@ -12,6 +12,11 @@ Aufbau:
 - `server/` – Cloudflare Worker: Online-Tische, Server-Tische, Spielerkonten und Ligen, Push, Statistik
 - `scripts/` – Messwerkzeuge für die Computergegner (Duplikat-Arenen, Eichungen), Aufruf mit `npx vite-node`
 
+**Schwimmen (31)** (zu zweit bis zu neunt, gegen Computer oder online): alles in `packages/web/src/games/schwimmen`.
+`engine.ts` hat die Regeln als reine Funktionen (nach [pagat.com](https://www.pagat.com/commerce/schwimmen.html); bei Gleichstand verlieren alle
+mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die drei Computerstärken, `online.ts` den Tisch beim
+Gastgeber oder am Server. Messen: `npx vite-node scripts/schwimmen-arena.ts schwer mittel 3 400`. Zählt nicht für die Rangliste.
+
 Nebenprojekt in derselben App: **Skat** (zu dritt bis zu fünft) und **Bauernskat** (zu zweit) gegen den Computer oder online,
 erreichbar über Zahnrad → „Spiel wechseln“. Spiellogik in `packages/skat-engine` (eigenes README),
 Oberfläche in `packages/web/src/games/skat`, gemeinsame Bausteine in `packages/core`. Nach dem Ende der Liste oder

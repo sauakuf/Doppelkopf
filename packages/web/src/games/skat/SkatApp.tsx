@@ -33,7 +33,7 @@ const TUTORIAL_SEEN = 'skat.tutorial.v1';
 const SKAT_SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
 
 /** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
-export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean; onOnline: () => void }) {
+export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<GameChoice, 'doppelkopf' | 'schwimmen'>; onSwitch: () => void; paused: boolean; onOnline: () => void }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();

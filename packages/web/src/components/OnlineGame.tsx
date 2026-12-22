@@ -13,7 +13,7 @@ import { ReloadCards, reloadAsHost } from './ReloadCards';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { ChatContext, type OnlineChat } from './Chat';
 import { LobbyWatchers, LookPicker, WatchAllowed, WatchAllowedButton, WatchersNote } from './Watchers';
-import type { ChatMsg, WatchInfo } from '../net/protocol';
+import { type ChatMsg, GAME_NAME, type WatchInfo } from '../net/protocol';
 import { useHostGame } from '../net/useHostGame';
 import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
@@ -26,6 +26,9 @@ const loadSkatOnline = () => import('../games/skat/SkatOnline');
 const loadBauernOnline = () => import('../games/skat/BauernOnline');
 const SkatClientGame = lazyNamed(loadSkatOnline, 'SkatClientGame');
 const SkatSecretLobby = lazyNamed(loadSkatOnline, 'SkatSecretLobby');
+const loadSchwimmenOnline = () => import('../games/schwimmen/SchwimmenOnline');
+const SchwimmenClientGame = lazyNamed(loadSchwimmenOnline, 'SchwimmenClientGame');
+const SchwimmenSecretLobby = lazyNamed(loadSchwimmenOnline, 'SchwimmenSecretLobby');
 const BauernClientGame = lazyNamed(loadBauernOnline, 'BauernClientGame');
 const BauernSecretLobby = lazyNamed(loadBauernOnline, 'BauernSecretLobby');
 
@@ -165,7 +168,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
       </div>
     );
   if (st.game && st.skat && st.player != null) {
-    const Game = st.game === 'skat' ? SkatClientGame : BauernClientGame;
+    const Game = { skat: SkatClientGame, bauernskat: BauernClientGame, schwimmen: SchwimmenClientGame }[st.game];
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
         <Game s={s} st={{ ...st, player: st.player }} onLeave={leave} />
@@ -174,7 +177,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
   }
   if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
   if (s.secret && st.player === 0 && st.game) {
-    const Lobby = st.game === 'skat' ? SkatSecretLobby : BauernSecretLobby;
+    const Lobby = { skat: SkatSecretLobby, bauernskat: BauernSecretLobby, schwimmen: SchwimmenSecretLobby }[st.game];
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
         <Lobby s={s} names={st.lobby} onLeave={leave} />
@@ -184,7 +187,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
   if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} />;
   return (
     <div className="app">
-      <Dialog title={`${st.game === 'skat' ? 'Skat-Tisch' : st.game === 'bauernskat' ? 'Bauernskat-Tisch' : 'Tisch'} ${s.code}`}>
+      <Dialog title={`${st.game ? `${GAME_NAME[st.game]}-Tisch` : 'Tisch'} ${s.code}`}>
         <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : st.player === -1 ? 'Du bist als Zuschauer verbunden.' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">

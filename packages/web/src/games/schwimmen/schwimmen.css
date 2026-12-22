@@ -1,0 +1,45 @@
+/* Schwimmen (31): bis zu acht Mitspieler oben, Mitte, eigene Hand */
+.table.schwimmen { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'info' 'top' 'mid' 'me'; grid-template-rows: auto auto 1fr auto; --sw: calc(var(--cw) * 1.05); }
+.sw-others { grid-area: top; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px; }
+.sw-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sw-seat.out { opacity: 0.55; }
+.sw-seat.lost .seatinfo { border-color: var(--bad); }
+.sw-others .sw-seat { width: 190px; }
+@media (min-width: 1001px) { .schwimmen:is(.n7, .n8, .n9) .sw-others { gap: 10px 8px; } .schwimmen:is(.n7, .n8, .n9) .sw-others .sw-seat { width: min(190px, calc((100% - 56px) / 8)); } }
+.sw-cards { display: flex; gap: 3px; }
+.sw-cards img { width: calc(var(--cw) * 0.5); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
+.sw-last { min-height: 1.4em; text-align: center; line-height: 1.3; }
+.sw-lives { color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+.sw-lives .gone { color: var(--muted); opacity: 0.6; }
+:root[data-tone='light'] .sw-lives { color: var(--bad); }
+.sw-mid { grid-area: mid; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.sw-mid .panel { position: static; }
+.sw-row { display: flex; justify-content: center; gap: 10px; min-height: calc(var(--sw) * 1.423); }
+.sw-row .card, .sw-row .card:last-child { flex: none; width: var(--sw); margin: 0; }
+.sw-row .card img, .sw-row .sw-back { width: var(--sw); display: block; border-radius: 6px; }
+.sw-row .card:disabled { opacity: 1; cursor: default; }
+.sw-row .card:not(:disabled) { cursor: pointer; }
+.sw-row .card:not(:disabled):hover img { transform: translateY(-6px); }
+.sw-row .card.picked img { transform: translateY(-10px); }
+.sw-row.mine { padding-top: 8px; }
+.sw-actions { min-height: 44px; }
+.sw-hint { margin: 0; }
+.sw-example { display: flex; align-items: center; gap: 14px; }
+.sw-example .lesson-cards { flex: none; flex-wrap: nowrap; gap: 4px; margin: 6px 0; }
+.sw-example .lesson-cards img { width: 44px; }
+.sw-example p { margin: 0; }
+@media (max-width: 600px) {
+  .table.schwimmen { --sw: calc(var(--cw) * 1.15); }
+  .sw-others { gap: 8px 6px; }
+  .sw-others .sw-seat { width: calc((100% - 18px) / 3); }
+  .schwimmen:is(.n8, .n9) .sw-others .sw-seat { width: calc((100% - 18px) / 4); }
+  .sw-others .seatinfo { width: 100%; font-size: min(0.8125rem, 3.5vw); hyphens: auto; overflow-wrap: anywhere; }
+  .sw-cards img { width: calc(var(--cw) * 0.36); }
+  .sw-last { font-size: 0.75rem; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .table.schwimmen { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: 'info info' 'top mid' 'top me'; grid-template-rows: auto auto 1fr; min-height: 0; }
+  .sw-others { align-content: start; gap: 6px; }
+  .sw-others .sw-seat { width: calc((100% - 18px) / 4); }
+  .schwimmen .me > .sw-seat .seatinfo { position: static; }
+}

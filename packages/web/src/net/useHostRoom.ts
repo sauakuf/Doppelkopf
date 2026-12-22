@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { OnlineSession } from '../components/Online';
 import { setErrorContext } from '../error-report';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
-import type { CardGame } from './protocol';
+import { type CardGame, GAME_NAME } from './protocol';
 
 /** Liegt die Seite oder App gerade im Hintergrund? */
 export const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
@@ -10,7 +10,7 @@ export const hidden = () => typeof document !== 'undefined' && document.visibili
 /** Wohin ein Fehlerbericht gehört, solange der Online-Tisch offen ist. */
 export function useOnlineErrorContext(code: string, role: string, game?: CardGame) {
   useEffect(() => {
-    setErrorContext(`${game === 'skat' ? 'Skat-' : game === 'bauernskat' ? 'Bauernskat-' : ''}Online-Tisch ${code}, ${role}`);
+    setErrorContext(`${game ? `${GAME_NAME[game]}-` : ''}Online-Tisch ${code}, ${role}`);
     return () => setErrorContext('');
   }, [code, role, game]);
 }
