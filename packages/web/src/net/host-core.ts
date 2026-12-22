@@ -1,5 +1,31 @@
-import { type BotLevel, type BotStyle, type GameAction, type GameState, PLAYER_COUNT_RANGE, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
-import { type Table, actorOf, applyLevelVote, levelTargets, advance, botAccusationOf, attentionOf, botDelay, gameKeyOf, LAST_CARD_MS, isComputerSeat, lastCardPlay, levelOf, newOnlineTable, onlineRules, readyNeeded, resolveVote, withComputer, withdrawVote, moreAgreed, playOn, voteMore } from '../table-logic';
+import { type BotLevel, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, botAction, setQuitRequest } from '@doppelkopf/engine';
+import {
+  ACCUSE_MS,
+  LAST_CARD_MS,
+  type OnlineSetup,
+  type Table,
+  actorOf,
+  advance,
+  applyLevelVote,
+  attentionOf,
+  botAccusationOf,
+  botDelay,
+  gameKeyOf,
+  humansOf,
+  isComputerSeat,
+  lastCardPlay,
+  levelOf,
+  levelTargets,
+  moreAgreed,
+  moveLimitSec,
+  playOn,
+  readyNeeded,
+  resolveVote,
+  startOnlineTable,
+  voteMore,
+  withComputer,
+  withdrawQuit,
+} from '../table-logic';
 import type { HostRoom } from './room';
 import { viewFor, viewForWatcher } from './redact';
 import { type SavedTable, restoreTable, serializeTable } from '../persist';
@@ -17,11 +43,6 @@ export interface CoreClock {
   now(): number;
 }
 
-/** So viele Computer können höchstens am Tisch sitzen. */
-export const MAX_BOTS: readonly number[] = Array.from({ length: PLAYER_COUNT_RANGE.max - 1 }, (_, i) => i);
-
-const humansOf = (t: Table) => t.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
-
 /** Stufen, die ein Online-Tisch annimmt (Zufall gibt es nur gegen den Computer am eigenen Gerät). */
 export const SERVER_BOT_LEVELS: readonly BotLevel[] = ['leicht', 'mittel', 'schwer', 'profi', 'gott'];
 
@@ -32,8 +53,8 @@ export const SERVER_BOT_LEVELS: readonly BotLevel[] = ['leicht', 'mittel', 'schw
  */
 export class HostCore {
   table: Table;
-  ready: number[] = [];
-  votes: Record<number, QuitChoice> = {};
+  ready: number[];
+  votes: Record<number, QuitChoice>;
   private timer: unknown = null;
   private blockUntil = 0;
   private ann = { key: -1, count: 0 };
@@ -47,10 +68,12 @@ export class HostCore {
     table: Table,
     private clock: CoreClock,
     private bot: (g: GameState, seat: Seat, level: BotLevel) => GameAction | null = (g, s, l) => botAction(g, s, l),
+    saved: Partial<SavedCore> = {},
   ) {
     this.table = table;
+    this.ready = Array.isArray(saved.ready) ? saved.ready : [];
+    this.votes = saved.votes && typeof saved.votes === 'object' ? saved.votes : {};
     room.setHandlers({
-      lobby: () => {},
       act: (p, action) => {
         const t = this.table;
         // Wer vertreten wird („kurz weg“), zieht nicht selbst.
@@ -76,12 +99,7 @@ export class HostCore {
         this.votes = { ...this.votes, [p]: choice };
         this.changed();
       },
-      withdraw: (p) => {
-        const t = this.table;
-        const quitRequested = t.session.players.map((_, i) => (i === p ? false : (t.session.quitRequested?.[i] ?? false)));
-        const next = { ...t, session: { ...t.session, quitRequested } };
-        this.set(t.pendingVote && !quitRequested.some(Boolean) ? withdrawVote(next) : next);
-      },
+      withdraw: (p) => this.set(withdrawQuit(this.table, p)),
       more: (p, rounds) => this.set(voteMore(this.table, p, rounds)),
       // Wer die Verbindung verliert, behält seinen Platz: Der Tisch wartet. Erst nach einer Abstimmung
       // (alle anderen dafür) zieht ein Computer für ihn, bis er zurück ist.
@@ -98,12 +116,12 @@ export class HostCore {
   }
 
   /** Startet einen Server-Tisch mit den Teilnehmern des Raums. */
-  static start(room: HostRoom, rounds: number, level: BotLevel, clock: CoreClock, seed?: number, winChance: number[] = [], moveTime = 0, style: BotStyle = 'normal', rules: unknown = undefined, tips: number[] = [], seats?: number): HostCore {
+  static start(room: HostRoom, setup: OnlineSetup, clock: CoreClock, seed?: number): HostCore {
     room.started = true;
     // „profi2“ gibt es nicht mehr: alte Vorschläge spielen als Profi.
-    const lv: BotLevel = (level as string) === 'profi2' ? 'profi' : SERVER_BOT_LEVELS.includes(level) ? level : 'mittel';
-    const r = Math.max(1, Math.min(10, Math.round(rounds) || 4));
-    return new HostCore(room, newOnlineTable(room.names(), r, seed, { seats, levels: MAX_BOTS.map(() => lv), styles: MAX_BOTS.map(() => style), rules: onlineRules(winChance, moveTime, rules ?? undefined, tips) }), clock);
+    const level: BotLevel = (setup.level as string) === 'profi2' ? 'profi' : SERVER_BOT_LEVELS.includes(setup.level) ? setup.level : 'mittel';
+    const rounds = Math.max(1, Math.min(10, Math.round(setup.rounds) || 4));
+    return new HostCore(room, startOnlineTable(room.names(), { ...setup, level, rounds }, seed), clock);
   }
 
   snapshot(): SavedCore {
@@ -112,11 +130,7 @@ export class HostCore {
 
   /** Gespeicherten Tisch fortsetzen (nach einem Neustart des Servers). Die Computer ziehen gleich weiter. */
   static restore(room: HostRoom, saved: SavedCore, clock: CoreClock): HostCore {
-    const core = new HostCore(room, restoreTable(saved.table), clock);
-    core.ready = Array.isArray(saved.ready) ? saved.ready : [];
-    core.votes = saved.votes && typeof saved.votes === 'object' ? saved.votes : {};
-    core.changed();
-    return core;
+    return new HostCore(room, restoreTable(saved.table), clock, undefined, saved);
   }
 
   stop() {
@@ -166,65 +180,30 @@ export class HostCore {
     const g = t.game;
     // Hat ein Computer ein Falschbedienen bemerkt, ruft er zuerst.
     const accusation = botAccusationOf(t);
-    if (accusation) {
-      this.timer = this.clock.set(() => {
-        this.timer = null;
-        const cur = this.table;
-        if (cur.game !== g) return;
-        try {
-          this.set({ ...cur, game: applyAction(cur.game, accusation) });
-        } catch {
-          // sollte nicht vorkommen
-        }
-      }, 900);
-      return;
-    }
+    if (accusation) return this.later(ACCUSE_MS, () => accusation);
     const actor = actorOf(g);
     if (actor === null) return;
-    if (!isComputerSeat(t, actor)) {
-      // Letzte Karte: nichts mehr zu entscheiden, nach kurzer Wartezeit von selbst legen.
-      const last = lastCardPlay(g);
-      if (last) {
-        this.timer = this.clock.set(() => {
-          this.timer = null;
-          const cur = this.table;
-          if (cur.game !== g) return;
-          try {
-            this.set({ ...cur, game: applyAction(cur.game, last) });
-          } catch {
-            // sollte nicht vorkommen
-          }
-        }, LAST_CARD_MS);
-        return;
-      }
-      // Zeitlimit je Zug: danach zieht ein Computer (Mittel) für den Spieler.
-      const limit = g.config.rules.moveTimeSec ?? 0;
-      if (limit <= 0 || g.phase === 'finished' || humansOf(t).length < 2) return;
-      this.timer = this.clock.set(() => {
-        this.timer = null;
-        const cur = this.table;
-        if (cur.game !== g) return;
-        const a = this.bot(g, actor, 'mittel');
-        if (!a) return;
-        try {
-          this.set({ ...cur, game: applyAction(cur.game, a) });
-        } catch {
-          // sollte nicht vorkommen
-        }
-      }, limit * 1000);
-      return;
-    }
+    if (isComputerSeat(t, actor)) return this.later(botDelay(g, 'normal', this.blockUntil, this.clock.now()), () => this.bot(g, actor, levelOf(this.table, actor)));
+    // Letzte Karte: nichts mehr zu entscheiden, nach kurzer Wartezeit von selbst legen.
+    const last = lastCardPlay(g);
+    if (last) return this.later(LAST_CARD_MS, () => last);
+    const limit = moveLimitSec(t);
+    if (limit > 0) this.later(limit * 1000, () => this.bot(g, actor, 'mittel'));
+  }
+
+  /** Nach der Wartezeit diesen Zug ausführen, wenn das Spiel dann noch genauso steht. */
+  private later(ms: number, move: () => GameAction | null) {
+    const g = this.table.game;
     this.timer = this.clock.set(() => {
       this.timer = null;
-      const cur = this.table;
-      if (cur.game !== g) return;
-      const a = this.bot(g, actor, levelOf(cur, actor));
+      if (this.table.game !== g) return;
+      const a = move();
       if (!a) return;
       try {
-        this.set({ ...cur, game: applyAction(cur.game, a) });
+        this.set({ ...this.table, game: applyAction(g, a) });
       } catch {
         // sollte nicht vorkommen
       }
-    }, botDelay(g, 'normal', this.blockUntil, this.clock.now()));
+    }, ms);
   }
 }

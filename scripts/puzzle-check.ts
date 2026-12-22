@@ -5,9 +5,9 @@
  */
 import {
   type Card, type GameState, type Seat, DEFAULT_RULES, PROFI_TUNING, BOT_TUNING, applyAction, botAction, cardId, createDeck, createGame,
-  createRng, isTrump, legalAnnouncements, legalPlays, parseCardId, simpleBotAction,
+  createRng, isTrump, legalPlays, parseCardId, simpleBotAction,
 } from '../packages/engine/src/index.ts';
-import { pimcScores } from '../packages/engine/src/pimc.ts';
+import { EXACT_TRICKS, pimcScores } from '../packages/engine/src/pimc.ts';
 import { PUZZLES, face } from '../packages/web/src/puzzles.ts';
 
 type Spec = { voids?: [number, string][]; k: number; party: 're' | 'kontra'; reveal: boolean; ok?: (s: GameState, me: Seat) => boolean };
@@ -103,7 +103,7 @@ function build(pi: number, rng: () => number): { s: GameState; me: Seat } | null
 
 const only = process.argv[2] ? [Number(process.argv[2]) - 1] : PUZZLES.map((_, i) => i);
 const N = Number(process.argv[3] ?? 12);
-const pimcOpts = { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame, exactTricks: PROFI_TUNING.exactTricks, inference: PROFI_TUNING.inference };
+const pimcOpts = { special: BOT_TUNING.special, signals: BOT_TUNING.signals, exactTricks: EXACT_TRICKS, inference: PROFI_TUNING.search.inference };
 for (const pi of only) {
   const p = PUZZLES[pi]!;
   const rng = createRng(1000 + pi);

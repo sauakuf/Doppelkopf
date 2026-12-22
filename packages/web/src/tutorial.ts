@@ -24,8 +24,10 @@ import {
   resolveTableSettings,
   sameCard,
   simpleBotAction,
+  trumpScheme,
 } from '@doppelkopf/engine';
 import type { Table } from './useTable';
+import { SUIT_NAME } from './labels';
 
 /** Übungsspiel 1: nur das Grundspiel, ohne Schweine und Sonderpunkte. */
 const TUTORIAL_RULES_1: RuleSet = {
@@ -68,9 +70,7 @@ export function tutorialTable(stage: 1 | 2, names: string[] = pickNames()): Tabl
   return { session, next, game, human: next.seatPlayers.indexOf(0) as Seat };
 }
 
-const SUIT_NAME = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' } as const;
-const scheme = (g: GameState) => (g.contract?.type === 'solo' ? g.contract.kind : 'karo');
-const colourOf = (g: GameState, c: Card) => (isTrump(c, scheme(g)) ? 'Trumpf' : SUIT_NAME[c.suit]);
+const colourOf = (g: GameState, c: Card) => (isTrump(c, trumpScheme(g)) ? 'Trumpf' : SUIT_NAME[c.suit]);
 
 /** Erklärt in einem Satz, warum ein Stich an wen ging. */
 export function explainTrick(g: GameState, trick: Trick, name: (s: number) => string): string {
@@ -78,7 +78,7 @@ export function explainTrick(g: GameState, trick: Trick, name: (s: number) => st
   const win = trick.plays.find((p) => p.seat === trick.winner)!.card;
   const who = name(trick.winner);
   const du = who === 'Du';
-  const s = scheme(g);
+  const s = trumpScheme(g);
   let why: string;
   if (isTrump(win, s) && !isTrump(led, s)) why = `${who} ${du ? 'stichst' : 'sticht'} mit ${cardLabel(win)}: Trumpf schlägt jede Fehlfarbe.`;
   else if (isTrump(win, s)) why = `${who} ${du ? 'gewinnst' : 'gewinnt'} mit ${cardLabel(win)}, dem höchsten Trumpf in diesem Stich.`;
@@ -115,7 +115,7 @@ export function announceNotes(g: GameState, name: (s: number) => string): string
  * hier steht nur die passende Begründung in Worten.
  */
 function leadWhy(g: GameState, hand: readonly Card[], card: Card): string {
-  const s = scheme(g);
+  const s = trumpScheme(g);
   const ledSuits = new Set(g.tricks.map((t) => t.plays[0]!.card).filter((c) => !isTrump(c, s)).map((c) => c.suit));
   if (!isTrump(card, s)) {
     const suit = SUIT_NAME[card.suit];

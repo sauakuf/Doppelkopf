@@ -3,17 +3,12 @@
  * Minimax-Wert (Punkte für Re, dann Augen) bei bestem Spiel aller.
  * Aufruf: npx vite-node scripts/endgame.ts <Datei> <Stichnummer>
  */
-import { readFileSync } from 'node:fs';
-import { type GameState, applyAction, cardId, cardLabel, createGame, legalPlays, parseCardId, scoreGame } from '../packages/engine/src/index.ts';
-import { decodeShared } from '../packages/web/src/share.ts';
+import { type GameState, applyAction, cardId, cardLabel, distinctFaces, legalPlays, scoreGame } from '../packages/engine/src/index.ts';
+import { loadShared, stateAt } from './lib.ts';
 
-const g = await decodeShared(readFileSync(process.argv[2]!, 'utf8'));
+const g = await loadShared(process.argv[2]!);
 const at = Number(process.argv[3] ?? 10);
-let s: GameState = createGame(g.config, g.hands.map((h) => h.map(parseCardId)));
-for (const a of g.actions) {
-  if (a.type === 'play' && s.tricks.length === at - 1 && (s.currentTrick?.plays.length ?? 0) === 0) break;
-  s = applyAction(s, a);
-}
+const s = stateAt(g, at, 0);
 const val = (x: GameState) => {
   const r = x.result ?? scoreGame(x);
   return r.reValue * 1000 + r.eyes.re;
@@ -22,11 +17,7 @@ function best(x: GameState): number {
   if (x.phase !== 'playing') return val(x);
   const re = x.parties[x.turn!] === 're';
   let v = re ? -Infinity : Infinity;
-  const seen = new Set<string>();
-  for (const c of legalPlays(x)) {
-    const k = `${c.suit}-${c.rank}`;
-    if (seen.has(k)) continue;
-    seen.add(k);
+  for (const c of distinctFaces(legalPlays(x))) {
     const w = best(applyAction(x, { type: 'play', seat: x.turn!, card: cardId(c) }));
     v = re ? Math.max(v, w) : Math.min(v, w);
   }

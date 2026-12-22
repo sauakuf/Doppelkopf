@@ -1,16 +1,12 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Card,
-  type GameAction,
   SEATS,
   cardId,
   cardLabel,
-  isTrump,
   legalAnnouncements,
   legalPlays,
   humanCount,
-  BOT_LEVELS,
-  type BotLevel,
   totalDeals,
   trumpScheme,
   simpleBotAction,
@@ -22,20 +18,14 @@ import {
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
 import { isSpectator } from '../table-logic';
-import { type Speed, type TableControl, actorOf, gameKeyOf, isWatching, levelTargets, nextLevelOf } from '../useTable';
-import { computeBotAction } from '../bot-client';
-import { SpeakerIcon } from './SpeakerIcon';
-import { announcementLabel } from '../labels';
+import { type TableControl, actorOf, gameKeyOf, isWatching } from '../useTable';
 import { type Prefs } from '../prefs';
 import { usePrefsUpdate } from '../prefs-context';
 import { Loading, lazyNamed } from '../lazy';
-
-const Settings = lazyNamed(() => import('./Settings'), 'Settings');
 import { sortOwnHand } from '../sort';
 import { useDragReorder } from '../drag';
 import { bottomSeat, cardSrc, myPlayer, nameOf } from '../table-info';
 import { revealedSchweine, useAnnounceBanner, useReminder, useVibration } from '../hooks';
-import { isMuted, setMuted } from '../notify';
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat } from './Chat';
@@ -44,7 +34,6 @@ import { Final, LastReport, Result } from './Results';
 import { Scores } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
 import { QuitAlone, QuitVote } from './QuitVote';
-import { LEVEL_LABEL } from './Setup';
 import { ShareButton } from './Share';
 import { sharedFromTable } from '../share';
 import { Trick } from './TrickArea';
@@ -54,7 +43,12 @@ import { CardMark } from './CardMark';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
-import { GearIcon } from './icons';
+import { NetNote } from './AwayBar';
+import { GameSettings, levelByVote } from './GameSettings';
+import { GearMenu, MuteButton } from './HeaderTools';
+import { TipBar, useTips } from './Tips';
+
+const Settings = lazyNamed(() => import('./Settings'), 'Settings');
 
 /** Besonderheiten am Tisch während des Tutorials. */
 export interface TutorialTableOptions {
@@ -109,7 +103,7 @@ interface GameScreenProps {
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
 export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, tutorial, daily, statsMode, look, notes }: GameScreenProps) {
-  const { table, error, setError, speed, setSpeed, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
+  const { table, error, setError, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
   const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
   const act = standIn ? () => {} : ctl.act;
@@ -227,59 +221,20 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   }, [mayAccuse]);
   const accusations = g.accusations ?? [];
 
-  const selecting =
-    actor === h && (g.phase === 'armut-geben' || g.phase === 'armut-rueckgabe') ? (g.contract?.type === 'armut' ? g.contract.cardCount : 0) : 0;
-  // Beim Abgeben der Armut sind alle Trümpfe Pflicht: vorauswählen.
-  const sel = selecting && g.phase === 'armut-geben' && selected.length === 0
-    ? hand.filter((c) => isTrump(c, 'karo')).map(cardId)
-    : selected;
-
-  // Armut (till): Die Trümpfe gehen automatisch weiter. Nur wenn es weniger sind als abzugeben,
-  // wählt man die übrigen Karten selbst.
-  // Nur wer mitnimmt, wählt Karten aus. Fehlen Trümpfe zum Auffüllen, gehen die kleinsten Fehlkarten mit.
+  // Armut: Abgegeben wird automatisch (`autoGive`), nur wer mitnimmt, wählt die Karten für die Rückgabe aus.
+  const selecting = actor === h && g.phase === 'armut-rueckgabe' && g.contract?.type === 'armut' ? g.contract.cardCount : 0;
   // „Überlappend“ ist „Zwei Reihen“ mit hochgezogener unterer Reihe: gleiche Regeln, eine Klasse mehr.
   const twoRows = prefs.handLayout === 'zwei' || prefs.handLayout === 'versetzt';
   const layoutClass = prefs.handLayout === 'versetzt' ? 'zwei versetzt' : prefs.handLayout;
   // Zurücknehmen nur gegen Computer (ein Mensch am Tisch), lokal und nicht im Tutorial.
   const canUndo = !tutorial && !ctl.remote && !!ctl.undo && alone && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
-  // Tipp (Einstellung „Tipp-Knopf“): Was würde „Profi“ (oder „Schwer“, Einstellung) hier tun? Einmal auf Knopfdruck oder dauerhaft.
-  const [hint, setHint] = useState<{ key: string; action: GameAction | null; done?: boolean } | null>(null);
-  const [hintAlways, setHintAlways] = useState(false);
   // Online legt der Gastgeber fest, wer Tipps bekommt; gegen Computer gilt die eigene Einstellung.
   const online = !!ctl.remote || !alone;
   const tipsOn = daily ? false : online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
   // Online beim ersten Spiel: alle sehen zuerst die Regeln des Tisches.
   const [rulesSeen, setRulesSeen] = useState(false);
   const showRules = online && !spectator && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
-  const hintTurn = tipsOn && !tutorial && actor === h && g.phase === 'playing';
-  // Der Tisch erlaubt Tipps, die eigene Einstellung „Tipp-Knopf“ ist aber aus: Der Knopf bleibt, erklärt das aber nur.
-  const tipsOff = tipsOn && !prefs.tips;
-  const [tipsOffAsked, setTipsOffAsked] = useState(false);
-  const hintKey = `${gameKeyOf(table)}:${g.actions.length}`;
-  const askHint = () => {
-    const k = hintKey;
-    setHint({ key: k, action: null });
-    void computeBotAction(g, h, prefs.tipsProfi ? 'profi' : 'schwer')
-      .catch(() => null)
-      .then((a) => setHint((x) => (x?.key === k ? { key: k, action: a, done: true } : x)));
-  };
-  useEffect(() => {
-    if (hintAlways && hintTurn && !tipsOff && hint?.key !== hintKey) askHint();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hintAlways, hintTurn, tipsOff, hintKey]);
-  const hintNow = hintTurn && !tipsOff && hint?.key === hintKey ? hint : null;
-  const hintCard = hintNow?.action?.type === 'play' ? hintNow.action.card : null;
-  const hintText = !hintNow
-    ? null
-    : !hintNow.action
-      ? hintNow.done
-        ? 'Kein Tipp verfügbar'
-        : 'Tipp wird gerechnet …'
-      : hintNow.action.type === 'announce'
-        ? `Tipp: ${announcementLabel(hintNow.action.level, g.parties[h] ?? 're')} ansagen`
-        : hintNow.action.type === 'play'
-          ? `Tipp: ${cardLabel(hand.find((c) => cardId(c) === (hintNow.action as { card: string }).card) ?? hand[0]!)}`
-          : null;
+  const tips = useTips(table, prefs, tipsOn && !tutorial && actor === h && g.phase === 'playing');
   // Armut: die zurückgegebenen Karten eingerahmt lassen, bis der Arme seine erste Karte legt.
   const returned = useMemo(() => {
     const c = g.contract;
@@ -304,7 +259,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
     if (drag.wasDrag()) return;
     const id = cardId(c);
     if (selecting) {
-      setSelected(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
+      setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
       return;
     }
     if (!legal.has(id) || blocked) return;
@@ -329,7 +284,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const ask =
     g.phase === 'reservations' && actor === h ? (
       <Reservations table={table} onPick={(r) => act({ type: 'declare', seat: h, reservation: r })} />
-    ) :    g.phase === 'armut-angebot' && actor === h && g.contract?.type === 'armut' ? (
+    ) : g.phase === 'armut-angebot' && actor === h && g.contract?.type === 'armut' ? (
         <div className="panel" role="dialog" aria-label="Armut mitnehmen?">
           <h2>Armut mitnehmen?</h2>
           <p>
@@ -345,79 +300,12 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
         </div>
       ) : null;
 
-  // Online mit anderen Menschen: Die Spielstärke ändert sich nur per Abstimmung (alle verbundenen Menschen dafür).
-  const byVote = !!ctl.proposeLevel && (ctl.remote || !alone);
-  const bots = levelTargets(table);
-  // Allein gegen Computer: Die neue Stärke wird vorgemerkt und gilt ab dem nächsten Geben.
-  const setLevel = (target: number, level: BotLevel) => (byVote ? ctl.proposeLevel!(target, level) : changeLevel(target, level));
-  const shownLevel = (i: number): BotLevel => (byVote ? (table.session.players[i]!.level ?? 'mittel') : nextLevelOf(table, i));
-  const levelPending = !byVote && bots.some((i) => table.pendingLevels?.[i] !== undefined);
-  const botLevels = new Set(bots.map(shownLevel));
-  const sameLevel = botLevels.size === 1 ? [...botLevels][0]! : null;
-  const pickLevel = !tutorial && !daily && !byVote && !ctl.remote ? changeLevel : undefined;
-  const gameSettings = (
-    <>
-      <label className="field">
-        Tempo
-        <select value={speed} onChange={(e) => setSpeed(e.target.value as Speed)}>
-          <option value="langsam">langsam</option>
-          <option value="normal">normal</option>
-          <option value="schnell">schnell</option>
-        </select>
-      </label>
-      {!tutorial && !daily && (byVote || !ctl.remote) && bots.length > 0 && (
-        <>
-          <label className="field">
-            Spielstärke {bots.length > 1 ? '(alle Computer)' : `(${table.session.players[bots[0]!]!.name})`}
-            <select
-              value={sameLevel ?? ''}
-              onChange={(e) => e.target.value && setLevel(bots.length > 1 ? -1 : bots[0]!, e.target.value as BotLevel)}
-            >
-              {sameLevel === null && <option value="">gemischt</option>}
-              {BOT_LEVELS.map((b) => (
-                <option key={b} value={b}>
-                  {LEVEL_LABEL[b]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {bots.length > 1 && (
-            <details className="levels-each" open={sameLevel === null}>
-              <summary>Einzeln einstellen</summary>
-              {bots.map((i) => (
-                <label key={i} className="field">
-                  {table.session.players[i]!.name}
-                  <select value={shownLevel(i)} onChange={(e) => setLevel(i, e.target.value as BotLevel)}>
-                    {BOT_LEVELS.map((b) => (
-                      <option key={b} value={b}>
-                        {LEVEL_LABEL[b]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </details>
-          )}
-          {!byVote && (
-            <p className="field-note">
-              {levelPending ? 'Die neue Spielstärke gilt ab dem nächsten Geben; dieses Spiel läuft noch mit der bisherigen.' : 'Eine Änderung gilt ab dem nächsten Geben. Auch über die Stärke neben dem Namen am Tisch.'}
-            </p>
-          )}
-          {byVote && (
-            <p className="field-note">
-              {ctl.levelVote ? 'Eine Abstimmung über die Spielstärke läuft gerade.' : 'Am Online-Tisch wird abgestimmt: Die neue Spielstärke gilt, sobald alle verbundenen Mitspieler zustimmen.'}
-            </p>
-          )}
-        </>
-      )}
-    </>
-  );
+  const pickLevel = !tutorial && !daily && !ctl.remote && !levelByVote(ctl, alone) ? changeLevel : undefined;
 
   return (
-
     <>
     {showRules && <TableRulesIntro table={table} onClose={() => setRulesSeen(true)} />}
-    <div className={`app ${prefs.tableLayout === "kompakt" ? "compact" : ""}`}>
+    <div className={`app ${prefs.tableLayout === 'kompakt' ? 'compact' : ''}`}>
       <header className="bar">
         <h1>Doppelkopf</h1>
         <div className="info">
@@ -493,20 +381,20 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               <SeatInfo table={table} seat={h} active={actor === h} />
               {seatTools}
             </div>
-            {selecting > 0 && !autoGive && (
+            {selecting > 0 && (
               <div className="selectbar">
                 <span>
                   {`Gib ${selecting} Karten an ${name(g.contract?.type === 'armut' ? g.contract.poor : 0)} zurück${g.contract?.type === 'armut' && g.contract.cardCount === 4 ? ', mindestens einen Trumpf' : ''}.`}
                 </span>
                 <button
                   className="primary"
-                  disabled={sel.length !== selecting}
+                  disabled={selected.length !== selecting}
                   onClick={() => {
-                    act(g.phase === 'armut-geben' ? { type: 'armut-give', seat: h, cards: sel } : { type: 'armut-return', seat: h, cards: sel });
+                    act({ type: 'armut-return', seat: h, cards: selected });
                     setSelected([]);
                   }}
                 >
-                  {sel.length}/{selecting} {g.phase === 'armut-geben' ? 'abgeben' : 'zurückgeben'}
+                  {selected.length}/{selecting} zurückgeben
                 </button>
               </div>
             )}
@@ -529,36 +417,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                 <button onClick={ctl.undo}>↶ Karte zurücknehmen</button>
               </div>
             )}
-            {hintTurn && (
-              <div className="tipbar">
-                {tipsOff ? (
-                  <>
-                    <button aria-expanded={tipsOffAsked} onClick={() => setTipsOffAsked(!tipsOffAsked)}>💡 Tipp</button>
-                    {tipsOffAsked && (
-                      <>
-                        <span className="small" role="status">Tipps sind in deinen Einstellungen ausgeschaltet.</span>
-                        <button
-                          onClick={() => {
-                            setTipsOffAsked(false);
-                            updatePrefs({ tips: true });
-                          }}
-                        >
-                          Einschalten
-                        </button>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <button onClick={askHint}>💡 Tipp</button>
-                    <button className={hintAlways ? 'on' : undefined} aria-pressed={hintAlways} onClick={() => setHintAlways(!hintAlways)} title="Tipps dauerhaft zeigen">
-                      {hintAlways ? 'Immer an' : 'Immer'}
-                    </button>
-                    {hintText && <span className="small">{hintText}</span>}
-                  </>
-                )}
-              </div>
-            )}
+            <TipBar tips={tips} />
             {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
             <div className={`handrow ${layoutClass}`}>
               {announcements.length > 0 && myParty && (
@@ -570,51 +429,51 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                   onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
                 />
               )}
-            <div
-              className={`hands ${layoutClass}`}
-              ref={handRef}
-              role="group"
-              aria-label={`Deine Hand, ${hand.length} ${hand.length === 1 ? 'Karte' : 'Karten'}${legal.size > 0 ? `, ${legal.size} spielbar` : ''}. Pfeiltasten wechseln die Karte, Eingabetaste legt sie.`}
-              onKeyDown={(e) => {
-                const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
-                if (!keys.includes(e.key)) return;
-                const cards = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button.card')];
-                const i = cards.indexOf(document.activeElement as HTMLButtonElement);
-                if (i < 0) return;
-                e.preventDefault();
-                const n = cards.length;
-                const j = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + n) % n : (i + 1) % n;
-                cards[j]?.focus();
-              }}
-            >
-              {(twoRows && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
-                <div key={r} className={`hand ${layoutClass}`} style={{ ['--n' as string]: row.length }}>
-              {row.map((c) => {
-                const id = cardId(c);
-                const back = returned.has(id);
-                const playable = legal.has(id);
-                const picked = selecting > 0 && sel.includes(id);
-                const dim = actor === h && g.phase === 'playing' && !playable;
-                const suggested = (tutorial?.suggest === id || hintCard === id) && playable;
-                return (
-                  <button
-                    key={id}
-                    className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${back ? 'returned' : ''}`}
-                    {...drag.handlers(id)}
-                    tabIndex={prefs.tabEachCard || id === tabStop ? 0 : -1}
-                    onFocus={() => setTabCard(id)}
-                    onClick={() => onCard(c)}
-                    aria-disabled={!(playable || selecting > 0)}
-                    aria-label={`${cardLabel(c)}${back ? ' (aus der Armut zurück)' : ''}${suggested ? ', Tipp' : ''}${picked ? ', ausgewählt' : ''}${lifted === id ? ', angehoben: noch einmal drücken zum Legen' : ''}`}
-                  >
-                    <img src={cardSrc(c)} alt="" draggable={false} />
-                    <CardMark card={c} />
-                  </button>
-                );
-              })}
-                </div>
-              ))}
-            </div>
+              <div
+                className={`hands ${layoutClass}`}
+                ref={handRef}
+                role="group"
+                aria-label={`Deine Hand, ${hand.length} ${hand.length === 1 ? 'Karte' : 'Karten'}${legal.size > 0 ? `, ${legal.size} spielbar` : ''}. Pfeiltasten wechseln die Karte, Eingabetaste legt sie.`}
+                onKeyDown={(e) => {
+                  const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+                  if (!keys.includes(e.key)) return;
+                  const cards = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button.card')];
+                  const i = cards.indexOf(document.activeElement as HTMLButtonElement);
+                  if (i < 0) return;
+                  e.preventDefault();
+                  const n = cards.length;
+                  const j = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + n) % n : (i + 1) % n;
+                  cards[j]?.focus();
+                }}
+              >
+                {(twoRows && hand.length > 6 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand]).map((row, r) => (
+                  <div key={r} className={`hand ${layoutClass}`} style={{ ['--n' as string]: row.length }}>
+                    {row.map((c) => {
+                      const id = cardId(c);
+                      const back = returned.has(id);
+                      const playable = legal.has(id);
+                      const picked = selecting > 0 && selected.includes(id);
+                      const dim = actor === h && g.phase === 'playing' && !playable;
+                      const suggested = (tutorial?.suggest === id || tips.card === id) && playable;
+                      return (
+                        <button
+                          key={id}
+                          className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${back ? 'returned' : ''}`}
+                          {...drag.handlers(id)}
+                          tabIndex={prefs.tabEachCard || id === tabStop ? 0 : -1}
+                          onFocus={() => setTabCard(id)}
+                          onClick={() => onCard(c)}
+                          aria-disabled={!(playable || selecting > 0)}
+                          aria-label={`${cardLabel(c)}${back ? ' (aus der Armut zurück)' : ''}${suggested ? ', Tipp' : ''}${picked ? ', ausgewählt' : ''}${lifted === id ? ', angehoben: noch einmal drücken zum Legen' : ''}`}
+                        >
+                          <img src={cardSrc(c)} alt="" draggable={false} />
+                          <CardMark card={c} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
           )}
@@ -663,9 +522,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
         />
       )}
       {table.pendingVote && !table.session.finished && spectator && (
-        <div className="net-note" role="status">
-          Die Spieler stimmen ab, ob die Runde vorzeitig endet.
-        </div>
+        <NetNote>Die Spieler stimmen ab, ob die Runde vorzeitig endet.</NetNote>
       )}
       {table.pendingVote && !table.session.finished && !spectator && (
         <QuitVote
@@ -691,57 +548,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       )}
       {settingsOpen && (
         <Loading>
-          <Settings prefs={prefs} update={updatePrefs} game={gameSettings} tipsBlocked={(online || !!daily) && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
+          <Settings prefs={prefs} update={updatePrefs} game={<GameSettings ctl={ctl} alone={alone} levels={!tutorial && !daily} />} tipsBlocked={(online || !!daily) && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
         </Loading>
       )}
     </div>
     </>
-  );
-}
-
-/** Ton schnell aus- und wieder einschalten (Ansagen, Erinnerungen), ohne die Einstellungen zu ändern. */
-function MuteButton() {
-  const [on, setOn] = useState(isMuted);
-  return (
-    <button
-      className={`mute${on ? ' on' : ''}`}
-      aria-pressed={on}
-      aria-label={on ? 'Ton einschalten' : 'Ton stummschalten'}
-      title={on ? 'Ton ist aus. Klicken zum Einschalten.' : 'Ton stummschalten'}
-      onClick={() => {
-        setMuted(!on);
-        setOn(!on);
-      }}
-    >
-      <SpeakerIcon muted={on} />
-    </button>
-  );
-}
-
-/** Zahnrad in der Kopfzeile: oben „Einstellungen“, darunter seltene Aktionen (Neue Runde, Online, Teilen …). */
-export function GearMenu({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const close = (e: Event) => {
-      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, []);
-  return (
-    <details className="gear" ref={ref}>
-      <summary aria-label="Menü und Einstellungen" title="Menü und Einstellungen">
-        <GearIcon />
-      </summary>
-      <div
-        className="gear-pop"
-        onClick={(e) => {
-          if ((e.target as HTMLElement).closest('button') && ref.current) ref.current.open = false;
-        }}
-      >
-        {children}
-      </div>
-    </details>
   );
 }
 

@@ -1,6 +1,7 @@
 import { BOT_LEVELS, type GameAction, type NextGame, type PlayerStats, type Ratings, type Seat, type StatMode, STAT_MODES, type SessionState, applyActions, cardId, createGame, mergeStats, parseCardId, migrateComputerKeys, rateSession, ratingKey, sessionStats, unbookedPart } from '@doppelkopf/engine';
 import type { Table } from './useTable';
 import { legacyLabel } from './legacy-report';
+import { readJson, writeJson } from './storage';
 
 /**
  * Gespeicherter Spielstand. Das laufende Spiel steht als Ausgangsblatt plus Liste aller
@@ -129,26 +130,9 @@ export function archiveEntry(s: SessionState, now = new Date()): ArchivedRound {
   };
 }
 
-function read<T>(key: string): T | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Speicher voll oder nicht verfügbar: ohne Speichern weiterspielen.
-  }
-}
-
 /** Gespeicherten Tisch laden; null, wenn keiner da ist oder er sich nicht nachspielen lässt. */
 export function loadTable(): Table | null {
-  const saved = read<SavedTable>(TABLE_KEY);
+  const saved = readJson<SavedTable>(TABLE_KEY);
   if (!saved) return null;
   try {
     return restoreTable(saved);
@@ -157,18 +141,18 @@ export function loadTable(): Table | null {
   }
 }
 
-export const saveTable = (t: Table) => write(TABLE_KEY, serializeTable(t));
+export const saveTable = (t: Table) => writeJson(TABLE_KEY, serializeTable(t));
 
-export const loadArchive = (): ArchivedRound[] => read<ArchivedRound[]>(ARCHIVE_KEY) ?? [];
+export const loadArchive = (): ArchivedRound[] => readJson<ArchivedRound[]>(ARCHIVE_KEY) ?? [];
 
 /** Statistik aller abgeschlossenen Runden (je Spielername zusammengefasst). */
 export function loadStats(): PlayerStats[] {
-  const raw = read<unknown>(STATS_KEY);
+  const raw = readJson<unknown>(STATS_KEY);
   return Array.isArray(raw) ? (raw as PlayerStats[]).filter((p) => p && typeof p.name === 'string' && p.modes && typeof p.modes === 'object') : [];
 }
 
 export function loadRatings(): RatingBook {
-  const raw = read<Partial<RatingBook>>(RATING_KEY);
+  const raw = readJson<Partial<RatingBook>>(RATING_KEY);
   return {
     ratings: raw?.ratings && typeof raw.ratings === 'object' ? migrateComputerKeys(raw.ratings) : {},
     history: raw?.history && typeof raw.history === 'object' ? migrateComputerKeys(raw.history) : {},
@@ -179,9 +163,9 @@ export function loadRatings(): RatingBook {
 export function archiveRound(session: SessionState): void {
   const s = unbookedPart(session);
   if (!s.games.length) return;
-  write(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
-  write(STATS_KEY, mergeStats(loadStats(), sessionStats(s)));
-  write(RATING_KEY, addRoundToBook(loadRatings(), s));
+  writeJson(ARCHIVE_KEY, [archiveEntry(s), ...loadArchive()].slice(0, ARCHIVE_MAX));
+  writeJson(STATS_KEY, mergeStats(loadStats(), sessionStats(s)));
+  writeJson(RATING_KEY, addRoundToBook(loadRatings(), s));
 }
 
 /**
@@ -193,6 +177,6 @@ export function importArchived(entry: ArchivedRound): boolean {
   const same = (a: ArchivedRound) => a.endedAt === entry.endedAt && JSON.stringify(a.players) === JSON.stringify(entry.players);
   if (all.some(same)) return false;
   const next = [...all, entry].sort((a, b) => b.endedAt.localeCompare(a.endedAt)).slice(0, ARCHIVE_MAX);
-  write(ARCHIVE_KEY, next);
+  writeJson(ARCHIVE_KEY, next);
   return true;
 }

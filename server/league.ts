@@ -22,11 +22,8 @@
 import { RATING_START, type Ratings, rateTable } from '@doppelkopf/engine';
 import { type DailyBoard, dailyDay, daysBefore, replayDaily } from '../packages/web/src/daily';
 import type { FinishedGame } from '../packages/web/src/net/secret-table';
-
-/** Minimal-Typ für `ctx.storage.sql` der Durable Objects (und den Adapter im Testserver). */
-export interface SqlLike {
-  exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
-}
+import { sha256Hex } from '../packages/web/src/sha256';
+import { CORS, type SqlLike } from './shared';
 
 export class LeagueError extends Error {
   constructor(
@@ -62,10 +59,7 @@ function randomCode(n: number): string {
 const normalizeSecret = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const formatSecret = (s: string) => normalizeSecret(s).replace(/(.{4})(?=.)/g, '$1-');
 
-async function hash(secret: string): Promise<string> {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('doppelkopf-konto:' + normalizeSecret(secret)));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+const hash = (secret: string) => sha256Hex('doppelkopf-konto:' + normalizeSecret(secret));
 
 function cleanName(raw: unknown, what = 'Name'): string {
   const name = String(raw ?? '')
@@ -340,8 +334,9 @@ export class League {
     return {
       scope,
       players: rows.map((r) => {
-        const w = String(r.who);
-        return w.startsWith(BOT) ? { id: w, name: botName(w), rating: Number(r.rating), games: Number(r.games), computer: true } : { id: w, name: names.get(w) ?? '?', rating: Number(r.rating), games: Number(r.games) };
+        const id = String(r.who);
+        const score = { id, rating: Number(r.rating), games: Number(r.games) };
+        return id.startsWith(BOT) ? { ...score, name: botName(id), computer: true } : { ...score, name: names.get(id) ?? '?' };
       }),
       history: me ? { [me]: this.history(scope, me) } : {},
     };
@@ -435,7 +430,7 @@ export class League {
 
   /** HTTP-Hülle um `handle` für Worker und Testserver. */
   async respond(req: Request, op: string): Promise<Response> {
-    const headers = { 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
+    const headers = { ...CORS, 'cache-control': 'no-store' };
     try {
       const body = req.method === 'POST' ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : {};
       return Response.json(await this.handle(op, body ?? {}), { headers });

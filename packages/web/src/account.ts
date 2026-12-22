@@ -1,4 +1,5 @@
-import { betaFetchInit, withKey } from './beta';
+import { betaFetchInit, normServer, withKey } from './beta';
+import { readJson, writeJson } from './storage';
 
 /**
  * Spielerkonto auf dem eigenen Server (ohne Passwort): Name und geheimer Anmeldecode, gespeichert auf
@@ -12,32 +13,20 @@ export interface Account {
 }
 
 const KEY = 'doppelkopf.account.v1';
-const cleanBase = (s: string) => s.trim().replace(/\/+$/, '');
 
 export function loadAccount(server?: string): Account | null {
-  try {
-    const a = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Account | null;
-    if (!a || typeof a.secret !== 'string' || typeof a.id !== 'string') return null;
-    return server === undefined || cleanBase(server) === cleanBase(a.server) ? a : null;
-  } catch {
-    return null;
-  }
+  const a = readJson<Account>(KEY);
+  if (typeof a?.secret !== 'string' || typeof a.id !== 'string' || typeof a.server !== 'string') return null;
+  return server === undefined || normServer(server) === normServer(a.server) ? a : null;
 }
 
-export function saveAccount(a: Account | null): void {
-  try {
-    if (a) localStorage.setItem(KEY, JSON.stringify({ ...a, server: cleanBase(a.server) }));
-    else localStorage.removeItem(KEY);
-  } catch {
-    // egal
-  }
-}
+export const saveAccount = (a: Account | null): void => writeJson(KEY, a && { ...a, server: normServer(a.server) });
 
 /** Anfrage an /liga/<op> des Servers. Wirft mit der Meldung des Servers. */
 export async function liga<T>(server: string, op: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(withKey(`${cleanBase(server)}/liga/${op}`), {
+    r = await fetch(withKey(`${normServer(server)}/liga/${op}`), {
       ...betaFetchInit(),
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -54,12 +43,12 @@ export async function liga<T>(server: string, op: string, body: Record<string, u
 }
 
 /** Link, der auf einem anderen Gerät anmeldet. */
-export const loginLink = (a: Account) => `${cleanBase(a.server)}/?konto=${encodeURIComponent(a.secret)}`;
+export const loginLink = (a: Account) => `${normServer(a.server)}/?konto=${encodeURIComponent(a.secret)}`;
 
 /** Mit Anmeldecode anmelden: prüft beim Server und speichert das Konto. */
 export async function login(server: string, secret: string): Promise<Account> {
   const me = await liga<{ id: string; name: string }>(server, 'konto', { secret });
-  const a = { server: cleanBase(server), id: me.id, name: me.name, secret: secret.trim().toUpperCase() };
+  const a = { server: normServer(server), id: me.id, name: me.name, secret: secret.trim().toUpperCase() };
   saveAccount(a);
   return a;
 }

@@ -1,8 +1,9 @@
 import { useContext, useEffect, useState } from 'react';
 import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
+import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from './GamePicker';
-import { GearMenu } from '../../components/GameScreen';
+import { GearMenu } from '../../components/HeaderTools';
 import { SKAT_DECKS } from './cards';
 import { BauernScreen } from './BauernScreen';
 import { formatOf } from '@doppelkopf/skat-engine';
@@ -24,20 +25,14 @@ import {
   saveBauernTable,
   saveSkatTable,
 } from './skat-table';
+import { Check } from '../../components/Field';
 
 const TUTORIAL_SEEN = 'skat.tutorial.v1';
-const seenTutorial = () => {
-  try {
-    return localStorage.getItem(TUTORIAL_SEEN) === '1';
-  } catch {
-    return true;
-  }
-};
 
-/** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
 /** Einstellungen aus Doppelkopf, die bei Skat wirken (die zweireihige Hand etwa lohnt bei zehn Karten nicht). */
 const SKAT_SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
 
+/** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
 export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<GameChoice, 'doppelkopf'>; onSwitch: () => void; paused: boolean; onOnline: () => void }) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
@@ -48,7 +43,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
   const [setupOpen, setSetupOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [tutorial, setTutorial] = useState<number | null>(() => (seenTutorial() ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
+  const [tutorial, setTutorial] = useState<number | null>(() => (seenBefore(TUTORIAL_SEEN) ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
   useEffect(() => saveSkatTable(skat), [skat]);
   // Beendete Liste in Statistik und Rangliste (einmal je Liste).
   useEffect(() => {
@@ -58,11 +53,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
   useEffect(() => saveBauernTable(bauern), [bauern]);
   const closeTutorial = () => {
     setTutorial(null);
-    try {
-      localStorage.setItem(TUTORIAL_SEEN, '1');
-    } catch {
-      // egal
-    }
+    writeFlag(TUTORIAL_SEEN, true);
   };
   const current = game === 'skat' ? skat : bauern;
   // Ohne laufendes Spiel gleich die Einstellungen zeigen (nach dem Tutorial).
@@ -131,25 +122,15 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
                 ))}
               </div>
               {game === 'skat' && (
-                <label className="check">
-                  <input type="checkbox" checked={prefs.tips} onChange={(e) => updatePrefs({ tips: e.target.checked })} />
-                  <span>Knopf „💡 Tipp“ zeigen</span>
-                </label>
+                <Check checked={prefs.tips} onChange={(tips) => updatePrefs({ tips })}>Knopf „💡 Tipp“ zeigen</Check>
               )}
               {game === 'skat' && (
-                <label className="check">
-                  <input type="checkbox" checked={prefs.bidInput} onChange={(e) => updatePrefs({ bidInput: e.target.checked })} />
-                  <span>Beim Reizen Zahl eintippen</span>
-                </label>
+                <Check checked={prefs.bidInput} onChange={(bidInput) => updatePrefs({ bidInput })}>Beim Reizen Zahl eintippen</Check>
               )}
               {game === 'skat' && (
-                <label className="check">
-                  <input type="checkbox" checked={prefs.bidAdvice} onChange={(e) => updatePrefs({ bidAdvice: e.target.checked })} />
-                  <span>
-                    Reizempfehlung zeigen
-                    <span className="small"> (weiter reizen oder passen, mit Gewinnchance; nicht zu fünft)</span>
-                  </span>
-                </label>
+                <Check checked={prefs.bidAdvice} hint="weiter reizen oder passen, mit Gewinnchance; nicht zu fünft" onChange={(bidAdvice) => updatePrefs({ bidAdvice })}>
+                  Reizempfehlung zeigen
+                </Check>
               )}
               <div className="gear-row" role="group" aria-label="Tempo der Computer">
                 <span className="small">Tempo:</span>

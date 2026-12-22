@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { type ModeStats, type PlayerStats, type StatMode, STAT_MODES, totalOf } from '@doppelkopf/engine';
+import { Select, labelled } from './Field';
+import { percent, signed } from '../format';
 
 const MODE_LABEL: Record<StatMode, string> = {
   normal: 'Normalspiel',
@@ -10,9 +12,6 @@ const MODE_LABEL: Record<StatMode, string> = {
   'armut-partner': 'Armut, angenommen',
   'armut-gegner': 'Armut, als Gegner',
 };
-
-const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 /**
  * Persönliche Statistik: Spiele, Siege, Punkte und vor allem Ansagen. „Mitgezogen“ zählt die Punkte, die
@@ -31,14 +30,7 @@ export function StatsView({ stats }: { stats: readonly PlayerStats[] }) {
     <div className="stats">
       <label className="field">
         Spielart
-        <select value={mode} onChange={(e) => setMode(e.target.value as StatMode | 'alle')}>
-          <option value="alle">Alle Spielarten</option>
-          {STAT_MODES.map((m) => (
-            <option key={m} value={m}>
-              {MODE_LABEL[m]}
-            </option>
-          ))}
-        </select>
+        <Select<StatMode | 'alle'> value={mode} options={[['alle', 'Alle Spielarten'], ...labelled(STAT_MODES, MODE_LABEL)]} onChange={setMode} />
       </label>
       {rows.length === 0 ? (
         <p className="small">Noch keine Spiele in dieser Spielart.</p>
@@ -64,12 +56,12 @@ export function StatsView({ stats }: { stats: readonly PlayerStats[] }) {
                 <tr key={name} className={name === 'Du' ? 'mine' : ''}>
                   <td>{name}</td>
                   <td className="num">{t.games}</td>
-                  <td className="num">{pct(t.wins, t.games)}</td>
+                  <td className="num">{percent(t.wins, t.games)}</td>
                   <td className="num">{signed(t.points)}</td>
-                  <td className="num">{t.announced ? `${t.announced} (${pct(t.announced, t.games)})` : '–'}</td>
-                  <td className="num">{t.announced ? pct(t.announcedLost, t.announced) : '–'}</td>
+                  <td className="num">{t.announced ? `${t.announced} (${percent(t.announced, t.games)})` : '–'}</td>
+                  <td className="num">{t.announced ? percent(t.announcedLost, t.announced) : '–'}</td>
                   <td className="num">{t.absagen || '–'}</td>
-                  <td className="num">{t.absagen ? pct(t.absagenLost, t.absagen) : '–'}</td>
+                  <td className="num">{t.absagen ? percent(t.absagenLost, t.absagen) : '–'}</td>
                   <td className={`num ${t.pulledUp && t.pulledUp === topUp ? 'plus' : ''}`}>{t.pulledUp ? `+${t.pulledUp}` : '–'}</td>
                   <td className={`num ${t.pulledDown && t.pulledDown === topDown ? 'minus' : ''}`}>{t.pulledDown ? `−${t.pulledDown}` : '–'}</td>
                 </tr>

@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { betaFetchInit, withKey } from './beta';
 import { serverBase } from './error-report';
+import { isoWeek } from './iso-week';
+import { readFlag, readJson, writeFlag, writeJson } from './storage';
 
 /**
  * Einfache Nutzungsstatistik ohne personenbezogene Daten. An den eigenen Server (/stats, siehe
@@ -16,22 +18,8 @@ const SEEN_KEY = 'doppelkopf.stats.seen.v1';
 export type StatsMode = 'computer' | 'gastgeber' | 'mitspieler' | 'server' | 'tutorial';
 export type Platform = 'web' | 'pwa' | 'android' | 'ios';
 
-export function statsEnabled(): boolean {
-  try {
-    return localStorage.getItem(ON_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function setStatsEnabled(on: boolean) {
-  try {
-    if (on) localStorage.setItem(ON_KEY, '1');
-    else localStorage.removeItem(ON_KEY);
-  } catch {
-    // egal
-  }
-}
+export const statsEnabled = (): boolean => readFlag(ON_KEY);
+export const setStatsEnabled = (on: boolean): void => writeFlag(ON_KEY, on);
 
 function platform(): Platform {
   try {
@@ -44,16 +32,6 @@ function platform(): Platform {
   return 'web';
 }
 
-/** ISO-Kalenderwoche, z. B. „2026-W50“ (gleiche Rechnung wie auf dem Server). */
-export function isoWeek(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3);
-  const year = d.getUTCFullYear();
-  const first = new Date(Date.UTC(year, 0, 4));
-  const week = 1 + Math.round(((d.getTime() - first.getTime()) / 86_400_000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
-  return `${year}-W${String(week).padStart(2, '0')}`;
-}
-
 interface Seen {
   day?: string;
   week?: string;
@@ -61,13 +39,8 @@ interface Seen {
 }
 
 /** Start-Ereignis: merkt sich nur, wann das Gerät sich zuletzt gemeldet hat (Tag, Woche, Monat). */
-export function startEvent(now = new Date(), store: Pick<Storage, 'getItem' | 'setItem'> = localStorage, p: Platform = platform()) {
-  let seen: Seen | null = null;
-  try {
-    seen = JSON.parse(store.getItem(SEEN_KEY) ?? 'null') as Seen | null;
-  } catch {
-    seen = null;
-  }
+export function startEvent(now = new Date(), p: Platform = platform()) {
+  const seen = readJson<Seen>(SEEN_KEY);
   const day = now.toISOString().slice(0, 10);
   const week = isoWeek(day);
   const month = day.slice(0, 7);
@@ -76,11 +49,7 @@ export function startEvent(now = new Date(), store: Pick<Storage, 'getItem' | 's
   if (seen?.day !== day) ev.d = 1;
   if (seen?.week !== week) ev.w = 1;
   if (seen?.month !== month) ev.m = 1;
-  try {
-    store.setItem(SEEN_KEY, JSON.stringify({ day, week, month }));
-  } catch {
-    // egal
-  }
+  writeJson(SEEN_KEY, { day, week, month });
   return ev;
 }
 

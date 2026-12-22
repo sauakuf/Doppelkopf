@@ -1,3 +1,4 @@
+import { clone } from '@doppelkopf/core';
 import { createReport, type GameReport } from './report.js';
 import { type SkatVariant, FORMATS, tablePlaces } from './format.js';
 import { DEFAULT_RULES, type GameConfig, type GameState, type RuleSet } from './types.js';
@@ -67,7 +68,7 @@ export function createSession(
   const players: SessionPlayer[] = names.map((name) => ({ name, computer: false }));
   for (let i = 1; players.length < places; i++) players.push({ name: `Computer ${i}`, computer: true });
   return {
-    settings: JSON.parse(JSON.stringify(settings)) as SkatTableSettings,
+    settings: clone(settings),
     players,
     dealer: options.firstDealer ?? 0,
     dealsDone: 0,
@@ -98,7 +99,7 @@ export function nextGame(s: SessionState): NextGame | null {
   return {
     seatPlayers,
     config: {
-      rules: JSON.parse(JSON.stringify(s.settings.rules)) as RuleSet,
+      rules: clone(s.settings.rules),
       dealer: active - 1,
       tableSize: n,
       bockFactor: bockFactorOf(s),

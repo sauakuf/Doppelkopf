@@ -9,7 +9,7 @@ export async function reloadAsHost(s: Extract<OnlineSession, { kind: 'host' }>):
 }
 
 /** Kartenbilder, die beim ersten Laden fehlgeschlagen sind, noch einmal holen (sie wären sonst unsichtbar). */
-export function reloadBrokenImages(root: ParentNode = document) {
+function reloadBrokenImages(root: ParentNode = document) {
   for (const img of root.querySelectorAll('img')) if (img.complete && img.naturalWidth === 0 && img.src) img.src = img.src;
 }
 

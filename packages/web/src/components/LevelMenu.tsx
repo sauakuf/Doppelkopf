@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useDismiss } from '../hooks';
 
 /**
  * Spielstärke eines Computers neben seinem Namen: Antippen öffnet ein kleines Menü mit allen Stärken.
@@ -25,19 +26,7 @@ export function LevelMenu<L extends string>({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useDismiss(ref, open, () => setOpen(false));
   // Am Bildschirmrand (Handy) das Menü so weit schieben, dass es ganz zu sehen ist.
   const menu = useRef<HTMLSpanElement>(null);
   const [shift, setShift] = useState(0);

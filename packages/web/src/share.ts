@@ -11,6 +11,7 @@ import {
   parseCardId,
   resolveTableSettings,
 } from '@doppelkopf/engine';
+import { fromB64u, toB64u } from './base64url';
 import type { Table } from './useTable';
 import { contractLabel, partyLabel } from './labels';
 
@@ -56,16 +57,6 @@ function fromState(t: Table, g: GameState, seatPlayers: readonly number[]): Shar
   };
 }
 
-const toB64 = (bytes: Uint8Array) => {
-  let s = '';
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-const fromB64 = (s: string) => {
-  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
-};
-
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   const out = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
   return new Uint8Array(await new Response(out).arrayBuffer());
@@ -74,7 +65,7 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
 /** Als kurzen Text zum Verschicken (gepackt, Base64). */
 export async function encodeShared(g: SharedGame): Promise<string> {
   const raw = new TextEncoder().encode(JSON.stringify(g));
-  return PREFIX + toB64(await pipe(raw, new CompressionStream('deflate-raw')));
+  return PREFIX + toB64u(await pipe(raw, new CompressionStream('deflate-raw')));
 }
 
 /** Liest einen geteilten Text; der Code darf von anderem Text umgeben sein. Wirft bei Unsinn. */
@@ -83,7 +74,7 @@ export async function decodeShared(text: string): Promise<SharedGame> {
   if (!m) throw new Error('Kein Spielcode gefunden. Er beginnt mit „DOKO1:“.');
   let g: SharedGame;
   try {
-    const bytes = await pipe(fromB64(m[1]!), new DecompressionStream('deflate-raw'));
+    const bytes = await pipe(fromB64u(m[1]!), new DecompressionStream('deflate-raw'));
     g = JSON.parse(new TextDecoder().decode(bytes)) as SharedGame;
   } catch {
     throw new Error('Der Spielcode ist unvollständig oder beschädigt.');

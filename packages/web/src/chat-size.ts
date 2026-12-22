@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { parseJson, readText, writeJson } from './storage';
 
 /**
  * Größe des Tischchats neben dem Tisch (ab 1001px Breite), gezogen an der oberen linken Ecke.
@@ -15,13 +16,9 @@ const KEY = 'doppelkopf.chat-size.v1';
 const STEP = 24;
 
 export function parseChatSize(raw: string | null): ChatSize | null {
-  try {
-    const s = JSON.parse(raw ?? 'null') as Partial<ChatSize> | null;
-    const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 10_000;
-    return s && ok(s.w) && ok(s.h) ? { w: s.w, h: s.h } : null;
-  } catch {
-    return null;
-  }
+  const s = parseJson<Partial<ChatSize>>(raw);
+  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 10_000;
+  return s && ok(s.w) && ok(s.h) ? { w: s.w, h: s.h } : null;
 }
 
 /** Neue Größe, wenn die obere linke Ecke um (dx, dy) wandert: nach links und oben wird der Chat größer. */
@@ -29,22 +26,8 @@ export function dragSize(start: ChatSize, dx: number, dy: number): ChatSize {
   return { w: Math.max(1, Math.round(start.w - dx)), h: Math.max(1, Math.round(start.h - dy)) };
 }
 
-function load(): ChatSize | null {
-  try {
-    return parseChatSize(localStorage.getItem(KEY));
-  } catch {
-    return null;
-  }
-}
-
-function save(s: ChatSize | null): void {
-  try {
-    if (s) localStorage.setItem(KEY, JSON.stringify(s));
-    else localStorage.removeItem(KEY);
-  } catch {
-    // ohne Speichern weiter
-  }
-}
+const load = () => parseChatSize(readText(KEY));
+const save = (s: ChatSize | null) => writeJson(KEY, s);
 
 const ARROWS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-STEP, 0],

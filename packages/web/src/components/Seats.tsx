@@ -5,6 +5,9 @@ import { type Table, levelOf, levelTargets } from '../useTable';
 import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
 import { LevelMenu } from './LevelMenu';
 import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
+import { SeatEmoji } from './Emojis';
+import { isSpectator } from '../table-logic';
+import { BACK, POS, bottomSeat, cardSrc, isOpenSeat, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
 
 const FINDING_SHORT = { erster: 'erster Stich', fehl: 'Fehlstich', trumpf: 'Trumpfstich' } as const;
 
@@ -18,9 +21,6 @@ function roleLabel(g: GameState, seat: Seat): string | null {
   if (c.type === 'armut' && c.partner === seat) return 'nimmt Armut';
   return null;
 }
-import { SeatEmoji } from './Emojis';
-import { isSpectator } from '../table-logic';
-import { BACK, POS, bottomSeat, cardSrc, isOpenSeat, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
 
 export function Badges({ g, seat, viewer, spectator = false }: { g: GameState; seat: Seat; viewer: Seat; spectator?: boolean }) {
   // Zuschauer bekommen schon genau die Parteien geschickt, die sie sehen dürfen.

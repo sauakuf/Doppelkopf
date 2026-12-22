@@ -1,8 +1,8 @@
+import { pick } from '@doppelkopf/core';
 import { cardId } from './cards.js';
 import { legalAnnouncements, legalPlays, legalReservations } from './game.js';
 import { isTrump } from './rules.js';
-import type { GameAction, GameState, Reservation, Seat } from './types.js';
-import { SEATS } from './types.js';
+import { type GameAction, type GameState, type Reservation, SEATS } from './types.js';
 
 export interface RandomBotOptions {
   /** Wahrscheinlichkeit, statt "gesund" einen anderen erlaubten Vorbehalt zu melden. */
@@ -12,8 +12,6 @@ export interface RandomBotOptions {
   /** Wahrscheinlichkeit, eine Armut mitzunehmen. */
   acceptArmutRate?: number;
 }
-
-const pick = <T>(items: readonly T[], rng: () => number): T => items[Math.floor(rng() * items.length)]!;
 
 /**
  * Zufallsspieler, der nur erlaubte Aktionen wählt. Dient für Tests und als
@@ -55,7 +53,7 @@ export function randomBotAction(state: GameState, rng: () => number, opts: Rando
       return { type: 'armut-return', seat: c.partner, cards: back.map(cardId) };
     }
     case 'playing': {
-      for (const s of SEATS as readonly Seat[]) {
+      for (const s of SEATS) {
         const options = legalAnnouncements(state, s);
         if (options.length > 0 && rng() < announceRate) return { type: 'announce', seat: s, level: pick(options, rng) };
       }

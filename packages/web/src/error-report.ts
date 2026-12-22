@@ -1,5 +1,6 @@
 import { betaFetchInit, loadBeta, normServer, withKey } from './beta';
 import { savedServerUrl } from './online-choice';
+import { readFlag, writeFlag } from './storage';
 
 /**
  * Fehlerberichte: Abstürze und unerwartete Fehler gehen (ohne Karten oder sonstige Spieldaten) an den
@@ -31,7 +32,7 @@ export function serverBase(): string | null {
   const beta = loadBeta();
   if (beta?.server && /^https?:\/\//.test(beta.server)) return normServer(beta.server);
   const own = savedServerUrl();
-  if (/^https?:\/\//.test(own)) return own.replace(/\/+$/, '');
+  if (/^https?:\/\//.test(own)) return normServer(own);
   if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) return location.origin;
   return null;
 }
@@ -41,22 +42,8 @@ const clip = (s: string | undefined, n: number) => (s ? s.slice(0, n) : undefine
 const ERRORS_OFF_KEY = 'doppelkopf.errors.off';
 
 /** Fehlerberichte senden? Standardmäßig an; der Spieler kann in den Einstellungen widersprechen. */
-export function errorReportsEnabled(): boolean {
-  try {
-    return localStorage.getItem(ERRORS_OFF_KEY) !== '1';
-  } catch {
-    return true;
-  }
-}
-
-export function setErrorReportsEnabled(on: boolean) {
-  try {
-    if (on) localStorage.removeItem(ERRORS_OFF_KEY);
-    else localStorage.setItem(ERRORS_OFF_KEY, '1');
-  } catch {
-    // egal
-  }
-}
+export const errorReportsEnabled = (): boolean => !readFlag(ERRORS_OFF_KEY);
+export const setErrorReportsEnabled = (on: boolean): void => writeFlag(ERRORS_OFF_KEY, !on);
 
 export function reportError(r: ErrorReport, send: (url: string, body: string) => void = beacon): boolean {
   if (!errorReportsEnabled()) return false;

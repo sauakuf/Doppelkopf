@@ -42,7 +42,7 @@ function fakeClock() {
 }
 
 function setup(rules = RULES, games = 6, seed = 1) {
-  const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, { game: 'bauernskat', maxPlayers: 2 });
+  const room = new HostRoom('Till', {}, { game: 'bauernskat', maxPlayers: 2 });
   const anna = guestLink(room);
   const clock = fakeClock();
   const core = new BauernHostCore(room, newOnlineBauernTable(room.names(), { rules, games }, seed), clock);
@@ -103,7 +103,7 @@ describe('Bauernskat online: Sicht', () => {
 
 describe('Bauernskat online: Ablauf', () => {
   it('ein Dritter kommt nicht an den Tisch', () => {
-    const room = new HostRoom('Till', { lobby() {}, act() {}, ready() {}, quit() {}, vote() {}, withdraw() {}, presence() {} }, { game: 'bauernskat', maxPlayers: 2 });
+    const room = new HostRoom('Till', {}, { game: 'bauernskat', maxPlayers: 2 });
     expect(guestLink(room).got[0]).toEqual({ t: 'welcome', player: 1, game: 'bauernskat' });
     expect(guestLink(room, 'Ben', 'b').got[0]).toMatchObject({ t: 'bye', text: 'Der Tisch ist voll.' });
   });

@@ -10,9 +10,11 @@ import {
   createGame,
   defaultConfig,
   legalPlays,
+  parseCardId,
   provableRevokes,
   revokeValue,
 } from '../src/index.js';
+import { knownVoids } from '../src/pimc.js';
 import { handsWith } from './helpers.js';
 
 const rules = { ...DEFAULT_RULES, revoke: true, bock: false, pflichtsolo: false };
@@ -118,5 +120,15 @@ describe('Computer und Falschbedienen', () => {
     expect(botAccusation(s, 2, 'schwer')).toEqual({ type: 'accuse', seat: 2, accused: 1, suit: 'pik' });
     expect(botAccusation(s, 2, 'leicht')).toBeNull();
     expect(botAccusation(s, 1, 'schwer')).toBeNull();
+  });
+});
+
+describe('Computer und Falschbedienen', () => {
+  it('hält jemanden nicht mehr für frei, sobald er die Farbe doch gelegt hat', () => {
+    const trick = (...ids: string[]) => ids.map((id, i) => ({ seat: i as Seat, card: parseCardId(id) }));
+    const first = trick('pik-A-1', 'kreuz-A-1', 'pik-9-2', 'karo-9-1');
+    expect(knownVoids([first], 'karo').map((v) => [...v])).toEqual([[], ['pik'], [], ['pik']]);
+    const later = trick('kreuz-9-1', 'pik-9-1', 'kreuz-10-1', 'herz-9-1');
+    expect(knownVoids([first, later], 'karo').map((v) => [...v])).toEqual([[], ['kreuz'], [], ['pik', 'kreuz']]);
   });
 });

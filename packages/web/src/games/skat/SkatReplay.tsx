@@ -3,10 +3,10 @@
  * der Spielbericht, der jedes Spiel exakt nachspielbar macht.
  */
 import { useMemo, useState } from 'react';
-import { type Card, type GameAction, type GameReport, type GameState, type Seat, applyAction, cardId, createGame, hinterhandOf, mittelhandOf, parseCardId, partnerOf, sortHand, vorhandOf } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameReport, type GameState, applyAction, cardId, createGame, parseCardId, partnerOf, sortHand } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { type SkatDeck, skatCardLabel } from './cards';
-import { KONTRA_LABEL, declarationLabel, resultText } from './labels';
+import { KONTRA_LABEL, declarationLabel, resultText, roleOf } from './labels';
 import { CardImg } from './SkatScreen';
 
 /** Alle Zwischenstände eines Spiels (Index = Zahl der ausgeführten Züge). */
@@ -22,13 +22,6 @@ export function replayStates(r: GameReport): GameState[] {
     out.push(g);
   }
   return out;
-}
-
-function role(g: GameState, s: Seat): string {
-  if (s === vorhandOf(g)) return 'Vorhand';
-  if (s === mittelhandOf(g)) return 'Mittelhand';
-  if (s === hinterhandOf(g)) return 'Hinterhand';
-  return `${((s - vorhandOf(g) + g.hands.length) % g.hands.length) + 1}. Hand`;
 }
 
 /** Ein Zug in Worten. */
@@ -112,7 +105,7 @@ export function SkatReplay({ report, names, deck, title, onClose }: { report: Ga
         {g.hands.map((_, s) => (
           <div key={s} className={`replay-seat ${g.turn === s ? 'active' : ''}`}>
             <div className="replay-who">
-              <b>{name(s)}</b> <span className="small">{role(g, s)}{g.soloist === s && g.phase !== 'bidding' ? ' · Alleinspieler' : ''}{partnerOf(g) === s ? ' · Partner' : ''} · {g.tricks.filter((t) => t.winner === s).length} Stiche</span>
+              <b>{name(s)}</b> <span className="small">{roleOf(g, s)}{g.soloist === s && g.phase !== 'bidding' ? ' · Alleinspieler' : ''}{partnerOf(g) === s ? ' · Partner' : ''} · {g.tricks.filter((t) => t.winner === s).length} Stiche</span>
             </div>
             <Cards cards={g.hands[s]!} deck={deck} kind={g.kind} />
           </div>

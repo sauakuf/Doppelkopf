@@ -20,17 +20,20 @@
  */
 import { type FinishedGame, type SavedSecret, SecretTable } from '../packages/web/src/net/secret-table';
 import { type CardGame, cardGame } from '../packages/web/src/net/protocol';
+import type { PushKind } from '../packages/web/src/net/push-texts';
+import { sha256Hex } from '../packages/web/src/sha256';
+import { logServerError } from './errors';
 import { League } from './league';
+import { serverPush } from './push-store';
 import { Relay, type RelayTag } from './relay';
+import { CORS, preflight } from './shared';
+import { type ErrorSummary, type StatsDay, logStat, statsPage } from './stats';
 import { RoomMeter, reportUsage } from './usage';
 
-export { Usage } from './usage';
 export { ErrorLog } from './errors';
 export { PushStore } from './push-store';
-import { type PushKind, serverPush } from './push-store';
 export { Stats } from './stats';
-import { type ErrorSummary, type StatsDay, logStat, statsPage } from './stats';
-import { logServerError } from './errors';
+export { Usage } from './usage';
 
 export interface Env {
   ROOMS: DurableObjectNamespace;
@@ -56,10 +59,8 @@ export interface Env {
 
 const COOKIE = 'dk_beta';
 
-async function passKey(pw: string): Promise<string> {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('doppelkopf-beta:' + pw));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+/** Prüfwert eines Passworts, wie ihn auch die App schickt (`betaToken` in packages/web/src/beta.ts). */
+const passKey = (pw: string) => sha256Hex('doppelkopf-beta:' + pw);
 
 function sameText(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -118,12 +119,10 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
   if (sameText(cookieValue(req, COOKIE), want) || (token !== null && sameText(token, want)) || (key !== null && sameText(await passKey(key), want))) return null;
   // Vorabanfragen (CORS) tragen nie Zugangsdaten; sie verraten nichts.
   if (req.method === 'OPTIONS') return null;
-  if (req.headers.get('Upgrade') === 'websocket' || url.pathname === '/server-info') {
-    return new Response('Passwort fehlt', { status: 401, headers: { 'access-control-allow-origin': '*' } });
-  }
-  if (req.method === 'GET' && (req.headers.get('accept') ?? '').includes('text/html')) return loginPage(false);
+  const page = req.method === 'GET' && req.headers.get('Upgrade') !== 'websocket' && url.pathname !== '/server-info';
+  if (page && (req.headers.get('accept') ?? '').includes('text/html')) return loginPage(false);
   // Mit CORS, damit die App (anderer Ursprung) „falsches Passwort“ von „nicht erreichbar“ unterscheiden kann.
-  return new Response('Passwort fehlt', { status: 401, headers: { 'access-control-allow-origin': '*' } });
+  return new Response('Passwort fehlt', { status: 401, headers: CORS });
 }
 
 export default {
@@ -141,32 +140,29 @@ export default {
     }
     if (env.USAGE && !isRoom) ctx.waitUntil(reportUsage(env.USAGE, { w: 1 }).catch(() => undefined));
     // Die App erkennt daran, dass sie von diesem Server kommt, und trägt ihn als Serveradresse ein.
-    if (url.pathname === '/server-info') return Response.json({ doppelkopf: 1 }, { headers: { 'access-control-allow-origin': '*' } });
+    if (url.pathname === '/server-info') return Response.json({ doppelkopf: 1 }, { headers: CORS });
     if (url.pathname === '/admin-login' && req.method === 'POST') return adminLogin(req, env);
-    if (url.pathname === '/errors' && env.ERRORS && req.method === 'GET') {
-      const denied = await adminGate(req, env);
-      if (denied) return denied;
-      return env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
-    }
-    if (url.pathname === '/errors' && env.ERRORS && req.method === 'POST') {
-      // Melden darf jede App (anderer Ursprung), lesen nur der Betreiber (oben, ohne CORS).
-      const r = await env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch(req);
+    if (url.pathname === '/errors' && env.ERRORS && (req.method === 'GET' || req.method === 'POST')) {
+      // Melden darf jede App (anderer Ursprung), lesen nur der Betreiber (ohne CORS).
+      const errors = env.ERRORS.get(env.ERRORS.idFromName('errors'));
+      if (req.method === 'GET') return (await adminGate(req, env)) ?? errors.fetch(req);
+      const r = await errors.fetch(req);
       return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), ...postCors(req) } });
     }
     if (url.pathname.startsWith('/push/')) {
-      if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
-      if (!env.PUSH || req.method !== 'POST') return new Response('Nicht verfügbar', { status: 404, headers: { 'access-control-allow-origin': '*' } });
+      if (req.method === 'OPTIONS') return preflight();
+      if (!env.PUSH || req.method !== 'POST') return new Response('Nicht verfügbar', { status: 404, headers: CORS });
       const fwd = new Request(new URL(url.pathname, 'https://push'), { method: 'POST', headers: { 'x-push-subject': url.origin }, body: await req.arrayBuffer() });
       return env.PUSH.get(env.PUSH.idFromName('push')).fetch(fwd);
     }
     if (url.pathname === '/stats' && env.STATS) return statsRoute(req, url, env);
     if (url.pathname.startsWith('/liga/')) {
-      if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' } });
+      if (req.method === 'OPTIONS') return preflight();
       return ratingsStub(env).fetch(req);
     }
     const m = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname);
     if (!m && env.ASSETS) return env.ASSETS.fetch(req);
-    if (!m) return new Response('Doppelkopf-Server läuft.', { headers: { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' } });
+    if (!m) return new Response('Doppelkopf-Server läuft.', { headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
     const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]!));
     return stub.fetch(req);
@@ -224,7 +220,7 @@ async function rateLimit(req: Request, url: URL, env: Env): Promise<Response | n
   return (await b.limiter.limit({ key: `${b.bucket}:${ip}` })).success ? null : tooMany();
 }
 
-const tooMany = () => new Response('Zu viele Anfragen, bitte kurz warten.', { status: 429, headers: { 'retry-after': '60', 'access-control-allow-origin': '*', 'content-type': 'text/plain; charset=utf-8' } });
+const tooMany = () => new Response('Zu viele Anfragen, bitte kurz warten.', { status: 429, headers: { 'retry-after': '60', ...CORS, 'content-type': 'text/plain; charset=utf-8' } });
 
 const ratingsStub = (env: Env) => env.RATINGS.get(env.RATINGS.idFromName('global'));
 
@@ -245,7 +241,7 @@ async function statsRoute(req: Request, url: URL, env: Env): Promise<Response> {
     const r = await env.ERRORS.get(env.ERRORS.idFromName('errors')).fetch('https://errors/list?format=json').catch(() => null);
     errors = r?.ok ? ((await r.json()) as ErrorSummary[]) : null;
   }
-  return new Response(statsPage(data.days, data.totals, errors), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  return statsPage(data.days, data.totals, errors);
 }
 
 /** Rangliste aller Server-Tische (SQLite im Durable Object). */

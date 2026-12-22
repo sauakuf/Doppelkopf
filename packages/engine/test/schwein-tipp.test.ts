@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, type GameState, createGame, createRng, defaultConfig, legalPlays, reviewPlays, sampleDeal, visibleSchweine } from '../src/index.js';
-import { pimcScores } from '../src/pimc.js';
+import { DEFAULT_RULES, type GameState, createGame, createRng, defaultConfig, legalPlays, reviewPlays, sampleDeals, visibleSchweine } from '../src/index.js';
+import { EXACT_TRICKS, pimcScores } from '../src/pimc.js';
 import { BOT_TUNING } from '../src/smart-bot.js';
 import { act, autoPlay, cards, declareAll, playId } from './helpers.js';
 
@@ -54,10 +54,9 @@ describe('Schwein im Stich: Vorausschau und Spielbericht', () => {
 
   it('das zweite Karo Ass bleibt in jeder Stichprobe beim Halter des Schweins', () => {
     const s = visibleSchweine(position(), 0);
-    const rng = createRng(7);
-    for (let i = 0; i < 50; i++) {
-      const deal = sampleDeal(s, 0, rng);
-      if (!deal) continue;
+    const deals = sampleDeals(s, 0, 50, createRng(7));
+    expect(deals.length).toBeGreaterThan(0);
+    for (const deal of deals) {
       expect(deal[3]!.some((c) => c.suit === 'karo' && c.rank === 'A')).toBe(true);
     }
   });
@@ -65,7 +64,7 @@ describe('Schwein im Stich: Vorausschau und Spielbericht', () => {
   it('Karo Dame und Herz Ass sind gleich viel wert', () => {
     const s = position();
     const faces = legalPlays(s);
-    const opts = { special: BOT_TUNING.special, careful: BOT_TUNING.careful, signals: BOT_TUNING.signals, exact: BOT_TUNING.endgame };
+    const opts = { special: BOT_TUNING.special, signals: BOT_TUNING.signals, exactTricks: EXACT_TRICKS };
     const [a, b] = pimcScores(visibleSchweine(s, 0), 0, faces, 100, createRng(1), opts)!;
     expect(Math.abs(a! - b!)).toBeLessThan(1);
   });

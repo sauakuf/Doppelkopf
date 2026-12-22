@@ -11,7 +11,7 @@ import { pushServerGuess, usePush } from '../push';
 import { setStatsEnabled, statsEnabled } from '../usage-stats';
 import { rankVoices, speak, useVoices } from '../speech';
 import { errorReportsEnabled, setErrorReportsEnabled } from '../error-report';
-
+import { Check, Select } from './Field';
 
 const DEMO_CARDS = ['kreuz-D-1', 'herz-10-1', 'karo-A-1'];
 
@@ -125,7 +125,6 @@ const parseFace = (f: string) => {
   return { suit, rank };
 };
 
-/** Kleine Vorschau der Handkarten-Darstellung. */
 /** Skizze des Tisches für die Auswahl. */
 export function DemoTable({ layout }: { layout: TableLayout }) {
   const k = layout === 'kompakt';
@@ -148,6 +147,7 @@ export function DemoTable({ layout }: { layout: TableLayout }) {
   );
 }
 
+/** Kleine Vorschau der Handkarten-Darstellung. */
 export function DemoHand({ layout }: { layout: HandLayout }) {
   const two = layout === 'zwei' || layout === 'versetzt';
   const n = two ? [6, 6] : [12];
@@ -174,10 +174,9 @@ export function PushSettings() {
   const p = usePush(pushServerGuess());
   return (
     <>
-      <label className="check">
-        <input type="checkbox" checked={p.on} disabled={p.busy || (!p.mode && !p.on)} onChange={(e) => void p.toggle(e.target.checked)} />
+      <Check checked={p.on} disabled={p.busy || (!p.mode && !p.on)} onChange={(on) => void p.toggle(on)}>
         Benachrichtigen, wenn ich am Tisch gebraucht werde
-      </label>
+      </Check>
       <p className="small">
         {p.mode === 'app'
           ? 'Die App meldet sich, wenn du online am Zug bist, „Weiter“ drücken oder abstimmen sollst und sie gerade im Hintergrund liegt. Bei ganz geschlossener App kommt noch nichts.'
@@ -196,17 +195,15 @@ export function StatsToggle() {
   const [on, setOn] = useState(statsEnabled);
   return (
     <>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => {
-            setStatsEnabled(e.target.checked);
-            setOn(e.target.checked);
-          }}
-        />
+      <Check
+        checked={on}
+        onChange={(v) => {
+          setStatsEnabled(v);
+          setOn(v);
+        }}
+      >
         Anonyme Nutzungsstatistik senden
-      </label>
+      </Check>
       <p className="small">
         Freiwillig und standardmäßig aus. Wenn du es einschaltest, wird nur gezählt, dass die App gestartet und ein Spiel beendet wurde (mit Art des Tisches und
         Spielart), ohne Namen, Karten oder Gerätekennung. Du kannst es jederzeit wieder ausschalten.
@@ -220,17 +217,15 @@ export function ErrorsToggle() {
   const [on, setOn] = useState(errorReportsEnabled);
   return (
     <>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => {
-            setErrorReportsEnabled(e.target.checked);
-            setOn(e.target.checked);
-          }}
-        />
+      <Check
+        checked={on}
+        onChange={(v) => {
+          setErrorReportsEnabled(v);
+          setOn(v);
+        }}
+      >
         Fehlerberichte senden
-      </label>
+      </Check>
       <p className="small">
         Stürzt das Spiel ab, geht eine kurze technische Fehlermeldung (Fehlertext, Stelle im Programm, Browser) an unseren Server, damit wir den Fehler beheben können. Ohne
         Namen und ohne Karten. Du kannst das hier jederzeit ausschalten.
@@ -248,15 +243,12 @@ export function VoicePicker({ prefs, update }: { prefs: Prefs; update: (p: Parti
     <>
       <label className="field">
         Stimme
-        <select value={chosen} onChange={(e) => update({ speechVoice: e.target.value })} style={{ minWidth: 0, maxWidth: '65%' }}>
-          <option value="">Automatisch, passend zur Figur</option>
-          {voices.map((v) => (
-            <option key={v.voiceURI} value={v.voiceURI}>
-              {v.name}
-              {v.localService ? '' : ' (online)'}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={chosen}
+          options={[['', 'Automatisch, passend zur Figur'], ...voices.map((v) => [v.voiceURI, `${v.name}${v.localService ? '' : ' (online)'}`] as const)]}
+          onChange={(speechVoice) => update({ speechVoice })}
+          style={{ minWidth: 0, maxWidth: '65%' }}
+        />
       </label>
       <p className="field-note">
         {voices.length === 0 ? 'Auf diesem Gerät ist keine deutsche Stimme zu finden. ' : ''}

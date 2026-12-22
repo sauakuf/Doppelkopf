@@ -1,10 +1,12 @@
-import { type PflichtsoloMode, type Rank, type RuleSet, SCHWEIN_LEVELS, SOLO_KINDS, type SpecialKey, type SpecialScope } from '@doppelkopf/engine';
-import { SOLO_LABEL } from '../labels';
+import { type PflichtsoloMode, type Rank, type RuleSet, SCHWEIN_LEVELS, SOLO_KINDS } from '@doppelkopf/engine';
 import { useState } from 'react';
+import { SOLO_LABEL } from '../labels';
+import { Check, Select, labelled } from './Field';
 import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withRevoke } from '../rules';
-import { addOwnRules, loadOwnRules, ownRulesOf, saveOwnRules, type OwnRules } from '../own-rules';
+import { OWN_NAME_MAX, addOwnRules, loadOwnRules, ownRulesOf, saveOwnRules, type OwnRules } from '../own-rules';
 
 const RANK_LABEL: Partial<Record<Rank, string>> = { A: 'Karo Ass', '10': 'Karo 10', K: 'Karo König', '9': 'Karo 9' };
+const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
 const SCHWEIN_RANKS: Rank[] = ['A', '10', 'K', '9'];
 
 /** Regelwahl beim Anlegen einer Runde: Vorlage plus aufklappbarer Editor. */
@@ -20,15 +22,12 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
     saveOwnRules(list);
   };
   const set = <K extends keyof RuleSet>(key: K, value: RuleSet[K]) => onChange({ ...rules, [key]: value });
-  const check = (key: keyof RuleSet, label: string, disabled = false, note?: string) => (
-    <label className={`check${disabled ? ' off' : ''}`}>
-      <input type="checkbox" checked={rules[key] as boolean} disabled={disabled} onChange={(e) => set(key, e.target.checked as never)} />
-      <span>
-        {label}
-        {note && <span className="small"> {note}</span>}
-      </span>
-    </label>
+  const check = (key: keyof RuleSet, label: string, disabled = false, hint?: string) => (
+    <Check checked={rules[key] as boolean} disabled={disabled} hint={hint} onChange={(on) => set(key, on as never)}>
+      {label}
+    </Check>
   );
+  const setAllSoli = (on: boolean) => set('soli', Object.fromEntries(SOLO_KINDS.map((k) => [k, on])) as RuleSet['soli']);
   const pflicht: 'aus' | PflichtsoloMode = rules.pflichtsolo ? rules.pflichtsoloMode : 'aus';
   const errors = ruleErrors(rules);
   const activeLevels = rules.maxSchwein ? SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1) : [];
@@ -43,7 +42,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
             const p = PRESETS.find((x) => x.id === e.target.value);
             const o = own.find((x) => `own-${x.n}` === e.target.value);
             const src = p?.rules ?? o?.rules;
-            if (src) onChange({ ...(JSON.parse(JSON.stringify(src)) as RuleSet), ...keep });
+            if (src) onChange({ ...structuredClone(src), ...keep });
             setNaming(null);
           }}
         >
@@ -75,7 +74,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
         <div className="row own-rules">
           <input
             type="text"
-            maxLength={40}
+            maxLength={OWN_NAME_MAX}
             autoFocus
             aria-label="Name des Regelsets"
             value={naming.name}
@@ -86,7 +85,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
             className="primary"
             onClick={() => {
               if (naming.mode === 'neu') store(addOwnRules(own, naming.name, rules));
-              else if (mine) store(own.map((x) => (x.n === mine.n ? { ...x, name: naming.name.trim().slice(0, 40) || x.name } : x)));
+              else if (mine) store(own.map((x) => (x.n === mine.n ? { ...x, name: naming.name.trim().slice(0, OWN_NAME_MAX) || x.name } : x)));
               setNaming(null);
             }}
           >
@@ -117,19 +116,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
       )}
       <label className="field">
         Pflichtsolo
-        <select
-          value={pflicht}
-          onChange={(e) => {
-            const v = e.target.value as typeof pflicht;
-            onChange(v === 'aus' ? { ...rules, pflichtsolo: false } : { ...rules, pflichtsolo: true, pflichtsoloMode: v });
-          }}
-        >
-          {(Object.keys(PFLICHT_LABEL) as (keyof typeof PFLICHT_LABEL)[]).map((k) => (
-            <option key={k} value={k}>
-              {PFLICHT_LABEL[k]}
-            </option>
-          ))}
-        </select>
+        <Select value={pflicht} options={labelled(keysOf(PFLICHT_LABEL), PFLICHT_LABEL)} onChange={(v) => onChange(v === 'aus' ? { ...rules, pflichtsolo: false } : { ...rules, pflichtsolo: true, pflichtsoloMode: v })} />
       </label>
       {pflicht === 'strafpunkte' && (
         <label className="field">
@@ -149,7 +136,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
 
         <fieldset>
           <legend>Karten und Dulle</legend>
-          {check('withNines', 'Mit Neunen', false, rules.withNines ? '(12 Karten je Spieler)' : '(10 Karten je Spieler)')}
+          {check('withNines', 'Mit Neunen', false, rules.withNines ? '12 Karten je Spieler' : '10 Karten je Spieler')}
           {check('secondDulleBeatsFirst', 'Zweite Dulle (Herz 10) sticht die erste')}
           {check('dulleExceptLastTrick', 'außer im letzten Stich', !rules.secondDulleBeatsFirst)}
         </fieldset>
@@ -159,33 +146,23 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
           <p className="small">Wer beide Exemplare einer Karte hat, hat das Schwein: die Karte wird höchster Trumpf. Karten, die erst durch eine Armut zusammenkommen, werden nicht zum Schwein.</p>
           <label className="field">
             Erlaubt bis
-            <select value={rules.maxSchwein ?? 'aus'} onChange={(e) => set('maxSchwein', e.target.value === 'aus' ? null : (e.target.value as RuleSet['maxSchwein']))}>
-              <option value="aus">ohne Schweine</option>
-              {SCHWEIN_LEVELS.map((l) => (
-                <option key={l} value={l}>
-                  {SCHWEIN_LABEL[l]}
-                </option>
-              ))}
-            </select>
+            <Select<RuleSet['maxSchwein']> value={rules.maxSchwein} options={[[null, 'ohne Schweine'], ...labelled(SCHWEIN_LEVELS, SCHWEIN_LABEL)]} onChange={(l) => set('maxSchwein', l)} />
           </label>
           {activeLevels.map((l) => (
             <label key={l} className="field indent">
               {SCHWEIN_LABEL[l]}
-              <select value={rules.schweinRanks[l]} onChange={(e) => {
+              <Select
+                value={rules.schweinRanks[l]}
+                options={SCHWEIN_RANKS.map((r) => [r, `beide ${RANK_LABEL[r]}`, r === '9' && !rules.withNines])}
+                onChange={(r) => {
                   // Werte tauschen, damit jede Stufe eine eigene Karte behält.
-                  const r = e.target.value as Rank;
                   const other = SCHWEIN_LEVELS.find((x) => x !== l && rules.schweinRanks[x] === r);
                   set('schweinRanks', { ...rules.schweinRanks, [l]: r, ...(other ? { [other]: rules.schweinRanks[l] } : {}) });
-                }}>
-                {SCHWEIN_RANKS.map((r) => (
-                  <option key={r} value={r} disabled={r === '9' && !rules.withNines}>
-                    beide {RANK_LABEL[r]}
-                  </option>
-                ))}
-              </select>
+                }}
+              />
             </label>
           ))}
-          {activeLevels.length > 1 && check('schweineStacked', 'Stufen bauen aufeinander auf', false, '(z. B. Superschwein nur, wenn es ein Schwein gibt)')}
+          {activeLevels.length > 1 && check('schweineStacked', 'Stufen bauen aufeinander auf', false, 'z. B. Superschwein nur, wenn es ein Schwein gibt')}
           {activeLevels.length > 1 && (
             <p className="small indent">
               Eine höhere Stufe gilt erst, wenn ihr Besitzer mit der ersten seiner beiden Karten das erste Schwein der Stufe darunter im selben Stich absticht (nicht das zweite). Legt er sie anders, bleiben beide normale Karo-Karten.
@@ -201,84 +178,63 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
 
         <fieldset>
           <legend>Sonderpunkte</legend>
-          {(Object.keys(SPECIAL_LABEL) as SpecialKey[]).map((k) => (
+          {keysOf(SPECIAL_LABEL).map((k) => (
             <label key={k} className="field">
               <span>{SPECIAL_LABEL[k]}</span>
-              <select value={rules.specials[k]} onChange={(e) => set('specials', { ...rules.specials, [k]: e.target.value as SpecialScope })}>
-                {(Object.keys(SCOPE_LABEL) as SpecialScope[]).map((s) => (
-                  <option key={s} value={s}>
-                    {SCOPE_LABEL[s]}
-                  </option>
-                ))}
-              </select>
+              <Select value={rules.specials[k]} options={labelled(keysOf(SCOPE_LABEL), SCOPE_LABEL)} onChange={(scope) => set('specials', { ...rules.specials, [k]: scope })} />
             </label>
           ))}
         </fieldset>
 
         <fieldset>
           <legend>Vorbehalte</legend>
-          {check('hochzeit', 'Hochzeit', false, '(beide Kreuz Damen)')}
+          {check('hochzeit', 'Hochzeit', false, 'beide Kreuz Damen')}
           {check('armut3', 'Armut mit höchstens 3 Trümpfen')}
           {check('armutShowTrumpBack', 'Anzeigen, ob mit oder ohne Trumpf zurückgegeben wurde', !rules.armut3 && !rules.armut4)}
-          {check('armutFill', 'Armut auf 3 Karten auffüllen', !rules.armut3, '(sonst gehen nur die Trümpfe weiter, und genauso viele kommen zurück)')}
-          {check('armut4', 'Armut mit 4 Trümpfen', false, '(mindestens einer Karo Ass oder niedriger, Schweine zählen dabei nicht; mindestens ein Trumpf kommt zurück)')}
-          {check('schmeissenVolle', 'Schmeißen bei 7 Vollen', false, '(Asse und Zehnen)')}
+          {check('armutFill', 'Armut auf 3 Karten auffüllen', !rules.armut3, 'sonst gehen nur die Trümpfe weiter, und genauso viele kommen zurück')}
+          {check('armut4', 'Armut mit 4 Trümpfen', false, 'mindestens einer Karo Ass oder niedriger, Schweine zählen dabei nicht; mindestens ein Trumpf kommt zurück')}
+          {check('schmeissenVolle', 'Schmeißen bei 7 Vollen', false, 'Asse und Zehnen')}
           {check('schmeissenNeunen', 'Schmeißen bei 5 Neunen', !rules.withNines)}
           {check('schmeissenNichtsUeberHerzBube', 'Schmeißen, wenn kein Trumpf höher als Herz Bube')}
         </fieldset>
 
         <fieldset>
           <legend>Falsch bedienen</legend>
-          <label className="check">
-            <input type="checkbox" checked={!!rules.revoke} onChange={(e) => onChange(withRevoke(rules, e.target.checked))} />
-            <span>
-              Falsch bedienen erlaubt
-              <span className="small">
-                {' '}
-                (die Bedienpflicht wird nicht erzwungen. Wer es bemerkt, ruft „Falsch bedient!“ und nennt Spieler und Farbe, die der Karte oder die des Stichs; das geht bis
-                zum Ende der Abrechnung. Wer zu Unrecht ruft, bekommt −3, die anderen je +1, und kann in diesem Spiel nicht mehr rufen. Computer bedienen nie falsch;
-                Geübt bemerkt es in der Hälfte der Fälle, Könner immer.)
-              </span>
-            </span>
-          </label>
+          <Check
+            checked={!!rules.revoke}
+            onChange={(on) => onChange(withRevoke(rules, on))}
+            hint="die Bedienpflicht wird nicht erzwungen. Wer es bemerkt, ruft „Falsch bedient!“ und nennt Spieler und Farbe, die der Karte oder die des Stichs; das geht bis zum Ende der Abrechnung. Wer zu Unrecht ruft, bekommt −3, die anderen je +1, und kann in diesem Spiel nicht mehr rufen. Computer bedienen nie falsch; Geübt bemerkt es in der Hälfte der Fälle, Könner immer."
+          >
+            Falsch bedienen erlaubt
+          </Check>
           <label className={`field${rules.revoke ? '' : ' off'}`}>
             <span>Strafe für den Erwischten</span>
-            <select value={rules.revokePenalty ?? 'verloren'} disabled={!rules.revoke} onChange={(e) => onChange(withRevoke(rules, true, e.target.value as NonNullable<RuleSet['revokePenalty']>))}>
-              {(Object.keys(REVOKE_PENALTY_LABEL) as (keyof typeof REVOKE_PENALTY_LABEL)[]).map((k) => (
-                <option key={k} value={k}>
-                  {REVOKE_PENALTY_LABEL[k]}
-                </option>
-              ))}
-            </select>
+            <Select value={rules.revokePenalty ?? 'verloren'} disabled={!rules.revoke} options={labelled(keysOf(REVOKE_PENALTY_LABEL), REVOKE_PENALTY_LABEL)} onChange={(p) => onChange(withRevoke(rules, true, p))} />
           </label>
         </fieldset>
 
         <fieldset>
           <legend>Anzeige am Tisch</legend>
           {check('showTrickCount', 'Anzahl der gewonnenen Stiche anzeigen')}
-          {check('bock', 'Bockrunden', false, '(nach verlorenem Solo, 120:120 oder Re und Kontra im selben Spiel zählt eine Runde doppelt)')}
-          {check('undoAllowed', 'Gegen Computer die letzte eigene Karte zurücknehmen', false, '(solange der Stich nicht voll ist)')}
-          {check('showLiveEyes', 'Gesammelte Punkte im laufenden Spiel anzeigen', false, '(sonst erst in der Abrechnung)')}
+          {check('bock', 'Bockrunden', false, 'nach verlorenem Solo, 120:120 oder Re und Kontra im selben Spiel zählt eine Runde doppelt')}
+          {check('undoAllowed', 'Gegen Computer die letzte eigene Karte zurücknehmen', false, 'solange der Stich nicht voll ist')}
+          {check('showLiveEyes', 'Gesammelte Punkte im laufenden Spiel anzeigen', false, 'sonst erst in der Abrechnung')}
         </fieldset>
 
         <fieldset>
           <legend>Erlaubte Soli</legend>
           <div className="soli-grid">
-            {SOLO_KINDS.map((k) => {
-              const off = k === 'neunen' && !rules.withNines;
-              return (
-                <label key={k} className={`check${off ? ' off' : ''}`}>
-                  <input type="checkbox" checked={rules.soli[k]} disabled={off} onChange={(e) => set('soli', { ...rules.soli, [k]: e.target.checked })} />
-                  <span>{SOLO_LABEL[k]}</span>
-                </label>
-              );
-            })}
+            {SOLO_KINDS.map((k) => (
+              <Check key={k} checked={rules.soli[k]} disabled={k === 'neunen' && !rules.withNines} onChange={(on) => set('soli', { ...rules.soli, [k]: on })}>
+                {SOLO_LABEL[k]}
+              </Check>
+            ))}
           </div>
           <div className="row">
-            <button type="button" className="small-btn" onClick={() => set('soli', Object.fromEntries(SOLO_KINDS.map((k) => [k, true])) as RuleSet['soli'])}>
+            <button type="button" className="small-btn" onClick={() => setAllSoli(true)}>
               alle
             </button>
-            <button type="button" className="small-btn" onClick={() => set('soli', Object.fromEntries(SOLO_KINDS.map((k) => [k, false])) as RuleSet['soli'])}>
+            <button type="button" className="small-btn" onClick={() => setAllSoli(false)}>
               keine
             </button>
           </div>

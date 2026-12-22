@@ -1,7 +1,8 @@
-import { setFaviconColor } from './favicon';
 import { useEffect, useState } from 'react';
+import { setFaviconColor } from './favicon';
 import { DEFAULT_NORMAL_ORDER, type FaceId, SIDE_SORTS, type SideSort, normalizeOrder } from './sort';
 import { REMINDER_SOUNDS } from './notify';
+import { readJson, writeJson } from './storage';
 
 /** Ein Tischhintergrund: Fläche plus passende Text- und Akzentfarben. */
 export interface Theme {
@@ -16,11 +17,12 @@ export interface Theme {
 }
 
 const felt = (a: string, b: string, c: string) => `radial-gradient(120% 90% at 50% 40%, ${a} 0%, ${b} 45%, ${c} 100%)`;
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+
 /**
  * Holzplatte als kachelbares SVG: Maserung aus gestrecktem Rauschen, Jahresringe und Fugen zwischen den Dielen.
  * base = Grundfarbe, grain = Farbe der Maserung, seam = Fugenfarbe; seed variiert das Muster.
  */
-const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 function wood(base: string, grain: string, seam: string, seed: number, strength = 0.55): string {
   const [r, g, b] = hex(grain);
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='480'>
@@ -214,12 +216,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
 }
 
 function load(): Prefs {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return sanitizePrefs(JSON.parse(raw));
-  } catch {
-    // Kein Speicher verfügbar oder kaputte Daten: Standardwerte.
-  }
+  const saved = readJson<unknown>(KEY);
+  if (saved) return sanitizePrefs(saved);
   // Erster Besuch: Wünscht das Gerät hohen Kontrast, gleich kontraststark starten.
   try {
     if (window.matchMedia?.('(prefers-contrast: more)').matches) return { ...DEFAULT_PREFS, colorProfile: 'kontrast', suitMarks: true };
@@ -235,11 +233,7 @@ const themeOf = (id: string): Theme => THEMES.find((t) => t.id === id) ?? THEMES
 export function usePrefs() {
   const [prefs, setPrefs] = useState<Prefs>(load);
   useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(prefs));
-    } catch {
-      // ignorieren
-    }
+    writeJson(KEY, prefs);
     const t = themeOf(prefs.theme);
     const root = document.documentElement;
     root.dataset.tone = t.dark ? 'dark' : 'light';

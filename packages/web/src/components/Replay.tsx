@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { type GameState, type Play, type PlayReview, type ReservationReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
 import { ArmutLine } from './ArmutLine';
 import { Badges } from './Seats';
-import { cardSrc } from '../table-info';
+import { POS, cardSrc } from '../table-info';
 import { type GameReview, choiceGain, choiceMain } from '../review';
+import { Check } from './Field';
 
 /** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs. */
 const CARD_MS = 500;
 const TRICK_MS = 2000;
-const POS = ['bottom', 'left', 'top', 'right'] as const;
 
 /** Alle Zwischenstände eines Spiels: Index 0 vor der ersten Karte, danach nach jeder gelegten Karte. */
 export function replaySteps(game: GameState): GameState[] {
@@ -263,9 +263,9 @@ export function Replay({
               </button>
             ))}
             {!!tips.review?.plays.length && (
-              <label className="check">
-                <input type="checkbox" checked={tips.autoPause} onChange={(e) => tips.setAutoPause(e.target.checked)} /> Bei Tipp anhalten
-              </label>
+              <Check checked={tips.autoPause} onChange={tips.setAutoPause}>
+                Bei Tipp anhalten
+              </Check>
             )}
           </div>
         )}

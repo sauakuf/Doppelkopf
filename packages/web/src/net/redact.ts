@@ -1,4 +1,4 @@
-import { type Card, type GameAction, type GameState, type Reservation, type Seat, SEATS, knownParty } from '@doppelkopf/engine';
+import { type Card, type GameAction, type GameState, type Reservation, type Seat, SEATS, allPlays, knownParty } from '@doppelkopf/engine';
 import type { Table } from '../useTable';
 import type { Look } from './protocol';
 
@@ -23,7 +23,7 @@ export function redactGame(g: GameState, viewer: Seat | null): GameState {
   const armutSeats: Seat[] = c?.type === 'armut' ? [c.poor, ...(c.partner !== null ? [c.partner] : [])] : [];
   const seesArmut = viewer !== null && armutSeats.includes(viewer);
   // Ausgespielte Schweine sind bekannt, die eigenen auch.
-  const plays = [...g.tricks.flatMap((t) => t.plays), ...(g.currentTrick?.plays ?? [])];
+  const plays = allPlays(g);
   const schweine = g.schweine.filter((p) => mine(p.holder) || plays.some((x) => x.seat === p.holder && x.card.suit === p.suit && x.card.rank === p.rank));
   // Vorbehalte: während der Abfrage nur „gesund“ oder „Vorbehalt“; danach bleibt eine Hochzeit bekannt
   // (die Kreuz Damen gelten dann als gezeigt), der Rest nur, soweit ihn der Vertrag verrät.
@@ -65,8 +65,7 @@ function publicParty(g: GameState, seat: Seat): GameState['parties'][number] {
   if (c.type === 'hochzeit') return c.clarifiedAtTrick !== null || seat === c.hochzeiter ? actual : null;
   const said = g.announcements.find((a) => a.seat === seat);
   if (said) return said.party;
-  const plays = [...g.tricks.flatMap((t) => t.plays), ...(g.currentTrick?.plays ?? [])];
-  return plays.some((p) => p.seat === seat && p.card.suit === 'kreuz' && p.card.rank === 'D') ? 're' : null;
+  return allPlays(g).some((p) => p.seat === seat && p.card.suit === 'kreuz' && p.card.rank === 'D') ? 're' : null;
 }
 
 /** Wer den Vertrag gemeldet hat, soweit er einen Sitz nennt. */

@@ -3,7 +3,7 @@
  */
 
 /** Für die Suche: klein, ohne Umlaute und Satzzeichen. */
-export const norm = (t: string) =>
+const norm = (t: string) =>
   t
     .toLowerCase()
     .replace(/ä/g, 'ae')
@@ -40,7 +40,7 @@ export function typos(query: string, word: string): number {
 }
 
 /** Tippfehler der ganzen Suche gegenüber einem Text: 0 = jedes Wort kommt genau so vor, Infinity = passt nicht. */
-export function distance(text: string, query: string): number {
+function distance(text: string, query: string): number {
   const words = wordsOf(query);
   if (words.length === 0) return Infinity;
   const hay = norm(text);

@@ -22,7 +22,6 @@ export function GamePicker({ current, onPick, onClose }: { current: GameChoice; 
   );
 }
 
-
 /** Kleine Spielkarte fürs Symbol: Buchstabe oben links, Farbzeichen in der Mitte. */
 function MiniCard({ x, y, rot, mark, red }: { x: number; y: number; rot: number; mark: string; red: boolean }) {
   const ink = red ? '#c8312b' : '#1f1a14';

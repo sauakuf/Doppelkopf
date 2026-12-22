@@ -84,12 +84,12 @@ describe('Verbindung verloren (Server-Tisch)', () => {
     const r = { names: () => ['A', 'B'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, isOnline: (i: number) => online[i] ?? true, started: true } as unknown as HostRoom;
     const core = new HostCore(r, newOnlineTable(['A', 'B'], 1, 5), clock);
     online[1] = false;
-    h!.presence(1, false);
+    h!.presence!(1, false);
     expect(core.table.session.players[1]!.computer).toBeFalsy();
     h!.replace!(1);
     expect(core.table.session.players[1]!.computer).toBe(true);
     online[1] = true;
-    h!.presence(1, true);
+    h!.presence!(1, true);
     expect(core.table.session.players[1]!.computer).toBe(false);
     flush(5);
   });
@@ -107,14 +107,14 @@ describe('Kurz weg (Server-Tisch)', () => {
     const p = core.table.next.seatPlayers[seat]!;
     expect(isComputerSeat(core.table, seat)).toBe(false);
     h!.replace!(p);
-    h!.act(p, simpleBotAction(before, seat)!);
+    h!.act!(p, simpleBotAction(before, seat)!);
     expect(core.table.game.reservations).toEqual(before.reservations);
     expect(core.table.game.tricks).toEqual(before.tricks);
     flush();
     // Der Computer hat für ihn gezogen; jetzt wartet der Tisch auf den anderen Menschen (oder das Spiel ist aus).
     const now = actorOf(core.table.game);
     expect(now === null || core.table.next.seatPlayers[now] !== p).toBe(true);
-    h!.presence(p, true);
+    h!.presence!(p, true);
     expect(core.table.session.players[p]!.computer).toBe(false);
   });
 });

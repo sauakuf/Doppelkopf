@@ -16,7 +16,6 @@ export {
   ratingKey,
 } from '@doppelkopf/core';
 
-
 /** Je Teilnehmer der Anteil der gewerteten Spiele, die er selbst (ohne Computer-Vertretung) gespielt hat. */
 export function ownShares(s: SessionState): number[] {
   const games = s.games.filter((g) => g.report.result.scoring !== 'kein-spiel');

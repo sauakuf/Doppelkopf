@@ -1,8 +1,8 @@
-import { type BotLevel, type BotStyle, dealsPlayed, ownShares, ratingKey, unbookedPart } from '@doppelkopf/engine';
+import { dealsPlayed, ownShares, ratingKey, unbookedPart } from '@doppelkopf/engine';
 import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
-import type { Link } from './transport';
+import { type Link, buffered } from './transport';
 import type { CardGame } from './protocol';
 import { BAUERN_PLAYERS, BauernHostCore, type SavedBauernCore, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../games/skat/bauern-online';
 import { type SavedSkatCore, SKAT_MAX_PLAYERS, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
@@ -15,11 +15,6 @@ export interface SocketLike {
   onClose(cb: () => void): void;
 }
 
-/**
- * Server-Tisch („geheim“): Der Server mischt, verteilt und rechnet die Computer. Jeder Mensch, auch
- * wer den Tisch eröffnet hat, bekommt nur seine eigene Sicht. Dieselbe Klasse läuft im Cloudflare-
- * Worker und im Testserver auf dem eigenen Rechner.
- */
 /** Eine beendete Spielrunde (ein ganzes Spiel) am Server-Tisch: je Teilnehmer Ranglisten-Schlüssel und Endstand. */
 export interface FinishedGame {
   /** Skat (eigene Wertung); ohne Angabe Doppelkopf. */
@@ -52,6 +47,11 @@ export interface SavedSecret {
 /** So lange werden Änderungen gesammelt, bevor gespeichert wird. */
 const SAVE_DELAY_MS = 1500;
 
+/**
+ * Server-Tisch („geheim“): Der Server mischt, verteilt und rechnet die Computer. Jeder Mensch, auch
+ * wer den Tisch eröffnet hat, bekommt nur seine eigene Sicht. Dieselbe Klasse läuft im Cloudflare-
+ * Worker und im Testserver auf dem eigenen Rechner.
+ */
 export class SecretTable {
   readonly room: HostRoom;
   core: HostCore | null = null;
@@ -78,30 +78,23 @@ export class SecretTable {
     this.room = new HostRoom(
       '',
       {
-        lobby() {},
-        act() {},
-        ready() {},
-        quit() {},
-        vote() {},
-        withdraw() {},
-        presence() {},
-        start: (_p, rounds: number, level: BotLevel, winChance: number[], moveTime: number, style: BotStyle, rules: unknown, tips: number[], variant?: unknown, seats?: number) => {
+        start: (setup) => {
           if (this.core || this.skat || this.bauern) return;
           if (this.game === 'bauernskat') {
             const names = this.room.names();
             if (names.length !== BAUERN_PLAYERS) return;
             this.humans = new Set(names);
-            this.wireBauern(new BauernHostCore(this.room, newOnlineBauernTable(names, { rules: sanitizeBauernRules(rules), games: sanitizeBauernGames(rounds) }), this.clock));
+            this.wireBauern(new BauernHostCore(this.room, newOnlineBauernTable(names, { rules: sanitizeBauernRules(setup.rules), games: sanitizeBauernGames(setup.rounds) }), this.clock));
             return;
           }
           if (this.game === 'skat') {
-            const r = [2, 4, 8, 12].includes(rounds) ? rounds : 4;
-            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(rules), rounds: r, level: sanitizeSkatLevel(level), tips: Array.isArray(tips) && tips.length > 0, variant: sanitizeSkatVariant(variant) }), this.clock);
+            const rounds = [2, 4, 8, 12].includes(setup.rounds) ? setup.rounds : 4;
+            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(setup.rules), rounds, level: sanitizeSkatLevel(setup.level), tips: setup.tips.length > 0, variant: sanitizeSkatVariant(setup.variant) }), this.clock);
             this.humans = new Set(skat.table.session.players.filter((p) => !p.computer).map((p) => p.name));
             this.wireSkat(skat);
             return;
           }
-          const core = HostCore.start(this.room, rounds, level, this.clock, undefined, winChance, moveTime, style, rules, tips, seats);
+          const core = HostCore.start(this.room, setup, this.clock);
           // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
           this.humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
           this.wire(core);
@@ -111,25 +104,30 @@ export class SecretTable {
     );
   }
 
+  /** Beendete Runde für die Rangliste: Menschen zählen mit ihrem Namen, auch wenn kurz ein Computer für sie gezogen hat. */
+  private report(players: readonly { name: string }[], botKey: (i: number) => string, rest: Pick<FinishedGame, 'totals' | 'deals' | 'shares' | 'game'>) {
+    const accounts = this.room.accounts();
+    const human = players.map((p) => this.humans.has(p.name));
+    this.onGame?.({
+      ...rest,
+      keys: players.map((p, i) => (human[i] ? p.name : botKey(i))),
+      computer: human.map((h) => !h),
+      accounts: human.map((h, i) => (h ? (accounts[i] ?? null) : null)),
+    });
+  }
+
   private wireSkat(skat: SkatHostCore) {
     skat.subscribe(() => this.scheduleSave());
     skat.onSessionFinished = (t) => {
-      if (!this.onGame) return;
       // Nach „Doch weiterspielen“ nur die neuen Spiele werten.
       const s = unbookedSkat(t.session);
-      const humans = this.humans;
-      const accounts = this.room.accounts();
-      const deals = s.games.filter((g) => g.report.result.type !== 'eingepasst').length;
-      const keys = s.players.map((p, i) => (humans.has(p.name) ? p.name : `Computer (${t.levels[i - 1] ?? 'mittel'})`));
+      const games = s.games.length;
       const stood = (t.standInGames ?? []).map((n, i) => n - (t.bookedStandInGames?.[i] ?? 0));
-      this.onGame({
+      this.report(s.players, (i) => `Computer (${t.levels[i - 1] ?? 'mittel'})`, {
         game: 'skat',
-        keys,
-        computer: s.players.map((p) => !humans.has(p.name)),
-        accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)),
         totals: [...s.totals],
-        deals,
-        shares: s.players.map((_, i) => (s.games.length ? Math.max(0, s.games.length - (stood[i] ?? 0)) / s.games.length : 1)),
+        deals: s.games.filter((g) => g.report.result.type !== 'eingepasst').length,
+        shares: s.players.map((_, i) => (games ? Math.max(0, games - (stood[i] ?? 0)) / games : 1)),
       });
     };
     this.skat = skat;
@@ -144,13 +142,8 @@ export class SecretTable {
 
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
-      if (!this.onGame) return;
-      // Nach „Doch weiterspielen“ nur die neuen Spiele werten.
       const s = unbookedPart(t.session);
-      const humans = this.humans;
-      const keys = s.players.map((p) => (humans.has(p.name) ? p.name : ratingKey(p)));
-      const accounts = this.room.accounts();
-      this.onGame({ keys, computer: s.players.map((p) => !humans.has(p.name)), accounts: s.players.map((p, i) => (humans.has(p.name) ? (accounts[i] ?? null) : null)), totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
+      this.report(s.players, (i) => ratingKey(s.players[i]!), { totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
     };
     core.onChanged = () => this.scheduleSave();
     this.core = core;
@@ -168,10 +161,10 @@ export class SecretTable {
 
   /** Stand zum Speichern, oder null, solange das Spiel noch nicht begonnen hat. */
   snapshot(): SavedSecret | null {
-    if (this.skat) return { v: 1, game: 'skat', room: this.room.snapshot(), skat: this.skat.snapshot(), humans: [...this.humans] };
-    if (this.bauern) return { v: 1, game: 'bauernskat', room: this.room.snapshot(), bauern: this.bauern.snapshot(), humans: [...this.humans] };
-    if (!this.core) return null;
-    return { v: 1, room: this.room.snapshot(), core: this.core.snapshot(), humans: [...this.humans] };
+    const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans] };
+    if (this.skat) return { ...base, game: 'skat', skat: this.skat.snapshot() };
+    if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
+    return this.core && { ...base, core: this.core.snapshot() };
   }
 
   /** Gespeicherten Tisch fortsetzen: Alle Teilnehmer kommen mit ihrem Kennzeichen an ihren Platz zurück. */
@@ -190,45 +183,35 @@ export class SecretTable {
   connect(ws: SocketLike, account?: string | null) {
     ws.send(JSON.stringify({ type: 'ok' }));
     this.links++;
-    const msgs: ((m: unknown) => void)[] = [];
-    const queue: unknown[] = [];
-    const closers: (() => void)[] = [];
     let closed = false;
-    ws.onMessage((text) => {
-      let m: { data?: unknown; konto?: unknown };
-      try {
-        m = JSON.parse(text) as { data?: unknown; konto?: unknown };
-      } catch {
-        return;
-      }
-      // Anmeldecode des Spielerkontos kommt als erste Nachricht (nicht in der Adresse, damit er in keinem Protokoll steht).
-      if (typeof m.konto === 'string') {
-        if (!link.account && m.konto) link.account = m.konto.slice(0, 64);
-        return;
-      }
-      if (!('data' in m)) return;
-      if (msgs.length) msgs.forEach((f) => f(m.data));
-      else queue.push(m.data);
-    });
-    ws.onClose(() => {
-      if (closed) return;
-      closed = true;
-      this.links--;
-      this.lastSeen = this.clock.now();
-      closers.forEach((f) => f());
-    });
-    const link: Link = {
-      ...(account ? { account } : {}),
+    const link: Link = buffered({
       send: (data) => {
         if (!closed) ws.send(JSON.stringify({ data }));
       },
-      onMessage: (cb) => {
-        msgs.push(cb);
-        while (queue.length) cb(queue.shift());
-      },
-      onClose: (cb) => (closed ? cb() : closers.push(cb)),
+      listen: (cb) =>
+        ws.onMessage((text) => {
+          let m: { data?: unknown; konto?: unknown };
+          try {
+            m = JSON.parse(text) as { data?: unknown; konto?: unknown };
+          } catch {
+            return;
+          }
+          // Anmeldecode des Spielerkontos kommt als erste Nachricht (nicht in der Adresse, damit er in keinem Protokoll steht).
+          if (typeof m.konto === 'string') {
+            if (!link.account && m.konto) link.account = m.konto.slice(0, 64);
+          } else if ('data' in m) cb(m.data);
+        }),
+      onClose: (cb) =>
+        ws.onClose(() => {
+          if (closed) return;
+          closed = true;
+          this.links--;
+          this.lastSeen = this.clock.now();
+          cb();
+        }),
       close: () => ws.close(),
-    };
+    });
+    if (account) link.account = account;
     this.room.attach(link);
   }
 

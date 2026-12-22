@@ -1,3 +1,4 @@
+import { pick } from '@doppelkopf/core';
 import { cardId } from './cards.js';
 import { canSchieben, legalBids, legalDeclarations, legalKontra, legalPlays } from './game.js';
 import type { GameAction, GameState } from './types.js';
@@ -13,8 +14,6 @@ export interface RandomBotOptions {
   /** Wahrscheinlichkeit je Gelegenheit, Kontra/Re zu sagen. */
   kontraRate?: number;
 }
-
-const pick = <T>(items: readonly T[], rng: () => number): T => items[Math.floor(rng() * items.length)]!;
 
 /**
  * Zufallsspieler, der nur erlaubte Aktionen wählt. Für Tests und als Platzhalter-Computergegner.

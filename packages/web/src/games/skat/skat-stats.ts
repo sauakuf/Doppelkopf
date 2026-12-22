@@ -6,6 +6,7 @@
  */
 import { type RatingEntry, type Ratings, applyRating, rateTable } from '@doppelkopf/engine';
 import { type Declaration, type GameReport, type SessionState, type SkatBotLevel, unbookedPart } from '@doppelkopf/skat-engine';
+import { readJson, writeJson } from '../../storage';
 
 const ARCHIVE_KEY = 'skat.archive.v1';
 const RATING_KEY = 'skat.rating.v1';
@@ -58,23 +59,6 @@ export interface SkatRatingBook {
   history: Record<string, RatingPoint[]>;
 }
 
-function read<T>(k: string): T | null {
-  try {
-    const raw = localStorage.getItem(k);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-function write(k: string, v: unknown) {
-  try {
-    localStorage.setItem(k, JSON.stringify(v));
-  } catch {
-    // Speicher voll: dann eben nicht.
-  }
-}
-
 /**
  * Schlüssel der Tischspieler: `me` ist der eigene Platz (lokal 0, online der eigene Teilnehmer), Computer
  * nach Stärke (`levels[i - 1]` wie am Tisch), alle anderen nach Namen.
@@ -112,12 +96,12 @@ export function archiveEntry(s: SessionState, keys: readonly string[], online: b
 }
 
 export function loadSkatArchive(): ArchivedList[] {
-  const raw = read<unknown>(ARCHIVE_KEY);
+  const raw = readJson<unknown>(ARCHIVE_KEY);
   return Array.isArray(raw) ? (raw as ArchivedList[]).filter((l) => l && Array.isArray(l.keys) && Array.isArray(l.games)) : [];
 }
 
 export function loadSkatRatings(): SkatRatingBook {
-  const raw = read<Partial<SkatRatingBook>>(RATING_KEY);
+  const raw = readJson<Partial<SkatRatingBook>>(RATING_KEY);
   return { ratings: raw?.ratings && typeof raw.ratings === 'object' ? raw.ratings : {}, history: raw?.history && typeof raw.history === 'object' ? raw.history : {} };
 }
 
@@ -137,13 +121,13 @@ export function addListToBook(book: SkatRatingBook, list: ArchivedList): { book:
  */
 export function recordSkatList(s: SessionState, me: number, levels: readonly SkatBotLevel[], online: boolean, id: string, now = new Date()): void {
   if (!s.finished) return;
-  const done = read<string[]>('skat.recorded.v1') ?? [];
+  const done = readJson<string[]>('skat.recorded.v1') ?? [];
   if (done.includes(id)) return;
-  write('skat.recorded.v1', [id, ...done].slice(0, 50));
+  writeJson('skat.recorded.v1', [id, ...done].slice(0, 50));
   const entry = archiveEntry(unbookedPart(s), skatKeys(s, me, levels), online, now);
   const archive = [entry, ...loadSkatArchive()].slice(0, ARCHIVE_MAX).map((l, i) => (i < REPORTS_MAX ? l : { ...l, reports: undefined }));
-  write(ARCHIVE_KEY, archive);
-  write(RATING_KEY, addListToBook(loadSkatRatings(), entry).book);
+  writeJson(ARCHIVE_KEY, archive);
+  writeJson(RATING_KEY, addListToBook(loadSkatRatings(), entry).book);
 }
 
 /** Kennzeichen einer Liste: Zeitpunkt des ersten Spiels und Namen (reicht, um Doppelzählungen zu vermeiden). */
