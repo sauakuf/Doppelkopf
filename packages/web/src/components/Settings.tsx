@@ -76,15 +76,16 @@ export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): st
  * Einstellungen auf einer Seite: oben „Häufig“, darunter die Themen zum Aufklappen; die Suche klappt passende Themen auf.
  * `only`: nur diese Einstellungen zeigen (Skat nutzt die, die dort wirken: Hintergrund, Kartenbild, Schrift …).
  * Dann fehlen auch die Doppelkopf-Zeilen unter „Häufig“, dort steht nur `game`.
+ * `gameKeys`: weitere Suchwörter für die Zeilen in `game`.
  * `tipsBlocked`: Der Online-Tisch gibt einem keine Tipps; die Tipp-Einstellungen sind dann ausgegraut.
  */
-export function Settings({ prefs, update, onClose, game, only, tipsBlocked = false }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; only?: readonly string[]; tipsBlocked?: boolean }) {
+export function Settings({ prefs, update, onClose, game, gameKeys = '', only, tipsBlocked = false }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; gameKeys?: string; only?: readonly string[]; tipsBlocked?: boolean }) {
   const [open, setOpen] = useState<SettingGroup | null>(null);
   const [query, setQuery] = useState('');
   const items = settingItems(prefs, update, tipsBlocked).filter((it) => !only || only.includes(it.id));
   const searching = query.trim() !== '';
   // „Häufig“ und die Zeilen des laufenden Spiels stehen in einer Karte und suchen mit.
-  const common = [searchText(COMMON_SEARCH), ...(game ? [searchText(GAME_SEARCH)] : [])];
+  const common = [searchText(COMMON_SEARCH), ...(game ? [searchText({ ...GAME_SEARCH, keys: `${GAME_SEARCH.keys} ${gameKeys}` })] : [])];
   const pwa = usePwa();
   const canInstall = pwa.canInstall || pwa.iosHint;
   const found = search([...common, ...items.map(searchText), ...(canInstall ? [searchText(INSTALL_SEARCH)] : [])], query);

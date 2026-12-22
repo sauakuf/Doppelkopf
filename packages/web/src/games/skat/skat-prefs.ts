@@ -22,6 +22,14 @@ export function loadGameChoice(): GameChoice {
 
 export const saveGameChoice = (g: GameChoice): void => writeText(GAME_KEY, g);
 
+/** Kartengröße am Skat- und Bauernskat-Tisch. */
+export type CardSize = 'normal' | 'gross' | 'sehrgross';
+export const CARD_SIZES: readonly { id: CardSize; name: string }[] = [
+  { id: 'normal', name: 'Normal' },
+  { id: 'gross', name: 'Groß' },
+  { id: 'sehrgross', name: 'Sehr groß' },
+];
+
 export interface SkatPrefs {
   deck: SkatDeck;
   /** Wie schnell die Computer ziehen. */
@@ -32,14 +40,16 @@ export interface SkatPrefs {
   bidInput: boolean;
   /** Beim Reizen empfehlen, ob man weiter reizen oder passen soll (online nur, wenn der Tisch Tipps erlaubt). */
   bidAdvice: boolean;
+  /** Größe der Karten, für große Monitore. */
+  cardSize: CardSize;
 }
 export const TEMPO_FACTOR: Record<SkatPrefs['tempo'], number> = { ruhig: 1.6, normal: 1, schnell: 0.35 };
 const PREFS_KEY = 'skat.prefs.v1';
-const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true, bidInput: false, bidAdvice: false };
+const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true, bidInput: false, bidAdvice: false, cardSize: 'normal' };
 
 export function loadSkatPrefs(): SkatPrefs {
   const r = readJson<Partial<SkatPrefs>>(PREFS_KEY) ?? {};
-  return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true, bidAdvice: r.bidAdvice === true };
+  return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true, bidAdvice: r.bidAdvice === true, cardSize: CARD_SIZES.find((x) => x.id === r.cardSize)?.id ?? DEFAULT.cardSize };
 }
 
 export function useSkatPrefs(): [SkatPrefs, (p: Partial<SkatPrefs>) => void] {

@@ -6,6 +6,7 @@ import { SwitchGameButton } from './GamePicker';
 import { GearMenu } from '../../components/HeaderTools';
 import { SKAT_DECKS } from './cards';
 import { BauernScreen } from './BauernScreen';
+import { CardSizeRow } from './CardSizeRow';
 import { NORMAL_FORMAT, formatOf } from '@doppelkopf/skat-engine';
 import { Loading, lazyNamed } from '../../lazy';
 import { ReizHilfe } from './ReizHilfe';
@@ -67,7 +68,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
   const title = game === 'skat' ? 'Skat' : 'Bauernskat';
 
   return (
-    <div className="app skat-app">
+    <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
         <h1>{title}</h1>
         <div className="info" />
@@ -124,6 +125,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
           prefs={appPrefs}
           update={updateApp}
           only={SKAT_SETTINGS}
+          gameKeys="karten kartengroesse handkarten gross groesser blatt monitor"
           onClose={() => setSettingsOpen(false)}
           game={
             <>
@@ -135,6 +137,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
                   </button>
                 ))}
               </div>
+              <CardSizeRow prefs={prefs} update={updatePrefs} />
               {game === 'skat' && (
                 <Check checked={prefs.tips} onChange={(tips) => updatePrefs({ tips })}>Knopf „💡 Tipp“ zeigen</Check>
               )}
