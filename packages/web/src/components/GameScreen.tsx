@@ -22,7 +22,7 @@ import {
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
 import { isSpectator } from '../table-logic';
-import { type Speed, type TableControl, actorOf, gameKeyOf, isWatching, levelTargets, nextLevelOf } from '../useTable';
+import { type TableControl, actorOf, gameKeyOf, isWatching, levelTargets, nextLevelOf } from '../useTable';
 import { computeBotAction } from '../bot-client';
 import { SpeakerIcon } from './SpeakerIcon';
 import { announcementLabel } from '../labels';
@@ -44,7 +44,7 @@ import { Final, LastReport, Result } from './Results';
 import { Scores } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
 import { QuitAlone, QuitVote } from './QuitVote';
-import { LEVEL_LABEL } from './Setup';
+import { LEVEL_LABEL, LevelSelect } from './Setup';
 import { ShareButton } from './Share';
 import { sharedFromTable } from '../share';
 import { Trick } from './TrickArea';
@@ -55,6 +55,7 @@ import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
 import { GearIcon } from './icons';
+import { Select, labelled } from './Field';
 
 /** Besonderheiten am Tisch während des Tutorials. */
 export interface TutorialTableOptions {
@@ -359,27 +360,17 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
     <>
       <label className="field">
         Tempo
-        <select value={speed} onChange={(e) => setSpeed(e.target.value as Speed)}>
-          <option value="langsam">langsam</option>
-          <option value="normal">normal</option>
-          <option value="schnell">schnell</option>
-        </select>
+        <Select value={speed} options={(['langsam', 'normal', 'schnell'] as const).map((x) => [x, x])} onChange={setSpeed} />
       </label>
       {!tutorial && !daily && (byVote || !ctl.remote) && bots.length > 0 && (
         <>
           <label className="field">
             Spielstärke {bots.length > 1 ? '(alle Computer)' : `(${table.session.players[bots[0]!]!.name})`}
-            <select
-              value={sameLevel ?? ''}
-              onChange={(e) => e.target.value && setLevel(bots.length > 1 ? -1 : bots[0]!, e.target.value as BotLevel)}
-            >
-              {sameLevel === null && <option value="">gemischt</option>}
-              {BOT_LEVELS.map((b) => (
-                <option key={b} value={b}>
-                  {LEVEL_LABEL[b]}
-                </option>
-              ))}
-            </select>
+            <Select<BotLevel | null>
+              value={sameLevel}
+              options={[...(sameLevel === null ? [[null, 'gemischt'] as const] : []), ...labelled(BOT_LEVELS, LEVEL_LABEL)]}
+              onChange={(l) => l && setLevel(bots.length > 1 ? -1 : bots[0]!, l)}
+            />
           </label>
           {bots.length > 1 && (
             <details className="levels-each" open={sameLevel === null}>
@@ -387,13 +378,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               {bots.map((i) => (
                 <label key={i} className="field">
                   {table.session.players[i]!.name}
-                  <select value={shownLevel(i)} onChange={(e) => setLevel(i, e.target.value as BotLevel)}>
-                    {BOT_LEVELS.map((b) => (
-                      <option key={b} value={b}>
-                        {LEVEL_LABEL[b]}
-                      </option>
-                    ))}
-                  </select>
+                  <LevelSelect level={shownLevel(i)} onChange={(l) => setLevel(i, l)} />
                 </label>
               ))}
             </details>

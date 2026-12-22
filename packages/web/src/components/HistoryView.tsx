@@ -3,6 +3,7 @@ import { importArchived, loadArchive, type ArchivedRound } from '../persist';
 import { archivedToLegacy, dateFromLegacyFilename, formatLegacy, legacyFilename, legacyToArchived, parseLegacy, type LegacyReport } from '../legacy-report';
 import { saveFile } from './Share';
 import { LineChart, type ChartSeries } from './LineChart';
+import { Select } from './Field';
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
 const num = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
@@ -187,13 +188,7 @@ function LegacyImport({ onImported }: { onImported: (ok: boolean) => void }) {
           </p>
           <label className="field">
             Wer davon bist du?
-            <select value={me} onChange={(e) => setMe(Number(e.target.value))}>
-              {file.report.players.map((n, i) => (
-                <option key={i} value={i}>
-                  {n}
-                </option>
-              ))}
-            </select>
+            <Select value={me} options={file.report.players.map((n, i) => [i, n])} onChange={setMe} />
           </label>
           <div className="row end">
             <button

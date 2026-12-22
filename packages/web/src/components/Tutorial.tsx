@@ -11,6 +11,7 @@ import { SpeakerIcon } from './SpeakerIcon';
 import { SettingsButton } from './Settings';
 import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, type SpeechPart, companionById, loadCompanion, saveCompanion, speak } from '../companions';
 import { speechSupported as canSpeak, stopSpeaking } from '../speech';
+import { Check } from './Field';
 
 /** Zeichnung einer Begleitfigur. Die SVG-Inhalte sind feste Daten aus companions.ts. */
 export function Avatar({ c, className }: { c: Companion; className?: string }) {
@@ -55,10 +56,9 @@ function CompanionPicker({ choice, onPick }: { choice: CompanionChoice | null; o
       </div>
       <div className="row end companion-foot">
         {canSpeak() && (
-          <label className="check">
-            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+          <Check checked={auto} onChange={setAuto}>
             Texte automatisch vorlesen
-          </label>
+          </Check>
         )}
         <button onClick={() => setDialects((d) => !d)}>{dialects ? 'Hochdeutsche Figuren' : 'Figuren mit Dialekt'}</button>
         <button onClick={() => onPick({ id: null, autoRead: false })}>Ohne Begleiter</button>
@@ -506,14 +506,12 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
       onNewRound={onDone}
       tools={
         <>
-          <label className="check small-check">
-            <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
+          <Check className="small-check" checked={open} onChange={setOpen}>
             Karten offen
-          </label>
-          <label className="check small-check">
-            <input type="checkbox" checked={showTips} onChange={(e) => setShowTips(e.target.checked)} />
+          </Check>
+          <Check className="small-check" checked={showTips} onChange={setShowTips}>
             Tipps
-          </label>
+          </Check>
         </>
       }
       menu={tools}

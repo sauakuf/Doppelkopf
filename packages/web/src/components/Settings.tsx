@@ -14,6 +14,7 @@ import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick,
 import { GearIcon } from './icons';
 import { usePwa } from '../pwa';
 import { search } from '../setting-search';
+import { Check, Select } from './Field';
 
 type Update = (p: Partial<Prefs>) => void;
 
@@ -127,20 +128,11 @@ export function Settings({ prefs, update, onClose, game, only, tipsBlocked = fal
           </h3>
           {game}
           {!only && (
-            <label className="check">
-              <input type="checkbox" checked={prefs.notifySound} onChange={(e) => update({ notifySound: e.target.checked })} />
-              <span>Ton bei Ansagen</span>
-            </label>
+            <Check checked={prefs.notifySound} onChange={(notifySound) => update({ notifySound })}>Ton bei Ansagen</Check>
           )}
           <label className="field">
             Schriftgröße
-            <select value={prefs.textScale} onChange={(e) => update({ textScale: Number(e.target.value) })}>
-              {TEXT_SCALES.map((t) => (
-                <option key={t} value={t}>
-                  {t} %
-                </option>
-              ))}
-            </select>
+            <Select value={prefs.textScale} options={TEXT_SCALES.map((t) => [t, `${t} %`])} onChange={(textScale) => update({ textScale })} />
           </label>
         </section>
       )}
@@ -416,13 +408,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       body: (
         <label className="field">
           Abrechnung öffnen nach
-          <select value={prefs.reportDelaySec} onChange={(e) => update({ reportDelaySec: Number(e.target.value) })}>
-            {REPORT_DELAYS.map((s) => (
-              <option key={s} value={s}>
-                {s} Sekunde{s === 1 ? '' : 'n'}
-              </option>
-            ))}
-          </select>
+          <Select value={prefs.reportDelaySec} options={REPORT_DELAYS.map((s) => [s, `${s} Sekunde${s === 1 ? '' : 'n'}`])} onChange={(reportDelaySec) => update({ reportDelaySec })} />
         </label>
       ),
     },
@@ -450,13 +436,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       body: (
         <label className="field">
           Karten sperren für
-          <select value={prefs.blockSeconds} onChange={(e) => update({ blockSeconds: Number(e.target.value) })}>
-            {[0, 1, 2, 3, 4, 5].map((s) => (
-              <option key={s} value={s}>
-                {s === 0 ? 'gar nicht' : `${s} Sekunde${s === 1 ? '' : 'n'}`}
-              </option>
-            ))}
-          </select>
+          <Select value={prefs.blockSeconds} options={[0, 1, 2, 3, 4, 5].map((s) => [s, s === 0 ? 'gar nicht' : `${s} Sekunde${s === 1 ? '' : 'n'}`])} onChange={(blockSeconds) => update({ blockSeconds })} />
         </label>
       ),
     },
@@ -483,13 +463,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
           ).map(([key, label]) => (
             <label key={key} className="field">
               {label}
-              <select value={prefs[key]} onChange={(e) => update({ [key]: Number(e.target.value) })}>
-                {REMIND_STEPS.map((s) => (
-                  <option key={s} value={s}>
-                    {s === 0 ? 'aus' : s < 60 ? `nach ${s} Sekunden` : `nach ${s / 60} Minute${s === 60 ? '' : 'n'}`}
-                  </option>
-                ))}
-              </select>
+              <Select value={prefs[key]} options={REMIND_STEPS.map((s) => [s, s === 0 ? 'aus' : s < 60 ? `nach ${s} Sekunden` : `nach ${s / 60} Minute${s === 60 ? '' : 'n'}`])} onChange={(s) => update({ [key]: s })} />
             </label>
           ))}
         </>
@@ -624,13 +598,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
               {check('speechWait', 'Computer warten, bis fertig vorgelesen ist')}
               <label className="field">
                 Sprechtempo
-                <select value={prefs.speechRate} onChange={(e) => update({ speechRate: Number(e.target.value) })}>
-                  {SPEECH_RATES.map((r) => (
-                    <option key={r.rate} value={r.rate}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
+                <Select value={prefs.speechRate} options={SPEECH_RATES.map((r) => [r.rate, r.name])} onChange={(speechRate) => update({ speechRate })} />
               </label>
             </div>
           )}

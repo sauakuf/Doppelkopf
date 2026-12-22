@@ -3,6 +3,7 @@ import { RATING_START } from '@doppelkopf/engine';
 import { type Account, liga, loadAccount, login, loginLink, saveAccount } from '../account';
 import { RatingChart, RatingTable, fmtRating as fmt } from './RatingView';
 import { seriesStyle, type SeriesStyle } from './LineChart';
+import { Select } from './Field';
 
 
 interface Member {
@@ -145,33 +146,23 @@ function LoggedIn({ account, onLogout, game }: { account: Account; onLogout: () 
       <div className="row league-pick">
         <label className="field">
           Wertung
-          <select
+          <Select
             value={view}
-            onChange={(e) => {
-              setView(e.target.value);
+            options={[['global', 'Global (alle Konten)'], ...(groups ?? []).map((g) => [g.id, `Gruppe ${g.name}`] as const)]}
+            onChange={(v) => {
+              setView(v);
               setSeason(null);
             }}
-          >
-            <option value="global">Global (alle Konten)</option>
-            {groups?.map((g) => (
-              <option key={g.id} value={g.id}>
-                Gruppe {g.name}
-              </option>
-            ))}
-          </select>
+          />
         </label>
         {group && (
           <label className="field">
             Zeitraum
-            <select value={String(season ?? group.season)} onChange={(e) => setSeason(e.target.value === 'dauer' ? 'dauer' : Number(e.target.value))}>
-              {Array.from({ length: group.season }, (_, i) => group.season - i).map((n) => (
-                <option key={n} value={n}>
-                  Saison {n}
-                  {n === group.season ? ' (läuft)' : ''}
-                </option>
-              ))}
-              <option value="dauer">Dauerwertung</option>
-            </select>
+            <Select<number | 'dauer'>
+              value={season ?? group.season}
+              options={[...Array.from({ length: group.season }, (_, i) => group.season - i).map((n) => [n, `Saison ${n}${n === group.season ? ' (läuft)' : ''}`] as const), ['dauer', 'Dauerwertung']]}
+              onChange={setSeason}
+            />
           </label>
         )}
       </div>

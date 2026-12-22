@@ -391,7 +391,7 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
     const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
     return chance !== null && chance >= BOT_TUNING.soloKontraWin - adj * 0.1 ? { type: 'announce', seat, level: 're-kontra' } : null;
   }
-  const { trumps: realTrumps, high, aces } = handStrength(state, seat);
+  const { trumps: realTrumps, high } = handStrength(state, seat);
   const trumps = realTrumps + adj;
   const opponentsAnnounced = state.announcements.some((a) => a.party !== party);
 

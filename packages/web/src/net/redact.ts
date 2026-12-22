@@ -1,4 +1,4 @@
-import { type Card, type GameAction, type GameState, type Reservation, type Seat, SEATS, knownParty } from '@doppelkopf/engine';
+import { type Card, type GameAction, type GameState, type Reservation, type Seat, SEATS, allPlays, knownParty } from '@doppelkopf/engine';
 import type { Table } from '../useTable';
 import type { Look } from './protocol';
 

@@ -1,11 +1,12 @@
 /** Bausteine des Online-Warteraums, gemeinsam für Doppelkopf und Skat. */
 import { type ReactNode, useState } from 'react';
-import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type RuleSet, tableSize } from '@doppelkopf/engine';
+import { type BotLevel, BOT_LEVELS, type RuleSet, tableSize } from '@doppelkopf/engine';
 import type { NetConfig } from '../net/transport';
 import { withOwnTag } from '../own-rules';
 import type { OnlineSetup } from '../table-logic';
 import type { OnlineSession } from './Online';
-import { LEVEL_LABEL, LevelHelp, STYLE_LABEL, SeatsField } from './Setup';
+import { Check, Select } from './Field';
+import { LevelHelp, LevelSelect, SeatsField, StyleSelect } from './Setup';
 import { RulesEditor } from './RulesEditor';
 import { PRESETS } from '../rules';
 
@@ -84,14 +85,12 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
               {n}
               {i === 0 ? ' (du)' : ''}
             </span>
-            <label className="check small">
-              <input type="checkbox" checked={choice.winChance.includes(n)} onChange={(e) => set({ winChance: toggle(choice.winChance, n, e.target.checked) })} />
+            <Check className="small" checked={choice.winChance.includes(n)} onChange={(on) => set({ winChance: toggle(choice.winChance, n, on) })}>
               Gewinnchance
-            </label>
-            <label className="check small">
-              <input type="checkbox" checked={choice.tips.includes(n)} onChange={(e) => set({ tips: toggle(choice.tips, n, e.target.checked) })} />
+            </Check>
+            <Check className="small" checked={choice.tips.includes(n)} onChange={(on) => set({ tips: toggle(choice.tips, n, on) })}>
               Tipps
-            </label>
+            </Check>
           </li>
         ))}
         {Array.from({ length: seats - names.length }, (_, i) => (
@@ -104,42 +103,18 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
       <SeatsField seats={seats} min={names.length} onChange={(n) => set({ seats: n })} />
       <label className="field">
         Zeitlimit je Zug
-        <select value={choice.moveTime} onChange={(e) => set({ moveTime: Number(e.target.value) })}>
-          {[0, 30, 60, 120].map((x) => (
-            <option key={x} value={x}>
-              {x === 0 ? 'aus' : `${x} s, dann zieht der Computer`}
-            </option>
-          ))}
-        </select>
+        <Select value={choice.moveTime} options={[0, 30, 60, 120].map((x) => [x, x === 0 ? 'aus' : `${x} s, dann zieht der Computer`])} onChange={(moveTime) => set({ moveTime })} />
       </label>
       <label className="field">
         Runden
-        <select value={choice.rounds} onChange={(e) => set({ rounds: Number(e.target.value) })}>
-          {[1, 2, 3, 4, 5, 6, 8, 10].map((r) => (
-            <option key={r} value={r}>
-              {r} ({r * seats} Spiele)
-            </option>
-          ))}
-        </select>
+        <Select value={choice.rounds} options={[1, 2, 3, 4, 5, 6, 8, 10].map((r) => [r, `${r} (${r * seats} Spiele)`])} onChange={(rounds) => set({ rounds })} />
       </label>
       {names.length < seats && (
         <>
           <label className="field">
             Computer
-            <select value={choice.level} onChange={(e) => set({ level: e.target.value as BotLevel })}>
-              {levels.map((b) => (
-                <option key={b} value={b}>
-                  {LEVEL_LABEL[b]}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Spielweise der Computer" value={choice.style} onChange={(e) => set({ style: e.target.value as BotStyle })}>
-              {BOT_STYLES.map((x) => (
-                <option key={x} value={x}>
-                  {STYLE_LABEL[x]}
-                </option>
-              ))}
-            </select>
+            <LevelSelect level={choice.level} levels={levels} onChange={(level) => set({ level })} />
+            <StyleSelect label="Spielweise der Computer" style={choice.style} onChange={(style) => set({ style })} />
           </label>
           <LevelHelp levels={levels} />
         </>

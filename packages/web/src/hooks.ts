@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { type Contract, type GameState, type Party } from '@doppelkopf/engine';
+import { type Contract, type GameState, type Party, allPlays } from '@doppelkopf/engine';
 import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
 import { PrefsCtx } from './prefs-context';

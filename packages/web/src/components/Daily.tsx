@@ -12,6 +12,7 @@ import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
 import { AccountSetup } from './LeagueView';
 import { TextShareButton } from './Share';
+import { Select } from './Field';
 
 /** So viele Tage zurück lassen sich die Ergebnisse ansehen. */
 const DAYS_BACK = 6;
@@ -76,13 +77,7 @@ function DailyResults({ today, onClose, onGame, onPlay }: { today: string; onClo
     <Dialog title="Blatt des Tages" onClose={onClose}>
       <label className="field">
         Tag
-        <select value={day} onChange={(e) => setDay(e.target.value)}>
-          {days.map((d) => (
-            <option key={d} value={d}>
-              {dayName(d)}
-            </option>
-          ))}
-        </select>
+        <Select value={day} options={days.map((d) => [d, dayName(d)])} onChange={setDay} />
       </label>
       {mine ? (
         <>
@@ -163,14 +158,7 @@ function Board({ server, account, day, today }: { server: string; account: Accou
       {groups.length > 0 && (
         <label className="field">
           Vergleich mit
-          <select value={group} onChange={(e) => setGroup(e.target.value)}>
-            <option value="">allen</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                Gruppe {g.name}
-              </option>
-            ))}
-          </select>
+          <Select value={group} options={[['', 'allen'], ...groups.map((g) => [g.id, `Gruppe ${g.name}`] as const)]} onChange={setGroup} />
         </label>
       )}
       {sendError && !error && <p className="small error">Dein Ergebnis ist noch nicht in der Liste: {sendError}</p>}

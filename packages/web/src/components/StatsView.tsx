@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { type ModeStats, type PlayerStats, type StatMode, STAT_MODES, totalOf } from '@doppelkopf/engine';
+import { Select, labelled } from './Field';
 
 const MODE_LABEL: Record<StatMode, string> = {
   normal: 'Normalspiel',
@@ -31,14 +32,7 @@ export function StatsView({ stats }: { stats: readonly PlayerStats[] }) {
     <div className="stats">
       <label className="field">
         Spielart
-        <select value={mode} onChange={(e) => setMode(e.target.value as StatMode | 'alle')}>
-          <option value="alle">Alle Spielarten</option>
-          {STAT_MODES.map((m) => (
-            <option key={m} value={m}>
-              {MODE_LABEL[m]}
-            </option>
-          ))}
-        </select>
+        <Select<StatMode | 'alle'> value={mode} options={[['alle', 'Alle Spielarten'], ...labelled(STAT_MODES, MODE_LABEL)]} onChange={setMode} />
       </label>
       {rows.length === 0 ? (
         <p className="small">Noch keine Spiele in dieser Spielart.</p>

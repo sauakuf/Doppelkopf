@@ -1,7 +1,8 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
+import { type GameAction, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
+import { Check } from '../../components/Field';
 import { GearMenu } from '../../components/GameScreen';
 import { AwayBar, ClientNetNote } from '../../components/AwayBar';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
@@ -15,7 +16,7 @@ import { SKAT_DECKS } from './cards';
 import { ReizHilfe } from './ReizHilfe';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
-import { SKAT_LEVEL_LABEL, SKAT_VARIANTS, SkatRulesEditor, loadSetup } from './SkatSetup';
+import { RoundsField, SkatLevelSelect, SkatRulesEditor, VariantChoice, loadSetup } from './SkatSetup';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 import { type OnlineSkatTable, SkatHostCore, maxHumans, newOnlineSkatTable } from './skat-online';
 import { listId, recordSkatList } from './skat-stats';
@@ -52,10 +53,7 @@ export function SkatOnlineFrame({ title = 'Skat', code, onSheet, onHelp, leaveLa
             </div>
             {title === 'Skat' && (
               <>
-                <label className="check">
-                  <input type="checkbox" checked={prefs.bidInput} onChange={(e) => updatePrefs({ bidInput: e.target.checked })} />
-                  <span>Beim Reizen Zahl eintippen</span>
-                </label>
+                <Check checked={prefs.bidInput} onChange={(bidInput) => updatePrefs({ bidInput })}>Beim Reizen Zahl eintippen</Check>
                 {onHelp && <button onClick={onHelp}>Reizhilfe</button>}
                 <button onClick={() => setStats(true)}>Statistik</button>
               </>
@@ -77,14 +75,7 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
   const seats = Math.max(places, names.length);
   return (
     <>
-      <div className="choices" role="group" aria-label="Tisch">
-        {SKAT_VARIANTS.map((v) => (
-          <button key={v.id} type="button" className="choice" aria-pressed={variant === v.id} onClick={() => setSetup({ ...setup, variant: v.id })}>
-            <b>{v.name}</b>
-            <span className="small">{v.text}</span>
-          </button>
-        ))}
-      </div>
+      <VariantChoice variant={variant} onChange={(v) => setSetup({ ...setup, variant: v })} />
       <h3 className="sub">Am Tisch</h3>
       <ol className="lobby">
         {names.map((n, i) => (
@@ -101,32 +92,14 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
         {variant === 'normal' && names.length === 3 && <li className="small">frei: noch ein Mensch (zu viert setzt der Geber aus)</li>}
       </ol>
       {names.length > maxHumans(variant) && <p className="small re">Zu dritt spielen höchstens vier Menschen. Wählt „Zu fünft“ oder einer geht.</p>}
-      <label className="field">
-        Runden
-        <select value={setup.rounds} onChange={(e) => setSetup({ ...setup, rounds: Number(e.target.value) })}>
-          {[2, 4, 8, 12].map((n) => (
-            <option key={n} value={n}>
-              {n} ({n * seats} Spiele)
-            </option>
-          ))}
-        </select>
-      </label>
+      <RoundsField rounds={setup.rounds} seats={seats} onChange={(rounds) => setSetup({ ...setup, rounds })} />
       {names.length < places && (
         <label className="field">
           Computer
-          <select value={level} onChange={(e) => setLevel(e.target.value as SkatBotLevel)}>
-            {SKAT_BOT_LEVELS.map((b) => (
-              <option key={b} value={b}>
-                {SKAT_LEVEL_LABEL[b]}
-              </option>
-            ))}
-          </select>
+          <SkatLevelSelect level={level} onChange={setLevel} />
         </label>
       )}
-      <label className="check">
-        <input type="checkbox" checked={tips} onChange={(e) => setTips(e.target.checked)} />
-        <span>Tipps erlaubt (Knopf „💡 Tipp“ für alle)</span>
-      </label>
+      <Check checked={tips} onChange={setTips}>Tipps erlaubt (Knopf „💡 Tipp“ für alle)</Check>
       <h3 className="sub">Regeln</h3>
       <SkatRulesEditor variant={variant} rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
     </>

@@ -46,6 +46,7 @@ import { LevelMenu } from '../../components/LevelMenu';
 import { useBotLoop, useLastCard } from './useBotLoop';
 import { TrickZone, shownTrick } from './TrickZone';
 import { type SkatTip, skatTip } from './skat-tips';
+import { Check, Select } from '../../components/Field';
 
 export function CardImg({ card, deck, className }: { card: Card; deck: SkatDeck; className?: string }) {
   return <img className={className} src={skatCardSrc(card, deck)} alt="" draggable={false} />;
@@ -610,14 +611,7 @@ function DeclarePanel({ g, h, act, deck, onBack }: { g: GameState; h: Seat; act:
         (calls.length > 0 ? (
           <label className="field">
             Partner (bekommt halb so viele Punkte)
-            <select value={d.ruf ?? ''} onChange={(e) => setRuf((e.target.value || null) as Suit | null)}>
-              <option value="">keiner, ich spiele allein</option>
-              {calls.map((s) => (
-                <option key={s} value={s}>
-                  wer {skatCardLabel({ suit: s, rank: 'A' }, deck)} hat
-                </option>
-              ))}
-            </select>
+            <Select<Suit | null> value={d.ruf ?? null} options={[[null, 'keiner, ich spiele allein'], ...calls.map((s) => [s, `wer ${skatCardLabel({ suit: s, rank: 'A' }, deck)} hat`] as const)]} onChange={setRuf} />
           </label>
         ) : (
           <p className="small">{hand ? 'Hand spielt man allein.' : isNull ? 'Null spielt man allein.' : 'Du kannst kein Ass rufen und spielst allein.'}</p>
@@ -625,16 +619,9 @@ function DeclarePanel({ g, h, act, deck, onBack }: { g: GameState; h: Seat; act:
       {(hand || isNull) && (
         <div className="row" role="group" aria-label="Zusätze">
           {hand && !isNull && (
-            <select aria-label="Ansage" value={ouvert ? 'schwarz' : level} disabled={ouvert} onChange={(e) => setLevel(e.target.value as typeof level)}>
-              <option value="">ohne Ansage</option>
-              <option value="schneider">Schneider angesagt</option>
-              <option value="schwarz">Schwarz angesagt</option>
-            </select>
+            <Select aria-label="Ansage" value={ouvert ? 'schwarz' : level} disabled={ouvert} options={[['', 'ohne Ansage'], ['schneider', 'Schneider angesagt'], ['schwarz', 'Schwarz angesagt']]} onChange={setLevel} />
           )}
-          <label className="check">
-            <input type="checkbox" checked={ouvert} onChange={(e) => setOuvert(e.target.checked)} />
-            <span>ouvert (offen)</span>
-          </label>
+          <Check checked={ouvert} onChange={setOuvert}>ouvert (offen)</Check>
         </div>
       )}
       <p className="small">

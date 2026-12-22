@@ -4,6 +4,7 @@ import { ArmutLine } from './ArmutLine';
 import { Badges } from './Seats';
 import { cardSrc } from '../table-info';
 import { type GameReview, choiceGain, choiceMain } from '../review';
+import { Check } from './Field';
 
 /** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs. */
 const CARD_MS = 500;
@@ -263,9 +264,9 @@ export function Replay({
               </button>
             ))}
             {!!tips.review?.plays.length && (
-              <label className="check">
-                <input type="checkbox" checked={tips.autoPause} onChange={(e) => tips.setAutoPause(e.target.checked)} /> Bei Tipp anhalten
-              </label>
+              <Check checked={tips.autoPause} onChange={tips.setAutoPause}>
+                Bei Tipp anhalten
+              </Check>
             )}
           </div>
         )}

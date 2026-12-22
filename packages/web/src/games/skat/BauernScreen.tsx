@@ -24,6 +24,7 @@ import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
 import { TrickZone, shownTrick } from './TrickZone';
 import { useBotLoop, useLastCard } from './useBotLoop';
+import { Select } from '../../components/Field';
 
 /** Vor der Ansage sind nur die ersten vier offenen Karten jedes Spielers ausgeteilt. */
 const visibleTop = (g: BauernTable['game'], i: number): boolean => g.phase !== 'declare' || i < 4;
@@ -180,13 +181,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
       </button>
       <label>
         Noch{' '}
-        <select aria-label="Weitere Spiele" value={more} onChange={(e) => setMore(Number(e.target.value))}>
-          {BAUERN_MORE_GAMES.map((n) => (
-            <option key={n} value={n}>
-              {n} Spiele
-            </option>
-          ))}
-        </select>
+        <Select aria-label="Weitere Spiele" value={more} options={BAUERN_MORE_GAMES.map((n) => [n, `${n} Spiele`])} onChange={setMore} />
       </label>
       <button onClick={() => onMore(more)}>Doch weiterspielen</button>
     </div>

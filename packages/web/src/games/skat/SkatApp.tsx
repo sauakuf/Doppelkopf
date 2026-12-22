@@ -25,6 +25,7 @@ import {
   saveBauernTable,
   saveSkatTable,
 } from './skat-table';
+import { Check } from '../../components/Field';
 
 const TUTORIAL_SEEN = 'skat.tutorial.v1';
 
@@ -121,16 +122,10 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Exclude<Ga
                 ))}
               </div>
               {game === 'skat' && (
-                <label className="check">
-                  <input type="checkbox" checked={prefs.tips} onChange={(e) => updatePrefs({ tips: e.target.checked })} />
-                  <span>Knopf „💡 Tipp“ zeigen</span>
-                </label>
+                <Check checked={prefs.tips} onChange={(tips) => updatePrefs({ tips })}>Knopf „💡 Tipp“ zeigen</Check>
               )}
               {game === 'skat' && (
-                <label className="check">
-                  <input type="checkbox" checked={prefs.bidInput} onChange={(e) => updatePrefs({ bidInput: e.target.checked })} />
-                  <span>Beim Reizen Zahl eintippen</span>
-                </label>
+                <Check checked={prefs.bidInput} onChange={(bidInput) => updatePrefs({ bidInput })}>Beim Reizen Zahl eintippen</Check>
               )}
               <div className="gear-row" role="group" aria-label="Tempo der Computer">
                 <span className="small">Tempo:</span>
