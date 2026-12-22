@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { freshStart, playUntil } from './helpers';
+import { fastBots, freshStart, playUntil } from './helpers';
 
 // Zugang wie in den Apps (anderer Ursprung als der Server, deshalb Prüfwert statt Cookie).
 const SERVER = 'http://127.0.0.1:8799';
@@ -26,6 +26,7 @@ test('Blatt des Tages: spielen, neu laden, Ergebnis mit anderen vergleichen', as
   await expect(page.locator('button.card')).toHaveCount(cards);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/spiel-${info.project.name}.png` });
 
+  await fastBots(page);
   const compare = page.getByRole('button', { name: 'Ergebnisse vergleichen' });
   await playUntil(page, () => compare.isVisible());
   await compare.click();

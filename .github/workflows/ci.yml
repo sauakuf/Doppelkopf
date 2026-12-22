@@ -1,6 +1,8 @@
 # Bei jedem Push: Tests und Typprüfung, danach eine Android-Test-App (Debug-APK)
 # als Download am Workflow-Lauf. Auf main zusätzlich Bereitstellung bei Cloudflare,
 # sobald die Repo-Secrets CLOUDFLARE_API_TOKEN und CLOUDFLARE_ACCOUNT_ID eingetragen sind.
+# Pull Requests aus diesem Repo testet schon der Push-Lauf (gleicher Commit); der pull_request-Lauf
+# arbeitet deshalb nur bei Pull Requests aus Forks.
 name: CI
 
 on:
@@ -11,9 +13,15 @@ on:
 permissions:
   contents: read
 
+# Ein neuer Push auf denselben Branch bricht den überholten Lauf ab, auf main läuft jeder zu Ende.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Tests
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -27,8 +35,13 @@ jobs:
 
   e2e:
     name: Browser-Tests (Playwright)
-    needs: test
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
@@ -36,13 +49,16 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Ohne --with-deps: Die Systembibliotheken sind auf ubuntu-latest schon da, und das Nachladen über apt
+      # kann hängen. Klemmt der Schritt trotzdem, bricht er nach 5 Minuten ab statt zu blockieren.
+      - run: npx playwright install --only-shell chromium
         working-directory: packages/web
-      - run: npm run e2e -w @doppelkopf/web
+        timeout-minutes: 5
+      - run: npm run e2e -w @doppelkopf/web -- --shard=${{ matrix.teil }}/2
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-ergebnisse
+          name: playwright-ergebnisse-${{ matrix.teil }}
           path: packages/web/test-results
           retention-days: 7
 

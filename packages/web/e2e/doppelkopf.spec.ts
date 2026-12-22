@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { freshStart, playUntil } from './helpers';
+import { fastBots, freshStart, playUntil } from './helpers';
 
 test.describe('Doppelkopf', () => {
   test('Startseite: Tisch mit vier Spielern und 12 Karten auf der Hand', async ({ page }) => {
@@ -14,6 +14,7 @@ test.describe('Doppelkopf', () => {
 
   test('ein ganzes Spiel gegen drei Computer bis zur Abrechnung', async ({ page }) => {
     await freshStart(page);
+    await fastBots(page);
     const result = page.getByRole('button', { name: 'Abrechnung zeigen' });
     await playUntil(page, () => result.isVisible());
     await result.click();
@@ -22,6 +23,7 @@ test.describe('Doppelkopf', () => {
 
   test('nach dem Rundenende doch weiterspielen', async ({ page }) => {
     await freshStart(page);
+    await fastBots(page);
     await page.getByLabel('Menü und Einstellungen').click();
     await page.getByRole('button', { name: 'Ich möchte aufhören' }).click();
     await page.getByRole('button', { name: /Nach diesem Spiel/ }).click();

@@ -18,6 +18,16 @@ export async function freshStart(page: Page, prefs: Record<string, unknown> = {}
   if (await skip.isVisible().catch(() => false)) await skip.click();
 }
 
+/** Tempo der Computergegner auf „schnell“ stellen: kürzere Denkpausen, sonst dasselbe Spiel. */
+export async function fastBots(page: Page) {
+  await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: 'Einstellungen' });
+  await dlg.getByRole('combobox', { name: /^Tempo/ }).selectOption('schnell');
+  await page.keyboard.press('Escape');
+  await expect(dlg).toBeHidden();
+}
+
 /** Spielt als Mensch weiter (gesund melden, erste spielbare Karte), bis die Bedingung erfüllt ist. */
 export async function playUntil(page: Page, done: () => Promise<boolean>, maxSteps = 400) {
   for (let i = 0; i < maxSteps; i++) {

@@ -34,9 +34,6 @@ export async function upgradeBeta(): Promise<void> {
   if (t) saveBeta({ server: a.server, key: t, hashed: true });
 }
 
-/** Vorschlag für die Serveradresse in der App (beim Bauen über VITE_SERVER_URL). */
-export const DEFAULT_SERVER: string = (import.meta.env.VITE_SERVER_URL as string | undefined) || 'https://doppelkopf.dokotisch.workers.dev';
-
 export const isNativeApp = (): boolean => {
   try {
     return Capacitor.isNativePlatform();
