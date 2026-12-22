@@ -5,6 +5,8 @@ import type { NetConfig, Way } from './net/transport';
 export interface TableLink {
   code: string;
   way: Way;
+  /** Server des Tisches, wenn es nicht der ist, der diese Seite ausliefert (Einladung in der Android-/iOS-App). */
+  server?: string;
 }
 
 /**

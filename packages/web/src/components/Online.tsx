@@ -8,6 +8,8 @@ import { hidden } from '../net/useHostRoom';
 import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
 import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
 import { CARD_GAMES, type CardGame, type Look, canWatch, newRoomCode, normalizeCode } from '../net/protocol';
+import { friendsServer } from '../friends';
+import { FriendsButton, FriendsDialog } from './Friends';
 import { type TableLink, parseTableLink } from '../table-link';
 import { pushHello, sendPush, showLocalNotice } from '../push';
 
@@ -53,8 +55,8 @@ export function JoinByLink({ link, onClose, onReady }: { link: TableLink; onClos
     unlockSound();
     setError(null);
     setBusy('Verbinde …');
-    // Der Link führt immer auf den Server, der auch diese Seite ausliefert. Die eigene Wahl unter „Online spielen“ bleibt.
-    const { cfg } = netConfig(link.way, link.way === 'server' ? location.origin : c.serverUrl);
+    // Der Link führt auf den Server, der auch diese Seite ausliefert (eine Einladung in der App nennt ihren Server). Die eigene Wahl unter „Online spielen“ bleibt.
+    const { cfg } = netConfig(link.way, link.way === 'server' ? (link.server ?? location.origin) : c.serverUrl);
     const until = Date.now() + HOST_WAIT_MS;
     while (open.current) {
       try {
@@ -120,6 +122,7 @@ export function JoinByLink({ link, onClose, onReady }: { link: TableLink; onClos
 export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: () => void; onReady: (s: OnlineSession) => void; initialCode?: string; game?: CardGame }) {
   const [c, setC] = useState(loadOnline);
   const [code, setCode] = useState(initialCode ?? '');
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const update = (x: Partial<OnlineChoice>) => {
@@ -193,7 +196,9 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
       setBusy(null);
     }
   };
+  const friendsAt = friendsServer(cfg);
   const serverMissing = c.way === 'server' && !c.serverUrl.trim();
+  if (friendsOpen && friendsAt) return <FriendsDialog server={friendsAt} onClose={() => setFriendsOpen(false)} />;
   return (
     <Dialog title={game ? `${CARD_GAMES[game].name} online spielen` : 'Online spielen'} onClose={busy ? undefined : onClose}>
       {embedded && (
@@ -250,6 +255,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         <button className="primary" disabled={!name || !!busy || serverMissing} onClick={() => void host()}>
           Tisch eröffnen
         </button>
+        {friendsAt && <FriendsButton onClick={() => setFriendsOpen(true)} />}
       </div>
       <div className="row">
         <input

@@ -1208,3 +1208,18 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.stiche .me { gap: 2px; }
   .table.stiche.bidding .st-trump .small, .table.stiche.bidding .status { display: none; }
 }
+
+/* Freunde einladen */
+.friends input { flex: 1 1 160px; min-width: 0; }
+.friend-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 8px 0 14px; }
+.friend-picks .choice { min-height: 52px; padding: 8px 12px; text-align: left; gap: 2px; }
+.friend-picks .choice b { font-size: 1.0625rem; overflow-wrap: anywhere; }
+.friend-picks .choice:disabled { opacity: 1; background: none; }
+.friend-list { list-style: none; margin: 6px 0 12px; padding: 0; }
+.friend-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0; }
+.friend-list li > :first-child { flex: 1 1 130px; overflow-wrap: anywhere; }
+.invite-bar { position: fixed; z-index: 40; left: 50%; translate: -50% 0; top: calc(10px + env(safe-area-inset-top)); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 14px; background: #f6efdf; color: #221d14; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); }
+.invite-bar > span { flex: 1 1 200px; font-weight: 700; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .invite-bar { width: 100%; } .invite-bar > span, .friend-list.ask li > :first-child { flex-basis: 100%; } }
+.invite-bar button { background: #fff; color: #221d14; border-color: rgba(34, 29, 20, 0.3); }
+.invite-bar button.primary { background: #1d5537; border-color: #1d5537; color: #f3ead7; }

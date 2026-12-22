@@ -175,13 +175,13 @@ export function PushSettings() {
   return (
     <>
       <Check checked={p.on} disabled={p.busy || (!p.mode && !p.on)} onChange={(on) => void p.toggle(on)}>
-        Benachrichtigen, wenn ich am Tisch gebraucht werde
+        Benachrichtigen, wenn ich am Tisch gebraucht werde oder Freunde mich einladen
       </Check>
       <p className="small">
         {p.mode === 'app'
-          ? 'Die App meldet sich, wenn du online am Zug bist, „Weiter“ drücken oder abstimmen sollst und sie gerade im Hintergrund liegt. Bei ganz geschlossener App kommt noch nichts.'
+          ? 'Die App meldet sich, wenn du online am Zug bist, „Weiter“ drücken oder abstimmen sollst und sie gerade im Hintergrund liegt. Bei ganz geschlossener App kommt noch nichts, und Einladungen von Freunden siehst du beim Öffnen der App.'
           : p.mode === 'web'
-            ? 'Der Browser meldet sich, wenn du online am Zug bist, „Weiter“ drücken oder abstimmen sollst und die Seite im Hintergrund liegt oder geschlossen ist. Gemeldet wird nach 15 Sekunden und dann erst wieder, wenn du zurück warst.'
+            ? 'Der Browser meldet sich, wenn du online am Zug bist, „Weiter“ drücken oder abstimmen sollst und die Seite im Hintergrund liegt oder geschlossen ist. Gemeldet wird nach 15 Sekunden und dann erst wieder, wenn du zurück warst. Einladungen kommen nur von Freunden und Mitgliedern deiner Gruppen und brauchen ein Spielerkonto.'
             : 'Dieser Browser kann keine Benachrichtigungen (auf dem iPhone erst, wenn die Seite zum Home-Bildschirm hinzugefügt ist).'}
       </p>
       {p.busy && <p className="small">Einen Moment …</p>}

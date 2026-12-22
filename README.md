@@ -364,6 +364,18 @@ Hintergrund liegt oder die Verbindung weg ist; danach erst wieder, wenn man zur�
 - Wer gebraucht wird, rechnet `attentionOf` (table-logic.ts); `HostRoom` (net/room.ts) wartet, prüft und löst
   aus, am Server-Tisch und beim Gastgeber am eigenen Gerät gleich.
 
+## Freunde einladen
+
+Im Warteraum jedes Spiels öffnet „Freunde einladen“ die Freundesliste; ein Tippen auf einen Namen schickt eine
+Benachrichtigung mit dem Link zum Tisch. Beide brauchen ein Spielerkonto auf demselben Server. Ist die App offen oder wird sie
+innerhalb einer Stunde geöffnet, steht die Einladung oben als Leiste (`InviteBar`), auch ohne eingeschaltete Benachrichtigungen
+und in der Android-/iOS-App. Verwaltet wird die Liste unter „Online spielen“ → „Freunde“ (`components/Friends.tsx`, `src/friends.ts`).
+
+Schutz vor Belästigung (`server/friends.ts`): Einladen können nur bestätigte Freunde und Mitglieder derselben Gruppe. Eine
+Freundschaftsanfrage löst nie eine Benachrichtigung aus, und nach Ablehnen oder Entfernen kommt vom selben Konto keine neue an. Jede Person
+lässt sich stummschalten, ohne dass sie es erfährt. Höchstens alle 3 Minuten eine Einladung und 10 am Tag je Empfänger, 40 am
+Tag je Absender. Text und Link baut der Server; über `/push/notify` lässt sich keine Einladung verschicken.
+
 ## Entwicklung
 
 ```sh

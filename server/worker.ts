@@ -24,7 +24,7 @@ import type { PushKind } from '../packages/web/src/net/push-texts';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { logServerError } from './errors';
 import { League } from './league';
-import { serverPush } from './push-store';
+import { invitePush, serverPush } from './push-store';
 import { Relay, type RelayTag } from './relay';
 import { CORS, esc, preflight } from './shared';
 import { type ErrorSummary, type StatsDay, logStat, statsPage } from './stats';
@@ -253,8 +253,8 @@ async function statsRoute(req: Request, url: URL, env: Env): Promise<Response> {
 export class RatingsStore {
   private league: League;
 
-  constructor(state: DurableObjectState, _env: Env) {
-    this.league = new League(state.storage.sql);
+  constructor(state: DurableObjectState, env: Env) {
+    this.league = new League(state.storage.sql, invitePush(env.PUSH));
   }
 
   async fetch(req: Request): Promise<Response> {

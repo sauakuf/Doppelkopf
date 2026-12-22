@@ -20,6 +20,7 @@ import { clearTableLink, parseTableLink } from './table-link';
 const loadOnlineStart = () => import('./components/Online');
 const OnlineStart = lazyNamed(loadOnlineStart, 'OnlineStart');
 const JoinByLink = lazyNamed(loadOnlineStart, 'JoinByLink');
+const InviteBar = lazyNamed(() => import('./components/Friends'), 'InviteBar');
 const loadOnlineGame = () => import('./components/OnlineGame');
 const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
 const OnlineClient = lazyNamed(loadOnlineGame, 'OnlineClient');
@@ -138,6 +139,17 @@ export default function App() {
           }
           menu={menu} shareInMenu={false} onNewRound={() => setSetupOpen(true)} />
       )}
+      <Loading>
+        {!link && (
+          <InviteBar
+            busy={!!online}
+            onJoin={(l) => {
+              setOnlineOpen(false);
+              setLink(l);
+            }}
+          />
+        )}
+      </Loading>
       {pickerOpen && (
         <GamePicker
           current={game}

@@ -2,6 +2,9 @@
 import { type ReactNode, useState } from 'react';
 import { type BotLevel, BOT_LEVELS, type RuleSet, tableSize } from '@doppelkopf/engine';
 import type { NetConfig } from '../net/transport';
+import { friendsServer } from '../friends';
+import { CARD_GAMES, type CardGame } from '../net/protocol';
+import { FriendsDialog } from './Friends';
 import { tableLink } from '../table-link';
 import { withOwnTag } from '../own-rules';
 import type { OnlineSetup } from '../table-logic';
@@ -19,6 +22,9 @@ const inviteText = (game: string, code: string, cfg: NetConfig, link: string | n
 /** Kopf des Warteraums: Code zum Weitergeben und Knopf „Link teilen“. */
 export function RoomCode({ s, game, children }: { s: Pick<OnlineSession, 'code' | 'cfg'>; game: 'Doppelkopf' | 'Skat' | 'Bauernskat' | 'Schafkopf' | 'Mau-Mau' | 'Stiche ansagen' | 'Schwimmen'; children?: ReactNode }) {
   const link = tableLink(s.code, s.cfg);
+  const friendsAt = friendsServer(s.cfg);
+  const [inviting, setInviting] = useState(false);
+  const kind = (Object.keys(CARD_GAMES) as CardGame[]).find((g) => CARD_GAMES[g].name === game);
   return (
     <>
       <p>{link ? 'Schick deinen Mitspielern den Link, oder gib ihnen diesen Code:' : 'Gib deinen Mitspielern diesen Code:'}</p>
@@ -27,7 +33,9 @@ export function RoomCode({ s, game, children }: { s: Pick<OnlineSession, 'code' 
       </p>
       <div className="row">
         <TextShareButton title={`${game}-Tisch`} label={link ? 'Link teilen' : 'Einladung teilen'} text={() => inviteText(game, s.code, s.cfg, link)} />
+        {friendsAt && <button onClick={() => setInviting(true)}>Freunde einladen</button>}
       </div>
+      {inviting && friendsAt && <FriendsDialog server={friendsAt} table={{ code: s.code, way: s.cfg.way, ...(kind ? { game: kind } : {}) }} onClose={() => setInviting(false)} />}
       {children}
     </>
   );
