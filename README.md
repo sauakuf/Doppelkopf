@@ -272,6 +272,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   und zeigt bei Tippfehlern die ähnlichste Einstellung (`search` in `src/setting-search.ts`);
   „Tutorial“ bleibt sichtbar, bis die erste Runde zu Ende gespielt ist.
 - Einstellung „Tisch“: Standard oder Kompakt (Gegnerkarten klein und eng gestapelt, kleinerer Stich, mehr Platz für die Hand).
+- `src/speech.ts` – Sprachausgabe des Geräts: sucht die beste deutsche Stimme (oder die in den Einstellungen gewählte).
+- `src/dialect-speech.ts` – Lautschrift je Dialekt, nur fürs Vorlesen; neue Mundart-Sprüche hier mit ergänzen.
 - `src/companions.ts`, `src/companions-dialect.ts` – Begleitfiguren fürs Tutorial (SVG, Stimme fürs Vorlesen):
   sechs hochdeutsche und hinter dem Knopf „Figuren mit Dialekt“ sieben mit Mundart (Kölsch, Plattdeutsch,
   Ruhrpott, Bairisch, Berlinerisch, Sächsisch, Schwäbisch). Die Regeln bleiben Hochdeutsch, die Dialekt-Figuren

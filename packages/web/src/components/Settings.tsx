@@ -6,11 +6,11 @@ import { SIDE_SORTS } from '../sort';
 import { BASE, faceSrc } from '../table-info';
 import { Dialog } from './Dialog';
 import { CardMark } from './CardMark';
-import { speak, speechSupported } from '../speech';
+import { speechSupported } from '../speech';
 import { usePrefsUpdate } from '../prefs-context';
 import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
-import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, MARK_DEMO, OrderEditor, PushSettings, StatsToggle } from './SettingsParts';
+import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, MARK_DEMO, OrderEditor, PushSettings, StatsToggle, VoicePicker } from './SettingsParts';
 import { GearIcon } from './icons';
 import { usePwa } from '../pwa';
 import { search } from '../setting-search';
@@ -632,9 +632,9 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
                   ))}
                 </select>
               </label>
-              <button onClick={() => speak('Flauschiger Fuchs legt Kreuz Dame. Du bekommst den Stich, 25 Augen. Du bist am Zug.', prefs.speechRate, true)}>Probe anhören</button>
             </div>
           )}
+          <VoicePicker prefs={prefs} update={update} />
         </>
       ) : (
         <p className="small">Dieses Gerät bietet keine eingebaute Sprachausgabe an. Ein Bildschirmleser liest trotzdem alles vor.</p>
