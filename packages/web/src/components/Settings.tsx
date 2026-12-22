@@ -486,7 +486,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       keys: 'ton toene sound klang gong anhoeren',
       body: (
         <>
-          <p className="small">Antippen zum Auswählen, „Anhören“ zum Probehören:</p>
+          <p className="small">Kommt auch im Online-Warteraum, sobald genug Mitspieler da sind. Antippen zum Auswählen, „Anhören“ zum Probehören:</p>
           <div className="sounds">
             {REMINDER_SOUNDS.map((s) => (
               <div key={s.id} className={`sound ${prefs.reminderSound === s.id ? 'on' : ''}`}>

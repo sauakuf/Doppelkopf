@@ -10,6 +10,7 @@ import type { NetConfig } from '../../net/transport';
 import type { ClientStatus } from '../../net/useClientGame';
 import type { ToHost } from '../../net/protocol';
 import { setErrorContext } from '../../error-report';
+import { useLobbySound } from '../../hooks';
 import { SKAT_DECKS } from './cards';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
@@ -158,6 +159,7 @@ export function SkatSecretLobby({ s, names, onLeave }: { s: Extract<OnlineSessio
 export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; onLeave: () => void }) {
   const [names, setNames] = useState<string[]>(s.room.names());
   const [core, setCore] = useState<SkatHostCore | null>(null);
+  useLobbySound(names, 'skat', !core);
   const [netError, setNetError] = useState<string | null>(null);
   const [setup, setSetup] = useState(loadSetup);
   const [level, setLevel] = useState<SkatBotLevel>('mittel');
