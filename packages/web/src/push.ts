@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { type Account, liga, loadAccount, onAccountChange } from './account';
 import { betaFetchInit, isNativeApp, loadBeta, normServer, withKey } from './beta';
 import { fromB64u, toB64u } from './base64url';
 import { savedServerUrl } from './online-choice';
@@ -120,11 +121,35 @@ async function enablePush(server: string): Promise<string | null> {
   }
 }
 
+/**
+ * Einladungen von Freunden: Das Spielerkonto muss wissen, auf welchen Geräten es Meldungen bekommt. Dafür geht das
+ * vollständige Abo an den Server (server/friends.ts, `addDevice`), nicht nur die Nummer, die auch ein Gastgeber kennt.
+ */
+async function tellAccount(op: 'geraet' | 'geraet-weg', a: Account | null): Promise<void> {
+  if (!a || pushMode() !== 'web') return;
+  const s = load();
+  if (op === 'geraet' && (!s.on || !s.id || s.server !== norm(a.server))) return;
+  try {
+    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+    if (sub) await liga(a.server, op, { secret: a.secret, sub: sub.toJSON() });
+  } catch {
+    // Beim nächsten Start noch einmal.
+  }
+}
+
+/** Beim Start der App: Gerät und Konto verbinden und bei Änderungen nachziehen. */
+export function setupInvites(): void {
+  void tellAccount('geraet', loadAccount());
+  onPushChange(() => void tellAccount('geraet', loadAccount()));
+  onAccountChange((now, before) => void (before && before.id !== now?.id ? tellAccount('geraet-weg', before) : Promise.resolve()).then(() => tellAccount('geraet', now)));
+}
+
 /** Ausschalten: Abo beim Server und im Browser löschen. */
 async function disablePush(): Promise<void> {
   const s = load();
   save({ on: false });
   if (pushMode() !== 'web') return;
+  await tellAccount('geraet-weg', loadAccount());
   try {
     if (s.server && s.id) await post(s.server, 'unregister', { id: s.id }).catch(() => null);
     const reg = await navigator.serviceWorker.getRegistration();

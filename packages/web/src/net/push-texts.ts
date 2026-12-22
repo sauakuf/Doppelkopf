@@ -1,3 +1,5 @@
+import { CARD_GAMES, type CardGame } from './protocol';
+
 /** Anlässe für eine Benachrichtigung: am Zug, Spiel beginnt, „Weiter“ fehlt, Abstimmung fehlt. */
 export type PushKind = 'turn' | 'start' | 'ready' | 'vote';
 
@@ -17,4 +19,24 @@ export function pushMessage(kind: PushKind, code: string): { title: string; body
     default:
       return { title: 'Doppelkopf: Du bist dran', body: `${at} wartet man auf deinen Zug.`, tag };
   }
+}
+
+/** Fertige Meldung, wie sie der Service Worker anzeigt; `url`: was ein Antippen öffnet. */
+export interface PushNote {
+  title: string;
+  body: string;
+  tag: string;
+  code: string;
+  url?: string;
+}
+
+/** Einladung an einen Tisch. Alles außer dem Kontonamen steht fest; der Link ist derselbe wie bei `tableLink`. */
+export function inviteMessage(name: string, table: { code: string; way: 'server' | 'p2p'; game: CardGame | null }): PushNote {
+  return {
+    title: `${name} lädt dich ein`,
+    body: `${table.game ? CARD_GAMES[table.game].name : 'Doppelkopf'}, Tisch ${table.code}. Antippen und mitspielen.`,
+    tag: `doppelkopf-${table.code}`,
+    code: table.code,
+    url: `./?tisch=${table.code}${table.way === 'p2p' ? '&weg=direkt' : ''}`,
+  };
 }

@@ -5,6 +5,16 @@ export interface SqlLike {
   exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
 }
 
+/** Fehler mit Meldung für den Spieler und HTTP-Status (Anfragen unter /liga/). */
+export class LeagueError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** Die Apps kommen von einem anderen Ursprung: Jeder darf die Antwort lesen. */
 export const CORS = { 'access-control-allow-origin': '*' };
 

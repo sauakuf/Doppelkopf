@@ -10,6 +10,7 @@ import { trackStart } from './usage-stats';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { consumeLoginLink } from './account';
 import { upgradeBeta } from './beta';
+import { setupInvites } from './push';
 
 // Alle Kartenbilder vorladen, damit gelegte Karten sofort erscheinen.
 for (const src of new Set([...createDeck().map(cardSrc), BACK])) new Image().src = src;
@@ -19,6 +20,8 @@ setupPwa();
 installErrorReporting();
 // Anonyme Nutzungsstatistik (nur wenn in den Einstellungen eingeschaltet).
 trackStart();
+// Einladungen von Freunden auf diesem Gerät melden (nur mit Konto und eingeschalteten Benachrichtigungen).
+setupInvites();
 // Anmeldelink eines Spielerkontos (…/?konto=CODE) übernehmen.
 void consumeLoginLink();
 // Beta-Passwort nur noch als Prüfwert speichern und senden.
