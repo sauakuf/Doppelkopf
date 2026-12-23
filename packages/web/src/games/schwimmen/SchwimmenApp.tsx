@@ -19,6 +19,7 @@ import { useBotLoop } from '../skat/useBotLoop';
 import { type Match, applyAction, canRematch, isAlive, nextRound, rematchRound } from './engine';
 import { Loading, lazyNamed } from '../../lazy';
 import { SchwimmenBoard } from './SchwimmenBoard';
+import { SchwimmenPractice } from './SchwimmenPractice';
 import { SchwimmenRules } from './SchwimmenRules';
 import { SchwimmenSetup } from './SchwimmenSetup';
 import { SchwimmenStats, schwimmenParty } from './SchwimmenStats';
@@ -56,10 +57,15 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
   useEffect(() => saveMatch(m), [m]);
   usePartyStats('schwimmen', m && schwimmenParty(m), false);
   const [dialog, setDialog] = useState<null | 'setup' | 'settings' | 'rules' | 'stats'>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
-  const setup = dialog === 'setup' || (!m && dialog === null);
+  const [practice, setPractice] = useState(false);
+  const setup = dialog === 'setup' || (!m && dialog === null && !practice);
   const [inHands, setInHands] = useState(false);
+  const closeRules = () => {
+    writeFlag(RULES_SEEN, true);
+    setDialog(null);
+  };
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(m, paused || inHands || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
+  useBotLoop(m, paused || inHands || practice || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
   const out = !!m && m.winner === null && !isAlive(m.players[0]!);
   if (inHands)
     return (
@@ -69,21 +75,35 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
     );
   return (
     <Frame
-      tools={<SwitchGameButton to="doppelkopf" onClick={onSwitch} />}
+      tools={
+        <>
+          <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
+          {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
+        </>
+      }
       menu={
         <>
           <button onClick={() => setDialog('settings')}>Einstellungen</button>
-          <button onClick={() => setDialog('setup')}>Neue Partie</button>
+          <button
+            onClick={() => {
+              setPractice(false);
+              setDialog('setup');
+            }}
+          >
+            Neue Partie
+          </button>
           <button onClick={onOnline}>Online spielen</button>
           <StammtischButton />
           <ErfolgeButton />
           <button onClick={() => setDialog('stats')}>Statistik</button>
           <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
           <button onClick={() => setDialog('rules')}>Regeln lernen</button>
+          {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
         </>
       }
     >
-      {m && (
+      {practice && <SchwimmenPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || dialog !== null} onExit={() => setPractice(false)} />}
+      {m && !practice && (
         <SchwimmenBoard
           m={m}
           me={0}
@@ -109,10 +129,15 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
         <SchwimmenRules
           rules={m?.rules ?? loadSetup().rules}
           deck={prefs.deck}
-          onClose={() => {
-            writeFlag(RULES_SEEN, true);
-            setDialog(null);
-          }}
+          onClose={closeRules}
+          onPractice={
+            practice
+              ? undefined
+              : () => {
+                  closeRules();
+                  setPractice(true);
+                }
+          }
         />
       )}
       {dialog === 'stats' && <SchwimmenStats onClose={() => setDialog(null)} />}

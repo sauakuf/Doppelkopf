@@ -5,6 +5,8 @@ export interface SeatInfo {
   name: string;
   /** Hier spielt ein Computer auf eigene Rechnung (nicht vertretungsweise für einen Menschen). */
   computer: boolean;
+  /** Der Platz eines Menschen ohne Verbindung, für den gerade ein Computer zieht: Auch ihn kann jemand übernehmen. */
+  vacant?: boolean;
   /** Steigt hier jetzt jemand ein, beginnt das Ansagen ab diesem Platz neu. */
   again?: boolean;
 }

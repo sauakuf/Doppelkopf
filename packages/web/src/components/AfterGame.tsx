@@ -1,7 +1,12 @@
-/** Knöpfe nach einem Spiel, für alle Spiele außer Doppelkopf: Blatt speichern und Revanche. */
+/** Knöpfe nach einem Spiel, für alle Spiele außer Doppelkopf: Blatt speichern, Spiel ansehen und Revanche. */
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { GameHand } from '../games/saved/types';
+import { Loading, lazyNamed } from '../lazy';
 import { RematchButton, type RematchProps } from './Rematch';
 import { SaveHandButton } from './SaveHand';
+
+const GameReplay = lazyNamed(() => import('../games/saved/GameReplay'), 'GameReplay');
 
 async function checked(hand: GameHand): Promise<GameHand> {
   const { checkHand } = await import('../games/saved/hand');
@@ -10,12 +15,22 @@ async function checked(hand: GameHand): Promise<GameHand> {
   });
 }
 
-/** `hand`: das eben beendete Spiel; null, wenn es sich nicht speichern lässt (nicht mitgespielt, eingepasst). */
+/** `hand`: das eben beendete Spiel; null, wenn es sich nicht speichern und ansehen lässt (nicht mitgespielt, eingepasst). */
 export function AfterGame({ hand, ...rematch }: { hand: GameHand | null } & RematchProps) {
+  // Festgehalten beim Öffnen: Am Online-Tisch kann inzwischen schon das nächste Spiel laufen.
+  const [shown, setShown] = useState<GameHand | null>(null);
   return (
     <>
       <RematchButton {...rematch} />
+      {hand && <button onClick={() => setShown(hand)}>Spiel ansehen</button>}
       {hand && <SaveHandButton game={() => checked(hand)} />}
+      {shown &&
+        createPortal(
+          <Loading>
+            <GameReplay hand={shown} onClose={() => setShown(null)} />
+          </Loading>,
+          document.body,
+        )}
     </>
   );
 }

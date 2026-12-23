@@ -883,6 +883,12 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .dialog button.danger { background: #a5321f; border-color: #a5321f; color: #fff; }
 
 /* Blatt des Tages: Liste der Ergebnisse */
+/* Alle Blätter des Tages mit dem eigenen Stand, darüber das nächste offene */
+.daily-nav { display: grid; gap: 8px; margin: 12px 0; }
+.daily-nav p { margin: 0; }
+.daily-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.daily-games button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; }
+.dialog .daily-games button[aria-current] { opacity: 1; outline: 3px solid #1d5537; outline-offset: -1px; background: rgba(29, 85, 55, 0.08); }
 .daily-board { margin: 10px 0; }
 .daily-board th { text-align: left; }
 .daily-board th.num, .daily-board td.num { text-align: right; white-space: nowrap; padding-right: 10px; }
@@ -903,10 +909,15 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .history .league tbody tr.mine td { font-weight: 700; }
 
 /* Mitspieler ohne Verbindung: warten oder per Abstimmung durch einen Computer ersetzen. */
-.away-bar { display: grid; gap: 6px; max-width: min(640px, calc(100vw - 24px)); }
+.away-bar { display: grid; gap: 6px; width: max-content; max-width: min(640px, calc(100vw - 24px)); }
+/* Bauernskat: Die eigenen Stapel liegen ganz unten, die Leiste bekommt darunter ihren Platz. */
+.skat-app:has(.away-bar) .table.bauern { padding-bottom: 112px; }
 .away-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .away-row button { background: rgba(255, 255, 255, 0.16); color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; min-height: 32px; }
 .away-row button.primary { background: #fff; color: #7d5a18; border-color: #fff; font-weight: 700; }
+/* Nach dem Antippen bleibt am Handy der Hover-Zustand: Die Schrift muss auch dann lesbar sein. */
+.away-row button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.28); }
+.away-row button.primary:hover:not(:disabled) { background: #fff; }
 .away-buttons { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 [data-profile='kontrast'] .dialog .chart-legend .legend-item, [data-profile='kontrast'] .dialog .chart-legend .legend-item[aria-pressed='true'] { background: #fff; color: #000; border: 2px solid #000; }
 
@@ -1074,6 +1085,18 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .skat-replay .replay-mid { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0; }
 .replay-controls { justify-content: center; }
 .replay-btn { padding: 2px 6px; min-height: 0; }
+/* Wiederholung der anderen Spiele: Mitte oben, darunter alle Hände, die Knöpfe bleiben beim Blättern stehen. */
+.game-replay .replay-mid { margin: 0 0 8px; min-height: 92px; }
+.replay-cards figure { margin: 0; width: 40px; }
+.replay-cards figcaption { font-size: 0.75rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay-cards img.win { outline: 3px solid var(--good); }
+.replay-cards img.fresh { outline: 3px solid var(--accent); }
+.replay-gap { width: 40px; height: calc(40px * 1.423); border: 1px dashed rgba(34, 29, 20, 0.25); border-radius: 3px; }
+.replay-end { font-weight: 700; }
+.replay-seats.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 8px; }
+.replay-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.replay-foot .row { margin: 0; }
+@media (max-width: 600px) { .game-replay .replay-row .replay-cards :is(figure, .replay-gap) { width: 34px; } .game-replay .replay-cards img { width: 34px; } .game-replay .replay-cards { min-height: 48px; } .replay-gap { height: 48px; } }
 /* Skat auf schmalen Handys: Die Gegner sitzen nur links und rechts, dort ist mehr Platz für Namen und „Mittelhand“. */
 @media (max-width: 600px) {
   .table.skat3 { grid-template-columns: minmax(80px, 1fr) minmax(0, 2.4fr) minmax(80px, 1fr); }

@@ -75,8 +75,11 @@ Mittel +1,3/+0,6/+1,7, Schwer +1,3/+0,8/+0,6 (Messfehler 0,2–0,4).
 mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die drei Computerstärken, `online.ts` den Tisch beim
 Gastgeber oder am Server. Messen: `npx vite-node scripts/schwimmen-arena.ts schwer mittel 3 400`. Zählt nicht für die Rangliste.
 
-**Einführung in die neuen Spiele:** Schafkopf hat ein Übungsspiel (`schafkopf/practice.ts` mit festem Blatt und den Erklärungen,
-`SchafkopfPractice.tsx` am normalen Tisch), erreichbar über die Regeln und das Zahnrad-Menü. Die Regeltexte von Mau-Mau, Schwimmen
+**Einführung in die neuen Spiele:** Schafkopf, Mau-Mau, Schwimmen und Stiche ansagen haben je ein Übungsspiel (`practice.ts` im Ordner
+des Spiels mit festem Blatt und den Erklärungen, `…Practice.tsx` am normalen Tisch, gemeinsame Bausteine in `games/PracticeParts.tsx`),
+erreichbar über die Regeln und das Zahnrad-Menü. Außer bei Schafkopf spielen die Mitspieler dort nach einer eigenen einfachen Regel in
+`practice.ts`, damit Änderungen an den Computergegnern den Ablauf nicht verschieben. Ändert sich eine Regel oder das Mischen, zeigt
+`test/practice.test.tsx`, ob das Blatt noch zum Unterricht passt. Die Regeltexte von Mau-Mau, Schwimmen
 und Stiche ansagen richten sich nach den eingestellten Regeln; sie kommen beim ersten Öffnen und stehen aufklappbar bei „Neue Partie“
 und im Warteraum. Wer dort eine Regel ergänzt, ergänzt auch `MauRulesText`, `SchwimmenRulesText` oder `StRulesText`.
 
@@ -153,7 +156,7 @@ nie im Link; nach der Anmeldung geht es dort weiter (`safeNext` im Worker). In d
 man kann ihn aber statt des Codes einfügen. Am Server-Tisch hält der Warteraum bei einem Abbruch den Platz frei: 30 Sekunden, für
 den Eröffnenden 10 Minuten (`SEAT_HOLD_MS`, `OPENER_HOLD_MS` in `room.ts`); geht er, schließt der Tisch.
 
-### Am laufenden Tisch einsteigen (alle Spiele außer Bauernskat)
+### Am laufenden Tisch einsteigen
 
 Wer mit Code oder Link kommt, während gespielt wird, ist für den ersten freien Computerplatz vorgemerkt (`HostRoom.joiners`, Nachricht
 `waiting`) und steigt beim nächsten Geben ein (`HostRoom.dealt`, das ruft jedes Spiel nach jeder Änderung auf). Im Raum sitzen die
@@ -164,6 +167,10 @@ selbst an, und wer nach dem Computer schon dran war, noch einmal. Sonst bleibt a
 diesem Spiel schon zugeschaut hat, kennt Karten und kommt erst beim nächsten Geben. Der Neue übernimmt den Punktestand; für die
 Rangliste zählen die Spiele des Computers als vertreten (`takeOverPlayer`, bei Skat `standInGames`), und ein fehlendes Pflichtsolo
 kostet ihn nichts.
+
+Bei Bauernskat gibt es keine Computerplätze. Frei wird dort der Platz von jemandem ohne Verbindung, sobald ein Computer ihn vertritt
+(`SeatInfo.vacant`, `HostRoom.openSeats`). Kommt er vor dem nächsten Geben zurück, behält er ihn (`trimJoiners`), danach kann er nur noch
+zuschauen. Das Ansagen beginnt nie neu, weil nach der Ansage alle offenen Karten liegen.
 
 ### Stammtisch (fester Tisch einer Gruppe)
 
@@ -187,15 +194,15 @@ Mit dem Schalter „Stammtisch geschlossen“ im Warteraum (jedes Mitglied, ohne
 dazu, weder an den Tisch oder zum Zuschauen (`admits`) noch in die Gruppe (`joinGroup`). Mitglieder kommen weiter herein, und wer
 schon am Tisch sitzt, bleibt. Der Zustand ist bei der Gruppe gespeichert und gilt, bis ihn jemand ändert.
 
-### Zuschauer am Online-Tisch (alle Spiele außer Bauernskat)
+### Zuschauer am Online-Tisch
 
 Mit dem Tischcode kann man statt „Beitreten“ auch „Zuschauen“ wählen, auch wenn das Spiel schon läuft (höchstens 10). Zuschauer
 sind keine Teilnehmer: `HostRoom.watchers`, beim Client `player`/`me` = -1 und `Table.look` (`isSpectator`). Sie sehen alle Karten
 oder genau die Sicht einer Person (`viewForWatcher`, bei Skat `skatViewForWatcher`, dort mit Skat und gedrückten Karten; in den anderen Spielen `…WatchView`, verdeckte Stapel bleiben zu; der
 Gastgeber bzw. Server schickt nur diese Karten). Gegen Verrat: Alle am Tisch sehen, wer zuschaut und wessen Karten er sieht,
 Zuschauer können weder chatten noch Emojis schicken, wer einen Platz hat, bleibt Mitspieler, und wer den Tisch eröffnet hat,
-kann das Zuschauen jederzeit ausschalten. Bauernskat hat keine Zuschauer: Dort kennt auch der Besitzer seine verdeckten
-Karten nicht.
+kann das Zuschauen jederzeit ausschalten. Bei Bauernskat gibt es keine Auswahl: Verdeckte Karten kennt dort auch ihr Besitzer nicht,
+Zuschauer bekommen deshalb genau die Sicht der beiden Spieler (`bauernView`).
 
 ### Tisch-Einstellungen (`TableSettings`)
 
@@ -371,12 +378,18 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Tipps, kein Zurücknehmen; zählt nicht in Statistik und Rangliste. Mit Spielerkonto geht das Ergebnis an den Server
   (`/liga/tages-ergebnis`, `/liga/tages-liste`), der die Züge nachspielt und selbst abrechnet; Vergleich mit allen oder einer Gruppe,
   auch für die sechs Tage davor. Ob die Computerzüge echt sind, prüft der Server nicht.
-- Blatt des Tages für Skat (bei Skat: Zahnrad → „Blatt des Tages“, `src/games/skat/daily-skat.ts`, `SkatDaily.tsx`): genauso, mit
-  eigener Liste (dieselben Anfragen mit `game: 'skat'`). Turnierregeln mit Ramsch, wenn alle passen, gegen zwei „Könner“. Bei
-  gleichen Punkten steht oben, wer mehr Augen hat (Ramsch: weniger). Die beiden Computer sind eingefroren (`tagescomputer.js`,
-  erzeugt mit `npx vite-node scripts/skat-tagescomputer.ts`): Änderungen an `skat-bot.ts` wirken hier nicht, damit an einem Tag
-  alle gegen dieselben spielen. Sollen sie neu werden, die neue Fassung erst ab einem späteren Datum verwenden und die alte bis
-  dahin behalten.
+- Blatt des Tages für Skat, Schafkopf und „Stiche ansagen“ (dort: Zahnrad → „Blatt des Tages“; `src/games/DailyTable.tsx` als
+  gemeinsamer Rahmen, je Spiel `daily-*.ts` und `*Daily.tsx`): genauso, mit eigener Liste (dieselben Anfragen mit `game`, auf dem
+  Server `DAILY_OTHERS` in `league.ts`). Skat: Turnierregeln mit Ramsch, wenn alle passen, gegen zwei „Könner“. Schafkopf: normale
+  Regeln, ebenfalls mit Ramsch, gegen drei „Könner“. Bei gleichen Punkten steht dort oben, wer mehr Augen hat (Ramsch: weniger).
+  Stiche ansagen: 10 Karten, Wertung mit Abzug, gegen drei Computer „Schwer“; bei gleichen Punkten zählt, wie wenig die Computer haben.
+- Die Computer dieser drei Spiele sind für das Blatt des Tages eingefroren (`tagescomputer.js`, erzeugt mit
+  `npx vite-node scripts/tagescomputer.ts skat|schafkopf|stiche`): Änderungen an den Computern der Engines wirken hier nicht, damit an
+  einem Tag alle gegen dieselben spielen. Sollen sie neu werden, die neue Fassung erst ab einem späteren Datum verwenden und die alte
+  bis dahin behalten.
+- Die Blätter des Tages sind verbunden (`components/DailyNav.tsx`, Reihenfolge `DAILY_GAMES` in `daily-store.ts`): Einführung und
+  Ergebnis zeigen alle Spiele mit dem eigenen Stand von heute, nach dem Spiel steht das nächste offene als „Weiter mit …“ darüber.
+  `App.tsx` legt das Blatt des Tages (`DailyApp`) über das eigentliche Spiel, zurück geht es immer an dessen Tisch.
 - Gespeicherte Blätter (`src/saved-hands.ts`, `src/saved-hands-store.ts`, `src/components/SavedHands.tsx`, Server: `server/saved-hands.ts`):
   „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, mit Spielerkonto auf dem Server (höchstens 50 Blätter, je 10
   Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
@@ -386,6 +399,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   man auf Platz 0 sitzt): `from-table.ts` macht es aus dem Tisch, `hand.ts` prüft, spielt nach und vergleicht (`KITS` je Spiel),
   `GameHands.tsx` ist die Ansicht. Jedes Spiel hat seine eigene Liste mit 50 Blättern. Nicht speichern lassen sich eingepasste Spiele
   und solche, in denen man nicht am Zug war.
+- Spiel ansehen (`src/games/saved/replay.ts`, `GameReplay.tsx`, bei allen Spielen außer Doppelkopf): Knopf nach dem Spiel, auch online,
+  und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
+  (Mau-Mau und Schwimmen: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
+  Speichern; `replayFrames` macht daraus ein Bild je Zug. Skat nutzt seine ältere `SkatReplay.tsx`, die auch in der Spielliste steckt.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei

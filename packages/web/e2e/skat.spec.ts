@@ -149,7 +149,8 @@ test.describe('Skat', () => {
 
   test('Kartengröße: „Sehr groß“ macht die Karten größer, passt auf den Bildschirm und bleibt gemerkt', async ({ page, isMobile }) => {
     if (!isMobile) await page.setViewportSize({ width: 1920, height: 950 });
-    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
+    // Mit Ramsch: Sonst endete die Liste ohne eine einzige Karte, wenn sechsmal hintereinander alle passen.
+    await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'], rules: { ramsch: true } }) }));
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
     const width = () => page.locator('.skat-hand .card img').first().evaluate((e) => (e as HTMLElement).offsetWidth);
     await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
@@ -189,10 +190,9 @@ test.describe('Skat', () => {
   });
 
   test('Karte legen mit Bestätigung: erster Tipp hebt an, zweiter legt', async ({ page }) => {
-    await freshStart(page, { confirmPlay: true }, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
+    await freshStart(page, { confirmPlay: true }, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'], rules: { ramsch: true } }) }));
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
     const playable = page.locator('.skat-hand button.card.playable');
-    // Passen alle, wird neu gegeben: dann im nächsten Spiel weiter.
     await playUntil(page, () => playable.first().isVisible().catch(() => false));
     const before = await page.locator('.skat-hand button.card').count();
     // Die Hilfsschleife tippt selbst Karten an: Ist schon eine angehoben, prüfen wir mit ihr weiter.

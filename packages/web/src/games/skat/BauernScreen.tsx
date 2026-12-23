@@ -100,6 +100,8 @@ export interface BauernBoardProps {
   me?: BauernSeat;
   /** Name des Gegners. */
   opponent: string;
+  /** Man schaut nur zu: Wer unten sitzt (`me`). */
+  watched?: string;
   act: (a: BauernAction) => void;
   onNext: () => void;
   /** Online: Man hat schon „weiter“ gedrückt und wartet auf den anderen. */
@@ -113,7 +115,7 @@ export interface BauernBoardProps {
   paused?: boolean;
   opponentTools?: ReactNode;
   /** Knöpfe nach dem Ende der Partie. */
-  end: ReactNode;
+  end?: ReactNode;
   /** Weitere Knöpfe nach dem Spiel (Blatt speichern, Revanche). */
   after?: ReactNode;
   /** Ein Spiel für sich (gespeichertes Blatt): eigene Überschrift und eigener Knopf am Ende. */
@@ -121,19 +123,20 @@ export interface BauernBoardProps {
 }
 
 /** Der Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, kontraWait = false, deck, tips = false, opponentTools, end, after, single, paused }: BauernBoardProps) {
+export function BauernBoard({ table, me = 0, opponent, watched, act, onNext, nextLabel, kontraWait = false, deck, tips = false, opponentTools, end, after, single, paused }: BauernBoardProps) {
   const g = table.game;
   const other = otherBauernSeat(me);
-  const name = useCallback((s: number) => (s === me ? 'Du' : opponent), [me, opponent]);
-  const myTurn = g.turn === me;
+  const name = useCallback((s: number) => (s === me ? (watched ?? 'Du') : opponent), [me, opponent, watched]);
+  const watching = watched !== undefined;
+  const myTurn = !watching && g.turn === me;
   const legal = myTurn && !kontraWait ? legalBauernPlays(g) : [];
   const { plays, last, showingLast } = shownTrick(g);
   const prefs = useContext(PrefsCtx);
   // Nach dem Ende der Partie bleibt das letzte Spiel stehen, obwohl es schon eingetragen ist.
   const gameNo = table.history.length - (bauernFinished(table) ? 1 : 0);
   const step = `${gameNo}:${g.actions.length}`;
-  const news = useTableNews(g, gameNo, g.actions.length, (before) => bauernNews(g, before?.actions.length ?? 0, me, name, deck), prefs);
-  const nudge = useTableFeel({ mine: myTurn && !kontraWait && !bauernFinished(table), declaring: g.phase === 'declare', step, won: g.tricks.filter((t) => t.winner === me).length, events: { game: gameNo, laid: g.tricks.reduce((n, t) => n + t.plays.length, g.currentTrick?.plays.length ?? 0), tricks: g.tricks.length, over: g.phase === 'finished' }, paused });
+  const news = useTableNews(g, gameNo, g.actions.length, (before) => bauernNews(g, before?.actions.length ?? 0, watching ? -1 : me, name, deck), prefs);
+  const nudge = useTableFeel({ mine: myTurn && !kontraWait && !bauernFinished(table), declaring: g.phase === 'declare', step, won: watching ? 0 : g.tricks.filter((t) => t.winner === me).length, events: { game: gameNo, laid: g.tricks.reduce((n, t) => n + t.plays.length, g.currentTrick?.plays.length ?? 0), tricks: g.tricks.length, over: g.phase === 'finished' }, paused });
   // Kontra sagt immer der Gegner des Ansagers, Re der Ansager selbst.
   const level = g.kontra[g.kontra.length - 1];
   const caller = level && g.declarer !== null ? name(level === 'kontra' ? otherBauernSeat(g.declarer) : g.declarer) : '';
@@ -149,10 +152,12 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
   };
 
   let status = '';
-  if (g.phase === 'playing') status = showingLast ? `Stich an ${last.winner === me ? 'dich' : opponent} (${last.eyes} Augen). ` : '';
-  if (g.phase !== 'finished') status += myTurn ? (g.phase === 'declare' ? 'Du sagst an.' : kontraWait ? `${opponent} kann noch Kontra sagen …` : 'Du bist dran.') : kontraWait ? 'Du kannst jetzt noch Kontra sagen.' : `${opponent} überlegt …`;
+  if (g.phase === 'playing') status = showingLast ? `Stich an ${last.winner === me ? (watched ?? 'dich') : opponent} (${last.eyes} Augen). ` : '';
+  if (watching) {
+    if (g.turn !== null) status += kontraWait ? `${name(otherBauernSeat(g.turn))} kann noch Kontra sagen …` : `${name(g.turn)} überlegt …`;
+  } else if (g.phase !== 'finished') status += myTurn ? (g.phase === 'declare' ? 'Du sagst an.' : kontraWait ? `${opponent} kann noch Kontra sagen …` : 'Du bist dran.') : kontraWait ? 'Du kannst jetzt noch Kontra sagen.' : `${opponent} überlegt …`;
 
-  const contract = g.kind ? (g.kind === 'ramsch' ? 'Ramsch' : `${name(g.declarer!)} ${g.declarer === me ? 'spielst' : 'spielt'} ${kindName(g.kind as BauernKind, deck)}`) : '';
+  const contract = g.kind ? (g.kind === 'ramsch' ? 'Ramsch' : `${name(g.declarer!)} ${g.declarer === me && !watching ? 'spielst' : 'spielt'} ${kindName(g.kind as BauernKind, deck)}`) : '';
   return (
     <main className="layout skat-layout">
       <section className="table bauern" aria-label="Spieltisch">
@@ -165,7 +170,7 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
           {table.again && <span>Revanche: gleiche Karten</span>}
           {!single && (
             <span>
-              Stand: Du {minus(table.totals[me])} · {opponent} {minus(table.totals[other])}
+              Stand: {name(me)} {minus(table.totals[me])} · {opponent} {minus(table.totals[other])}
             </span>
           )}
           {contract && <span className="contract">{contract}</span>}
@@ -199,10 +204,10 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
           status={status}
           trickNo={g.phase === 'playing' ? Math.min(g.tricks.length + 1, 16) : null}
         />
-        <div className={`me ${nudge ? 'nudge' : ''}`}>
-          <BauernPanel table={table} me={me} act={act} onNext={onNext} nextLabel={nextLabel} deck={deck} name={name} end={end} after={after} endLabel={single?.endLabel} />
+        <div className={`me ${watching ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
+          <BauernPanel watching={watching} table={table} me={me} act={act} onNext={onNext} nextLabel={nextLabel} deck={deck} name={name} end={end} after={after} endLabel={single?.endLabel} />
           {tips && myTurn && !kontraWait && <TipBar tip={tip} onAsk={() => setTip(bauernTip(g, me, deck))} />}
-          <div className="stacks mine" role="group" aria-label="Deine Stapel">
+          <div className="stacks mine" role="group" aria-label={watching ? `Stapel von ${watched}` : 'Deine Stapel'}>
             {g.stacks[me]!.map((st, i) => {
               const open = st.top ?? (st.bottomOpen ? st.bottom : null);
               const playable = !locked && !!open && legal.some((c: Card) => sameCard(c, open));
@@ -216,16 +221,17 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
                   dim={g.phase === 'playing' && myTurn && !kontraWait && !locked && !playable}
                   tip={!!open && !!tip?.cards.includes(cardId(open))}
                   lifted={playable && lifted === cardId(open)}
-                  onPlay={() => playable && open && play(open)}
+                  onPlay={watching ? undefined : () => playable && open && play(open)}
                 />
               );
             })}
           </div>
-          <div className={`seatinfo ${myTurn ? 'active' : ''}`}>
-            <b>Du</b>
+          <div className={`seatinfo ${g.turn === me ? 'active' : ''}`}>
+            <b>{name(me)}</b>
             <span className="badges">{bauernVorhand(g) === me && <span className="badge quiet">Vorhand</span>}</span>
             <span className="tricks">{g.tricks.filter((t) => t.winner === me).length} Stiche</span>
           </div>
+          {watching && <div className="sitout">Du schaust zu und siehst dieselben Karten wie die beiden am Tisch.</div>}
         </div>
       </section>
       <div className="sr-only" aria-live="polite" aria-relevant="additions">
@@ -255,7 +261,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
   );
 }
 
-function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end, after, endLabel }: Pick<BauernBoardProps, 'table' | 'act' | 'onNext' | 'nextLabel' | 'deck' | 'end' | 'after'> & { endLabel?: string; me: BauernSeat; name: (s: number) => string }) {
+function BauernPanel({ table, me, watching, act, onNext, nextLabel, deck, name, end, after, endLabel }: Pick<BauernBoardProps, 'table' | 'act' | 'onNext' | 'nextLabel' | 'deck' | 'end' | 'after'> & { endLabel?: string; watching: boolean; me: BauernSeat; name: (s: number) => string }) {
   const g = table.game;
   const other = otherBauernSeat(me);
   if (bauernFinished(table)) {
@@ -264,7 +270,7 @@ function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end, after
     return (
       <div className="panel skat-result" role="status">
         <p>
-          <b>{a > b ? 'Du gewinnst die Partie' : a < b ? `${name(other)} gewinnt die Partie` : 'Unentschieden'}: {minus(a)} zu {minus(b)}.</b>
+          <b>{a > b ? (watching ? `${name(me)} gewinnt die Partie` : 'Du gewinnst die Partie') : a < b ? `${name(other)} gewinnt die Partie` : 'Unentschieden'}: {minus(a)} zu {minus(b)}.</b>
         </p>
         {end}
       </div>
@@ -278,16 +284,19 @@ function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end, after
         <p>
           <b>{bauernResultText(r, name, deck)}</b>
         </p>
-        <p className="small">Für dich: {signed(r.scores[me])}.</p>
-        <div className="row">
-          <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
-            {nextLabel ?? endLabel ?? (over ? 'Partie abschließen' : 'Nächstes Spiel')}
-          </button>
-          {after}
-        </div>
+        <p className="small">{watching ? `${name(me)}: ${signed(r.scores[me])} · ${name(other)}: ${signed(r.scores[other])}` : `Für dich: ${signed(r.scores[me])}`}.</p>
+        {!watching && (
+          <div className="row">
+            <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
+              {nextLabel ?? endLabel ?? (over ? 'Partie abschließen' : 'Nächstes Spiel')}
+            </button>
+            {after}
+          </div>
+        )}
       </div>
     );
   }
+  if (watching) return null;
   if (g.phase === 'playing') {
     const k = legalBauernKontra(g, me);
     if (!k.length) return null;

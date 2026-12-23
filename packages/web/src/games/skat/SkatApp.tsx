@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { DailyButton } from '../../components/DailyButton';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { logSkatErfolge } from '../../erfolge-log';
 import { StammtischButton } from '../../components/StammtischButton';
@@ -28,8 +29,6 @@ import {
   saveSkatTable,
 } from './skat-table';
 
-const SkatDaily = lazyNamed(() => import('./SkatDaily'), 'SkatDaily');
-
 const SkatHands = lazyNamed(() => import('./SkatHands'), 'SkatHands');
 const BauernHands = lazyNamed(() => import('./SkatHands'), 'BauernHands');
 
@@ -45,7 +44,6 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
   const [sheetOpen, setSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [inHands, setInHands] = useState(false);
-  const [inDaily, setInDaily] = useState(false);
   const [tutorial, setTutorial] = useState<number | null>(() => (seenBefore(TUTORIAL_SEEN) ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
   useEffect(() => saveSkatTable(skat), [skat]);
   const firstLog = useRef(true);
@@ -83,8 +81,8 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
         <h1>{title}</h1>
         <div className="info" />
         <div className="tools">
-          {inDaily ? <button onClick={() => setInDaily(false)}>Zurück zum Tisch</button> : <SwitchGameButton to="doppelkopf" onClick={onSwitch} />}
-          {game === 'skat' && skat && !inDaily && (
+          <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
+          {game === 'skat' && skat && (
             <button onClick={() => setSheetOpen(true)} title="Spielliste nach Seeger-Fabian">
               Spielliste
             </button>
@@ -92,28 +90,19 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
           <MuteButton />
           <GearMenu>
             <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
-            {!inDaily && (
-              <>
-                <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
-                <button onClick={onOnline}>Online spielen</button>
-                <StammtischButton />
-                <ErfolgeButton />
-                {game === 'skat' && <button onClick={() => setInDaily(true)}>Blatt des Tages</button>}
-                {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
-                <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
-              </>
-            )}
+            <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
+            <button onClick={onOnline}>Online spielen</button>
+            <StammtischButton />
+            <ErfolgeButton />
+            {game === 'skat' && <DailyButton game="skat" />}
+            {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
+            <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
             {game === 'skat' && skat && <button onClick={() => setHelpOpen(true)}>Reizhilfe</button>}
             <button onClick={() => setTutorial(game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0)}>Regeln lernen</button>
           </GearMenu>
         </div>
       </header>
-      {inDaily && (
-        <Loading>
-          <SkatDaily deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onHelp={() => setHelpOpen(true)} onExit={() => setInDaily(false)} />
-        </Loading>
-      )}
-      {game === 'skat' && skat && !inDaily && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
+      {game === 'skat' && skat && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
       {game === 'bauernskat' && bauern && <BauernScreen tips={prefs.tips} table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
       {tutorial !== null && <SkatTutorial deck={deck} start={tutorial} onClose={closeTutorial} />}
       {(setupOpen || needsSetup) &&
@@ -136,7 +125,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
         ))}
       {settingsOpen && <GameSettingsDialog game={game} onClose={() => setSettingsOpen(false)} />}
       {statsOpen && <SkatStats onClose={() => setStatsOpen(false)} running={!!skat && !skat.session.finished} />}
-      {helpOpen && skat && <ReizHilfe format={inDaily ? NORMAL_FORMAT : formatOf(skat.game)} deck={deck} onClose={() => setHelpOpen(false)} />}
+      {helpOpen && skat && <ReizHilfe format={formatOf(skat.game)} deck={deck} onClose={() => setHelpOpen(false)} />}
       {sheetOpen && skat && <ScoreSheet session={skat.session} deck={deck} onClose={() => setSheetOpen(false)} />}
     </div>
   );

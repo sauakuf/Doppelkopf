@@ -69,7 +69,7 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
   protected abstract withComputer(p: number, on: boolean): T;
   /** Alle am Tisch, in der Reihenfolge der Teilnehmer. */
   protected abstract players(): readonly { computer: boolean }[];
-  /** Die Plätze am Tisch: Wo spielt ein Computer, den ein Mensch ablösen kann? (Bauernskat: nirgends.) */
+  /** Die Plätze am Tisch: Wo spielt ein Computer, den ein Mensch ablösen kann? */
   protected seats(): SeatInfo[] {
     return [];
   }

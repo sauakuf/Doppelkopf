@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { type Account, liga, loadAccount } from '../account';
 import { type RankedBoard, dailyDate, dailyRanks, daysBefore } from '../daily';
-import type { DailyStore } from '../daily-store';
+import type { DailyGameId, DailyStore } from '../daily-store';
+import { DailyNav } from './DailyNav';
 import { serverBase } from '../error-report';
 import { loadOnline } from '../online-choice';
 import { formatPoints } from '../points';
@@ -13,12 +14,14 @@ import { Select } from './Field';
 /** So viele Tage zurück lassen sich die Ergebnisse ansehen. */
 const DAYS_BACK = 6;
 
-/** Einführung vor dem Spiel; `children` erklärt, was gespielt wird. */
-export function DailyIntro({ children, onLater, onEarlier, onStart }: { children: ReactNode; onLater: () => void; onEarlier: () => void; onStart: () => void }) {
+/** Einführung vor dem Spiel; `children` erklärt, was gespielt wird. `onRules`: die Regeln des Spiels zeigen. */
+export function DailyIntro({ game, day, children, onLater, onEarlier, onStart, onRules }: { game: DailyGameId; day: string; children: ReactNode; onLater: () => void; onEarlier: () => void; onStart: () => void; onRules?: () => void }) {
   return (
     <Dialog title="Blatt des Tages" onClose={onLater}>
       {children}
+      <DailyNav game={game} day={day} />
       <div className="row end">
+        {onRules && <button onClick={onRules}>Regeln lernen</button>}
         <button onClick={onLater}>Später</button>
         <button onClick={onEarlier}>Frühere Tage</button>
         <button className="primary" autoFocus onClick={onStart}>
@@ -59,6 +62,7 @@ export function DailyResults<S extends { points: number }>({ name, store, text, 
       ) : (
         <p className="small">An diesem Tag hast du auf diesem Gerät nicht gespielt.</p>
       )}
+      <DailyNav game={store.game} day={today} />
       {!server ? (
         <p className="small">Zum Vergleichen mit anderen brauchst du einen Server. Trag ihn unter „Online spielen“ ein.</p>
       ) : (

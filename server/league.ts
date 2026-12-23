@@ -18,11 +18,13 @@
  *
  * Blatt des Tages (`daily`): je Konto und Tag ein Ergebnis, das erste zählt. Der Server spielt die Züge mit den
  * Karten des Tages nach und rechnet selbst ab. Ob die Computer wirklich so gespielt hätten, prüft er nicht (zu teuer).
- * Skat hat eine eigene Liste (`daily_skat`).
+ * Jedes andere Spiel hat eine eigene Liste (`daily_skat`, `daily_schafkopf`, `daily_stiche`), siehe `DAILY_OTHERS`.
  */
 import { RATING_START, type Ratings, rateTable } from '@doppelkopf/engine';
 import { type DailyBoard, type RankedBoard, dailyDay, daysBefore, replayDaily } from '../packages/web/src/daily';
-import { type DailySkatScore, dailySkatTie, replayDailySkat } from '../packages/web/src/games/skat/daily-skat';
+import { dailySchafkopfTie, replayDailySchafkopf } from '../packages/web/src/games/schafkopf/daily-schafkopf';
+import { dailySkatTie, replayDailySkat } from '../packages/web/src/games/skat/daily-skat';
+import { dailyStTie, replayDailySt } from '../packages/web/src/games/stiche/daily-stiche';
 import type { FinishedGame } from '../packages/web/src/net/secret-table';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { Erfolge } from './erfolge';
@@ -46,8 +48,31 @@ const prefixOf = (game: unknown) => (game === 'skat' ? 'skat:' : '');
 const HISTORY_LIMIT = 500;
 /** So viele Züge hat ein Spiel höchstens (48 Karten, Vorbehalte, Ansagen; großzügig). */
 const DAILY_ACTIONS_MAX = 120;
-/** Dasselbe beim Skat: 30 Karten, dazu das Reizen durch alle Werte mit Ja und Passe. */
-const DAILY_SKAT_ACTIONS_MAX = 250;
+
+interface DailyOther {
+  table: string;
+  /** So viele Züge hat ein Spiel höchstens (großzügig). */
+  max: number;
+  /** Züge nachspielen und abrechnen. `tie` ordnet gleiche Punkte, höher ist besser. */
+  score: (day: string, actions: never[]) => { points: number; tie: number; score: { points: number } };
+}
+const daily = <S extends { points: number }, A>(table: string, max: number, replay: (day: string, actions: A[]) => S, tie: (s: S) => number): DailyOther => ({
+  table,
+  max,
+  score: (day, actions) => {
+    const score = replay(day, actions);
+    return { points: score.points, tie: tie(score), score };
+  },
+});
+/** Blatt des Tages der Spiele neben Doppelkopf, nach dem Spiel in der Anfrage. */
+const DAILY_OTHERS = new Map<unknown, DailyOther>([
+  // 30 Karten, dazu das Reizen durch alle Werte mit Ja und Passe.
+  ['skat', daily('daily_skat', 250, replayDailySkat, dailySkatTie)],
+  ['schafkopf', daily('daily_schafkopf', 60, replayDailySchafkopf, dailySchafkopfTie)],
+  ['stiche', daily('daily_stiche', 60, replayDailySt, dailyStTie)],
+]);
+/** Alle Tabellen mit Ergebnissen vom Blatt des Tages. */
+const DAILY_TABLES = ['daily', ...[...DAILY_OTHERS.values()].map((d) => d.table)];
 /** So viele Zeilen zeigt die Tagesliste höchstens. */
 const DAILY_ROWS = 500;
 /** Anmeldecode in Vierergruppen; Eingaben werden großgeschrieben und von Leerzeichen/Strichen befreit. */
@@ -121,7 +146,7 @@ export class League {
   ) {
     this.hands = new SavedHands(sql, (status, message) => new LeagueError(status, message));
     this.tables = new Tables(sql, this);
-    this.erfolge = new Erfolge(sql);
+    this.erfolge = new Erfolge(sql, DAILY_TABLES);
     this.settings = new Settings(sql);
     for (const q of [
       `CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT NOT NULL UNIQUE, secret TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
@@ -133,8 +158,8 @@ export class League {
       `CREATE TABLE IF NOT EXISTS hist (id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, who TEXT NOT NULL, t INTEGER NOT NULL, r REAL NOT NULL)`,
       `CREATE INDEX IF NOT EXISTS hist_who ON hist (scope, who, id)`,
       `CREATE TABLE IF NOT EXISTS daily (day TEXT NOT NULL, account TEXT NOT NULL, points REAL NOT NULL, eyes INTEGER NOT NULL, party TEXT NOT NULL, kind TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (day, account))`,
-      // `tie` ordnet gleiche Punkte, `score` ist das ganze Ergebnis als JSON (DailySkatScore).
-      `CREATE TABLE IF NOT EXISTS daily_skat (day TEXT NOT NULL, account TEXT NOT NULL, points REAL NOT NULL, tie REAL NOT NULL, score TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (day, account))`,
+      // `tie` ordnet gleiche Punkte, `score` ist das ganze Ergebnis als JSON.
+      ...[...DAILY_OTHERS.values()].map(({ table }) => `CREATE TABLE IF NOT EXISTS ${table} (day TEXT NOT NULL, account TEXT NOT NULL, points REAL NOT NULL, tie REAL NOT NULL, score TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (day, account))`),
     ])
       sql.exec(q);
     this.friends = new Friends(sql, push);
@@ -408,13 +433,20 @@ export class League {
 
   // ---------- Blatt des Tages ----------
 
+  /** Eigene Liste des Spiels in einer Anfrage; undefined: Doppelkopf (`game` fehlt in alten Fassungen der App). */
+  private dailyOther(game: unknown): DailyOther | undefined {
+    const other = DAILY_OTHERS.get(game);
+    if (!other && game !== undefined && game !== 'doppelkopf') throw new LeagueError(400, 'Für dieses Spiel gibt es hier kein Blatt des Tages.');
+    return other;
+  }
+
   /** Ergebnis eintragen: heute oder gestern (kurz vor Mitternacht oder ohne Internet gespielt). */
   submitDaily(account: string, day: unknown, actions: unknown, now = Date.now(), game?: unknown): { ok: true } {
-    const skat = game === 'skat';
+    const other = this.dailyOther(game);
     const today = dailyDay(now);
     if (typeof day !== 'string' || (day !== today && day !== daysBefore(today, 1))) throw new LeagueError(400, 'Dieser Tag ist schon abgeschlossen.');
-    if (this.rows(`SELECT 1 FROM ${skat ? 'daily_skat' : 'daily'} WHERE day = ? AND account = ?`, day, account).length) return { ok: true };
-    if (!Array.isArray(actions) || actions.length > (skat ? DAILY_SKAT_ACTIONS_MAX : DAILY_ACTIONS_MAX)) throw new LeagueError(400, 'Das Ergebnis passt nicht zum Blatt des Tages.');
+    if (this.rows(`SELECT 1 FROM ${other?.table ?? 'daily'} WHERE day = ? AND account = ?`, day, account).length) return { ok: true };
+    if (!Array.isArray(actions) || actions.length > (other?.max ?? DAILY_ACTIONS_MAX)) throw new LeagueError(400, 'Das Ergebnis passt nicht zum Blatt des Tages.');
     const replayed = <S>(replay: () => S): S => {
       try {
         return replay();
@@ -422,9 +454,9 @@ export class League {
         throw new LeagueError(400, 'Das Ergebnis passt nicht zum Blatt des Tages. Vielleicht ist die App veraltet.');
       }
     };
-    if (skat) {
-      const s = replayed(() => replayDailySkat(day, actions));
-      this.sql.exec(`INSERT OR IGNORE INTO daily_skat (day, account, points, tie, score, t) VALUES (?, ?, ?, ?, ?, ?)`, day, account, s.points, dailySkatTie(s), JSON.stringify(s), now);
+    if (other) {
+      const s = replayed(() => other.score(day, actions as never[]));
+      this.sql.exec(`INSERT OR IGNORE INTO ${other.table} (day, account, points, tie, score, t) VALUES (?, ?, ?, ?, ?, ?)`, day, account, s.points, s.tie, JSON.stringify(s.score), now);
     } else {
       const s = replayed(() => replayDaily(day, actions));
       this.sql.exec(`INSERT OR IGNORE INTO daily (day, account, points, eyes, party, kind, t) VALUES (?, ?, ?, ?, ?, ?, ?)`, day, account, s.points, s.eyes, s.party, s.kind, now);
@@ -445,16 +477,16 @@ export class League {
     return { day, players };
   }
 
-  /** Dasselbe für Skat. */
-  dailySkatBoard(day: unknown, gid?: string): RankedBoard<DailySkatScore> {
+  /** Dasselbe für die anderen Spiele. */
+  private otherDailyBoard({ table }: DailyOther, day: unknown, gid?: string): RankedBoard<{ points: number }> {
     if (typeof day !== 'string') throw new LeagueError(400, 'Welcher Tag?');
     const only = gid === undefined ? '' : 'AND d.account IN (SELECT account FROM members WHERE gid = ?)';
     const players = this.rows(
-      `SELECT d.account AS id, a.name AS name, d.score AS score FROM daily_skat d JOIN accounts a ON a.id = d.account
+      `SELECT d.account AS id, a.name AS name, d.score AS score FROM ${table} d JOIN accounts a ON a.id = d.account
        WHERE d.day = ? ${only} ORDER BY d.points DESC, d.tie DESC, d.t LIMIT ${DAILY_ROWS}`,
       day,
       ...(gid === undefined ? [] : [gid]),
-    ).map((r) => ({ ...(JSON.parse(String(r.score)) as DailySkatScore), id: String(r.id), name: String(r.name) }));
+    ).map((r) => ({ ...(JSON.parse(String(r.score)) as { points: number }), id: String(r.id), name: String(r.name) }));
     return { day, players };
   }
 
@@ -464,8 +496,11 @@ export class League {
   async handle(op: string, body: Record<string, unknown>): Promise<unknown> {
     if (op === 'konto-neu') return this.createAccount(body.name);
     if (op === 'rangliste' && body.scope !== 'gruppe') return this.globalBoard((await this.find(body.secret))?.id ?? null, body.game);
-    const daily = (group?: string) => (body.game === 'skat' ? this.dailySkatBoard(body.day, group) : this.dailyBoard(body.day, group));
-    if (op === 'tages-liste' && !body.group) return daily();
+    const board = (group?: string) => {
+      const other = this.dailyOther(body.game);
+      return other ? this.otherDailyBoard(other, body.day, group) : this.dailyBoard(body.day, group);
+    };
+    if (op === 'tages-liste' && !body.group) return board();
     const me = await this.auth(body.secret);
     const social = this.friends.handle(op, me, body);
     if (social !== undefined) return social;
@@ -479,7 +514,7 @@ export class League {
         return this.submitDaily(me.id, body.day, body.actions, Date.now(), body.game);
       case 'tages-liste':
         this.mustMember(me.id, gid);
-        return daily(gid);
+        return board(gid);
       case 'erfolge':
         return this.erfolge.sync(me.id, body.data);
       case 'einstellungen':

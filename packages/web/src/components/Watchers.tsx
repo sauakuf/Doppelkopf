@@ -14,12 +14,12 @@ function watcherText(w: { name: string; look: Look }, players: readonly { name: 
   return `${w.name} (${whose})`;
 }
 
-/** Kopfzeile: Alle am Tisch sehen, wer zuschaut und wessen Karten er sieht. */
-export function WatchersNote({ info, players, me }: { info: WatchInfo; players: readonly { name: string }[]; me: number }) {
+/** Kopfzeile: Alle am Tisch sehen, wer zuschaut und wessen Karten er sieht (`openOnly`: nur, was ohnehin alle sehen, wie bei Bauernskat). */
+export function WatchersNote({ info, players, me, openOnly = false }: { info: WatchInfo; players: readonly { name: string }[]; me: number; openOnly?: boolean }) {
   const list = info.watchers ?? [];
   return (
     <span className={list.length ? 'watchers' : 'sr-only'} role="status">
-      {list.length > 0 && `👁 ${list.length === 1 ? 'Schaut zu' : 'Schauen zu'}: ${list.map((w) => watcherText(w, players, me)).join(', ')}`}
+      {list.length > 0 && `👁 ${list.length === 1 ? 'Schaut zu' : 'Schauen zu'}: ${list.map((w) => (openOnly ? w.name : watcherText(w, players, me))).join(', ')}`}
     </span>
   );
 }
@@ -31,7 +31,7 @@ export function LobbyWatchers({ info }: { info: WatchInfo }) {
 }
 
 /** Warteraum, wer den Tisch eröffnet hat: Zuschauer erlauben. */
-export function WatchAllowed({ info, onChange }: { info: WatchInfo; onChange: (on: boolean) => void }) {
+export function WatchAllowed({ info, openOnly = false, onChange }: { info: WatchInfo; openOnly?: boolean; onChange: (on: boolean) => void }) {
   if (useContext(LobbyModeCtx)) return null;
   return (
     <>
@@ -39,7 +39,7 @@ export function WatchAllowed({ info, onChange }: { info: WatchInfo; onChange: (o
       <Check checked={info.watchAllowed !== false} onChange={onChange}>
         Freunde dürfen zuschauen
       </Check>
-      <p className="small">Wer mit dem Code zuschaut, kann alle Karten sehen. Am Tisch steht für alle, wer zuschaut und wessen Karten er sieht.</p>
+      <p className="small">{openOnly ? 'Wer mit dem Code zuschaut, sieht nur, was auch ihr beide seht. Am Tisch steht, wer zuschaut.' : 'Wer mit dem Code zuschaut, kann alle Karten sehen. Am Tisch steht für alle, wer zuschaut und wessen Karten er sieht.'}</p>
       <LobbyWatchers info={info} />
     </>
   );
