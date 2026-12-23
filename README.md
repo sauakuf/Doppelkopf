@@ -378,12 +378,18 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Tipps, kein Zurücknehmen; zählt nicht in Statistik und Rangliste. Mit Spielerkonto geht das Ergebnis an den Server
   (`/liga/tages-ergebnis`, `/liga/tages-liste`), der die Züge nachspielt und selbst abrechnet; Vergleich mit allen oder einer Gruppe,
   auch für die sechs Tage davor. Ob die Computerzüge echt sind, prüft der Server nicht.
-- Blatt des Tages für Skat (bei Skat: Zahnrad → „Blatt des Tages“, `src/games/skat/daily-skat.ts`, `SkatDaily.tsx`): genauso, mit
-  eigener Liste (dieselben Anfragen mit `game: 'skat'`). Turnierregeln mit Ramsch, wenn alle passen, gegen zwei „Könner“. Bei
-  gleichen Punkten steht oben, wer mehr Augen hat (Ramsch: weniger). Die beiden Computer sind eingefroren (`tagescomputer.js`,
-  erzeugt mit `npx vite-node scripts/skat-tagescomputer.ts`): Änderungen an `skat-bot.ts` wirken hier nicht, damit an einem Tag
-  alle gegen dieselben spielen. Sollen sie neu werden, die neue Fassung erst ab einem späteren Datum verwenden und die alte bis
-  dahin behalten.
+- Blatt des Tages für Skat, Schafkopf und „Stiche ansagen“ (dort: Zahnrad → „Blatt des Tages“; `src/games/DailyTable.tsx` als
+  gemeinsamer Rahmen, je Spiel `daily-*.ts` und `*Daily.tsx`): genauso, mit eigener Liste (dieselben Anfragen mit `game`, auf dem
+  Server `DAILY_OTHERS` in `league.ts`). Skat: Turnierregeln mit Ramsch, wenn alle passen, gegen zwei „Könner“. Schafkopf: normale
+  Regeln, ebenfalls mit Ramsch, gegen drei „Könner“. Bei gleichen Punkten steht dort oben, wer mehr Augen hat (Ramsch: weniger).
+  Stiche ansagen: 10 Karten, Wertung mit Abzug, gegen drei Computer „Schwer“; bei gleichen Punkten zählt, wie wenig die Computer haben.
+- Die Computer dieser drei Spiele sind für das Blatt des Tages eingefroren (`tagescomputer.js`, erzeugt mit
+  `npx vite-node scripts/tagescomputer.ts skat|schafkopf|stiche`): Änderungen an den Computern der Engines wirken hier nicht, damit an
+  einem Tag alle gegen dieselben spielen. Sollen sie neu werden, die neue Fassung erst ab einem späteren Datum verwenden und die alte
+  bis dahin behalten.
+- Die Blätter des Tages sind verbunden (`components/DailyNav.tsx`, Reihenfolge `DAILY_GAMES` in `daily-store.ts`): Einführung und
+  Ergebnis zeigen alle Spiele mit dem eigenen Stand von heute, nach dem Spiel steht das nächste offene als „Weiter mit …“ darüber.
+  `App.tsx` legt das Blatt des Tages (`DailyApp`) über das eigentliche Spiel, zurück geht es immer an dessen Tisch.
 - Gespeicherte Blätter (`src/saved-hands.ts`, `src/saved-hands-store.ts`, `src/components/SavedHands.tsx`, Server: `server/saved-hands.ts`):
   „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, mit Spielerkonto auf dem Server (höchstens 50 Blätter, je 10
   Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen

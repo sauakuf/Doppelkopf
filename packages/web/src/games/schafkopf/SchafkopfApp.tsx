@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DailyButton } from '../../components/DailyButton';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
@@ -64,6 +65,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
             <ErfolgeButton />
+            <DailyButton game="schafkopf" />
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
             <button onClick={() => setRules(true)}>Regeln lernen</button>

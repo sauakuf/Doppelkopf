@@ -2,6 +2,7 @@
 import { AfterGame } from '../../components/AfterGame';
 import { stHand } from '../saved/from-table';
 import { useContext, useEffect, useState } from 'react';
+import { DailyButton } from '../../components/DailyButton';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { canRematch, coursePlan, matchFinished, topCards } from '@doppelkopf/stiche-engine';
@@ -78,6 +79,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
             <ErfolgeButton />
+            <DailyButton game="stiche" />
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>

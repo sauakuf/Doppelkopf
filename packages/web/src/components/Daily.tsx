@@ -8,12 +8,12 @@ import { DailyIntro, DailyResults } from './DailyResults';
 import { GameScreen } from './GameScreen';
 
 /** Blatt des Tages: Einführung, das eine Spiel und danach der Vergleich mit den anderen. */
-export function Daily({ prefs, onExit }: { prefs: Prefs; onExit: () => void }) {
+export function Daily({ prefs, paused, onExit }: { prefs: Prefs; paused: boolean; onExit: () => void }) {
   // Der Tag steht beim Öffnen fest: Wer über Mitternacht spielt, spielt sein Blatt zu Ende.
   const [day] = useState(() => dailyDay());
   const [saved] = useState(() => store.load(day));
   const [view, setView] = useState<'intro' | 'spiel' | 'liste'>(() => (store.result(day) ? 'liste' : saved ? 'spiel' : 'intro'));
-  const ctl = useTable(() => saved ?? dailyTable(day), { blockMs: prefs.blockSeconds * 1000, paused: view !== 'spiel', persist: false, botSeed: dailySeed(day) });
+  const ctl = useTable(() => saved ?? dailyTable(day), { blockMs: prefs.blockSeconds * 1000, paused: paused || view !== 'spiel', persist: false, botSeed: dailySeed(day) });
   const { table } = ctl;
   useEffect(() => {
     if (view !== 'spiel') return;
@@ -27,7 +27,7 @@ export function Daily({ prefs, onExit }: { prefs: Prefs; onExit: () => void }) {
       <GameScreen
         ctl={ctl}
         prefs={prefs}
-        paused={false}
+        paused={paused}
         tools={<button onClick={onExit}>Zurück zum Tisch</button>}
         onNewRound={onExit}
         daily={{ title: `Blatt des Tages, ${dailyDate(day)}`, endLabel: 'Ergebnisse vergleichen', onGameEnd: () => setView('liste') }}
@@ -35,7 +35,7 @@ export function Daily({ prefs, onExit }: { prefs: Prefs; onExit: () => void }) {
     );
   if (view === 'liste') return <DailyResults name="Doppelkopf" store={store} text={scoreText} today={day} onClose={onExit} onGame={done ? () => setView('spiel') : undefined} onPlay={store.result(day) ? undefined : () => setView('intro')} />;
   return (
-    <DailyIntro onLater={onExit} onEarlier={() => setView('liste')} onStart={() => setView('spiel')}>
+    <DailyIntro game="doppelkopf" day={day} onLater={onExit} onEarlier={() => setView('liste')} onStart={() => setView('spiel')}>
       <p>Heute, am {dailyDate(day)}, bekommen alle dieselben Karten, denselben Platz und dieselben drei Computer (Stärke „Könner“). Danach vergleicht ihr eure Punkte.</p>
       <ul className="small">
         <li>Es ist ein einzelnes Spiel nach den Hausregeln, ohne Pflichtsolo.</li>

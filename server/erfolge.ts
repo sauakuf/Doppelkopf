@@ -12,7 +12,11 @@ const DAILY_MIN = 3;
 const SIZE_MAX = 60_000;
 
 export class Erfolge {
-  constructor(private sql: SqlLike) {
+  constructor(
+    private sql: SqlLike,
+    /** Tabellen mit den Ergebnissen vom Blatt des Tages, je Spiel eine. */
+    private dailyTables: readonly string[],
+  ) {
     sql.exec(`CREATE TABLE IF NOT EXISTS erfolge (account TEXT PRIMARY KEY, data TEXT NOT NULL, t INTEGER NOT NULL)`);
   }
 
@@ -37,7 +41,7 @@ export class Erfolge {
    */
   private dailyWins(account: string, now: number): string[] {
     const open = daysBefore(dailyDay(now), 1);
-    return (['daily', 'daily_skat'] as const).flatMap((table) =>
+    return this.dailyTables.flatMap((table) =>
       this.sql
         .exec(
           `SELECT d.day AS day FROM ${table} d WHERE d.account = ? AND d.day < ? AND d.points = (SELECT MAX(points) FROM ${table} x WHERE x.day = d.day)
