@@ -60,8 +60,8 @@ const KLAPPE = ['„Keine 90“', '„Keine 60“', '„Keine 30“', '„Schwar
 
 export const ERFOLGE: readonly Erfolg[] = [
   { id: 'treibjagd', name: 'Treibjagd', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Fuchs in einem Spiel gefangen' : `${n} Füchse in einem Spiel gefangen`), value: best('fuechse'), tiers: tiers(1, 2, 3, 5, 7).from('common'), art: ['karo-A', 'karo-A'] },
-  { id: 'jaeger', name: 'Jäger', group: 'Doppelkopf', text: times('Beide Füchse in einer Runde', 'gefangen'), value: count('beideFuechse'), tiers: tiers(1, 5, 20, 50).from('uncommon'), art: ['karo-A', 'herz-10', 'karo-A'] },
-  { id: 'fuchssammler', name: 'Gotta catch ’em all', group: 'Doppelkopf', text: (n) => `${n} Füchse insgesamt gefangen`, value: count('fuechse'), tiers: tiers(10, 25, 50, 75, 100).from('common'), art: ['karo-A'] },
+  { id: 'jaeger', name: 'Jäger', group: 'Doppelkopf', text: times('Beide Füchse in einer Runde', 'gefangen'), value: count('beideFuechse'), tiers: tiers(1, 5, 20, 50).from('uncommon'), art: ['karo-A', 'karo-A'] },
+  { id: 'fuchssammler', name: 'Gotta catch ’em all', group: 'Doppelkopf', text: (n) => `${n} Füchse insgesamt gefangen`, value: count('fuechse'), tiers: tiers(10, 25, 50, 75, 100).from('common'), art: ['karo-A', 'karo-A', 'karo-A', 'karo-A', 'karo-A'] },
   { id: 'karlchen', name: 'Karlchens Liebling', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Den letzten Stich mit dem Kreuz Buben geholt' : `${n}‑mal in einem Spiel den letzten Stich mit dem Kreuz Buben geholt`), value: best('karlchen'), tiers: tiers(1, 2, 3, 4, 5).from('common'), art: ['kreuz-B'] },
   { id: 'lauf', name: 'Lauf', group: 'Doppelkopf', text: (n) => `${n} Runden in Folge gewonnen`, value: best('lauf'), tiers: tiers(3, 4, 5, 7, 10).from('common'), art: ['karo-9', 'karo-10', 'karo-K', 'karo-A'] },
   { id: 'solist', name: 'Solist', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Ein Solo gewonnen' : `${n} Soli in einem Spiel gewonnen`), value: best('solist'), tiers: tiers(1, 2, 3, 4, 5).from('common'), art: ['kreuz-D'] },

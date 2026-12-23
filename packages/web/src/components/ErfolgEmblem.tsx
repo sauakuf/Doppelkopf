@@ -86,10 +86,18 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
           <Fox gold={rarity === 'legendary'} />
         ) : (
           <g clipPath={`url(#${id}c)`}>
+            {/* Ein voller Fächer etwas kleiner, damit er ins Sechseck passt. */}
+            <g transform={cards.length > 4 ? 'translate(150 150) scale(0.76) translate(-150 -158)' : undefined}>
             {cards.map((c, i) => {
               const at = i - (cards.length - 1) / 2;
-              return <image key={i} href={c === 'back' ? BACK : faceSrc(`${c}-1`)} x="111" y="95" width="78" height="111" transform={`rotate(${at * 11} 150 300) translate(${at * 6} 0)`} />;
+              return (
+                <g key={i} transform={`rotate(${at * 11} 150 300) translate(${at * 6} 0)`}>
+                  <image href={c === 'back' ? BACK : faceSrc(`${c}-1`)} x="111" y="95" width="78" height="111" />
+                  <rect x="111" y="95" width="78" height="111" rx="5" fill="none" stroke={deep} strokeWidth="1.8" />
+                </g>
+              );
             })}
+            </g>
           </g>
         )}
       </g>
