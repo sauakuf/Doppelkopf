@@ -187,6 +187,141 @@ const Back = ({ x, y, r, s = 1 }: { x: number; y: number; r: number; s?: number 
 
 const ABSAGEN = ['Keine 90', 'Keine 60', 'Keine 30', 'Schwarz!', 'Schwarz-Solo'];
 
+const Mug = () => (
+  <>
+    <path d="M140 84H158C176 84 178 100 178 116C178 138 164 150 140 150" fill="none" stroke="#c7d3dc" strokeWidth="13" />
+    <F d="M44 62H144V166C144 178 136 184 126 184H62C52 184 44 178 44 166Z" c="#f0a92a" />
+    <F d="M104 62H144V166C144 178 136 184 126 184H104Z" c="#cc7d12" />
+    <F d="M60 86H72V166H60ZM88 86H100V166H88ZM116 86H128V166H116Z" c="#ffd982" />
+    <F d="M36 66C24 44 44 30 58 36C64 16 94 14 104 28C120 14 146 24 144 42C164 46 160 72 144 72C142 84 126 84 122 74C114 84 100 82 96 74C92 98 74 98 74 76C60 84 44 80 36 66Z" c="#fffdf8" />
+    <F d="M104 28C120 14 146 24 144 42C164 46 160 72 144 72C142 84 126 84 122 74C118 79 112 80 106 79C116 64 114 44 104 28Z" c="#e4dccf" />
+  </>
+);
+
+const Owl = () => (
+  <Both>
+    <F d="M48 18L58 70 92 46Z" c="#5c3b22" />
+    <F d="M100 40C66 40 46 64 46 104C46 148 66 178 100 182Z" c="#7d5230" />
+    <F d="M46 104C46 148 66 178 92 181C74 160 66 130 70 100Z" c="#53341d" />
+    <F d="M100 104C84 108 76 122 78 142C80 160 90 172 100 176Z" c="#d9b17c" />
+    <L d="M86 128L92 134 98 128M84 146L91 152 98 146" c="#7d5230" w={4} />
+    <O x={76} y={82} r={24} c="#f1dcb4" />
+    <O x={77} y={82} r={16} c="#ffb52e" />
+    <O x={78} y={82} r={9} c={INK} />
+    <O x={74} y={78} r={3.2} c="#fff" />
+    <F d="M100 86L90 94 100 114Z" c="#e8861e" />
+    <L d="M80 180V186M90 182V188" c="#e8861e" w={6} />
+  </Both>
+);
+
+const Peeker = () => (
+  <>
+    <Both>
+      <F d="M100 24C66 24 52 46 52 78V120H100Z" c="#f3c9a0" />
+      <F d="M50 74C46 34 70 14 100 14V44C78 42 62 52 50 74Z" c="#7a3f1d" />
+      <O x={80} y={74} r={13} c="#fff" />
+      <O x={83} y={77} r={6.5} c={INK} />
+      <L d="M66 56C72 50 82 50 90 54" c="#5a2c12" w={5} />
+    </Both>
+    <F d="M94 82H106L104 98H96Z" c="#d9a477" />
+  </>
+);
+
+const Moth = () => (
+  <>
+    <Both>
+      <F d="M98 44C80 14 50 14 48 30C48 46 76 54 98 52Z" c="#e7dcc4" />
+      <F d="M98 52C80 52 62 60 66 70C74 78 92 66 98 58Z" c="#c9b890" />
+      <O x={66} y={33} r={5} c="#8a7448" />
+    </Both>
+    <L d="M100 38V62" c="#5a4726" w={7} />
+    <L d="M99 36L90 20M101 36L110 20" c="#5a4726" w={3} />
+  </>
+);
+
+/** Berge für „Von ganz unten“, vom Hügel bis zum Achttausender. */
+const Flag = ({ x, y, h = 36 }: { x: number; y: number; h?: number }) => (
+  <>
+    <L d={`M${x} ${y}V${y - h}`} c="#e6ecf1" w={4.5} />
+    <F d={`M${x + 2} ${y - h}L${x + 34} ${y - h + 9} ${x + 2} ${y - h + 20}Z`} c="#e23b2e" />
+  </>
+);
+const Trail = ({ d }: { d: string }) => <path d={d} fill="none" stroke="#ffd84a" strokeWidth="5.5" strokeLinecap="round" strokeDasharray="3 10" />;
+const Gust = ({ d, w = 5 }: { d: string; w?: number }) => (
+  <g fill="none" strokeLinecap="round">
+    <path d={d} stroke="#1f5688" strokeWidth={w + 4} opacity="0.55" />
+    <path d={d} stroke="#eaf8ff" strokeWidth={w} />
+  </g>
+);
+const Mist = ({ x, y, s }: { x: number; y: number; s: number }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M-46 14C-60 14 -60 -8 -44 -8C-42 -26 -18 -30 -10 -18C0 -36 30 -32 30 -12C50 -16 56 14 38 14Z" fill="#fff" opacity="0.9" />;
+const PEAKS: readonly (() => ReactNode)[] = [
+  // Grüner Hügel
+  () => (
+    <>
+      <Flag x={106} y={92} />
+      <F d="M10 172C40 140 66 90 106 90C146 90 166 140 190 172Z" c="#5cb85a" />
+      <F d="M106 90C146 90 166 140 190 172H112C130 146 124 112 106 90Z" c="#3f8a40" />
+      {([[40, 158, 1], [158, 160, 0.9], [140, 142, 0.7]] as const).map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`}><F d="M-3 0H3V12H-3Z" c="#6b3d16" /><F d="M0 -30L14 2H-14Z" c="#2f7139" /></g>)}
+      <Trail d="M62 168C90 164 104 154 90 142C80 132 100 122 104 100" />
+    </>
+  ),
+  // Hochgebirge
+  () => (
+    <>
+      <F d="M160 82L200 172H110Z" c="#5b6b7c" /><F d="M160 82L176 118 164 112 154 120 144 116Z" c="#dfeaf3" />
+      <Flag x={104} y={40} h={34} />
+      <F d="M104 36L186 172H4L46 98 62 112Z" c="#7d8a98" />
+      <F d="M104 36L186 172H112L122 128 100 100Z" c="#566270" />
+      <F d="M104 36L134 86 120 80 112 96 100 82 88 92 80 78Z" c="#f7fbff" />
+      <F d="M104 36L134 86 120 80 112 96 106 76Z" c="#cddae6" />
+      <Trail d="M30 166C68 168 86 154 66 142C56 134 82 126 94 124C114 120 94 108 104 100" />
+      <F d="M4 172H198L184 184H20Z" c="#4c9340" />
+    </>
+  ),
+  // Über den Wolken
+  () => (
+    <>
+      <F d="M160 58L206 172H108Z" c="#4d5f78" /><F d="M160 58L180 106 166 98 156 110 142 102Z" c="#dfeaf3" />
+      <F d="M38 74L84 172H-6Z" c="#64768e" /><F d="M38 74L56 112 42 106 34 116 22 108Z" c="#f7fbff" />
+      <Flag x={102} y={14} h={30} />
+      <F d="M102 10L120 48 132 60 178 172H26L70 66 84 52Z" c="#7e90a8" />
+      <F d="M102 10L120 48 132 60 178 172H112L120 118 98 80Z" c="#51637b" />
+      <F d="M102 10L120 48 132 60 142 86 126 76 116 98 102 78 88 96 76 78 64 82 70 66 84 52Z" c="#f7fbff" />
+      <F d="M102 10L120 48 132 60 142 86 126 76 116 98 108 60Z" c="#c6d5e4" />
+      <Trail d="M58 146C92 150 96 134 84 126C78 116 102 116 104 102" />
+      <Mist x={44} y={160} s={0.95} /><Mist x={150} y={158} s={1} /><Mist x={98} y={172} s={0.9} />
+    </>
+  ),
+  // Eisriese im Sturm
+  () => (
+    <>
+      <F d="M164 40L214 178H104Z" c="#3f6f9c" /><F d="M164 40L186 100 170 90 160 106 146 94Z" c="#d5ecfa" />
+      <F d="M34 56L88 178H-16Z" c="#5487b4" /><F d="M34 56L54 104 38 96 28 110 14 98Z" c="#f2fbff" />
+      <Flag x={100} y={-26} h={26} />
+      <F d="M100 -30L116 14 126 24 142 74 154 88 188 178H12L50 84 62 70 80 18 90 6Z" c="#7fb6de" />
+      <F d="M100 -30L116 14 126 24 142 74 154 88 188 178H110L122 112 98 64Z" c="#3f7fb3" />
+      <F d="M100 -30L116 14 126 24 142 74 154 88 162 110 140 96 126 124 110 92 94 122 80 92 62 108 46 94 50 84 62 70 80 18 90 6Z" c="#f7fdff" />
+      <F d="M100 -30L116 14 126 24 142 74 154 88 162 110 140 96 126 124 110 92 112 40Z" c="#bfe0f4" />
+      <F d="M70 122L76 146 82 124ZM90 130L95 152 101 130ZM132 128L137 150 143 126Z" c="#d9f1ff" />
+      <Mist x={36} y={168} s={0.95} /><Mist x={160} y={168} s={0.95} /><Mist x={98} y={178} s={1} />
+      <Gust d="M-22 58C20 44 58 72 96 56C122 44 118 24 104 28C94 32 100 44 110 42" />
+      <Gust d="M-10 82C50 74 96 98 156 78C184 68 182 46 166 48C156 50 158 62 168 62" w={6} />
+      <Gust d="M60 108C110 116 150 104 214 112" w={4} />
+    </>
+  ),
+];
+/** Schneesturm hinter der ganzen Karte. */
+const GALE = [[24, 20, 6], [180, 26, 8], [14, 80, 5], [188, 104, 6], [20, 150, 7], [182, 176, 6], [9, 204, 6], [191, 206, 6], [26, 300, 8], [176, 304, 7], [150, 14, 4]] as const;
+const Storm = () => (
+  <>
+    <g fill="none" stroke="#fff" strokeLinecap="round" opacity="0.3">
+      <path strokeWidth="5" d="M-10 40C50 20 110 66 210 34M-10 188C40 170 90 204 210 178M-10 316C60 296 130 330 210 304" />
+      <path strokeWidth="2.5" d="M-10 66C60 48 120 90 210 60M-10 128C50 112 130 148 210 122M-10 206C60 190 120 222 210 198" />
+    </g>
+    <Snow flakes={GALE} c="#eaf8ff" />
+  </>
+);
+
 /** Schneeflocke mit Radius 10 um den Ursprung. */
 const FLAKE = range(6)
   .map((i) => {
@@ -201,8 +336,10 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
 );
 
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
-export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix']);
-/** Motive mit eigenen Schwingen: Der Rahmen bekommt dann weder Flügel noch Krone. */
+export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten']);
+/** Motive, die über den Rahmen hinausragen: Sie bekommen auf „legendär“ keine Krone. */
+export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten']);
+/** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
 export const WINGED: ReadonlySet<string> = new Set(['phoenix']);
 
 const TONGUE = 'M-14 0C-20 -26 -4 -34 -8 -62C2 -52 4 -42 4 -34C10 -40 10 -46 9 -52C20 -34 18 -14 14 0Z';
@@ -234,6 +371,7 @@ const FLAKES = [[20, 24, 9], [172, 40, 11], [184, 128, 7], [14, 112, 8], [24, 19
 export const BACKDROPS: Readonly<Record<string, ReactNode>> = {
   lauf: <Blaze />,
   eiskalt: <Snow flakes={FLAKES} c="#eaf8ff" />,
+  'von-unten': <Storm />,
 };
 
 /** Gleißendes Licht hinter einem Motiv. */
@@ -273,11 +411,15 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     );
   },
 
-  // Der Kreuz Bube mit Federhut.
-  karlchen: () => (
+  // Der Kreuz Bube mit Federhut, je Stufe eine Feder mehr.
+  karlchen: (level) => (
     <>
-      <F d="M138 62C150 28 172 14 186 16C186 40 170 62 144 74Z" c="#e4573d" />
-      <L d="M142 70C152 46 166 30 180 22" c="#a5321f" w={3} />
+      {range(level + 1).reverse().map((i) => (
+        <g key={i} transform={`rotate(${-17 * i} 138 74)`}>
+          <F d="M138 62C150 28 172 14 186 16C186 40 170 62 144 74Z" c={['#e4573d', '#ffc24a', '#5cb85a', '#3f86dc', '#c583ff'][i]!} />
+          <L d="M142 70C152 46 166 30 180 22" c="#20140f" w={2} />
+        </g>
+      ))}
       <Both>
         <F d="M58 82C44 104 44 140 56 160L76 150V84Z" c="#c98127" />
         <F d="M64 82H100V170C80 168 66 148 64 124Z" c="#f3c9a0" />
@@ -296,10 +438,10 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   // Heiß gelaufen: Die Flamme wächst mit jeder Stufe über das Sechseck hinaus.
   lauf: (level) => <At x={100} y={186 - 86 * FLAME[level]!} s={FLAME[level]}><Flame /></At>,
 
-  // Ein Mikrofon im Scheinwerferlicht.
-  solist: () => (
+  // Ein Mikrofon im Scheinwerferlicht, je Stufe ein Scheinwerfer mehr.
+  solist: (level) => (
     <>
-      <F d="M100 -4L44 178H156Z" c="#fff3b8" o={0.28} />
+      {range(level + 1).map((i) => <g key={i} transform={`rotate(${(i - level / 2) * 25} 100 178)`}><F d="M94 178L74 14Q100 2 126 14L106 178Z" c="#fff3b8" o={0.32} /></g>)}
       <F d="M92 150H108V176H92zM66 176H134L142 188H58Z" c="#59616b" />
       <L d="M58 92V104C58 130 76 146 100 146C124 146 142 130 142 104V92" c="#8d97a3" w={8} />
       <F d="M72 54C72 36 84 24 100 24V130C84 130 72 118 72 102Z" c="#dfe5ec" />
@@ -326,7 +468,6 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-  // Weit aufgerissener Mund.
   // Filmklappe mit der Absage der jeweiligen Stufe
   'grosse-klappe': (level) => (
     <>
@@ -338,7 +479,6 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <text x="100" y="140" textAnchor="middle" fontSize={level === 4 ? 20 : 24} fontWeight="700" fill="#ffe27a">{ABSAGEN[level]}</text>
     </>
   ),
-
 
   // Zwei Köpfe, die in verschiedene Richtungen schauen.
   doppelkopf: () => (
@@ -389,19 +529,23 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </Both>
   ),
 
-  // Alle vier Farben.
-  solosammler: () => (
-    <At x={100} y={100} s={0.88}>
-      {([[CLUB, 58, 60, '#2b3038', '#2b3038'], [SPADE, 142, 60, '#2b3038', ''], [HEART, 58, 142, '#d0312d', ''], [DIAMOND, 142, 142, '#d0312d', '']] as const).map(([d, x, y, c]) => (
-        <g key={d}>
-          <rect x={x - 37} y={y - 37} width="74" height="74" rx="10" fill={x < 100 === y < 100 ? PAPER : '#e2d5c4'} stroke={GOLD} strokeWidth="4" />
-          <At x={x} y={y + 1} s={0.58}><F d={d} c={c} /></At>
+  // So viele Karten, wie Soloarten gewonnen sind: 3, 6, 9, 12 und 18.
+  solosammler: (level) => {
+    const [cols, rows] = ([[3, 1], [3, 2], [3, 3], [4, 3], [6, 3]] as const)[level]!;
+    const size = [58, 58, 54, 45, 34][level]!;
+    return range(cols * rows).map((i) => {
+      const [d, c] = ([[CLUB, '#2b3038'], [HEART, '#d0312d'], [SPADE, '#2b3038'], [DIAMOND, '#d0312d']] as const)[(i + Math.floor(i / cols) * (cols % 2 ? 0 : 1)) % 4]!;
+      const x = 100 + ((i % cols) - (cols - 1) / 2) * (size + 4);
+      const y = 100 + (Math.floor(i / cols) - (rows - 1) / 2) * (size + 4);
+      return (
+        <g key={i}>
+          <rect x={x - size / 2} y={y - size / 2} width={size} height={size} rx={size / 7} fill={i % 2 ? '#e8dccb' : PAPER} stroke={GOLD} strokeWidth="3" />
+          <At x={x} y={y} s={size / 130}><F d={d} c={c} /></At>
         </g>
-      ))}
-    </At>
-  ),
+      );
+    });
+  },
 
-  // Kochmütze über Messer und Löffel.
   // Servierglocke
   meisterkoch: () => (
     <>
@@ -412,27 +556,25 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
+  // Etwas fällt in stilles Wasser: Mit jeder Stufe schießt es höher.
+  'stille-wasser': (level) => {
+    const top = level < 3 ? 94 : level === 3 ? 78 : 66;
+    return (
+      <At x={100} y={96} s={1.14}>
+        <Pool />
+        <Jet top={top} />
+        <Ring x={89} y={top - 32} r={17} />
+        <Ring x={112} y={top - 32} r={17} c="#ffe08a" />
+        {([[70, 14, 5], [131, 10, 6], [62, -10, 4], [140, -14, 4], [50, 6, 5], [152, 2, 4.5], [58, -30, 4], [146, -34, 5]] as const).slice(0, level < 3 ? 2 : level === 3 ? 4 : 8).map(([x, dy, r]) => <Drop key={x} x={x} y={top + dy} r={r} />)}
+      </At>
+    );
+  },
 
-  // Ein Tropfen über stillem Wasser, darin zwei Ringe.
-  'stille-wasser': () => (
-    <At x={100} y={96} s={1.14}>
-      <Pool />
-      <Jet top={76} />
-      <Ring x={89} y={42} r={17} />
-      <Ring x={112} y={42} r={17} c="#ffe08a" />
-      <Drop x={70} y={90} r={5} />
-      <Drop x={131} y={86} r={6} />
-      <Drop x={62} y={66} r={4} />
-      <Drop x={140} y={62} r={4} />
-    </At>
-  ),
-
-
-  // Pfeil genau in der Mitte.
-  punktlandung: () => (
+  // Pfeile genau in der Mitte, je Stufe einer mehr.
+  punktlandung: (level) => (
     <>
       <Target />
-      <At x={100} y={104}><Arrow /></At>
+      {[[0, 0], [-7, -90], [6, 90], [-2, 180]].slice(0, Math.max(1, level)).reverse().map(([d, r]) => <At key={r} x={100 + d!} y={104 + d! / 2} r={r}><Arrow /></At>)}
     </>
   ),
 
@@ -447,7 +589,6 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-  // Erhobene Faust.
   // Der Skat bleibt verschlossen
   handarbeit: () => (
     <>
@@ -459,8 +600,6 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-
-  // Vorhang auf.
   // Vorhang auf für das offene Blatt
   ouvertuere: () => (
     <>
@@ -471,33 +610,41 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-
   // Chips: Der Stapel wächst mit der Stufe.
   'hoch-gepokert': (level) => {
-    const stack = (x: number, n: number, colors: readonly [string, string]) =>
+    const RED = ['#e04a3f', '#a92b26'] as const;
+    const BLUE = ['#3f86dc', '#28599a'] as const;
+    const BLACK = ['#4a525e', '#1d2127'] as const;
+    const GREEN = ['#43a35a', '#2a6d3b'] as const;
+    // Je Stapel: Mitte, Boden, Anzahl, Farbe. Hintere Stapel zuerst.
+    const stacks = ([
+      [[100, 160, 2, RED]],
+      [[66, 156, 4, RED], [134, 160, 2, BLUE]],
+      [[56, 150, 7, RED], [142, 150, 5, BLUE], [100, 172, 2, BLACK]],
+      [[54, 146, 11, RED], [142, 146, 8, BLUE], [100, 172, 4, BLACK]],
+      [[100, 138, 14, GREEN], [42, 150, 12, RED], [158, 150, 10, BLUE], [100, 176, 5, BLACK]],
+    ] as const)[level]!;
+    const step = [17, 17, 15, 12.5, 11.5][level]!;
+    return stacks.flatMap(([x, floor, n, [top, side]]) =>
       range(n).map((i) => {
-        const y = 164 - i * 17;
+        // Hohe Stapel wackeln ein wenig.
+        const cx = x + (level > 1 ? 2.5 * Math.sin(i * 1.9 + x) : 0);
+        const y = floor - i * step;
         return (
-          <g key={`${x}:${i}`}>
-            <path d={`M${x - 34} ${y - 12}V${y}A34 13 0 0 0 ${x + 34} ${y}V${y - 12}Z`} fill={colors[1]} />
-            <path d={`M${x - 14} ${y - 1}V${y + 11}M${x + 14} ${y - 1}V${y + 11}`} stroke={PAPER} strokeWidth="9" />
-            <ellipse cx={x} cy={y - 12} rx="34" ry="13" fill={colors[0]} />
-            <ellipse cx={x} cy={y - 12} rx="22" ry="8" fill="none" stroke={PAPER} strokeWidth="3.5" strokeDasharray="8 5" />
+          <g key={`${x}:${floor}:${i}`}>
+            <path d={`M${cx - 34} ${y - step + 5}V${y}A34 13 0 0 0 ${cx + 34} ${y}V${y - step + 5}Z`} fill={side} />
+            <path d={`M${cx - 14} ${y + 11}v${5 - step}M${cx + 14} ${y + 11}v${5 - step}`} stroke={PAPER} strokeWidth="9" />
+            <ellipse cx={cx} cy={y - step + 5} rx="34" ry="13" fill={top} />
+            <ellipse cx={cx} cy={y - step + 5} rx="22" ry="8" fill="none" stroke={PAPER} strokeWidth="3.5" strokeDasharray="8 5" />
           </g>
         );
-      });
-    return (
-      <g transform={`translate(0 ${(level - 4) * 8})`}>
-        {stack(60, 2 + level, ['#e04a3f', '#a92b26'])}
-        {stack(142, 1 + level, ['#3f86dc', '#28599a'])}
-        {stack(100, 1 + Math.ceil(level / 2), ['#3d434c', '#1d2127']).map((c, i) => <g key={i} transform="translate(0 14)">{c}</g>)}
-      </g>
+      }),
     );
   },
 
-  // Geschliffener Edelstein.
-  grandios: () => (
-    <>
+  // Geschliffener Edelstein, der mit der Stufe wächst.
+  grandios: (level) => (
+    <At x={100} y={100} s={level < 3 ? 0.72 : level === 3 ? 0.92 : 1.12}>
       <F d="M54 40H146L182 86 100 180 18 86Z" c="#3aa7d8" />
       <F d="M54 40L62 86H18Z" c="#8fe0fa" />
       <F d="M54 40H100L62 86Z" c="#d4f6ff" />
@@ -510,7 +657,9 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <F d="M138 86H182L100 180Z" c="#2386b5" />
       <Star x={160} y={34} r={15} c="#fff" />
       <Star x={36} y={138} r={11} c="#fff" />
-    </>
+      {level > 2 && <Star x={34} y={42} r={12} c="#fff" />}
+      {level > 3 && <Star x={168} y={136} r={14} c="#fff" />}
+    </At>
   ),
 
   // Schere mit Faden.
@@ -566,20 +715,12 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-  // Bierkrug für den Stammgast.
-  stammgast: () => (
-    <>
-      <path d="M140 84H158C176 84 178 100 178 116C178 138 164 150 140 150" fill="none" stroke="#c7d3dc" strokeWidth="13" />
-      <F d="M44 62H144V166C144 178 136 184 126 184H62C52 184 44 178 44 166Z" c="#f0a92a" />
-      <F d="M104 62H144V166C144 178 136 184 126 184H104Z" c="#cc7d12" />
-      <F d="M60 86H72V166H60ZM88 86H100V166H88ZM116 86H128V166H116Z" c="#ffd982" />
-      <F d="M36 66C24 44 44 30 58 36C64 16 94 14 104 28C120 14 146 24 144 42C164 46 160 72 144 72C142 84 126 84 122 74C114 84 100 82 96 74C92 98 74 98 74 76C60 84 44 80 36 66Z" c="#fffdf8" />
-      <F d="M104 28C120 14 146 24 144 42C164 46 160 72 144 72C142 84 126 84 122 74C118 79 112 80 106 79C116 64 114 44 104 28Z" c="#e4dccf" />
-    </>
-  ),
+  // Bier für den Stammgast, je Stufe ein Krug mehr.
+  stammgast: (level) =>
+    ([[[100, 100, 1]], [[100, 100, 1]], [[58, 96, 0.7], [138, 110, 0.7]], [[100, 66, 0.6], [50, 124, 0.6], [146, 124, 0.6]], [[66, 48, 0.54], [130, 48, 0.54], [32, 128, 0.58], [98, 134, 0.58], [164, 128, 0.58]]] as const)[level]!.map(([x, y, k]) => <At key={`${x}:${y}`} x={x} y={y} s={k}><Mug /></At>),
 
-  // Drei Freunde.
-  gesellschaft: () => {
+  // Der Freundeskreis wächst: drei, fünf, sieben.
+  gesellschaft: (level) => {
     const friend = (shirt: string, dark: string, hair: string) => (
       <>
         <F d="M100 100C62 100 46 126 44 176H156C154 126 138 100 100 100Z" c={shirt} />
@@ -591,6 +732,10 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     );
     return (
       <>
+        {level > 3 && <At x={66} y={42} s={0.56}>{friend('#c583ff', '#8a43cf', '#e0b04a')}</At>}
+        {level > 3 && <At x={134} y={42} s={0.56}>{friend('#e8861e', '#a85a10', '#2d1a10')}</At>}
+        {level > 2 && <At x={22} y={64} s={0.62}>{friend('#f2b632', '#b9780f', '#7a3f1d')}</At>}
+        {level > 2 && <At x={178} y={64} s={0.62}>{friend('#e2738f', '#a8455f', '#5a2c12')}</At>}
         <At x={46} y={104} s={0.78}>{friend('#3f86dc', '#28599a', '#6b3d16')}</At>
         <At x={154} y={104} s={0.78}>{friend('#4ba356', '#2f7139', '#d8a13a')}</At>
         <At x={100} y={116}>{friend('#d6453a', '#a02c25', '#2d1a10')}</At>
@@ -598,19 +743,8 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     );
   },
 
-  // Vom Tal auf den Gipfel.
-  'von-unten': () => (
-    <>
-      <L d="M112 48V10" c="#e6ecf1" w={5} />
-      <F d="M114 10L150 20 114 32Z" c="#e23b2e" />
-      <F d="M112 44L190 172H10L58 100 74 114Z" c="#7d8a98" />
-      <F d="M112 44L190 172H118L126 130 106 104Z" c="#566270" />
-      <F d="M112 44L138 86 124 80 116 94 104 82 92 90 88 80Z" c="#f7fbff" />
-      <F d="M112 44L138 86 124 80 116 94 110 78Z" c="#cddae6" />
-      <path d="M36 166C70 168 86 154 66 142C56 134 82 126 96 124C116 120 96 106 106 98" fill="none" stroke="#ffd84a" strokeWidth="6" strokeLinecap="round" strokeDasharray="3 11" />
-      <F d="M10 172H190L176 184H24Z" c="#4c9340" />
-    </>
-  ),
+  // Mit jeder Stufe ein höherer Berg.
+  'von-unten': (level) => PEAKS[Math.max(0, level - 1)]!(),
 
   // Der Vogel aus der Asche, mit ausgebreiteten Schwingen vor der Sonne.
   phoenix: (level) => (
@@ -657,40 +791,21 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-  // Eule vor dem Mond.
-  nachteule: () => (
+  // Eulen vor dem Mond, je Stufe eine mehr.
+  nachteule: (level) => (
     <>
       <O x={100} y={96} r={84} c="#f7e7a6" />
       <O x={52} y={56} r={9} c="#e5cf80" />
       <O x={158} y={120} r={7} c="#e5cf80" />
-      <Both>
-        <F d="M48 18L58 70 92 46Z" c="#5c3b22" />
-        <F d="M100 40C66 40 46 64 46 104C46 148 66 178 100 182Z" c="#7d5230" />
-        <F d="M46 104C46 148 66 178 92 181C74 160 66 130 70 100Z" c="#53341d" />
-        <F d="M100 104C84 108 76 122 78 142C80 160 90 172 100 176Z" c="#d9b17c" />
-        <L d="M86 128L92 134 98 128M84 146L91 152 98 146" c="#7d5230" w={4} />
-        <O x={76} y={82} r={24} c="#f1dcb4" />
-        <O x={77} y={82} r={16} c="#ffb52e" />
-        <O x={78} y={82} r={9} c={INK} />
-        <O x={74} y={78} r={3.2} c="#fff" />
-        <F d="M100 86L90 94 100 114Z" c="#e8861e" />
-        <L d="M80 180V186M90 182V188" c="#e8861e" w={6} />
-      </Both>
-      <L d="M16 188H184" c="#53341d" w={8} />
+      <L d="M10 188H190" c="#53341d" w={8} />
+      {([[[100, 1]], [[60, 0.72], [142, 0.6]], [[34, 0.56], [168, 0.56], [100, 0.78]]] as const)[Math.max(0, level - 2)]!.map(([x, k]) => <At key={x} x={x} y={186 - 86 * k} s={k}><Owl /></At>)}
     </>
   ),
 
-  // Jemand schaut über den Zaun.
-  zaungast: () => (
+  // Zuschauer am Zaun, je Stufe einer mehr.
+  zaungast: (level) => (
     <>
-      <Both>
-        <F d="M100 24C66 24 52 46 52 78V120H100Z" c="#f3c9a0" />
-        <F d="M50 74C46 34 70 14 100 14V44C78 42 62 52 50 74Z" c="#7a3f1d" />
-        <O x={80} y={74} r={13} c="#fff" />
-        <O x={83} y={77} r={6.5} c={INK} />
-        <L d="M66 56C72 50 82 50 90 54" c="#5a2c12" w={5} />
-      </Both>
-      <F d="M94 82H106L104 98H96Z" c="#d9a477" />
+      {(level === 0 ? [[100, 1]] : level === 1 ? [[56, 0.8], [144, 0.8]] : [[38, 0.64], [162, 0.64], [100, 0.9]]).map(([x, k]) => <At key={x} x={x!} y={120 - 20 * k!} s={k}><Peeker /></At>)}
       <F d="M10 118H190V130H10ZM10 158H190V170H10Z" c="#a7713b" />
       {range(5).map((i) => (
         <g key={i} transform={`translate(${i * 36} 0)`}>
@@ -698,20 +813,27 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
           <F d="M28 90L44 108V190H28Z" c="#b97e40" />
         </g>
       ))}
-      {[62, 138].map((x) => <F key={x} d={`M${x - 14} 104C${x - 14} 92 ${x + 14} 92 ${x + 14} 104V116H${x - 14}Z`} c="#ffdcb8" />)}
+      {level === 0 && [62, 138].map((x) => <F key={x} d={`M${x - 14} 104C${x - 14} 92 ${x + 14} 92 ${x + 14} 104V116H${x - 14}Z`} c="#ffdcb8" />)}
     </>
   ),
 
-  // Hundert im Kranz.
-  hundert: () => (
-    <>
-      <Laurel />
-      <text x="100" y="118" textAnchor="middle" fontSize="70" fill={INK} stroke={INK} strokeWidth="9" strokeLinejoin="round">100</text>
-      <text x="100" y="118" textAnchor="middle" fontSize="70" fill="#ffe27a">100</text>
-      <Star x={100} y={38} r={17} />
-      <Star x={100} y={146} r={10} />
-    </>
-  ),
+  // Die erreichte Zahl im Kranz, je Stufe ein Stern mehr.
+  hundert: (level) => {
+    const text = ['100', '500', '1000', '2500', '5000'][level]!;
+    const size = text.length > 3 ? 56 : 70;
+    return (
+      <>
+        <Laurel />
+        <text x="100" y="118" textAnchor="middle" fontSize={size} fill={INK} stroke={INK} strokeWidth="9" strokeLinejoin="round">{text}</text>
+        <text x="100" y="118" textAnchor="middle" fontSize={size} fill="#ffe27a">{text}</text>
+        {range(level + 1).map((i) => {
+          const off = i - level / 2;
+          return <Star key={i} x={100 + off * 25} y={36 + off * off * 5} r={level ? 12 : 17} />;
+        })}
+        <Star x={100} y={146} r={10} />
+      </>
+    );
+  },
 
   // Pokal vor der aufgehenden Sonne.
   tagessieger: () => (
@@ -726,8 +848,8 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-  // Leere Geldbörse mit Motte.
-  'armer-schlucker': () => (
+  // Leere Geldbörse, je Stufe eine Motte mehr.
+  'armer-schlucker': (level) => (
     <>
       <F d="M40 92C14 120 14 178 60 186H140C186 178 186 120 160 92Z" c="#9a6233" />
       <F d="M100 92H160C186 120 186 178 140 186H100Z" c="#74451f" />
@@ -738,26 +860,20 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <O x={108} y={74} r={9} c={DARK_GOLD} />
       <F d="M104 124L144 118 150 156 110 162Z" c="#c98b4a" />
       <path d="M104 124L144 118 150 156 110 162Z" fill="none" stroke={PAPER} strokeWidth="3" strokeDasharray="6 5" />
-      <g transform="translate(34 -8) rotate(24 100 40)">
-        <Both>
-          <F d="M98 44C80 14 50 14 48 30C48 46 76 54 98 52Z" c="#e7dcc4" />
-          <F d="M98 52C80 52 62 60 66 70C74 78 92 66 98 58Z" c="#c9b890" />
-          <O x={66} y={33} r={5} c="#8a7448" />
-        </Both>
-        <L d="M100 38V62" c="#5a4726" w={7} />
-        <L d="M99 36L90 20M101 36L110 20" c="#5a4726" w={3} />
-      </g>
+      {([[134, 32, 24, 1], [48, 34, -28, 0.8], [94, -16, -4, 0.6]] as const).slice(0, Math.max(1, level)).map(([x, y, r, k]) => <g key={r} transform={`translate(${x} ${y}) rotate(${r}) scale(${k}) translate(-100 -40)`}><Moth /></g>)}
     </>
   ),
 
-  // Haarscharf vorbei.
-  'knapp-daneben': () => (
+  // Haarscharf vorbei, und das immer öfter.
+  'knapp-daneben': (level) => (
     <>
       <At x={84} y={108} s={0.86}><Target /></At>
-      <At x={152} y={92} s={0.92}>
-        <Arrow />
-        <L d="M88 92L78 88M92 110L84 118M106 114L106 124" c="#ffe27a" w={5} />
-      </At>
+      {([[152, 92, 0], [134, 164, 64], [30, 58, -96]] as const).slice(0, Math.max(1, level)).map(([x, y, r]) => (
+        <At key={r} x={x} y={y} s={r ? 0.72 : 0.92} r={r}>
+          <Arrow />
+          <L d="M88 92L78 88M92 110L84 118M106 114L106 124" c="#ffe27a" w={5} />
+        </At>
+      ))}
     </>
   ),
 };

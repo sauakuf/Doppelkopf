@@ -1,14 +1,16 @@
 import { useId } from 'react';
 import { type Erfolg, RARITIES, type Rarity } from '../erfolge';
-import { MOTIFS, NATURAL, Snow, WINGED } from './erfolg-motifs';
+import { MOTIFS, NATURAL, Snow, TALL, WINGED } from './erfolg-motifs';
 
 /** Farben je Seltenheit: Akzent, Rand, Fläche, dunkler Grund, Glanz. */
-const COLORS: Record<Rarity | 'locked', readonly [accent: string, edge: string, plate: string, deep: string, shine: string]> = {
+const COLORS: Record<Rarity | 'locked' | 'ice', readonly [accent: string, edge: string, plate: string, deep: string, shine: string]> = {
   locked: ['#8c8f94', '#5b5f66', '#3a3d42', '#1c1e21', '#a9acb1'],
   common: ['#a9b1ba', '#6f7984', '#3c444d', '#191d22', '#e3e8ed'],
   uncommon: ['#5fd083', '#2f8a52', '#1d5a36', '#0a2115', '#c4f5d2'],
   rare: ['#5fb0ff', '#2f78c4', '#1b4a86', '#081a33', '#cfe7ff'],
   epic: ['#c583ff', '#8a43cf', '#5a2492', '#1d0a35', '#efdcff'],
+  /** Legendärer Gipfel im Eis. */
+  ice: ['#bfe6ff', '#5b9bd0', '#1f5688', '#071a33', '#f2fbff'],
   legendary: ['#ffc94a', '#d98a16', '#8f4a08', '#2b1203', '#fff1c0'],
 };
 
@@ -19,7 +21,7 @@ const spark = ([x, y, s]: readonly [number, number, number]) => `M${x} ${y - s}Q
 /** Abzeichen einer Karte: Motiv im Sechseck, mit jeder Stufe prächtiger. `rarity` null: noch nicht erreicht. */
 export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity: Rarity | null; /** Motiv nicht verraten. */ secret?: boolean }) {
   const id = useId();
-  const [accent, edge, plate, deep, shine] = COLORS[rarity ?? 'locked'];
+  const [accent, edge, plate, deep, shine] = COLORS[rarity === 'legendary' && e.id === 'von-unten' ? 'ice' : (rarity ?? 'locked')];
   const level = rarity ? RARITIES.indexOf(rarity) : -1;
   const sparks = SPARKS.slice(0, level === 4 ? 10 : 5);
   const metal = `url(#${id}m)`;
@@ -73,7 +75,7 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
           </g>
         )}
       </g>
-      {level === 4 && !WINGED.has(e.id) && <path d="M112 58l-6-30 22 15 22-26 22 26 22-15-6 30z" transform="translate(0 -6)" fill={metal} stroke={deep} strokeWidth="2" />}
+      {level === 4 && !TALL.has(e.id) && <path d="M112 58l-6-30 22 15 22-26 22 26 22-15-6 30z" transform="translate(0 -6)" fill={metal} stroke={deep} strokeWidth="2" />}
       {level >= 3 && (e.id === 'eiskalt' ? <Snow flakes={sparks} c="#eaf8ff" /> : <path d={sparks.map(spark).join('')} fill={shine} />)}
     </svg>
   );
