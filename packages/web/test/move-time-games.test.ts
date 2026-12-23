@@ -95,7 +95,8 @@ describe('Zeitlimit je Zug: Besonderheiten', () => {
       expect(core.table.game.phase).toBe('finished');
       expect(core.table.game.actions.some((a) => a.type === 'kontra')).toBe(false);
     }
-  });
+    // Zwölf ganze Spiele, bei denen der Computer jeden Zug ausrechnet: auf GitHub je nach Rechner 15 bis 30 Sekunden.
+  }, 90_000);
 
   it('Skat: auch neben den stärksten Computern, die im Hintergrund rechnen', async () => {
     const c = fakeClock();
