@@ -1,6 +1,6 @@
 /** Schwimmen online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useState } from 'react';
-import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
@@ -166,6 +166,7 @@ function HostGame({ s, core, netError, onLeave }: { s: HostSession; core: Schwim
           me={0}
           gone={s.room.players.flatMap((_, i) => (s.room.isOnline(i) ? [] : [i]))}
           isReplaced={(i) => m.standIns.includes(i)}
+          joins={hostJoins(s.room)}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
         />
@@ -204,6 +205,7 @@ export function SchwimmenClientGame({ s, st, onLeave }: { s: ClientSession; st: 
           readOnly={me < 0}
           gone={seats.filter((i) => i !== me && st.online[i] === false)}
           isReplaced={(i) => m.standIns.includes(i)}
+          joins={clientJoins(s, st)}
           botVote={st.botVote}
           onVote={(target, yes) => send({ t: 'botvote', target, yes })}
         />

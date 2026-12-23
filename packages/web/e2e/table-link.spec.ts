@@ -74,7 +74,9 @@ test('Das Spiel läuft schon: über den Link kann man gleich zuschauen', async (
   await freshStart(ben, {}, { 'doppelkopf.online.v1': JSON.stringify({ name: 'Ben' }) }, link);
   await expect(ben.getByRole('dialog', { name: 'Das Spiel läuft schon' })).toBeVisible();
   await shot(ben, 'link-laeuft-schon');
-  await ben.getByRole('button', { name: 'Zuschauen', exact: true }).click();
+  // Zwei Computerplätze sind frei: Ben wartet auf das nächste Geben und schaut bis dahin zu.
+  await ben.getByRole('button', { name: 'Bis dahin zuschauen' }).click();
+  await expect(ben.locator('.away-bar')).toContainText('Du bist beim nächsten Geben dabei.');
   await expect(ben.getByText('Du schaust zu.')).toBeVisible();
   await expect(ben.getByLabel('Karten zeigen')).toBeVisible();
   await expect(host.getByText(/Schaut zu: Ben/)).toBeVisible();

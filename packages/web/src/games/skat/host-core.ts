@@ -6,6 +6,7 @@
 import type { PushKind } from '../../net/push-texts';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
+import type { SeatInfo } from '../../net/take-over';
 
 export interface HostClock {
   set(fn: () => void, ms: number): unknown;
@@ -44,6 +45,8 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
         else this.changed();
       },
       replace: (p) => this.setStandIn(p, true),
+      seats: () => this.seats(),
+      take: (p, name) => this.set(this.taken(p, name)),
     });
   }
 
@@ -57,6 +60,14 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
   protected abstract present(): number[];
   /** Der Tisch, nachdem Platz `p` an den Computer gegangen (`on`) oder zurückgegeben ist. */
   protected abstract withComputer(p: number, on: boolean): T;
+  /** Die Plätze am Tisch: Wo spielt ein Computer, den ein Mensch ablösen kann? (Bauernskat: nirgends.) */
+  protected seats(): SeatInfo[] {
+    return [];
+  }
+  /** Der Tisch, nachdem ein neuer Mensch `name` den Computer auf Platz `p` abgelöst hat. */
+  protected taken(_p: number, _name: string): T {
+    return this.table;
+  }
   /** Nach jeder Änderung: weiter, wenn alle bereit sind, sonst den Stand verteilen und den nächsten Zug planen. */
   abstract changed(): void;
 
@@ -117,6 +128,13 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
     this.set({ ...this.withComputer(p, on), standIns: on ? [...rest, p] : rest });
   }
 }
+
+/** Plätze einer Teilnehmerliste; `again`: Beginnt das Ansagen neu, wenn hier jemand einsteigt? */
+export const seatsOf = (players: readonly { name: string; computer: boolean }[], standIns: readonly number[], again: (p: number) => boolean = () => false): SeatInfo[] =>
+  players.map(({ name, computer }, p) => (computer && !standIns.includes(p) ? { name, computer: true, ...(again(p) ? { again: true } : {}) } : { name, computer: false }));
+
+/** Teilnehmerliste, nachdem `name` den Computer auf Platz `p` abgelöst hat. */
+export const withHuman = <P extends { name: string; computer: boolean }>(players: readonly P[], p: number, name: string): P[] => players.map((pl, i) => (i === p ? { ...pl, name, computer: false } : pl));
 
 /** Gespeicherte Teilnehmerliste („bereit“), auch wenn der Stand beschädigt ist. */
 export const savedReady = (x: unknown): number[] => (Array.isArray(x) ? x.filter((n) => Number.isInteger(n)) : []);

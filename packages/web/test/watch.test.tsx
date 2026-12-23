@@ -203,6 +203,8 @@ describe('Zuschauen am Online-Tisch', () => {
     expect(ben2.got.length).toBe(seen + 1);
     for (let i = 1; i < MAX_WATCHERS; i++) expect(connect(t.table, { name: `Z${i}`, watch: true }).bye()).toBeUndefined();
     expect(connect(t.table, { name: 'Zuviel', watch: true }).bye()).toContain('genug');
+    // Die freien Computerplätze sind vergeben: Danach bleibt nur das Zuschauen.
+    for (const n of ['Frei 1', 'Frei 2']) connect(t.table, { name: n });
     expect(connect(t.table, { name: 'Cleo' }).bye()).toContain('„Zuschauen“');
     const bauern = new SecretTable(t.clock, undefined, undefined, undefined, 'bauernskat');
     expect(connect(bauern, { name: 'Ben', watch: true }).bye()).toContain('Bauernskat');
@@ -307,6 +309,8 @@ describe('Zuschauen am Skat-Tisch', () => {
     expect(ben.isClosed()).toBe(false);
     t.people[0]!.send({ t: 'watching', on: false });
     expect(ben.bye()).toContain('keine Zuschauer');
+    // Die freien Computerplätze sind vergeben: Danach bleibt nur das Zuschauen.
+    for (const n of ['Frei 1', 'Frei 2']) connect(t.table, { name: n });
     expect(connect(t.table, { name: 'Cleo' }).bye()).not.toContain('„Zuschauen“');
     t.people[0]!.send({ t: 'watching', on: true });
     expect(connect(t.table, { name: 'Cleo' }).bye()).toContain('„Zuschauen“');

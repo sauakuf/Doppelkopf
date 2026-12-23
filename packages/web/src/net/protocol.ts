@@ -74,6 +74,45 @@ export interface StammtischView {
 /** Zuschauen gibt es überall außer bei Bauernskat: Dort kennt auch der Besitzer seine verdeckten Karten nicht. */
 export const canWatch = (game?: CardGame): boolean => game !== 'bauernskat';
 
+/** Jemand steigt am laufenden Tisch ein: Name, und welchen Computer (Teilnehmer-Nummer) er ablöst. */
+export interface Joiner {
+  name: string;
+  seat: number;
+}
+
+/** Laufende Abstimmung: Jemand möchte nicht erst beim nächsten Geben einsteigen, sondern sofort. */
+export interface JoinVote extends Joiner {
+  yes: number[];
+  /** Wer zustimmen muss (alle verbundenen Menschen am Tisch). */
+  needed: number[];
+  /** Das Ansagen beginnt ab diesem Platz neu, damit der Neue selbst ansagt. */
+  again?: boolean;
+}
+
+/** Wer einsteigen möchte; das sehen alle am Tisch. */
+export interface JoinInfo {
+  /** Steigen beim nächsten Geben ein. */
+  next: Joiner[];
+  vote: JoinVote | null;
+}
+
+/** Stand für jemanden, der auf einen Platz wartet und den Tisch nicht sieht. */
+export interface WaitingView {
+  /** Alle am Tisch. */
+  names: string[];
+  /** Name des Computers, dessen Platz man bekommt. */
+  replaces: string;
+  /** Es wird gerade abgerechnet; das nächste Geben kommt gleich. */
+  over: boolean;
+  /** `frei`: kann um den sofortigen Einstieg bitten, `gefragt`: Abstimmung läuft, `nein`: abgelehnt oder nicht möglich. */
+  now: 'frei' | 'gefragt' | 'nein';
+  /** Wessen Zustimmung noch fehlt. */
+  open: string[];
+  mayWatch: boolean;
+  /** Bitte abgelehnt. */
+  refused?: boolean;
+}
+
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =
   /**
@@ -83,7 +122,14 @@ export type ToHost =
    * `watch`: nur zuschauen (kein Platz am Tisch); `look`: wessen Karten man dabei sehen möchte.
    */
   | { t: 'hello'; name: string; token: string; push?: string; nudge?: boolean; away?: boolean; watch?: boolean; look?: Look }
-  /** Zuschauer: andere Karten zeigen. */
+  /**
+   * Am laufenden Tisch einsteigen: Wer „Beitreten“ wählt, wartet von selbst auf das nächste Geben; `now` bittet darum, sofort
+   * mitzuspielen (die anderen stimmen ab). Zuschauer melden sich so fürs nächste Geben an (on) oder wieder ab.
+   */
+  | { t: 'join'; on: boolean; now?: boolean }
+  /** Abstimmung: Darf jemand sofort einsteigen? */
+  | { t: 'joinvote'; yes: boolean }
+  /** Zuschauer: andere Karten zeigen. Wer auf einen Platz wartet, schaut damit bis dahin zu. */
   | { t: 'look'; look: Look }
   /** Nur am Server-Tisch, von Teilnehmer 0: Zuschauer zulassen oder nicht. */
   | { t: 'watching'; on: boolean }
@@ -137,7 +183,9 @@ export type ToClient =
   | { t: 'welcome'; player: number; game?: CardGame }
   /** `secret`: Der Tisch läuft auf dem Server. */
   | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean; stammtisch?: StammtischView } & WatchInfo)
-  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean }; botVote?: BotVote | null; levelVote?: LevelVote | null; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
+  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean }; botVote?: BotVote | null; levelVote?: LevelVote | null; joins?: JoinInfo; /** Nur an Zuschauer: Ein Computerplatz ist frei (false) oder schon für einen vorgemerkt (true). */ joining?: boolean; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
+  /** Das Spiel läuft schon: Man wartet auf einen Platz. */
+  | ({ t: 'waiting'; game?: CardGame } & WaitingView)
   | { t: 'emoji'; player: number; e: string }
   /** Chatzeilen (neue einzeln, nach dem Zurückkommen die letzten zusammen); `id` zählt hoch, doppelte werden verworfen. */
   | { t: 'chat'; lines: ChatMsg[] }

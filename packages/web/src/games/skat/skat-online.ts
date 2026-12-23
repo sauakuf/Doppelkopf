@@ -7,14 +7,15 @@
  * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
-import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createSession, tablePlaces } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, applyAction, createGame, createSession, tablePlaces } from '@doppelkopf/skat-engine';
 import { computeSkatMove } from '../../bot-client';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
+import { hasActed, rewindTo } from '../../net/take-over';
 import { LAST_CARD_MS, randomSeed } from '../../table-logic';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from './host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from './host-core';
 import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob, skatAct, skatBotJob, skatLastCard, skatNextGame, skatPlayOn, startGame } from './skat-table';
 
 /**
@@ -197,6 +198,36 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
     return { ...t, session: { ...t.session, players: t.session.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) } };
   }
 
+  /** Bis wohin das Reizen zurückgeht, wenn jetzt jemand Tischspieler `p` ablöst. */
+  private rewind(p: number): number | null {
+    const t = this.table;
+    const seat = t.next.seatPlayers.indexOf(p);
+    if (seat < 0 || t.game.phase === 'finished') return null;
+    return rewindTo(t.game.actions, seat, (s) => !t.session.players[playerAt(t, s)]!.computer, ['bid', 'hold', 'pass']);
+  }
+
+  protected override seats() {
+    return seatsOf(this.table.session.players, this.table.standIns, (p) => this.rewind(p) !== null);
+  }
+
+  protected override taken(p: number, name: string): OnlineSkatTable {
+    const t = this.table;
+    const { session, game: g } = t;
+    const back = this.rewind(p);
+    // Für die Rangliste zählt nur, was der Neue selbst gespielt hat; was der Computer angefangen hat, ist dessen Spiel.
+    const byComputer = back === null && g.phase !== 'finished' && hasActed(g.actions, t.next.seatPlayers.indexOf(p));
+    const put = (list: number[] | undefined, n: number) => session.players.map((_, i) => (i === p ? n : (list?.[i] ?? 0)));
+    // Ein Zug, den der Computer für diesen Platz noch rechnet, gilt nicht mehr.
+    this.thinking = null;
+    return {
+      ...t,
+      session: { ...session, players: withHuman(session.players, p, name) },
+      ...(back === null ? {} : { game: g.actions.slice(0, back).reduce(applyAction, createGame(g.config, g.initialHands, g.initialSkat)) }),
+      standInGames: put(t.standInGames, session.games.length + (byComputer ? 1 : 0)),
+      ...(session.booked ? { bookedStandInGames: put(t.bookedStandInGames, session.booked.games) } : {}),
+    };
+  }
+
   override stop() {
     this.run++;
     super.stop();
@@ -226,6 +257,7 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
   }
 
   changed() {
+    if (this.room.dealt(this.table.game.phase === 'finished')) return;
     const t = this.table;
     if (t.game.phase === 'finished' && !t.session.finished && this.allReady()) {
       this.ready = [];

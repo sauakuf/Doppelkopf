@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type BotLevel, type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, useTable } from '../useTable';
-import { applyLevelVote, attentionOf, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, voteMore, wishRematch, withComputer, withdrawQuit } from '../table-logic';
+import { applyLevelVote, attentionOf, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, seatInfos, takeOverSeat, voteMore, wishRematch, withComputer, withdrawQuit } from '../table-logic';
 import { viewFor, viewForWatcher } from './redact';
 import type { HostRoom } from './room';
 
@@ -56,6 +56,8 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       replace: (p) => ctl.update((t) => withComputer(t, p, true)),
       computers: () => levelTargets(ref.current),
       setLevel: (target, level) => ctl.update((t) => applyLevelVote(t, target, level)),
+      seats: () => seatInfos(ref.current),
+      take: (p, name) => ctl.update((t) => takeOverSeat(t, p, name)),
     });
   });
 
@@ -88,6 +90,8 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
 
   // Stand an alle schicken.
   useEffect(() => {
+    // Frisch gegeben: Wer auf einen Platz wartet, steigt jetzt ein; der neue Stand folgt gleich.
+    if (room.dealt(table.game.phase === 'finished')) return;
     const voted = Object.keys(votes).map(Number);
     room.sendState((p) => viewFor(table, p), ready, voted, attentionOf(table, ready, voted), (look) => viewForWatcher(table, look));
   }, [table, ready, votes]);

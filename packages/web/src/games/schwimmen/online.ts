@@ -7,7 +7,7 @@ import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { randomSeed } from '../../table-logic';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from '../skat/host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
 import { HIDDEN } from '../skat/skat-online';
 import { type Action, type Match, applyAction, isAlive, nextRound } from './engine';
 import { type Setup, botDelay, botMove, fastForward, newMatch } from './table';
@@ -70,6 +70,14 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
     return { ...this.table, players: this.table.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) };
   }
 
+  protected override seats() {
+    return seatsOf(this.table.players, this.table.standIns);
+  }
+
+  protected override taken(p: number, name: string): OnlineMatch {
+    return { ...this.table, players: withHuman(this.table.players, p, name) };
+  }
+
   private apply(a: Action): boolean {
     try {
       this.set({ ...applyAction(this.table, a), standIns: this.table.standIns });
@@ -80,6 +88,7 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
   }
 
   changed() {
+    if (this.room.dealt(this.table.round.phase === 'finished')) return;
     const m = this.table;
     if (m.round.phase === 'finished' && this.allReady()) {
       this.ready = [];

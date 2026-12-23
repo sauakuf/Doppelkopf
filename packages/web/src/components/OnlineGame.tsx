@@ -10,12 +10,12 @@ import { isStandingIn } from '@doppelkopf/engine';
 import { type Table, startOnlineTable } from '../table-logic';
 import { sittersOf } from '../table-info';
 import { ruleErrors } from '../rules';
-import { AwayBar, ClientNetNote, HostNetNote } from './AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from './AwayBar';
 import { ReloadCards, reloadAsHost } from './ReloadCards';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { ChatContext, type OnlineChat } from './Chat';
 import { LobbyWatchers, LookPicker, WatchAllowed, WatchAllowedButton, WatchersNote } from './Watchers';
-import { CARD_GAMES, type ChatMsg, type WatchInfo } from '../net/protocol';
+import { CARD_GAMES, type ChatMsg, type WaitingView, type WatchInfo } from '../net/protocol';
 import { useHostGame } from '../net/useHostGame';
 import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
@@ -144,6 +144,7 @@ function HostGame({
           gone={gone}
           isReplaced={(i) => !!players[i]!.computer}
           brb={brb}
+          joins={hostJoins(s.room)}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
           onBrb={(on) => s.room.brbFrom(0, on)}
@@ -180,6 +181,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
     setWatchNote('Verbinde …');
     joinTable(s.cfg, s.code, name, token, true).then(onWatch, (e: Error) => setWatchNote(e.message));
   };
+  if (st.waiting && !st.closed) return <WaitingRoom s={s} st={st} waiting={st.waiting} onLeave={leave} />;
   if (st.closed)
     return (
       <div className="app">
@@ -224,7 +226,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
         {againBar}
-        <Game key={st.round} s={s} st={{ ...st, player: st.player }} onLeave={leave} />
+        <Game key={`${st.round}${st.player < 0 ? ' zuschauen' : ''}`} s={s} st={{ ...st, player: st.player }} onLeave={leave} />
       </Loading>
     );
   }
@@ -232,7 +234,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
     return (
       <>
         {againBar}
-        <ClientGame key={st.round} s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} onAgain={again} />
+        <ClientGame key={`${st.round}${st.player < 0 ? ' zuschauen' : ''}`} s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} onAgain={again} />
       </>
     );
   if ((s.secret || st.secret) && st.player === 0 && st.game) {
@@ -260,6 +262,40 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
         <LobbyWatchers info={st.watch} />
         <div className="row end">
           <button onClick={leave}>Verlassen</button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+/** Das Spiel läuft schon, ein Computerplatz ist frei: warten bis zum nächsten Geben, oder die anderen fragen, ob man sofort darf. */
+function WaitingRoom({ s, st, waiting: w, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; st: ClientStatus; waiting: WaitingView; onLeave: () => void }) {
+  const ask = (now: boolean) => s.link.send({ t: 'join', on: true, now });
+  return (
+    <div className="app">
+      <Dialog title="Das Spiel läuft schon">
+        {st.reconnecting && <p role="status">Verbindung unterbrochen, verbinde neu …</p>}
+        <p>
+          Du übernimmst den Platz und den Punktestand von <b>{w.replaces}</b> (Computer). {w.over ? 'Das letzte Spiel wird gerade abgerechnet, beim nächsten Geben bist du dabei.' : 'Beim nächsten Geben bist du dabei.'}
+        </p>
+        <p className="small">Am Tisch: {w.names.join(', ')}</p>
+        <div role="status">
+          {w.now === 'gefragt' && <p>Du hast gefragt, ob du sofort einsteigen darfst. Es fehlt noch: {w.open.join(', ')}.</p>}
+          {w.refused && <p>Die anderen möchten dieses Spiel erst zu Ende spielen.</p>}
+        </div>
+        <div className="row end">
+          <button onClick={onLeave}>Verlassen</button>
+          {w.mayWatch && (
+            <button onClick={() => s.link.send({ t: 'look', look: 'all' })} title="Wer zuschaut, sieht alle Karten und kann deshalb erst beim nächsten Geben einsteigen.">
+              Bis dahin zuschauen
+            </button>
+          )}
+          {w.now === 'gefragt' && <button onClick={() => ask(false)}>Doch bis zum nächsten Geben warten</button>}
+          {w.now === 'frei' && (
+            <button className="primary" onClick={() => ask(true)}>
+              Sofort mitspielen (die anderen fragen)
+            </button>
+          )}
         </div>
       </Dialog>
     </div>
@@ -345,6 +381,7 @@ function ClientGame({
           isReplaced={(i) => !!players[i]!.computer}
           brb={brb}
           readOnly={spectator}
+          joins={clientJoins(s, st)}
           botVote={st.botVote}
           onVote={(target, yes) => s.link.send({ t: 'botvote', target, yes })}
           onBrb={(on) => s.link.send({ t: 'brb', on })}
