@@ -71,9 +71,6 @@ export interface StammtischView {
   closed: boolean;
 }
 
-/** Zuschauen gibt es überall außer bei Bauernskat: Dort kennt auch der Besitzer seine verdeckten Karten nicht. */
-export const canWatch = (game?: CardGame): boolean => game !== 'bauernskat';
-
 /** Jemand steigt am laufenden Tisch ein: Name, und welchen Computer (Teilnehmer-Nummer) er ablöst. */
 export interface Joiner {
   name: string;
@@ -87,6 +84,8 @@ export interface JoinVote extends Joiner {
   needed: number[];
   /** Das Ansagen beginnt ab diesem Platz neu, damit der Neue selbst ansagt. */
   again?: boolean;
+  /** Der Platz gehört jemandem ohne Verbindung (kein Computer auf eigene Rechnung). */
+  vacant?: boolean;
 }
 
 /** Wer einsteigen möchte; das sehen alle am Tisch. */
@@ -102,6 +101,8 @@ export interface WaitingView {
   names: string[];
   /** Name des Computers, dessen Platz man bekommt. */
   replaces: string;
+  /** `replaces` ist ein Mensch ohne Verbindung: Kommt er vorher zurück, behält er seinen Platz. */
+  vacant?: boolean;
   /** Es wird gerade abgerechnet; das nächste Geben kommt gleich. */
   over: boolean;
   /** `frei`: kann um den sofortigen Einstieg bitten, `gefragt`: Abstimmung läuft, `nein`: abgelehnt oder nicht möglich. */
