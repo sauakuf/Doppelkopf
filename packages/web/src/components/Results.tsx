@@ -29,6 +29,10 @@ import { accusationText } from './Accuse';
 import { SaveHandButton } from './SaveHand';
 import { ArmutLine } from './ArmutLine';
 import { TrickTable } from './TrickTable';
+import { hasEvening } from '../evening';
+import { Loading, lazyNamed } from '../lazy';
+
+const EveningDialog = lazyNamed(() => import('./EveningView'), 'EveningDialog');
 
 export interface ResultViewProps {
   result: GameResult;
@@ -321,6 +325,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
 
 export function Final({ table, onRestart, onMore }: { table: Table; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState(false);
+  const [evening, setEvening] = useState(false);
   const s = table.session;
   const csvName = () => `doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`;
   const rows = s.players.map((p, i) => ({ name: i === myPlayer(table) ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
@@ -336,6 +341,12 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
           </li>
         ))}
       </ol>
+      {hasEvening(s) && (
+        <button className="evening-open" onClick={() => setEvening(true)}>
+          <b>Rückblick auf den Abend</b>
+          <span className="small">Wendepunkte und ein Titel für jeden</span>
+        </button>
+      )}
       {onMore && (
         <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={Math.ceil(s.dealsDone / s.players.length) * s.players.length - s.dealsDone} onMore={onMore} />
       )}
@@ -359,6 +370,11 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
         </button>
       </div>
     </Dialog>
+    {evening && (
+      <Loading>
+        <EveningDialog table={table} onClose={() => setEvening(false)} />
+      </Loading>
+    )}
     {stats && <StatsDialog s={table.session} me={myPlayer(table)} onClose={() => setStats(false)} />}
     </>
   );

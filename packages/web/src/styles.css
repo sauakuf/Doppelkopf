@@ -1323,6 +1323,27 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .cmp-cards figcaption { font-size: 0.6875rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-cards .mine figcaption { font-weight: 700; }
 
+/* Rückblick auf den Abend (`history` nur für die Kurve: ohne deren Listen-Einzug) */
+.dialog .evening { padding-left: 0; }
+.dialog .evening-open { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin: 4px 0 12px; padding: 10px 14px; text-align: left; border: 2px solid var(--accent); border-radius: 12px; }
+.evening h3 { margin: 20px 0 6px; font: 700 1.375rem/1.1 'Alegreya SC', Georgia, serif; }
+.evening .turns, .evening .titles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.evening .turns button { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: start; width: 100%; padding: 10px 12px; text-align: left; font: inherit; border-radius: 12px; }
+.evening .turns .no { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #221d14; color: #fff; font-weight: 700; font-size: 0.875rem; }
+.evening .turns .body { display: grid; gap: 3px; min-width: 0; }
+.evening .turns .pts { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 0.9375rem; }
+.evening .turns .go { font-weight: 700; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; }
+.evening .titles { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.evening .turns li { display: block; }
+.evening .titles li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 12px; border: 1px solid rgba(34, 29, 20, 0.2); border-radius: 12px; }
+.evening .titles li.mine { border: 2px solid var(--accent); padding: 9px 11px; }
+.evening .titles .who { display: flex; align-items: center; gap: 6px; }
+.evening .titles .who .num { margin-left: auto; font-weight: 700; }
+.evening .titles .title { font: 700 1.375rem/1.15 'Alegreya SC', Georgia, serif; }
+.history .chart .mark-x line { stroke: rgba(34, 29, 20, 0.45); stroke-width: 1; }
+.history .chart .mark-x circle { fill: #221d14; }
+.history .chart .mark-x text { fill: #fff; font-size: 11px; font-weight: 700; }
+
 /* Jahresrückblick */
 .year h3 { margin: 22px 0 4px; font: 700 1.375rem/1.1 'Alegreya SC', Georgia, serif; }
 .year h4 { margin: 12px 0 0; font-size: 0.9375rem; }
