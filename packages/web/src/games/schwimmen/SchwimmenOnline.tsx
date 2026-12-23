@@ -11,11 +11,12 @@ import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { GameSettingsDialog } from '../GameSettingsDialog';
 import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { type Action, isAlive } from './engine';
 import { SchwimmenBoard } from './SchwimmenBoard';
-import { DeckRow, Frame } from './SchwimmenApp';
+import { Frame } from './SchwimmenApp';
 import { SchwimmenRules } from './SchwimmenRules';
 import { SchwimmenStats, schwimmenParty } from './SchwimmenStats';
 import { SetupFields } from './SchwimmenSetup';
@@ -92,9 +93,10 @@ export function SchwimmenOnlineHost({ s, onLeave }: { s: HostSession; onLeave: (
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer); `waiting`: auf wen das nächste Spiel noch wartet. */
-function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLabel, onLeave, onReload, children }: { m: OnlineMatch; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
-  const [prefs, updatePrefs] = useSkatPrefs();
+function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; m: OnlineMatch; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+  const [prefs] = useSkatPrefs();
   const [rules, setRules] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [stats, setStats] = useState(false);
   usePartyStats('schwimmen', me >= 0 ? schwimmenParty(m, me) : null, true);
   const humanLeft = m.players.some((p, i) => isAlive(p) && (!p.computer || m.standIns.includes(i)));
@@ -109,7 +111,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLab
       }
       menu={
         <>
-          <DeckRow deck={prefs.deck} onChange={(deck) => updatePrefs({ deck })} />
+          <button onClick={() => setSettings(true)}>Einstellungen</button>
           <button onClick={() => setStats(true)}>Statistik</button>
           <button onClick={() => setRules(true)}>Regeln lernen</button>
           {watch.menu}
@@ -129,6 +131,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLab
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => m.players[p]!.name).join(', ')}` : undefined}
       />
       {children}
+      {settings && <GameSettingsDialog game="schwimmen" online={host ? 'host' : 'guest'} onClose={() => setSettings(false)} />}
       {stats && <SchwimmenStats onClose={() => setStats(false)} />}
       {rules && <SchwimmenRules rules={m.rules} deck={prefs.deck} onClose={() => setRules(false)} />}
     </Frame>
@@ -153,6 +156,7 @@ function HostGame({ s, core, netError, onLeave }: { s: HostSession; core: Schwim
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
       onReload={() => reloadAsHost(s)}
+      host
     >
       <HostNetNote error={netError}>
         <AwayBar

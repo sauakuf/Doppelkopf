@@ -1,6 +1,10 @@
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
+import { sideByValue } from '../../sort';
+import { GameCardMark } from '../GameCardMark';
+import { KontraBanner } from '../KontraBanner';
+import { kontraPause, useKontra, useTableFeel } from '../table-feel';
 import { useSkatNews } from './skat-news';
 import { BidAdviceLine } from './BidAdviceLine';
 import { loadSkatPrefs } from './skat-prefs';
@@ -12,6 +16,7 @@ import {
   type Seat,
   type SkatBotLevel,
   type Suit,
+  RANKS,
   SKAT_BOT_LEVELS,
   canSchieben,
   cardId,
@@ -19,6 +24,7 @@ import {
   currentWinningPlayIndex,
   formatOf,
   hinterhandOf,
+  isTrump,
   kindsOf,
   knownPartner,
   legalBids,
@@ -94,9 +100,9 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
-  useBotLoop(table, waiting, daily?.move ?? skatMoveOf, (a) => setTable(skatAct(table, a)), (t) => botDelay(t.game) * tempo, (t) => !daily && slowTable(t));
+  useBotLoop(table, waiting, daily?.move ?? skatMoveOf, (a) => setTable(skatAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, botDelay(t.game) * tempo), (t) => !daily && slowTable(t));
   useLastCard(table, waiting, skatLastCard, (a) => setTable(skatAct(table, a)));
-  const board = { table, act: (a: GameAction) => setTable(skatAct(table, a)), deck, onHelp };
+  const board = { table, act: (a: GameAction) => setTable(skatAct(table, a)), deck, onHelp, paused };
   if (daily) return <SkatBoard {...board} single={daily} onNext={daily.onGameEnd} />;
   // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
   return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
@@ -129,6 +135,8 @@ export interface SkatBoardProps {
   onNew?: () => void;
   /** Spielliste öffnen (fehlt beim einzelnen Spiel). */
   onSheet?: () => void;
+  /** Ein Dialog ist offen: nicht erinnern. */
+  paused?: boolean;
   /** Reizhilfe öffnen (Knopf für alle, solange noch nicht gespielt wird). */
   onHelp: () => void;
   /** Knopf „💡 Tipp“ anbieten. */
@@ -141,7 +149,7 @@ export interface SkatBoardProps {
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel, single }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel, single, paused }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -185,14 +193,22 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
   const pov = (!watching ? h : lookSeat >= 0 ? lookSeat : n - 1) as Seat;
   const dealerPlays = g.config.tableSize <= n;
   const myTurn = !watching && g.turn === h;
+  const lastKontra = g.kontra[g.kontra.length - 1];
+  // Nach dem Ende der Liste bleibt das letzte Spiel stehen, obwohl es schon eingetragen ist.
+  const feelKey = table.session.dealsDone - (table.session.finished ? 1 : 0);
+  const { banner, locked } = useKontra(feelKey, g.kontra.length, lastKontra ? { text: `${name(lastKontra.seat)}: ${KONTRA_LABEL[lastKontra.level]}!`, party: lastKontra.level === 'kontra' || lastKontra.level === 'bock' ? 'kontra' : 're' } : null);
+  const nudge = useTableFeel({ mine: myTurn && g.phase !== 'finished', declaring: g.phase !== 'playing', step: `${feelKey}:${g.actions.length}`, won: watching ? 0 : g.tricks.filter((t) => t.winner === h).length, paused });
   const legal = g.phase === 'playing' && myTurn ? legalPlays(g) : [];
-  const hand = watching ? [] : sortHand(g.hands[h]!, g.kind);
+  const sorted = watching ? [] : sortHand(g.hands[h]!, g.kind);
+  // Bei Null zählt die 10 zwischen Bube und 9.
+  const hand = prefs.sideSort === 'wert' ? sideByValue(sorted, (c) => isTrump(c, g.kind ?? 'grand'), g.kind === 'null' ? ['A', 'K', 'D', 'B', '10', '9', '8', '7'] : RANKS) : sorted;
   const others = Array.from({ length: n }, (_, i) => i).filter((s) => s !== pov);
   const canTip = tips && myTurn && g.phase !== 'finished';
   // Reizhilfe für jeden am Tisch, auch wer gerade wartet oder aussetzt (Zuschauer finden sie im Menü); bei Ramsch wird nicht gereizt.
   const beforePlay = !spectator && g.kind !== 'ramsch' && ['bidding', 'skat', 'discard', 'declare'].includes(g.phase);
 
   const onCard = (c: Card) => {
+    if (locked) return;
     if (g.phase === 'playing' && myTurn && legal.some((x) => sameCard(x, c))) {
       const id = cardId(c);
       if (prefs.confirmPlay && lifted !== id) {
@@ -211,7 +227,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
 
   const ouvert = !!g.declaration?.ouvert && g.phase !== 'skat' && g.phase !== 'bidding';
   const { plays, last, showingLast } = shownTrick(g);
-  const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : g.phase === 'playing' ? currentWinningPlayIndex(g) : null;
+  const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : g.phase === 'playing' && prefs.highlightHighest ? currentWinningPlayIndex(g) : null;
 
   // Nur zeigen, was man selbst wissen darf: man ist selbst der Partner, oder das gerufene Ass ist gefallen.
   // Zuschauer wissen so viel wie der, dem sie zusehen; mit allen Karten sehen sie den Partner gleich.
@@ -259,6 +275,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
   return (
     <main className="layout skat-layout">
       <section className={`table skat${n}`} aria-label="Spieltisch">
+        <KontraBanner banner={banner} />
         <div className="skat-info" aria-live="polite">
           <span>
             {single ? single.title : table.session.finished ? `Liste beendet nach ${table.session.games.length} Spielen` : `Spiel ${gameNo} von ${totalDeals(table.session)}`}
@@ -330,7 +347,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
           status={status}
           trickNo={g.phase === 'playing' ? Math.min(g.tricks.length + 1, f.handSize) : null}
         />
-        <div className={`me ${watching ? 'watching' : ''}`}>
+        <div className={`me ${watching ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
           {watching && (
             <>
               {!spectator && <p className="status sitout">Du gibst und setzt dieses Spiel aus.</p>}
@@ -364,6 +381,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
             </div>
           )}
           <ActionPanel table={table} me={me} spectator={spectator} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} endLabel={single?.endLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} tips={advice} />
+          {locked && myTurn && <p className="blocked">Nach der Ansage kurz gesperrt</p>}
           {!watching && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {hand.map((c) => {
               const id = cardId(c);
@@ -374,13 +392,14 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
               return (
                 <button
                   key={id}
-                  className={`card ${playable || selectable ? 'playable' : ''} ${lifted === id && playable ? 'lifted' : ''} ${tip?.cards.includes(id) ? 'tip' : ''} ${isPicked ? 'picked' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
+                  className={`card ${(playable && !locked) || selectable ? 'playable' : ''} ${lifted === id && playable ? 'lifted' : ''} ${tip?.cards.includes(id) ? 'tip' : ''} ${isPicked ? 'picked' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
                   aria-label={`${skatCardLabel(c, deck)}${fromSkat ? ', aus dem Skat' : ''}${isPicked ? ', ausgewählt' : ''}${lifted === id && playable ? ', angehoben: noch einmal tippen zum Legen' : ''}`}
                   aria-pressed={selectable ? isPicked : undefined}
                   disabled={!playable && !selectable}
                   onClick={() => onCard(c)}
                 >
                   <CardImg card={c} deck={deck} />
+                  <GameCardMark card={c} deck={deck} />
                   {fromSkat && <span className="from-skat" aria-hidden="true">Skat</span>}
                 </button>
               );

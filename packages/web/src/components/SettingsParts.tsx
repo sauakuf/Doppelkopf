@@ -46,10 +46,10 @@ export function DemoAnnounce({ mode, nextOnly = false }: { mode: Prefs['announce
   );
 }
 
-/** Probe der Ansage-Meldungen in vier Stärken. */
-export function DemoNotify({ visual, sound }: { visual: boolean; sound: boolean }) {
+/** Probe der Ansage-Meldungen in vier Stärken; `short`: nur Kontra und Re (alle Spiele außer Doppelkopf). */
+export function DemoNotify({ visual, sound, short = false }: { visual: boolean; sound: boolean; short?: boolean }) {
   const [shown, setShown] = useState<{ key: number; i: number; text: string } | null>(null);
-  const samples: { text: string; i: number }[] = [
+  const samples: { text: string; i: number }[] = short ? [{ text: 'Kontra!', i: 1 }, { text: 'Re!', i: 2 }] : [
     { text: 'Re!', i: 0 },
     { text: 'Kontra!', i: 1 },
     { text: 'keine 90!', i: 3 },

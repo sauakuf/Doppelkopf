@@ -28,6 +28,11 @@ zieht nur, wenn jemand die Verbindung verliert und der andere ihn vertreten läs
 `packages/web/src/games/schafkopf`. Blatt, Tempo und Tipp-Knopf teilt es sich mit Skat (`skat-prefs.ts`), der Online-Tisch
 nutzt denselben Kern (`TableHost`). Zählt nicht für die Rangliste.
 
+**Einstellungen der Spiele neben Doppelkopf** (`games/GameSettingsDialog.tsx`): derselbe Dialog am eigenen Tisch und online im
+Zahnrad. `GAME_SETTINGS` legt je Spiel fest, was darin steht. Aufgenommen wird nur, was dort auch wirkt. Erinnerung, Vibrieren,
+Meldung und kurze Kartensperre bei Kontra und Re sowie das Vorlesen stecken in `games/table-feel.ts` und gelten für alle Tische.
+Blatt, Kartengröße, Tempo und Reizhilfen liegen in `skat-prefs.ts`, alles andere teilen sie sich mit Doppelkopf (`prefs.ts`).
+
 **Mau-Mau** (`packages/web/src/games/maumau`): zu zweit bis zu sechst (ab fünf mit zwei Blättern), gegen Computer oder online
 über alle drei Wege. 7: zwei ziehen, 8: aussetzen, Bube: Farbe wünschen; weitere Regeln einstellbar (`MauRules`). `engine.ts`
 und `bot.ts` sind reine Spiellogik (Leicht zufällig, Mittel Faustregeln, Schwer 100 Probespiele je Karte), `mau-table.ts` ist die

@@ -10,6 +10,7 @@ export function CardSizeRow({ prefs, update }: { prefs: SkatPrefs; update: (p: P
           {s.name}
         </button>
       ))}
+      <span className="small muted">Auf niedrigen Bildschirmen wachsen sie nur, soweit der Tisch noch passt.</span>
     </div>
   );
 }

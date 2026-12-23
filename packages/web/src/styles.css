@@ -753,6 +753,17 @@ input[type='checkbox'] { color-scheme: light; }
 .card.dim .mark { opacity: 0.55; }
 .tc > img { display: block; width: 100%; border-radius: 6px; }
 .mark-demo { position: relative; display: inline-block; }
+/* Farbzeichen in den Spielen neben Doppelkopf */
+.mark.voll { color: #111; } .mark.leer { color: #c8102e; }
+.mark .suit-pic { display: block; width: 1em; height: 1em; background: center / contain no-repeat; }
+.st-slot .tc { position: relative; }
+.stack { --cw: var(--sw); }
+.stacks.mine .card.playable .mark { transform: translateY(-6px); }
+.stacks.mine .card.playable.lifted :is(img, .mark) { transform: translateY(-14px); }
+.mau-landed { position: relative; }
+.mau-hand .card.playable.lifted .mark { transform: translateY(-12px); }
+.sw-row .card:not(:disabled):hover .mark { transform: translateY(-6px); }
+.sw-row .card.picked .mark { transform: translateY(-10px); }
 
 /* Re und Kontra nicht nur über die Farbe: ▲ für Re, ● für Kontra. */
 [data-profile='farbenblind'] .badge.re::before, [data-profile='kontrast'] .badge.re::before,
@@ -1135,6 +1146,33 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .skat-app[data-cards='sehrgross'] .skat-hand { --cw: clamp(44px, 19vh, 90px); }
 }
 
+/* Kartengröße bei Stiche ansagen, Mau-Mau und Schwimmen (Schafkopf folgt den Regeln für Skat zu viert). */
+@media (min-width: 601px) and (min-height: 501px) {
+  /* Bis zu sechs Karten nebeneinander, daneben die Trumpfkarte. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .st-trick { --slot: min(calc(var(--cw) * 0.95), calc((100vw - 200px) / 7)); }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .mau-hand { --cw: var(--hw); }
+  /* Mitte und Hand gleich groß, darüber die Karten der anderen. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.schwimmen { --cw: clamp(var(--norm), min(var(--big), calc((100vh - 430px) / 3.8)), 200px); }
+}
+@media (max-width: 600px) {
+  .skat-app[data-cards='gross'] .mau-hand { --cw: clamp(50px, min(21vw, 12vh), 96px); }
+  .skat-app[data-cards='sehrgross'] .mau-hand { --cw: clamp(54px, min(25vw, 13.5vh), 110px); }
+  .skat-app[data-cards='gross'] .table.schwimmen { --sw: min(23vw, 12vh); }
+  .skat-app[data-cards='sehrgross'] .table.schwimmen { --sw: min(26vw, 13.5vh); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .skat-app[data-cards='gross'] .mau-hand { --cw: clamp(42px, 17vh, 82px); }
+  .skat-app[data-cards='sehrgross'] .mau-hand { --cw: clamp(44px, 19vh, 90px); }
+  .skat-app[data-cards='gross'] .table.schwimmen { --sw: 17vh; }
+  .skat-app[data-cards='sehrgross'] .table.schwimmen { --sw: 19vh; }
+}
+
+/* Kopfzeile: quer flache Knöpfe, auf schmalen Handys bleiben alle Knöpfe neben dem Namen des Spiels. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .tools button.mute, .tools button.icon-btn { width: 36px; height: 34px; }
+}
+@media (max-width: 400px) { .skat-app .tools { gap: 6px; } }
+
 /* Knopf „Spiel wechseln“ in der Kopfzeile */
 .switch-game { white-space: nowrap; }
 .switch-game .switch-short { display: none; }
@@ -1211,7 +1249,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .st-trick.n3 { --cols: 3; } .st-trick.n4 { --cols: 4; } .st-trick.n5 { --cols: 5; } .st-trick.n6 { --cols: 6; }
 .st-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
 .st-slot .small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
-.st-slot .tc { position: static; width: var(--slot); }
+.st-slot .tc { width: var(--slot); }
 .st-empty { width: var(--slot); aspect-ratio: 208 / 296; border: 2px dashed var(--line); border-radius: 6px; }
 .st-trick.done .tc:not(.best) { filter: brightness(0.8); }
 .st-bids button { min-width: 48px; padding: 8px 10px; font-weight: 700; font-size: 1.125rem; }

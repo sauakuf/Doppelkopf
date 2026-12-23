@@ -1,10 +1,13 @@
 /** Der Schwimmen-Tisch: Mitspieler oben, die drei Karten in der Mitte, die eigene Hand unten. Für lokal und online gleich. */
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { type Card, cardId } from '@doppelkopf/skat-engine';
 import { UpdateHint } from '../../components/UpdateHint';
 import { bottomOf, isOpenFor } from '../../components/Watchers';
 import type { Look } from '../../net/protocol';
+import { PrefsCtx } from '../../prefs-context';
 import { BACK } from '../../table-info';
+import { GameCardMark } from '../GameCardMark';
+import { type NewsLine, useTableFeel, useTableNews } from '../table-feel';
 import { type SkatDeck, skatCardLabel, skatCardSrc } from '../skat/cards';
 import { type Action, type LogEntry, type Match, isAlive, points } from './engine';
 import { places } from './table';
@@ -97,6 +100,29 @@ function resultText(m: Match, me: number): string {
   return parts.filter(Boolean).join(' ');
 }
 
+/** Was seit `from` Einträgen im Protokoll passiert ist, zum Vorlesen. */
+export function schwimmenNews(m: Match, from: number, me: number, deck: SkatDeck): NewsLine[] {
+  const r = m.round;
+  const name = (s: number) => (s === me ? 'Du' : m.players[s]!.name);
+  const out = r.log.slice(from).map((e): NewsLine => {
+    if (e.type === 'renew') return { kind: 'info', text: 'Alle haben geschoben, neue Karten in der Mitte.' };
+    const du = e.seat === me;
+    const knock = 'knock' in e && e.knock ? (du ? ' und klopfst' : ' und klopft') : '';
+    const what: Record<Exclude<LogEntry['type'], 'renew'>, string> = {
+      swap: `${du ? 'tauschst' : 'tauscht'} ${e.gave ? skatCardLabel(e.gave, deck) : ''} gegen ${e.took ? skatCardLabel(e.took, deck) : ''}${knock}`,
+      all: `${du ? 'tauschst' : 'tauscht'} alle drei${knock}`,
+      pass: du ? 'schiebst' : 'schiebt',
+      knock: du ? 'klopfst' : 'klopft',
+      keep: `${du ? 'behältst' : 'behält'} das Blatt`,
+      other: `${du ? 'nimmst' : 'nimmt'} das zweite Päckchen`,
+    };
+    return { kind: du ? 'own-card' : e.type === 'swap' && !knock ? 'card' : 'info', text: `${name(e.seat)} ${what[e.type]}.` };
+  });
+  if (r.phase === 'finished') out.push({ kind: 'info', text: resultText(m, me) });
+  else if (r.turn === me) out.push({ kind: 'info', text: r.phase === 'choose' ? 'Du gibst: Blatt behalten oder das zweite Päckchen nehmen?' : `Du bist dran${r.knockedBy !== null ? ', dein letzter Zug' : ''}. In der Mitte: ${r.middle.map((c) => skatCardLabel(c, deck)).join(', ')}.` });
+  return out;
+}
+
 export interface BoardProps {
   m: Match;
   /** Eigener Sitz (nur Zuschauer -1). */
@@ -105,6 +131,8 @@ export interface BoardProps {
   look?: Look;
   lookPicker?: ReactNode;
   deck: SkatDeck;
+  /** Ein Dialog ist offen: nicht erinnern. */
+  paused?: boolean;
   act: (a: Action) => void;
   onNext: () => void;
   /** Online: Man hat schon „weiter“ gedrückt und wartet auf andere. */
@@ -115,13 +143,18 @@ export interface BoardProps {
   canNext?: boolean;
 }
 
-export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true }: BoardProps) {
+export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true, paused }: BoardProps) {
   const r = m.round;
   const spectator = me < 0;
   const pov = bottomOf(me, look, m.players.length);
   const hand = r.hands[pov]!;
   const myTurn = r.turn === me;
   const playing = myTurn && r.phase === 'playing';
+  const prefs = useContext(PrefsCtx);
+  // Mit dem letzten Zug kann auch das Spiel enden: Die Phase zählt als eigener Schritt.
+  const step = r.log.length * 2 + (r.phase === 'finished' ? 1 : 0);
+  const nudge = useTableFeel({ mine: myTurn, step: `${m.no}:${step}`, paused });
+  const news = useTableNews(m, m.no, step, (before) => schwimmenNews(m, before?.round.log.length ?? 0, me, deck), prefs);
   const [pick, setPick] = useState<{ hand?: string; middle?: string; all?: boolean }>({});
   // Nach jedem Zug und in jedem neuen Spiel ist die Auswahl wieder leer.
   useEffect(() => setPick({}), [m.no, r.log.length, r.phase]);
@@ -150,6 +183,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
         onClick={() => setPick((p) => ({ ...(p.all ? {} : p), [where]: !p.all && p[where] === id ? undefined : id }))}
       >
         <img src={skatCardSrc(c, deck)} alt="" draggable={false} />
+        <GameCardMark card={c} deck={deck} />
       </button>
     );
   };
@@ -216,7 +250,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
             {status}
           </p>
         </div>
-        <div className={`me ${spectator ? 'watching' : ''}`}>
+        <div className={`me ${spectator ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
           {spectator || r.phase === 'finished' || (r.phase === 'choose' && myTurn) ? null : !alive ? (
             <div className="panel skat-result">
               <p>Du bist raus und schaust zu.</p>
@@ -259,6 +293,11 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
           {spectator && <div className="sitout">{lookPicker}</div>}
         </div>
       </section>
+      <div className="sr-only" aria-live="polite" aria-relevant="additions">
+        {news.map((l) => (
+          <p key={l.id}>{l.text}</p>
+        ))}
+      </div>
     </main>
   );
 }
