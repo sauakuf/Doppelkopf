@@ -78,7 +78,7 @@ describe('Titel', () => {
 
   it('passt zum Abend: meiste Füchse, meiste Ansagen, bester Partner', () => {
     const t = eveningTitles([{ ...none, foxes: 1 }, { ...none, foxes: 3 }, { ...none, announced: 5, announcedWon: 1 }, { ...none, partneredWon: 6 }]);
-    expect(t[1]).toEqual({ id: 'fuchs', name: 'Fuchsjäger', detail: '3 Füchse gefangen' });
+    expect(t[1]).toEqual({ id: 'fuchs', name: 'Fuchsschreck', detail: '3 Füchse gefangen' });
     expect(t[2]).toEqual({ id: 'mutig', name: 'Der Mutige', detail: 'In 5 Spielen angesagt, eins davon gewonnen' });
     expect(t[3]).toEqual({ id: 'retter', name: 'Retter', detail: 'Als Partner 6 von 8 Spielen gewonnen' });
     expect(t[0]!.id).not.toBe('fuchs');

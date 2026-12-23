@@ -244,7 +244,7 @@ const furthest = (f: Facts) => Math.max(f.high, -f.low);
 export const TITLES: readonly TitleRule[] = [
   { id: 'zaungast', name: 'Zaungast', weight: 20, value: (f) => (f.games === 0 ? 1 : 0), detail: () => 'Heute kein Spiel mitgemacht' },
   { id: 'solo', name: 'Solokönig', weight: 10, value: (f) => f.soloWon, detail: (f) => `${times(f.soloWon, 'Ein Solo', 'Soli')} gewonnen` },
-  { id: 'fuchs', name: 'Fuchsjäger', weight: 10, value: (f) => f.foxes, detail: (f) => `${times(f.foxes, 'Einen Fuchs', 'Füchse')} gefangen` },
+  { id: 'fuchs', name: 'Fuchsschreck', weight: 10, value: (f) => f.foxes, detail: (f) => `${times(f.foxes, 'Einen Fuchs', 'Füchse')} gefangen` },
   { soft: true, id: 'comeback', name: 'Comeback des Abends', weight: 9, value: (f) => (f.low < 0 && f.final - f.low >= 8 ? f.final - f.low : 0), detail: (f) => `Von ${formatPoints(f.low)} noch auf ${formatPoints(f.final)} gekommen` },
   { id: 'mutig', name: 'Der Mutige', weight: 9, value: (f) => (f.announced >= 2 ? f.announced : 0), detail: (f) => `In ${f.announced} Spielen angesagt, ${['keins', 'eins'][f.announcedWon] ?? f.announcedWon} davon gewonnen` },
   { id: 'retter', name: 'Retter', weight: 9, value: (f) => (f.partneredWon >= 2 ? Math.max(0, 2 * f.partneredWon - f.partnered) : 0), detail: (f) => `Als Partner ${f.partneredWon} von ${f.partnered} Spielen gewonnen` },
