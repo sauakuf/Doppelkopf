@@ -56,6 +56,20 @@ describe('Worker: Zugang, Übersichten, Begrenzung', () => {
     for (const evil of ['//evil.dev/?x=1', 'https://evil.dev', '/?a="><script>', '']) expect((await login('pw', evil)).headers.get('location')).toBe('/');
   });
 
+  it('Datenschutz und Kontolöschung sind ohne Beta-Passwort offen, sonst nichts', async () => {
+    const ratings = ns('{"ok":true,"name":"Till"}');
+    const env = base({ BETA_PASSWORD: 'pw', RATINGS: ratings.ns });
+    for (const [path, text] of [['/datenschutz', 'Verantwortlicher'], ['/konto-loeschen', 'Anmeldecode']]) {
+      const r = await call(env, path!, { headers: { accept: 'text/html' } });
+      expect(r.status).toBe(200);
+      expect(await r.text()).toContain(text);
+    }
+    const done = await call(env, '/konto-loeschen', { method: 'POST', body: new URLSearchParams({ code: 'ABCDEFGHJKLM', sicher: 'ja' }) });
+    expect(await done.text()).toContain('Konto gelöscht');
+    expect(ratings.seen).toEqual(['https://ratings/liga/konto-loeschen']);
+    expect((await call(env, '/liga/konto-loeschen', { method: 'POST', body: '{}' })).status).toBe(401);
+  });
+
   it('begrenzt je IP-Adresse, Lesen von Seiten zählt nicht', async () => {
     let n = 0;
     const lim = { limit: async () => ({ success: ++n <= 2 }) } as unknown as RateLimit;

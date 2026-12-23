@@ -24,7 +24,7 @@ function fakeClock() {
   };
 }
 
-const room = (names: string[]) => ({ names: () => names, setHandlers: () => {}, sendState: () => {}, isOnline: () => true, started: true }) as unknown as HostRoom;
+const room = (names: string[]) => ({ names: () => names, setHandlers: () => {}, sendState: () => {}, dealt: () => false, isOnline: () => true, started: true }) as unknown as HostRoom;
 
 describe('Zeitlimit je Zug (Server-Tisch)', () => {
   it('mit zwei Menschen zieht nach Ablauf ein Computer für den Säumigen, das Spiel läuft durch', () => {
@@ -61,7 +61,7 @@ describe('Aufhören nach dem Spiel (Server-Tisch)', () => {
   it('alle wollen aufhören, zwei hatten schon „weiter“ gedrückt: Es kommt zur Abstimmung', () => {
     const { clock, flush } = fakeClock();
     let h: Record<string, (...a: unknown[]) => void> = {};
-    const r = { names: () => ['A', 'B', 'C', 'D'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, isOnline: () => true, started: true } as unknown as HostRoom;
+    const r = { names: () => ['A', 'B', 'C', 'D'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, dealt: () => false, isOnline: () => true, started: true } as unknown as HostRoom;
     const core = new HostCore(r, newOnlineTable(['A', 'B', 'C', 'D'], 1, 5, { rules: onlineRules([], 30) }), clock);
     flush();
     expect(core.table.game.phase).toBe('finished');
@@ -81,7 +81,7 @@ describe('Verbindung verloren (Server-Tisch)', () => {
     const { clock, flush } = fakeClock();
     let h: Parameters<HostRoom['setHandlers']>[0] | null = null;
     const online = [true, true];
-    const r = { names: () => ['A', 'B'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, isOnline: (i: number) => online[i] ?? true, started: true } as unknown as HostRoom;
+    const r = { names: () => ['A', 'B'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, dealt: () => false, isOnline: (i: number) => online[i] ?? true, started: true } as unknown as HostRoom;
     const core = new HostCore(r, newOnlineTable(['A', 'B'], 1, 5), clock);
     online[1] = false;
     h!.presence!(1, false);
@@ -99,7 +99,7 @@ describe('Kurz weg (Server-Tisch)', () => {
   it('der Computer spielt für den Vertretenen, eigene Züge werden solange verworfen; danach zieht er wieder selbst', () => {
     const { clock, flush } = fakeClock();
     let h: Parameters<HostRoom['setHandlers']>[0] | null = null;
-    const r = { names: () => ['A', 'B'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, isOnline: () => true, started: true } as unknown as HostRoom;
+    const r = { names: () => ['A', 'B'], setHandlers: (x: typeof h) => (h = x), sendState: () => {}, dealt: () => false, isOnline: () => true, started: true } as unknown as HostRoom;
     const core = new HostCore(r, newOnlineTable(['A', 'B'], 1, 5), clock);
     flush();
     const before = core.table.game;

@@ -23,7 +23,8 @@ export class Erfolge {
     const row = this.sql.exec(`SELECT data FROM erfolge WHERE account = ?`, account).toArray()[0];
     const data = merge(row ? cleanData(JSON.parse(String(row.data))) : emptyData(), sent);
     const wins = this.dailyWins(account, now);
-    if (wins.length) data.sets = { ...data.sets, tagessiege: wins };
+    // Gemerkte bleiben, auch wenn ein anderer sein Konto löscht und dann zu wenige mitgespielt haben.
+    if (wins.length) data.sets = { ...data.sets, tagessiege: [...new Set([...(data.sets.tagessiege ?? []), ...wins])] };
     const text = JSON.stringify(data);
     if (text.length > SIZE_MAX) throw new LeagueError(413, 'Der Stand der Erfolge ist zu groß.');
     if (text !== row?.data) this.sql.exec(`INSERT INTO erfolge (account, data, t) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET data = excluded.data, t = excluded.t`, account, text, now);

@@ -12,7 +12,7 @@ const DECK_CHOICES: readonly { id: DeckChoice; name: string }[] = [{ id: 'passen
 
 type OtherGame = Exclude<GameChoice, 'doppelkopf'>;
 
-const COMMON = ['theme', 'fourColor', 'cardBack', 'animate', 'vibrate', 'remind', 'sound', 'sounds', 'erfolge', 'push', 'colorProfile', 'suitMarks', 'textScale', 'speech', 'sync', 'stats', 'errors'];
+const COMMON = ['theme', 'fourColor', 'cardBack', 'animate', 'vibrate', 'remind', 'sound', 'sounds', 'erfolge', 'push', 'colorProfile', 'suitMarks', 'textScale', 'speech', 'sync', 'stats', 'errors', 'account', 'privacy'];
 const KONTRA = ['notify', 'block'];
 
 /** Welche Einstellungen aus Doppelkopf in welchem Spiel wirken. Nur was dort etwas tut, steht im Dialog. */

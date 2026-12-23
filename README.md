@@ -139,10 +139,22 @@ eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und 
 
 „Link teilen“ im Warteraum verschickt `…/?tisch=CODE` (`src/table-link.ts`), bei „direkt“ mit `&weg=direkt`. Wer ihn öffnet, gibt
 höchstens seinen Namen ein (`JoinByLink` in `Online.tsx`); ist der Gastgeber gerade kurz weg, wartet die Seite bis zu zwei
-Minuten. Läuft das Spiel schon, bietet der Hinweis „Zuschauen“ an (`mayWatch` in `bye`). Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
+Minuten. Läuft das Spiel schon, wartet man auf einen Computerplatz (nächster Abschnitt); ist keiner frei, bietet der Hinweis „Zuschauen“ an (`mayWatch` in `bye`). Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
 nie im Link; nach der Anmeldung geht es dort weiter (`safeNext` im Worker). In der Android-/iOS-App öffnet ein Link den Browser,
 man kann ihn aber statt des Codes einfügen. Am Server-Tisch hält der Warteraum bei einem Abbruch den Platz frei: 30 Sekunden, für
 den Eröffnenden 10 Minuten (`SEAT_HOLD_MS`, `OPENER_HOLD_MS` in `room.ts`); geht er, schließt der Tisch.
+
+### Am laufenden Tisch einsteigen (alle Spiele außer Bauernskat)
+
+Wer mit Code oder Link kommt, während gespielt wird, ist für den ersten freien Computerplatz vorgemerkt (`HostRoom.joiners`, Nachricht
+`waiting`) und steigt beim nächsten Geben ein (`HostRoom.dealt`, das ruft jedes Spiel nach jeder Änderung auf). Im Raum sitzen die
+Menschen immer vor den Computern, deshalb ist es stets der erste Computer. „Sofort mitspielen“ fragt die anderen; stimmen alle
+verbundenen Menschen zu, übernimmt der Neue mitten im Spiel. Hat bis dahin kein Mensch mehr getan als anzusagen, geht das Spiel vor
+die erste Meldung des Computers zurück (`rewindTo` in `net/take-over.ts`; Doppelkopf, Skat, Schafkopf, Stiche ansagen): Der Neue sagt
+selbst an, und wer nach dem Computer schon dran war, noch einmal. Sonst bleibt alles stehen, auch eine Ansage des Computers. Wer in
+diesem Spiel schon zugeschaut hat, kennt Karten und kommt erst beim nächsten Geben. Der Neue übernimmt den Punktestand; für die
+Rangliste zählen die Spiele des Computers als vertreten (`takeOverPlayer`, bei Skat `standInGames`), und ein fehlendes Pflichtsolo
+kostet ihn nichts.
 
 ### Stammtisch (fester Tisch einer Gruppe)
 
@@ -341,6 +353,9 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Rückblick auf den Abend (Knopf am Rundenende, `src/evening.ts`, `src/components/EveningView.tsx`): Punktekurve aller Teilnehmer mit bis zu
   drei nummerierten Wendepunkten (ein Tipp öffnet das Replay) und genau ein Titel je Teilnehmer. `turningPoints` gewichtet, ob ohne das Spiel
   jemand anderes gewonnen hätte, die Übernahme der Führung und den Ausschlag; `eveningTitles` verteilt die Titel aus `TITLES`, keinen doppelt.
+  „Schlagzeile als Bild“ zeichnet daraus ein PNG zum Teilen oder Speichern: Schlagzeile (`src/evening-headline.ts`), Punktekurve, Endstand und
+  Titel (`src/headline-image.ts`, `src/components/HeadlineView.tsx`). Darauf steht nie „Du“, sondern der Name oder „Ich“. Geteilt wird im Browser
+  über `navigator.share`, in den Apps über `@capacitor/share`.
 - Blatt des Tages (Zahnrad → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
   dieselben Karten, derselbe Platz und dieselben Computer („Könner“). Alles folgt aus dem Datum (deutsche Zeit), die Computer rechnen
   mit festem Zufall (`botSeed`). Hausregeln ohne Pflichtsolo; Blätter mit Armut oder Schmeißen werden übersprungen. Ein Versuch, keine
@@ -504,6 +519,11 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
   ohne ihn sind sie gesperrt. Online-Tische überstehen ein Deploy: Server-Tische speichern ihren
   Stand im Tisch-Objekt, auch schon im Warteraum, bei Weiterleitungs-Tischen wartet der Server 2 Minuten auf den Gastgeber, und die
   Apps verbinden sich von selbst neu.
+- **Datenschutz und Kontolöschung** (`server/legal.ts`, ohne Beta-Passwort erreichbar): `/datenschutz` und `/konto-loeschen`, beides verlangt
+  Google Play. Die App verlinkt sie unter Einstellungen → Datenschutz und löscht dort auch selbst (`/liga/konto-loeschen`, `deleteAccount` in
+  `server/league.ts`). Geleert wird jede Tabelle der Kontendatenbank mit einer Spalte `account`; andere Spalten mit Konto-Nummern und andere
+  Speicher brauchen einen eigenen Eintrag. Wer Neues über Spieler speichert, ergänzt die Erklärung. Name, Anschrift, E-Mail und Aufsichtsbehörde
+  stehen nicht im Repo, sondern als Worker-Secrets `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` und `OPERATOR_AUTHORITY`.
 - **Begrenzung:** `[[ratelimits]]` in `server/wrangler.toml` (je IP-Adresse und Minute: 120 Anfragen für
   Tische, Fehlerberichte, Liga und Push, 10 für Anmeldungen, neue Konten sowie Meldungen und Wünsche).
 - **Fehler und Wünsche der Spieler:** Zahnrad → „Fehler oder Wunsch melden“ in jedem Spiel (`src/feedback.ts`,

@@ -10,7 +10,7 @@ import { Stammtisch, type StammtischInfo, cleanSetup, tableGame } from '../packa
 import type { GameStats, MyTable } from '../packages/web/src/stammtisch';
 import type { DayRound } from '../packages/web/src/stammtisch-day';
 import type { League } from './league';
-import type { SqlLike } from './shared';
+import { type SqlLike, randomCode } from './shared';
 
 /** Was ein Tisch von der Gruppe braucht: im Testserver direkt `Tables`, im Worker über das Durable Object `RatingsStore`. */
 export interface TableStore {
@@ -49,7 +49,7 @@ export class Tables implements TableStore {
       `CREATE TABLE IF NOT EXISTS stammtisch (gid TEXT PRIMARY KEY, game TEXT NOT NULL, setups TEXT NOT NULL, here TEXT NOT NULL, playing INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)`,
       `CREATE TABLE IF NOT EXISTS stammtisch_runden (id INTEGER PRIMARY KEY AUTOINCREMENT, gid TEXT NOT NULL, t INTEGER NOT NULL, game TEXT NOT NULL, deals INTEGER NOT NULL)`,
       `CREATE INDEX IF NOT EXISTS stammtisch_runden_gid ON stammtisch_runden (gid, id)`,
-      // `who`: Konto, sonst `gast:<Name>` oder `computer`.
+      // `who`: Konto, sonst `gast:<Name>`, `weg:<Zufall>` (gelöschtes Konto) oder `computer`.
       `CREATE TABLE IF NOT EXISTS stammtisch_punkte (gid TEXT NOT NULL, runde INTEGER NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, points REAL NOT NULL, won INTEGER NOT NULL)`,
       `CREATE INDEX IF NOT EXISTS stammtisch_punkte_runde ON stammtisch_punkte (gid, runde)`,
     ])
@@ -119,6 +119,16 @@ export class Tables implements TableStore {
     this.sql.exec(`INSERT INTO stammtisch_runden (gid, t, game, deals) VALUES (?, ?, ?, ?)`, r.id, now, r.game, r.deals);
     const id = Number(this.rows(`SELECT MAX(id) AS id FROM stammtisch_runden WHERE gid = ?`, r.id)[0]!.id);
     r.players.forEach((p, i) => this.sql.exec(`INSERT INTO stammtisch_punkte (gid, runde, who, name, points, won) VALUES (?, ?, ?, ?, ?, ?)`, r.id, id, who[i], p.name, p.points, p.points === best ? 1 : 0));
+  }
+
+  /** Konto gelöscht: Die Runden bleiben für die anderen stehen, aber ohne Namen und Konto-Nummer. */
+  forget(account: string): void {
+    this.sql.exec(`UPDATE stammtisch_punkte SET who = ?, name = 'Gelöschtes Konto' WHERE who = ?`, `weg:${randomCode(10)}`, account);
+  }
+
+  /** Stammtisch mit allen Runden löschen (die Gruppe hat keine Mitglieder mehr). */
+  drop(gid: string): void {
+    for (const t of ['stammtisch', 'stammtisch_runden', 'stammtisch_punkte']) this.sql.exec(`DELETE FROM ${t} WHERE gid = ?`, gid);
   }
 
   /** Die Stammtische eines Kontos mit denen, die gerade dort sind. */

@@ -880,6 +880,7 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .league-members td { padding: 3px 6px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .league-members input { width: 90px; flex: none; }
 .small.error { color: #b8432c; }
+.dialog button.danger { background: #a5321f; border-color: #a5321f; color: #fff; }
 
 /* Blatt des Tages: Liste der Ergebnisse */
 .daily-board { margin: 10px 0; }
@@ -906,7 +907,7 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .away-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .away-row button { background: rgba(255, 255, 255, 0.16); color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; min-height: 32px; }
 .away-row button.primary { background: #fff; color: #7d5a18; border-color: #fff; font-weight: 700; }
-.away-buttons { display: inline-flex; gap: 6px; }
+.away-buttons { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 [data-profile='kontrast'] .dialog .chart-legend .legend-item, [data-profile='kontrast'] .dialog .chart-legend .legend-item[aria-pressed='true'] { background: #fff; color: #000; border: 2px solid #000; }
 
 /* Einstellungen: Suche, „Häufig“, Themen zum Aufklappen */
@@ -1396,6 +1397,8 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .history .chart .mark-x line { stroke: rgba(34, 29, 20, 0.45); stroke-width: 1; }
 .history .chart .mark-x circle { fill: #221d14; }
 .history .chart .mark-x text { fill: #fff; font-size: 11px; font-weight: 700; }
+
+.headline-image { display: block; width: auto; max-width: 100%; max-height: 62vh; margin: 8px auto 12px; border-radius: 8px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3); }
 
 /* Jahresrückblick */
 .year h3 { margin: 22px 0 4px; font: 700 1.375rem/1.1 'Alegreya SC', Georgia, serif; }

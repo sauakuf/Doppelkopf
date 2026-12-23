@@ -18,7 +18,9 @@ export function Dialog({ title, children, wide, onClose }: { title: string; chil
     const before = document.activeElement as HTMLElement | null;
     if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus({ preventScroll: true });
     return () => {
-      if (before && document.contains(before)) before.focus({ preventScroll: true });
+      // Hat der nächste Dialog den Fokus schon gesetzt, bleibt er dort.
+      const free = !document.activeElement || document.activeElement === document.body;
+      if (free && before && document.contains(before)) before.focus({ preventScroll: true });
     };
   }, []);
   const trap = (e: React.KeyboardEvent) => {

@@ -61,6 +61,12 @@ export async function login(server: string, secret: string): Promise<Account> {
   return a;
 }
 
+/** Konto auf dem Server endgültig löschen und hier abmelden. Was nur auf dem Gerät liegt, bleibt. */
+export async function deleteAccount(a: Account): Promise<void> {
+  await liga(a.server, 'konto-loeschen', { secret: a.secret });
+  if (loadAccount()?.id === a.id) saveAccount(null);
+}
+
 /**
  * Öffnet jemand die App über einen Anmeldelink (…/?konto=CODE), wird das Konto für diesen Server
  * übernommen und der Code aus der Adresse entfernt.

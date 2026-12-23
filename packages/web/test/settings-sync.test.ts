@@ -174,6 +174,15 @@ describe('Einstellungen über das Spielerkonto', () => {
     expect(syncOptions().off).toBe(true);
   });
 
+  it('mit dem Konto verschwinden auch seine Einstellungen', async () => {
+    const db = openSqlite();
+    const l = new League(db);
+    const [till, anna] = [await l.createAccount('Till'), await l.createAccount('Anna')];
+    for (const a of [till, anna]) await l.handle('einstellungen', { secret: a.secret, changes: { 'prefs.theme': 'filz' } });
+    await l.handle('konto-loeschen', { secret: till.secret });
+    expect(db.exec('SELECT account FROM settings').toArray().map((r) => r.account)).toEqual([anna.id]);
+  });
+
   it('der Server nimmt nur ordentliche Einstellungen und nicht beliebig viel', async () => {
     const { secret } = await league.createAccount('Till');
     await expect(league.handle('einstellungen', { secret, changes: { '__proto__ x': 1 } })).rejects.toMatchObject({ status: 400 });

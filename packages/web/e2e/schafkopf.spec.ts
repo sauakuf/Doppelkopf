@@ -76,7 +76,9 @@ test('Schafkopf: Solo mit Tout ansagen, deutsches Blatt, Tipp', async ({ page })
   await expect(page.getByText(/^Ich würde /)).toBeVisible();
   await shot(page, 'ansagen-deutsch');
   await panel.getByRole('checkbox', { name: /^Tout/ }).check();
-  await panel.getByRole('button', { name: 'Eichel-Solo', exact: true }).click();
+  // Der Tipp wählt sein Spiel schon vor. Ist es das Eichel-Solo, nähme ein Klick die Wahl zurück.
+  const solo = panel.getByRole('button', { name: 'Eichel-Solo', exact: true });
+  if ((await solo.getAttribute('aria-pressed')) !== 'true') await solo.click();
   await panel.getByRole('button', { name: 'Eichel-Solo Tout ansagen' }).click();
   await expect(page.locator('.contract')).toContainText('Du spielst Eichel-Solo Tout');
   await playUntilResult([page], async (i) => {

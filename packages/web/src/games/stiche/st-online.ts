@@ -3,13 +3,14 @@
  * jeder bekommt nur seine Sicht. Wer die Verbindung verliert, wird nach einer Abstimmung vom Computer vertreten.
  * Ohne React (testbar mit eigener Uhr).
  */
-import { type Action, type Card, matchFinished } from '@doppelkopf/stiche-engine';
+import { type Action, type Card, applyAction, createGame, matchFinished } from '@doppelkopf/stiche-engine';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import type { Look } from '../../net/protocol';
 import type { PushKind } from '../../net/push-texts';
 import type { HostRoom } from '../../net/room';
+import { rewindTo } from '../../net/take-over';
 import { LAST_CARD_MS } from '../../table-logic';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from '../skat/host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
 import { MORE_GAMES, type StTable, stAct, stBotMove, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
 
 /** Gespeicherter Tisch am Server. */
@@ -65,11 +66,30 @@ export class StHostCore extends TableHost<StTable, Action> {
     return { ...this.table, players: this.table.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) };
   }
 
+  /** Bis wohin das Ansagen zurückgeht, wenn jetzt jemand Platz `p` übernimmt. */
+  private rewind(p: number): number | null {
+    const { game: g, players } = this.table;
+    return g.phase === 'finished' ? null : rewindTo(g.actions, p, (s) => !players[s]!.computer, ['bid']);
+  }
+
+  protected override seats() {
+    return seatsOf(this.table.players, this.table.standIns, (p) => this.rewind(p) !== null);
+  }
+
+  protected override taken(p: number, name: string): StTable {
+    const t = this.table;
+    const { game: g } = t;
+    const back = this.rewind(p);
+    const start = () => createGame({ players: t.players.length, cards: g.cards, dealer: g.dealer, rules: g.rules, seed: t.seed });
+    return { ...t, players: withHuman(t.players, p, name), ...(back === null ? {} : { game: g.actions.slice(0, back).reduce(applyAction, start()) }) };
+  }
+
   private moreSession() {
     return { finished: matchFinished(this.table), players: this.table.players, more: this.table.more };
   }
 
   changed() {
+    if (this.room.dealt(this.table.game.phase === 'finished')) return;
     const t = this.table;
     if (this.awaitsReady(t.history.length) && this.allReady()) {
       this.ready = [];

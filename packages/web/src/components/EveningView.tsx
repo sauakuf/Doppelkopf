@@ -5,6 +5,7 @@ import { formatPoints } from '../points';
 import { contractLabel, myPlayer, playerName } from '../table-info';
 import type { Table } from '../useTable';
 import { Dialog } from './Dialog';
+import { HeadlineDialog } from './HeadlineView';
 import { LineChart, SeriesKey, seriesStyle } from './LineChart';
 import { Replay } from './Replay';
 
@@ -21,15 +22,19 @@ export function EveningDialog({ table, onClose }: { table: Table; onClose: () =>
   // Zurück aus dem Replay: wieder auf dem Spiel stehen, von dem man kam.
   const [last, setLast] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Bild mit der Schlagzeile: offen, oder gerade geschlossen (dann steht der Fokus wieder auf seinem Knopf). */
+  const [picture, setPicture] = useState<'offen' | 'war offen' | null>(null);
 
   if (replay) {
     const seats = s.games[replay.index]!.seatPlayers;
     return <Replay game={replay.game} name={(seat) => name(seats[seat]!)} human={seats.indexOf(me)} back="Zurück zum Rückblick" onClose={() => setReplay(null)} />;
   }
+  if (picture === 'offen') return <HeadlineDialog session={s} onClose={() => setPicture('war offen')} />;
   const open = (index: number) => {
     try {
       setReplay({ index, game: replayReport(s.games[index]!.report) });
       setLast(index);
+      setPicture(null);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -88,6 +93,15 @@ export function EveningDialog({ table, onClose }: { table: Table; onClose: () =>
         </ul>
       </div>
       <div className="row end">
+        <button
+          autoFocus={picture === 'war offen'}
+          onClick={() => {
+            setPicture('offen');
+            setLast(null);
+          }}
+        >
+          Schlagzeile als Bild
+        </button>
         <button className="primary" onClick={onClose}>
           Schließen
         </button>
