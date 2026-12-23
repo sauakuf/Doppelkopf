@@ -883,6 +883,12 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .dialog button.danger { background: #a5321f; border-color: #a5321f; color: #fff; }
 
 /* Blatt des Tages: Liste der Ergebnisse */
+/* Alle Blätter des Tages mit dem eigenen Stand, darüber das nächste offene */
+.daily-nav { display: grid; gap: 8px; margin: 12px 0; }
+.daily-nav p { margin: 0; }
+.daily-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.daily-games button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; }
+.dialog .daily-games button[aria-current] { opacity: 1; outline: 3px solid #1d5537; outline-offset: -1px; background: rgba(29, 85, 55, 0.08); }
 .daily-board { margin: 10px 0; }
 .daily-board th { text-align: left; }
 .daily-board th.num, .daily-board td.num { text-align: right; white-space: nowrap; padding-right: 10px; }

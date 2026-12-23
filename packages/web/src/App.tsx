@@ -15,6 +15,8 @@ import { sharedFromTable, tableFromShared } from './share';
 import { type GameChoice, loadGameChoice, saveGameChoice } from './games/skat/skat-prefs';
 import { GamePicker, SwitchGameButton } from './games/skat/GamePicker';
 import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
+import { DailyButton, OpenDaily } from './components/DailyButton';
+import type { DailyGameId } from './daily-store';
 import { ErfolgeButton, OpenErfolge } from './components/ErfolgeButton';
 import { NeueErfolge } from './components/NeueErfolge';
 import { ErfolgToast } from './components/ErfolgToast';
@@ -31,7 +33,7 @@ const InviteBar = lazyNamed(() => import('./components/Friends'), 'InviteBar');
 const loadOnlineGame = () => import('./components/OnlineGame');
 const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
 const OnlineClient = lazyNamed(loadOnlineGame, 'OnlineClient');
-const Daily = lazyNamed(() => import('./components/Daily'), 'Daily');
+const DailyApp = lazyNamed(() => import('./components/DailyApp'), 'DailyApp');
 const SavedHands = lazyNamed(() => import('./components/SavedHands'), 'SavedHands');
 const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
 const SkatApp = lazyNamed(() => import('./games/skat/SkatApp'), 'SkatApp');
@@ -61,7 +63,8 @@ export default function App() {
   const [inTutorial, setInTutorial] = useState<false | true | 'puzzles'>(false);
   const [learnOpen, setLearnOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [inDaily, setInDaily] = useState(false);
+  // Das Blatt des Tages liegt über dem Spiel, das man sonst spielt: Zurück geht es an dessen Tisch.
+  const [daily, setDaily] = useState<DailyGameId | null>(null);
   const [inHands, setInHands] = useState(false);
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [tablesOpen, setTablesOpen] = useState(false);
@@ -78,7 +81,7 @@ export default function App() {
   const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!cardsOpen || !!link;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
-    paused: dialogs || !!inTutorial || inDaily || inHands || !!online || game !== 'doppelkopf',
+    paused: dialogs || !!inTutorial || !!daily || inHands || !!online || game !== 'doppelkopf',
   });
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
@@ -91,7 +94,7 @@ export default function App() {
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
       <StammtischButton />
-      <button onClick={() => setInDaily(true)}>Blatt des Tages</button>
+      <DailyButton game="doppelkopf" />
       <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
       <ErfolgeButton />
       <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
@@ -104,6 +107,7 @@ export default function App() {
       <PrefsUpdateCtx.Provider value={update}>
       <OpenStammtische.Provider value={openTables}>
       <OpenErfolge.Provider value={openCards}>
+      <OpenDaily.Provider value={setDaily}>
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
       {link ? (
         <div className="app">
@@ -119,6 +123,8 @@ export default function App() {
             }}
           />
         </div>
+      ) : daily && !online ? (
+        <DailyApp key={daily} game={daily} prefs={prefs} paused={dialogs} onExit={() => setDaily(null)} />
       ) : game === 'schafkopf' && !online ? (
         <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'maumau' && !online ? (
@@ -145,8 +151,6 @@ export default function App() {
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} />
       ) : online?.kind === 'client' ? (
         <OnlineClient key={online.watch ? 'zuschauen' : 'mitspielen'} s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} onWatch={setOnline} />
-      ) : inDaily ? (
-        <Daily prefs={prefs} onExit={() => setInDaily(false)} />
       ) : inHands ? (
         <SavedHands prefs={prefs} onExit={() => setInHands(false)} />
       ) : inTutorial ? (
@@ -243,6 +247,7 @@ export default function App() {
         />
       )}
       </Loading>
+      </OpenDaily.Provider>
       </OpenErfolge.Provider>
       </OpenStammtische.Provider>
       </PrefsUpdateCtx.Provider>
