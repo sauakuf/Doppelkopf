@@ -126,10 +126,22 @@ eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und 
 
 „Link teilen“ im Warteraum verschickt `…/?tisch=CODE` (`src/table-link.ts`), bei „direkt“ mit `&weg=direkt`. Wer ihn öffnet, gibt
 höchstens seinen Namen ein (`JoinByLink` in `Online.tsx`); ist der Gastgeber gerade kurz weg, wartet die Seite bis zu zwei
-Minuten. Läuft das Spiel schon, bietet der Hinweis „Zuschauen“ an (`mayWatch` in `bye`). Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
+Minuten. Läuft das Spiel schon, wartet man auf einen Computerplatz (nächster Abschnitt); ist keiner frei, bietet der Hinweis „Zuschauen“ an (`mayWatch` in `bye`). Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
 nie im Link; nach der Anmeldung geht es dort weiter (`safeNext` im Worker). In der Android-/iOS-App öffnet ein Link den Browser,
 man kann ihn aber statt des Codes einfügen. Am Server-Tisch hält der Warteraum bei einem Abbruch den Platz frei: 30 Sekunden, für
 den Eröffnenden 10 Minuten (`SEAT_HOLD_MS`, `OPENER_HOLD_MS` in `room.ts`); geht er, schließt der Tisch.
+
+### Am laufenden Tisch einsteigen (alle Spiele außer Bauernskat)
+
+Wer mit Code oder Link kommt, während gespielt wird, ist für den ersten freien Computerplatz vorgemerkt (`HostRoom.joiners`, Nachricht
+`waiting`) und steigt beim nächsten Geben ein (`HostRoom.dealt`, das ruft jedes Spiel nach jeder Änderung auf). Im Raum sitzen die
+Menschen immer vor den Computern, deshalb ist es stets der erste Computer. „Sofort mitspielen“ fragt die anderen; stimmen alle
+verbundenen Menschen zu, übernimmt der Neue mitten im Spiel. Hat bis dahin kein Mensch mehr getan als anzusagen, geht das Spiel vor
+die erste Meldung des Computers zurück (`rewindTo` in `net/take-over.ts`; Doppelkopf, Skat, Schafkopf, Stiche ansagen): Der Neue sagt
+selbst an, und wer nach dem Computer schon dran war, noch einmal. Sonst bleibt alles stehen, auch eine Ansage des Computers. Wer in
+diesem Spiel schon zugeschaut hat, kennt Karten und kommt erst beim nächsten Geben. Der Neue übernimmt den Punktestand; für die
+Rangliste zählen die Spiele des Computers als vertreten (`takeOverPlayer`, bei Skat `standInGames`), und ein fehlendes Pflichtsolo
+kostet ihn nichts.
 
 ### Stammtisch (fester Tisch einer Gruppe)
 

@@ -906,7 +906,7 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .away-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .away-row button { background: rgba(255, 255, 255, 0.16); color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; min-height: 32px; }
 .away-row button.primary { background: #fff; color: #7d5a18; border-color: #fff; font-weight: 700; }
-.away-buttons { display: inline-flex; gap: 6px; }
+.away-buttons { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 [data-profile='kontrast'] .dialog .chart-legend .legend-item, [data-profile='kontrast'] .dialog .chart-legend .legend-item[aria-pressed='true'] { background: #fff; color: #000; border: 2px solid #000; }
 
 /* Einstellungen: Suche, „Häufig“, Themen zum Aufklappen */

@@ -87,7 +87,7 @@ describe('Letzte Karte von selbst legen', () => {
 
   it.each([0, 30])('am Server-Tisch (Zeitlimit %i s)', (limit) => {
     const t = until(newOnlineTable(['A', 'B'], 1, 5, { rules: onlineRules([], limit) }), 1);
-    const room = { names: () => ['A', 'B'], setHandlers: () => {}, sendState: () => {}, isOnline: () => true, started: true } as unknown as HostRoom;
+    const room = { names: () => ['A', 'B'], setHandlers: () => {}, sendState: () => {}, dealt: () => false, isOnline: () => true, started: true } as unknown as HostRoom;
     const core = new HostCore(room, t, { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as number), now: () => Date.now() });
     vi.advanceTimersByTime(LAST_CARD_MS - 1);
     expect(played(core.table)).toBe(played(t));

@@ -5,7 +5,7 @@ import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } 
 import { Dialog } from '../../components/Dialog';
 import { Check } from '../../components/Field';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
-import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
@@ -225,6 +225,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
           me={0}
           gone={players.map((_, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link)}
           isReplaced={(i) => t.standIns.includes(i)}
+          joins={hostJoins(s.room)}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
         />
@@ -271,6 +272,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
           gone={seats.filter((i) => i !== st.player && st.online[i] === false)}
           isReplaced={(i) => !!t.standIns?.includes(i)}
           readOnly={spectator}
+          joins={clientJoins(s, st)}
           botVote={st.botVote}
           onVote={(target, yes) => send({ t: 'botvote', target, yes })}
         />

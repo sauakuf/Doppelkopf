@@ -95,7 +95,7 @@ describe('Letzte Karte von selbst legen: Skat', () => {
   it('online beim Gastgeber und am Server, unabhängig vom Tempo', () => {
     const t = skatUntil(online, 1);
     const h = humanSeat(t);
-    const room = { names: () => ['Till', 'Anna'], setHandlers: noop, sendState: noop, isOnline: () => true, started: true } as unknown as HostRoom;
+    const room = { names: () => ['Till', 'Anna'], setHandlers: noop, sendState: noop, dealt: () => false, isOnline: () => true, started: true } as unknown as HostRoom;
     const core = new SkatHostCore(room, t);
     core.tempo = 0.35;
     core.changed();

@@ -1,7 +1,7 @@
 /** „Stiche ansagen“ online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useState } from 'react';
 import { type Action, MAX_PLAYERS, matchFinished } from '@doppelkopf/stiche-engine';
-import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
@@ -168,6 +168,7 @@ function StHostGame({ s, core, netError, onLeave }: { s: HostSession; core: StHo
           me={0}
           gone={s.room.players.flatMap((_, i) => (i > 0 && !s.room.isOnline(i) ? [i] : []))}
           isReplaced={(i) => t.standIns.includes(i)}
+          joins={hostJoins(s.room)}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
         />
@@ -199,7 +200,7 @@ export function StClientGame({ s, st, onLeave }: { s: ClientSession; st: ClientS
       onReload={() => s.link.refresh()}
     >
       <ClientNetNote reconnecting={!!st.reconnecting} hostGone={!secret && gone.includes(0)}>
-        <AwayBar names={t.players.map((p) => p.name)} me={me} readOnly={me < 0} gone={gone} isReplaced={(i) => t.standIns.includes(i)} botVote={st.botVote} onVote={(target, yes) => send({ t: 'botvote', target, yes })} />
+        <AwayBar names={t.players.map((p) => p.name)} me={me} readOnly={me < 0} gone={gone} isReplaced={(i) => t.standIns.includes(i)} joins={clientJoins(s, st)} botVote={st.botVote} onVote={(target, yes) => send({ t: 'botvote', target, yes })} />
       </ClientNetNote>
     </OnlineTable>
   );

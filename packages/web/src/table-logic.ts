@@ -21,6 +21,7 @@ import {
   resolveTableSettings,
   setQuitRequest,
   setStandIn,
+  takeOverPlayer,
   isStandingIn,
   type BotLevel,
   type BotStyle,
@@ -32,6 +33,7 @@ import {
   PLAYER_COUNT_RANGE,
 } from '@doppelkopf/engine';
 import type { Look } from './net/protocol';
+import { type SeatInfo, hasActed, rewindTo } from './net/take-over';
 import { isMoreRounds, moreAgreedIn, voteMoreIn } from './more-rounds';
 import { PRESETS, sanitizeRules } from './rules';
 import { randomBotNames } from './bot-names';
@@ -390,6 +392,42 @@ export function withComputer(t: Table, p: number, on: boolean): Table {
   if (!on || seat < 0 || !t.game.config.owesPflichtsolo[seat]) return { ...t, session };
   const owesPflichtsolo = t.game.config.owesPflichtsolo.map((o, i) => o && i !== seat) as typeof t.game.config.owesPflichtsolo;
   return { ...t, session, game: { ...t.game, config: { ...t.game.config, owesPflichtsolo } }, next: { ...t.next, config: { ...t.next.config, owesPflichtsolo } } };
+}
+
+/** Bis zu welcher Aktion das Spiel zurückgeht, wenn Teilnehmer `p` jetzt den Platz seines Computers übernimmt (null: gar nicht). */
+function rewindFor(t: Table, p: number): number | null {
+  const seat = t.next.seatPlayers.indexOf(p);
+  if (seat < 0 || t.game.phase === 'finished') return null;
+  return rewindTo(t.game.actions, seat, (s) => !isComputerSeat(t, s as Seat), ['declare']);
+}
+
+/** Die Plätze am Tisch für den Raum: Wo kann noch jemand einsteigen? */
+export const seatInfos = (t: Table): SeatInfo[] => {
+  const free = levelTargets(t);
+  return t.session.players.map(({ name }, p) => ({ name, computer: free.includes(p), ...(free.includes(p) && rewindFor(t, p) !== null ? { again: true } : {}) }));
+};
+
+/**
+ * Online: Ein Mensch steigt am laufenden Tisch ein und übernimmt den Computer `p`. Hat bisher kein Mensch mehr getan
+ * als anzusagen, geht das Spiel vor die erste Meldung des Computers zurück, und der Neue sagt selbst an.
+ */
+export function takeOverSeat(t: Table, p: number, name: string): Table {
+  if (!levelTargets(t).includes(p)) return t;
+  const seat = t.next.seatPlayers.indexOf(p);
+  const back = rewindFor(t, p);
+  const byComputer = back === null && t.game.phase !== 'finished' && hasActed(t.game.actions, seat);
+  // Tipps und Gewinnchance bekommt der Neue, wenn alle anderen Menschen sie auch haben.
+  const humans = humansOf(t);
+  const share = (list: number[]) => (humans.length && humans.every((h) => list.includes(h)) ? [...list, p].sort() : list);
+  const withHelp = (r: RuleSet): RuleSet => ({ ...r, winChancePlayers: share(r.winChancePlayers), ...(r.tipsPlayers ? { tipsPlayers: share(r.tipsPlayers) } : {}) });
+  const config = { ...t.game.config, rules: withHelp(t.game.config.rules) };
+  const session = takeOverPlayer(t.session, p, name, byComputer);
+  return {
+    ...t,
+    session: { ...session, settings: { ...session.settings, rules: withHelp(session.settings.rules) } },
+    next: { ...t.next, config: { ...t.next.config, rules: withHelp(t.next.config.rules) } },
+    game: back === null ? { ...t.game, config } : t.game.actions.slice(0, back).reduce(applyAction, createGame(config, t.game.initialHands)),
+  };
 }
 
 /**
