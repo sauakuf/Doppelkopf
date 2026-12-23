@@ -6,6 +6,7 @@
 import type { PushKind } from '../../net/push-texts';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
+import { type TableExtras, moveLimit } from '../table-extras';
 
 export interface HostClock {
   set(fn: () => void, ms: number): unknown;
@@ -21,7 +22,7 @@ export interface SavedTable<T> {
 }
 
 /** `T`: Tisch, `A`: Zug. Unterklassen rufen am Ende ihres Konstruktors `changed()`. */
-export abstract class TableHost<T extends { standIns: number[] }, A> {
+export abstract class TableHost<T extends { standIns: number[] } & TableExtras, A> {
   /** Wartezeit der Computer (Faktor auf die Standard-Pausen, 0 in Tests). */
   tempo = 1;
   private timer: unknown = null;
@@ -57,6 +58,8 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
   protected abstract present(): number[];
   /** Der Tisch, nachdem Platz `p` an den Computer gegangen (`on`) oder zurückgegeben ist. */
   protected abstract withComputer(p: number, on: boolean): T;
+  /** Alle am Tisch, in der Reihenfolge der Teilnehmer. */
+  protected abstract players(): readonly { computer: boolean }[];
   /** Nach jeder Änderung: weiter, wenn alle bereit sind, sonst den Stand verteilen und den nächsten Zug planen. */
   abstract changed(): void;
 
@@ -110,6 +113,15 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
       this.timer = null;
       f();
     }, ms);
+  }
+
+  /**
+   * Teilnehmer `p` ist als Mensch am Zug: Nach Ablauf des Zeitlimits macht `move` den Zug für ihn (ein Computer der
+   * Stärke „mittel“). Das Limit folgt nicht dem Tempo der Computer und gilt nur, wenn mindestens zwei Menschen spielen.
+   */
+  protected onTimeout(p: number | null, move: () => void) {
+    const sec = moveLimit(this.table, this.players());
+    if (sec && p !== null && this.players()[p]?.computer === false) this.later(sec * 1000, move);
   }
 
   private setStandIn(p: number, on: boolean) {

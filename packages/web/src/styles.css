@@ -1204,6 +1204,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .sitout-info .seat-emoji { margin-left: 4px; }
 /* Zuschauer: offene Karten unten als Fächer, der sich bei wenig Platz enger schiebt. */
 .watchers { color: var(--ink); font-weight: 600; }
+.move-time { font-variant-numeric: tabular-nums; }
 .openhand.fan { display: flex; width: 100%; max-width: calc(var(--cw) * 9); gap: 0; }
 .openhand.fan span { flex: 0 1 calc(var(--cw) * 0.75); min-width: 0; }
 .openhand.fan span:last-child { flex-shrink: 0; }

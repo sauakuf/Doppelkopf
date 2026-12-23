@@ -8,6 +8,7 @@ import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from '../skat/host-core';
 import { type MauAction, type MauCard } from './engine';
+import { mauBotMove } from './bot';
 import { type MauTable, MAU_MORE_GAMES, mauAct, mauComputerMove, mauDelay, mauFinished, mauNextGame, mauPlayOn } from './mau-table';
 
 export type SavedMauCore = SavedTable<MauTable>;
@@ -61,6 +62,10 @@ export class MauHostCore extends TableHost<MauTable, MauAction> {
     return this.table.game.winner !== null && !mauFinished(this.table) && game === this.table.history.length;
   }
 
+  protected players() {
+    return this.table.players;
+  }
+
   protected present(): number[] {
     return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -96,11 +101,18 @@ export class MauHostCore extends TableHost<MauTable, MauAction> {
     return m;
   }
 
+  /** Zeitlimit abgelaufen: Der Computer macht den ganzen Zug von `p` („Mau“ sagen, ziehen und legen gehören zusammen). */
+  private playFor(p: number) {
+    let t = this.table;
+    for (let a = mauBotMove(t.game, p, 'mittel', t.seed); a; a = a.type === 'mau' || a.type === 'draw' ? mauBotMove(t.game, p, 'mittel', t.seed) : null) t = mauAct(t, a);
+    this.set(t);
+  }
+
   /** Jede Änderung plant neu, der Wecker gilt also immer für den aktuellen Stand. */
   private schedule() {
     this.stop();
     const ms = mauDelay(this.table);
-    if (ms < 0) return;
+    if (ms < 0) return this.onTimeout(this.table.game.turn, () => this.playFor(this.table.game.turn!));
     this.later(ms * this.tempo, () => {
       const a = mauComputerMove(this.table);
       if (a) this.set(mauAct(this.table, a));

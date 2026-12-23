@@ -37,6 +37,8 @@ function setupText(game: TableGame, s?: TableSetup | null): string {
     ...(game === 'stiche' || game === 'schwimmen' ? [] : [s.rounds === 0 ? 'ohne Ende' : `${s.rounds} ${games ? 'Spiele' : s.rounds === 1 ? 'Runde' : 'Runden'}`]),
     ...(s.seats ? [`${s.seats} am Tisch`] : []),
     ...(level && game !== 'bauernskat' ? [`Computer: ${level}`] : []),
+    ...(s.moveTime ? [`${s.moveTime} s je Zug`] : []),
+    ...(game !== 'doppelkopf' && s.tips.length ? ['Tipps erlaubt'] : []),
     'eigene Hausregeln',
   ].join(' · ');
 }

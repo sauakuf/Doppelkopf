@@ -5,6 +5,7 @@ import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } 
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
+import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
 import { PlayOn } from '../../components/PlayOn';
 import { reloadAsHost } from '../../components/ReloadCards';
 import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../../components/Watchers';
@@ -13,6 +14,7 @@ import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useWatchLog } from '../../erfolge-log';
+import { type TableExtras, extrasFrom, extrasMessage, withExtras } from '../table-extras';
 import { usePartyStats } from '../PartyStats';
 import { SkatOnlineFrame } from '../skat/SkatOnline';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
@@ -28,8 +30,8 @@ type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
 /** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Einstellungen. */
-function MauLobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: MauOptions) => void }) {
-  const [o, setO] = useState(useHouseSetup(loadMauSetup, (h) => sanitizeMauOptions({ ...h, games: h.rounds })));
+function MauLobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: MauOptions & TableExtras) => void }) {
+  const [o, setO] = useState(useHouseSetup<MauOptions & TableExtras>(loadMauSetup, (h) => ({ ...sanitizeMauOptions({ ...h, games: h.rounds }), ...extrasFrom(h) })));
   const free = Math.max(0, o.seats - names.length);
   return (
     <div className="app skat-app">
@@ -51,13 +53,15 @@ function MauLobby({ title, s, names, watch, onWatch, note, error, onLeave, onSta
             </li>
           ))}
         </ol>
-        <MauOptionsFields o={o} humans={Math.max(2, names.length)} onChange={setO} />
+        <MauOptionsFields o={o} humans={Math.max(2, names.length)} onChange={(next) => setO({ ...o, ...next })} />
+        <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
+        <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
         <WatchAllowed info={watch} onChange={onWatch} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
           <LeaveLobby onLeave={onLeave} />
           <StartButton disabled={names.length < 2} onClick={() => {
-              saveMauSetup(o);
+              saveMauSetup(sanitizeMauOptions(o));
               onStart(o);
             }} />
         </div>
@@ -78,7 +82,7 @@ export function MauSecretLobby({ s, names, watch, onLeave }: { s: ClientSession;
       onWatch={(on) => s.link.send({ t: 'watching', on })}
       note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
       onLeave={onLeave}
-      onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: o.games, level: o.level, rules: o.rules })}
+      onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: o.games, level: o.level, rules: o.rules, ...extrasMessage(o) })}
     />
   );
 }
@@ -90,7 +94,7 @@ export function MauOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => v
   useLobbySound(names, 'maumau', !core);
   useEffect(() => () => core?.stop(), [core]);
   if (core) return <MauHostGame s={s} core={core} netError={netError} onLeave={leave} />;
-  return <MauLobby title="Dein Mau-Mau-Tisch ist offen" s={s} names={names} watch={s.room.watchInfo()} onWatch={(on) => s.room.setWatchAllowed(on)} error={netError} onLeave={leave} onStart={(o) => setCore(new MauHostCore(s.room, newMauTable(s.room.names(), o)))} />;
+  return <MauLobby title="Dein Mau-Mau-Tisch ist offen" s={s} names={names} watch={s.room.watchInfo()} onWatch={(on) => s.room.setWatchAllowed(on)} error={netError} onLeave={leave} onStart={(o) => setCore(new MauHostCore(s.room, withExtras(newMauTable(s.room.names(), o), o)))} />;
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
@@ -101,7 +105,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onMore, 
   useWatchLog(t.history.length, me < 0);
   usePartyStats('maumau', me >= 0 ? mauParty(t, me) : null, true);
   return (
-    <SkatOnlineFrame {...frame} title="Mau-Mau" code={chip} notes={<WatchersNote info={watch.info} players={t.players} me={me} />} menu={<><button onClick={() => setStats(true)}>Statistik</button><button onClick={() => setHelp(true)}>Regeln lernen</button>{watch.menu}</>}>
+    <SkatOnlineFrame {...frame} title="Mau-Mau" code={chip} notes={<><MoveTimeNote table={t} players={t.players} /><WatchersNote info={watch.info} players={t.players} me={me} /></>} menu={<><button onClick={() => setStats(true)}>Statistik</button><button onClick={() => setHelp(true)}>Regeln lernen</button>{watch.menu}</>}>
       <MauBoard
         table={t}
         me={me}

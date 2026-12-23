@@ -5,6 +5,7 @@ import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } 
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
+import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
 import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../../components/Watchers';
 import { useLobbySound } from '../../hooks';
@@ -13,6 +14,7 @@ import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useWatchLog } from '../../erfolge-log';
 import { GameSettingsDialog } from '../GameSettingsDialog';
+import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
 import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { type Action, isAlive } from './engine';
@@ -28,8 +30,8 @@ type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
 /** Warteraum für den, der den Tisch eröffnet hat. */
-function Lobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Setup) => void }) {
-  const [o, setO] = useState(useHouseSetup(loadSetup, (h) => ({ seats: sanitizeSeats(h.seats), level: sanitizeLevel(h.level), rules: sanitizeRules(h.rules) })));
+function Lobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Setup & TableExtras) => void }) {
+  const [o, setO] = useState(useHouseSetup<Setup & TableExtras>(loadSetup, (h) => ({ seats: sanitizeSeats(h.seats), level: sanitizeLevel(h.level), rules: sanitizeRules(h.rules), ...extrasFrom(h) })));
   const seats = Math.max(o.seats, names.length);
   return (
     <div className="app skat-app">
@@ -51,13 +53,15 @@ function Lobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart 
             </li>
           ))}
         </ol>
-        <SetupFields o={o} onChange={setO} humans={names.length} />
+        <SetupFields o={o} onChange={(next) => setO({ ...o, ...next })} humans={names.length} />
+        <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
+        <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
         <WatchAllowed info={watch} onChange={onWatch} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
           <LeaveLobby onLeave={onLeave} />
           <StartButton disabled={names.length < 2} onClick={() => {
-              saveSetup(o);
+              saveSetup({ seats: o.seats, level: o.level, rules: o.rules });
               onStart({ ...o, seats });
             }} />
         </div>
@@ -78,7 +82,7 @@ export function SchwimmenSecretLobby({ s, names, watch, onLeave }: { s: ClientSe
       onWatch={(on) => s.link.send({ t: 'watching', on })}
       note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
       onLeave={onLeave}
-      onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: 1, level: o.level, rules: o.rules })}
+      onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: 1, level: o.level, rules: o.rules, ...extrasMessage(o) })}
     />
   );
 }
@@ -104,7 +108,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLab
   const humanLeft = m.players.some((p, i) => isAlive(p) && (!p.computer || m.standIns.includes(i)));
   return (
     <Frame
-      notes={<WatchersNote info={watch.info} players={m.players} me={me} />}
+      notes={<><MoveTimeNote table={m} players={m.players} /><WatchersNote info={watch.info} players={m.players} me={me} /></>}
       tools={
         <>
           <span className="online-chip">Online · {chip}</span>

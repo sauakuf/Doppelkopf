@@ -7,13 +7,14 @@
  * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
-import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createSession, tablePlaces } from '@doppelkopf/skat-engine';
+import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createRng, createSession, skatBotAction, tablePlaces } from '@doppelkopf/skat-engine';
 import { computeSkatMove } from '../../bot-client';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import { LAST_CARD_MS, randomSeed } from '../../table-logic';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
+import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from './host-core';
 import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob, skatAct, skatBotJob, skatLastCard, skatNextGame, skatPlayOn, startGame } from './skat-table';
 
@@ -23,11 +24,9 @@ import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob
  */
 export const maxHumans = (v: SkatVariant = 'normal') => (v === 'normal' ? 4 : tablePlaces(v));
 
-export interface OnlineSkatTable extends SkatTable {
+export interface OnlineSkatTable extends SkatTable, TableExtras {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
-  /** Der Gastgeber erlaubt den Knopf „💡 Tipp“. */
-  tips?: boolean;
   /** Je Tischspieler: Spiele, die ein Computer für ihn gespielt hat (für die Rangliste). */
   standInGames?: number[];
   /** Nach „Doch weiterspielen“: `standInGames` beim letzten Ende der Liste (schon gewertet). */
@@ -37,13 +36,11 @@ export interface OnlineSkatTable extends SkatTable {
 /** Gespeicherter Skat-Tisch am Server. */
 export type SavedSkatCore = SavedTable<OnlineSkatTable>;
 
-export interface OnlineSkatOptions {
+export interface OnlineSkatOptions extends TableExtras {
   rules: RuleSet;
   rounds: number;
   /** Stärke der Computer auf freien Plätzen. */
   level: SkatBotLevel;
-  /** Tipps erlaubt. */
-  tips?: boolean;
   /** Skat zu fünft. */
   variant?: SkatVariant;
 }
@@ -93,7 +90,7 @@ export function newOnlineSkatTable(names: readonly string[], o: OnlineSkatOption
     taken.add(session.players[i]!.name);
     bot++;
   }
-  return { session, ...startGame(session, seed), levels: session.players.slice(1).map(() => o.level), seed, standIns: [], ...(o.tips ? { tips: true } : {}) };
+  return withExtras({ session, ...startGame(session, seed), levels: session.players.slice(1).map(() => o.level), seed, standIns: [] }, o);
 }
 
 // ---------------------------------------------------------------------------
@@ -188,6 +185,10 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
     return game === this.table.session.games.length;
   }
 
+  protected players() {
+    return this.table.session.players;
+  }
+
   protected present(): number[] {
     return this.table.session.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -245,7 +246,6 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
     const t = this.table;
     const ms = botDelay(t.game);
     if (ms < 0) return;
-    // Zieht kein Computer, wird nach kurzer Wartezeit die letzte Karte eines Menschen von selbst gelegt.
     const job = skatBotJob(t);
     if (job && isSlowJob(job)) {
       // Die stärkste Stufe rechnet im Hintergrund, solange die Pause läuft.
@@ -254,14 +254,28 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
       if (this.thinking?.game !== t.game) this.thinking = { game: t.game, move: computeSkatMove(job) };
       void this.thinking.move.then((a) => {
         if (this.run !== run) return;
-        const move = a ?? skatLastCard(t);
-        if (move) this.moveAfter(t, move, a ? Math.max(0, until - Date.now()) : LAST_CARD_MS);
+        if (a) this.moveAfter(t, a, Math.max(0, until - Date.now()));
+        else this.waitForHuman(t);
       });
       return;
     }
     const botMove = job && runSkatBotJob(job);
-    const move = botMove ?? skatLastCard(t);
-    if (move) this.moveAfter(t, move, botMove ? ms * this.tempo : LAST_CARD_MS);
+    if (botMove) this.moveAfter(t, botMove, ms * this.tempo);
+    else this.waitForHuman(t);
+  }
+
+  /** Ein Mensch ist am Zug: Seine letzte Karte wird von selbst gelegt, sonst gilt das Zeitlimit. */
+  private waitForHuman(t: OnlineSkatTable) {
+    const last = skatLastCard(t);
+    if (last) return this.moveAfter(t, last, LAST_CARD_MS);
+    const g = t.game;
+    if (g.turn === null) return;
+    const seat = g.turn;
+    this.onTimeout(playerAt(t, seat), () => {
+      // Kontra und Re sagt der Computer nicht im Namen eines anderen.
+      const move = skatBotAction({ ...g, config: { ...g.config, rules: { ...g.config.rules, kontra: false } } }, seat, 'mittel', createRng(t.seed + g.actions.length * 7919));
+      if (move && this.table.game === g) this.apply(move);
+    });
   }
 
   private moveAfter(t: OnlineSkatTable, move: GameAction, ms: number) {

@@ -7,11 +7,12 @@ import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { type MauAction, type MauRules, type MauState, MAU_HANDS, MAU_PLAYERS, MAU_RULES, applyMau, createMauGame, handPoints } from './engine';
 import { newPartyId } from '../party-stats';
+import type { TableExtras } from '../table-extras';
 import { type MauLevel, MAU_LEVELS, mauBotMove } from './bot';
 
 const TABLE_KEY = 'maumau.table.v1';
 
-export interface MauTable {
+export interface MauTable extends TableExtras {
   /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
   id?: string;
   players: { name: string; computer: boolean }[];

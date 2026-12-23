@@ -3,7 +3,7 @@
  * jeder bekommt nur seine Sicht. Wer die Verbindung verliert, wird nach einer Abstimmung vom Computer vertreten.
  * Ohne React (testbar mit eigener Uhr).
  */
-import { type Action, type Card, matchFinished } from '@doppelkopf/stiche-engine';
+import { type Action, type Card, botAction, createRng, matchFinished } from '@doppelkopf/stiche-engine';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import type { Look } from '../../net/protocol';
 import type { PushKind } from '../../net/push-texts';
@@ -57,6 +57,10 @@ export class StHostCore extends TableHost<StTable, Action> {
     return this.table.game.phase === 'finished' && !matchFinished(this.table) && game === this.table.history.length;
   }
 
+  protected players() {
+    return this.table.players;
+  }
+
   protected present(): number[] {
     return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -98,6 +102,7 @@ export class StHostCore extends TableHost<StTable, Action> {
     const bot = stBotMove(t);
     // Zieht kein Computer, wird nach kurzer Wartezeit die letzte Karte eines Menschen von selbst gelegt.
     const move = bot ?? stLastCard(t);
-    if (move) this.later(bot ? stDelay(t.game) * this.tempo : LAST_CARD_MS, () => this.set(stAct(this.table, move)));
+    if (move) return this.later(bot ? stDelay(t.game) * this.tempo : LAST_CARD_MS, () => this.set(stAct(this.table, move)));
+    this.onTimeout(t.game.turn, () => this.set(stAct(t, botAction(t.game, t.game.turn!, 'mittel', createRng(t.seed + t.game.actions.length * 7919))!)));
   }
 }

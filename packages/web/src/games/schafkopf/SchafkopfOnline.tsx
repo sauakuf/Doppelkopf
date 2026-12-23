@@ -4,7 +4,7 @@ import type { SchafkopfLevel } from '@doppelkopf/schafkopf-engine';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
-import { Check } from '../../components/Field';
+import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
@@ -16,6 +16,7 @@ import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useWatchLog } from '../../erfolge-log';
 import { usePartyStats } from '../PartyStats';
+import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { LevelSelect, RoundsField, RulesDialog, RulesFields, SheetDialog } from './SchafkopfDialogs';
@@ -26,7 +27,7 @@ import { type SchafkopfOptions, loadSetup, sanitizeLevel, sanitizeRounds, saniti
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
-type Start = Pick<SchafkopfOptions, 'rules' | 'rounds'> & { level: SchafkopfLevel; tips: boolean };
+type Start = Pick<SchafkopfOptions, 'rules' | 'rounds'> & { level: SchafkopfLevel } & TableExtras;
 
 /** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Runden, Computer und Regeln. */
 function Lobby({ title, s, names, minPlayers, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; minPlayers: number; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Start) => void }) {
@@ -34,9 +35,9 @@ function Lobby({ title, s, names, minPlayers, watch, onWatch, note, error, onLea
     useHouseSetup<Start>(
       () => {
         const { rules, rounds } = loadSetup();
-        return { rules, rounds, level: 'mittel', tips: false };
+        return { rules, rounds, level: 'mittel' };
       },
-      (h) => ({ rules: sanitizeRules(h.rules), rounds: sanitizeRounds(h.rounds), level: sanitizeLevel(h.level), tips: !!h.tips?.length }),
+      (h) => ({ rules: sanitizeRules(h.rules), rounds: sanitizeRounds(h.rounds), level: sanitizeLevel(h.level), ...extrasFrom(h) }),
     ),
   );
   return (
@@ -66,7 +67,8 @@ function Lobby({ title, s, names, minPlayers, watch, onWatch, note, error, onLea
             <LevelSelect level={o.level} onChange={(level) => setO({ ...o, level })} />
           </label>
         )}
-        <Check checked={o.tips} onChange={(tips) => setO({ ...o, tips })}>Tipps erlaubt (Knopf „💡 Tipp“ für alle)</Check>
+        <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
+        <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
         <h3 className="sub">Regeln</h3>
         <RulesFields rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
         <WatchAllowed info={watch} onChange={onWatch} />
@@ -93,7 +95,7 @@ export function SchafkopfSecretLobby({ s, names, watch, onLeave }: { s: ClientSe
       onWatch={(on) => s.link.send({ t: 'watching', on })}
       note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
       onLeave={onLeave}
-      onStart={(o) => s.link.send({ t: 'start', rounds: o.rounds, level: o.level, rules: o.rules, tips: o.tips ? [0] : [] })}
+      onStart={(o) => s.link.send({ t: 'start', rounds: o.rounds, level: o.level, rules: o.rules, ...extrasMessage(o) })}
     />
   );
 }
@@ -119,6 +121,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, 
       <header className="bar">
         <h1>Schafkopf</h1>
         <div className="info">
+          <MoveTimeNote table={t} players={t.session.players} />
           <WatchersNote info={watch.info} players={t.session.players} me={me} />
         </div>
         <div className="tools">

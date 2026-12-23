@@ -30,6 +30,7 @@ import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { newPartyId } from '../party-stats';
+import type { TableExtras } from '../table-extras';
 
 const TABLE_KEY = 'stiche.table.v1';
 const SETUP_KEY = 'stiche.setup.v1';
@@ -57,7 +58,7 @@ export interface StPlayer {
   pending?: BotLevel;
 }
 
-export interface StTable extends Match {
+export interface StTable extends Match, TableExtras {
   /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
   id?: string;
   players: StPlayer[];
