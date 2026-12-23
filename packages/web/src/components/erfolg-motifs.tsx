@@ -159,6 +159,23 @@ const Jet = ({ top }: { top: number }) => (
 const Drop = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c="#a9dcfa" /><path d={`M${x} ${y - r}A${r} ${r} 0 0 1 ${x} ${y + r}Z`} fill="#3f97d8" /><O x={x - r * 0.35} y={y - r * 0.35} r={r * 0.25} c="#fff" /></>);
 const Ring = ({ x, y, r, c = GOLD }: { x: number; y: number; r: number; c?: string }) => (<><circle cx={x} cy={y} r={r} fill="none" stroke={DARK_GOLD} strokeWidth={r * 0.42} /><circle cx={x - 1} cy={y - 1} r={r} fill="none" stroke={c} strokeWidth={r * 0.26} /></>);
 
+/** Aufgefächerte Karten: Farbzeichen, Farbe, Wert. */
+const FanCards = ({ cards, x, y, s }: { cards: readonly (readonly [string, string, string])[]; x: number; y: number; s: number }) => (
+  <At x={x} y={y} s={s}>
+    {cards.map(([d, c, t], i) => {
+      const a = (i - (cards.length - 1) / 2) * 17;
+      return (
+        <g key={i} transform={`rotate(${a} 100 190)`}>
+          <rect x="70" y="34" width="60" height="88" rx="7" fill={i % 2 ? '#fff6ea' : '#efe3d2'} stroke={INK} strokeWidth="3" />
+          <text x="80" y="55" textAnchor="middle" fontSize="20" fill={c}>{t}</text>
+          <At x={102} y={86} s={0.42}><F d={d} c={c} /></At>
+        </g>
+      );
+    })}
+  </At>
+);
+const NULLCARDS = [[CLUB, INK, '7'], [HEART, '#d0312d', '8'], [SPADE, INK, '9'], [DIAMOND, '#d0312d', '7']] as const;
+
 /** Schneeflocke mit Radius 10 um den Ursprung. */
 const FLAKE = range(6)
   .map((i) => {
@@ -434,21 +451,16 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   ),
 
   // Vorhang auf.
+  // Vorhang auf für das offene Blatt
   ouvertuere: () => (
     <>
-      <F d="M22 38H178V170H22Z" c="#2a1230" />
-      <F d="M100 60L52 170H148Z" c="#fff3b8" o={0.5} />
-      <ellipse cx="100" cy="168" rx="48" ry="9" fill="#ffe9a0" />
-      <At x={100} y={128} s={0.62}><F d={SPADE} c={PAPER} /></At>
-      <Both>
-        <F d="M20 36H92C86 84 66 116 34 126L44 176H20Z" c="#c22f2f" />
-        <F d="M36 36H52C50 80 42 108 28 122L34 176H26L22 120C32 100 36 70 36 36ZM68 36H82C76 76 62 102 44 118C58 96 66 68 68 36Z" c="#8f1d20" />
-        <F d="M24 118C36 126 40 126 46 118L48 130C40 138 30 138 22 130Z" c={GOLD} />
-        <F d="M14 22H100V48C88 62 76 62 66 48C54 62 42 62 32 48C26 56 20 56 14 48Z" c="#de4a3f" />
-        <F d="M14 16H100V26H14Z" c={GOLD} />
-      </Both>
+      <F d="M22 26H178V172H22Z" c="#3a0f24" /><F d="M88 26H112L160 172H40Z" c="#ffe9a0" o={0.45} />
+      <FanCards x={100} y={100} s={0.8} cards={NULLCARDS} />
+      <Both><F d="M16 26H64C58 74 46 116 26 134L34 172H16Z" c="#c9342f" /><F d="M30 26H42C40 76 34 112 22 130V60Z" c="#8f1f24" /><F d="M52 26H58C52 74 42 112 28 130C40 98 48 66 52 26Z" c="#e65a4e" /><F d="M14 126L34 130 32 140 14 138Z" c={GOLD} /></Both>
+      <F d="M10 18H190V34H10Z" c={GOLD} /><F d="M10 28H190V34H10Z" c={DARK_GOLD} /><F d="M14 168H186V180H14Z" c={GOLD} />
     </>
   ),
+
 
   // Chips: Der Stapel wächst mit der Stufe.
   'hoch-gepokert': (level) => {
