@@ -1,8 +1,8 @@
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { type Card, cardId, parseCardId, sameCard } from '@doppelkopf/skat-engine';
+import { type Card, RANKS, cardId, parseCardId, sameCard } from '@doppelkopf/skat-engine';
 import {
   type Contract, type GameAction, type SchafkopfLevel,
-  HAND_SIZE, SCHAFKOPF_LEVELS, callableSuits, currentWinningIndex, forehandOf, knownPartner, legalDeclarations, legalKontra, legalPlays, modeOf, sameContract, sortHand, totalDeals,
+  HAND_SIZE, SCHAFKOPF_LEVELS, callableSuits, currentWinningIndex, forehandOf, isTrump, knownPartner, legalDeclarations, legalKontra, legalPlays, modeOf, sameContract, sortHand, totalDeals,
 } from '@doppelkopf/schafkopf-engine';
 import { computeSchafkopfMove } from '../../bot-client';
 import { Check } from '../../components/Field';
@@ -19,6 +19,10 @@ import type { SkatDeck } from '../skat/cards';
 import { shownTrick } from '../skat/TrickZone';
 import { useBotLoop, useLastCard } from '../skat/useBotLoop';
 import { LEVEL_LABEL, cardLabel, cardSrc, contractLabel, highNames, resultText, valueText } from './labels';
+import { sideByValue } from '../../sort';
+import { GameCardMark } from '../GameCardMark';
+import { KontraBanner } from '../KontraBanner';
+import { kontraPause, useKontra, useTableFeel } from '../table-feel';
 import { useNews } from './news';
 import { type SchafkopfTable, act, botDelay, botJob, isSlowJob, lastCard, nextGame, playOn, queueLevel, runBotJob } from './table';
 
@@ -43,9 +47,9 @@ export function SchafkopfScreen({ table, setTable, paused, tempo, ...board }: { 
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
   const apply = (a: GameAction) => setTable(act(table, a));
-  useBotLoop(table, waiting, moveOf, apply, (t) => botDelay(t.game) * tempo, slowTable);
+  useBotLoop(table, waiting, moveOf, apply, (t) => kontraPause(t.game.actions, prefs.blockSeconds, botDelay(t.game) * tempo), slowTable);
   useLastCard(table, waiting, lastCard, apply);
-  return <SchafkopfBoard {...board} table={table} me={0} act={apply} onNext={() => setTable(nextGame(table))} onMore={(n) => setTable(playOn(table, n))} onLevel={(s, l) => setTable(queueLevel(table, s, l))} />;
+  return <SchafkopfBoard {...board} paused={paused} table={table} me={0} act={apply} onNext={() => setTable(nextGame(table))} onMore={(n) => setTable(playOn(table, n))} onLevel={(s, l) => setTable(queueLevel(table, s, l))} />;
 }
 
 export interface BoardProps {
@@ -66,6 +70,8 @@ export interface BoardProps {
   deck: SkatDeck;
   tips: boolean;
   onSheet: () => void;
+  /** Ein Dialog ist offen: nicht erinnern. */
+  paused?: boolean;
   /** Neue Runde nach dem Ende (nur lokal). */
   onNew?: () => void;
   /** Gegen Computer: Stärke für das nächste Geben vormerken. */
@@ -75,11 +81,12 @@ export interface BoardProps {
 }
 
 /** Der Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMore, nextLabel, deck, tips, onSheet, onNew, onLevel, practice }: BoardProps) {
+export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMore, nextLabel, deck, tips, onSheet, onNew, onLevel, practice, paused }: BoardProps) {
   const { game: g, session } = table;
   const prefs = useContext(PrefsCtx);
   const name = useCallback((s: number) => (s === me ? 'Du' : session.players[s]!.name), [me, session]);
-  const news = useNews(g, session.finished ? session.games.length - 1 : session.games.length, me, name, deck, prefs);
+  const gameNo = session.finished ? session.games.length - 1 : session.games.length;
+  const news = useNews(g, gameNo, me, name, deck, prefs);
   const [picked, setPicked] = useState<Contract | null>(null);
   // „Karte legen mit Bestätigung“: erster Tipp hebt die Karte an, zweiter legt sie.
   const [lifted, setLifted] = useState<string | null>(null);
@@ -100,9 +107,15 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
   const myTurn = g.turn === me;
   const legal = myTurn ? legalPlays(g) : [];
   // Beim Ansagen liegt die Hand schon so, wie sie im gewählten Spiel sortiert wäre.
-  const hand = sortHand(g.hands[me] ?? [], modeOf(g.phase === 'bidding' && myTurn ? (picked ?? g.contract) : g.contract));
+  const mode = modeOf(g.phase === 'bidding' && myTurn ? (picked ?? g.contract) : g.contract);
+  const sorted = sortHand(g.hands[me] ?? [], mode);
+  const hand = prefs.sideSort === 'wert' ? sideByValue(sorted, (c) => isTrump(c, mode), RANKS) : sorted;
+  const lastKontra = g.kontra[g.kontra.length - 1];
+  const { banner, locked } = useKontra(gameNo, g.kontra.length, lastKontra ? { text: `${name(lastKontra.seat)}: ${lastKontra.level === 're' ? 'Re' : 'Kontra'}!`, party: lastKontra.level } : null);
+  // Im Übungsspiel darf man sich Zeit lassen.
+  const nudge = useTableFeel({ mine: myTurn && g.phase !== 'finished', declaring: g.phase === 'bidding', step: `${gameNo}:${g.actions.length}`, won: g.tricks.filter((t) => t.winner === me).length, paused: paused || !!practice });
   const { plays, last, showingLast } = shownTrick(g);
-  const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : currentWinningIndex(g);
+  const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : prefs.highlightHighest ? currentWinningIndex(g) : null;
   // Zuschauer wissen so viel wie der, dem sie zusehen; mit allen Karten sehen sie den Partner gleich.
   const partner = look === 'all' ? ([0, 1, 2, 3].map((s) => knownPartner(g, s)).find((p) => p !== null) ?? null) : knownPartner(g, spectator ? pov : me);
   const tricksOf = (s: number) => g.tricks.filter((t) => t.winner === s).length;
@@ -124,6 +137,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
   };
 
   const onCard = (c: Card) => {
+    if (locked) return;
     const id = cardId(c);
     if (prefs.confirmPlay && lifted !== id) return setLifted(id);
     act({ type: 'play', seat: me, card: id });
@@ -171,6 +185,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
   return (
     <main className="layout skat-layout">
       <section className={`table skat4 schafkopf ${practice ? `practice ${g.phase}` : ''}`} aria-label="Spieltisch">
+        <KontraBanner banner={banner} />
         <div className="skat-info" aria-live="polite">
           <span>{practice ? 'Übungsspiel' : session.finished ? `Runde beendet nach ${session.games.length} Spielen` : `Spiel ${session.games.length + 1} von ${deals}`}</span>
           <UpdateHint />
@@ -209,6 +224,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
                 style={{ zIndex: i + 1 }}
               >
                 <CardImg card={p.card} deck={deck} />
+                <GameCardMark card={p.card} deck={deck} />
               </span>
             ))}
           </div>
@@ -217,7 +233,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
             {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, HAND_SIZE)}</span>}
           </p>
         </div>
-        <div className={`me ${spectator ? 'watching' : ''}`}>
+        <div className={`me ${spectator ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
           {seatBox(pov)}
           {spectator && handOf(pov, true)}
           {spectator && <div className="sitout">{lookPicker}</div>}
@@ -238,6 +254,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
               </button>
             </div>
           )}
+          {locked && myTurn && <p className="blocked">Nach der Ansage kurz gesperrt</p>}
           {!spectator && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {hand.map((c) => {
               const id = cardId(c);
@@ -246,12 +263,13 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
               return (
                 <button
                   key={id}
-                  className={`card ${playable ? 'playable' : ''} ${up ? 'lifted' : ''} ${(tip?.card ?? practice?.card) === id ? 'tip' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
+                  className={`card ${playable && !locked ? 'playable' : ''} ${up ? 'lifted' : ''} ${(tip?.card ?? practice?.card) === id ? 'tip' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
                   aria-label={`${cardLabel(c, deck)}${up ? ', angehoben: noch einmal tippen zum Legen' : ''}`}
                   disabled={!playable}
                   onClick={() => onCard(c)}
                 >
                   <CardImg card={c} deck={deck} />
+                  <GameCardMark card={c} deck={deck} />
                 </button>
               );
             })}

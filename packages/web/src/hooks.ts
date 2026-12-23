@@ -13,9 +13,12 @@ const FINDING_WIN = { erster: 'den ersten fremden Stich', fehl: 'den ersten Fehl
 /** Erinnert per Ton (und Hervorhebung), wenn der Mensch lange nicht reagiert. */
 export function useReminder(table: Table, prefs: Prefs, paused = false): boolean {
   const g = table.game;
-  const actor = actorOf(g);
-  const mine = !paused && actor === table.human && g.phase !== 'finished';
-  const seconds = !mine ? 0 : g.phase === 'playing' ? prefs.remindPlaySec : prefs.remindDeclareSec;
+  const mine = !paused && actorOf(g) === table.human && g.phase !== 'finished';
+  return useNudge(g, !mine ? 0 : g.phase === 'playing' ? prefs.remindPlaySec : prefs.remindDeclareSec, prefs);
+}
+
+/** Alle `seconds` Sekunden (0 = nie) Signal und Vibration, bis sich `step` ändert. Liefert, ob schon erinnert wurde. */
+export function useNudge(step: unknown, seconds: number, prefs: Pick<Prefs, 'reminderSound' | 'vibrate'>): boolean {
   const sound = prefs.reminderSound;
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
@@ -27,7 +30,7 @@ export function useReminder(table: Table, prefs: Prefs, paused = false): boolean
       if (prefs.vibrate) buzz(200);
     }, seconds * 1000);
     return () => window.clearInterval(id);
-  }, [g, seconds, sound, prefs.vibrate]);
+  }, [step, seconds, sound, prefs.vibrate]);
   return nudge;
 }
 
@@ -63,18 +66,21 @@ function buzz(pattern: number | number[]): void {
 /** Vibration, wenn du an den Zug kommst und wenn du einen Stich bekommst. */
 export function useVibration(table: Table, prefs: Prefs, paused = false): void {
   const g = table.game;
-  const mine = !paused && actorOf(g) === table.human && g.phase !== 'finished';
+  useTurnBuzz(!paused && actorOf(g) === table.human && g.phase !== 'finished', g.tricks.filter((t) => t.winner === table.human).length, prefs.vibrate);
+}
+
+/** Vibration, sobald `mine` wahr wird und sobald `won` (eigene Stiche) steigt. */
+export function useTurnBuzz(mine: boolean, won: number, on: boolean): void {
   const wasMine = useRef(mine);
-  const tricks = useRef(g.tricks.length);
+  const before = useRef(won);
   useEffect(() => {
-    if (prefs.vibrate && mine && !wasMine.current) buzz(35);
+    if (on && mine && !wasMine.current) buzz(35);
     wasMine.current = mine;
-  }, [mine, prefs.vibrate]);
+  }, [mine, on]);
   useEffect(() => {
-    const n = g.tricks.length;
-    if (prefs.vibrate && n > tricks.current && g.tricks[n - 1]!.winner === table.human) buzz([25, 70, 25]);
-    tricks.current = n;
-  }, [g.tricks, table.human, prefs.vibrate]);
+    if (on && won > before.current) buzz([25, 70, 25]);
+    before.current = won;
+  }, [won, on]);
 }
 
 export interface Banner {
