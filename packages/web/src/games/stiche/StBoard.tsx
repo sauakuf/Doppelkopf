@@ -107,7 +107,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
   const showingLast = g.current.length === 0 && !!last;
   const plays = showingLast ? last.plays : g.current;
   const best = showingLast || prefs.highlightHighest ? winningIndex(plays, trump) : null;
-  const nudge = useTableFeel({ mine: myTurn, declaring: g.phase === 'bidding', step, won: g.won[me] ?? 0, paused });
+  const nudge = useTableFeel({ mine: myTurn, declaring: g.phase === 'bidding', step, won: g.won[me] ?? 0, events: { game: gameNo, laid: g.tricks.reduce((n, t) => n + t.plays.length, g.current.length), tricks: g.tricks.length, over: g.phase === 'finished' }, paused });
   const sorted = spectator ? [] : sortHand(g.hands[me]!, trump);
   const hand = prefs.sideSort === 'wert' ? sideByValue(sorted, (c) => c.suit === trump, RANKS) : sorted;
 

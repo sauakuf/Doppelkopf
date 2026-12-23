@@ -4,6 +4,7 @@ import { type Prefs, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, T
 import { REMINDER_SOUNDS, playReminderSound } from '../notify';
 import { RARITIES, RARITY_LABEL } from '../erfolge';
 import { playErfolgSound } from '../erfolge-sound';
+import { CARD_BACKS, backOf } from '../card-backs';
 import { SIDE_SORTS } from '../sort';
 import { BASE, faceSrc } from '../table-info';
 import { Dialog } from './Dialog';
@@ -12,7 +13,8 @@ import { speechSupported } from '../speech';
 import { usePrefsUpdate } from '../prefs-context';
 import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
-import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, MARK_DEMO, OrderEditor, PushSettings, StatsToggle, VoicePicker } from './SettingsParts';
+import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, EventSoundRows, MARK_DEMO, OnlyHere, OrderEditor, PushSettings, StatsToggle, SyncSettings, VoicePicker } from './SettingsParts';
+import { settingsAccount, syncOptions } from '../settings-sync';
 import { GearIcon } from './icons';
 import { usePwa } from '../pwa';
 import { search } from '../setting-search';
@@ -22,11 +24,12 @@ type Update = (p: Partial<Prefs>) => void;
 
 /** Themen der Einstellungen, in dieser Reihenfolge auf der Startseite. */
 export const SETTING_GROUPS = [
-  { id: 'aussehen', name: 'Aussehen', text: 'Hintergrund, Tisch, Handkarten, Kartenbild' },
+  { id: 'aussehen', name: 'Aussehen', text: 'Hintergrund, Tisch, Handkarten, Kartenbild, Rückseite' },
   { id: 'bedienung', name: 'Bedienung', text: 'Karte legen, Ansage-Knopf, Tipps, Sortierung' },
-  { id: 'ansagen', name: 'Ansagen und Töne', text: 'Einblendung, Ton, Sperre, Vibrieren' },
+  { id: 'ansagen', name: 'Ansagen und Töne', text: 'Einblendung, Töne, Sperre, Vibrieren' },
   { id: 'erinnerungen', name: 'Erinnerungen', text: 'Erinnerung, Signal, Benachrichtigungen' },
   { id: 'barrierefreiheit', name: 'Barrierefreiheit', text: 'Farbprofil, Schriftgröße, Vorlesen' },
+  { id: 'geraete', name: 'Deine Geräte', text: 'Gleiche Einstellungen über das Spielerkonto' },
   { id: 'datenschutz', name: 'Datenschutz', text: 'Nutzungsstatistik, Fehlerberichte' },
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number]['id'];
@@ -60,7 +63,7 @@ export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): st
   const name = <T extends { id: string; name: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.name ?? id;
   switch (g) {
     case 'aussehen':
-      return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch'].join(' · ');
+      return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch', `Rückseite ${backOf(p.cardBack).name}`].join(' · ');
     case 'bedienung':
       return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', ...(p.announceNextOnly ? ['nur nächste Stufe'] : []), tipsBlocked ? 'Tipps am Tisch aus' : `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
     case 'ansagen':
@@ -69,6 +72,8 @@ export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): st
       return [`Karte legen ${secs(p.remindPlaySec)}`, `Vorbehalt ${secs(p.remindDeclareSec)}`, name(REMINDER_SOUNDS, p.reminderSound)].join(' · ');
     case 'barrierefreiheit':
       return [name(COLOR_PROFILES, p.colorProfile), `Schrift ${p.textScale} %`, `Vorlesen ${onOff(p.speech)}`].join(' · ');
+    case 'geraete':
+      return !settingsAccount() ? 'Nur auf diesem Gerät' : syncOptions().off ? 'Dieses Gerät für sich' : 'Auf allen Geräten gleich';
     case 'datenschutz':
       return `Nutzungsstatistik ${onOff(statsEnabled())} · Fehlerberichte ${onOff(errorReportsEnabled())}`;
   }
@@ -80,12 +85,13 @@ export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): st
  * Dann fehlen auch die Doppelkopf-Zeilen unter „Häufig“, dort steht nur `game`.
  * `gameKeys`: weitere Suchwörter für die Zeilen in `game`.
  * `declare`: Worauf man dort außer dem Kartenlegen noch reagieren muss, für die Erinnerung (z. B. „Reizen und Ansagen“).
+ * `tricks`: Gibt es dort Stiche (für die Töne)?
  * `tipsBlocked`: Der Online-Tisch gibt einem keine Tipps; die Tipp-Einstellungen sind dann ausgegraut.
  */
-export function Settings({ prefs, update, onClose, game, gameKeys = '', only, declare, tipsBlocked = false }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; gameKeys?: string; only?: readonly string[]; declare?: string; tipsBlocked?: boolean }) {
+export function Settings({ prefs, update, onClose, game, gameKeys = '', only, declare, tricks = true, tipsBlocked = false }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; gameKeys?: string; only?: readonly string[]; declare?: string; tricks?: boolean; tipsBlocked?: boolean }) {
   const [open, setOpen] = useState<SettingGroup | null>(null);
   const [query, setQuery] = useState('');
-  const items = settingItems(prefs, update, tipsBlocked, only ? { declare } : undefined).filter((it) => !only || only.includes(it.id));
+  const items = settingItems(prefs, update, tipsBlocked, only ? { declare, tricks, calls: only.includes('notify') } : undefined).filter((it) => !only || only.includes(it.id));
   const searching = query.trim() !== '';
   // „Häufig“ und die Zeilen des laufenden Spiels stehen in einer Karte und suchen mit.
   const common = [searchText(COMMON_SEARCH), ...(game ? [searchText({ ...GAME_SEARCH, keys: `${GAME_SEARCH.keys} ${gameKeys}` })] : [])];
@@ -193,7 +199,7 @@ export function Settings({ prefs, update, onClose, game, gameKeys = '', only, de
  * Alle Einstellungen als Liste; die Reihenfolge innerhalb eines Themas ist die Anzeigereihenfolge.
  * `other`: für die Spiele neben Doppelkopf, ohne die Zeilen, die nur dort gelten.
  */
-export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, other?: { declare?: string }): SettingItem[] {
+export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, other?: { declare?: string; tricks?: boolean; calls?: boolean }): SettingItem[] {
   const check = (key: keyof Prefs, label: ReactNode, disabled = false) => (
     <label className={disabled ? 'check off' : 'check'}>
       <input type="checkbox" disabled={disabled} checked={prefs[key] as boolean} onChange={(e) => update({ [key]: e.target.checked })} />
@@ -209,6 +215,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       title: 'Hintergrund',
       keys: 'farbe tisch filz holz hell dunkel thema design',
       body: (
+        <>
         <div className="themes">
           {THEMES.map((th) => (
             <button key={th.id} aria-pressed={prefs.theme === th.id} onClick={() => update({ theme: th.id })}>
@@ -217,6 +224,8 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
             </button>
           ))}
         </div>
+        <OnlyHere what="theme" value={prefs.theme} />
+        </>
       ),
     },
     {
@@ -259,6 +268,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       title: 'Kartenbild',
       keys: 'karten vier farben vierfarbenblatt klassisch farbschwaeche karo kreuz',
       body: (
+        <>
         <div className="choices">
           {[false, true].map((on) => (
             <button key={String(on)} className="choice" aria-pressed={prefs.fourColor === on} onClick={() => update({ fourColor: on })}>
@@ -272,6 +282,27 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
             </button>
           ))}
         </div>
+        <OnlyHere what="fourColor" value={prefs.fourColor} />
+        </>
+      ),
+    },
+    {
+      id: 'cardBack',
+      group: 'aussehen',
+      title: 'Kartenrückseite',
+      keys: 'karten rueckseite hinten muster verdeckt design',
+      body: (
+        <>
+          <div className="backs-pick">
+            {CARD_BACKS.map((b) => (
+              <button key={b.id} className="choice" aria-pressed={prefs.cardBack === b.id} onClick={() => update({ cardBack: b.id })}>
+                <img src={b.src} alt="" />
+                {b.name}
+              </button>
+            ))}
+          </div>
+          <OnlyHere what="cardBack" value={prefs.cardBack} />
+        </>
       ),
     },
     {
@@ -436,10 +467,17 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
           {check('notifyVisual', 'Große Einblendung')}
           {check('notifySound', 'Ton')}
           <p className="small">{other ? 'Probieren:' : 'Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:'}</p>
-          <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} short={!!other} />
+          <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} style={prefs.announceSound} short={!!other} />
           <p className="small">Alle Töne kurz aus: der Lautsprecher-Knopf oben am Tisch.</p>
         </>
       ),
+    },
+    {
+      id: 'sounds',
+      group: 'ansagen',
+      title: 'Ton je Ereignis',
+      keys: 'toene sound klang geraeusch karte legen stich dran am zug spielende warteraum ansage anhoeren aus',
+      body: <EventSoundRows prefs={prefs} update={update} tricks={other?.tricks ?? true} calls={other?.calls ?? true} />,
     },
     {
       id: 'erfolge',
@@ -508,7 +546,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       keys: 'ton toene sound klang gong anhoeren',
       body: (
         <>
-          <p className="small">Kommt auch im Online-Warteraum, sobald genug Mitspieler da sind. Antippen zum Auswählen, „Anhören“ zum Probehören:</p>
+          <p className="small">Kommt auch im Online-Warteraum, sobald genug Mitspieler da sind, wenn du unter „Ton je Ereignis“ nichts anderes wählst. Antippen zum Auswählen, „Anhören“ zum Probehören:</p>
           <div className="sounds">
             {REMINDER_SOUNDS.map((s) => (
               <div key={s.id} className={`sound ${prefs.reminderSound === s.id ? 'on' : ''}`}>
@@ -654,6 +692,14 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
           {check('tabEachCard', 'Tab springt jede Handkarte einzeln an (sonst ist die Hand ein Tab-Stopp, Karten wählst du mit den Pfeiltasten)')}
         </>
       ),
+    },
+    // ---- Deine Geräte
+    {
+      id: 'sync',
+      group: 'geraete',
+      title: 'Einstellungen im Spielerkonto',
+      keys: 'abgleich synchronisieren sync konto geraete handy computer gleich uebertragen speichern',
+      body: <SyncSettings />,
     },
     // ---- Datenschutz
     {

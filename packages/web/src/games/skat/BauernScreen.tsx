@@ -20,7 +20,7 @@ import {
 import { UpdateHint } from '../../components/UpdateHint';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
-import { BACK } from '../../table-info';
+import { backSrc } from '../../table-info';
 import { GameCardMark } from '../GameCardMark';
 import { KontraBanner } from '../KontraBanner';
 import { kontraPause, useKontra, useTableFeel, useTableNews } from '../table-feel';
@@ -44,16 +44,16 @@ function StackView({ st, show, deck, onPlay, playable, dim, lifted }: { st: Stac
   const label = open && show ? `${skatCardLabel(open, deck)}${lifted ? ', angehoben: noch einmal tippen zum Legen' : ''}` : st.bottom || st.top ? 'verdeckt' : 'leer';
   return (
     <div className="stack">
-      {st.bottom && (st.top || !st.bottomOpen) && <img className="under" src={BACK} alt="" />}
+      {st.bottom && (st.top || !st.bottomOpen) && <img className="under" src={backSrc()} alt="" />}
       {open &&
         (onPlay ? (
           <button className={`card ${playable ? 'playable' : dim ? 'dim' : ''} ${lifted ? 'lifted' : ''}`} disabled={!playable} aria-label={label} onClick={onPlay}>
-            {show ? <CardImg card={open} deck={deck} /> : <img src={BACK} alt="" />}
+            {show ? <CardImg card={open} deck={deck} /> : <img src={backSrc()} alt="" />}
             {show && <GameCardMark card={open} deck={deck} />}
           </button>
         ) : (
           <span role="img" aria-label={label} className="card">
-            {show ? <CardImg card={open} deck={deck} /> : <img src={BACK} alt="" />}
+            {show ? <CardImg card={open} deck={deck} /> : <img src={backSrc()} alt="" />}
             {show && <GameCardMark card={open} deck={deck} />}
           </span>
         ))}
@@ -118,7 +118,7 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
   const gameNo = table.history.length - (bauernFinished(table) ? 1 : 0);
   const step = `${gameNo}:${g.actions.length}`;
   const news = useTableNews(g, gameNo, g.actions.length, (before) => bauernNews(g, before?.actions.length ?? 0, me, name, deck), prefs);
-  const nudge = useTableFeel({ mine: myTurn && !kontraWait && !bauernFinished(table), declaring: g.phase === 'declare', step, won: g.tricks.filter((t) => t.winner === me).length, paused });
+  const nudge = useTableFeel({ mine: myTurn && !kontraWait && !bauernFinished(table), declaring: g.phase === 'declare', step, won: g.tricks.filter((t) => t.winner === me).length, events: { game: gameNo, laid: g.tricks.reduce((n, t) => n + t.plays.length, g.currentTrick?.plays.length ?? 0), tricks: g.tricks.length, over: g.phase === 'finished' }, paused });
   // Kontra sagt immer der Gegner des Ansagers, Re der Ansager selbst.
   const level = g.kontra[g.kontra.length - 1];
   const caller = level && g.declarer !== null ? name(level === 'kontra' ? otherBauernSeat(g.declarer) : g.declarer) : '';

@@ -25,7 +25,7 @@ import { Loading, lazyNamed } from '../lazy';
 import { sortOwnHand } from '../sort';
 import { useDragReorder } from '../drag';
 import { bottomSeat, cardSrc, myPlayer, nameOf } from '../table-info';
-import { revealedSchweine, useAnnounceBanner, useReminder, useVibration } from '../hooks';
+import { revealedSchweine, useAnnounceBanner, useReminder, useTableSounds, useVibration } from '../hooks';
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat } from './Chat';
@@ -190,6 +190,17 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const watching = isWatching(table);
   // Spielt der Computer gerade für einen, ist man selbst nie am Zug (keine Karten zum Anklicken, keine Fragen).
   const actor = standIn && actorOf(g) === h ? null : actorOf(g);
+  useTableSounds(
+    {
+      game: gameKeyOf(table),
+      laid: g.tricks.reduce((n, t) => n + t.plays.length, g.currentTrick?.plays.length ?? 0),
+      tricks: g.tricks.length,
+      won: g.tricks.filter((t) => t.winner === h).length,
+      mine: actor === h && g.phase !== 'finished',
+      over: finished,
+    },
+    prefs.sounds,
+  );
   const name = (s: number) => nameOf(table, s);
 
   const scheme = g.contract ? trumpScheme(g) : 'karo';

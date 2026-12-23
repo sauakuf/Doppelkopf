@@ -5,7 +5,7 @@ import { UpdateHint } from '../../components/UpdateHint';
 import { bottomOf, isOpenFor } from '../../components/Watchers';
 import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
-import { BACK } from '../../table-info';
+import { backSrc } from '../../table-info';
 import { type SkatDeck, skatCardLabel, suitIcon, suitName } from '../skat/cards';
 import { minus } from '../skat/labels';
 import { CardImg } from '../skat/SkatScreen';
@@ -54,7 +54,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
   const over = g.winner !== null;
   // Nach dem Ende der Partie bleibt das letzte Spiel stehen, obwohl es schon eingetragen ist.
   const gameNo = t.history.length - (mauFinished(t) ? 1 : 0);
-  const nudge = useTableFeel({ mine: myTurn, step: `${gameNo}:${g.moves}`, paused });
+  const nudge = useTableFeel({ mine: myTurn, step: `${gameNo}:${g.moves}`, events: { game: gameNo, laid: g.discard.length, over }, paused });
   useMauNews(g, gameNo, me, name, deck, prefs);
   const hand = sortMauHand(g.hands[pov]!);
   // Reihum ab dem linken Nachbarn, so wie gespielt wird.
@@ -117,7 +117,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
               ) : (
                 <div className="mau-backs" role="img" aria-label={`${name(p)}: ${cardCount(g.hands[p]!.length)}`}>
                   {g.hands[p]!.map((_, i) => (
-                    <img key={i} src={BACK} alt="" />
+                    <img key={i} src={backSrc()} alt="" />
                   ))}
                 </div>
               )}
@@ -127,7 +127,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
         <div className="mau-mid">
           <div className="mau-piles">
             <button className={`mau-stock ${drawable ? 'can' : ''}`} disabled={!drawable} onClick={draw} aria-label={`Stapel, ${cardCount(g.stock.length)}. ${drawLabel}`}>
-              {g.stock.length ? <img src={BACK} alt="" /> : <span className="mau-empty" />}
+              {g.stock.length ? <img src={backSrc()} alt="" /> : <span className="mau-empty" />}
               <span className="small">{g.stock.length}</span>
             </button>
             <div className="mau-top" role="img" aria-label={`Oben liegt ${skatCardLabel(top, deck)}${g.wish ? `, gewünscht ist ${suitName(g.wish, deck)}` : ''}`}>

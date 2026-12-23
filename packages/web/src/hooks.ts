@@ -3,7 +3,7 @@ import { type Contract, type GameState, type Party, allPlays } from '@doppelkopf
 import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
 import { PrefsCtx } from './prefs-context';
-import { intensityOf, playAnnounceSound, playReminderSound } from './notify';
+import { type EventSounds, intensityOf, playAnnounceSound, playReminderSound, playSound } from './notify';
 import { SOLO_LABEL, announcementLabel } from './labels';
 
 import { nameOf } from './table-info';
@@ -42,14 +42,17 @@ const LOBBY_MIN = { doppelkopf: 4, skat: 3, bauernskat: 2, schafkopf: 4, maumau:
  * Wer selbst gerade dazukommt, hört nichts: Die erste Liste ist nur der Ausgangspunkt.
  */
 export function useLobbySound(names: readonly string[], game: keyof typeof LOBBY_MIN, waiting: boolean): void {
-  const { reminderSound } = useContext(PrefsCtx);
+  const { reminderSound, sounds } = useContext(PrefsCtx);
   const count = names.length;
   const before = useRef(0);
   useEffect(() => {
     const prev = before.current;
     before.current = count;
-    if (waiting && prev > 0 && count > prev && count >= LOBBY_MIN[game]) playReminderSound(reminderSound);
-  }, [count, game, waiting, reminderSound]);
+    if (waiting && prev > 0 && count > prev && count >= LOBBY_MIN[game]) {
+      if (sounds.warteraum === 'erinnerung') playReminderSound(reminderSound);
+      else playSound(sounds.warteraum);
+    }
+  }, [count, game, waiting, reminderSound, sounds.warteraum]);
 }
 
 /** Kurz vibrieren, wo das Gerät es kann (Android; iPhones haben keine Vibration für Webseiten). */
@@ -81,6 +84,41 @@ export function useTurnBuzz(mine: boolean, won: number, on: boolean): void {
     if (on && won > before.current) buzz([25, 70, 25]);
     before.current = won;
   }, [won, on]);
+}
+
+/** Was am Tisch zu hören ist: `game` kennzeichnet das Spiel, die Zahlen steigen im Lauf des Spiels. */
+export interface TableEvents {
+  game: number | string;
+  /** Gelegte Karten. */
+  laid: number;
+  /** Fertige Stiche. */
+  tricks?: number;
+  /** Eigene Stiche. */
+  won?: number;
+  mine: boolean;
+  over: boolean;
+}
+
+/** Töne für Karte, Stich, „Du bist dran“ und Spielende, je nach Einstellung. Beim Öffnen des Tisches bleibt es still. */
+export function useTableSounds({ game, laid, tricks = 0, won = 0, mine, over }: TableEvents, sounds: EventSounds): void {
+  const before = useRef<Required<TableEvents> | null>(null);
+  useEffect(() => {
+    const prev = before.current;
+    before.current = { game, laid, tricks, won, mine, over };
+    if (!prev) return;
+    const same = prev.game === game;
+    let at = 0;
+    if (same && laid > prev.laid) {
+      playSound(sounds.karte);
+      at = 0.25;
+    }
+    if (same && tricks > prev.tricks) {
+      playSound(won > prev.won ? sounds.stich : sounds.stichAndere, at);
+      at += 0.35;
+    }
+    if (same && over && !prev.over) playSound(sounds.ende, at);
+    else if (mine && !over && !(same && prev.mine)) playSound(sounds.dran, at);
+  }, [game, laid, tricks, won, mine, over]);
 }
 
 export interface Banner {
@@ -138,8 +176,8 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
     const who = nameOf(table, a.seat);
     const label = announcementLabel(a.level, a.party);
     setBanner({ key: Date.now(), text: who === 'Du' ? `Du sagst ${label}!` : `${who}: ${label}!`, party: a.party, intensity });
-    if (prefs.notifySound) playAnnounceSound(intensity);
-  }, [anns, table, prefs.notifySound]);
+    if (prefs.notifySound) playAnnounceSound(intensity, prefs.announceSound);
+  }, [anns, table, prefs.notifySound, prefs.announceSound]);
   // Vorbehalte, Klärung der Hochzeit und Schweine
   const name = (seat: number) => nameOf(table, seat);
   const news = contractNews(table.game.contract, name);
@@ -156,8 +194,8 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
     const newPigs = pigs && !(same && prev.pigs === pigs) ? pigs : null;
     if (!newText && !newPigs) return;
     setBanner({ key: Date.now(), text: [newText, newPigs].filter(Boolean).join(' '), party: newPigs && !newText ? 'pig' : 'info', intensity: newPigs ? 2 : 1 });
-    if (prefs.notifySound) playAnnounceSound(newPigs ? 2 : 1);
-  }, [news, pigs, table, prefs.notifySound]);
+    if (prefs.notifySound) playAnnounceSound(newPigs ? 2 : 1, prefs.announceSound);
+  }, [news, pigs, table, prefs.notifySound, prefs.announceSound]);
   const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
   useEffect(() => {
     if (!banner) return;

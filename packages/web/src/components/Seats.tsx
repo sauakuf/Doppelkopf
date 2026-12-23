@@ -7,7 +7,7 @@ import { LevelMenu } from './LevelMenu';
 import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
 import { SeatEmoji } from './Emojis';
 import { isSpectator } from '../table-logic';
-import { BACK, POS, bottomSeat, cardSrc, isOpenSeat, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
+import { POS, backSrc, bottomSeat, cardSrc, isOpenSeat, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
 
 const FINDING_SHORT = { erster: 'erster Stich', fehl: 'Fehlstich', trumpf: 'Trumpfstich' } as const;
 
@@ -105,7 +105,7 @@ function Backs({ n }: { n: number }) {
   return (
     <div className="backs" role="img" aria-label={`${n} Karten`}>
       {Array.from({ length: n }, (_, i) => (
-        <img key={i} src={BACK} alt="" />
+        <img key={i} src={backSrc()} alt="" />
       ))}
     </div>
   );

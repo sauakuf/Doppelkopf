@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from 'react';
-import { readJson, readText, writeJson, writeText } from '../../storage';
+import { useMemo, useSyncExternalStore } from 'react';
+import { type Look, ownLook, shownGame, takeOwn, useOwnLook, useShownGame } from '../../look';
+import { readText, savedStore, writeText } from '../../storage';
 import type { SkatDeck } from './cards';
 
 /** Welches Spiel die App zeigt. Doppelkopf bleibt der Standard. */
@@ -30,8 +31,14 @@ export const CARD_SIZES: readonly { id: CardSize; name: string }[] = [
   { id: 'sehrgross', name: 'Sehr groß' },
 ];
 
+/** „passend“: das Blatt, mit dem das Spiel üblich ist (Schafkopf deutsch, die anderen französisch). */
+export type DeckChoice = 'passend' | SkatDeck;
+
 export interface SkatPrefs {
+  /** Blatt im gezeigten Spiel. */
   deck: SkatDeck;
+  /** Was eingestellt ist. */
+  deckChoice: DeckChoice;
   /** Wie schnell die Computer ziehen. */
   tempo: 'ruhig' | 'normal' | 'schnell';
   /** Knopf „💡 Tipp“ am eigenen Zug (gegen den Computer; online entscheidet der Gastgeber). */
@@ -44,38 +51,49 @@ export interface SkatPrefs {
   cardSize: CardSize;
 }
 export const TEMPO_FACTOR: Record<SkatPrefs['tempo'], number> = { ruhig: 1.6, normal: 1, schnell: 0.35 };
-const PREFS_KEY = 'skat.prefs.v1';
-const DEFAULT: SkatPrefs = { deck: 'franzoesisch', tempo: 'normal', tips: true, bidInput: false, bidAdvice: false, cardSize: 'normal' };
 
-export function loadSkatPrefs(): SkatPrefs {
-  const r = readJson<Partial<SkatPrefs>>(PREFS_KEY) ?? {};
-  return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true, bidAdvice: r.bidAdvice === true, cardSize: CARD_SIZES.find((x) => x.id === r.cardSize)?.id ?? DEFAULT.cardSize };
+/** `v` 2: Seitdem heißt `franzoesisch` „überall französisch“. Vorher war es nur der Standard, daraus wird „passend“. */
+interface SavedSkatPrefs extends Omit<SkatPrefs, 'deck' | 'deckChoice'> {
+  v: 2;
+  deck: DeckChoice;
 }
 
-/** Gemeinsamer Stand für alle Bausteine: Ändert der Dialog etwas, sieht es der Tisch sofort. */
-let current = DEFAULT;
-let savedText: string | null | undefined;
-const listeners = new Set<() => void>();
-function snapshot(): SkatPrefs {
-  const text = readText(PREFS_KEY);
-  if (text !== savedText) {
-    savedText = text;
-    current = loadSkatPrefs();
-  }
-  return current;
+export function readSkatPrefs(raw: unknown): SavedSkatPrefs {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<SavedSkatPrefs>;
+  return {
+    v: 2,
+    deck: r.deck === 'deutsch' || (r.deck === 'franzoesisch' && r.v === 2) ? r.deck : 'passend',
+    tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : 'normal',
+    tips: r.tips !== false,
+    bidInput: r.bidInput === true,
+    bidAdvice: r.bidAdvice === true,
+    cardSize: CARD_SIZES.find((x) => x.id === r.cardSize)?.id ?? 'normal',
+  };
 }
-function updateSkatPrefs(p: Partial<SkatPrefs>): void {
-  current = { ...snapshot(), ...p };
-  writeJson(PREFS_KEY, current);
-  // Lässt sich nichts speichern, bleibt der alte Text stehen und die Änderung gilt bis zum Neuladen.
-  savedText = readText(PREFS_KEY);
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
 
-export function useSkatPrefs(): [SkatPrefs, (p: Partial<SkatPrefs>) => void] {
-  return [useSyncExternalStore(subscribe, snapshot, snapshot), updateSkatPrefs];
+/** Gemeinsame Einstellungen, ohne das eigene Aussehen einzelner Spiele. */
+export const skatPrefsStore = savedStore('skat.prefs.v1', readSkatPrefs);
+
+/** Womit ein Spiel üblicherweise gespielt wird. */
+const usualDeck = (game: GameChoice): SkatDeck => (game === 'schafkopf' ? 'deutsch' : 'franzoesisch');
+
+function effective(common: SavedSkatPrefs, own: Look, game: GameChoice): SkatPrefs {
+  const { v: _, ...p } = readSkatPrefs({ ...common, ...own });
+  return { ...p, deck: p.deck === 'passend' ? usualDeck(game) : p.deck, deckChoice: p.deck };
+}
+
+/** Einstellungen, wie sie im gezeigten Spiel gelten. */
+export const loadSkatPrefs = (): SkatPrefs => effective(skatPrefsStore.get(), ownLook(), shownGame());
+
+/** `deck` nimmt auch „passend“. */
+export type SkatPrefsChange = Partial<Omit<SavedSkatPrefs, 'v'>>;
+function updateSkatPrefs(p: SkatPrefsChange): void {
+  skatPrefsStore.set({ ...skatPrefsStore.get(), ...takeOwn(p) });
+}
+
+export function useSkatPrefs(): [SkatPrefs, (p: SkatPrefsChange) => void] {
+  const common = useSyncExternalStore(skatPrefsStore.subscribe, skatPrefsStore.get, skatPrefsStore.get);
+  const own = useOwnLook();
+  const game = useShownGame();
+  return [useMemo(() => effective(common, own, game), [common, own, game]), updateSkatPrefs];
 }

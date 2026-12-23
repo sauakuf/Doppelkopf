@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { CARD_BACKS } from './card-backs';
 import { setFaviconColor } from './favicon';
 import { DEFAULT_NORMAL_ORDER, type FaceId, SIDE_SORTS, type SideSort, normalizeOrder } from './sort';
-import { REMINDER_SOUNDS } from './notify';
-import { readJson, writeJson } from './storage';
+import { dropOwn, takeOwn, useOwnLook } from './look';
+import { ANNOUNCE_STYLES, type AnnounceStyle, DEFAULT_SOUNDS, REMINDER_SOUNDS, type EventSounds, cleanSounds } from './notify';
+import { savedStore } from './storage';
 
 /** Ein Tischhintergrund: Fläche plus passende Text- und Akzentfarben. */
 export interface Theme {
@@ -84,6 +86,10 @@ export interface Prefs {
   notifyVisual: boolean;
   /** Ton bei An- und Absagen. */
   notifySound: boolean;
+  /** Klangfarbe der Ansagen; stärkere Ansagen klingen in jeder kräftiger. */
+  announceSound: AnnounceStyle;
+  /** Ton je Ereignis am Tisch. */
+  sounds: EventSounds;
   /** Klang bei einem neuen Erfolg. */
   erfolgSound: boolean;
   /** Eigene Sortierung der Hand im Normalspiel (auch Hochzeit und Armut). */
@@ -106,6 +112,8 @@ export interface Prefs {
   vibrate: boolean;
   /** Vierfarbenblatt: Karo blau, Kreuz grün. */
   fourColor: boolean;
+  /** Kartenrückseite (card-backs.ts). */
+  cardBack: string;
   /** Tipp-Knopf beim Spielen: zeigt, welche Karte der Computer legen würde. */
   tips: boolean;
   /** Tipps vom Computer „Meister“ (profi) statt „Könner“ (schwer). */
@@ -163,7 +171,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -192,6 +200,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     reportDelaySec: pick(r.reportDelaySec, REPORT_DELAYS, d.reportDelaySec),
     notifyVisual: bool('notifyVisual'),
     notifySound: bool('notifySound'),
+    announceSound: pick(r.announceSound, ANNOUNCE_STYLES.map((x) => x.id), d.announceSound),
+    sounds: cleanSounds(r.sounds),
     erfolgSound: bool('erfolgSound'),
     normalOrder: normalizeOrder(Array.isArray(r.normalOrder) ? (r.normalOrder as string[]) : undefined),
     sideSort: pick(r.sideSort, SIDE_SORTS.map((x) => x.id), d.sideSort),
@@ -206,6 +216,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     revokeLock: bool('revokeLock'),
     vibrate: bool('vibrate'),
     fourColor: bool('fourColor'),
+    cardBack: pick(r.cardBack, CARD_BACKS.map((x) => x.id), d.cardBack),
     colorProfile: pick(r.colorProfile, COLOR_PROFILES.map((x) => x.id), d.colorProfile),
     suitMarks: bool('suitMarks'),
     textScale: pick(r.textScale, TEXT_SCALES, d.textScale),
@@ -218,8 +229,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
   };
 }
 
-function load(): Prefs {
-  const saved = readJson<unknown>(KEY);
+/** Geprüfte Einstellungen; ohne gespeicherte der Standard dieses Geräts. */
+export function readPrefs(saved: unknown): Prefs {
   if (saved) return sanitizePrefs(saved);
   // Erster Besuch: Wünscht das Gerät hohen Kontrast, gleich kontraststark starten.
   try {
@@ -230,13 +241,23 @@ function load(): Prefs {
   return DEFAULT_PREFS;
 }
 
+/** Gemeinsame Einstellungen, ohne das eigene Aussehen einzelner Spiele. */
+export const prefsStore = savedStore(KEY, readPrefs);
+
+function updatePrefs(p: Partial<Prefs>): void {
+  // Ein Farbprofil hilft beim Sehen und gilt überall, auch das Vierfarbenblatt, das es mit einschaltet.
+  if (p.colorProfile && p.fourColor !== undefined) dropOwn('fourColor');
+  prefsStore.set({ ...prefsStore.get(), ...takeOwn(p) });
+}
+
 const themeOf = (id: string): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
 
-/** Einstellungen des Spielers, im Browser gemerkt. Setzt das Farbschema auf das Wurzelelement. */
+/** Einstellungen des Spielers für das gezeigte Spiel, im Browser gemerkt. Setzt das Farbschema auf das Wurzelelement. */
 export function usePrefs() {
-  const [prefs, setPrefs] = useState<Prefs>(load);
+  const common = useSyncExternalStore(prefsStore.subscribe, prefsStore.get, prefsStore.get);
+  const own = useOwnLook();
+  const prefs = useMemo(() => sanitizePrefs({ ...common, ...own }), [common, own]);
   useEffect(() => {
-    writeJson(KEY, prefs);
     const t = themeOf(prefs.theme);
     const root = document.documentElement;
     root.dataset.tone = t.dark ? 'dark' : 'light';
@@ -251,6 +272,5 @@ export function usePrefs() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pageColor);
     setFaviconColor(pageColor);
   }, [prefs]);
-  const update = (p: Partial<Prefs>) => setPrefs((old) => ({ ...old, ...p }));
-  return { prefs, update };
+  return { prefs, update: updatePrefs };
 }

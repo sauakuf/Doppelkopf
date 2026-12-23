@@ -48,3 +48,40 @@ export function seenBefore(key: string): boolean {
     return true;
   }
 }
+
+export interface SavedStore<T> {
+  get: () => T;
+  set: (next: T) => void;
+  subscribe: (l: () => void) => () => void;
+}
+
+/**
+ * Gespeicherter Wert, den mehrere Bausteine teilen: Ändert ihn einer, sehen es alle sofort (`useSyncExternalStore`).
+ * `clean` prüft, was gespeichert ist (`null`: noch nichts), und ersetzt Ungültiges.
+ */
+export function savedStore<T>(key: string, clean: (raw: unknown) => T): SavedStore<T> {
+  let current: T;
+  let text: string | null | undefined;
+  const listeners = new Set<() => void>();
+  return {
+    get() {
+      const now = readText(key);
+      if (now !== text) {
+        text = now;
+        current = clean(parseJson(now));
+      }
+      return current;
+    },
+    set(next) {
+      current = clean(next);
+      writeJson(key, current);
+      // Lässt sich nichts speichern, bleibt der alte Text stehen und die Änderung gilt bis zum Neuladen.
+      text = readText(key);
+      listeners.forEach((l) => l());
+    },
+    subscribe(l) {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+  };
+}

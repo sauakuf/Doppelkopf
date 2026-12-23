@@ -41,7 +41,7 @@ import {
   winAtOf,
 } from '@doppelkopf/skat-engine';
 import { UpdateHint } from '../../components/UpdateHint';
-import { BACK } from '../../table-info';
+import { backSrc } from '../../table-info';
 import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, roleOf } from './labels';
 import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, isSlowJob, runSkatBotJob, skatBotJob, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
@@ -197,7 +197,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
   // Nach dem Ende der Liste bleibt das letzte Spiel stehen, obwohl es schon eingetragen ist.
   const feelKey = table.session.dealsDone - (table.session.finished ? 1 : 0);
   const { banner, locked } = useKontra(feelKey, g.kontra.length, lastKontra ? { text: `${name(lastKontra.seat)}: ${KONTRA_LABEL[lastKontra.level]}!`, party: lastKontra.level === 'kontra' || lastKontra.level === 'bock' ? 'kontra' : 're' } : null);
-  const nudge = useTableFeel({ mine: myTurn && g.phase !== 'finished', declaring: g.phase !== 'playing', step: `${feelKey}:${g.actions.length}`, won: watching ? 0 : g.tricks.filter((t) => t.winner === h).length, paused });
+  const nudge = useTableFeel({ mine: myTurn && g.phase !== 'finished', declaring: g.phase !== 'playing', step: `${feelKey}:${g.actions.length}`, won: watching ? 0 : g.tricks.filter((t) => t.winner === h).length, events: { game: feelKey, laid: g.tricks.reduce((n, t) => n + t.plays.length, g.currentTrick?.plays.length ?? 0), tricks: g.tricks.length, over: g.phase === 'finished' }, paused });
   const legal = g.phase === 'playing' && myTurn ? legalPlays(g) : [];
   const sorted = watching ? [] : sortHand(g.hands[h]!, g.kind);
   // Bei Null zählt die 10 zwischen Bube und 9.
@@ -266,7 +266,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
     ) : (
       <div className="backs" role="img" aria-label={`${g.hands[s]!.length} Karten`}>
         {g.hands[s]!.map((_, i) => (
-          <img key={i} src={BACK} alt="" />
+          <img key={i} src={backSrc()} alt="" />
         ))}
       </div>
     );
@@ -312,7 +312,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
             <>
               <span className="small">Skat</span>
               {g.skat.map((_, i) => (
-                <img key={i} src={BACK} alt="" />
+                <img key={i} src={backSrc()} alt="" />
               ))}
             </>
           ) : null}

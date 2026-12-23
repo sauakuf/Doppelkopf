@@ -1,5 +1,6 @@
 import { type Card, type GameState, type Seat, cardId, dealerOf, nextGame, recordGame, sittingOut } from '@doppelkopf/engine';
 import { type Table } from './useTable';
+import { CARD_BACKS, backOf } from './card-backs';
 
 export { contractLabelDu as contractLabel } from './labels';
 
@@ -14,7 +15,13 @@ export const setFourColor = (on: boolean) => {
 export const faceSrc = (id: string) => `${BASE}${fourColor && (id.startsWith('karo') || id.startsWith('kreuz')) ? 'cards4' : 'cards'}/${id.replace(/-2$/, '-1')}.webp`;
 export const cardSrc = (c: Card) => faceSrc(cardId(c));
 
-export const BACK = `${BASE}cards/back.webp`;
+let back = CARD_BACKS[0]!.src;
+/** Kartenrückseite wählen (siehe card-backs.ts). */
+export const setCardBack = (id: string) => {
+  back = backOf(id).src;
+};
+/** Bild der gewählten Rückseite. */
+export const backSrc = () => back;
 
 /** Bildschirmposition eines Sitzes aus Sicht des Menschen: 0 unten, 1 links, 2 oben, 3 rechts. */
 export const posOf = (seat: Seat, human: Seat) => (seat - human + 4) % 4;
