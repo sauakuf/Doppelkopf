@@ -109,20 +109,67 @@ export function canShareFiles(): boolean {
  * App-Ordner unter „Dateien → Auf meinem iPhone → Doppelkopf“ (iOS). Gibt zurück, wo sie liegt.
  */
 export async function saveFile(filename: string, text: string, type = 'text/csv;charset=utf-8', bom = true): Promise<string> {
-  let native = false;
-  try {
-    native = Capacitor.isNativePlatform();
-  } catch {
-    native = false;
-  }
-  if (!native) {
+  if (!isNative()) {
     downloadText(filename, text, type, bom);
     return 'Downloads';
   }
-  const ios = Capacitor.getPlatform() === 'ios';
-  const path = ios ? filename : `Doppelkopf/${filename}`;
+  const { path, where } = documentsPath(filename);
   await Filesystem.writeFile({ path, data: (bom ? '\ufeff' : '') + text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
-  return ios ? 'Dateien → Auf meinem iPhone → Doppelkopf' : 'Dokumente/Doppelkopf';
+  return where;
+}
+
+/** Wohin eine Datei in den Apps gespeichert wird. */
+function documentsPath(filename: string): { path: string; where: string } {
+  return Capacitor.getPlatform() === 'ios' ? { path: filename, where: 'Dateien → Auf meinem iPhone → Doppelkopf' } : { path: `Doppelkopf/${filename}`, where: 'Dokumente/Doppelkopf' };
+}
+
+const isNative = () => {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+};
+
+const base64 = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1]!);
+    r.onerror = () => reject(r.error ?? new Error('Bild nicht lesbar'));
+    r.readAsDataURL(blob);
+  });
+
+/** Ob sich ein Bild hier direkt weitergeben lässt: in den Apps immer, im Browser nur mit passendem Teilen-Menü. */
+export function canShareImage(file: File): boolean {
+  try {
+    return isNative() || !!navigator.canShare?.({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+/** Bild über das Teilen-Menü weitergeben. Abbrechen ist kein Fehler. Die Android-WebView kennt `navigator.share` nicht, deshalb in den Apps über das Plugin. */
+export async function shareImage(file: File, title: string): Promise<void> {
+  try {
+    if (!isNative()) return await navigator.share({ files: [file], title });
+    const { Share } = await import('@capacitor/share');
+    const { uri } = await Filesystem.writeFile({ path: file.name, data: await base64(file), directory: Directory.Cache });
+    await Share.share({ title, files: [uri] });
+  } catch (e) {
+    if (e instanceof Error && (e.name === 'AbortError' || e.message === 'Share canceled')) return;
+    throw e;
+  }
+}
+
+/** Bild speichern, an denselben Ort wie `saveFile`. Gibt zurück, wo es liegt. */
+export async function saveImage(file: File): Promise<string> {
+  if (!isNative()) {
+    downloadBlob(file.name, file);
+    return 'Downloads';
+  }
+  const { path, where } = documentsPath(file.name);
+  await Filesystem.writeFile({ path, data: await base64(file), directory: Directory.Documents, recursive: true });
+  return where;
 }
 
 /** Knopf „herunterladen“ mit kurzer Rückmeldung, wohin die Datei ging. */
@@ -150,7 +197,11 @@ export function DownloadButton({ filename, text, label, type, bom = true }: { fi
 
 /** Lädt einen Text als Datei herunter. */
 function downloadText(filename: string, text: string, type = 'text/csv;charset=utf-8', bom = true) {
-  const url = URL.createObjectURL(new Blob([(bom ? '\ufeff' : '') + text], { type }));
+  downloadBlob(filename, new Blob([(bom ? '\ufeff' : '') + text], { type }));
+}
+
+function downloadBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
