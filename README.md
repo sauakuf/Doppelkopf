@@ -419,7 +419,7 @@ Hintergrund liegt oder die Verbindung weg ist; danach erst wieder, wenn man zur�
 
 ## Erfolge als Sammelkarten
 
-Zahnrad → „Erfolge“ in jedem Spiel. Alle Karten mit Namen, Bedingung, Stufen (gewöhnlich bis legendär) und Bild stehen in `ERFOLGE`
+Zahnrad → „Erfolge“ in jedem Spiel. Alle Karten mit Namen, Bedingung und Stufen (gewöhnlich bis legendär) stehen in `ERFOLGE`
 (`src/erfolge.ts`); umbenennen geht dort in einer Zeile, nur `id` muss bleiben. `src/erfolge-log.ts` zählt nach jedem Spiel mit,
 gegen Computer und online (Doppelkopf über `roundFacts` in der Engine, Skat über die Spielberichte, die anderen Spiele über
 `usePartyStats`). Beim ersten Start zählt mit, was Jahresrückblick und Statistik des Geräts hergeben. Nicht mit zählen Tutorial, Blatt
@@ -428,8 +428,9 @@ gesehene Runden (`useWatchLog`). Karten mit `hidden` stehen bis zur ersten Stufe
 
 Gezählt wird erst, wenn eine Runde abgerechnet ist, die Einblendung „Erfolg freigeschaltet“ (`ErfolgToast`) verrät also nichts
 Geheimes. Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
-`src/erfolge-sound.ts` im Gerät; Schalter und Probehören stehen in den Einstellungen unter „Neue Erfolge“. Abzeichen und Farben der
-Karten: `components/ErfolgEmblem.tsx`.
+`src/erfolge-sound.ts` im Gerät; Schalter und Probehören stehen in den Einstellungen unter „Neue Erfolge“. Rahmen und Farben der
+Karten: `components/ErfolgEmblem.tsx`, die Wappenmotive: `components/erfolg-motifs.tsx` (je `id` eins, neue Erfolge brauchen dort
+auch eins).
 
 `src/erfolge-store.ts` speichert auf dem Gerät und gleicht mit Spielerkonto über `/liga/erfolge` ab (`server/erfolge.ts`). Zähler stehen
 je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger

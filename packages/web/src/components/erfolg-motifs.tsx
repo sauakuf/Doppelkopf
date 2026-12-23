@@ -1,0 +1,879 @@
+import type { ReactNode } from 'react';
+
+/**
+ * Wappenmotive der Erfolge, je in einem Feld von 200 × 200 (sichtbar ist etwa ein Kreis mit Radius 90 um die Mitte).
+ * Alles sind einfache Flächen mit wenigen Farben; auf „legendär“ färbt `ErfolgEmblem` sie golden ein. `level` 0–4 ist
+ * die Seltenheit: Manche Motive wachsen mit.
+ */
+export type Motif = (level: number) => ReactNode;
+
+/** Fläche: Pfad und Füllfarbe. */
+const F = ({ d, c, o }: { d: string; c: string; o?: number }) => <path d={d} fill={c} opacity={o} />;
+/** Linie. */
+const L = ({ d, c, w }: { d: string; c: string; w: number }) => <path d={d} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+const O = ({ x, y, r, c, line, w, o }: { x: number; y: number; r: number; c?: string; line?: string; w?: number; o?: number }) => <circle cx={x} cy={y} r={r} opacity={o} fill={c ?? 'none'} stroke={line} strokeWidth={w} />;
+/** Linke Hälfte zeichnen, die rechte entsteht gespiegelt und etwas dunkler: So wirkt das Motiv geschliffen. */
+const Both = ({ children }: { children: ReactNode }) => (
+  <>
+    {children}
+    <g transform="translate(200 0) scale(-1 1)" style={{ filter: 'brightness(0.84)' }}>
+      {children}
+    </g>
+  </>
+);
+const At = ({ x, y, s = 1, r = 0, children }: { x: number; y: number; s?: number; r?: number; children: ReactNode }) => <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s}) translate(-100 -100)`}>{children}</g>;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+const INK = '#20140f';
+const PAPER = '#fff6ea';
+const GOLD = '#f2b632';
+const DARK_GOLD = '#b9780f';
+
+/** Fuchskopf, zugleich das Motiv von „Treibjagd“. */
+const Fox = () => (
+  <Both>
+    <F d="M22 4L34 86 72 56zM72 56L78 104 100 112zM34 86L12 112 78 104z" c="#f0822e" />
+    <F d="M30 24L40 74 62 56z" c="#5a2413" />
+    <F d="M72 56L100 66 100 112zM78 104L86 160 100 170z" c="#ff9d45" />
+    <F d="M72 56L34 86 78 104zM78 104L100 112 100 170z" c="#d9651c" />
+    <F d="M12 112L46 140 78 104z" c={PAPER} />
+    <F d="M46 140L86 160 78 104z" c="#e6d6c6" />
+    <F d="M86 160L100 186 100 166zM56 97L78 104 74 112z" c={INK} />
+    <F d="M66 100.5L73 103 70 107z" c="#ffd77a" />
+  </Both>
+);
+
+const HEART = 'M100 84C84 58 50 74 60 104C66 122 88 132 100 148C112 132 134 122 140 104C150 74 116 58 100 84Z';
+const DIAMOND = 'M100 56L138 102 100 148 62 102Z';
+const SPADE = 'M100 54C86 78 56 90 60 114C64 134 88 132 96 120C96 134 92 142 84 148H116C108 142 104 134 104 120C112 132 136 134 140 114C144 90 114 78 100 54Z';
+const CLUB = 'M100 56C80 56 74 78 86 90C66 82 52 98 60 114C68 130 90 128 96 116C96 132 92 142 84 148H116C108 142 104 132 104 116C110 128 132 130 140 114C148 98 134 82 114 90C126 78 120 56 100 56Z';
+
+const Target = () => (
+  <>
+    {([[78, '#c0392b'], [62, PAPER], [46, '#c0392b'], [30, PAPER], [14, '#c0392b']] as const).map(([r, c]) => (
+      <O key={r} x={100} y={104} r={r} c={c} />
+    ))}
+    <F d="M100 26A78 78 0 0 1 100 182Z" c="#000" o={0.13} />
+  </>
+);
+/** Pfeil, dessen Spitze in (100|100) steckt. */
+const Arrow = () => (
+  <>
+    <L d="M100 100L158 42" c={INK} w={9} />
+    <L d="M100 100L158 42" c="#c98b4a" w={5} />
+    <F d="M150 50L150 26 172 8 172 28zM150 50L174 50 192 28 172 28z" c="#3b82d6" />
+    <F d="M150 50L174 50 192 28 172 28z" c="#255fa3" />
+  </>
+);
+
+/** Lorbeerkranz, links und rechts sieben Blätter. */
+const Laurel = () => (
+  <Both>
+    <L d="M94 178C40 168 14 122 30 54" c="#3f7d3a" w={5} />
+    {([[34, 60, -10], [24, 84, -28], [24, 108, -45], [32, 132, -62], [47, 152, -80], [66, 167, -98]] as const).map(([x, y, r]) => (
+      <g key={y} transform={`translate(${x} ${y}) rotate(${r})`}>
+        <F d="M0 6C-16 0 -16 -18 -6 -28C2 -18 4 -6 0 6Z" c="#69b355" />
+        <F d="M2 8C16 0 18 -14 12 -26C2 -18 -2 -6 2 8Z" c="#4c9340" />
+      </g>
+    ))}
+  </Both>
+);
+
+const Star = ({ x, y, r, c = GOLD }: { x: number; y: number; r: number; c?: string }) => (
+  <polygon fill={c} points={range(10).map((i) => { const a = (i * Math.PI) / 5; const q = i % 2 ? r * 0.42 : r; return `${(x + q * Math.sin(a)).toFixed(1)},${(y - q * Math.cos(a)).toFixed(1)}`; }).join(' ')} />
+);
+
+const FLAME = [0.5, 0.7, 0.92, 1.08, 1.2];
+const Flame = () => (
+  <>
+    <F d="M100 8C112 44 154 60 154 118C154 160 130 186 100 186C68 186 44 160 46 120C48 94 64 84 66 58C78 66 84 76 86 88C98 66 104 40 100 8Z" c="#e2461f" />
+    <F d="M100 8C112 44 154 60 154 118C154 160 130 186 100 186C116 150 112 80 100 8Z" c="#b8300f" />
+    <F d="M102 72C108 96 134 106 134 138C134 166 120 184 100 184C78 184 66 166 66 144C66 126 78 118 80 102C88 108 92 114 92 122C100 108 104 92 102 72Z" c="#ff9a2e" />
+    <F d="M102 122C104 136 118 142 118 160C118 176 110 184 100 184C88 184 82 174 82 162C82 150 90 146 92 136C98 140 98 144 98 148C102 140 103 132 102 122Z" c="#ffe27a" />
+  </>
+);
+
+/** Feder ab (x|y), `r` Grad gegen oben gedreht. */
+const Feather = ({ x, y, r, len, w, c }: { x: number; y: number; r: number; len: number; w: number; c: string }) => (
+  <path d={`M0 0C${-w} ${-len * 0.35} ${-w * 0.8} ${-len * 0.8} 0 ${-len}C${w * 0.8} ${-len * 0.8} ${w} ${-len * 0.35} 0 0Z`} transform={`translate(${x} ${y}) rotate(${r})`} fill={c} />
+);
+
+const Steam = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 0C-12 -12 12 -22 0 -36C-8 -46 2 -54 6 -60" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" opacity="0.75" />;
+
+/** Gefiederter Kragen, der den Kopf in den Hals übergehen lässt. */
+const Collar = ({ c, d, y = 58 }: { c: string; d: string; y?: number }) => (
+  <g transform={`translate(0 ${y})`}>
+    <F d="M88 0L85 13 92 10 95 19 100 12V0Z" c={c} /><F d="M112 0L115 13 108 10 105 19 100 12V0Z" c={d} />
+  </g>
+);
+/** Kopf des Phönix. Auf „legendär“ erhebt er ihn und schreit. */
+const PhoenixHead = ({ scream }: { scream: boolean }) => (
+  <g transform="translate(100 60) scale(1.15) translate(-100 -60)">
+    {scream ? (
+      <>
+        <F d="M96 24L66 26 80 34 60 42 78 46 64 60 86 58Z" c="#c92f12" /><F d="M98 26L78 30 88 36 74 44 87 47 80 56 92 56Z" c="#ffa531" />
+        <F d="M88 66C82 50 84 34 94 25C102 18 112 18 118 23L120 38C114 44 112 54 113 66Z" c="#ff7f2a" />
+        <F d="M113 66C112 54 114 44 120 38L108 42C100 48 98 56 100 66Z" c="#d9500f" />
+        <F d="M110 20C118 10 128 6 142 8C136 12 133 18 128 24L117 31Z" c="#ffd34d" />
+        <F d="M112 30L128 23 122 31 128 38 114 43Z" c="#8f1d20" /><F d="M111 38L118 36C125 39 131 38 137 35C134 44 124 50 113 46Z" c="#d99a1a" />
+        <F d="M97 32L111 23 113 27 107 32Z" c={INK} /><O x={107.5} y={28.5} r={1.9} c="#ffe27a" />
+        <Collar c="#ff7f2a" d="#d9500f" y={65} />
+      </>
+    ) : (
+      <>
+        <F d="M104 20L70 12 84 24 62 26 80 35 60 42 82 46 70 58 92 58Z" c="#c92f12" />
+        <F d="M106 21L82 18 92 27 76 31 90 38 78 46 94 50Z" c="#ffa531" />
+        <F d="M88 62C84 50 84 34 94 26C102 18 116 20 122 30L120 44C114 48 112 54 112 62Z" c="#ff7f2a" />
+        <F d="M88 62C94 56 104 54 120 44C114 48 112 54 112 62Z" c="#d9500f" />
+        <F d="M117 27C130 26 140 34 138 50C134 44 128 43 120 45L113 40Z" c="#ffd34d" />
+        <F d="M113 40L120 45C128 43 134 44 138 50C137 44 130 38 113 38Z" c="#c98a12" />
+        <F d="M98 27L118 34 117 38 108 40 102 35Z" c={INK} /><O x={110} y={36.5} r={2.2} c="#ffe27a" />
+        <F d="M94 24L120 30 119 34 98 29Z" c="#ffe27a" />
+        <Collar c="#ff7f2a" d="#d9500f" y={61} />
+      </>
+    )}
+  </g>
+);
+
+/** Stille Wasserfläche mit Wellenringen nach einem Einschlag. */
+const Pool = () => (
+  <>
+    <ellipse cx="100" cy="142" rx="94" ry="40" fill="#0f3f73" />
+    <ellipse cx="100" cy="140" rx="94" ry="38" fill="#2f7fc4" />
+    <ellipse cx="100" cy="141" rx="80" ry="31" fill="#1c5f9f" />
+    <ellipse cx="100" cy="139" rx="76" ry="28" fill="#4a9fdc" />
+    <ellipse cx="100" cy="140" rx="58" ry="21" fill="#1c5f9f" />
+    <ellipse cx="100" cy="138" rx="54" ry="18.5" fill="#6bbcf0" />
+    <ellipse cx="100" cy="139" rx="36" ry="12.5" fill="#15508a" />
+    <path d="M12 130C22 114 48 105 78 102M188 150C178 164 152 173 122 176M32 130C42 120 58 114 78 112M168 148C158 158 142 164 124 166" fill="none" stroke="#dff3ff" strokeWidth="3.5" strokeLinecap="round" />
+  </>
+);
+/** Wassersäule, die nach dem Einschlag in der Mitte hochschießt. */
+const Jet = ({ top }: { top: number }) => (
+  <>
+    <path d={`M66 142C86 138 91 124 92 ${top + 34}C92 ${top + 22} 88 ${top + 18} 88 ${top + 11}A12 12 0 0 1 112 ${top + 11}C112 ${top + 18} 108 ${top + 22} 108 ${top + 34}C109 124 114 138 134 142C122 150 78 150 66 142Z`} fill="#a9dcfa" />
+    <path d={`M100 ${top - 1}A12 12 0 0 1 112 ${top + 11}C112 ${top + 18} 108 ${top + 22} 108 ${top + 34}C109 124 114 138 134 142C126 147 112 148 100 148Z`} fill="#3f97d8" />
+    <L d={`M95 ${top + 8}C95 ${top + 14} 97 ${top + 24} 97 ${top + 42}`} c="#fff" w={3.5} />
+  </>
+);
+const Drop = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c="#a9dcfa" /><path d={`M${x} ${y - r}A${r} ${r} 0 0 1 ${x} ${y + r}Z`} fill="#3f97d8" /><O x={x - r * 0.35} y={y - r * 0.35} r={r * 0.25} c="#fff" /></>);
+const Ring = ({ x, y, r, c = GOLD }: { x: number; y: number; r: number; c?: string }) => (<><circle cx={x} cy={y} r={r} fill="none" stroke={DARK_GOLD} strokeWidth={r * 0.42} /><circle cx={x - 1} cy={y - 1} r={r} fill="none" stroke={c} strokeWidth={r * 0.26} /></>);
+
+/** Aufgefächerte Karten: Farbzeichen, Farbe, Wert. */
+const FanCards = ({ cards, x, y, s }: { cards: readonly (readonly [string, string, string])[]; x: number; y: number; s: number }) => (
+  <At x={x} y={y} s={s}>
+    {cards.map(([d, c, t], i) => {
+      const a = (i - (cards.length - 1) / 2) * 17;
+      return (
+        <g key={i} transform={`rotate(${a} 100 190)`}>
+          <rect x="70" y="34" width="60" height="88" rx="7" fill={i % 2 ? '#fff6ea' : '#efe3d2'} stroke={INK} strokeWidth="3" />
+          <text x="80" y="55" textAnchor="middle" fontSize="20" fill={c}>{t}</text>
+          <At x={102} y={86} s={0.42}><F d={d} c={c} /></At>
+        </g>
+      );
+    })}
+  </At>
+);
+const NULLCARDS = [[CLUB, INK, '7'], [HEART, '#d0312d', '8'], [SPADE, INK, '9'], [DIAMOND, '#d0312d', '7']] as const;
+
+/** Kartenrücken. */
+const Back = ({ x, y, r, s = 1 }: { x: number; y: number; r: number; s?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
+    <rect x="-30" y="-43" width="60" height="86" rx="7" fill="#fff6ea" stroke={INK} strokeWidth="3" />
+    <rect x="-23" y="-36" width="46" height="72" rx="4" fill="#a92b26" />
+    <path d="M0 -30L18 0 0 30 -18 0ZM0 -16L9 0 0 16 -9 0Z" fill="#f2b632" fillRule="evenodd" />
+  </g>
+);
+
+const ABSAGEN = ['Keine 90', 'Keine 60', 'Keine 30', 'Schwarz!', 'Schwarz-Solo'];
+
+const Mug = () => (
+  <>
+    <path d="M140 84H158C176 84 178 100 178 116C178 138 164 150 140 150" fill="none" stroke="#c7d3dc" strokeWidth="13" />
+    <F d="M44 62H144V166C144 178 136 184 126 184H62C52 184 44 178 44 166Z" c="#f0a92a" />
+    <F d="M104 62H144V166C144 178 136 184 126 184H104Z" c="#cc7d12" />
+    <F d="M60 86H72V166H60ZM88 86H100V166H88ZM116 86H128V166H116Z" c="#ffd982" />
+    <F d="M36 66C24 44 44 30 58 36C64 16 94 14 104 28C120 14 146 24 144 42C164 46 160 72 144 72C142 84 126 84 122 74C114 84 100 82 96 74C92 98 74 98 74 76C60 84 44 80 36 66Z" c="#fffdf8" />
+    <F d="M104 28C120 14 146 24 144 42C164 46 160 72 144 72C142 84 126 84 122 74C118 79 112 80 106 79C116 64 114 44 104 28Z" c="#e4dccf" />
+  </>
+);
+
+const Owl = () => (
+  <Both>
+    <F d="M48 18L58 70 92 46Z" c="#5c3b22" />
+    <F d="M100 40C66 40 46 64 46 104C46 148 66 178 100 182Z" c="#7d5230" />
+    <F d="M46 104C46 148 66 178 92 181C74 160 66 130 70 100Z" c="#53341d" />
+    <F d="M100 104C84 108 76 122 78 142C80 160 90 172 100 176Z" c="#d9b17c" />
+    <L d="M86 128L92 134 98 128M84 146L91 152 98 146" c="#7d5230" w={4} />
+    <O x={76} y={82} r={24} c="#f1dcb4" />
+    <O x={77} y={82} r={16} c="#ffb52e" />
+    <O x={78} y={82} r={9} c={INK} />
+    <O x={74} y={78} r={3.2} c="#fff" />
+    <F d="M100 86L90 94 100 114Z" c="#e8861e" />
+    <L d="M80 180V186M90 182V188" c="#e8861e" w={6} />
+  </Both>
+);
+
+const Peeker = () => (
+  <>
+    <Both>
+      <F d="M100 24C66 24 52 46 52 78V120H100Z" c="#f3c9a0" />
+      <F d="M50 74C46 34 70 14 100 14V44C78 42 62 52 50 74Z" c="#7a3f1d" />
+      <O x={80} y={74} r={13} c="#fff" />
+      <O x={83} y={77} r={6.5} c={INK} />
+      <L d="M66 56C72 50 82 50 90 54" c="#5a2c12" w={5} />
+    </Both>
+    <F d="M94 82H106L104 98H96Z" c="#d9a477" />
+  </>
+);
+
+const Moth = () => (
+  <>
+    <Both>
+      <F d="M98 44C80 14 50 14 48 30C48 46 76 54 98 52Z" c="#e7dcc4" />
+      <F d="M98 52C80 52 62 60 66 70C74 78 92 66 98 58Z" c="#c9b890" />
+      <O x={66} y={33} r={5} c="#8a7448" />
+    </Both>
+    <L d="M100 38V62" c="#5a4726" w={7} />
+    <L d="M99 36L90 20M101 36L110 20" c="#5a4726" w={3} />
+  </>
+);
+
+/** Berge für „Von ganz unten“, vom Hügel bis zum Achttausender. */
+const Flag = ({ x, y, h = 36 }: { x: number; y: number; h?: number }) => (
+  <>
+    <L d={`M${x} ${y}V${y - h}`} c="#e6ecf1" w={4.5} />
+    <F d={`M${x + 2} ${y - h}L${x + 34} ${y - h + 9} ${x + 2} ${y - h + 20}Z`} c="#e23b2e" />
+  </>
+);
+const Trail = ({ d }: { d: string }) => <path d={d} fill="none" stroke="#ffd84a" strokeWidth="5.5" strokeLinecap="round" strokeDasharray="3 10" />;
+const Gust = ({ d, w = 5 }: { d: string; w?: number }) => (
+  <g fill="none" strokeLinecap="round">
+    <path d={d} stroke="#1f5688" strokeWidth={w + 4} opacity="0.55" />
+    <path d={d} stroke="#eaf8ff" strokeWidth={w} />
+  </g>
+);
+const Mist = ({ x, y, s }: { x: number; y: number; s: number }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M-46 14C-60 14 -60 -8 -44 -8C-42 -26 -18 -30 -10 -18C0 -36 30 -32 30 -12C50 -16 56 14 38 14Z" fill="#fff" opacity="0.9" />;
+const PEAKS: readonly (() => ReactNode)[] = [
+  // Grüner Hügel
+  () => (
+    <>
+      <Flag x={106} y={92} />
+      <F d="M10 172C40 140 66 90 106 90C146 90 166 140 190 172Z" c="#5cb85a" />
+      <F d="M106 90C146 90 166 140 190 172H112C130 146 124 112 106 90Z" c="#3f8a40" />
+      {([[40, 158, 1], [158, 160, 0.9], [140, 142, 0.7]] as const).map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`}><F d="M-3 0H3V12H-3Z" c="#6b3d16" /><F d="M0 -30L14 2H-14Z" c="#2f7139" /></g>)}
+      <Trail d="M62 168C90 164 104 154 90 142C80 132 100 122 104 100" />
+    </>
+  ),
+  // Hochgebirge
+  () => (
+    <>
+      <F d="M160 82L200 172H110Z" c="#5b6b7c" /><F d="M160 82L176 118 164 112 154 120 144 116Z" c="#dfeaf3" />
+      <Flag x={104} y={40} h={34} />
+      <F d="M104 36L186 172H4L46 98 62 112Z" c="#7d8a98" />
+      <F d="M104 36L186 172H112L122 128 100 100Z" c="#566270" />
+      <F d="M104 36L134 86 120 80 112 96 100 82 88 92 80 78Z" c="#f7fbff" />
+      <F d="M104 36L134 86 120 80 112 96 106 76Z" c="#cddae6" />
+      <Trail d="M30 166C68 168 86 154 66 142C56 134 82 126 94 124C114 120 94 108 104 100" />
+      <F d="M4 172H198L184 184H20Z" c="#4c9340" />
+    </>
+  ),
+  // Über den Wolken
+  () => (
+    <>
+      <F d="M160 58L206 172H108Z" c="#4d5f78" /><F d="M160 58L180 106 166 98 156 110 142 102Z" c="#dfeaf3" />
+      <F d="M38 74L84 172H-6Z" c="#64768e" /><F d="M38 74L56 112 42 106 34 116 22 108Z" c="#f7fbff" />
+      <Flag x={102} y={14} h={30} />
+      <F d="M102 10L120 48 132 60 178 172H26L70 66 84 52Z" c="#7e90a8" />
+      <F d="M102 10L120 48 132 60 178 172H112L120 118 98 80Z" c="#51637b" />
+      <F d="M102 10L120 48 132 60 142 86 126 76 116 98 102 78 88 96 76 78 64 82 70 66 84 52Z" c="#f7fbff" />
+      <F d="M102 10L120 48 132 60 142 86 126 76 116 98 108 60Z" c="#c6d5e4" />
+      <Trail d="M58 146C92 150 96 134 84 126C78 116 102 116 104 102" />
+      <Mist x={44} y={160} s={0.95} /><Mist x={150} y={158} s={1} /><Mist x={98} y={172} s={0.9} />
+    </>
+  ),
+  // Eisriese im Sturm
+  () => (
+    <>
+      <F d="M164 40L214 178H104Z" c="#3f6f9c" /><F d="M164 40L186 100 170 90 160 106 146 94Z" c="#d5ecfa" />
+      <F d="M34 56L88 178H-16Z" c="#5487b4" /><F d="M34 56L54 104 38 96 28 110 14 98Z" c="#f2fbff" />
+      <Flag x={100} y={-26} h={26} />
+      <F d="M100 -30L116 14 126 24 142 74 154 88 188 178H12L50 84 62 70 80 18 90 6Z" c="#7fb6de" />
+      <F d="M100 -30L116 14 126 24 142 74 154 88 188 178H110L122 112 98 64Z" c="#3f7fb3" />
+      <F d="M100 -30L116 14 126 24 142 74 154 88 162 110 140 96 126 124 110 92 94 122 80 92 62 108 46 94 50 84 62 70 80 18 90 6Z" c="#f7fdff" />
+      <F d="M100 -30L116 14 126 24 142 74 154 88 162 110 140 96 126 124 110 92 112 40Z" c="#bfe0f4" />
+      <F d="M70 122L76 146 82 124ZM90 130L95 152 101 130ZM132 128L137 150 143 126Z" c="#d9f1ff" />
+      <Mist x={36} y={168} s={0.95} /><Mist x={160} y={168} s={0.95} /><Mist x={98} y={178} s={1} />
+      <Gust d="M-22 58C20 44 58 72 96 56C122 44 118 24 104 28C94 32 100 44 110 42" />
+      <Gust d="M-10 82C50 74 96 98 156 78C184 68 182 46 166 48C156 50 158 62 168 62" w={6} />
+      <Gust d="M60 108C110 116 150 104 214 112" w={4} />
+    </>
+  ),
+];
+/** Schneesturm hinter der ganzen Karte. */
+const GALE = [[24, 20, 6], [180, 26, 8], [14, 80, 5], [188, 104, 6], [20, 150, 7], [182, 176, 6], [9, 204, 6], [191, 206, 6], [26, 300, 8], [176, 304, 7], [150, 14, 4]] as const;
+const Storm = () => (
+  <>
+    <g fill="none" stroke="#fff" strokeLinecap="round" opacity="0.3">
+      <path strokeWidth="5" d="M-10 40C50 20 110 66 210 34M-10 188C40 170 90 204 210 178M-10 316C60 296 130 330 210 304" />
+      <path strokeWidth="2.5" d="M-10 66C60 48 120 90 210 60M-10 128C50 112 130 148 210 122M-10 206C60 190 120 222 210 198" />
+    </g>
+    <Snow flakes={GALE} c="#eaf8ff" />
+  </>
+);
+
+/** Schneeflocke mit Radius 10 um den Ursprung. */
+const FLAKE = range(6)
+  .map((i) => {
+    const at = (r: number, off: number) => { const a = ((i * 60 + off) * Math.PI) / 180; return `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`; };
+    return `M0 0L${at(10, 0)}M${at(5.5, 0)}L${at(9, 24)}M${at(5.5, 0)}L${at(9, -24)}`;
+  })
+  .join('');
+export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: number, r: number])[]; c: string }) => (
+  <>
+    {flakes.map(([x, y, r], i) => <path key={i} d={FLAKE} transform={`translate(${x} ${y}) rotate(${i * 17}) scale(${r / 10})`} fill="none" stroke={c} strokeWidth="1.7" strokeLinecap="round" />)}
+  </>
+);
+
+/** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
+export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten']);
+/** Motive, die über den Rahmen hinausragen: Sie bekommen auf „legendär“ keine Krone. */
+export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten']);
+/** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
+export const WINGED: ReadonlySet<string> = new Set(['phoenix']);
+
+const TONGUE = 'M-14 0C-20 -26 -4 -34 -8 -62C2 -52 4 -42 4 -34C10 -40 10 -46 9 -52C20 -34 18 -14 14 0Z';
+/** Flammen in einem Feld von 200 × 330 (ganze Karte): je Lage Farbe, Größe und Abstand der Zungen. */
+const Blaze = () => (
+  <>
+    <F d="M0 330V0H200V330Z" c="#3a0d04" />
+    {([['#8f1f08', 3.9, 0, 5], ['#c93a10', 3, 14, 6], ['#f0701c', 2.1, 4, 7], ['#ffae35', 1.3, 12, 9], ['#ffe27a', 0.7, 6, 11]] as const).map(([c, size, off, n]) => (
+      <g key={c} fill={c}>
+        {range(n).map((i) => {
+          const x = off + (i * 200) / (n - 1);
+          // An den Rändern schlagen die Flammen höher als in der Mitte, wo der Text steht.
+          const high = 0.75 + 0.75 * Math.abs(x / 100 - 1);
+          return <path key={i} d={TONGUE} transform={`translate(${x} 334) scale(${(i % 2 ? -1 : 1) * size} ${size * high})`} />;
+        })}
+      </g>
+    ))}
+    {/* Rauch hinter dem Text, damit er lesbar bleibt */}
+    <radialGradient id="ek-smoke">
+      <stop offset="0.45" stopColor="#1c0502" stopOpacity="0.86" />
+      <stop offset="1" stopColor="#1c0502" stopOpacity="0" />
+    </radialGradient>
+    <ellipse cx="100" cy="266" rx="112" ry="74" fill="url(#ek-smoke)" />
+  </>
+);
+const FLAKES = [[20, 24, 9], [172, 40, 11], [184, 128, 7], [14, 112, 8], [24, 196, 10], [178, 214, 9], [60, 286, 8], [172, 308, 10], [100, 12, 6], [14, 290, 6], [188, 282, 6]] as const;
+
+/** Was auf „legendär“ die ganze Karte füllt, hinter Abzeichen und Text. */
+export const BACKDROPS: Readonly<Record<string, ReactNode>> = {
+  lauf: <Blaze />,
+  eiskalt: <Snow flakes={FLAKES} c="#eaf8ff" />,
+  'von-unten': <Storm />,
+};
+
+/** Gleißendes Licht hinter einem Motiv. */
+const Light = () => (
+  <>
+    {range(16).map((i) => <path key={i} d={i % 2 ? 'M92 100L100 6 108 100Z' : 'M90 100L100 -26 110 100Z'} transform={`rotate(${i * 22.5} 100 100)`} fill="#fffbe0" opacity={i % 2 ? 0.4 : 0.65} />)}
+    {([[62, 0.3], [48, 0.45], [34, 0.8]] as const).map(([r, o]) => <O key={r} x={100} y={100} r={r} c="#fffdf0" o={o} />)}
+  </>
+);
+
+export const MOTIFS: Readonly<Record<string, Motif>> = {
+  treibjagd: () => <Fox />,
+
+  // Zwei Füchse im Fadenkreuz.
+  jaeger: () => (
+    <>
+      <At x={62} y={106} s={0.44}><Fox /></At>
+      <At x={138} y={106} s={0.44}><Fox /></At>
+      <O x={100} y={104} r={74} line={INK} w={11} />
+      <O x={100} y={104} r={74} line="#e8ecf0" w={6} />
+      <L d="M100 16V58M100 150V192M12 104H40M160 104H188" c={INK} w={11} />
+      <L d="M100 16V58M100 150V192M12 104H40M160 104H188" c="#e8ecf0" w={6} />
+      <O x={100} y={104} r={6} c="#e23b2e" />
+    </>
+  ),
+
+  // Mit jeder Stufe ein Fuchs mehr, von zwei bis sechs.
+  fuchssammler: (level) => {
+    const rows = [[2], [1, 2], [2, 2], [2, 3], [1, 2, 3]][level]!;
+    const step = rows.length > 2 ? 48 : 60;
+    return rows.flatMap((n, r) =>
+      range(n).map((i) => (
+        <At key={`${r}:${i}`} x={100 + (i - (n - 1) / 2) * (rows.length === 1 ? 80 : n > 2 ? 56 : 66)} y={102 + (r - (rows.length - 1) / 2) * step} s={rows.length === 1 ? 0.42 : n > 2 ? 0.34 : 0.38}>
+          <Fox />
+        </At>
+      )),
+    );
+  },
+
+  // Der Kreuz Bube mit Federhut, je Stufe eine Feder mehr.
+  karlchen: (level) => (
+    <>
+      {range(level + 1).reverse().map((i) => (
+        <g key={i} transform={`rotate(${-17 * i} 138 74)`}>
+          <F d="M138 62C150 28 172 14 186 16C186 40 170 62 144 74Z" c={['#e4573d', '#ffc24a', '#5cb85a', '#3f86dc', '#c583ff'][i]!} />
+          <L d="M142 70C152 46 166 30 180 22" c="#20140f" w={2} />
+        </g>
+      ))}
+      <Both>
+        <F d="M58 82C44 104 44 140 56 160L76 150V84Z" c="#c98127" />
+        <F d="M64 82H100V170C80 168 66 148 64 124Z" c="#f3c9a0" />
+        <F d="M36 78C40 48 70 34 100 34V84C76 80 54 80 36 78Z" c="#2f5fa8" />
+        <F d="M30 76C52 82 78 84 100 84V94C74 94 44 92 30 76Z" c={GOLD} />
+        <L d="M74 106H88" c="#6b3d16" w={4} />
+        <O x={82} y={115} r={4.5} c={INK} />
+        <F d="M100 140C90 134 78 138 70 146C82 148 92 150 100 146Z" c="#8a4f1a" />
+        <F d="M60 160L100 172V190C80 190 62 180 60 160Z" c="#a5321f" />
+      </Both>
+      <L d="M100 112L95 130H102" c="#c98f63" w={3.5} />
+      <At x={100} y={60} s={0.38}><F d={CLUB} c={PAPER} /></At>
+    </>
+  ),
+
+  // Heiß gelaufen: Die Flamme wächst mit jeder Stufe über das Sechseck hinaus.
+  lauf: (level) => <At x={100} y={186 - 86 * FLAME[level]!} s={FLAME[level]}><Flame /></At>,
+
+  // Ein Mikrofon im Scheinwerferlicht, je Stufe ein Scheinwerfer mehr.
+  solist: (level) => (
+    <>
+      {range(level + 1).map((i) => <g key={i} transform={`rotate(${(i - level / 2) * 25} 100 178)`}><F d="M94 178L74 14Q100 2 126 14L106 178Z" c="#fff3b8" o={0.32} /></g>)}
+      <F d="M92 150H108V176H92zM66 176H134L142 188H58Z" c="#59616b" />
+      <L d="M58 92V104C58 130 76 146 100 146C124 146 142 130 142 104V92" c="#8d97a3" w={8} />
+      <F d="M72 54C72 36 84 24 100 24V130C84 130 72 118 72 102Z" c="#dfe5ec" />
+      <F d="M128 54C128 36 116 24 100 24V130C116 130 128 118 128 102Z" c="#a9b3bf" />
+      <L d="M74 48H126M72 62H128M72 76H128M100 26V84M86 30V84M114 30V84" c="#6d7783" w={3} />
+      <F d="M70 86H130V98H70Z" c="#c0392b" />
+    </>
+  ),
+
+  // Eiskristall.
+  eiskalt: () => (
+    <>
+      <polygon points="100,46 147,73 147,127 100,154 53,127 53,73" fill="#7cc6f2" opacity="0.45" />
+      {range(6).map((i) => (
+        <g key={i} transform={`rotate(${i * 60} 100 100)`}>
+          <F d="M100 100L91 40 100 12Z" c="#f2fbff" />
+          <F d="M100 100L109 40 100 12Z" c="#a9dbf7" />
+          <F d="M96 62L72 38 76 34 100 52ZM97 82L76 64 80 60 100 73Z" c="#f2fbff" />
+          <F d="M104 62L128 38 124 34 100 52ZM103 82L124 64 120 60 100 73Z" c="#8ccdf0" />
+        </g>
+      ))}
+      <polygon points="100,82 116,91 116,109 100,118 84,109 84,91" fill="#e4f6ff" />
+      <polygon points="100,82 116,91 116,109 100,118" fill="#9fd6f5" />
+    </>
+  ),
+
+  // Filmklappe mit der Absage der jeweiligen Stufe
+  'grosse-klappe': (level) => (
+    <>
+      <F d="M20 88H180V172C180 178 176 182 170 182H30C24 182 20 178 20 172Z" c="#2b3038" /><F d="M100 88H180V172C180 178 176 182 170 182H100Z" c="#1d2127" />
+      <F d="M20 66H180V90H20Z" c="#fff6ea" /><F d="M34 66H58L46 90H22ZM82 66H106L94 90H70ZM130 66H154L142 90H118ZM178 66H180V90H166Z" c="#2b3038" />
+      <g transform="rotate(-20 24 62)"><F d="M20 38H180V62H20Z" c="#fff6ea" /><F d="M22 38H46L58 62H34ZM70 38H94L106 62H82ZM118 38H142L154 62H130ZM166 38H180V54Z" c="#2b3038" /></g>
+      <O x={26} y={64} r={7} c={GOLD} />
+      <L d="M34 116H166M34 146H166M84 146V176" c="#8d97a3" w={3.5} />
+      <text x="100" y="140" textAnchor="middle" fontSize={level === 4 ? 20 : 24} fontWeight="700" fill="#ffe27a">{ABSAGEN[level]}</text>
+    </>
+  ),
+
+  // Zwei Köpfe, die in verschiedene Richtungen schauen.
+  doppelkopf: () => (
+    <Both>
+      <F d="M100 40C76 26 46 40 42 70C41 80 34 90 24 102C26 108 32 108 36 108C34 114 32 118 36 122C34 126 36 130 38 132C36 146 48 150 64 146C68 158 64 170 54 180H100Z" c="#f3c9a0" />
+      <F d="M100 40C76 26 46 40 42 70C62 66 72 74 74 92C76 108 84 116 100 118Z" c="#7a3f1d" />
+      <F d="M54 180C64 170 68 158 64 146L100 132V184H52Z" c="#c0392b" />
+      <F d="M44 84L58 82 57 92Z" c={INK} />
+      <F d="M36 118H52L38 124Z" c="#a5321f" />
+      <F d="M40 60L38 34 58 46 74 22 86 42 100 24V52C78 44 58 48 40 60Z" c={GOLD} />
+    </Both>
+  ),
+
+  // Glücksschwein mit Kleeblatt.
+  schwein: () => (
+    <>
+      <Both>
+        <F d="M30 26C28 56 36 74 50 82L84 48C68 34 48 26 30 26Z" c="#e88a9b" />
+        <F d="M40 38C40 56 46 66 54 72L74 50C64 42 52 38 40 38Z" c="#b9536a" />
+        <F d="M100 36C58 36 28 66 28 108C28 150 60 178 100 178Z" c="#f7aebb" />
+        <F d="M28 108C28 150 60 178 100 178V150C70 150 44 136 28 108Z" c="#ec8fa1" />
+        <O x={68} y={92} r={8} c={INK} />
+        <O x={65} y={89} r={2.6} c="#fff" />
+        <F d="M100 102C76 102 62 114 62 130C62 146 78 156 100 156Z" c="#e27389" />
+        <F d="M82 118C88 118 91 124 91 130C91 137 88 142 83 142C78 142 76 136 76 130C76 124 78 118 82 118Z" c="#8c2f45" />
+      </Both>
+      <At x={138} y={44} s={0.42}>
+        {range(4).map((i) => <g key={i} transform={`rotate(${i * 90 + 20} 100 100)`}><F d="M100 100C70 84 66 40 88 38C96 38 100 46 100 50C100 46 104 38 112 38C134 40 130 84 100 100Z" c={i % 2 ? '#3f9142' : '#5cb85a'} /></g>)}
+      </At>
+    </>
+  ),
+
+  // Keiler mit Hauern.
+  wildsau: () => (
+    <Both>
+      <F d="M100 8L86 26 78 10 70 32 56 22 56 46 40 44 48 62 100 70Z" c="#2d1a10" />
+      <F d="M22 34L30 82 66 58Z" c="#4a2b1a" />
+      <F d="M30 46L38 74 54 62Z" c="#8c5a3c" />
+      <F d="M66 40L100 52V120L72 112 34 90Z" c="#7b4b2c" />
+      <F d="M66 40L100 52V84Z" c="#935d39" />
+      <F d="M34 90L72 112 66 158 38 130Z" c="#56331e" />
+      <F d="M72 112L100 120V186L80 178 66 158Z" c="#6a3f25" />
+      <F d="M52 92L78 102 72 112 58 104Z" c={INK} />
+      <F d="M62 97L72 101 69 106Z" c="#ff5b3a" />
+      <F d="M100 140C84 140 74 148 74 160C74 174 84 184 100 184Z" c="#c98d7a" />
+      <F d="M84 156L94 154V170L86 168Z" c="#3b1a14" />
+      <F d="M74 164C54 162 40 146 42 116C48 136 58 146 76 148Z" c={PAPER} />
+    </Both>
+  ),
+
+  // So viele Karten, wie Soloarten gewonnen sind: 3, 6, 9, 12 und 18.
+  solosammler: (level) => {
+    const [cols, rows] = ([[3, 1], [3, 2], [3, 3], [4, 3], [6, 3]] as const)[level]!;
+    const size = [58, 58, 54, 45, 34][level]!;
+    return range(cols * rows).map((i) => {
+      const [d, c] = ([[CLUB, '#2b3038'], [HEART, '#d0312d'], [SPADE, '#2b3038'], [DIAMOND, '#d0312d']] as const)[(i + Math.floor(i / cols) * (cols % 2 ? 0 : 1)) % 4]!;
+      const x = 100 + ((i % cols) - (cols - 1) / 2) * (size + 4);
+      const y = 100 + (Math.floor(i / cols) - (rows - 1) / 2) * (size + 4);
+      return (
+        <g key={i}>
+          <rect x={x - size / 2} y={y - size / 2} width={size} height={size} rx={size / 7} fill={i % 2 ? '#e8dccb' : PAPER} stroke={GOLD} strokeWidth="3" />
+          <At x={x} y={y} s={size / 130}><F d={d} c={c} /></At>
+        </g>
+      );
+    });
+  },
+
+  // Servierglocke
+  meisterkoch: () => (
+    <>
+      <Steam x={44} y={64} s={0.8} /><Steam x={156} y={64} s={0.8} />
+      <O x={100} y={42} r={10} c={GOLD} /><F d="M24 140C24 86 58 52 100 52C142 52 176 86 176 140Z" c="#dfe6ec" /><F d="M100 52C142 52 176 86 176 140H100Z" c="#aab6c2" />
+      <L d="M44 124C48 98 60 82 76 74" c="#fff" w={8} /><F d="M12 140H188V152H12Z" c={GOLD} /><F d="M34 152H166L150 168H50Z" c={DARK_GOLD} />
+      <At x={112} y={104} s={0.5}><F d={CLUB} c="#2b3038" /></At><Star x={150} y={72} r={14} c="#fff" />
+    </>
+  ),
+
+  // Etwas fällt in stilles Wasser: Mit jeder Stufe schießt es höher.
+  'stille-wasser': (level) => {
+    const top = level < 3 ? 94 : level === 3 ? 78 : 66;
+    return (
+      <At x={100} y={96} s={1.14}>
+        <Pool />
+        <Jet top={top} />
+        <Ring x={89} y={top - 32} r={17} />
+        <Ring x={112} y={top - 32} r={17} c="#ffe08a" />
+        {([[70, 14, 5], [131, 10, 6], [62, -10, 4], [140, -14, 4], [50, 6, 5], [152, 2, 4.5], [58, -30, 4], [146, -34, 5]] as const).slice(0, level < 3 ? 2 : level === 3 ? 4 : 8).map(([x, dy, r]) => <Drop key={x} x={x} y={top + dy} r={r} />)}
+      </At>
+    );
+  },
+
+  // Pfeile genau in der Mitte, je Stufe einer mehr.
+  punktlandung: (level) => (
+    <>
+      <Target />
+      {[[0, 0], [-7, -90], [6, 90], [-2, 180]].slice(0, Math.max(1, level)).reverse().map(([d, r]) => <At key={r} x={100 + d!} y={104 + d! / 2} r={r}><Arrow /></At>)}
+    </>
+  ),
+
+  // Blitz mit Götterkranz.
+  gottgleich: () => (
+    <>
+      <Light />
+      <Laurel />
+      <F d="M118 6L62 104H94L78 188 146 80H108Z" c={INK} />
+      <F d="M114 18L72 98H102L88 166 134 86H100Z" c="#ffd84a" />
+      <F d="M114 18L100 86H134L88 166 102 98 88 98Z" c="#f0a41c" />
+    </>
+  ),
+
+  // Der Skat bleibt verschlossen
+  handarbeit: () => (
+    <>
+      <Back x={76} y={94} r={-9} s={1.18} />
+      <Back x={126} y={96} r={9} s={1.18} />
+      <path d="M78 116V96A22 22 0 0 1 122 96V116" fill="none" stroke={INK} strokeWidth="17" /><path d="M78 116V96A22 22 0 0 1 122 96V116" fill="none" stroke="#cfd8e0" strokeWidth="10" />
+      <rect x="62" y="112" width="76" height="60" rx="10" fill={GOLD} stroke={INK} strokeWidth="4" /><path d="M100 114H128A8 8 0 0 1 136 122V162A8 8 0 0 1 128 170H100Z" fill={DARK_GOLD} />
+      <O x={100} y={136} r={9} c={INK} /><F d="M96 138H104L108 158H92Z" c={INK} />
+    </>
+  ),
+
+  // Vorhang auf für das offene Blatt
+  ouvertuere: () => (
+    <>
+      <F d="M22 26H178V172H22Z" c="#3a0f24" /><F d="M88 26H112L160 172H40Z" c="#ffe9a0" o={0.45} />
+      <FanCards x={100} y={100} s={0.8} cards={NULLCARDS} />
+      <Both><F d="M16 26H64C58 74 46 116 26 134L34 172H16Z" c="#c9342f" /><F d="M30 26H42C40 76 34 112 22 130V60Z" c="#8f1f24" /><F d="M52 26H58C52 74 42 112 28 130C40 98 48 66 52 26Z" c="#e65a4e" /><F d="M14 126L34 130 32 140 14 138Z" c={GOLD} /></Both>
+      <F d="M10 18H190V34H10Z" c={GOLD} /><F d="M10 28H190V34H10Z" c={DARK_GOLD} /><F d="M14 168H186V180H14Z" c={GOLD} />
+    </>
+  ),
+
+  // Chips: Der Stapel wächst mit der Stufe.
+  'hoch-gepokert': (level) => {
+    const RED = ['#e04a3f', '#a92b26'] as const;
+    const BLUE = ['#3f86dc', '#28599a'] as const;
+    const BLACK = ['#4a525e', '#1d2127'] as const;
+    const GREEN = ['#43a35a', '#2a6d3b'] as const;
+    // Je Stapel: Mitte, Boden, Anzahl, Farbe. Hintere Stapel zuerst.
+    const stacks = ([
+      [[100, 160, 2, RED]],
+      [[66, 156, 4, RED], [134, 160, 2, BLUE]],
+      [[56, 150, 7, RED], [142, 150, 5, BLUE], [100, 172, 2, BLACK]],
+      [[54, 146, 11, RED], [142, 146, 8, BLUE], [100, 172, 4, BLACK]],
+      [[100, 138, 14, GREEN], [42, 150, 12, RED], [158, 150, 10, BLUE], [100, 176, 5, BLACK]],
+    ] as const)[level]!;
+    const step = [17, 17, 15, 12.5, 11.5][level]!;
+    return stacks.flatMap(([x, floor, n, [top, side]]) =>
+      range(n).map((i) => {
+        // Hohe Stapel wackeln ein wenig.
+        const cx = x + (level > 1 ? 2.5 * Math.sin(i * 1.9 + x) : 0);
+        const y = floor - i * step;
+        return (
+          <g key={`${x}:${floor}:${i}`}>
+            <path d={`M${cx - 34} ${y - step + 5}V${y}A34 13 0 0 0 ${cx + 34} ${y}V${y - step + 5}Z`} fill={side} />
+            <path d={`M${cx - 14} ${y + 11}v${5 - step}M${cx + 14} ${y + 11}v${5 - step}`} stroke={PAPER} strokeWidth="9" />
+            <ellipse cx={cx} cy={y - step + 5} rx="34" ry="13" fill={top} />
+            <ellipse cx={cx} cy={y - step + 5} rx="22" ry="8" fill="none" stroke={PAPER} strokeWidth="3.5" strokeDasharray="8 5" />
+          </g>
+        );
+      }),
+    );
+  },
+
+  // Geschliffener Edelstein, der mit der Stufe wächst.
+  grandios: (level) => (
+    <At x={100} y={100} s={level < 3 ? 0.72 : level === 3 ? 0.92 : 1.12}>
+      <F d="M54 40H146L182 86 100 180 18 86Z" c="#3aa7d8" />
+      <F d="M54 40L62 86H18Z" c="#8fe0fa" />
+      <F d="M54 40H100L62 86Z" c="#d4f6ff" />
+      <F d="M100 40L138 86H62Z" c="#7ad3f3" />
+      <F d="M100 40H146L138 86Z" c="#a9e8fb" />
+      <F d="M146 40L182 86H138Z" c="#4db3df" />
+      <F d="M18 86H62L100 180Z" c="#5cc4ec" />
+      <F d="M62 86H138L100 180Z" c="#a4e6fb" />
+      <F d="M100 86H138L100 180Z" c="#6fcdf0" />
+      <F d="M138 86H182L100 180Z" c="#2386b5" />
+      <Star x={160} y={34} r={15} c="#fff" />
+      <Star x={36} y={138} r={11} c="#fff" />
+      {level > 2 && <Star x={34} y={42} r={12} c="#fff" />}
+      {level > 3 && <Star x={168} y={136} r={14} c="#fff" />}
+    </At>
+  ),
+
+  // Schere mit Faden.
+  schneiderlehre: () => (
+    <>
+      <L d="M20 158C60 190 66 132 100 164C132 194 146 146 182 166" c="#d0312d" w={5} />
+      <F d="M100 104L58 16C44 34 52 60 90 112Z" c="#e6ecf1" />
+      <F d="M100 104L58 16C64 48 78 82 90 112Z" c="#a3aeb9" />
+      <F d="M100 104L142 16C156 34 148 60 110 112Z" c="#c9d2db" />
+      <F d="M100 104L142 16C136 48 122 82 110 112Z" c="#8b97a3" />
+      <L d="M100 100L78 128M100 100L122 128" c="#8b97a3" w={11} />
+      <O x={64} y={146} r={21} line="#d07a1d" w={11} />
+      <O x={136} y={146} r={21} line="#a85a10" w={11} />
+      <O x={100} y={102} r={7} c={INK} />
+      <O x={100} y={102} r={3.5} c={GOLD} />
+    </>
+  ),
+
+  // Teufelchen mit verrutschtem Heiligenschein.
+  blasphemie: () => (
+    <>
+      <Both>
+        <F d="M36 26C28 54 38 76 60 84L76 62C56 58 42 46 36 26Z" c={PAPER} />
+        <F d="M100 50C62 50 42 76 44 108C46 144 72 164 100 186Z" c="#d6372e" />
+        <F d="M44 108C46 144 72 164 100 186V160C76 152 54 136 44 108Z" c="#a8211d" />
+        <F d="M44 100L18 84 34 126 48 124Z" c="#b92a24" />
+        <F d="M58 92L90 106 86 116C72 118 62 108 58 92Z" c={INK} />
+        <F d="M68 101L82 108 78 112Z" c="#ffd84a" />
+        <F d="M100 136C86 136 74 132 66 126C70 146 84 154 100 154Z" c={INK} />
+        <F d="M74 131L82 134 78 142ZM90 136H98L94 143Z" c={PAPER} />
+        <F d="M100 162L92 160 100 192Z" c={INK} />
+      </Both>
+      <ellipse cx="112" cy="26" rx="46" ry="13" transform="rotate(14 112 26)" fill="none" stroke={DARK_GOLD} strokeWidth="11" />
+      <ellipse cx="112" cy="26" rx="46" ry="13" transform="rotate(14 112 26)" fill="none" stroke="#ffe27a" strokeWidth="6" />
+    </>
+  ),
+
+  // Besiegter Roboter.
+  superhuman: () => (
+    <>
+      <L d="M100 48V26" c="#7d8893" w={7} />
+      <O x={100} y={20} r={10} c="#e23b2e" />
+      <Both>
+        <F d="M22 84H40V130H22Z" c="#59636e" />
+        <F d="M100 46H50C42 46 38 52 38 60V142C38 154 44 160 54 160H100Z" c="#c3ced8" />
+        <F d="M38 124V142C38 154 44 160 54 160H100V144C72 146 50 140 38 124Z" c="#93a0ad" />
+        <F d="M100 66H58C52 66 50 70 50 76V108C50 114 54 118 60 118H100Z" c="#16222e" />
+        <L d="M66 80L86 104M86 80L66 104" c="#ff5b4a" w={7} />
+        <F d="M76 160H100V184H64Z" c="#59636e" />
+      </Both>
+      <L d="M72 142L82 134 92 142 102 134 112 142 122 134 130 140" c="#16222e" w={5} />
+      <F d="M124 40L112 66 126 74 114 98 142 66 128 60 138 40Z" c="#ffd84a" />
+    </>
+  ),
+
+  // Bier für den Stammgast, je Stufe ein Krug mehr.
+  stammgast: (level) =>
+    ([[[100, 100, 1]], [[100, 100, 1]], [[58, 96, 0.7], [138, 110, 0.7]], [[100, 66, 0.6], [50, 124, 0.6], [146, 124, 0.6]], [[66, 48, 0.54], [130, 48, 0.54], [32, 128, 0.58], [98, 134, 0.58], [164, 128, 0.58]]] as const)[level]!.map(([x, y, k]) => <At key={`${x}:${y}`} x={x} y={y} s={k}><Mug /></At>),
+
+  // Der Freundeskreis wächst: drei, fünf, sieben.
+  gesellschaft: (level) => {
+    const friend = (shirt: string, dark: string, hair: string) => (
+      <>
+        <F d="M100 100C62 100 46 126 44 176H156C154 126 138 100 100 100Z" c={shirt} />
+        <F d="M100 100C138 100 154 126 156 176H100Z" c={dark} />
+        <O x={100} y={62} r={33} c="#f3c9a0" />
+        <F d="M100 29A33 33 0 0 1 100 95Z" c="#d9a477" />
+        <F d="M66 62C62 34 80 22 102 24C126 24 138 40 134 62C124 48 108 44 92 48C82 50 72 54 66 62Z" c={hair} />
+      </>
+    );
+    return (
+      <>
+        {level > 3 && <At x={66} y={42} s={0.56}>{friend('#c583ff', '#8a43cf', '#e0b04a')}</At>}
+        {level > 3 && <At x={134} y={42} s={0.56}>{friend('#e8861e', '#a85a10', '#2d1a10')}</At>}
+        {level > 2 && <At x={22} y={64} s={0.62}>{friend('#f2b632', '#b9780f', '#7a3f1d')}</At>}
+        {level > 2 && <At x={178} y={64} s={0.62}>{friend('#e2738f', '#a8455f', '#5a2c12')}</At>}
+        <At x={46} y={104} s={0.78}>{friend('#3f86dc', '#28599a', '#6b3d16')}</At>
+        <At x={154} y={104} s={0.78}>{friend('#4ba356', '#2f7139', '#d8a13a')}</At>
+        <At x={100} y={116}>{friend('#d6453a', '#a02c25', '#2d1a10')}</At>
+      </>
+    );
+  },
+
+  // Mit jeder Stufe ein höherer Berg.
+  'von-unten': (level) => PEAKS[Math.max(0, level - 1)]!(),
+
+  // Der Vogel aus der Asche, mit ausgebreiteten Schwingen vor der Sonne.
+  phoenix: (level) => (
+    <At x={100} y={96} s={1.2}>
+      <O x={100} y={84} r={62} c="#ffd34d" o={0.35} />
+      <O x={100} y={84} r={46} c="#ffe9a0" o={0.5} />
+      {/* Schweif */}
+      {([[-34, 78, '#c92f12'], [34, 78, '#a82410'], [-18, 92, '#f0641e'], [18, 92, '#d9500f'], [0, 100, '#ffa531']] as const).map(([r, len, c]) => (
+        <g key={r} transform={`translate(100 118) rotate(${r})`}>
+          <path d={`M-5 0C-16 ${len * 0.4} 12 ${len * 0.55} 0 ${len}C14 ${len * 0.6} 6 ${len * 0.3} 5 0Z`} fill={c} />
+          <O x={1} y={len * 0.8} r={6} c="#ffe27a" />
+          <O x={1} y={len * 0.8} r={2.8} c="#c92f12" />
+        </g>
+      ))}
+      <Both>
+        {/* Schwungfedern in drei Lagen, von außen nach innen */}
+        {range(9).map((i) => <Feather key={i} x={24 + i * 7.6} y={50 + i * 6.4} r={-8 - i * 15} len={70 - i * 3.4} w={9} c={i % 2 ? '#c92f12' : '#dd4215'} />)}
+        {range(8).map((i) => <Feather key={i} x={29 + i * 7.6} y={52 + i * 5.8} r={-6 - i * 15} len={48 - i * 2} w={8} c={i % 2 ? '#f0641e' : '#ff7f2a'} />)}
+        {range(7).map((i) => <Feather key={i} x={34 + i * 7.8} y={54 + i * 5.2} r={-4 - i * 16} len={28 - i} w={7} c={i % 2 ? '#ffa531' : '#ffc24a'} />)}
+        <path d="M22 50C30 42 40 46 48 56C60 66 76 70 94 78L90 98C70 92 52 84 40 70C34 62 28 56 22 50Z" fill="#ffe27a" />
+      </Both>
+      {/* Körper und Hals */}
+      <path d="M100 50C88 56 88 70 86 84C80 104 88 122 100 134C112 122 120 104 114 84C112 70 112 56 100 50Z" fill="#e8481a" />
+      <path d="M100 50C112 56 112 70 114 84C120 104 112 122 100 134Z" fill="#b92f10" />
+      {range(3).map((i) => <L key={i} d={`M92 ${84 + i * 13}L100 ${90 + i * 13} 108 ${84 + i * 13}`} c="#ffc24a" w={3.5} />)}
+      <PhoenixHead scream={level === 4} />
+    </At>
+  ),
+
+  // Kristallkugel.
+  hellseher: () => (
+    <>
+      <F d="M56 150H144L160 184H40Z" c="#7a4a24" />
+      <F d="M100 150H144L160 184H100Z" c="#56321a" />
+      <F d="M50 146H150V158H50Z" c={GOLD} />
+      <O x={100} y={88} r={66} c="#7b5bd0" />
+      <F d="M100 22A66 66 0 0 1 100 154C130 130 136 60 100 22Z" c="#5638a8" />
+      <F d="M44 104C64 84 84 120 106 102C126 86 142 104 156 98C150 130 128 154 100 154C72 154 50 134 44 104Z" c="#b79cf5" o={0.75} />
+      <F d="M54 90C74 60 126 60 146 90C126 118 74 118 54 90Z" c={PAPER} />
+      <O x={100} y={90} r={19} c="#2f8fb8" />
+      <O x={100} y={90} r={9} c={INK} />
+      <O x={94} y={83} r={4.5} c="#fff" />
+      <L d="M56 62C62 50 72 42 84 38" c="#fff" w={7} />
+    </>
+  ),
+
+  // Eulen vor dem Mond, je Stufe eine mehr.
+  nachteule: (level) => (
+    <>
+      <O x={100} y={96} r={84} c="#f7e7a6" />
+      <O x={52} y={56} r={9} c="#e5cf80" />
+      <O x={158} y={120} r={7} c="#e5cf80" />
+      <L d="M10 188H190" c="#53341d" w={8} />
+      {([[[100, 1]], [[60, 0.72], [142, 0.6]], [[34, 0.56], [168, 0.56], [100, 0.78]]] as const)[Math.max(0, level - 2)]!.map(([x, k]) => <At key={x} x={x} y={186 - 86 * k} s={k}><Owl /></At>)}
+    </>
+  ),
+
+  // Zuschauer am Zaun, je Stufe einer mehr.
+  zaungast: (level) => (
+    <>
+      {(level === 0 ? [[100, 1]] : level === 1 ? [[56, 0.8], [144, 0.8]] : [[38, 0.64], [162, 0.64], [100, 0.9]]).map(([x, k]) => <At key={x} x={x!} y={120 - 20 * k!} s={k}><Peeker /></At>)}
+      <F d="M10 118H190V130H10ZM10 158H190V170H10Z" c="#a7713b" />
+      {range(5).map((i) => (
+        <g key={i} transform={`translate(${i * 36} 0)`}>
+          <F d="M12 108L28 90 44 108V190H12Z" c="#d9a05e" />
+          <F d="M28 90L44 108V190H28Z" c="#b97e40" />
+        </g>
+      ))}
+      {level === 0 && [62, 138].map((x) => <F key={x} d={`M${x - 14} 104C${x - 14} 92 ${x + 14} 92 ${x + 14} 104V116H${x - 14}Z`} c="#ffdcb8" />)}
+    </>
+  ),
+
+  // Die erreichte Zahl im Kranz, je Stufe ein Stern mehr.
+  hundert: (level) => {
+    const text = ['100', '500', '1000', '2500', '5000'][level]!;
+    const size = text.length > 3 ? 56 : 70;
+    return (
+      <>
+        <Laurel />
+        <text x="100" y="118" textAnchor="middle" fontSize={size} fill={INK} stroke={INK} strokeWidth="9" strokeLinejoin="round">{text}</text>
+        <text x="100" y="118" textAnchor="middle" fontSize={size} fill="#ffe27a">{text}</text>
+        {range(level + 1).map((i) => {
+          const off = i - level / 2;
+          return <Star key={i} x={100 + off * 25} y={36 + off * off * 5} r={level ? 12 : 17} />;
+        })}
+        <Star x={100} y={146} r={10} />
+      </>
+    );
+  },
+
+  // Pokal vor der aufgehenden Sonne.
+  tagessieger: () => (
+    <>
+      {range(12).map((i) => <g key={i} transform={`rotate(${i * 30} 100 92)`}><F d="M92 30L100 0 108 30Z" c="#ffb52e" /></g>)}
+      <O x={100} y={92} r={62} c="#ffd84a" />
+      <path d="M58 56H36C34 88 48 100 68 104M142 56H164C166 88 152 100 132 104" fill="none" stroke="#a9690a" strokeWidth="9" />
+      <F d="M54 44H146C148 96 132 122 108 128V152H92V128C68 122 52 96 54 44Z" c="#e59a1c" />
+      <F d="M100 44H146C148 96 132 122 108 128V152H100Z" c="#b9700f" />
+      <F d="M66 152H134V168H66ZM56 168H144V186H56Z" c="#5a2f12" />
+      <F d="M92 72L104 60H110V108H98V78L92 82Z" c="#fff6d8" />
+    </>
+  ),
+
+  // Leere Geldbörse, je Stufe eine Motte mehr.
+  'armer-schlucker': (level) => (
+    <>
+      <F d="M40 92C14 120 14 178 60 186H140C186 178 186 120 160 92Z" c="#9a6233" />
+      <F d="M100 92H160C186 120 186 178 140 186H100Z" c="#74451f" />
+      <F d="M40 92C60 76 140 76 160 92C140 106 60 106 40 92Z" c="#2a150a" />
+      <path d="M38 92C60 74 140 74 162 92" fill="none" stroke={GOLD} strokeWidth="9" strokeLinecap="round" />
+      <path d="M38 92C60 110 140 110 162 92" fill="none" stroke={DARK_GOLD} strokeWidth="7" strokeLinecap="round" />
+      <O x={92} y={74} r={9} c={GOLD} />
+      <O x={108} y={74} r={9} c={DARK_GOLD} />
+      <F d="M104 124L144 118 150 156 110 162Z" c="#c98b4a" />
+      <path d="M104 124L144 118 150 156 110 162Z" fill="none" stroke={PAPER} strokeWidth="3" strokeDasharray="6 5" />
+      {([[134, 32, 24, 1], [48, 34, -28, 0.8], [94, -16, -4, 0.6]] as const).slice(0, Math.max(1, level)).map(([x, y, r, k]) => <g key={r} transform={`translate(${x} ${y}) rotate(${r}) scale(${k}) translate(-100 -40)`}><Moth /></g>)}
+    </>
+  ),
+
+  // Haarscharf vorbei, und das immer öfter.
+  'knapp-daneben': (level) => (
+    <>
+      <At x={84} y={108} s={0.86}><Target /></At>
+      {([[152, 92, 0], [134, 164, 64], [30, 58, -96]] as const).slice(0, Math.max(1, level)).map(([x, y, r]) => (
+        <At key={r} x={x} y={y} s={r ? 0.72 : 0.92} r={r}>
+          <Arrow />
+          <L d="M88 92L78 88M92 110L84 118M106 114L106 124" c="#ffe27a" w={5} />
+        </At>
+      ))}
+    </>
+  ),
+};
