@@ -22,7 +22,7 @@ import {
   parseCardId,
 } from '@doppelkopf/skat-engine';
 import { type GameAction as SchafkopfAction, type RuleSet as SchafkopfRules, createGame as createSchafkopfGame, createSession as createSchafkopfSession, defaultConfig as schafkopfConfig } from '@doppelkopf/schafkopf-engine';
-import { type Action as StAction, type Card as StCard, type Rules as StRules, cardLabel as stCardLabel, createDeck as createStDeck, createGame as createStGame, suitLabel as stSuitLabel } from '@doppelkopf/stiche-engine';
+import { type Action as StAction, type Card as StCard, type Rules as StRules, cardId as stCardId, cardLabel as stCardLabel, createDeck as createStDeck, createGame as createStGame, suitLabel as stSuitLabel } from '@doppelkopf/stiche-engine';
 import { decimal, signed } from '../../format';
 import { type CompareRow, type SavedHand, HAND_CHARS_MAX } from '../../saved-hands';
 import { type MauAction, type MauCard, type MauDeal, type MauRules, type MauSuit, applyMau, fullDeck, mauId, startMau } from '../maumau/engine';
@@ -238,11 +238,13 @@ const schafkopf: Kit<SchafkopfTable, SchafkopfAction, SchafkopfStart> = {
   },
 };
 
+/** Karte des 52er-Blatts; `parseCardId` kennt nur das Skatblatt. */
+const stCard = (id: string): StCard => createStDeck().find((c) => stCardId(c) === id) ?? fail('Unbekannte Karte');
+
 const stiche: Kit<StTable, StAction, StStart> = {
   clean({ rules, dealer, hands, trumpCard }, n) {
     if (hands.length !== n) fail('Die Spielerzahl passt nicht');
-    const deck = new Map(createStDeck().map((c) => [stCardLabel(c), c]));
-    const card = (c: StCard) => deck.get(stCardLabel(c)) ?? fail('Unbekannte Karte');
+    const card = (c: StCard) => stCard(stCardId(c));
     return { rules: sanitizeStOptions({ rules }).rules, dealer: whole(dealer, 0, n - 1), hands: hands.map((h) => h.map(card)), trumpCard: trumpCard && card(trumpCard) };
   },
   table({ rules, dealer, hands, trumpCard }, names, levels, seed) {
@@ -255,7 +257,7 @@ const stiche: Kit<StTable, StAction, StStart> = {
   },
   act: stAct,
   over: (t) => !!t.game.scores,
-  tell: (a) => (a.type === 'bid' ? `${count(a.tricks, 'Stich', 'Stiche')} angesagt` : `${stCardLabel(parseCardId(a.card) as StCard)} gelegt`),
+  tell: (a) => (a.type === 'bid' ? `${count(a.tricks, 'Stich', 'Stiche')} angesagt` : `${stCardLabel(stCard(a.card))} gelegt`),
   cardLabel: (c: StCard) => stCardLabel(c),
   view({ game: g }, name) {
     const right = g.bids[0] === g.won[0];
@@ -482,5 +484,9 @@ function turnOf(h: GameHand, actions: readonly Move[], size: number): string | n
   const have = (seat: number) => (seat === 0 ? 'hast du' : `hat ${nameIn(h)(seat)}`);
   const plays = was.slice(0, i).filter((a) => a.type === 'play').length;
   const where = !size ? `Im ${i + 1}. Zug` : p.type === 'play' && q.type === 'play' ? `Im ${Math.floor(plays / size) + 1}. Stich` : 'Diesmal';
-  return `${where} ${have(q.seat)} ${tell(q, h.deck)}, damals ${p.seat === q.seat ? '' : `${have(p.seat)} `}${tell(p, h.deck)}.`;
+  const [saidNow, saidThen] = [tell(q, h.deck), tell(p, h.deck)];
+  if (p.seat !== q.seat) return `${where} ${have(q.seat)} ${saidNow}, damals ${have(p.seat)} ${saidThen}.`;
+  // „… Karo 8 gelegt, damals Karo König.“
+  const verb = ` ${saidNow.split(' ').at(-1)}`;
+  return `${where} ${have(q.seat)} ${saidNow}, damals ${saidThen.endsWith(verb) ? saidThen.slice(0, -verb.length) : saidThen}.`;
 }

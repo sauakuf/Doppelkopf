@@ -101,6 +101,14 @@ describe.each(HAND_KINDS)('Blatt speichern: %s', (kind) => {
     expect(x.tricks.every((t) => t.same)).toBe(true);
   });
 
+  it('jeder Zug lässt sich in Worte fassen', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const h = PLAY[kind](seed, 0);
+      for (const a of h?.actions ?? []) expect(KITS[kind].tell(a, h!.deck)).toMatch(/^[^{}]+$/);
+      for (const t of h ? compareHands(h, h.actions).tricks : []) for (const p of t.before!.plays) expect(KITS[kind].cardLabel(p.card as never, h!.deck)).not.toContain('undefined');
+    }
+  });
+
   it('verfälschte Blätter fallen auf', async () => {
     const h = played(kind, 60);
     const first = h.actions.findIndex((a) => a.seat === 0);
@@ -130,7 +138,7 @@ describe('Vergleich', () => {
       t = kit.act(t, a);
     }
     const x = compareHands(h, actions);
-    expect(x.turn).toMatch(new RegExp(`^Diesmal hast du ${to.tricks} Stiche angesagt, damals ${was} Stiche? angesagt\\.$`));
+    expect(x.turn).toMatch(new RegExp(`^Diesmal hast du ${to.tricks} Stiche angesagt, damals ${was} Stiche?\\.$`));
     expect(x.rows.find((r) => r.label === 'Deine Ansage')).toEqual({ label: 'Deine Ansage', before: String(was), after: String(to.tricks) });
   });
 
