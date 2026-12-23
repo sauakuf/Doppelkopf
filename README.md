@@ -144,6 +144,11 @@ spielen mit, stimmen aber nicht ab. Zum Einstellen dienen die normalen Warteräu
 `server/stammtisch.ts` speichert Hausregeln und jede zu Ende gespielte Runde aller Spiele, auch mit Gästen und Computern. Die
 Gruppenwertung der Liga läuft unverändert daneben.
 
+„Tagesrückblick“ (Übersicht und Warteraum, nur für Mitglieder; `src/stammtisch-day.ts`, `components/StammtischDay.tsx`, Anfrage
+`stammtisch-runden`) fasst alle Runden eines Tages zusammen, auch verschiedene Spiele in wechselnder Besetzung. Ein Tag geht bis
+5 Uhr deutscher Zeit, und Runden, die höchstens drei Stunden auf die vorige folgen, gehören noch dazu. Verglichen wird mit
+Tagespunkten: je Runde einer für jeden Menschen, den man hinter sich lässt.
+
 Mit dem Schalter „Stammtisch geschlossen“ im Warteraum (jedes Mitglied, ohne Abstimmung, Nachricht `close`) kommt niemand Neues
 dazu, weder an den Tisch oder zum Zuschauen (`admits`) noch in die Gruppe (`joinGroup`). Mitglieder kommen weiter herein, und wer
 schon am Tisch sitzt, bleibt. Der Zustand ist bei der Gruppe gespeichert und gilt, bis ihn jemand ändert.

@@ -57,6 +57,8 @@ export interface StammtischProposal {
 
 /** Was alle am Stammtisch im Warteraum sehen. */
 export interface StammtischView {
+  /** Gruppe, für Anfragen mit dem eigenen Konto. */
+  id: string;
   name: string;
   game: TableGame;
   setups: Partial<Record<TableGame, TableSetup>>;
