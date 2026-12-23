@@ -33,6 +33,19 @@ Zahnrad. `GAME_SETTINGS` legt je Spiel fest, was darin steht. Aufgenommen wird n
 Meldung und kurze Kartensperre bei Kontra und Re sowie das Vorlesen stecken in `games/table-feel.ts` und gelten für alle Tische.
 Blatt, Kartengröße, Tempo und Reizhilfen liegen in `skat-prefs.ts`, alles andere teilen sie sich mit Doppelkopf (`prefs.ts`).
 
+**Aussehen je Spiel** (`src/look.ts`): Hintergrund, Kartenbild, Rückseite (`card-backs.ts`), Blatt und Kartengröße gelten für alle Spiele, bis man
+darunter „Nur für …“ ankreuzt; dann steht der eigene Wert des Spiels in `doppelkopf.look.v1`. `usePrefs` und `useSkatPrefs` liefern immer, was im
+gezeigten Spiel gilt (`useShowGame`), und schreiben Änderungen an die richtige Stelle. Das Blatt steht auf „Passend zum Spiel“ (`usualDeck`:
+Schafkopf deutsch, sonst französisch).
+
+**Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
+jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
+
+**Einstellungen im Spielerkonto** (`src/settings-sync.ts`, Server: `server/settings.ts`, Anfrage `/liga/einstellungen`): Jedes Gerät schickt nur, was
+sich dort geändert hat, je Einstellung gilt die letzte Änderung. Meldet sich ein Gerät neu an, gilt der Stand des Kontos. Je Gerät bleiben Stimme,
+Benachrichtigungen und Datenschutz, dazu Schrift- und Kartengröße, Tisch und Handkarten, wenn man sie nicht mit abgleicht. Neue Felder in `Prefs`
+und `SkatPrefs` gehen von selbst mit; was am Gerät hängt, gehört in `NEVER` oder `SIZES`.
+
 **Zeitlimit, Tipps und Revanche in den Spielen neben Doppelkopf**: Online stellt der Gastgeber im Warteraum ein Zeitlimit je Zug
 ein (`games/table-extras.ts`, `moveTime`, Standard aus). Danach zieht der Computer einmal (`TableHost.onTimeout`), sagt für einen
 Menschen aber nie Kontra; allein gegen Computer läuft keine Uhr. „💡 Tipp“ gibt es auch in Bauernskat, Mau-Mau und Schwimmen

@@ -1,6 +1,6 @@
 /** Was alle Tische neben Doppelkopf teilen: Erinnerung, Vibrieren, Meldung und Kartensperre bei Kontra und Re, Vorlesen. */
 import { useContext, useEffect, useRef, useState } from 'react';
-import { useNudge, useTurnBuzz } from '../hooks';
+import { type TableEvents, useNudge, useTableSounds, useTurnBuzz } from '../hooks';
 import { playAnnounceSound } from '../notify';
 import type { Prefs } from '../prefs';
 import { PrefsCtx } from '../prefs-context';
@@ -10,9 +10,10 @@ import { speak, stopSpeaking } from '../speech';
  * Erinnert und vibriert nach den Einstellungen; liefert, ob gerade erinnert wird.
  * `step` ändert sich mit jedem Zug, `won` zählt die eigenen Stiche.
  */
-export function useTableFeel({ mine, declaring = false, step, won = 0, paused = false }: { mine: boolean; /** Reizen oder Ansagen statt Karte legen. */ declaring?: boolean; step: string; won?: number; /** Ein Dialog ist offen. */ paused?: boolean }): boolean {
+export function useTableFeel({ mine, declaring = false, step, won = 0, paused = false, events }: { mine: boolean; /** Reizen oder Ansagen statt Karte legen. */ declaring?: boolean; step: string; won?: number; /** Ein Dialog ist offen. */ paused?: boolean; /** Für die Töne am Tisch. */ events: Omit<TableEvents, 'mine' | 'won'> }): boolean {
   const prefs = useContext(PrefsCtx);
   useTurnBuzz(mine, won, prefs.vibrate);
+  useTableSounds({ ...events, mine, won }, prefs.sounds);
   return useNudge(step, !mine || paused ? 0 : declaring ? prefs.remindDeclareSec : prefs.remindPlaySec, prefs);
 }
 
@@ -24,7 +25,7 @@ export interface KontraCall {
 
 /** Neue Ansage (Kontra, Re, Bock, Hirsch): Einblendung, Ton und kurze Sperre der eigenen Karten. `key` ist die Nummer des Spiels. */
 export function useKontra(key: number, count: number, latest: KontraCall | null): { banner: (KontraCall & { id: string; intensity: number }) | null; locked: boolean } {
-  const { notifySound, notifyVisual, blockSeconds } = useContext(PrefsCtx);
+  const { notifySound, announceSound, notifyVisual, blockSeconds } = useContext(PrefsCtx);
   const seen = useRef({ key, count });
   const [shown, setShown] = useState<(KontraCall & { id: string; intensity: number }) | null>(null);
   const [locked, setLocked] = useState(false);
@@ -36,7 +37,7 @@ export function useKontra(key: number, count: number, latest: KontraCall | null)
       return;
     }
     setShown({ ...latest, id: `${key}:${count}`, intensity: Math.min(5, count) });
-    if (notifySound) playAnnounceSound(Math.min(5, count));
+    if (notifySound) playAnnounceSound(Math.min(5, count), announceSound);
     setLocked(blockSeconds > 0);
   }, [key, count]);
   useEffect(() => {

@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { LeaveLobby, LobbyOnly, StartButton, useLobbyTitle } from './LobbyMode';
 import { Dialog } from './Dialog';
+import { useShowGame } from '../look';
 import { GameScreen } from './GameScreen';
 import { DokoLobbySettings, RoomCode, onlineSetup, useDokoLobbyChoice } from './Lobby';
 import type { Prefs } from '../prefs';
@@ -159,6 +160,7 @@ function HostGame({
 /** Mitspieler: warten, dann das Spiel. */
 export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void; /** Das Spiel läuft schon: stattdessen als Zuschauer verbunden. */ onWatch?: (s: OnlineSession) => void }) {
   const st = useClientConnection(s.link, s.code);
+  useShowGame(st.game ?? 'doppelkopf');
   const [watchNote, setWatchNote] = useState<string | null>(null);
   useLobbySound(st.lobby, st.game ?? 'doppelkopf', !st.table && !st.skat && !st.closed);
   // Benachrichtigungen ein- oder ausgeschaltet, oder Abo für diesen Server neu angemeldet: dem Tisch sagen.

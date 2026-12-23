@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { newTable, useTable } from './useTable';
 import { usePrefs } from './prefs';
-import { setFourColor } from './table-info';
+import { setCardBack, setFourColor } from './table-info';
+import { useShowGame } from './look';
 import { PrefsCtx, PrefsUpdateCtx } from './prefs-context';
 import { loadArchive, loadTable } from './persist';
 import { setOnlineTable } from './pwa';
@@ -48,6 +49,7 @@ const SchwimmenOnlineHost = lazyNamed(() => import('./games/schwimmen/SchwimmenO
 export default function App() {
   const { prefs, update } = usePrefs();
   setFourColor(prefs.fourColor);
+  setCardBack(prefs.cardBack);
   const [setupOpen, setSetupOpen] = useState(false);
   const [game, setGame] = useState<GameChoice>(loadGameChoice);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -65,6 +67,7 @@ export default function App() {
   const [tablesOpen, setTablesOpen] = useState(false);
   const [online, setOnline] = useState<OnlineSession | null>(null);
   useEffect(() => setOnlineTable(!!online), [online]);
+  useShowGame(!online ? game : online.kind === 'host' ? (online.game ?? 'doppelkopf') : null);
   const openTables = useCallback(() => setTablesOpen(true), []);
   const [cardsOpen, openCards] = useState<'alle' | 'neu' | null>(null);
   const leaveOnline = () => {

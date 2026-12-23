@@ -28,6 +28,7 @@ import { sha256Hex } from '../packages/web/src/sha256';
 import { Erfolge } from './erfolge';
 import { Friends, type InvitePush } from './friends';
 import { SavedHands } from './saved-hands';
+import { Settings } from './settings';
 import { CORS, LeagueError, type SqlLike, randomCode } from './shared';
 import { Tables } from './stammtisch';
 import { CLOSED_TEXT } from '../packages/web/src/net/stammtisch';
@@ -110,6 +111,7 @@ export class League {
   readonly friends: Friends;
   private hands: SavedHands;
   private erfolge: Erfolge;
+  private settings: Settings;
 
   constructor(
     private sql: SqlLike,
@@ -120,6 +122,7 @@ export class League {
     this.hands = new SavedHands(sql, (status, message) => new LeagueError(status, message));
     this.tables = new Tables(sql, this);
     this.erfolge = new Erfolge(sql);
+    this.settings = new Settings(sql);
     for (const q of [
       `CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT NOT NULL UNIQUE, secret TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, season INTEGER NOT NULL, created INTEGER NOT NULL)`,
@@ -479,6 +482,8 @@ export class League {
         return daily(gid);
       case 'erfolge':
         return this.erfolge.sync(me.id, body.data);
+      case 'einstellungen':
+        return this.settings.sync(me.id, body.changes);
       case 'stammtische':
         return this.tables.list(me.id);
       case 'stammtisch-statistik':

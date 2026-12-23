@@ -1,3 +1,4 @@
+import { OnlyHere } from '../../components/SettingsParts';
 import { type SkatPrefs, CARD_SIZES } from './skat-prefs';
 
 /** Auswahl der Kartengröße, in den Einstellungen und online im Zahnrad-Menü. */
@@ -11,6 +12,7 @@ export function CardSizeRow({ prefs, update }: { prefs: SkatPrefs; update: (p: P
         </button>
       ))}
       <span className="small muted">Auf niedrigen Bildschirmen wachsen sie nur, soweit der Tisch noch passt.</span>
+      <OnlyHere what="cardSize" value={prefs.cardSize} />
     </div>
   );
 }

@@ -16,7 +16,7 @@ import { signed } from '../../format';
 import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
-import { BACK } from '../../table-info';
+import { backSrc } from '../../table-info';
 import type { SkatDeck } from '../skat/cards';
 import { shownTrick } from '../skat/TrickZone';
 import type { SingleGame } from '../single';
@@ -121,7 +121,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
   const lastKontra = g.kontra[g.kontra.length - 1];
   const { banner, locked } = useKontra(gameNo, g.kontra.length, lastKontra ? { text: `${name(lastKontra.seat)}: ${lastKontra.level === 're' ? 'Re' : 'Kontra'}!`, party: lastKontra.level } : null);
   // Im Übungsspiel darf man sich Zeit lassen.
-  const nudge = useTableFeel({ mine: myTurn && g.phase !== 'finished', declaring: g.phase === 'bidding', step: `${gameNo}:${g.actions.length}`, won: g.tricks.filter((t) => t.winner === me).length, paused: paused || !!practice });
+  const nudge = useTableFeel({ mine: myTurn && g.phase !== 'finished', declaring: g.phase === 'bidding', step: `${gameNo}:${g.actions.length}`, won: g.tricks.filter((t) => t.winner === me).length, events: { game: gameNo, laid: g.tricks.reduce((n, t) => n + t.plays.length, g.currentTrick?.plays.length ?? 0), tricks: g.tricks.length, over: g.phase === 'finished' }, paused: paused || !!practice });
   const { plays, last, showingLast } = shownTrick(g);
   const best = showingLast ? plays.findIndex((p) => p.seat === last.winner) : prefs.highlightHighest ? currentWinningIndex(g) : null;
   // Zuschauer wissen so viel wie der, dem sie zusehen; mit allen Karten sehen sie den Partner gleich.
@@ -183,7 +183,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
     ) : (
       <div className="backs" role="img" aria-label={`${g.hands[s]!.length} Karten`}>
         {g.hands[s]!.map((_, i) => (
-          <img key={i} src={BACK} alt="" />
+          <img key={i} src={backSrc()} alt="" />
         ))}
       </div>
     );

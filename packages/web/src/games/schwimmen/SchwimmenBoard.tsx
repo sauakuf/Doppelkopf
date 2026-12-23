@@ -6,7 +6,7 @@ import { UpdateHint } from '../../components/UpdateHint';
 import { bottomOf, isOpenFor } from '../../components/Watchers';
 import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
-import { BACK } from '../../table-info';
+import { backSrc } from '../../table-info';
 import { GameCardMark } from '../GameCardMark';
 import { TipBar, useTip } from '../TipBar';
 import { schwimmenTip } from './tips';
@@ -77,7 +77,7 @@ function Seat({ m, seat, me, bottom = me, open = false, deck, tools }: { m: Matc
       </div>
       {!own && played && (
         <div className="sw-cards" role="group" aria-label={`Karten von ${p.name}`}>
-          {r.hands[seat]!.map((c, i) => (open || r.phase === 'finished' ? <img key={i} src={skatCardSrc(c, deck)} alt={skatCardLabel(c, deck)} /> : <img key={i} src={BACK} alt="" />))}
+          {r.hands[seat]!.map((c, i) => (open || r.phase === 'finished' ? <img key={i} src={skatCardSrc(c, deck)} alt={skatCardLabel(c, deck)} /> : <img key={i} src={backSrc()} alt="" />))}
         </div>
       )}
       {!own && (
@@ -163,7 +163,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
   const prefs = useContext(PrefsCtx);
   // Mit dem letzten Zug kann auch das Spiel enden: Die Phase zählt als eigener Schritt.
   const step = r.log.length * 2 + (r.phase === 'finished' ? 1 : 0);
-  const nudge = useTableFeel({ mine: myTurn, step: `${m.no}:${step}`, paused });
+  const nudge = useTableFeel({ mine: myTurn, step: `${m.no}:${step}`, events: { game: m.no, laid: r.log.filter((e) => 'gave' in e && e.gave).length, over: r.phase === 'finished' }, paused });
   const news = useTableNews(m, m.no, step, (before) => schwimmenNews(m, before?.round.log.length ?? 0, me, deck), prefs);
   const [tip, setTip] = useTip<Action>(`${m.no}:${step}`);
   const [pick, setPick] = useState<{ hand?: string; middle?: string; all?: boolean }>({});
@@ -257,7 +257,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
         <div className="sw-mid">
           {panel ?? (
             <div className="sw-row" role="group" aria-label="Mitte">
-              {r.phase === 'choose' ? r.extra.map((_, i) => <img key={i} className="sw-back" src={BACK} alt={i ? '' : 'zweites Päckchen, verdeckt'} />) : r.middle.map((c) => card(c, 'middle'))}
+              {r.phase === 'choose' ? r.extra.map((_, i) => <img key={i} className="sw-back" src={backSrc()} alt={i ? '' : 'zweites Päckchen, verdeckt'} />) : r.middle.map((c) => card(c, 'middle'))}
             </div>
           )}
           <p className="status" aria-live="polite">

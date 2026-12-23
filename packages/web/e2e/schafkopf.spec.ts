@@ -11,7 +11,7 @@ const shot = async (p: Page, name: string) => {
 
 const storage = (deck = 'franzoesisch', setup = {}) => ({
   'schafkopf.rules.v1': '1',
-  'skat.prefs.v1': JSON.stringify({ deck, tempo: 'schnell' }),
+  'skat.prefs.v1': JSON.stringify({ v: 2, deck, tempo: 'schnell' }),
   'schafkopf.setup.v1': JSON.stringify({ rounds: 1, levels: ['leicht', 'leicht', 'leicht'], rules: { allPass: 'ramsch' }, ...setup }),
 });
 

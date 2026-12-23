@@ -2,25 +2,28 @@
 import { useContext } from 'react';
 import { Check } from '../components/Field';
 import { Settings } from '../components/Settings';
+import { OnlyHere } from '../components/SettingsParts';
 import { PrefsCtx, usePrefsUpdate } from '../prefs-context';
 import { CardSizeRow } from './skat/CardSizeRow';
 import { SKAT_DECKS } from './skat/cards';
-import { type GameChoice, useSkatPrefs } from './skat/skat-prefs';
+import { type DeckChoice, type GameChoice, useSkatPrefs } from './skat/skat-prefs';
+
+const DECK_CHOICES: readonly { id: DeckChoice; name: string }[] = [{ id: 'passend', name: 'Passend zum Spiel' }, ...SKAT_DECKS];
 
 type OtherGame = Exclude<GameChoice, 'doppelkopf'>;
 
-const COMMON = ['theme', 'fourColor', 'animate', 'vibrate', 'remind', 'sound', 'erfolge', 'push', 'colorProfile', 'suitMarks', 'textScale', 'speech', 'stats', 'errors', 'account', 'privacy'];
+const COMMON = ['theme', 'fourColor', 'cardBack', 'animate', 'vibrate', 'remind', 'sound', 'sounds', 'erfolge', 'push', 'colorProfile', 'suitMarks', 'textScale', 'speech', 'sync', 'stats', 'errors', 'account', 'privacy'];
 const KONTRA = ['notify', 'block'];
 
 /** Welche Einstellungen aus Doppelkopf in welchem Spiel wirken. Nur was dort etwas tut, steht im Dialog. */
-export const GAME_SETTINGS: Record<OtherGame, { items: readonly string[]; /** Was man außer Kartenlegen noch entscheiden muss (Erinnerung). */ declare?: string; deck: boolean; tips: boolean }> = {
-  skat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Reizen und Ansagen', deck: true, tips: true },
-  bauernskat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display'], declare: 'Spiel ansagen', deck: true, tips: true },
-  schafkopf: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Spiel ansagen', deck: true, tips: true },
-  maumau: { items: [...COMMON, 'confirmPlay'], deck: true, tips: true },
-  stiche: { items: [...COMMON, 'confirmPlay', 'display', 'order'], declare: 'Stiche ansagen', deck: false, tips: true },
+export const GAME_SETTINGS: Record<OtherGame, { items: readonly string[]; /** Was man außer Kartenlegen noch entscheiden muss (Erinnerung). */ declare?: string; deck: boolean; tips: boolean; /** Gibt es Stiche? */ tricks: boolean }> = {
+  skat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Reizen und Ansagen', deck: true, tips: true, tricks: true },
+  bauernskat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
+  schafkopf: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
+  maumau: { items: [...COMMON, 'confirmPlay'], deck: true, tips: true, tricks: false },
+  stiche: { items: [...COMMON, 'confirmPlay', 'display', 'order'], declare: 'Stiche ansagen', deck: false, tips: true, tricks: true },
   // Getauscht wird bei Schwimmen ohnehin erst mit einem Knopf, eine Bestätigung braucht es dort nicht.
-  schwimmen: { items: COMMON, deck: true, tips: true },
+  schwimmen: { items: COMMON, deck: true, tips: true, tricks: false },
 };
 
 /** `online`: Tipps regelt dann der Tisch, das Tempo der Computer nur der Gastgeber (`host`). */
@@ -28,13 +31,14 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
   const [prefs, update] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();
-  const { items, declare, deck, tips } = GAME_SETTINGS[game];
+  const { items, declare, deck, tips, tricks } = GAME_SETTINGS[game];
   return (
     <Settings
       prefs={appPrefs}
       update={updateApp}
       only={items}
       declare={declare}
+      tricks={tricks}
       gameKeys="karten kartengroesse handkarten gross groesser blatt monitor"
       onClose={onClose}
       game={
@@ -42,11 +46,13 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
           {deck && (
             <div className="gear-row" role="group" aria-label="Blatt">
               <span className="small">Blatt:</span>
-              {SKAT_DECKS.map((d) => (
-                <button key={d.id} aria-pressed={prefs.deck === d.id} onClick={() => update({ deck: d.id })}>
+              {DECK_CHOICES.map((d) => (
+                <button key={d.id} aria-pressed={prefs.deckChoice === d.id} onClick={() => update({ deck: d.id })}>
                   {d.name}
                 </button>
               ))}
+              <span className="small muted">Passend: Schafkopf mit dem deutschen Blatt, die anderen mit dem französischen.</span>
+              <OnlyHere what="deck" value={prefs.deckChoice} />
             </div>
           )}
           <CardSizeRow prefs={prefs} update={update} />

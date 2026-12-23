@@ -2,7 +2,10 @@
 import { useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
 import { type Prefs, type HandLayout, type TableLayout } from '../prefs';
-import { playAnnounceSound } from '../notify';
+import { ANNOUNCE_STYLES, type AnnounceStyle, type EventSounds, SOUND_EVENTS, playAnnounceSound, playReminderSound, playSound } from '../notify';
+import { type Look, type LookKey, setOwnLook, useLooks, useShownGame } from '../look';
+import { GAMES } from '../games/skat/skat-prefs';
+import { settingsAccount, setSyncOptions, useSyncState } from '../settings-sync';
 import { DEFAULT_NORMAL_ORDER } from '../sort';
 import { useDragReorder } from '../drag';
 import { faceSrc } from '../table-info';
@@ -47,7 +50,7 @@ export function DemoAnnounce({ mode, nextOnly = false }: { mode: Prefs['announce
 }
 
 /** Probe der Ansage-Meldungen in vier Stärken; `short`: nur Kontra und Re (alle Spiele außer Doppelkopf). */
-export function DemoNotify({ visual, sound, short = false }: { visual: boolean; sound: boolean; short?: boolean }) {
+export function DemoNotify({ visual, sound, style, short = false }: { visual: boolean; sound: boolean; style: AnnounceStyle; short?: boolean }) {
   const [shown, setShown] = useState<{ key: number; i: number; text: string } | null>(null);
   const samples: { text: string; i: number }[] = short ? [{ text: 'Kontra!', i: 1 }, { text: 'Re!', i: 2 }] : [
     { text: 'Re!', i: 0 },
@@ -62,7 +65,7 @@ export function DemoNotify({ visual, sound, short = false }: { visual: boolean; 
           <button
             key={s.text}
             onClick={() => {
-              if (sound) playAnnounceSound(s.i);
+              if (sound) playAnnounceSound(s.i, style);
               setShown({ key: Date.now(), i: s.i, text: s.text });
             }}
           >
@@ -255,6 +258,102 @@ export function VoicePicker({ prefs, update }: { prefs: Prefs; update: (p: Parti
         Gilt am Tisch und im Tutorial.{voices.some((v) => !v.localService) ? ' Bei „online“ geht der vorgelesene Text zum Sprechen an den Anbieter des Browsers.' : ''}
       </p>
       <button onClick={() => speak('Flauschiger Fuchs legt Kreuz Dame. Du bekommst den Stich, 25 Augen. Du bist am Zug.', prefs.speechRate, true, prefs.speechVoice)}>Probe anhören</button>
+    </>
+  );
+}
+
+const gameName = (id: string) => GAMES.find((g) => g.id === id)?.name ?? id;
+
+/** Häkchen unter einer Einstellung des Aussehens: gilt sie nur im gezeigten Spiel? `value`: was hier gerade gilt. */
+export function OnlyHere({ what, value }: { what: LookKey; value: string | boolean }) {
+  const game = useShownGame();
+  const looks = useLooks();
+  const has = (look: Look | undefined) => look?.[what] !== undefined;
+  const others = GAMES.filter((g) => g.id !== game && has(looks[g.id]));
+  return (
+    <div className="only-here">
+      <Check checked={has(looks[game])} onChange={(on) => setOwnLook(what, on ? value : undefined)}>
+        Nur für {gameName(game)}
+      </Check>
+      {!has(looks[game]) && others.length > 0 && (
+        <span className="small">
+          Gilt für alle Spiele außer {others.map((g) => g.name).join(', ')}: Dort ist etwas Eigenes eingestellt.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Ton je Ereignis: Auswahlliste und „Anhören“. `tricks`/`calls`: Gibt es im Spiel Stiche und Ansagen? */
+export function EventSoundRows({ prefs, update, tricks, calls }: { prefs: Prefs; update: (p: Partial<Prefs>) => void; tricks: boolean; calls: boolean }) {
+  const set = (id: keyof EventSounds, sound: string) => {
+    update({ sounds: { ...prefs.sounds, [id]: sound } });
+    hear(sound);
+  };
+  const hear = (sound: string) => (sound === 'erinnerung' ? playReminderSound(prefs.reminderSound) : playSound(sound));
+  return (
+    <>
+      {SOUND_EVENTS.filter((e) => tricks || !e.trick).map((e) => (
+        <SoundRow
+          key={e.id}
+          name={e.name}
+          value={prefs.sounds[e.id]}
+          options={[...(e.id === 'warteraum' ? [['erinnerung', 'Wie die Erinnerung'] as const] : []), ...e.sounds.map((s) => [s.id, s.name] as const)]}
+          onChange={(id) => set(e.id, id)}
+          onHear={() => hear(prefs.sounds[e.id])}
+        />
+      ))}
+      {calls && (
+        <SoundRow
+          name={'An- und Absagen'}
+          value={prefs.notifySound ? prefs.announceSound : 'aus'}
+          options={ANNOUNCE_STYLES.map((s) => [s.id, s.name] as const)}
+          onChange={(id) => {
+            const style = ANNOUNCE_STYLES.find((s) => s.id === id)?.id;
+            update(style ? { notifySound: true, announceSound: style } : { notifySound: false });
+            if (style) playAnnounceSound(1, style);
+          }}
+          onHear={() => playAnnounceSound(1, prefs.announceSound)}
+        />
+      )}
+    </>
+  );
+}
+
+function SoundRow({ name, value, options, onChange, onHear }: { name: string; value: string; options: readonly (readonly [string, string])[]; onChange: (id: string) => void; onHear: () => void }) {
+  return (
+    <div className="sound-row">
+      <label className="field">
+        {name}
+        <Select value={value} options={[['aus', 'aus'], ...options]} onChange={onChange} />
+      </label>
+      <button disabled={value === 'aus'} onClick={onHear} aria-label={`${name} anhören`}>
+        Anhören
+      </button>
+    </div>
+  );
+}
+
+/** Abgleich der Einstellungen über das Spielerkonto. */
+export function SyncSettings() {
+  const { off, sizes, error } = useSyncState();
+  const account = settingsAccount();
+  if (!account) return <p className="small">Deine Einstellungen liegen nur auf diesem Gerät. Mit einem Spielerkonto (Statistik → Rangliste → Online) sind sie auf allen Geräten gleich.</p>;
+  return (
+    <>
+      <Check checked={!off} onChange={(on) => setSyncOptions({ off: !on })}>
+        Dieselben Einstellungen auf allen Geräten
+      </Check>
+      <Check checked={sizes} disabled={off} onChange={(on) => setSyncOptions({ sizes: on })}>
+        Auch Schrift- und Kartengröße, Tisch und Handkarten
+      </Check>
+      <p className="small">
+        {error
+          ? `Der Abgleich mit deinem Spielerkonto hat nicht geklappt: ${error}`
+          : off
+            ? 'Dieses Gerät behält seine eigenen Einstellungen.'
+            : `Gespeichert im Spielerkonto „${account.name}“. Stimme, Benachrichtigungen und Datenschutz stellst du auf jedem Gerät selbst ein.`}
+      </p>
     </>
   );
 }

@@ -1488,3 +1488,15 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 @media (prefers-reduced-motion: reduce) { .ek-toast, .ek-reveal li, .ek-reveal .ek::after { animation: none !important; } }
 [data-profile='kontrast'] .ek { --deep: #000; --shine: #fff; }
 [data-profile='kontrast'] .ek-toast { background: #000; border: 3px solid #ffd60a; }
+
+/* Aussehen je Spiel, Kartenrückseite, Ton je Ereignis */
+.only-here { flex-basis: 100%; margin: 2px 0 8px; }
+.only-here .check { margin: 0; min-height: 0; padding: 4px 0; }
+.gear-row .only-here { margin: -4px 0 0; }
+.backs-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+.backs-pick .choice { align-items: center; text-align: center; }
+.backs-pick img { width: 60px; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.sound-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.sound-row .field { flex: 1; min-width: 0; margin: 0; }
+.sound-row select { min-width: 0; max-width: 55%; }
+.sound-row button { min-height: 40px; padding: 6px 10px; font-size: 0.875rem; }
