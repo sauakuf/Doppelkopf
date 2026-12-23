@@ -41,9 +41,9 @@ export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall'
 const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   random: 'legt irgendeine erlaubte Karte',
   leicht: 'reizt nach Gefühl und spielt nach Faustregeln',
-  geuebt: 'denkt beim Ausspielen kurz an eine mögliche Kartenverteilung',
+  geuebt: 'denkt beim Ausspielen kurz an eine mögliche Kartenverteilung (zu fünft an vier)',
   mittel: 'probiert viele mögliche Kartenverteilungen durch',
-  schwer: 'reizt nach Gewinnchance, probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus',
+  schwer: 'reizt nach Gewinnchance, probiert vor dem Drücken viele mögliche Gegnerblätter durch und rechnet das Endspiel genau aus (zu fünft reizt er vorsichtiger als der Großmeister und rechnet einfacher)',
   profi: 'reizt nach Gewinnchance, rechnet ab der ersten Karte ganze Spiele durch und schließt aus dem Reizen auf die Karten der anderen (Ramsch wie Meister)',
   gott: 'schummelt: kennt alle Karten und den Skat (bei Ramsch und zu fünft mit einfacheren Probespielen)',
 };

@@ -80,3 +80,17 @@ Noch offen: Computer für Bauernskat über den Zufallsbot hinaus, Harlekin- und 
 Die Regler in der App rechnen mit den gleichen Spielen (`packages/web/src/games/skat/win-limit-data.ts`). Die
 Computer reizen unabhängig von der eingestellten Grenze gleich mutig. Gegen echte Läufe mit Grenze 80 und 91 lagen
 die Regler höchstens 1 Prozentpunkt und 2 Punkte je Spiel daneben.
+
+Abstände der Stufen (`bench/five-duplicate.ts`, Turnierregeln, gleiche Karten, Plätze getauscht): Punkte je Spiel, die
+eine Stufe vor der nächstschwächeren liegt, im Vergleich zum Schnitt der anderen am Tisch.
+
+| Stufe | Geber setzt aus | alle spielen | mit Partner |
+| --- | --- | --- | --- |
+| `geuebt` vor `leicht` | 2,7 ± 0,7 | 2,3 ± 0,5 | 3,2 ± 0,6 |
+| `mittel` vor `geuebt` | 4,1 ± 1,1 | 1,4 ± 0,8 | 1,9 ± 1,0 |
+| `schwer` vor `mittel` | 2,7 ± 2,0 | 5,6 ± 1,2 | 7,2 ± 1,4 |
+| `profi` vor `schwer` | 5,0 ± 2,5 | 5,0 ± 2,8 | 8,3 ± 3,4 |
+
+`profi` wurde dabei mit verringerter Rechenzeit gemessen (60.000 Suchknoten, höchstens 20.000 je Frage). `geuebt` nimmt zu
+fünft vier Stichproben. `schwer` reizt, drückt und sagt an wie `profi`, reizt aber erst ab einem Vorsprung an erwarteten
+Punkten (`carefulPass`); ohne ihn läge er fast gleichauf mit `profi`.

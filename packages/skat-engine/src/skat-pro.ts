@@ -341,7 +341,7 @@ export function realWin(win: number): number {
 }
 
 /** Punkte zwischen gewonnen und verloren bei einem üblichen Spielwert (28). */
-const swing = (s: Omit<Stakes, 'bid'>) => (s.scoring === 'einfach' ? 0 : 140) + 3 * 28 * s.bockFactor;
+export const swing = (s: Omit<Stakes, 'bid'>) => (s.scoring === 'einfach' ? 0 : 140) + 3 * 28 * s.bockFactor;
 
 /**
  * Lohnt es sich, weiter zu reizen? Null, wenn `seat` gerade nicht reizt oder es kein normales Skat ist.

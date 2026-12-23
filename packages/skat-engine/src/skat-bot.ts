@@ -12,6 +12,8 @@
  *   (`skat-dd.ts`), und Drücken und Ansage werden mit Probespielen über viele mögliche Gegnerblätter gewählt.
  *   Er reizt nach der gelernten Gewinnchance wie `profi`. In Doppelspielen (gleiche Karten, Plätze getauscht)
  *   holt schwer so etwa 10 Punkte je Spiel mehr als Mittel, vorher etwa 3; profi liegt noch etwa 9 darüber.
+ * - Zu fünft (`SAMPLES_FIVE`, `skat-five.ts`): geuebt nimmt vier Stichproben, schwer reizt, drückt und sagt an nach der
+ *   gelernten Gewinnchance, aber vorsichtiger als `profi`. Abstände der Stufen stehen im README.
  * - `profi`: eigenes Reizen, Drücken, Ansagen und Kartenspiel, siehe `skat-pro.ts`.
  * - `gott`: schummelt und kennt alle Karten, siehe `skat-god.ts`; im Ramsch und zu fünft `openScores`.
  * `random` steht nicht mehr zur Wahl, spielt aber in alten Spielständen weiter (und in Tests).
@@ -25,7 +27,7 @@ import { BASE_VALUE, isTrump, legalCards, matadors, minBidOf, nullValue, playSui
 import type { Declaration, GameAction, GameKind, GameState, Seat } from './types.js';
 import { allPlays, allTricks, seatsOf } from './types.js';
 import { proAction, proSetup } from './skat-pro.js';
-import { fiveAction } from './skat-five.js';
+import { carefulPass, fiveAction, fiveSetup } from './skat-five.js';
 import { godAction } from './skat-god.js';
 import { ddAtLeast } from './skat-dd.js';
 
@@ -34,6 +36,8 @@ export type SkatBotLevel = 'random' | 'leicht' | 'geuebt' | 'mittel' | 'schwer' 
 export const SKAT_BOT_LEVELS: readonly SkatBotLevel[] = ['leicht', 'geuebt', 'mittel', 'schwer', 'profi', 'gott'];
 
 const SAMPLES: Record<SkatBotLevel, number> = { random: 0, leicht: 0, geuebt: 1, mittel: 16, schwer: 48, profi: 48, gott: 48 };
+/** Zu fünft abweichend, damit die Stufen gleichmäßiger auseinanderliegen: Mit einer Stichprobe spielt `geuebt` dort nur wie `leicht`. */
+const SAMPLES_FIVE: Partial<Record<SkatBotLevel, number>> = { geuebt: 4, schwer: 16 };
 /** Stellschrauben des starken Computers (gemessen mit Doppelspielen gegen Mittel). */
 export const TUNING = {
   /** Zusätzliche Kosten eines verlorenen Spiels in den Probespielen (die Gegner bekommen ja Punkte). */
@@ -725,6 +729,11 @@ export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel,
   if (level === 'random') {
     return randomish(state, seat, rng);
   }
+  if (level === 'schwer' && formatOf(state).variant !== 'normal') {
+    // Zu fünft reizt, drückt und sagt der Meister nach der gelernten Gewinnchance an wie `profi`, aber vorsichtiger.
+    const a = fiveSetup(state, seat, carefulPass(state));
+    if (a) return a;
+  }
   const hand = state.hands[seat]!;
   switch (state.phase) {
     case 'bidding': {
@@ -774,7 +783,7 @@ export function skatBotAction(state: GameState, seat: Seat, level: SkatBotLevel,
     case 'playing': {
       const legal = legalPlays(state);
       if (legal.length === 1) return { type: 'play', seat, card: cardId(legal[0]!) };
-      const samples = SAMPLES[level];
+      const samples = (formatOf(state).variant !== 'normal' ? SAMPLES_FIVE[level] : undefined) ?? SAMPLES[level];
       if (samples > 0) {
         const exact = level === 'schwer' && state.kind !== 'null' && state.kind !== 'ramsch' && 10 - state.tricks.length <= EXACT_FROM;
         const scores = exact
