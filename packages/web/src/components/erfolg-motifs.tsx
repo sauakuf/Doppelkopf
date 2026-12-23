@@ -176,6 +176,15 @@ const FanCards = ({ cards, x, y, s }: { cards: readonly (readonly [string, strin
 );
 const NULLCARDS = [[CLUB, INK, '7'], [HEART, '#d0312d', '8'], [SPADE, INK, '9'], [DIAMOND, '#d0312d', '7']] as const;
 
+/** Kartenrücken. */
+const Back = ({ x, y, r, s = 1 }: { x: number; y: number; r: number; s?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
+    <rect x="-30" y="-43" width="60" height="86" rx="7" fill="#fff6ea" stroke={INK} strokeWidth="3" />
+    <rect x="-23" y="-36" width="46" height="72" rx="4" fill="#a92b26" />
+    <path d="M0 -30L18 0 0 30 -18 0ZM0 -16L9 0 0 16 -9 0Z" fill="#f2b632" fillRule="evenodd" />
+  </g>
+);
+
 /** Schneeflocke mit Radius 10 um den Ursprung. */
 const FLAKE = range(6)
   .map((i) => {
@@ -436,19 +445,17 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   ),
 
   // Erhobene Faust.
+  // Der Skat bleibt verschlossen
   handarbeit: () => (
     <>
-      <F d="M66 142H138V190H66Z" c="#2f5fa8" />
-      <F d="M102 142H138V190H102Z" c="#21467f" />
-      <F d="M60 138H144V154H60Z" c={PAPER} />
-      <F d="M50 66C50 52 72 52 72 66V60C72 46 96 46 96 60V58C96 44 120 44 120 58V64C120 52 144 52 144 66V108C144 128 134 140 122 140H78C60 140 50 124 50 106Z" c="#f3c9a0" />
-      <F d="M120 64C120 52 144 52 144 66V108C144 128 134 140 122 140H100C116 130 120 100 120 64Z" c="#d9a477" />
-      <L d="M72 62V92M96 58V92M120 62V92" c="#b57d50" w={4} />
-      <F d="M44 96C44 86 54 84 62 86L104 92C116 94 116 112 104 112L84 112C82 122 74 130 64 130C50 126 44 112 44 96Z" c="#ffdcb8" />
-      <L d="M84 112C92 113 98 113 104 112" c="#b57d50" w={4} />
-      <L d="M30 44L18 34M100 26V8M170 44L182 34" c={GOLD} w={7} />
+      <Back x={76} y={94} r={-9} s={1.18} />
+      <Back x={126} y={96} r={9} s={1.18} />
+      <path d="M78 116V96A22 22 0 0 1 122 96V116" fill="none" stroke={INK} strokeWidth="17" /><path d="M78 116V96A22 22 0 0 1 122 96V116" fill="none" stroke="#cfd8e0" strokeWidth="10" />
+      <rect x="62" y="112" width="76" height="60" rx="10" fill={GOLD} stroke={INK} strokeWidth="4" /><path d="M100 114H128A8 8 0 0 1 136 122V162A8 8 0 0 1 128 170H100Z" fill={DARK_GOLD} />
+      <O x={100} y={136} r={9} c={INK} /><F d="M96 138H104L108 158H92Z" c={INK} />
     </>
   ),
+
 
   // Vorhang auf.
   // Vorhang auf für das offene Blatt
