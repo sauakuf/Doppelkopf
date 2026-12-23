@@ -28,6 +28,8 @@ import { sha256Hex } from '../packages/web/src/sha256';
 import { Friends, type InvitePush } from './friends';
 import { SavedHands } from './saved-hands';
 import { CORS, LeagueError, type SqlLike } from './shared';
+import { Tables } from './stammtisch';
+import { CLOSED_TEXT } from '../packages/web/src/net/stammtisch';
 
 export { LeagueError };
 
@@ -110,6 +112,8 @@ export interface Leaderboard {
 }
 
 export class League {
+  /** Feste Tische der Gruppen (Stammtische). */
+  readonly tables: Tables;
   readonly friends: Friends;
   private hands: SavedHands;
 
@@ -118,6 +122,7 @@ export class League {
     push: InvitePush | null = null,
   ) {
     this.hands = new SavedHands(sql, (status, message) => new LeagueError(status, message));
+    this.tables = new Tables(sql, this);
     for (const q of [
       `CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT NOT NULL UNIQUE, secret TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, owner TEXT NOT NULL, season INTEGER NOT NULL, created INTEGER NOT NULL)`,
@@ -198,6 +203,8 @@ export class League {
       .replace(/[^A-Z0-9]/g, '');
     const g = this.rows(`SELECT id FROM groups WHERE code = ?`, code)[0];
     if (!g) throw new LeagueError(404, 'Unter diesem Code gibt es keine Gruppe.');
+    const member = this.rows(`SELECT 1 FROM members WHERE gid = ? AND account = ?`, g.id, account).length > 0;
+    if (!member && this.tables.isClosed(String(g.id))) throw new LeagueError(403, CLOSED_TEXT);
     this.sql.exec(`INSERT OR IGNORE INTO members (gid, account, start, joined) VALUES (?, ?, NULL, ?)`, g.id, account, now);
     return this.group(String(g.id))!;
   }
@@ -228,7 +235,7 @@ export class League {
     return this.rows(`SELECT gid FROM members WHERE account = ? ORDER BY joined`, account).map((r) => this.group(String(r.gid))!);
   }
 
-  private mustMember(account: string, gid: string): GroupInfo {
+  mustMember(account: string, gid: string): GroupInfo {
     const g = this.group(gid);
     if (!g || !g.members.some((m) => m.id === account)) throw new LeagueError(403, 'Du bist nicht in dieser Gruppe.');
     return g;
@@ -443,6 +450,11 @@ export class League {
       case 'tages-liste':
         this.mustMember(me.id, gid);
         return daily(gid);
+      case 'stammtische':
+        return this.tables.list(me.id);
+      case 'stammtisch-statistik':
+        this.mustMember(me.id, gid);
+        return this.tables.stats(gid);
       case 'konto-name':
         return this.rename(me.id, body.name);
       case 'gruppe-neu':

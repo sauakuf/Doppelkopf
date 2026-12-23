@@ -1,15 +1,18 @@
-import { dealsPlayed, ownShares, ratedSession, ratingKey, unbookedPart } from '@doppelkopf/engine';
+import { PLAYER_COUNT_RANGE, dealsPlayed, ownShares, ratedSession, ratingKey, unbookedPart } from '@doppelkopf/engine';
 import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
-import { HostRoom, type RoomNotify, type SavedRoom } from './room';
+import { HostRoom, type RoomHandlers, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
+import type { Stammtisch } from './stammtisch';
+import { bauernFinished } from '../games/skat/skat-table';
+import { matchFinished } from '@doppelkopf/stiche-engine';
 import { type Link, buffered } from './transport';
-import { CARD_GAMES, type CardGame } from './protocol';
+import { CARD_GAMES, type CardGame, type TableGame } from './protocol';
 import { BAUERN_PLAYERS, BauernHostCore, type SavedBauernCore, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../games/skat/bauern-online';
 import { type SavedSkatCore, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
 import { type SavedSchafkopfCore, SchafkopfHostCore, newOnlineTable as newOnlineSchafkopf } from '../games/schafkopf/online';
 import { sanitizeLevel as schafkopfLevel, sanitizeRounds as schafkopfRounds, sanitizeRules as schafkopfRules } from '../games/schafkopf/table';
 import { MauHostCore, type SavedMauCore } from '../games/maumau/mau-online';
-import { newMauTable, sanitizeMauOptions } from '../games/maumau/mau-table';
+import { mauFinished, newMauTable, sanitizeMauOptions } from '../games/maumau/mau-table';
 import { type SavedStCore, StHostCore } from '../games/stiche/st-online';
 import { newStTable, sanitizeOptions } from '../games/stiche/st-table';
 import { type SavedSchwimmenCore, SchwimmenHostCore, newOnlineMatch } from '../games/schwimmen/online';
@@ -39,6 +42,16 @@ export interface FinishedGame {
   shares?: number[];
 }
 
+/** Eine beendete Runde am Stammtisch, für dessen Statistik: alle Spiele, auch mit Computern und Gästen. */
+export interface StammtischRound {
+  id: string;
+  game: TableGame;
+  /** Gespielte Spiele. */
+  deals: number;
+  /** Punkte: mehr ist besser (bei Mau-Mau sind es Minuspunkte, bei Schwimmen 1 für den Sieger). */
+  players: { name: string; account: string | null; computer: boolean; points: number }[];
+}
+
 /** Gespeicherter Server-Tisch. Im Warteraum fehlt der Spielstand noch (`room.started` false). */
 export interface SavedSecret {
   v: 1;
@@ -54,12 +67,23 @@ export interface SavedSecret {
   schwimmen?: SavedSchwimmenCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
+  /** Stammtisch: was für die Statistik schon gezählt ist (nach „Doch weiterspielen“ zählt nur das Neue). */
+  counted?: Counted | null;
   /** Seit wann niemand mehr verbunden ist (fehlt: jemand war verbunden). */
   seen?: number;
 }
 
+interface Counted {
+  points: number[];
+  deals: number;
+  /** Die Runde ist gerade zu Ende und gezählt. */
+  done: boolean;
+}
+
 /** So lange werden Änderungen gesammelt, bevor gespeichert wird. */
 const SAVE_DELAY_MS = 1500;
+
+const ofSession = (s: { finished: boolean; players: readonly { name: string }[]; totals: number[] }, deals: number) => ({ finished: s.finished, deals, players: s.players, points: s.totals });
 
 /**
  * Server-Tisch („geheim“): Der Server mischt, verteilt und rechnet die Computer. Jeder Mensch, auch
@@ -87,6 +111,13 @@ export class SecretTable {
   private saveTimer: unknown = null;
   /** Der wartende Tisch wurde geschlossen: Wer eröffnet hat, ist gegangen. */
   onClosed?: () => void;
+  /** Stammtisch: eine Runde ist zu Ende. */
+  onRound?: (r: StammtischRound) => void;
+  /** Stammtisch: wer gerade verbunden ist und ob gespielt wird (nur bei Änderungen). */
+  onHere?: (names: string[], playing: boolean) => void;
+  private hereSent = '';
+  private counted: Counted | null = null;
+  private lobbyHandlers: RoomHandlers;
 
   constructor(
     private clock: CoreClock,
@@ -96,12 +127,10 @@ export class SecretTable {
     /** Stand speichern (gebündelt, höchstens alle 1,5 s), damit ein Update des Servers das Spiel nicht beendet. */
     private save?: (s: SavedSecret) => void,
     /** Welches Spiel (ohne Angabe Doppelkopf). */
-    readonly game?: CardGame,
+    public game?: CardGame,
   ) {
     this.lastSeen = clock.now();
-    this.room = new HostRoom(
-      '',
-      {
+    this.lobbyHandlers = {
         lobby: () => this.scheduleSave(),
         closed: () => this.onClosed?.(),
         start: (setup) => {
@@ -151,9 +180,91 @@ export class SecretTable {
           this.humans = new Set(core.table.session.players.filter((p) => !p.computer).map((p) => p.name));
           this.wire(core);
         },
-      },
+        setGame: (g) => {
+          this.game = g;
+          this.room.game = g;
+          this.room.maxPlayers = g ? CARD_GAMES[g].maxPlayers : PLAYER_COUNT_RANGE.max;
+        },
+      };
+    this.room = new HostRoom(
+      '',
+      this.lobbyHandlers,
       { remoteHost: true, ...(game ? { game, maxPlayers: CARD_GAMES[game].maxPlayers } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
+  }
+
+  // ---------- Stammtisch ----------
+
+  /** Diesen Tisch zum Stammtisch machen (gleich nach dem Anlegen oder Wiederherstellen). */
+  setStammtisch(s: Stammtisch) {
+    this.room.stammtisch = s;
+    this.room.isDone = () => this.finished;
+    this.room.renew = () => this.renew();
+    this.reportHere();
+  }
+
+  /** Stand der laufenden Partie, gleich für alle Spiele. */
+  private standing(): { finished: boolean; deals: number; players: readonly { name: string }[]; points: number[] } | null {
+    if (this.core) return ofSession(this.core.table.session, dealsPlayed(this.core.table.session));
+    if (this.skat) return ofSession(this.skat.table.session, this.skat.table.session.games.filter((g) => g.report.result.type !== 'eingepasst').length);
+    if (this.schafkopf) return ofSession(this.schafkopf.table.session, this.schafkopf.table.session.games.length);
+    if (this.bauern) return { finished: bauernFinished(this.bauern.table), deals: this.bauern.table.history.length, players: this.bauern.table.players, points: this.bauern.table.totals };
+    if (this.mau) return { finished: mauFinished(this.mau.table), deals: this.mau.table.history.length, players: this.mau.table.players, points: this.mau.table.totals.map((x) => -x) };
+    if (this.stiche) return { finished: matchFinished(this.stiche.table), deals: this.stiche.table.history.length, players: this.stiche.table.players, points: this.stiche.table.totals };
+    if (this.schwimmen) {
+      const { winner, players } = this.schwimmen.table;
+      return { finished: winner !== null, deals: 1, players, points: players.map((_, i) => (i === winner ? 1 : 0)) };
+    }
+    return null;
+  }
+
+  get finished(): boolean {
+    return !!this.standing()?.finished;
+  }
+
+  /** Nach jeder Änderung: eine eben beendete Runde für die Statistik melden. */
+  private countRound() {
+    const s = this.standing();
+    const table = this.room.stammtisch;
+    if (!s || !table) return;
+    if (!s.finished) {
+      // Schwimmen zählt jede Partie einzeln, bei den anderen läuft der Punktestand weiter.
+      if (this.counted?.done) this.counted = this.schwimmen ? null : { ...this.counted, done: false };
+      return;
+    }
+    if (this.counted?.done) return;
+    const before = this.counted;
+    this.counted = { points: [...s.points], deals: s.deals, done: true };
+    const deals = s.deals - (before?.deals ?? 0);
+    if (deals <= 0) return;
+    const accounts = this.room.accounts();
+    this.onRound?.({
+      id: table.info.id,
+      game: this.game ?? 'doppelkopf',
+      deals,
+      players: s.players.map((p, i) => ({ name: p.name, account: accounts[i] ?? null, computer: !this.humans.has(p.name), points: s.points[i]! - (before?.points[i] ?? 0) })),
+    });
+  }
+
+  private reportHere() {
+    if (!this.room.stammtisch) return;
+    const names = this.room.players.filter((p) => p.link).map((p) => p.name);
+    const playing = this.room.started && !this.finished;
+    const now = JSON.stringify([names, playing]);
+    if (now === this.hereSent) return;
+    this.hereSent = now;
+    this.onHere?.(names, playing);
+  }
+
+  /** Runde zu Ende: zurück in den Warteraum, damit gleich die nächste beginnen kann. */
+  private renew(): boolean {
+    if (!this.room.stammtisch || !this.finished) return false;
+    this.stopCores();
+    this.core = this.skat = this.bauern = this.schafkopf = this.mau = this.stiche = this.schwimmen = null;
+    this.humans = new Set();
+    this.counted = null;
+    this.room.reopen(this.lobbyHandlers);
+    return true;
   }
 
   /** Beendete Runde für die Rangliste: Menschen zählen mit ihrem Namen, auch wenn kurz ein Computer für sie gezogen hat. */
@@ -227,6 +338,8 @@ export class SecretTable {
   }
 
   private scheduleSave() {
+    this.countRound();
+    this.reportHere();
     if (!this.save || this.saveTimer !== null) return;
     this.saveTimer = this.clock.set(() => {
       this.saveTimer = null;
@@ -237,7 +350,7 @@ export class SecretTable {
 
   /** Stand zum Speichern, auch im Warteraum; null, solange niemand am Tisch sitzt. */
   snapshot(): SavedSecret | null {
-    const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans], ...(this.empty ? { seen: this.lastSeen } : {}) };
+    const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans], ...(this.counted ? { counted: this.counted } : {}), ...(this.empty ? { seen: this.lastSeen } : {}) };
     if (this.skat) return { ...base, game: 'skat', skat: this.skat.snapshot() };
     if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
     if (this.schafkopf) return { ...base, game: 'schafkopf', schafkopf: this.schafkopf.snapshot() };
@@ -256,6 +369,7 @@ export class SecretTable {
     t.lastSeen = saved.seen ?? clock.now();
     t.room.restore(saved.room, clock.now() - t.lastSeen);
     t.humans = new Set(saved.humans);
+    t.counted = saved.counted ?? null;
     if (!saved.room.started) t.scheduleSave();
     else if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
     else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
@@ -296,6 +410,7 @@ export class SecretTable {
           this.links--;
           this.lastSeen = this.clock.now();
           cb();
+          this.reportHere();
           if (this.empty) this.scheduleSave();
         }),
       close: () => ws.close(),
@@ -309,7 +424,7 @@ export class SecretTable {
     return this.links === 0;
   }
 
-  stop() {
+  private stopCores() {
     this.core?.stop();
     this.skat?.stop();
     this.bauern?.stop();
@@ -317,6 +432,10 @@ export class SecretTable {
     this.mau?.stop();
     this.stiche?.stop();
     this.schwimmen?.stop();
+  }
+
+  stop() {
+    this.stopCores();
     if (this.saveTimer !== null) this.clock.clear(this.saveTimer);
     this.saveTimer = null;
     this.save = undefined;

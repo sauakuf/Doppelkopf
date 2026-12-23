@@ -1,5 +1,6 @@
 /** Zuschauer am Online-Tisch: wer zuschaut (für alle sichtbar), erlauben oder nicht, und wessen Karten man sieht. */
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
+import { LobbyModeCtx } from './LobbyMode';
 import type { Look, WatchInfo } from '../net/protocol';
 import type { HostRoom } from '../net/room';
 import type { ClientStatus } from '../net/useClientGame';
@@ -31,6 +32,7 @@ export function LobbyWatchers({ info }: { info: WatchInfo }) {
 
 /** Warteraum, wer den Tisch eröffnet hat: Zuschauer erlauben. */
 export function WatchAllowed({ info, onChange }: { info: WatchInfo; onChange: (on: boolean) => void }) {
+  if (useContext(LobbyModeCtx)) return null;
   return (
     <>
       <h3 className="sub">Zuschauer</h3>

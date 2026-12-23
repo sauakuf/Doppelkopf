@@ -62,7 +62,7 @@ test.describe('Zahnrad-Menü', () => {
   test('kurzes Menü: Lernen und Teilen sind zusammengefasst', async ({ page }) => {
     await freshStart(page);
     await openMenu(page);
-    await expect(page.locator('.gear-pop button')).toHaveText(['Einstellungen', 'Neue Runde', 'Online spielen', 'Blatt des Tages', 'Gespeicherte Blätter', 'Lernen und üben', 'Spiel teilen oder einfügen', 'Ich möchte aufhören']);
+    await expect(page.locator('.gear-pop button')).toHaveText(['Einstellungen', 'Neue Runde', 'Online spielen', 'Stammtische', 'Blatt des Tages', 'Gespeicherte Blätter', 'Lernen und üben', 'Spiel teilen oder einfügen', 'Ich möchte aufhören']);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menue-${test.info().project.name}.png` });
     await page.getByRole('button', { name: 'Lernen und üben' }).click();
     const learn = page.getByRole('dialog', { name: 'Lernen und üben' });

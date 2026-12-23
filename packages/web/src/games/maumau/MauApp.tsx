@@ -1,5 +1,6 @@
 /** Mau-Mau gegen Computer an diesem Gerät, mit eigener Kopfzeile und eigenem Spielstand. */
 import { useContext, useEffect, useState } from 'react';
+import { StammtischButton } from '../../components/StammtischButton';
 import { Select } from '../../components/Field';
 import { GearMenu } from '../../components/HeaderTools';
 import { Settings } from '../../components/Settings';
@@ -45,6 +46,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
             <button onClick={() => setOpen('setup')}>Neue Partie</button>
             <button onClick={onOnline}>Online spielen</button>
+            <StammtischButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
           </GearMenu>

@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { StammtischButton } from '../../components/StammtischButton';
 import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
 import { seenBefore, writeFlag } from '../../storage';
@@ -85,6 +86,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
               <>
                 <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
                 <button onClick={onOnline}>Online spielen</button>
+                <StammtischButton />
                 {game === 'skat' && <button onClick={() => setInDaily(true)}>Blatt des Tages</button>}
                 {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
               </>

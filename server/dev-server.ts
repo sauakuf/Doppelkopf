@@ -10,11 +10,13 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { SecretTable } from '../packages/web/src/net/secret-table';
-import { cardGame } from '../packages/web/src/net/protocol';
+import { type CardGame, cardGame } from '../packages/web/src/net/protocol';
+import { type StammtischInfo, toCardGame } from '../packages/web/src/net/stammtisch';
 import { League } from './league';
 import { Relay, type RelayIO, type RelayTag } from './relay';
 import { CORS, preflight } from './shared';
 import { openSqlite } from './sqlite-node';
+import { makeStammtisch } from './stammtisch';
 
 /** Die gebaute Web-App, die der Worker auch ausliefert (für Links zum Tisch). */
 const DIST = fileURLToPath(new URL('../packages/web/dist/', import.meta.url));
@@ -91,24 +93,42 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
     const url = new URL(req.url ?? '/', 'http://x');
     const m = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname);
     if (!m) return socket.destroy();
-    wss.handleUpgrade(req, socket, head, (ws) => {
+    wss.handleUpgrade(req, socket, head, async (ws) => {
       const code = m[1]!;
       const room = rooms.get(code) ?? { relay: memoryRelay(), secret: null };
       rooms.set(code, room);
       const role = url.searchParams.get('role');
+      const open = (game?: CardGame, info?: StammtischInfo) => {
+        const table = new SecretTable(clock, (g) => void league.record(g), undefined, undefined, game);
+        table.onClosed = () => {
+          table.stop();
+          room.secret = null;
+        };
+        if (info) makeStammtisch(table, info, league.tables);
+        return table;
+      };
+      // Stammtisch: öffnet sich beim Hineingehen von selbst (wie `openStammtisch` in worker.ts).
+      if (role === 'client') {
+        if (room.secret?.room.stammtisch && room.secret.empty && room.secret.finished) {
+          room.secret.stop();
+          room.secret = null;
+        }
+        if (!room.secret && !room.relay.hostSocket()) {
+          const early: string[] = [];
+          const keep = (d: unknown) => void early.push(String(d));
+          ws.on('message', keep);
+          const info = await league.tables.info(code);
+          ws.off('message', keep);
+          if (info) room.secret ??= open(toCardGame(info.game), info);
+          if (early.length) setImmediate(() => early.forEach((d) => ws.emit('message', d)));
+        }
+      }
       if (role === 'secret' || room.secret) {
         if (role === 'secret' && (room.relay.hostSocket() || room.secret)) {
           ws.send(JSON.stringify({ type: 'error', text: 'Dieser Spielcode ist schon vergeben.' }));
           return ws.close();
         }
-        if (!room.secret) {
-          const table = new SecretTable(clock, (g) => void league.record(g), undefined, undefined, cardGame(url.searchParams.get('game')));
-          table.onClosed = () => {
-            table.stop();
-            room.secret = null;
-          };
-          room.secret = table;
-        }
+        room.secret ??= open(cardGame(url.searchParams.get('game')));
         room.secret.connect(
           {
             send: (t) => ws.send(t),

@@ -29,6 +29,46 @@ export const CARD_GAMES: Record<CardGame, { name: string; maxPlayers: number; se
 };
 export const cardGame = (x: unknown): CardGame | undefined => (Object.keys(CARD_GAMES).includes(x as string) ? (x as CardGame) : undefined);
 
+/** Alle Spiele, Doppelkopf eingeschlossen. */
+export type TableGame = CardGame | 'doppelkopf';
+
+/** Gespeicherte Einstellungen eines Stammtischs für ein Spiel. Hilfen hängen am Namen, weil die Plätze jedes Mal andere sind. */
+export interface TableSetup {
+  rounds: number;
+  level: string;
+  seats?: number;
+  style?: string;
+  moveTime?: number;
+  variant?: string;
+  rules?: unknown;
+  tips: string[];
+  winChance: string[];
+}
+
+/** Laufende Abstimmung am Stammtisch: anderes Spiel oder andere Hausregeln (`setup` null: die gespeicherten des Spiels). */
+export interface StammtischProposal {
+  by: string;
+  game: TableGame;
+  setup: TableSetup | null;
+  /** Wer dafür ist und wer zustimmen muss (Teilnehmer-Nummern). */
+  yes: number[];
+  needed: number[];
+}
+
+/** Was alle am Stammtisch im Warteraum sehen. */
+export interface StammtischView {
+  name: string;
+  game: TableGame;
+  setups: Partial<Record<TableGame, TableSetup>>;
+  /** Mitglieder der Gruppe. */
+  members: number;
+  /** Anwesende Mitglieder (Teilnehmer-Nummern); nur sie stimmen ab. */
+  present: number[];
+  proposal: StammtischProposal | null;
+  /** Geschlossen: Nur Mitglieder kommen herein, auch mit Code oder Link. */
+  closed: boolean;
+}
+
 /** Zuschauen gibt es überall außer bei Bauernskat: Dort kennt auch der Besitzer seine verdeckten Karten nicht. */
 export const canWatch = (game?: CardGame): boolean => game !== 'bauernskat';
 
@@ -47,6 +87,14 @@ export type ToHost =
   | { t: 'watching'; on: boolean }
   /** Den Tisch bewusst verlassen (die Verbindung schließt gleich danach). Ohne das hält der Server-Tisch im Warteraum den Platz kurz frei. */
   | { t: 'leave' }
+  /** Stammtisch, im Warteraum: anderes Spiel oder andere Hausregeln vorschlagen (nur Mitglieder). */
+  | { t: 'propose'; game: TableGame; setup?: TableSetup }
+  /** Stammtisch: über den Vorschlag abstimmen; ein Nein beendet die Abstimmung. */
+  | { t: 'proposevote'; yes: boolean }
+  /** Stammtisch schließen oder wieder öffnen (nur Mitglieder). */
+  | { t: 'close'; on: boolean }
+  /** Stammtisch, nach dem Rundenende: zurück in den Warteraum. */
+  | { t: 'again' }
   /** Seite/App in den Hintergrund (true) oder wieder vorn (false). */
   | { t: 'away'; away: boolean }
   /** Benachrichtigungen ein- oder ausgeschaltet (während man am Tisch sitzt). */
@@ -78,7 +126,7 @@ export type ToHost =
   | { t: 'emoji'; e: string }
   /** Chatnachricht an den Tisch. */
   | { t: 'chat'; text: string }
-  /** Nur am Server-Tisch, von Teilnehmer 0. `seats`: Teilnehmer am Tisch (Doppelkopf 4–7), freie Plätze bekommen Computer. */
+  /** Nur am Server-Tisch, von Teilnehmer 0 (am Stammtisch von jedem, dort gelten die gespeicherten Einstellungen). `seats`: Teilnehmer am Tisch (Doppelkopf 4–7), freie Plätze bekommen Computer. */
   | { t: 'start'; seats?: number; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[]; variant?: string };
 
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
@@ -86,8 +134,8 @@ export type ToClient =
   /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). Zuschauer bekommen `player` -1. */
   | { t: 'welcome'; player: number; game?: CardGame }
   /** `secret`: Der Tisch läuft auf dem Server. */
-  | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean } & WatchInfo)
-  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
+  | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean; stammtisch?: StammtischView } & WatchInfo)
+  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean }; botVote?: BotVote | null; levelVote?: LevelVote | null; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
   | { t: 'emoji'; player: number; e: string }
   /** Chatzeilen (neue einzeln, nach dem Zurückkommen die letzten zusammen); `id` zählt hoch, doppelte werden verworfen. */
   | { t: 'chat'; lines: ChatMsg[] }

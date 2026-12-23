@@ -34,7 +34,7 @@ export async function joinTable(cfg: NetConfig, code: string, name: string, toke
 }
 
 /** Verbindung samt Spielerkonto für diesen Server (nur über den eigenen Server, und dort wertet es nur der Server-Tisch). */
-function netConfig(way: NetConfig['way'], serverUrl: string) {
+export function netConfig(way: NetConfig['way'], serverUrl: string) {
   const account = way === 'server' ? loadAccount(serverUrl) : null;
   const cfg: NetConfig = { way, serverUrl, peerServer: testPeerServer(), ...(account ? { account: account.secret } : {}) };
   return { account, cfg };

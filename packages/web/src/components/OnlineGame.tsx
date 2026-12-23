@@ -1,5 +1,6 @@
 /** Laufender Online-Tisch: Gastgeber (spielt auf diesem Gerät) und Mitspieler (aus Online.tsx ausgelagert). */
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { LeaveLobby, LobbyOnly, StartButton, useLobbyTitle } from './LobbyMode';
 import { Dialog } from './Dialog';
 import { GameScreen } from './GameScreen';
 import { DokoLobbySettings, RoomCode, onlineSetup, useDokoLobbyChoice } from './Lobby';
@@ -20,6 +21,7 @@ import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
+import { StammtischLobby } from './StammtischLobby';
 import { type OnlineSession, joinTable } from './Online';
 import { loadOnline } from '../online-choice';
 import { Loading, lazyNamed } from '../lazy';
@@ -45,6 +47,8 @@ const StSecretLobby = lazyNamed(loadStOnline, 'StSecretLobby');
 /** Mitspieler-Ansicht und Warteraum je Spiel. */
 const CLIENT_GAME = { skat: SkatClientGame, bauernskat: BauernClientGame, schafkopf: SchafkopfClientGame, maumau: MauClientGame, stiche: StClientGame, schwimmen: SchwimmenClientGame };
 const SECRET_LOBBY = { skat: SkatSecretLobby, bauernskat: BauernSecretLobby, schafkopf: SchafkopfSecretLobby, maumau: MauSecretLobby, stiche: StSecretLobby, schwimmen: SchwimmenSecretLobby };
+/** Dieselben Warteräume als Editor für die Hausregeln am Stammtisch. */
+const EDITORS = { ...SECRET_LOBBY, doppelkopf: SecretLobby };
 
 /** Gastgeber: Warteraum, dann das Spiel. */
 export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
@@ -66,12 +70,10 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
         <WatchAllowed info={s.room.watchInfo()} onChange={(on) => s.room.setWatchAllowed(on)} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end">
-          <button onClick={leave}>Tisch schließen</button>
-          <button className="primary" disabled={names.length < 2 || ruleErrors(choice.rules).length > 0} onClick={start}>
-            Spiel starten
-          </button>
+          <LeaveLobby onLeave={leave} />
+          <StartButton disabled={names.length < 2} invalid={ruleErrors(choice.rules).length > 0} onClick={start} />
         </div>
-        {names.length < 2 && <p className="small">Sobald jemand beigetreten ist, kannst du starten.</p>}
+        {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
     </div>
   );
@@ -165,6 +167,9 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
     return onPushChange(send);
   }, [s]);
   useOnlineErrorContext(s.code, s.secret ? 'Mitspieler (Server-Tisch)' : 'Mitspieler', st.game);
+  // Am Stammtisch: Ergebnis zu Ende gelesen, weiter in den Warteraum.
+  const [goOn, setGoOn] = useState(false);
+  useEffect(() => setGoOn(false), [st.round]);
   const leave = () => {
     s.link.send({ t: 'leave' });
     s.link.close();
@@ -198,15 +203,38 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
         </Dialog>
       </div>
     );
+  if (st.lobbyOpen && st.stammtisch && st.player != null && (goOn || (!st.table && !st.skat))) return <StammtischLobby s={s} view={st.stammtisch} names={st.lobby} me={st.player} watch={st.watch} reconnecting={!!st.reconnecting} lobbies={EDITORS} onLeave={leave} />;
+  const again =
+    st.player != null && (st.lobbyOpen ? st.stammtisch : st.atStammtisch?.done && st.player >= 0)
+      ? () => {
+          setGoOn(true);
+          if (!st.lobbyOpen) s.link.send({ t: 'again' });
+        }
+      : undefined;
+  const againBar = again && (
+    <div className="again-bar" role="status">
+      <span>{st.lobbyOpen ? `${st.stammtisch!.name}: Die anderen sind schon zurück am Stammtisch.` : 'Die Runde ist zu Ende.'}</span>
+      <button className="primary" onClick={again}>
+        Zurück an den Stammtisch
+      </button>
+    </div>
+  );
   if (st.game && st.skat && st.player != null) {
     const Game = CLIENT_GAME[st.game];
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
-        <Game s={s} st={{ ...st, player: st.player }} onLeave={leave} />
+        {againBar}
+        <Game key={st.round} s={s} st={{ ...st, player: st.player }} onLeave={leave} />
       </Loading>
     );
   }
-  if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
+  if (st.table && st.player != null)
+    return (
+      <>
+        {againBar}
+        <ClientGame key={st.round} s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} onAgain={again} />
+      </>
+    );
   if ((s.secret || st.secret) && st.player === 0 && st.game) {
     const Lobby = SECRET_LOBBY[st.game];
     return (
@@ -245,7 +273,10 @@ function ClientGame({
   paused,
   menu,
   onLeave,
+  onAgain,
 }: {
+  /** Am Stammtisch nach dem Rundenende: zurück in den Warteraum. */
+  onAgain?: () => void;
   s: Extract<OnlineSession, { kind: 'client' }>;
   st: ClientStatus & { table: Table; player: number };
   prefs: Prefs;
@@ -302,7 +333,7 @@ function ClientGame({
             <button onClick={onLeave}>{spectator ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}</button>
           </>
         }
-        onNewRound={onLeave}
+        onNewRound={onAgain ?? onLeave}
       />
       </ChatContext.Provider>
       </EmojiContext.Provider>
@@ -340,17 +371,15 @@ function SecretLobby({ s, names, watch, onLeave }: { s: Extract<OnlineSession, {
   const start = () => s.link.send({ t: 'start', ...onlineSetup(choice, names) });
   return (
     <div className="app">
-      <Dialog title="Dein Tisch ist offen (geheim)">
+      <Dialog title={useLobbyTitle('Dein Tisch ist offen (geheim)')}>
         <RoomCode s={s} game="Doppelkopf">
           <p className="small">Der Server mischt und rechnet. Kein Mitspieler, auch du nicht, kann fremde Karten auslesen.</p>
         </RoomCode>
         <DokoLobbySettings names={names} choice={choice} onChange={setChoice} levels={SERVER_BOT_LEVELS} />
         <WatchAllowed info={watch} onChange={(on) => s.link.send({ t: 'watching', on })} />
         <div className="row end">
-          <button onClick={onLeave}>Tisch schließen</button>
-          <button className="primary" disabled={ruleErrors(choice.rules).length > 0} onClick={start}>
-            Spiel starten
-          </button>
+          <LeaveLobby onLeave={onLeave} />
+          <StartButton invalid={ruleErrors(choice.rules).length > 0} onClick={start} />
         </div>
       </Dialog>
     </div>

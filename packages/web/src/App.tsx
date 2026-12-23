@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { newTable, useTable } from './useTable';
 import { usePrefs } from './prefs';
 import { setFourColor } from './table-info';
@@ -14,12 +14,14 @@ import { sharedFromTable, tableFromShared } from './share';
 import { type GameChoice, loadGameChoice, saveGameChoice } from './games/skat/skat-prefs';
 import { GamePicker, SwitchGameButton } from './games/skat/GamePicker';
 import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
+import { OpenStammtische, StammtischButton } from './components/StammtischButton';
 import { Loading, lazyNamed } from './lazy';
 import { clearTableLink, parseTableLink } from './table-link';
 
 const loadOnlineStart = () => import('./components/Online');
 const OnlineStart = lazyNamed(loadOnlineStart, 'OnlineStart');
 const JoinByLink = lazyNamed(loadOnlineStart, 'JoinByLink');
+const Stammtische = lazyNamed(() => import('./components/Stammtische'), 'Stammtische');
 const InviteBar = lazyNamed(() => import('./components/Friends'), 'InviteBar');
 const loadOnlineGame = () => import('./components/OnlineGame');
 const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
@@ -56,14 +58,16 @@ export default function App() {
   const [inDaily, setInDaily] = useState(false);
   const [inHands, setInHands] = useState(false);
   const [onlineOpen, setOnlineOpen] = useState(false);
+  const [tablesOpen, setTablesOpen] = useState(false);
   const [online, setOnline] = useState<OnlineSession | null>(null);
   useEffect(() => setOnlineTable(!!online), [online]);
+  const openTables = useCallback(() => setTablesOpen(true), []);
   const leaveOnline = () => {
     setOnline(null);
     clearTableLink();
   };
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || !!link;
+  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!link;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     paused: dialogs || !!inTutorial || inDaily || inHands || !!online || game !== 'doppelkopf',
@@ -78,6 +82,7 @@ export default function App() {
     <>
       <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
+      <StammtischButton />
       <button onClick={() => setInDaily(true)}>Blatt des Tages</button>
       <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
       <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
@@ -88,6 +93,7 @@ export default function App() {
   return (
     <PrefsCtx.Provider value={prefs}>
       <PrefsUpdateCtx.Provider value={update}>
+      <OpenStammtische.Provider value={openTables}>
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
       {link ? (
         <div className="app">
@@ -104,15 +110,15 @@ export default function App() {
           />
         </div>
       ) : game === 'schafkopf' && !online ? (
-        <SchafkopfApp paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'maumau' && !online ? (
-        <MauApp paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <MauApp paused={pickerOpen || onlineOpen || tablesOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'stiche' && !online ? (
-        <StApp paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <StApp paused={pickerOpen || onlineOpen || tablesOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'schwimmen' && !online ? (
-        <SchwimmenApp paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
-        <SkatApp game={game} paused={pickerOpen || onlineOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
         <SkatOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' && online.game === 'bauernskat' ? (
@@ -150,6 +156,7 @@ export default function App() {
             busy={!!online}
             onJoin={(l) => {
               setOnlineOpen(false);
+              setTablesOpen(false);
               setLink(l);
             }}
           />
@@ -173,6 +180,15 @@ export default function App() {
             setInTutorial(true);
           }}
           onSkip={() => setOfferOpen(false)}
+        />
+      )}
+      {tablesOpen && (
+        <Stammtische
+          onClose={() => setTablesOpen(false)}
+          onReady={(o) => {
+            setOnline(o);
+            setTablesOpen(false);
+          }}
         />
       )}
       {onlineOpen && (
@@ -214,6 +230,7 @@ export default function App() {
         />
       )}
       </Loading>
+      </OpenStammtische.Provider>
       </PrefsUpdateCtx.Provider>
     </PrefsCtx.Provider>
   );

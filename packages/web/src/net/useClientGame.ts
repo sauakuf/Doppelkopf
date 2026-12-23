@@ -4,7 +4,7 @@ import { type Speed, type Table, type TableControl, announcementTracker, gameKey
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type ToClient, type WatchInfo, type ToHost, mergeChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type StammtischView, type ToClient, type WatchInfo, type ToHost, mergeChat } from './protocol';
 import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
@@ -13,6 +13,14 @@ export interface ClientStatus {
   /** Wer zuschaut und ob das erlaubt ist. */
   watch: WatchInfo;
   lobby: string[];
+  /** Stammtisch: Spiel, Hausregeln und Abstimmung im Warteraum. */
+  stammtisch?: StammtischView;
+  /** Am Stammtisch während des Spiels: sein Name und ob die Runde zu Ende ist. */
+  atStammtisch?: { name: string; done: boolean };
+  /** Der Warteraum ist offen. Am Stammtisch kann daneben noch das Ergebnis der letzten Runde stehen. */
+  lobbyOpen?: boolean;
+  /** Zählt die Runden an diesem Tisch (steigt, wenn nach dem Warteraum ein Spiel beginnt). */
+  round: number;
   table: Table | null;
   ready: number[];
   votes: number[];
@@ -43,7 +51,7 @@ export interface ClientStatus {
 
 /** Online als Mitspieler: Stand vom Gastgeber anzeigen, eigene Züge hinschicken. */
 export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatus' | 'retryNow'>>, code = ''): ClientStatus {
-  const [s, setS] = useState<ClientStatus>({ player: null, watch: {}, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
+  const [s, setS] = useState<ClientStatus>({ round: 0, player: null, watch: {}, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
   const player = useRef<number | null>(null);
   const game = useRef<CardGame | undefined>(undefined);
   useEffect(() => {
@@ -52,14 +60,17 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
       if (!m || typeof m !== 'object') return;
       if (m.t === 'welcome') {
         player.current = m.player;
-        if (m.game) game.current = m.game;
+        game.current = m.game;
         setS((x) => ({ ...x, player: m.player, ...(m.game ? { game: m.game } : {}) }));
-      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, secret: !!m.secret, watch: watchOf(m), ...(m.game ? { game: m.game } : {}) }));
-      else if (m.t === 'state' && game.current) {
-        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
+      } else if (m.t === 'lobby') {
+        game.current = m.game;
+        // Am Stammtisch bleibt das Ergebnis der letzten Runde stehen, bis man weitergeht; das Spiel dazu auch.
+        setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), secret: !!m.secret, stammtisch: m.stammtisch, lobbyOpen: true, ...(m.game && !m.stammtisch ? { game: m.game } : {}) }));
+      } else if (m.t === 'state' && game.current) {
+        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, ...begun(x, m), game: game.current, table: null, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
       } else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0, m.look);
-        if (t) setS((x) => ({ ...x, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
+        if (t) setS((x) => ({ ...x, ...begun(x, m), game: undefined, skat: undefined, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
       else if (m.t === 'chat' && Array.isArray(m.lines)) setS((x) => ({ ...x, chat: mergeChat(x.chat, m.lines) }));
       else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text, mayWatch: !!m.mayWatch }));
@@ -84,6 +95,9 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
   }, [link, code]);
   return s;
 }
+
+/** Ein Spielstand ist da: Der Warteraum ist vorbei. */
+const begun = (x: ClientStatus, m: { stammtisch?: ClientStatus['atStammtisch'] }) => ({ lobbyOpen: false, round: x.lobbyOpen ? x.round + 1 : x.round, atStammtisch: m.stammtisch });
 
 const watchOf = (m: WatchInfo): WatchInfo => ({ watchers: m.watchers ?? [], watchAllowed: m.watchAllowed });
 

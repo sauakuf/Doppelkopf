@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { StammtischButton } from '../../components/StammtischButton';
 import { Check } from '../../components/Field';
 import { GearMenu } from '../../components/HeaderTools';
 import { Settings } from '../../components/Settings';
@@ -57,6 +58,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
               Neue Runde
             </button>
             <button onClick={onOnline}>Online spielen</button>
+            <StammtischButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setRules(true)}>Regeln lernen</button>
             {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
