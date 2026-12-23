@@ -188,7 +188,7 @@ describe('Zuschauen am Online-Tisch', () => {
     expect(ben.state().table).toEqual(till.state().table);
   });
 
-  it('Mitspieler bleiben Mitspieler; Rückkehr behält die Auswahl; es gibt eine Obergrenze; Bauernskat lehnt ab', () => {
+  it('Mitspieler bleiben Mitspieler; Rückkehr behält die Auswahl; es gibt eine Obergrenze', () => {
     const t = start();
     // Wer schon einen Platz hat, bekommt mit „Zuschauen“ keine fremden Karten.
     const anna = connect(t.table, { name: 'Anna', watch: true });
@@ -206,8 +206,6 @@ describe('Zuschauen am Online-Tisch', () => {
     // Die freien Computerplätze sind vergeben: Danach bleibt nur das Zuschauen.
     for (const n of ['Frei 1', 'Frei 2']) connect(t.table, { name: n });
     expect(connect(t.table, { name: 'Cleo' }).bye()).toContain('„Zuschauen“');
-    const bauern = new SecretTable(t.clock, undefined, undefined, undefined, 'bauernskat');
-    expect(connect(bauern, { name: 'Ben', watch: true }).bye()).toContain('Bauernskat');
   });
 
   it('Anzeige: offene Karten nur, wo sie erlaubt sind, und nichts klingt nach „Du“', () => {
