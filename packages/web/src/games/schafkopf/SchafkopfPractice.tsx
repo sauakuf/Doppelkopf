@@ -2,13 +2,14 @@
 import { useEffect, useState } from 'react';
 import type { GameAction } from '@doppelkopf/schafkopf-engine';
 import { computeSchafkopfMove } from '../../bot-client';
+import { PracticeEnd, PracticeHint, type PracticeProps } from '../PracticeParts';
 import type { SkatDeck } from '../skat/cards';
 import { useBotLoop } from '../skat/useBotLoop';
 import { SchafkopfBoard } from './SchafkopfScreen';
 import { explainTrick, mustRead, practiceEnd, practiceHint, practiceTable } from './practice';
 import { act, botDelay, botJob, runBotJob } from './table';
 
-export function SchafkopfPractice({ deck, tempo, paused, onExit }: { deck: SkatDeck; tempo: number; paused: boolean; onExit: () => void }) {
+export function SchafkopfPractice({ deck, tempo, paused, onExit }: PracticeProps & { deck: SkatDeck }) {
   const [table, setTable] = useState(practiceTable);
   const g = table.game;
   // Erst weiter, wenn die Erklärung zum letzten Stich gelesen ist.
@@ -54,34 +55,16 @@ export function SchafkopfPractice({ deck, tempo, paused, onExit }: { deck: SkatD
       tips={false}
       practice={{
         card: hint.card,
-        hint: hint.text && (
-          <div className="hint practice-hint">
-            <p role="status">{hint.text}</p>
-            {reading && (
-              <button className="primary" autoFocus onClick={() => setRead(g.tricks.length)}>
-                Weiter
-              </button>
-            )}
-          </div>
-        ),
+        hint: <PracticeHint text={hint.text} onRead={reading ? () => setRead(g.tricks.length) : undefined} />,
         end: g.result && (
-          <>
-            {last && <p className="small">Letzter Stich: {explainTrick(table, last, deck)}</p>}
-            <p className="small">{practiceEnd(table, deck)}</p>
-            <div className="row">
-              <button className="primary" autoFocus onClick={onExit}>
-                Zum richtigen Spiel
-              </button>
-              <button
-                onClick={() => {
-                  setTable(practiceTable());
-                  setRead(0);
-                }}
-              >
-                Noch einmal
-              </button>
-            </div>
-          </>
+          <PracticeEnd
+            texts={[...(last ? [`Letzter Stich: ${explainTrick(table, last, deck)}`] : []), practiceEnd(table, deck)]}
+            onExit={onExit}
+            onAgain={() => {
+              setTable(practiceTable());
+              setRead(0);
+            }}
+          />
         ),
       }}
     />

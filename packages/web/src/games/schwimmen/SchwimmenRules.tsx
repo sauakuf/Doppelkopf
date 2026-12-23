@@ -65,11 +65,12 @@ export function SchwimmenRulesText({ rules: r, deck }: { rules: Rules; deck: Ska
   );
 }
 
-export function SchwimmenRules({ rules, deck, onClose }: { rules: Rules; deck: SkatDeck; onClose: () => void }) {
+export function SchwimmenRules({ rules, deck, onClose, onPractice }: { rules: Rules; deck: SkatDeck; onClose: () => void; onPractice?: () => void }) {
   return (
     <Dialog title="So geht Schwimmen" onClose={onClose}>
       <SchwimmenRulesText rules={rules} deck={deck} />
       <div className="row end sticky-foot">
+        {onPractice && <button onClick={onPractice}>Übungsspiel starten</button>}
         <button className="primary" onClick={onClose}>
           Alles klar
         </button>

@@ -19,6 +19,7 @@ import { useBotLoop, useLastCard } from '../skat/useBotLoop';
 import { Loading, lazyNamed } from '../../lazy';
 import { StBoard } from './StBoard';
 import { StSetup, StSheet } from './StDialogs';
+import { StPractice } from './StPractice';
 import { StRules } from './StRules';
 import { StStats, stParty } from './StStats';
 import { MORE_GAMES, type StTable, loadOptions, loadStTable, newStTable, queueLevel, saveStTable, stAct, stBotMove, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
@@ -42,8 +43,13 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
   const [open, setOpen] = useState<'setup' | 'sheet' | 'rules' | 'settings' | 'stats' | null>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const close = () => setOpen(null);
   const [inHands, setInHands] = useState(false);
+  const [practice, setPractice] = useState(false);
+  const closeRules = () => {
+    writeFlag(RULES_SEEN, true);
+    close();
+  };
   // Ohne laufende Partie gleich die Einstellungen zeigen (nach den Regeln).
-  const setup = open === 'setup' || (!table && open === null);
+  const setup = open === 'setup' || (!table && open === null && !practice);
   const shown = table ?? nextMatch();
   if (inHands)
     return (
@@ -58,11 +64,18 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
         <div className="info" />
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
-          {table && <button onClick={() => setOpen('sheet')}>Punkteblatt</button>}
+          {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Punkteblatt</button>}
           <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            <button onClick={() => setOpen('setup')}>Neue Partie</button>
+            <button
+              onClick={() => {
+                setPractice(false);
+                setOpen('setup');
+              }}
+            >
+              Neue Partie
+            </button>
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
             <ErfolgeButton />
@@ -70,18 +83,25 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
+            {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
           </GearMenu>
         </div>
       </header>
-      {table && <LocalTable table={table} setTable={setTable} paused={paused || setup || open !== null} tempo={TEMPO_FACTOR[gamePrefs.tempo]} tips={gamePrefs.tips} onNew={() => setOpen('setup')} onSheet={() => setOpen('sheet')} />}
+      {practice && <StPractice tempo={TEMPO_FACTOR[gamePrefs.tempo]} paused={paused || open !== null} onExit={() => setPractice(false)} />}
+      {table && !practice && <LocalTable table={table} setTable={setTable} paused={paused || setup || open !== null} tempo={TEMPO_FACTOR[gamePrefs.tempo]} tips={gamePrefs.tips} onNew={() => setOpen('setup')} onSheet={() => setOpen('sheet')} />}
       {open === 'rules' && (
         <StRules
           rules={shown.rules}
           plan={shown.plan}
-          onClose={() => {
-            writeFlag(RULES_SEEN, true);
-            close();
-          }}
+          onClose={closeRules}
+          onPractice={
+            practice
+              ? undefined
+              : () => {
+                  closeRules();
+                  setPractice(true);
+                }
+          }
         />
       )}
       {setup && (

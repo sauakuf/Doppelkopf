@@ -909,10 +909,15 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .history .league tbody tr.mine td { font-weight: 700; }
 
 /* Mitspieler ohne Verbindung: warten oder per Abstimmung durch einen Computer ersetzen. */
-.away-bar { display: grid; gap: 6px; max-width: min(640px, calc(100vw - 24px)); }
+.away-bar { display: grid; gap: 6px; width: max-content; max-width: min(640px, calc(100vw - 24px)); }
+/* Bauernskat: Die eigenen Stapel liegen ganz unten, die Leiste bekommt darunter ihren Platz. */
+.skat-app:has(.away-bar) .table.bauern { padding-bottom: 112px; }
 .away-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .away-row button { background: rgba(255, 255, 255, 0.16); color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; min-height: 32px; }
 .away-row button.primary { background: #fff; color: #7d5a18; border-color: #fff; font-weight: 700; }
+/* Nach dem Antippen bleibt am Handy der Hover-Zustand: Die Schrift muss auch dann lesbar sein. */
+.away-row button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.28); }
+.away-row button.primary:hover:not(:disabled) { background: #fff; }
 .away-buttons { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 [data-profile='kontrast'] .dialog .chart-legend .legend-item, [data-profile='kontrast'] .dialog .chart-legend .legend-item[aria-pressed='true'] { background: #fff; color: #000; border: 2px solid #000; }
 

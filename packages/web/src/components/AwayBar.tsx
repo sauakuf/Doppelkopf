@@ -11,6 +11,8 @@ export interface JoinProps {
   onVote: (yes: boolean) => void;
   /** Nur Zuschauer: schon fürs nächste Geben vorgemerkt? Fehlt, wenn kein Platz frei ist. */
   joining?: boolean;
+  /** Welcher Platz frei ist, wenn es kein Computerplatz ist (Bauernskat). */
+  free?: string;
   onJoin?: (on: boolean) => void;
 }
 
@@ -69,8 +71,10 @@ export function AwayBar({
   const selfVote = botVote?.self && !readOnly ? botVote : null;
   const shownLevelVote = readOnly ? null : levelVote;
   const joinVote = joins?.info?.vote;
-  const joinNext = joins?.info?.next ?? [];
   const mayJoin = readOnly && joins?.joining !== undefined;
+  const next = joins?.info?.next ?? [];
+  // Bin ich der Einzige, steht unten schon „Du bist beim nächsten Geben dabei“.
+  const joinNext = mayJoin && joins.joining && next.length === 1 ? [] : next;
   if (!away.length && !replaced.length && !brb.length && !selfVote && !shownLevelVote && !joinVote && !joinNext.length && !mayJoin) return null;
   const list = listOf(names);
   const vote = !readOnly && botVote && !botVote.self && away.includes(botVote.target) ? botVote : null;
@@ -86,7 +90,7 @@ export function AwayBar({
       ))}
       {mayJoin && (
         <div className="away-row">
-          <span>{joins.joining ? 'Du bist beim nächsten Geben dabei.' : 'Ein Computerplatz ist frei.'}</span>
+          <span>{joins.joining ? 'Du bist beim nächsten Geben dabei.' : (joins.free ?? 'Ein Computerplatz ist frei.')}</span>
           <button onClick={() => joins.onJoin?.(!joins.joining)}>{joins.joining ? 'Doch nur zuschauen' : 'Ab dem nächsten Geben mitspielen'}</button>
         </div>
       )}
@@ -186,7 +190,7 @@ function JoinVoteRow({ names, me, vote, readOnly, onVote }: { names: string[]; m
   return (
     <div className="away-row">
       <span>
-        {vote.name} möchte sofort für {bot} (Computer) einsteigen.{' '}
+        {vote.name} möchte sofort für {bot} ({vote.vacant ? 'nicht verbunden' : 'Computer'}) einsteigen.{' '}
         {vote.again ? `Dann sagt ${vote.name} selbst an, und wer nach ${bot} schon dran war, sagt noch einmal an.` : `${vote.name} spielt dann ab dem jetzigen Stand weiter.`}
         {vote.yes.length > 0 && ` Dafür: ${listOf(names)(vote.yes)}`}
         {vote.yes.length > 0 && stillOpen(names, vote)}

@@ -236,7 +236,7 @@ describe('Am laufenden Tisch einsteigen', () => {
       expect(table.snapshot()!.humans).toContain('Ben');
     });
 
-  it('bei Bauernskat ist nie ein Platz frei', () => {
+  it('bei Bauernskat ist kein Platz frei, solange beide selbst spielen', () => {
     const { table } = open(['Till', 'Anna'], { rounds: 6 }, 'bauernskat');
     expect(connect(table, 'Ben').last('bye')!.text).toContain('Das Spiel läuft schon');
   });

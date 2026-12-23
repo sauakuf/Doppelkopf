@@ -2,16 +2,17 @@
  * Bauernskat online für zwei Menschen. Wie bei Skat (`skat-online.ts`) spielt der Gastgeber oder der Server,
  * jeder bekommt nur seine Sicht: Verdeckte Karten der Stapel sind Platzhalter, auch die eigenen.
  * Teilnehmer 0 (eröffnet den Tisch) sitzt auf Sitz 0, der andere auf Sitz 1. Ein Computer zieht nur als
- * Vertretung, wenn jemand die Verbindung verliert. Ohne React (testbar mit eigener Uhr).
+ * Vertretung, wenn jemand die Verbindung verliert; diesen Platz kann ein Dritter übernehmen. Ohne React (testbar mit eigener Uhr).
  */
 import { type BauernAction, type BauernBotLevel, type BauernRules, type BauernSeat, type BauernState, BAUERN_RULES, bauernBotAction, createRng, legalBauernKontra, otherBauernSeat } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
+import type { SeatInfo } from '../../net/take-over';
 import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
 import { fresh } from '../rematch';
 import { type TableExtras, withExtras } from '../table-extras';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from './host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, withHuman } from './host-core';
 import { HIDDEN } from './skat-online';
 import { type BauernTable, BAUERN_GAMES, BAUERN_MORE_GAMES, bauernAct, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, newBauernTable } from './skat-table';
 
@@ -55,7 +56,7 @@ export function newOnlineBauernTable(names: readonly string[], o: { rules: Bauer
 }
 
 /**
- * Was am Tisch offen liegt. Das ist für beide gleich, denn auch die eigenen unteren Karten kennt man nicht:
+ * Was am Tisch offen liegt. Das ist für beide und für Zuschauer gleich, denn auch die eigenen unteren Karten kennt man nicht:
  * offene und gespielte Karten, vor der Ansage nur die ersten vier offenen je Spieler. Nach dem Spiel ist alles offen.
  */
 export function bauernView(t: OnlineBauernTable): OnlineBauernTable {
@@ -123,6 +124,20 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
     return { ...this.table, players: this.table.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) };
   }
 
+  /** Computer auf eigene Rechnung gibt es hier nicht; frei ist nur der Platz von jemandem, der gerade vertreten wird. */
+  protected override seats(): SeatInfo[] {
+    return this.table.players.map(({ name }, p) => ({ name, computer: false, ...(this.table.standIns.includes(p) ? { vacant: true } : {}) }));
+  }
+
+  /**
+   * Der Neue spielt vom jetzigen Stand weiter. Anders als bei Skat beginnt das Ansagen nie neu: Nach der Ansage liegen alle
+   * offenen Karten da, wer dann noch einmal wählen dürfte, wüsste zu viel.
+   */
+  protected override taken(p: number, name: string): OnlineBauernTable {
+    const t = this.table;
+    return { ...t, players: withHuman(t.players, p, name), standIns: t.standIns.filter((x) => x !== p) };
+  }
+
   private moreSession() {
     return { finished: bauernFinished(this.table), players: this.table.players, more: this.table.more };
   }
@@ -136,6 +151,7 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
   }
 
   changed() {
+    if (this.room.dealt(this.table.game.phase === 'finished')) return;
     const t = this.table;
     if (t.game.phase === 'finished' && !bauernFinished(t) && this.allReady()) {
       this.ready = [];
@@ -146,7 +162,7 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
       return this.set({ ...rest, ...bauernPlayOn(rest, more.rounds) });
     }
     const view = bauernView(t);
-    this.publish(() => view, this.attention(), () => this.schedule());
+    this.publish(() => view, this.attention(), () => this.schedule(), () => view);
   }
 
   /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */
