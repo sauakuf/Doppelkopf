@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { type BotLevel, type GameState, BOT_LEVELS, DEFAULT_RULES, applyAction, botAction, createGame, createRng, maxCards } from '../src/index';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type BotLevel, type GameState, BOT_LEVELS, BOT_TUNING, DEFAULT_RULES, applyAction, botAction, createGame, createRng, maxCards } from '../src/index';
 
 function run(g: GameState, level: (seat: number) => BotLevel, seed: number): GameState {
   for (let i = 0; g.turn !== null; i++) g = applyAction(g, botAction(g, g.turn, level(g.turn), createRng(seed + i))!);
@@ -8,6 +8,11 @@ function run(g: GameState, level: (seat: number) => BotLevel, seed: number): Gam
 const start = (players: number, cards: number, seed: number, rules = DEFAULT_RULES) => createGame({ players, cards, dealer: seed % players, rules, seed });
 
 describe('Computergegner', () => {
+  // Mit weniger Probespielen prüfen die Tests dasselbe schneller.
+  const { samples } = BOT_TUNING.profi;
+  beforeAll(() => void (BOT_TUNING.profi.samples = 60));
+  afterAll(() => void (BOT_TUNING.profi.samples = samples));
+
   it.each(BOT_LEVELS)('%s spielt mit jeder Spieler- und Kartenzahl regelgerecht zu Ende', (level) => {
     for (const n of [3, 4, 5, 6])
       for (const cards of [1, 2, 5, Math.min(10, maxCards(n))])
@@ -47,6 +52,8 @@ describe('Computergegner', () => {
       }
       return n;
     };
-    expect(hits('schwer')).toBeGreaterThan(hits('leicht') + 5);
+    const easy = hits('leicht');
+    expect(hits('schwer')).toBeGreaterThan(easy + 5);
+    expect(hits('profi')).toBeGreaterThan(easy + 5);
   });
 });

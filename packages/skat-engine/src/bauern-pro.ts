@@ -165,18 +165,19 @@ function declarerScore(s: BauernState, kind: BauernSimKind, declarer: BauernSeat
 }
 
 /**
- * Erwartete Punkte je Ansage, wenn nur die ersten vier eigenen Karten bekannt sind.
+ * Erwartete Punkte je Ansage, wenn erst die ersten vier offenen Karten beider Seiten liegen (so zeigt es auch der Tisch).
  */
 export function estimateBauernKinds(s: BauernState, seat: BauernSeat, samples: number, rng: () => number): { kind: BauernKind; value: number }[] {
   const own = cardsBeforeDeclaration(s, seat);
-  const rest = createDeck().filter((c) => !own.some((x) => cardId(x) === cardId(c)));
+  const other = cardsBeforeDeclaration(s, otherBauernSeat(seat));
+  const rest = createDeck().filter((c) => ![...own, ...other].some((x) => cardId(x) === cardId(c)));
   const kinds = legalBauernDeclarations(s);
   const sums = kinds.map(() => 0);
   for (let i = 0; i < samples; i++) {
     const pool = shuffle(rest, rng);
     const mine = [...own, ...pool.slice(0, 4)];
     const below = pool.slice(4, 12);
-    const theirs = pool.slice(12, 28);
+    const theirs = [...other, ...pool.slice(12, 24)];
     kinds.forEach((kind, k) => {
       const t = bauernTable(kind);
       const at = (c: Card) => t.index.get(cardId(c))!;

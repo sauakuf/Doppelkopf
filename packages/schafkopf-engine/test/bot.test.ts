@@ -1,7 +1,7 @@
 import { createRng } from '@doppelkopf/core';
 import { cardId } from '@doppelkopf/skat-engine';
-import { describe, expect, it } from 'vitest';
-import { type GameState, type RuleSet, DEFAULT_RULES, SCHAFKOPF_LEVELS, applyAction, calledAce, createGame, dealCards, defaultConfig, legalDeclarations, legalKontra, legalPlays, modeOf, sampleHands, schafkopfBotAction, trumpsOf } from '../src/index.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type GameState, type RuleSet, DEFAULT_RULES, SCHAFKOPF_LEVELS, SCHAFKOPF_TUNING, applyAction, calledAce, createGame, dealCards, defaultConfig, legalDeclarations, legalKontra, legalPlays, modeOf, sampleHands, schafkopfBotAction, trumpsOf } from '../src/index.js';
 import { type World, bits, cardAt, cardIndex, legalMask, playIn } from '../src/sim.js';
 
 const RULES: RuleSet = { ...DEFAULT_RULES, geier: true, allPass: 'ramsch' };
@@ -59,6 +59,11 @@ describe('Probespiele', () => {
 });
 
 describe('Computer', () => {
+  // Mit weniger Probespielen prüfen die Tests dasselbe schneller.
+  const { bid, play } = SCHAFKOPF_TUNING.profi;
+  beforeAll(() => void Object.assign(SCHAFKOPF_TUNING.profi, { bid: 20, play: 20 }));
+  afterAll(() => void Object.assign(SCHAFKOPF_TUNING.profi, { bid, play }));
+
   for (const level of SCHAFKOPF_LEVELS)
     it(`${level}: spielt ganze Spiele nur mit erlaubten Zügen`, () => {
       for (let seed = 1; seed <= 12; seed++) {
@@ -75,7 +80,7 @@ describe('Computer', () => {
         const me = g.turn!;
         const hidden = { suit: 'karo', rank: '7' } as const;
         const view: GameState = { ...g, initialHands: [], hands: g.hands.map((h, s) => (s === me ? h : h.map(() => hidden))) };
-        for (const level of ['leicht', 'mittel'] as const) expect(schafkopfBotAction(view, me, level, createRng(seed))).toEqual(schafkopfBotAction(g, me, level, createRng(seed)));
+        for (const level of ['leicht', 'mittel', 'profi'] as const) expect(schafkopfBotAction(view, me, level, createRng(seed))).toEqual(schafkopfBotAction(g, me, level, createRng(seed)));
       });
   });
 

@@ -26,7 +26,7 @@ export const LEVEL_TEXT: Record<SchafkopfLevel, string> = {
   leicht: 'spielt nach Faustregeln und sagt nie Kontra',
   mittel: 'probiert einige mögliche Kartenverteilungen durch',
   schwer: 'probiert sehr viele Verteilungen durch und rechnet die letzten Stiche genau aus',
-  profi: 'schließt aus den gelegten Karten auf die Hände der anderen und rechnet schon die letzten sechs Stiche genau aus',
+  profi: 'probiert fünfmal so viele Verteilungen durch wie der Meister und rechnet schon die letzten fünf Stiche genau aus',
 };
 
 const list = (names: string[]) => names.join(' und ');
