@@ -74,6 +74,7 @@ export function Replay({
   onClose,
   next,
   tips,
+  back = 'Spielbericht öffnen',
 }: {
   game: GameState;
   name: (seat: number) => string;
@@ -81,6 +82,8 @@ export function Replay({
   onClose: () => void;
   next?: { label: string; onClick: () => void };
   tips?: ReplayTips;
+  /** Beschriftung des Knopfs, der das Replay schließt. */
+  back?: string;
 }) {
   const steps = useMemo(() => replaySteps(game), [game]);
   const last = steps.length - 1;
@@ -178,7 +181,7 @@ export function Replay({
             {k === 0 ? 'Vor der ersten Karte' : `Stich ${trickNo}, Karte ${k} von ${last}`}
           </span>
           <span className="replay-actions">
-            <button onClick={onClose}>Spielbericht öffnen</button>
+            <button onClick={onClose}>{back}</button>
             {next && (
               <button className="primary" onClick={next.onClick}>
                 {next.label}

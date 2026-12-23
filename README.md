@@ -320,6 +320,9 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Paarungen. `logSession` hält jede Partie auf dem Gerät fest (`doppelkopf.year.v1`), lokal und online, nach jedem Spiel und ohne Karten.
   Ältere Partien kommen aus dem Archiv (`archivedToYear`: Runde, Solospieler, Partner und Pflichtsolo aus den Punkten erschlossen, `est`)
   und aus Spielberichten des alten Programms, die sich dort auch gesammelt einlesen lassen. `mergeRounds` verhindert Doppelzählungen.
+- Rückblick auf den Abend (Knopf am Rundenende, `src/evening.ts`, `src/components/EveningView.tsx`): Punktekurve aller Teilnehmer mit bis zu
+  drei nummerierten Wendepunkten (ein Tipp öffnet das Replay) und genau ein Titel je Teilnehmer. `turningPoints` gewichtet, ob ohne das Spiel
+  jemand anderes gewonnen hätte, die Übernahme der Führung und den Ausschlag; `eveningTitles` verteilt die Titel aus `TITLES`, keinen doppelt.
 - Blatt des Tages (Zahnrad → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
   dieselben Karten, derselbe Platz und dieselben Computer („Könner“). Alles folgt aus dem Datum (deutsche Zeit), die Computer rechnen
   mit festem Zufall (`botSeed`). Hausregeln ohne Pflichtsolo; Blätter mit Armut oder Schmeißen werden übersprungen. Ein Versuch, keine

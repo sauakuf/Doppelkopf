@@ -15,6 +15,12 @@ export interface ChartSeries {
   mine?: boolean;
 }
 
+/** Hervorgehobene Stelle der Zeitachse: senkrechte Linie mit Nummer darüber. */
+export interface ChartMark {
+  x: number;
+  label: string;
+}
+
 /**
  * Farben nach Okabe-Ito (farbenblind-freundlich), etwas abgedunkelt, damit sie auf hellem Papier
  * genug Kontrast haben. Dazu je Linie eine eigene Strichart und Markerform, damit sie sich auch ohne
@@ -103,6 +109,7 @@ export function LineChart({
   xLabel,
   fmt,
   height = 180,
+  marks = [],
 }: {
   series: readonly ChartSeries[];
   xCount: number;
@@ -112,6 +119,7 @@ export function LineChart({
   xLabel: (x: number) => string;
   fmt: (y: number) => string;
   height?: number;
+  marks?: readonly ChartMark[];
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
@@ -119,7 +127,7 @@ export function LineChart({
   const shown = styled.filter((s) => !hidden.has(s.id) && s.points.length > 0);
   const W = 360;
   const H = height;
-  const pad = { l: 34, r: 8, t: 10, b: 10 };
+  const pad = { l: 34, r: 8, t: marks.length ? 24 : 10, b: 10 };
   const ys = shown.flatMap((s) => s.points.map((p) => p.y));
   const lo = Math.min(baseline, ...ys);
   const hi = Math.max(baseline, ...ys);
@@ -183,6 +191,15 @@ export function LineChart({
             </g>
           ))}
           <line x1={pad.l} x2={W - pad.r} y1={sy(baseline)} y2={sy(baseline)} className="axis zero" strokeDasharray="4 3" />
+          {marks.map((m) => (
+            <g key={m.x} className="mark-x">
+              <line x1={sx(m.x)} x2={sx(m.x)} y1={pad.t - 6} y2={H - pad.b} />
+              <circle cx={sx(m.x)} cy={9} r={8} />
+              <text x={sx(m.x)} y={13} textAnchor="middle">
+                {m.label}
+              </text>
+            </g>
+          ))}
           {hover !== null && <line x1={sx(hover)} x2={sx(hover)} y1={pad.t} y2={H - pad.b} className="cross" />}
           {drawOrder.map((s) => {
             const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join('');
