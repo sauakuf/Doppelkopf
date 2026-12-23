@@ -88,6 +88,8 @@ export interface RuleSet {
   bockStacking: 'nacheinander' | 'gleichzeitig';
   /** Nach jeder Bockrunde folgt eine Ramschrunde (nur mit `ramsch`). */
   ramschAfterBock: boolean;
+  /** Revanche: Nach dem Spiel darf man dieselben Karten noch einmal verlangen, jeder mit dem Blatt seines rechten Nachbarn (fehlt: aus). */
+  rematch?: boolean;
 }
 
 const triggers = (on: readonly BockTrigger[]): Record<BockTrigger, boolean> =>

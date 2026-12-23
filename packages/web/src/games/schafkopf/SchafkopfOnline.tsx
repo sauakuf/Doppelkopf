@@ -1,4 +1,6 @@
 /** Schafkopf online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { AfterGame } from '../../components/AfterGame';
+import { schafkopfHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SchafkopfLevel } from '@doppelkopf/schafkopf-engine';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
@@ -23,7 +25,7 @@ import { LevelSelect, RoundsField, RulesDialog, RulesFields, SheetDialog } from 
 import { type BoardProps, SchafkopfBoard } from './SchafkopfScreen';
 import { SchafkopfStats, schafkopfParty } from './SchafkopfStats';
 import { type OnlineSchafkopfTable, SCHAFKOPF_PLAYERS, SchafkopfHostCore, newOnlineTable } from './online';
-import { type SchafkopfOptions, loadSetup, sanitizeLevel, sanitizeRounds, sanitizeRules } from './table';
+import { type SchafkopfOptions, canRematch, loadSetup, sanitizeLevel, sanitizeRounds, sanitizeRules } from './table';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
@@ -111,7 +113,7 @@ export function SchafkopfOnlineHost({ s, onLeave }: { s: HostSession; onLeave: (
 }
 
 /** Kopfzeile und Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer); `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, onReload, host = false, children, ...board }: { host?: boolean; t: OnlineSchafkopfTable; watch: WatchProps; code: string; ready: number[]; waiting: number[]; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode } & Pick<BoardProps, 'me' | 'act' | 'onNext' | 'onMore'>) {
+function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, onReload, host = false, onRematch, children, ...board }: { onRematch: (on: boolean) => void; host?: boolean; t: OnlineSchafkopfTable; watch: WatchProps; code: string; ready: number[]; waiting: number[]; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode } & Pick<BoardProps, 'me' | 'act' | 'onNext' | 'onMore'>) {
   const [prefs] = useSkatPrefs();
   const [open, setOpen] = useState<'settings' | 'sheet' | 'rules' | 'stats' | null>(null);
   useWatchLog(t.session.games.length, me < 0);
@@ -143,6 +145,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, 
         table={t}
         me={me}
         look={watch.look}
+        after={<AfterGame hand={schafkopfHand(t, me, prefs.deck)} me={me} name={(p) => t.session.players[p]!.name} wishes={t.rematch} onRematch={canRematch(t) ? onRematch : undefined} />}
         lookPicker={watch.lookPicker}
         deck={prefs.deck}
         tips={!!t.tips}
@@ -174,6 +177,7 @@ function HostGame({ s, core, netError, onLeave }: { s: HostSession; core: Schafk
       waiting={core.waitingFor().filter((p) => p !== 0)}
       act={(a) => core.act(0, a)}
       onNext={() => core.markReady(0, games.length)}
+      onRematch={(on) => core.wishRematch(0, games.length, on)}
       onMore={(rounds) => core.more(0, rounds)}
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
@@ -212,6 +216,7 @@ export function SchafkopfClientGame({ s, st, onLeave }: { s: ClientSession; st: 
       waiting={seats.filter((p) => p !== me && !players[p]!.computer && st.online[p] !== false && !st.ready.includes(p))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: games.length })}
+      onRematch={(on) => send({ t: 'rematch', game: games.length, on })}
       onMore={(rounds) => send({ t: 'more', rounds })}
       leaveLabel={me < 0 ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}

@@ -1,4 +1,6 @@
 /** Mau-Mau online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { AfterGame } from '../../components/AfterGame';
+import { mauHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
@@ -24,7 +26,7 @@ import { MauRulesHelp } from './MauRulesHelp';
 import { MauOptionsFields, loadMauSetup, saveMauSetup } from './MauSetup';
 import { MauStats, mauParty } from './MauStats';
 import { MauHostCore } from './mau-online';
-import { type MauOptions, type MauTable, MAU_MORE_GAMES, newMauTable, sanitizeMauOptions } from './mau-table';
+import { type MauOptions, type MauTable, MAU_MORE_GAMES, mauCanRematch, newMauTable, sanitizeMauOptions } from './mau-table';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
@@ -98,7 +100,7 @@ export function MauOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => v
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onMore, children, ...frame }: { t: MauTable; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: MauAction) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
+function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematch, onMore, children, ...frame }: { t: MauTable; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: MauAction) => void; onNext: () => void; onRematch: (on: boolean) => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
   const [prefs] = useSkatPrefs();
   const [help, setHelp] = useState(false);
   const [stats, setStats] = useState(false);
@@ -113,6 +115,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onMore, 
         lookPicker={watch.lookPicker}
         act={act}
         onNext={onNext}
+        after={<AfterGame hand={mauHand(t, me, prefs.deck)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={mauCanRematch(t) ? onRematch : undefined} />}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         deck={prefs.deck}
         tips={!!t.tips}
@@ -140,6 +143,7 @@ function MauHostGame({ s, core, netError, onLeave }: { s: HostSession; core: Mau
       waiting={core.waitingFor().filter((p) => p !== 0)}
       act={(a) => core.act(0, a)}
       onNext={() => core.markReady(0, t.history.length)}
+      onRematch={(on) => core.wishRematch(0, t.history.length, on)}
       onMore={(n) => core.more(0, n)}
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
@@ -177,6 +181,7 @@ export function MauClientGame({ s, st, onLeave }: { s: ClientSession; st: Client
       waiting={t.players.flatMap((p, i) => (!p.computer && i !== me && st.online[i] !== false && !st.ready.includes(i) ? [i] : []))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: t.history.length })}
+      onRematch={(on) => send({ t: 'rematch', game: t.history.length, on })}
       onMore={(rounds) => send({ t: 'more', rounds })}
       leaveLabel={me < 0 ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}

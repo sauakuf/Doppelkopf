@@ -1,6 +1,7 @@
 /** Einstellungen einer Mau-Mau-Partie: fürs Spiel gegen Computer und für den Online-Warteraum. */
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
+import { RematchCheck } from '../../components/Rematch';
 import { Check, Select, labelled } from '../../components/Field';
 import { readJson, writeJson } from '../../storage';
 import { useSkatPrefs } from '../skat/skat-prefs';
@@ -52,6 +53,7 @@ export function MauOptionsFields({ o, humans, onChange }: { o: MauOptions; human
       <Check hint="wer es vergisst, zieht eine Karte" checked={r.sayMau} onChange={(v) => rule({ sayMau: v })}>„Mau“ sagen bei der vorletzten Karte</Check>
       <Check checked={r.nineReverses} onChange={(v) => rule({ nineReverses: v })}>9 wechselt die Richtung</Check>
       <Check checked={r.aceAgain} onChange={(v) => rule({ aceAgain: v })}>Nach einem Ass noch einmal legen</Check>
+      <RematchCheck checked={r.rematch} more="Der Stapel wird neu gemischt" onChange={(rematch) => rule({ rematch })} />
       <details className="rules-help">
         <summary>So geht Mau-Mau</summary>
         <MauRulesText rules={r} deck={deck} />

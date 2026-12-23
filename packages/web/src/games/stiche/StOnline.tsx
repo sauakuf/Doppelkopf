@@ -1,6 +1,8 @@
 /** „Stiche ansagen“ online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { AfterGame } from '../../components/AfterGame';
+import { stHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type Action, MAX_PLAYERS, matchFinished } from '@doppelkopf/stiche-engine';
+import { type Action, MAX_PLAYERS, canRematch, matchFinished } from '@doppelkopf/stiche-engine';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
@@ -99,7 +101,7 @@ export function StOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => vo
 }
 
 /** Der Tisch aus Sicht von Spieler `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; t: StTable; me: number; watch: WatchProps; code: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onRematch, onMore, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; t: StTable; me: number; watch: WatchProps; code: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onRematch: (on: boolean) => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [open, setOpen] = useState<'settings' | 'sheet' | 'rules' | 'stats' | null>(null);
   const [prefs] = useSkatPrefs();
   useWatchLog(t.history.length, me < 0);
@@ -133,6 +135,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, 
         lookPicker={watch.lookPicker}
         act={act}
         onNext={onNext}
+        after={<AfterGame hand={stHand(t, me)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={canRematch(t) ? onRematch : undefined} />}
         onSheet={() => setOpen('sheet')}
         nextLabel={!matchFinished(t) && ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         end={me >= 0 && <PlayOn compact players={t.players} me={me} more={t.more} games={MORE_GAMES} onMore={onMore} />}
@@ -161,6 +164,7 @@ function StHostGame({ s, core, netError, onLeave }: { s: HostSession; core: StHo
       waiting={core.waitingFor().filter((p) => p !== 0)}
       act={(a) => core.act(0, a)}
       onNext={() => core.markReady(0, t.history.length)}
+      onRematch={(on) => core.wishRematch(0, t.history.length, on)}
       onMore={(n) => core.more(0, n)}
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
@@ -198,6 +202,7 @@ export function StClientGame({ s, st, onLeave }: { s: ClientSession; st: ClientS
       waiting={t.players.flatMap((p, i) => (p.computer || i === me || gone.includes(i) || st.ready.includes(i) ? [] : [i]))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: t.history.length })}
+      onRematch={(on) => send({ t: 'rematch', game: t.history.length, on })}
       onMore={(rounds) => send({ t: 'more', rounds })}
       leaveLabel={me < 0 ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}

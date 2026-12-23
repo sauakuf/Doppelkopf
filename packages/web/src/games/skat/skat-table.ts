@@ -32,10 +32,12 @@ import {
   recordGame,
   skatBotAction,
   tablePlaces,
+  totalDeals,
 } from '@doppelkopf/skat-engine';
 import { isMoreRounds } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
+import { type RematchWishes, fresh, passLeft } from '../rematch';
 
 const SKAT_TABLE_KEY = 'skat.table.v1';
 const BAUERN_TABLE_KEY = 'skat.bauern.v1';
@@ -46,7 +48,7 @@ export const BOT_NAMES = ['Lotte', 'Herbert', 'Erna', 'Willi'] as const;
 // Skat zu dritt
 // ---------------------------------------------------------------------------
 
-export interface SkatTable {
+export interface SkatTable extends RematchWishes {
   session: SessionState;
   next: NextGame;
   game: GameState;
@@ -68,8 +70,10 @@ export interface SkatTableOptions {
   variant?: SkatVariant;
 }
 
-export function startGame(session: SessionState, seed: number): { next: NextGame; game: GameState } {
+/** `rematch`: das beendete Spiel, dessen Karten noch einmal gegeben werden. Die Blätter bleiben auf ihren Sitzen, die Spieler rücken weiter. */
+export function startGame(session: SessionState, seed: number, rematch?: GameState): { next: NextGame; game: GameState } {
   const next = nextGame(session)!;
+  if (rematch) return { next: { ...next, rematch: true }, game: createGame(next.config, rematch.initialHands, rematch.initialSkat) };
   const { hands, skat } = dealCards(seed, session.settings.variant ?? 'normal');
   return { next, game: createGame(next.config, hands, skat) };
 }
@@ -145,14 +149,19 @@ export function skatLastCard(t: SkatTable): GameAction | null {
   return hand.length === 1 ? { type: 'play', seat: g.turn, card: cardId(hand[0]!) } : null;
 }
 
-/** Beendetes Spiel in die Liste übernehmen und das nächste geben. */
-export function skatNextGame(t: SkatTable): SkatTable {
+/** Kann es nach diesem Spiel eine Revanche mit denselben Karten geben (Hausregel)? */
+export const skatCanRematch = (t: SkatTable): boolean =>
+  !!t.session.settings.rules.rematch && t.game.phase === 'finished' && t.game.result!.type !== 'eingepasst' && !t.session.finished && t.session.dealsDone + 1 < totalDeals(t.session);
+
+/** Beendetes Spiel in die Liste übernehmen und das nächste geben (`rematch`: mit denselben Karten). */
+export function skatNextGame(t: SkatTable, rematch = false): SkatTable {
+  const again = rematch && skatCanRematch(t) ? t.game : undefined;
   const session = recordGame(t.session, t.game, t.next);
-  const { pendingLevels, ...rest } = t;
+  const { pendingLevels, ...rest } = fresh(t);
   const levels = t.levels.map((l, i) => pendingLevels?.[i + 1] ?? l);
   if (session.finished) return { ...rest, session, levels };
   const seed = randomSeed();
-  return { ...rest, session, levels, seed, ...startGame(session, seed) };
+  return { ...rest, session, levels, seed, ...startGame(session, seed, again) };
 }
 
 /** Nach dem Ende der Liste doch weiterspielen: noch `rounds` Runden, gleich das nächste Spiel geben. */
@@ -184,7 +193,7 @@ export function loadSkatTable(): SkatTable | null {
 // Bauernskat zu zweit
 // ---------------------------------------------------------------------------
 
-export interface BauernTable {
+export interface BauernTable extends RematchWishes {
   rules: BauernRules;
   level: BauernBotLevel;
   /** Vorgemerkte Stärke des Computers, gilt ab dem nächsten Geben. */
@@ -231,20 +240,26 @@ export function bauernLastCard(t: BauernTable, seat: BauernSeat = 0): BauernActi
   return left.length === 1 ? { type: 'play', seat, card: cardId(left[0]!) } : null;
 }
 
-export function bauernNextGame(t: BauernTable): BauernTable {
+/** Kann es nach diesem Spiel eine Revanche mit vertauschten Seiten geben (Hausregel)? */
+export const bauernCanRematch = (t: BauernTable): boolean =>
+  !!t.rules.rematch && t.game.phase === 'finished' && t.game.result!.type !== 'eingepasst' && !bauernFinished(t) && (t.games === 0 || t.history.length + 1 < t.games);
+
+export function bauernNextGame(t: BauernTable, rematch = false): BauernTable {
+  const again = rematch && bauernCanRematch(t);
   const r = t.game.result!;
   const history = [...t.history, { kind: t.game.kind, declarer: t.game.declarer, won: r.won, scores: r.scores }];
   const totals: [number, number] = [t.totals[0] + r.scores[0], t.totals[1] + r.scores[1]];
-  const { pendingLevel, ...rest } = t;
+  const { pendingLevel, ...rest } = fresh(t);
   const done = { ...rest, history, totals, level: pendingLevel ?? t.level };
-  return bauernFinished(done) ? done : bauernDeal(done);
+  return bauernFinished(done) ? done : bauernDeal(done, again);
 }
 
-/** Das nächste Spiel geben; der andere ist Geber. */
-function bauernDeal(t: BauernTable): BauernTable {
+/** Das nächste Spiel geben; der andere ist Geber. `rematch`: dieselben Karten, jeder mit der Auslage des anderen. */
+function bauernDeal(t: BauernTable, rematch = false): BauernTable {
   const seed = randomSeed();
+  const { hidden, open } = t.game.initialDeal;
   const dealer = (t.game.config.dealer === 0 ? 1 : 0) as BauernSeat;
-  return { ...t, seed, game: createBauernGame(defaultBauernConfig(dealer, t.rules), dealBauern(seed)) };
+  return { ...t, ...(rematch ? { again: true } : {}), seed, game: createBauernGame(defaultBauernConfig(dealer, t.rules), rematch ? { hidden: passLeft(hidden), open: passLeft(open) } : dealBauern(seed)) };
 }
 
 /** Auswahl der Spiele je Partie (0 = ohne Ende). */

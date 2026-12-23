@@ -1,5 +1,5 @@
 import { PLAYER_COUNT_RANGE, dealsPlayed, ownShares, ratedSession, ratingKey, unbookedPart } from '@doppelkopf/engine';
-import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
+import { ratedSession as ratedSkat, unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomHandlers, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Stammtisch } from './stammtisch';
@@ -286,6 +286,7 @@ export class SecretTable {
     skat.onSessionFinished = (t) => {
       // Nach „Doch weiterspielen“ nur die neuen Spiele werten.
       const s = unbookedSkat(t.session);
+      if (!ratedSkat({ games: s.games, players: s.players.map((p) => ({ ...p, computer: !this.humans.has(p.name) })) })) return;
       const games = s.games.length;
       const stood = (t.standInGames ?? []).map((n, i) => n - (t.bookedStandInGames?.[i] ?? 0));
       this.report(s.players, (i) => `Computer (${t.levels[i - 1] ?? 'mittel'})`, {

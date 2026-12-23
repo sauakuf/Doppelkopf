@@ -19,6 +19,8 @@ export interface Rules {
   mustMiss: boolean;
   /** Nach dem Geben wird eine Karte aufgedeckt, ihre Farbe ist Trumpf (aus: immer ohne Trumpf). */
   trump: boolean;
+  /** Revanche: Nach dem Spiel darf man dieselben Karten noch einmal verlangen, jeder mit dem Blatt seines rechten Nachbarn (fehlt: aus). */
+  rematch?: boolean;
 }
 export const DEFAULT_RULES: Rules = { scoring: 'genau', mustMiss: true, trump: true };
 
@@ -55,18 +57,24 @@ export interface GameState {
 /** So viele Karten kann jeder höchstens bekommen; eine bleibt für die Trumpffarbe übrig. */
 export const maxCards = (players: number): number => Math.floor(51 / players);
 
-export function createGame(o: { players: number; cards: number; dealer: number; rules: Rules; seed: number }): GameState {
-  const { players: n, cards, dealer, rules } = o;
+/** Was gegeben wird: die Hände und die aufgedeckte Karte. */
+export type Deal = Pick<GameState, 'hands' | 'trumpCard'>;
+
+/** `deal`: diese Karten statt frisch gemischter. */
+export function createGame(o: { players: number; cards: number; dealer: number; rules: Rules; seed: number; deal?: Deal }): GameState {
+  const { players: n, cards, dealer, rules, deal } = o;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`Ungültige Spielerzahl: ${n}`);
   if (!Number.isInteger(cards) || cards < 1 || cards > maxCards(n)) throw new Error(`Ungültige Kartenzahl: ${cards}`);
+  const used = deal && [...deal.hands.flat(), ...(deal.trumpCard ? [deal.trumpCard] : [])].map(cardId);
+  if (used && (deal.hands.length !== n || deal.hands.some((h) => h.length !== cards) || !!deal.trumpCard !== rules.trump || new Set(used).size !== used.length || !used.every((id) => createDeck().some((c) => cardId(c) === id)))) throw new Error('Diese Karten passen nicht zum Spiel');
   const deck = shuffle(createDeck(), createRng(o.seed));
   return {
     rules,
     dealer,
     cards,
     phase: 'bidding',
-    hands: Array.from({ length: n }, (_, i) => deck.slice(i * cards, (i + 1) * cards)),
-    trumpCard: rules.trump ? deck[n * cards]! : null,
+    hands: deal ? deal.hands.map((h) => [...h]) : Array.from({ length: n }, (_, i) => deck.slice(i * cards, (i + 1) * cards)),
+    trumpCard: deal ? deal.trumpCard : rules.trump ? deck[n * cards]! : null,
     bids: Array<null>(n).fill(null),
     won: Array<number>(n).fill(0),
     turn: (dealer + 1) % n,
@@ -76,6 +84,12 @@ export function createGame(o: { players: number; cards: number; dealer: number; 
     actions: [],
   };
 }
+
+/** Die Karten, wie sie am Anfang dieses Spiels gegeben wurden. */
+export const dealOf = (g: GameState): Deal => ({
+  hands: g.hands.map((h, s) => [...[...g.tricks.map((t) => t.plays), g.current].flatMap((plays) => plays.filter((p) => p.seat === s).map((p) => p.card)), ...h]),
+  trumpCard: g.trumpCard,
+});
 
 export const trumpOf = (g: Pick<GameState, 'trumpCard'>): Suit | null => g.trumpCard?.suit ?? null;
 

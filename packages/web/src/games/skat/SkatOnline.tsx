@@ -1,4 +1,6 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { AfterGame } from '../../components/AfterGame';
+import { skatHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type GameAction, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
@@ -17,6 +19,7 @@ import { useLobbySound } from '../../hooks';
 import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { ReizHilfe } from './ReizHilfe';
+import { skatCanRematch } from './skat-table';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
 import { RoundsField, SkatLevelSelect, ROUND_CHOICES, SkatRulesEditor, VariantChoice, loadSetup } from './SkatSetup';
@@ -167,7 +170,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer, dann mit `look`), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, waiting, act, onNext, onMore, children, ...frame }: { t: OnlineSkatTable; me: number; watch: WatchInfo; look?: Look; onLook?: (l: Look) => void; menu?: ReactNode; code: string; chip?: string; ready: number[]; waiting: number[]; act: (a: GameAction) => void; onNext: () => void; onMore: (rounds: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
+function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, waiting, act, onNext, onRematch, onMore, children, ...frame }: { t: OnlineSkatTable; me: number; watch: WatchInfo; look?: Look; onLook?: (l: Look) => void; menu?: ReactNode; code: string; chip?: string; ready: number[]; waiting: number[]; act: (a: GameAction) => void; onNext: () => void; onRematch: (on: boolean) => void; onMore: (rounds: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
   const [prefs] = useSkatPrefs();
   const [sheet, setSheet] = useState(false);
   const [help, setHelp] = useState(false);
@@ -183,6 +186,7 @@ function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, wai
         lookPicker={look !== undefined && onLook && <LookPicker players={players} out={players.flatMap((_, i) => (t.next.seatPlayers.includes(i) ? [] : [i]))} look={look} onLook={onLook} />}
         act={act}
         onNext={onNext}
+        after={<AfterGame hand={skatHand(t, me, prefs.deck)} me={me} name={(p) => players[p]!.name} wishes={t.rematch} onRematch={skatCanRematch(t) && t.next.seatPlayers.includes(me) ? onRematch : undefined} />}
         onMore={onMore}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => players[p]!.name).join(', ')}` : undefined}
         deck={prefs.deck}
@@ -215,6 +219,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
       waiting={core.waitingFor().filter((p) => p !== 0)}
       act={(a) => core.act(0, a)}
       onNext={() => core.markReady(0, t.session.games.length)}
+      onRematch={(on) => core.wishRematch(0, t.session.games.length, on)}
       onMore={(rounds) => core.more(0, rounds)}
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
@@ -261,6 +266,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
       waiting={seats.filter((h) => !players[h]!.computer && h !== st.player && st.online[h] !== false && !st.ready.includes(h))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: t.session.games.length })}
+      onRematch={(on) => send({ t: 'rematch', game: t.session.games.length, on })}
       onMore={(rounds) => send({ t: 'more', rounds })}
       leaveLabel={spectator ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}

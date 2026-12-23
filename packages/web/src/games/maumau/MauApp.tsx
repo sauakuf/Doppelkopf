@@ -1,4 +1,6 @@
 /** Mau-Mau gegen Computer an diesem Gerät, mit eigener Kopfzeile und eigenem Spielstand. */
+import { AfterGame } from '../../components/AfterGame';
+import { mauHand } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
@@ -13,11 +15,14 @@ import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop } from '../skat/useBotLoop';
+import { Loading, lazyNamed } from '../../lazy';
 import { MauBoard } from './MauBoard';
 import { MauRulesHelp } from './MauRulesHelp';
 import { MauStats, mauParty } from './MauStats';
 import { MauSetup, loadMauSetup } from './MauSetup';
-import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauComputerMove, mauDelay, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
+import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauCanRematch, mauComputerMove, mauDelay, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
+
+const MauHands = lazyNamed(() => import('./MauHands'), 'MauHands');
 
 const RULES_SEEN = 'maumau.rules.v1';
 
@@ -30,11 +35,18 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   const [open, setOpen] = useState<null | 'setup' | 'rules' | 'settings' | 'stats'>(() => (table || seenBefore(RULES_SEEN) ? null : 'rules'));
   useEffect(() => saveMauTable(table), [table]);
   usePartyStats('maumau', table && mauParty(table), false);
-  const waiting = paused || open !== null;
+  const [inHands, setInHands] = useState(false);
+  const waiting = paused || open !== null || inHands;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), mauComputerMove, (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]));
 
+  if (inHands)
+    return (
+      <Loading>
+        <MauHands onExit={() => setInHands(false)} />
+      </Loading>
+    );
   return (
     <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
@@ -50,6 +62,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
             <StammtischButton />
             <ErfolgeButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
+            <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
           </GearMenu>
         </div>
@@ -63,6 +76,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           tips={prefs.tips}
           paused={waiting}
           onLevel={(p, l) => setTable(queueMauLevel(table, p, l))}
+          after={<AfterGame hand={mauHand(table, 0, prefs.deck)} me={0} name={(p) => table.players[p]!.name} onRematch={mauCanRematch(table) ? () => setTable(mauNextGame(table, true)) : undefined} />}
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(mauPlayOn(table, n))} />}
         />
       )}

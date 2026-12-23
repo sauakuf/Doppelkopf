@@ -1,4 +1,6 @@
 /** Schwimmen online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { AfterGame } from '../../components/AfterGame';
+import { schwimmenHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
@@ -17,7 +19,7 @@ import { GameSettingsDialog } from '../GameSettingsDialog';
 import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
 import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
-import { type Action, isAlive } from './engine';
+import { type Action, canRematch, isAlive } from './engine';
 import { SchwimmenBoard } from './SchwimmenBoard';
 import { Frame } from './SchwimmenApp';
 import { SchwimmenRules } from './SchwimmenRules';
@@ -98,7 +100,7 @@ export function SchwimmenOnlineHost({ s, onLeave }: { s: HostSession; onLeave: (
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer); `waiting`: auf wen das nächste Spiel noch wartet. */
-function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; m: OnlineMatch; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, onRematch, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; m: OnlineMatch; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onRematch: (on: boolean) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [prefs] = useSkatPrefs();
   const [rules, setRules] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -134,6 +136,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLab
         tips={!!m.tips}
         act={act}
         onNext={onNext}
+        after={<AfterGame hand={schwimmenHand(m, me, prefs.deck)} me={me} name={(p) => m.players[p]!.name} wishes={m.rematch} onRematch={canRematch(m) && me >= 0 && isAlive(m.players[me]!) ? onRematch : undefined} />}
         canNext={me >= 0 && (m.winner !== null || isAlive(m.players[me]!) || !humanLeft)}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => m.players[p]!.name).join(', ')}` : undefined}
       />
@@ -160,6 +163,7 @@ function HostGame({ s, core, netError, onLeave }: { s: HostSession; core: Schwim
       waiting={core.waitingFor().filter((p) => p !== 0)}
       act={(a) => core.act(0, a)}
       onNext={() => core.markReady(0, m.no)}
+      onRematch={(on) => core.wishRematch(0, m.no, on)}
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
       onReload={() => reloadAsHost(s)}
@@ -198,6 +202,7 @@ export function SchwimmenClientGame({ s, st, onLeave }: { s: ClientSession; st: 
       waiting={(m.winner === null && playing.length ? playing : here).filter((i) => i !== me && !st.ready.includes(i))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: m.no })}
+      onRematch={(on) => send({ t: 'rematch', game: m.no, on })}
       leaveLabel={me < 0 ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}
       onReload={() => s.link.refresh()}

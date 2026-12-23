@@ -30,6 +30,9 @@ import {
 
 const SkatDaily = lazyNamed(() => import('./SkatDaily'), 'SkatDaily');
 
+const SkatHands = lazyNamed(() => import('./SkatHands'), 'SkatHands');
+const BauernHands = lazyNamed(() => import('./SkatHands'), 'BauernHands');
+
 const TUTORIAL_SEEN = 'skat.tutorial.v1';
 
 /** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
@@ -41,6 +44,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
   const [setupOpen, setSetupOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [inHands, setInHands] = useState(false);
   const [inDaily, setInDaily] = useState(false);
   const [tutorial, setTutorial] = useState<number | null>(() => (seenBefore(TUTORIAL_SEEN) ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
   useEffect(() => saveSkatTable(skat), [skat]);
@@ -64,6 +68,13 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
   const needsSetup = !current && tutorial === null;
   const dialogs = setupOpen || sheetOpen || helpOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || paused;
   const deck = prefs.deck;
+  if (inHands)
+    return (
+      <Loading>
+        {game === 'skat' ? <SkatHands onHelp={() => setHelpOpen(true)} onExit={() => setInHands(false)} /> : <BauernHands onExit={() => setInHands(false)} />}
+        {helpOpen && <ReizHilfe format={NORMAL_FORMAT} deck={deck} onClose={() => setHelpOpen(false)} />}
+      </Loading>
+    );
   const title = game === 'skat' ? 'Skat' : 'Bauernskat';
 
   return (
@@ -89,6 +100,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
                 <ErfolgeButton />
                 {game === 'skat' && <button onClick={() => setInDaily(true)}>Blatt des Tages</button>}
                 {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
+                <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
               </>
             )}
             {game === 'skat' && skat && <button onClick={() => setHelpOpen(true)}>Reizhilfe</button>}

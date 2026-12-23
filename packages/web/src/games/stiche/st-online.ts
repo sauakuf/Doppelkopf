@@ -3,7 +3,7 @@
  * jeder bekommt nur seine Sicht. Wer die Verbindung verliert, wird nach einer Abstimmung vom Computer vertreten.
  * Ohne React (testbar mit eigener Uhr).
  */
-import { type Action, type Card, botAction, createRng, matchFinished } from '@doppelkopf/stiche-engine';
+import { type Action, type Card, botAction, canRematch, createRng, matchFinished } from '@doppelkopf/stiche-engine';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import type { Look } from '../../net/protocol';
 import type { PushKind } from '../../net/push-texts';
@@ -61,6 +61,10 @@ export class StHostCore extends TableHost<StTable, Action> {
     return this.table.players;
   }
 
+  protected canRematch(): boolean {
+    return canRematch(this.table);
+  }
+
   protected present(): number[] {
     return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -77,7 +81,7 @@ export class StHostCore extends TableHost<StTable, Action> {
     const t = this.table;
     if (this.awaitsReady(t.history.length) && this.allReady()) {
       this.ready = [];
-      return this.set(stNextGame(t));
+      return this.set(stNextGame(t, this.rematchAgreed()));
     }
     if (t.more && moreAgreedIn(this.moreSession(), this.present())) {
       const { more, ...rest } = t;

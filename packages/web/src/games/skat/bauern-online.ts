@@ -9,10 +9,11 @@ import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
+import { fresh } from '../rematch';
 import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from './host-core';
 import { HIDDEN } from './skat-online';
-import { type BauernTable, BAUERN_GAMES, BAUERN_MORE_GAMES, bauernAct, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, newBauernTable } from './skat-table';
+import { type BauernTable, BAUERN_GAMES, BAUERN_MORE_GAMES, bauernAct, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, newBauernTable } from './skat-table';
 
 export const BAUERN_PLAYERS = 2;
 
@@ -41,6 +42,7 @@ export function sanitizeBauernRules(raw: unknown): BauernRules {
   const out: BauernRules = { ...BAUERN_RULES };
   if (r.scoring === 'spielwert' || r.scoring === 'einfach') out.scoring = r.scoring;
   for (const k of ['passen', 'ramsch', 'nullspiel', 'kontra'] as const) if (typeof r[k] === 'boolean') out[k] = r[k] as boolean;
+  if (r.rematch === true) out.rematch = true;
   if (!out.passen) out.ramsch = false;
   return out;
 }
@@ -109,6 +111,10 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
     return this.table.players;
   }
 
+  protected canRematch(): boolean {
+    return bauernCanRematch(this.table);
+  }
+
   protected present(): number[] {
     return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -133,7 +139,7 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
     const t = this.table;
     if (t.game.phase === 'finished' && !bauernFinished(t) && this.allReady()) {
       this.ready = [];
-      return this.set({ ...t, ...bauernNextGame(t) });
+      return this.set({ ...fresh(t), ...bauernNextGame(t, this.rematchAgreed()) });
     }
     if (t.more && moreAgreedIn(this.moreSession(), this.present())) {
       const { more, ...rest } = t;

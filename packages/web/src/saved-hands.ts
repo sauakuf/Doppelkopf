@@ -8,25 +8,26 @@ import { announcementLabel, contractLabelDu, itemLabel, partyLabel, reservationL
 import type { SharedGame } from './share';
 import { sha256Hex } from './sha256';
 
-/** So viele Blätter hebt ein Konto (oder ein Gerät ohne Konto) höchstens auf. */
+/** So viele Blätter je Spiel hebt ein Konto (oder ein Gerät ohne Konto) höchstens auf. */
 export const HANDS_MAX = 50;
 /** So viele Versuche bleiben je Blatt gespeichert, die neuesten zählen. */
 export const TRIES_MAX = 10;
 /** Ein Spiel braucht etwa 4 KB (Regeln, Karten, Züge); alles weit darüber ist kein Spiel. */
-const GAME_CHARS_MAX = 20_000;
+export const HAND_CHARS_MAX = 20_000;
 
-export interface HandTry {
+export interface HandTry<A = GameAction> {
   /** Zeitpunkt (ms). */
   t: number;
-  actions: GameAction[];
+  actions: A[];
 }
 
-export interface SavedHand {
+/** Ohne Angabe ein Doppelkopfspiel; die anderen Spiele haben ihr eigenes Format (games/saved). */
+export interface SavedHand<G extends { actions: unknown[] } = SharedGame> {
   id: string;
   /** Wann gespeichert (ms). */
   t: number;
-  game: SharedGame;
-  tries: HandTry[];
+  game: G;
+  tries: HandTry<G['actions'][number]>[];
 }
 
 /** Eine Zeile der Liste. */
@@ -80,18 +81,18 @@ export function summarize(h: SavedHand): HandSummary {
 export function cleanGame(raw: unknown): SharedGame {
   const g = raw as SharedGame;
   if (g?.v !== 1 || !SEATS.includes(g.human) || !Array.isArray(g.hands) || g.hands.length !== 4 || !Array.isArray(g.actions) || !Array.isArray(g.names) || !Array.isArray(g.levels)) throw new Error('Kein Spiel');
-  if (JSON.stringify(g).length > GAME_CHARS_MAX) throw new Error('Das Spiel ist zu groß');
+  if (JSON.stringify(g).length > HAND_CHARS_MAX) throw new Error('Das Spiel ist zu groß');
   return { v: 1, config: g.config, hands: g.hands, actions: g.actions, names: SEATS.map((s) => String(g.names[s] ?? '').slice(0, 30)), levels: SEATS.map((s) => g.levels[s] ?? null), human: g.human };
 }
 
 /** Versuche von außen: nur Listen von Zügen, höchstens `TRIES_MAX`. Ob sie passen, zeigt `summarize`. */
-export function cleanTries(raw: unknown): HandTry[] {
+export function cleanTries<A = GameAction>(raw: unknown): HandTry<A>[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter((x) => Array.isArray(x?.actions) && JSON.stringify(x.actions).length <= GAME_CHARS_MAX).map((x) => ({ t: Number(x.t) || 0, actions: x.actions as GameAction[] })).slice(-TRIES_MAX);
+  return raw.filter((x) => Array.isArray(x?.actions) && JSON.stringify(x.actions).length <= HAND_CHARS_MAX).map((x) => ({ t: Number(x.t) || 0, actions: x.actions as A[] })).slice(-TRIES_MAX);
 }
 
 /** Zwei Listen von Versuchen zusammenlegen (derselbe Zeitpunkt ist derselbe Versuch). */
-export function mergeTries(a: readonly HandTry[], b: readonly HandTry[]): HandTry[] {
+export function mergeTries<A>(a: readonly HandTry<A>[], b: readonly HandTry<A>[]): HandTry<A>[] {
   return [...a, ...b.filter((x) => !a.some((y) => y.t === x.t))].sort((x, y) => x.t - y.t).slice(-TRIES_MAX);
 }
 

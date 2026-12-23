@@ -1,3 +1,5 @@
+import { AfterGame } from '../../components/AfterGame';
+import { skatHand } from '../saved/from-table';
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
@@ -44,11 +46,12 @@ import { UpdateHint } from '../../components/UpdateHint';
 import { BACK } from '../../table-info';
 import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, roleOf } from './labels';
-import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, isSlowJob, runSkatBotJob, skatBotJob, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
+import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, skatCanRematch, isSlowJob, runSkatBotJob, skatBotJob, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
 import { computeSkatMove } from '../../bot-client';
 import { SKAT_LEVEL_LABEL } from './SkatSetup';
 import { PlayOn } from '../../components/PlayOn';
 import { LevelMenu } from '../../components/LevelMenu';
+import type { SingleGame } from '../single';
 import { useBotLoop, useLastCard } from './useBotLoop';
 import { TrickZone, shownTrick } from './TrickZone';
 import { type SkatTip, skatTip } from './skat-tips';
@@ -78,12 +81,12 @@ function bidStatus(g: GameState, s: Seat): string {
   return last.type === 'bid' ? `sagt ${last.value}` : `hält ${g.bidding.reached[s]}`;
 }
 
-const slowTable = (t: SkatTable) => {
+export const slowTable = (t: SkatTable) => {
   const job = skatBotJob(t);
   return !!job && isSlowJob(job);
 };
 /** Zug eines Computers: die stärkste Stufe rechnet im Hintergrund, damit der Tisch flüssig bleibt. */
-const skatMoveOf = (t: SkatTable) => {
+export const skatMoveOf = (t: SkatTable) => {
   const job = skatBotJob(t);
   return job && (isSlowJob(job) ? computeSkatMove(job) : runSkatBotJob(job));
 };
@@ -105,13 +108,7 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
   const board = { table, act: (a: GameAction) => setTable(skatAct(table, a)), deck, onHelp, paused };
   if (daily) return <SkatBoard {...board} single={daily} onNext={daily.onGameEnd} />;
   // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
-  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
-}
-
-/** Ein Spiel für sich statt einer Liste: eigene Überschrift und eigener Knopf am Ende. */
-export interface SingleGame {
-  title: string;
-  endLabel: string;
+  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} after={<AfterGame hand={skatHand(table, 0, deck)} me={0} name={(p) => table.session.players[p]!.name} onRematch={skatCanRematch(table) ? () => setTable(skatNextGame(table, true)) : undefined} />} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
 }
 
 export interface SkatBoardProps {
@@ -146,10 +143,12 @@ export interface SkatBoardProps {
   /** Gegen Computer: Stärke eines Computers für das nächste Geben vormerken (Menü neben dem Namen). */
   onLevel?: (player: number, level: SkatBotLevel) => void;
   single?: SingleGame;
+  /** Weitere Knöpfe nach dem Spiel (Blatt speichern, Revanche). */
+  after?: ReactNode;
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel, single, paused }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel, single, after, paused }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -281,6 +280,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
             {single ? single.title : table.session.finished ? `Liste beendet nach ${table.session.games.length} Spielen` : `Spiel ${gameNo} von ${totalDeals(table.session)}`}
           </span>
           <UpdateHint />
+          {table.next.rematch && <span>Revanche: gleiche Karten</span>}
           {!dealerPlays && (!watching || spectator) && <span>{table.session.players[table.session.dealer]?.name} gibt und setzt aus</span>}
           {g.config.bockFactor > 1 && <span className="badge kontra">Bock ×{g.config.bockFactor}</span>}
           {g.config.forceRamsch && <span className="badge">Ramschrunde</span>}
@@ -380,7 +380,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
               {tip && <span className="small" role="status">{tip.text}</span>}
             </div>
           )}
-          <ActionPanel table={table} me={me} spectator={spectator} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} endLabel={single?.endLabel} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} tips={advice} />
+          <ActionPanel table={table} me={me} spectator={spectator} act={act} onNext={onNext} onMore={onMore} nextLabel={nextLabel} endLabel={single?.endLabel} after={after} picked={picked} handDeclare={handDeclare} setHandDeclare={setHandDeclare} deck={deck} name={name} onNew={onNew} onSheet={onSheet} tips={advice} />
           {locked && myTurn && <p className="blocked">Nach der Ansage kurz gesperrt</p>}
           {!watching && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
             {hand.map((c) => {
@@ -425,6 +425,7 @@ function ActionPanel({
   onMore,
   nextLabel,
   endLabel,
+  after,
   picked,
   handDeclare,
   setHandDeclare,
@@ -447,6 +448,7 @@ function ActionPanel({
   onMore?: (rounds: number) => void;
   nextLabel?: string;
   endLabel?: string;
+  after?: ReactNode;
   picked: string[];
   handDeclare: boolean;
   setHandDeclare: (v: boolean) => void;
@@ -497,6 +499,7 @@ function ActionPanel({
               </button>
             )}
             {onSheet && <button onClick={onSheet}>Spielliste</button>}
+            {after}
           </div>
         )}
       </div>

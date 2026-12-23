@@ -23,6 +23,7 @@ export function sanitizeRules(raw: unknown): Rules {
   const out = { ...DEFAULT_RULES };
   if ((LIVES as readonly unknown[]).includes(r.lives)) out.lives = r.lives as number;
   for (const k of ['dealerChoice', 'fire', 'allLoseAt31'] as const) if (typeof r[k] === 'boolean') out[k] = r[k] as boolean;
+  if (r.rematch === true) out.rematch = true;
   return out;
 }
 

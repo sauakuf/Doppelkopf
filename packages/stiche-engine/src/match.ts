@@ -1,4 +1,4 @@
-import { type GameState, type Rules, createGame, maxCards } from './game.js';
+import { type GameState, type Rules, createGame, dealOf, maxCards } from './game.js';
 
 /** Wie sich die Kartenzahl von Spiel zu Spiel ändert. */
 export type Course = 'hoch' | 'runter' | 'hoch-runter';
@@ -54,6 +54,22 @@ export function nextGame<M extends Match>(m: M, seed: number): M {
   const record: GameRecord = { cards: g.cards, dealer: g.dealer, bids: g.bids.map((b) => b!), won: g.won, scores: g.scores };
   const done: M = { ...m, history: [...m.history, record], totals: m.totals.map((t, i) => t + g.scores![i]!) };
   return matchFinished(done) ? done : dealNext(done, seed);
+}
+
+/** Kann es nach diesem Spiel eine Revanche geben (Hausregel)? */
+export const canRematch = (m: Match): boolean => !!m.rules.rematch && !!m.game.scores && !matchFinished(m);
+
+/**
+ * Revanche: Beendetes Spiel eintragen und dieselben Karten noch einmal geben, jeder bekommt das Blatt seines rechten
+ * Nachbarn. Sie kommt als zusätzliches Spiel in den Plan, der danach weitergeht wie vorher.
+ */
+export function rematchGame<M extends Match>(m: M, seed: number): M {
+  if (!canRematch(m)) return m;
+  const at = m.history.length + 1;
+  const { hands, trumpCard } = dealOf(m.game);
+  const longer = { ...m, plan: [...m.plan.slice(0, at), m.game.cards, ...m.plan.slice(at)] };
+  const next = nextGame(longer, seed);
+  return { ...next, game: createGame({ players: hands.length, cards: m.game.cards, dealer: next.game.dealer, rules: m.rules, seed, deal: { hands: hands.map((_, i) => hands[(i + hands.length - 1) % hands.length]!), trumpCard } }) };
 }
 
 /** Nach dem Ende noch `games` Spiele: Der Plan läuft von vorn weiter, der Stand bleibt. */

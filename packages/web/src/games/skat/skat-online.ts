@@ -16,7 +16,7 @@ import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from './host-core';
-import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob, skatAct, skatBotJob, skatLastCard, skatNextGame, skatPlayOn, startGame } from './skat-table';
+import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob, skatAct, skatBotJob, skatCanRematch, skatLastCard, skatNextGame, skatPlayOn, startGame } from './skat-table';
 
 /**
  * Höchstzahl Menschen je Variante: normales Skat vier (zu viert setzt der Geber aus), Skat zu fünft fünf. Freie Plätze
@@ -57,6 +57,7 @@ export function sanitizeSkatRules(raw: unknown): RuleSet {
   const pick = <K extends keyof RuleSet>(k: K, allowed: readonly RuleSet[K][]) => {
     if (allowed.includes(r[k] as RuleSet[K])) out[k] = r[k] as RuleSet[K];
   };
+  if (r.rematch === true) out.rematch = true;
   pick('scoring', ['seeger-fabian', 'einfach']);
   pick('kontraWho', ['alle', 'gereizt']);
   pick('kontraUntil', ['erste-karte', 'eigene-karte']);
@@ -189,6 +190,15 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
     return this.table.session.players;
   }
 
+  protected canRematch(): boolean {
+    return skatCanRematch(this.table);
+  }
+
+  /** Wer zu viert ausgesetzt hat, wird nicht gefragt. */
+  protected override played(): number[] {
+    return super.played().filter((p) => this.table.next.seatPlayers.includes(p));
+  }
+
   protected present(): number[] {
     return this.table.session.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -232,7 +242,7 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
       this.ready = [];
       // Wer gerade vertreten wird, hat dieses Spiel nicht selbst gespielt.
       const standInGames = t.session.players.map((_, i) => (t.standInGames?.[i] ?? 0) + (t.standIns.includes(i) ? 1 : 0));
-      return this.set({ ...skatNextGame(t), standIns: t.standIns, standInGames });
+      return this.set({ ...skatNextGame(t, this.rematchAgreed()), standIns: t.standIns, standInGames });
     }
     if (t.session.more && moreAgreedIn(t.session, this.present())) {
       this.ready = [];

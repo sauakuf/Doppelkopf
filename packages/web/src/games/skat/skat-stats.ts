@@ -5,7 +5,7 @@
  * Wiederholung erhalten.
  */
 import { type RatingEntry, type Ratings, applyRating, rateTable } from '@doppelkopf/engine';
-import { type Declaration, type GameReport, type SessionState, type SkatBotLevel, unbookedPart } from '@doppelkopf/skat-engine';
+import { type Declaration, type GameReport, type SessionState, type SkatBotLevel, ratedSession, unbookedPart } from '@doppelkopf/skat-engine';
 import { readJson, writeJson } from '../../storage';
 
 const ARCHIVE_KEY = 'skat.archive.v1';
@@ -127,7 +127,8 @@ export function recordSkatList(s: SessionState, me: number, levels: readonly Ska
   const entry = archiveEntry(unbookedPart(s), skatKeys(s, me, levels), online, now);
   const archive = [entry, ...loadSkatArchive()].slice(0, ARCHIVE_MAX).map((l, i) => (i < REPORTS_MAX ? l : { ...l, reports: undefined }));
   writeJson(ARCHIVE_KEY, archive);
-  writeJson(RATING_KEY, addListToBook(loadSkatRatings(), entry).book);
+  // Bei einer Revanche kannten die Menschen alle Karten, Computer nicht: Mit Computern am Tisch zählt die Liste dann nicht.
+  if (ratedSession(unbookedPart(s))) writeJson(RATING_KEY, addListToBook(loadSkatRatings(), entry).book);
 }
 
 /** Kennzeichen einer Liste: Zeitpunkt des ersten Spiels und Namen (reicht, um Doppelzählungen zu vermeiden). */

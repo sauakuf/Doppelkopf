@@ -27,6 +27,8 @@ export interface SessionGame {
   report: GameReport;
   /** Welcher Tischspieler (Index in `players`) auf Spielsitz 0, 1, 2 … saß. */
   seatPlayers: number[];
+  /** Revanche: gespielt mit den Karten des Spiels davor. */
+  rematch?: boolean;
 }
 
 export interface SessionState {
@@ -54,6 +56,8 @@ export interface SessionState {
 export interface NextGame {
   config: GameConfig;
   seatPlayers: number[];
+  /** Revanche: dieselben Karten wie eben. */
+  rematch?: boolean;
 }
 
 export function createSession(
@@ -139,10 +143,16 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
     ramschDeals,
     dealer: (s.dealer + 1) % n,
     dealsDone,
-    games: [...s.games, { report, seatPlayers: next.seatPlayers }],
+    games: [...s.games, { report, seatPlayers: next.seatPlayers, ...(next.rematch ? { rematch: true } : {}) }],
     finished: dealsDone >= totalDeals(s),
   };
 }
+
+/**
+ * Zählt die Liste für die Rangliste? Nicht, wenn bei einer Revanche Computer am Tisch saßen: Die Menschen kannten dann
+ * alle Karten, die Computer nicht.
+ */
+export const ratedSession = (s: Pick<SessionState, 'games' | 'players'>): boolean => !(s.games.some((g) => g.rematch) && s.players.some((p) => p.computer));
 
 /** Doch weiterspielen: Eine beendete Liste geht um `rounds` Runden weiter; Stand, Geber und offene Bockrunden bleiben. */
 export function extendSession(s: SessionState, rounds: number): SessionState {

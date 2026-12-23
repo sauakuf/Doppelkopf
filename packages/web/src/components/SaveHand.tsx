@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import type { SharedGame } from '../share';
+import type { AnyGame } from '../games/saved/types';
 import { handsAccount, saveHand } from '../saved-hands-store';
 
 /** Knopf nach dem Spiel: das genaue Spiel merken, um es später noch einmal zu spielen. */
-export function SaveHandButton({ game }: { game: () => SharedGame }) {
+export function SaveHandButton({ game }: { game: () => AnyGame | Promise<AnyGame> }) {
   const [state, setState] = useState<'neu' | 'läuft' | 'fertig'>('neu');
   const [note, setNote] = useState('');
   const save = async () => {
     setState('läuft');
     try {
-      const { where, error } = await saveHand(game());
+      const { where, error } = await saveHand(await game());
       const place = where === 'server' ? 'Auf dem Server gespeichert' : handsAccount() ? `Vorerst auf diesem Gerät gespeichert (${error ?? 'Server nicht erreichbar'})` : 'Auf diesem Gerät gespeichert';
       setNote(`${place}. Nochmal spielen: Zahnrad → „Gespeicherte Blätter“.`);
       setState('fertig');

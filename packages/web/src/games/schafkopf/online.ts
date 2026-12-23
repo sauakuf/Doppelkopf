@@ -9,10 +9,11 @@ import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
+import { fresh } from '../rematch';
 import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from '../skat/host-core';
 import { HIDDEN } from '../skat/skat-online';
-import { type SchafkopfTable, act, botDelay, botJob, isSlowJob, lastCard, newTable, nextGame, playOn, runBotJob } from './table';
+import { type SchafkopfTable, act, botDelay, botJob, canRematch, isSlowJob, lastCard, newTable, nextGame, playOn, runBotJob } from './table';
 
 export const SCHAFKOPF_PLAYERS = 4;
 
@@ -74,6 +75,10 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
     return this.table.session.players;
   }
 
+  protected canRematch(): boolean {
+    return canRematch(this.table);
+  }
+
   protected present(): number[] {
     return this.table.session.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -103,7 +108,7 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
     const t = this.table;
     if (t.game.phase === 'finished' && !t.session.finished && this.allReady()) {
       this.ready = [];
-      return this.set({ ...t, ...nextGame(t) });
+      return this.set({ ...fresh(t), ...nextGame(t, this.rematchAgreed()) });
     }
     if (t.session.more && moreAgreedIn(t.session, this.present())) {
       this.ready = [];

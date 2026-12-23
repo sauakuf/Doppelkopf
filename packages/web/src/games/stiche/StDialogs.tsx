@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { type Course, type Rules, type Scoring, BOT_LEVELS, MAX_PLAYERS, MIN_PLAYERS, SCORINGS, TOP_CARDS, coursePlan, topCards } from '@doppelkopf/stiche-engine';
 import { Dialog } from '../../components/Dialog';
+import { RematchCheck } from '../../components/Rematch';
 import { Check, Select, labelled } from '../../components/Field';
 import { signed } from '../../format';
 import { LEVEL_LABEL, points } from './StBoard';
@@ -57,6 +58,7 @@ export function OptionsFields({ o, humans = 1, onChange }: { o: StOptions; human
       <Check checked={o.rules.trump} hint="aus: immer ohne Trumpf" onChange={(trump) => rule({ trump })}>
         Trumpf wird aufgedeckt
       </Check>
+      <RematchCheck checked={o.rules.rematch} more="Sie kommt als zusätzliches Spiel zur Partie dazu" onChange={(rematch) => rule({ rematch })} />
       <details className="rules-help">
         <summary>So geht Stiche ansagen</summary>
         <StRulesText rules={o.rules} plan={coursePlan(o.course, top)} />

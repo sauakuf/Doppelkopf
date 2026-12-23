@@ -36,6 +36,8 @@ export interface RuleSet {
   kontra: boolean;
   /** Grundwert von Wenz, Geier und Solo (Rufspiel, Schneider, Schwarz und Laufende zählen je 10). */
   soloValue: 20 | 50;
+  /** Revanche: Nach dem Spiel darf man dieselben Karten noch einmal verlangen, jeder mit dem Blatt seines rechten Nachbarn (fehlt: aus). */
+  rematch?: boolean;
 }
 
 export const DEFAULT_RULES: RuleSet = { geier: false, allPass: 'neu', kontra: true, soloValue: 50 };

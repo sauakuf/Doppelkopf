@@ -1,3 +1,5 @@
+import { AfterGame } from '../../components/AfterGame';
+import { bauernHand } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { useRoundLog } from '../../erfolge-log';
@@ -27,13 +29,14 @@ import { kontraPause, useKontra, useTableFeel, useTableNews } from '../table-fee
 import { bauernNews } from './bauern-news';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus } from './labels';
-import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernBotMove, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
+import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernBotMove, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
 import { BAUERN_LEVEL_LABEL } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
 import { TipBar, useTip } from '../TipBar';
 import { bauernTip } from './bauern-tips';
 import { TrickZone, shownTrick } from './TrickZone';
+import type { SingleGame } from '../single';
 import { useBotLoop, useLastCard } from './useBotLoop';
 import { Select } from '../../components/Field';
 import { signed } from '../../format';
@@ -83,6 +86,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, tips, o
       tips={tips}
       // Neue Stärke gilt erst ab dem nächsten Geben.
       opponentTools={<LevelMenu name={BAUERN_BOT_NAME} level={table.level} pending={table.pendingLevel} levels={BAUERN_BOT_LEVELS} labels={BAUERN_LEVEL_LABEL} onPick={(l) => setTable(queueBauernLevel(table, l))} />}
+      after={<AfterGame hand={bauernHand(table, 0, deck)} me={0} name={() => BAUERN_BOT_NAME} onRematch={bauernCanRematch(table) ? () => setTable(bauernNextGame(table, true)) : undefined} />}
       end={<PlayOnAlone onNew={onNew} onMore={(n) => setTable(bauernPlayOn(table, n))} />}
     />
   );
@@ -108,10 +112,14 @@ export interface BauernBoardProps {
   opponentTools?: ReactNode;
   /** Knöpfe nach dem Ende der Partie. */
   end: ReactNode;
+  /** Weitere Knöpfe nach dem Spiel (Blatt speichern, Revanche). */
+  after?: ReactNode;
+  /** Ein Spiel für sich (gespeichertes Blatt): eigene Überschrift und eigener Knopf am Ende. */
+  single?: SingleGame;
 }
 
 /** Der Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, kontraWait = false, deck, tips = false, opponentTools, end, paused }: BauernBoardProps) {
+export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, kontraWait = false, deck, tips = false, opponentTools, end, after, single, paused }: BauernBoardProps) {
   const g = table.game;
   const other = otherBauernSeat(me);
   const name = useCallback((s: number) => (s === me ? 'Du' : opponent), [me, opponent]);
@@ -149,12 +157,15 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
         <KontraBanner banner={banner} />
         <div className="skat-info" aria-live="polite">
           <span>
-            {bauernFinished(table) ? `Partie beendet nach ${table.history.length} Spielen` : `Spiel ${table.history.length + 1}${table.games ? ` von ${table.games}` : ''}`}
+            {single ? single.title : bauernFinished(table) ? `Partie beendet nach ${table.history.length} Spielen` : `Spiel ${table.history.length + 1}${table.games ? ` von ${table.games}` : ''}`}
           </span>
           <UpdateHint />
-          <span>
-            Stand: Du {minus(table.totals[me])} · {opponent} {minus(table.totals[other])}
-          </span>
+          {table.again && <span>Revanche: gleiche Karten</span>}
+          {!single && (
+            <span>
+              Stand: Du {minus(table.totals[me])} · {opponent} {minus(table.totals[other])}
+            </span>
+          )}
           {contract && <span className="contract">{contract}</span>}
           {g.kontra.map((k, i) => (
             <span key={i} className={`badge ${k === 'kontra' ? 'kontra' : 're'}`}>
@@ -187,7 +198,7 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
           trickNo={g.phase === 'playing' ? Math.min(g.tricks.length + 1, 16) : null}
         />
         <div className={`me ${nudge ? 'nudge' : ''}`}>
-          <BauernPanel table={table} me={me} act={act} onNext={onNext} nextLabel={nextLabel} deck={deck} name={name} end={end} />
+          <BauernPanel table={table} me={me} act={act} onNext={onNext} nextLabel={nextLabel} deck={deck} name={name} end={end} after={after} endLabel={single?.endLabel} />
           {tips && myTurn && !kontraWait && <TipBar tip={tip} onAsk={() => setTip(bauernTip(g, me, deck))} />}
           <div className="stacks mine" role="group" aria-label="Deine Stapel">
             {g.stacks[me]!.map((st, i) => {
@@ -242,7 +253,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
   );
 }
 
-function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end }: Pick<BauernBoardProps, 'table' | 'act' | 'onNext' | 'nextLabel' | 'deck' | 'end'> & { me: BauernSeat; name: (s: number) => string }) {
+function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end, after, endLabel }: Pick<BauernBoardProps, 'table' | 'act' | 'onNext' | 'nextLabel' | 'deck' | 'end' | 'after'> & { endLabel?: string; me: BauernSeat; name: (s: number) => string }) {
   const g = table.game;
   const other = otherBauernSeat(me);
   if (bauernFinished(table)) {
@@ -268,8 +279,9 @@ function BauernPanel({ table, me, act, onNext, nextLabel, deck, name, end }: Pic
         <p className="small">Für dich: {signed(r.scores[me])}.</p>
         <div className="row">
           <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
-            {nextLabel ?? (over ? 'Partie abschließen' : 'Nächstes Spiel')}
+            {nextLabel ?? endLabel ?? (over ? 'Partie abschließen' : 'Nächstes Spiel')}
           </button>
+          {after}
         </div>
       </div>
     );

@@ -8,14 +8,15 @@ import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { randomSeed } from '../../table-logic';
+import type { RematchWishes } from '../rematch';
 import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from '../skat/host-core';
 import { HIDDEN } from '../skat/skat-online';
-import { type Action, type Match, applyAction, isAlive, nextRound } from './engine';
+import { type Action, type Match, applyAction, canRematch, isAlive, nextRound, rematchRound } from './engine';
 import { botAction } from './bot';
 import { type Setup, botDelay, botMove, fastForward, newMatch } from './table';
 
-export interface OnlineMatch extends Match, TableExtras {
+export interface OnlineMatch extends Match, TableExtras, RematchWishes {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
 }
@@ -28,7 +29,7 @@ export function viewFor(m: OnlineMatch, p: number): OnlineMatch {
   const r = m.round;
   const hide = (cs: readonly unknown[]) => cs.map(() => HIDDEN);
   const hands = r.phase === 'finished' ? r.hands : r.hands.map((h, i) => (i === p ? h : hide(h)));
-  return { ...m, seed: 0, round: { ...r, hands, extra: hide(r.extra), stock: hide(r.stock) } };
+  return { ...m, seed: 0, round: { ...r, hands, extra: hide(r.extra), stock: hide(r.stock), deal: r.phase === 'finished' ? r.deal : undefined } };
 }
 
 /** Tischstand für einen Zuschauer: alle Hände offen (nie Stapel und zweites Päckchen), oder genau die Sicht eines Sitzes. */
@@ -66,6 +67,15 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
     return this.table.players;
   }
 
+  protected canRematch(): boolean {
+    return canRematch(this.table);
+  }
+
+  /** Ausgeschiedene schauen nur zu. */
+  protected override played(): number[] {
+    return super.played().filter((p) => isAlive(this.table.players[p]!));
+  }
+
   protected present(): number[] {
     const { players, winner } = this.table;
     const here = players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
@@ -91,7 +101,8 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
     if (m.round.phase === 'finished' && this.allReady()) {
       this.ready = [];
       const humanLeft = m.players.some((pl, i) => isAlive(pl) && (!pl.computer || m.standIns.includes(i)));
-      const next = m.winner === null && !humanLeft ? fastForward(m) : nextRound(m, randomSeed());
+      const { rematch: _, ...rest } = m;
+      const next = m.winner === null && !humanLeft ? fastForward(rest) : this.rematchAgreed() ? rematchRound(rest, randomSeed()) : nextRound(rest, randomSeed());
       return this.set(withExtras({ ...next, standIns: m.standIns }, m));
     }
     this.publish((p) => viewFor(m, p), this.attention(), () => this.schedule(), (look) => watchView(m, look));
