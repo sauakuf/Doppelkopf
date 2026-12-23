@@ -62,11 +62,12 @@ export function MauRulesText({ rules: r, deck }: { rules: MauRules; deck: SkatDe
   );
 }
 
-export function MauRulesHelp({ rules, deck, onClose }: { rules: MauRules; deck: SkatDeck; onClose: () => void }) {
+export function MauRulesHelp({ rules, deck, onClose, onPractice }: { rules: MauRules; deck: SkatDeck; onClose: () => void; onPractice?: () => void }) {
   return (
     <Dialog title="So geht Mau-Mau" onClose={onClose}>
       <MauRulesText rules={rules} deck={deck} />
       <div className="row end sticky-foot">
+        {onPractice && <button onClick={onPractice}>Übungsspiel starten</button>}
         <button className="primary" onClick={onClose}>
           Verstanden
         </button>
