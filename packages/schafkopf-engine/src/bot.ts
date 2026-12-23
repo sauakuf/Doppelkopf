@@ -5,11 +5,12 @@
 import { type Card, cardId, sameCard } from '@doppelkopf/skat-engine';
 import { legalContracts, calledAce, contractRank, followSuit, modeOf } from './rules.js';
 import { legalKontra, legalPlays } from './game.js';
-import { type World, EYES, bits, cardAt, cardIndex, cloneWorld, partyEyes, partyTricks, playIn, playOut, policy, solve, tableFor } from './sim.js';
+import { type World, EYES, bits, cardAt, cardIndex, cloneWorld, partyEyes, partyTricks, playIn, playOut, policy, tableFor } from './sim.js';
+import { newSearch, searchNodes, solveFast } from './solver.js';
 import { type Contract, type GameAction, type GameState, type Seat, HAND_SIZE, PLAYERS, SEATS, SK_SUITS } from './types.js';
 
-export type SchafkopfLevel = 'leicht' | 'mittel' | 'schwer';
-export const SCHAFKOPF_LEVELS: readonly SchafkopfLevel[] = ['leicht', 'mittel', 'schwer'];
+export type SchafkopfLevel = 'leicht' | 'mittel' | 'schwer' | 'profi';
+export const SCHAFKOPF_LEVELS: readonly SchafkopfLevel[] = ['leicht', 'mittel', 'schwer', 'profi'];
 
 interface Tuning {
   /** Probeverteilungen beim Ansagen und je Karte (0: eine Karte nach Faustregel). */
@@ -17,13 +18,21 @@ interface Tuning {
   play: number;
   /** Ab so vielen Karten je Hand wird das Endspiel genau gerechnet. */
   exact: number;
+  /** Statt dessen mit dem schnellen Löser: höchstens so viele Stellungen je Zug, ab `deep` Karten je Hand. */
+  nodes?: number;
+  deep?: number;
+  /** Aus so vielen Verteilungen je Probespiel wird eine gezogen, die zu den gelegten Karten passt. */
+  fit?: number;
+  /** So wahrscheinlich ist eine Karte, die nicht der Faustregel entspricht (die Faustregel: 1). */
+  odd?: number;
   /** Nötige Gewinnchance der eigenen Seite für Kontra und Re. */
   kontra: number;
 }
-const TUNING: Record<SchafkopfLevel, Tuning> = {
+export const SCHAFKOPF_TUNING: Record<SchafkopfLevel, Tuning> = {
   leicht: { bid: 10, play: 0, exact: 0, kontra: 2 },
   mittel: { bid: 24, play: 16, exact: 0, kontra: 0.92 },
   schwer: { bid: 80, play: 160, exact: 3, kontra: 0.9 },
+  profi: { bid: 80, play: 80, exact: 0, kontra: 0.9, nodes: 1.5e6, deep: 8, fit: 4, odd: 0.4 },
 };
 /** Nötiger erwarteter Gewinn je Mitspieler (in Grundtarifen), um statt „weiter“ ein Spiel anzusagen. */
 const BID_MARGIN = { ruf: 0.15, solo: 0.6 };
@@ -153,13 +162,74 @@ function utility(g: GameState, w: World, me: Seat, eyes: number): number {
 
 function finishWorld(g: GameState, w: World, me: Seat, exact: boolean): number {
   if (!w.ramsch && !isTout(g.contract!) && exact) {
-    const eyes = solve(w);
+    newSearch();
+    const eyes = solveFast(w);
     // Alle bzw. keine Augen heißt so gut wie immer schwarz.
     const v = payoff(g.contract!, g.config.rules.soloValue / 10, eyes, eyes === 120 ? HAND_SIZE : eyes === 0 ? 0 : 1);
     return (w.party >> me) & 1 ? v : -v;
   }
   playOut(w);
   return utility(g, w, me, partyEyes(w));
+}
+
+/** Augen, mit denen die Zwischenergebnisse zählen, wenn nur gefragt wird, zwischen welchen Grenzen das Spiel endet. */
+const TYPICAL = [18, 46, 74, 102];
+
+/** Wert der Welt bei bestem Spiel aller, aus Sicht von `me`; null, wenn es zu lange dauert. */
+function deepValue(g: GameState, w: World, me: Seat, nodes: number, spent: { nodes: number }): number | null {
+  const ask = (alpha?: number, beta?: number): number => {
+    const v = solveFast(w, Math.max(1, nodes - spent.nodes), alpha, beta);
+    spent.nodes += searchNodes();
+    return v;
+  };
+  const c = g.contract!;
+  const worth = (eyes: number) => {
+    const v = payoff(c, g.config.rules.soloValue / 10, eyes, eyes === 120 ? HAND_SIZE : eyes === 0 ? 0 : 1);
+    return (w.party >> me) & 1 ? v : -v;
+  };
+  if (isTout(c)) {
+    const v = ask(119, 120);
+    return v < 0 ? null : worth(v >= 120 ? 120 : 90);
+  }
+  if (Math.max(...w.hands.map((h) => bits(h).length)) <= 5) {
+    const v = ask();
+    return v < 0 ? null : worth(v);
+  }
+  const main = ask(60, 61);
+  if (main < 0) return null;
+  const won = main >= 61;
+  const side = won ? ask(90, 91) : ask(30, 31);
+  return side < 0 ? null : worth(TYPICAL[won ? (side >= 91 ? 3 : 2) : side >= 31 ? 1 : 0]!);
+}
+
+/** Wie gut passt eine Verteilung zu den Karten, die die anderen bisher gelegt haben? */
+function likelihood(g: GameState, me: Seat, hands: readonly number[], odd: number): number {
+  const all = allTricks(g);
+  const full = hands.slice();
+  for (const p of all.flatMap((t) => t.plays)) full[p.seat]! |= 1 << cardIndex(p.card);
+  const w: World = { ...worldOf({ ...g, tricks: [], currentTrick: null, called: false, turn: all[0]!.leader }, full), eyes: [0, 0, 0, 0], tricks: [0, 0, 0, 0] };
+  let l = 1;
+  for (const p of all.flatMap((t) => t.plays)) {
+    const c = cardIndex(p.card);
+    if (p.seat !== me && policy(w) !== c) l *= odd;
+    playIn(w, c);
+  }
+  return l;
+}
+
+/** Eine Verteilung aus `tune.fit` Versuchen, bevorzugt eine, die zu den gelegten Karten passt. */
+function likelyHands(g: GameState, me: Seat, tune: Tuning, rng: () => number): number[] {
+  const n = tune.fit ?? 1;
+  let pick = sampleHands(g, me, rng);
+  if (n < 2 || (!g.tricks.length && !g.currentTrick?.plays.length)) return pick;
+  let sum = likelihood(g, me, pick, tune.odd!);
+  for (let i = 1; i < n; i++) {
+    const h = sampleHands(g, me, rng);
+    const l = likelihood(g, me, h, tune.odd!);
+    sum += l;
+    if (rng() * sum < l) pick = h;
+  }
+  return pick;
 }
 
 function chooseCard(g: GameState, me: Seat, tune: Tuning, rng: () => number): Card {
@@ -169,17 +239,35 @@ function chooseCard(g: GameState, me: Seat, tune: Tuning, rng: () => number): Ca
   const moves = legal.map(cardIndex);
   const sums = moves.map(() => 0);
   const exact = g.hands[me]!.length <= tune.exact;
-  for (let i = 0; i < tune.play; i++) {
-    const w = worldOf(g, sampleHands(g, me, rng));
+  const spent = { nodes: 0 };
+  const deep = !!tune.nodes && !g.ramsch && g.hands[me]!.length <= tune.deep!;
+  let worlds = 0;
+  for (; worlds < tune.play; worlds++) {
+    const w = worldOf(g, likelyHands(g, me, tune, rng));
+    if (deep) {
+      newSearch();
+      const values: number[] = [];
+      for (const c of moves) {
+        const n = cloneWorld(w);
+        playIn(n, c);
+        const v = deepValue(g, n, me, tune.nodes!, spent);
+        if (v === null) break;
+        values.push(v);
+      }
+      if (values.length < moves.length) break;
+      values.forEach((v, j) => (sums[j]! += v));
+      continue;
+    }
     moves.forEach((c, j) => {
       const n = cloneWorld(w);
       playIn(n, c);
       sums[j]! += finishWorld(g, n, me, exact);
     });
   }
+  if (!worlds) return chooseCard(g, me, { ...tune, nodes: 0 }, rng);
   // Bei Gleichstand die kleinere Karte behalten bzw. die billigere legen.
   const t = tableFor(modeOf(g.contract));
-  const score = (j: number) => sums[j]! / tune.play - (EYES[moves[j]!]! + t.cost[moves[j]!]!) / 5000;
+  const score = (j: number) => sums[j]! / worlds - (EYES[moves[j]!]! + t.cost[moves[j]!]!) / 5000;
   let best = 0;
   for (let j = 1; j < moves.length; j++) if (score(j) > score(best)) best = j;
   return cardAt(moves[best]!);
@@ -243,7 +331,7 @@ function winChance(g: GameState, me: Seat, n: number, rng: () => number): number
 /** Nächste Aktion von Sitz `seat`, oder null, wenn er nicht am Zug ist. */
 export function schafkopfBotAction(g: GameState, seat: Seat, level: SchafkopfLevel, rng: () => number): GameAction | null {
   if (g.turn !== seat) return null;
-  const tune = TUNING[level];
+  const tune = SCHAFKOPF_TUNING[level];
   if (g.phase === 'bidding') return chooseBid(g, seat, tune, rng);
   if (g.phase !== 'playing') return null;
   const [say] = legalKontra(g, seat);

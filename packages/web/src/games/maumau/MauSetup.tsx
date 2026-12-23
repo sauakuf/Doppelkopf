@@ -10,7 +10,7 @@ import { MAU_HANDS, MAU_PLAYERS, type MauRules, mauPacks } from './engine';
 import { type MauLevel, MAU_LEVELS } from './bot';
 import { type MauOptions, MAU_GAMES, sanitizeMauOptions } from './mau-table';
 
-export const MAU_LEVEL_LABEL: Record<MauLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
+export const MAU_LEVEL_LABEL: Record<MauLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer', profi: 'Profi' };
 
 const SETUP_KEY = 'maumau.setup.v1';
 export const loadMauSetup = (): MauOptions => sanitizeMauOptions(readJson(SETUP_KEY));

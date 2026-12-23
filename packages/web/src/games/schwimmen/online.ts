@@ -3,6 +3,8 @@
  * Teilnehmer = Sitz. Freie Plätze übernehmen Computer. Sind alle Menschen ausgeschieden, wird die Partie gleich zu Ende
  * gerechnet. Ohne React (testbar mit eigener Uhr).
  */
+import { computerMove } from '../../bot-client';
+import { isSlowTable } from '../computer-move';
 import { createRng } from '@doppelkopf/skat-engine';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
@@ -134,6 +136,7 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
     const ms = botDelay(this.table);
     const { turn, log } = this.table.round;
     if (ms < 0) return this.onTimeout(turn, () => this.apply(botAction(this.table, turn!, 'mittel', createRng(this.table.seed + log.length * 7919))));
+    if (isSlowTable('schwimmen', this.table)) return this.laterMove(computerMove('schwimmen', this.table), ms * this.tempo, (a) => this.apply(a));
     this.later(ms * this.tempo, () => {
       const a = botMove(this.table);
       if (a) this.apply(a);

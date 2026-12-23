@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@doppelkopf/skat-engine';
 import { type MauAction, type MauCard, type MauRules, type MauState, MAU_RULES, applyMau, canSayMau, createMauGame, handPoints, isActionCard, legalMauPlays, mauId, topCard } from '../src/games/maumau/engine';
-import { type MauLevel, mauBotAction } from '../src/games/maumau/bot';
+import { type MauLevel, MAU_PROFI, mauBotAction, mauSlots } from '../src/games/maumau/bot';
 import { mauFinished, mauLeaders, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, sanitizeMauOptions, sanitizeMauRules } from '../src/games/maumau/mau-table';
 
 const card = (id: string): MauCard => {
@@ -174,10 +174,41 @@ describe('Mau-Mau: Computer', () => {
     expect(wins('schwer', 'mittel', 120)).toBeGreaterThan(0.5);
   });
 
+  it('Profi spielt mit allen Regeln und Spielerzahlen zu Ende', () => {
+    const { samples } = MAU_PROFI;
+    MAU_PROFI.samples = 10;
+    for (let seed = 0; seed < 32; seed++) {
+      const bit = (i: number) => ((seed >> i) & 1) === 1;
+      botGame(Array.from({ length: 2 + (seed % 5) }, (_, i) => (i % 2 ? 'mittel' : 'profi')), seed, { stackSevens: bit(0), playAfterSeven: bit(1), jackOnJack: bit(2), playDrawn: bit(3), nineReverses: bit(4), aceAgain: !bit(0), handSize: 5 + (seed % 3) });
+    }
+    MAU_PROFI.samples = samples;
+  });
+
+  it('Profi merkt sich, wer nicht bedienen konnte, und irrt sich dabei fast nie', () => {
+    let known = 0;
+    let wrong = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const rng = createRng(seed);
+      let g = createMauGame(MAU_RULES, 2 + (seed % 3), 0, seed);
+      while (g.winner === null) {
+        g = applyMau(g, mauBotAction(g, g.turn!, 'mittel', rng)!);
+        mauSlots(g).forEach((slots, p) => {
+          expect(slots).toHaveLength(g.hands[p]!.length);
+          for (const slot of slots) if (slot.length) known++;
+          // Zu jeder Ausschlussliste muss es genug passende Karten auf der Hand geben.
+          for (const slot of slots) if (slot.length && !g.hands[p]!.some((c) => c.rank === 'B' || !slot.some((b) => b.suit === c.suit || b.rank === c.rank))) wrong++;
+        });
+      }
+    }
+    expect(known).toBeGreaterThan(500);
+    // Welche Karte jemand gelegt hat, ist manchmal geraten.
+    expect(wrong / known).toBeLessThan(0.01);
+  });
+
   it('entscheidet nicht nach fremden Karten', () => {
     const g = createMauGame(MAU_RULES, 3, 2, 5);
     const other = { ...g, hands: [g.hands[0]!, g.hands[2]!, g.hands[1]!] };
-    for (const level of ['leicht', 'mittel'] as const) expect(mauBotAction(g, 0, level, createRng(3))).toEqual(mauBotAction(other, 0, level, createRng(3)));
+    for (const level of ['leicht', 'mittel', 'profi'] as const) expect(mauBotAction(g, 0, level, createRng(3))).toEqual(mauBotAction(other, 0, level, createRng(3)));
   });
 });
 

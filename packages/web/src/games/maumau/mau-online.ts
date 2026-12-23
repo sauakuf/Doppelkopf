@@ -2,6 +2,8 @@
  * Mau-Mau online für 2 bis 6 Teilnehmer: Menschen auf den ersten Plätzen, freie Plätze spielen Computer.
  * Wie bei Skat spielt der Gastgeber oder der Server, jeder bekommt nur seine Sicht (`mauView`). Ohne React.
  */
+import { computerMove } from '../../bot-client';
+import { isSlowTable } from '../computer-move';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
@@ -129,9 +131,11 @@ export class MauHostCore extends TableHost<MauTable, MauAction> {
     this.stop();
     const ms = mauDelay(this.table);
     if (ms < 0) return this.onTimeout(this.table.game.turn, () => this.playFor(this.table.game.turn!));
+    const apply = (a: MauAction) => this.set(mauAct(this.table, a));
+    if (isSlowTable('maumau', this.table)) return this.laterMove(computerMove('maumau', this.table), ms * this.tempo, apply);
     this.later(ms * this.tempo, () => {
       const a = mauComputerMove(this.table);
-      if (a) this.set(mauAct(this.table, a));
+      if (a) apply(a);
     });
   }
 }

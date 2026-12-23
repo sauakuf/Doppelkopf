@@ -3,6 +3,7 @@ import { type BidAdvice, type GameAction as SkatAction, type GameState as SkatSt
 import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import type { GameAction as SchafkopfAction } from '@doppelkopf/schafkopf-engine';
 import { type SchafkopfJob, runBotJob as runSchafkopfJob } from './games/schafkopf/table';
+import { type ComputerGame, type ComputerGames, isSlowTable, runComputerMove } from './games/computer-move';
 import { type GameReview, gameReview } from './review';
 import { type Chances, type ChoiceKind, soloChances } from './win-chance';
 
@@ -91,6 +92,12 @@ export function computeSkatMove(job: SkatBotJob): Promise<SkatAction | null> {
 /** Computerzug beim Schafkopf (im Worker). */
 export function computeSchafkopfMove(job: SchafkopfJob): Promise<SchafkopfAction | null> {
   return viaWorker({ schafkopf: job }, orNull(() => runSchafkopfJob(job)));
+}
+
+/** Computerzug in Bauernskat, Mau-Mau, Schwimmen und „Stiche ansagen“: die stärkste Stufe im Worker, sonst direkt. */
+export function computerMove<G extends ComputerGame>(game: G, table: ComputerGames[G][0]): ComputerGames[G][1] | null | Promise<ComputerGames[G][1] | null> {
+  const direct = () => runComputerMove(game, table);
+  return isSlowTable(game, table) ? viaWorker({ computer: game, table }, orNull(direct)) : direct();
 }
 
 /** Empfehlung beim Reizen (im Worker). */

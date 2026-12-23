@@ -14,13 +14,15 @@ import { usePartyStats } from '../PartyStats';
 import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
+import { computerMove } from '../../bot-client';
+import { isSlowTable } from '../computer-move';
 import { useBotLoop } from '../skat/useBotLoop';
 import { Loading, lazyNamed } from '../../lazy';
 import { MauBoard } from './MauBoard';
 import { MauRulesHelp } from './MauRulesHelp';
 import { MauStats, mauParty } from './MauStats';
 import { MauSetup, loadMauSetup } from './MauSetup';
-import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauCanRematch, mauComputerMove, mauDelay, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
+import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauCanRematch, mauDelay, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
 
 const MauHands = lazyNamed(() => import('./MauHands'), 'MauHands');
 
@@ -39,7 +41,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   const waiting = paused || open !== null || inHands;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), mauComputerMove, (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]));
+  useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), (t) => computerMove('maumau', t), (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]), (t) => isSlowTable('maumau', t));
 
   if (inHands)
     return (

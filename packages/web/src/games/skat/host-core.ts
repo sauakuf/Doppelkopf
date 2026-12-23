@@ -28,6 +28,8 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
   /** Wartezeit der Computer (Faktor auf die Standard-Pausen, 0 in Tests). */
   tempo = 1;
   private timer: unknown = null;
+  /** Zählt die Planungen: Ein im Hintergrund gerechneter Zug gilt nur für den Stand, für den er bestellt war. */
+  private plan = 0;
   private subs: (() => void)[] = [];
 
   constructor(
@@ -131,6 +133,7 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
   stop() {
     if (this.timer !== null) this.clock.clear(this.timer);
     this.timer = null;
+    this.plan++;
   }
 
   protected set(t: T) {
@@ -150,6 +153,19 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
       this.timer = null;
       f();
     }, ms);
+  }
+
+  /** Nach der Pause `ms` ziehen; der Zug darf solange noch im Hintergrund gerechnet werden. */
+  protected laterMove(move: A | null | Promise<A | null>, ms: number, apply: (a: A) => void) {
+    if (!(move instanceof Promise)) {
+      if (move) this.later(ms, () => apply(move));
+      return;
+    }
+    const until = Date.now() + ms;
+    const { plan } = this;
+    void move.then((a) => {
+      if (a && this.plan === plan) this.later(Math.max(0, until - Date.now()), () => apply(a));
+    });
   }
 
   /**

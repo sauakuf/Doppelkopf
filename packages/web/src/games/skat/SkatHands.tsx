@@ -1,11 +1,13 @@
 /** Gespeicherte Blätter für Skat und Bauernskat. */
 import { type BauernAction, type GameAction, BAUERN_BOT_LEVELS, SKAT_BOT_LEVELS } from '@doppelkopf/skat-engine';
+import { computerMove } from '../../bot-client';
+import { isSlowTable } from '../computer-move';
 import { GameHands, type HandTable } from '../saved/GameHands';
 import { kontraPause } from '../table-feel';
 import { BauernBoard } from './BauernScreen';
 import { SkatBoard, skatMoveOf, slowTable } from './SkatScreen';
 import { skatCardSrc } from './cards';
-import { type BauernTable, type SkatTable, bauernBotMove, bauernDelay, bauernLastCard, botDelay, skatLastCard } from './skat-table';
+import { type BauernTable, type SkatTable, bauernDelay, bauernLastCard, botDelay, skatLastCard } from './skat-table';
 
 const skat = (onHelp: () => void): HandTable<SkatTable, GameAction> => ({
   kind: 'skat',
@@ -24,7 +26,8 @@ const bauernskat: HandTable<BauernTable, BauernAction> = {
   title: 'Bauernskat',
   levels: BAUERN_BOT_LEVELS,
   cardSrc: skatCardSrc,
-  bot: bauernBotMove,
+  bot: (t) => computerMove('bauernskat', t),
+  slow: (t) => isSlowTable('bauernskat', t),
   delay: (t, tempo, block) => kontraPause(t.game.actions, block, bauernDelay(t.game) * tempo),
   last: bauernLastCard,
   board: ({ opponent, ...p }) => <BauernBoard {...p} opponent={opponent} end={null} />,

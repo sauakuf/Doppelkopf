@@ -3,13 +3,14 @@
  *
  * `leicht` schätzt seine Stiche nach Faustregel und spielt danach. `mittel` und `schwer` verteilen die unbekannten Karten
  * viele Male zufällig (passend zu dem, was man weiß), spielen jede Möglichkeit mit derselben Faustregel zu Ende und nehmen
- * die mit den meisten Punkten.
+ * die mit den meisten Punkten. `profi` baut dabei einen Suchbaum auf (Information Set Monte Carlo Tree Search): Aus den
+ * Probespielen lernt er für jeden am Tisch, welche Karten sich lohnen, statt allen nur die Faustregel zu unterstellen.
  */
 import { type Card, RANKS, SUITS, cardId, strength } from './cards.js';
 import { type Action, type GameState, legalBids, legalPlays, scoreOf, trumpOf } from './game.js';
 
-export type BotLevel = 'leicht' | 'mittel' | 'schwer';
-export const BOT_LEVELS: readonly BotLevel[] = ['leicht', 'mittel', 'schwer'];
+export type BotLevel = 'leicht' | 'mittel' | 'schwer' | 'profi';
+export const BOT_LEVELS: readonly BotLevel[] = ['leicht', 'mittel', 'schwer', 'profi'];
 
 export const BOT_TUNING = {
   mittel: { samples: 6, fit: 1, spite: 0 },
@@ -18,6 +19,8 @@ export const BOT_TUNING = {
    * `spite`: So viel zählen die Punkte der anderen (Durchschnitt) gegen die eigenen.
    */
   schwer: { samples: 120, fit: 4, spite: 0.3 },
+  /** `samples`: Verteilungen, `runs`: Durchläufe je Verteilung, `explore`: wie gern Neues probiert wird. */
+  profi: { samples: 1000, fit: 4, spite: 0.3, runs: 4, explore: 0.5 },
 };
 
 type Rng = () => number;
@@ -171,7 +174,77 @@ function deal(k: Knowledge, sizes: readonly number[], seat: number, rng: Rng): n
   }
 }
 
-function think(g: GameState, seat: number, rng: Rng, tuning: { samples: number; fit: number; spite: number }): Action {
+/** Stelle im Suchbaum: was nach einer Folge von Karten herauskam. */
+interface Node {
+  kids: Map<number, Node>;
+  visits: number;
+  /** Wie oft die Karte erlaubt war. */
+  seen: number;
+  /** Summe des Nutzens für den, der die Karte gelegt hat. */
+  total: number;
+}
+const newNode = (): Node => ({ kids: new Map(), visits: 0, seen: 0, total: 0 });
+
+/** Ein Durchlauf: im Baum nach bisherigem Erfolg, dahinter nach der Faustregel. */
+function explore(root: Node, s: Sim, trump: number, utility: (won: readonly number[]) => number[], weight: number): void {
+  const n = s.hands.length;
+  const hands = s.hands.map((h) => h.slice());
+  const won = s.won.slice();
+  const path: { node: Node; seat: number }[] = [];
+  let table = s.table.slice();
+  let leader = s.leader;
+  let node: Node | null = root;
+  while (table.length || hands[leader]!.length) {
+    while (table.length < n) {
+      const seat = (leader + table.length) % n;
+      const hand = hands[seat]!;
+      const need = s.bids[seat]! - won[seat]!;
+      let c = -1;
+      if (node && hand.length > 1) {
+        const follow = table.length ? hand.filter((x) => suitOf(x) === suitOf(table[0]!)) : hand;
+        const legal = follow.length ? follow : hand;
+        let top = -Infinity;
+        const fresh: number[] = [];
+        for (const x of legal) {
+          const kid = node.kids.get(x);
+          if (!kid) {
+            fresh.push(x);
+            continue;
+          }
+          kid.seen++;
+          const v = kid.total / kid.visits + weight * Math.sqrt(Math.log(kid.seen) / kid.visits);
+          if (v > top) [c, top] = [x, v];
+        }
+        let kid: Node;
+        if (fresh.length) {
+          // Zuerst die Karte der Faustregel, dann die übrigen.
+          const rule = ruleCard(hand, table, n, trump, need);
+          c = fresh.includes(rule) ? rule : fresh[(node.visits * 7) % fresh.length]!;
+          kid = newNode();
+          kid.seen = 1;
+          node.kids.set(c, kid);
+        } else kid = node.kids.get(c)!;
+        path.push({ node: kid, seat });
+        node = fresh.length ? null : kid;
+      } else c = hand.length > 1 ? ruleCard(hand, table, n, trump, need) : hand[0]!;
+      hand.splice(hand.indexOf(c), 1);
+      table.push(c);
+    }
+    let best = 0;
+    for (let i = 1; i < n; i++) if (beats(table[i]!, table[best]!, trump)) best = i;
+    leader = (leader + best) % n;
+    won[leader]!++;
+    table = [];
+  }
+  const u = utility(won);
+  root.visits++;
+  for (const p of path) {
+    p.node.visits++;
+    p.node.total += u[p.seat]!;
+  }
+}
+
+function think(g: GameState, seat: number, rng: Rng, tuning: { samples: number; fit: number; spite: number; runs?: number; explore?: number }): Action {
   const n = g.hands.length;
   const trump = g.trumpCard ? SUITS.indexOf(trumpOf(g)!) : -1;
   const k = knowledge(g, seat);
@@ -184,6 +257,7 @@ function think(g: GameState, seat: number, rng: Rng, tuning: { samples: number; 
   const sizes = g.hands.map((h) => h.length);
   const leader = g.current[0]?.seat ?? (bidding ? (g.dealer + 1) % n : seat);
   const table = g.current.map((p) => toInt(p.card));
+  const roots = options.map(newNode);
   for (let s = 0; options.length > 1 && s < tuning.samples; s++) {
     let hands: number[][] = [];
     let bestFit = Infinity;
@@ -194,6 +268,24 @@ function think(g: GameState, seat: number, rng: Rng, tuning: { samples: number; 
       if (miss < bestFit) [bestFit, hands] = [miss, h];
     }
     const bids = g.bids.map((b, i) => b ?? Math.round(estimateTricks(hands[i]!, trump, n)));
+    if (tuning.runs) {
+      const utility = (won: readonly number[]) => {
+        const scores = won.map((w, p) => scoreOf(g.rules, bids[p]!, w) / 10);
+        const sum = scores.reduce((a, b) => a + b);
+        return scores.map((x) => x - (tuning.spite * (sum - x)) / (n - 1));
+      };
+      for (let r = 0; r < tuning.runs; r++) {
+        // Beim Ansagen kommen alle Zahlen reihum dran, beim Spielen steckt der erste Zug im Baum.
+        const i = bidding ? (s * tuning.runs + r) % options.length : 0;
+        if (bidding) bids[seat] = options[i]!;
+        explore(roots[i]!, { hands, table, leader, won: g.won, bids }, trump, (won) => {
+          const u = utility(won);
+          if (bidding) value[i]! += u[seat]!;
+          return u;
+        }, tuning.explore!);
+      }
+      continue;
+    }
     options.forEach((o, i) => {
       if (bidding) bids[seat] = o;
       const won = playOut({ hands, table, leader, won: g.won, bids }, trump, bidding ? null : o);
@@ -202,6 +294,7 @@ function think(g: GameState, seat: number, rng: Rng, tuning: { samples: number; 
       value[i]! += scoreOf(g.rules, bids[seat]!, won[seat]!) - (tuning.spite * others) / (n - 1);
     });
   }
+  if (tuning.runs && options.length > 1) options.forEach((o, i) => (value[i] = bidding ? value[i]! / Math.max(1, roots[i]!.visits) : (roots[0]!.kids.get(o)?.visits ?? 0)));
   const best = options[value.indexOf(Math.max(...value))]!;
   return bidding ? { type: 'bid', seat, tricks: best } : { type: 'play', seat, card: cardId(fromInt(best)) };
 }

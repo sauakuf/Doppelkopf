@@ -97,8 +97,8 @@ export function botJob(t: SchafkopfTable): SchafkopfJob | null {
 }
 
 export const runBotJob = (j: SchafkopfJob): GameAction | null => schafkopfBotAction(j.game, j.seat, j.level, createRng(j.seed));
-/** Die stärkste Stufe rechnet im Hintergrund. */
-export const isSlowJob = (j: SchafkopfJob): boolean => j.level === 'schwer';
+/** Die stärksten Stufen rechnen im Hintergrund. */
+export const isSlowJob = (j: SchafkopfJob): boolean => j.level === 'schwer' || j.level === 'profi';
 
 /** Ein Mensch ist mit seiner letzten Karte am Zug: der einzig mögliche Zug. Sonst null. */
 export function lastCard(t: SchafkopfTable): GameAction | null {
