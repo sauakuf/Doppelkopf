@@ -89,3 +89,11 @@ export function moveTo<T>(list: readonly T[], id: T, target: T): T[] {
   out.splice(to, 0, id);
   return out;
 }
+
+/** Spiele neben Doppelkopf: Fehlkarten einer fertig sortierten Hand farbenübergreifend nach Wert ordnen (`ranks` von hoch nach niedrig). */
+export function sideByValue<C extends { suit: string; rank: string }>(sorted: readonly C[], isTrump: (c: C) => boolean, ranks: readonly string[]): C[] {
+  const side = sorted.filter((c) => !isTrump(c));
+  const suits = [...new Set(side.map((c) => c.suit))];
+  const key = (c: C) => ranks.indexOf(c.rank) * 10 + suits.indexOf(c.suit);
+  return [...sorted.filter(isTrump), ...side.sort((a, b) => key(a) - key(b))];
+}

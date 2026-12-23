@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { readJson, readText, writeJson, writeText } from '../../storage';
 import type { SkatDeck } from './cards';
 
@@ -22,7 +22,7 @@ export function loadGameChoice(): GameChoice {
 
 export const saveGameChoice = (g: GameChoice): void => writeText(GAME_KEY, g);
 
-/** Kartengröße am Skat- und Bauernskat-Tisch. */
+/** Kartengröße am Tisch (alle Spiele außer Doppelkopf, das hat eigene Handkarten-Formen). */
 export type CardSize = 'normal' | 'gross' | 'sehrgross';
 export const CARD_SIZES: readonly { id: CardSize; name: string }[] = [
   { id: 'normal', name: 'Normal' },
@@ -52,14 +52,30 @@ export function loadSkatPrefs(): SkatPrefs {
   return { deck: r.deck === 'deutsch' ? 'deutsch' : DEFAULT.deck, tempo: r.tempo === 'ruhig' || r.tempo === 'schnell' ? r.tempo : DEFAULT.tempo, tips: r.tips !== false, bidInput: r.bidInput === true, bidAdvice: r.bidAdvice === true, cardSize: CARD_SIZES.find((x) => x.id === r.cardSize)?.id ?? DEFAULT.cardSize };
 }
 
+/** Gemeinsamer Stand für alle Bausteine: Ändert der Dialog etwas, sieht es der Tisch sofort. */
+let current = DEFAULT;
+let savedText: string | null | undefined;
+const listeners = new Set<() => void>();
+function snapshot(): SkatPrefs {
+  const text = readText(PREFS_KEY);
+  if (text !== savedText) {
+    savedText = text;
+    current = loadSkatPrefs();
+  }
+  return current;
+}
+function updateSkatPrefs(p: Partial<SkatPrefs>): void {
+  current = { ...snapshot(), ...p };
+  writeJson(PREFS_KEY, current);
+  // Lässt sich nichts speichern, bleibt der alte Text stehen und die Änderung gilt bis zum Neuladen.
+  savedText = readText(PREFS_KEY);
+  listeners.forEach((l) => l());
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
 export function useSkatPrefs(): [SkatPrefs, (p: Partial<SkatPrefs>) => void] {
-  const [prefs, setPrefs] = useState(loadSkatPrefs);
-  const update = useCallback((p: Partial<SkatPrefs>) => {
-    setPrefs((old) => {
-      const n = { ...old, ...p };
-      writeJson(PREFS_KEY, n);
-      return n;
-    });
-  }, []);
-  return [prefs, update];
+  return [useSyncExternalStore(subscribe, snapshot, snapshot), updateSkatPrefs];
 }

@@ -43,3 +43,6 @@
   .sw-others .sw-seat { width: calc((100% - 18px) / 4); }
   .schwimmen .me > .sw-seat .seatinfo { position: static; }
 }
+/* Beim Tauschen braucht man Mitte und Hand zugleich: Die Hand klebt nicht unten, sonst deckt sie auf kleinen Bildschirmen die Mitte zu. */
+.table.schwimmen .me { position: static; }
+@media (max-width: 600px) { .sw-seat.own > .seatinfo { flex-direction: row; padding: 2px 10px; } }
