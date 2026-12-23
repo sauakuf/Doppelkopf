@@ -13,6 +13,7 @@ import { FriendsDialog } from './Friends';
 import { LEVEL_LABEL } from './Setup';
 import { type LobbyMode, LobbyModeCtx } from './LobbyMode';
 import type { OnlineSession } from './Online';
+import { StammtischDay } from './StammtischDay';
 import { TextShareButton } from './Share';
 import { LobbyWatchers } from './Watchers';
 
@@ -67,6 +68,8 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const link = tableLink(s.code, s.cfg);
   const friendsAt = friendsServer(s.cfg);
   const [inviting, setInviting] = useState(false);
+  const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
+  const [day, setDay] = useState(false);
 
   if (edit) {
     const Editor = lobbies[edit.game];
@@ -88,6 +91,12 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
       </LobbyModeCtx.Provider>
     );
   }
+  if (day && account)
+    return (
+      <div className="app">
+        <StammtischDay account={account} group={view.id} name={view.name} onClose={() => setDay(false)} />
+      </div>
+    );
   const mine = p?.by === names[me];
   return (
     <div className="app">
@@ -103,6 +112,11 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
           ))}
         </ol>
         <LobbyWatchers info={watch} />
+        {member && account && (
+          <div className="row">
+            <button onClick={() => setDay(true)}>Tagesrückblick</button>
+          </div>
+        )}
         {me >= 0 && !member && (view.closed ? <p className="small">Du bist als Gast hier. Der Stammtisch ist geschlossen, neue Mitglieder kommen gerade nicht dazu.</p> : <BecomeMember s={s} />)}
         <h3 className="sub">Spiel und Hausregeln</h3>
         <p>
