@@ -4,6 +4,7 @@ import { type Account, liga, loadAccount, login, loginLink, saveAccount } from '
 import { RatingChart, RatingTable, fmtRating as fmt } from './RatingView';
 import { seriesStyle, type SeriesStyle } from './LineChart';
 import { Select } from './Field';
+import { DeleteAccount, PrivacyLink } from './AccountPrivacy';
 
 interface Member {
   id: string;
@@ -101,6 +102,9 @@ export function AccountSetup({ serverUrl, suggestedName, onDone, intro }: { serv
         </button>
       </div>
       {error && <p className="small error">{error}</p>}
+      <p className="small">
+        Was der Server speichert und wie du das Konto wieder löschst: <PrivacyLink server={serverUrl} />
+      </p>
     </div>
   );
 }
@@ -141,6 +145,7 @@ function LoggedIn({ account, onLogout, game }: { account: Account; onLogout: () 
             <button onClick={() => void navigator.clipboard?.writeText(loginLink(account))}>Anmeldelink kopieren</button>
             <button onClick={onLogout}>Auf diesem Gerät abmelden</button>
           </div>
+          <DeleteAccount account={account} onDone={onLogout} />
         </div>
       )}
       {error && <p className="small error">{error}</p>}

@@ -15,6 +15,15 @@ export class LeagueError extends Error {
   }
 }
 
+/** Zeichen für Codes und Nummern, ohne leicht verwechselbare. */
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+export function randomCode(n: number): string {
+  const b = new Uint8Array(n);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => ABC[x % ABC.length]).join('');
+}
+
 /** Die Apps kommen von einem anderen Ursprung: Jeder darf die Antwort lesen. */
 export const CORS = { 'access-control-allow-origin': '*' };
 
@@ -27,7 +36,7 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 /** Datum und Uhrzeit in deutscher Zeit. */
 export const shortTime = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
 
-/** Übersichtsseite für den Betreiber im Aussehen der App. */
+/** Eigene Seite des Servers im Aussehen der App (Übersichten für den Betreiber, Datenschutz, Kontolöschung). */
 export function adminPage(title: string, width: number, css: string, body: string): Response {
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Doppelkopf · ${title}</title>
 <link rel="stylesheet" href="/fonts/fonts.css"><style>

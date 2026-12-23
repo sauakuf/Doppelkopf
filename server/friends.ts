@@ -193,6 +193,12 @@ export class Friends {
     return this.list(me);
   }
 
+  /** Konto gelöscht: auch bei den anderen austragen (die eigenen Einträge löscht `League.deleteAccount`). */
+  forget(id: string): void {
+    for (const t of ['friends', 'invite_mutes']) this.sql.exec(`DELETE FROM ${t} WHERE other = ?`, id);
+    for (const t of ['friend_requests', 'invites']) this.sql.exec(`DELETE FROM ${t} WHERE sender = ?1 OR target = ?1`, id);
+  }
+
   // ---------- Geräte ----------
 
   /**
