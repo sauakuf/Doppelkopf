@@ -32,6 +32,7 @@ import { faceSrc } from '../../table-info';
 import { sideByValue } from '../../sort';
 import { GameCardMark } from '../GameCardMark';
 import type { SingleGame } from '../single';
+import type { Practice } from '../PracticeParts';
 import { useTableFeel } from '../table-feel';
 import { tricksText, useStNews } from './st-news';
 import type { StTable } from './st-table';
@@ -84,9 +85,11 @@ export interface StBoardProps {
   after?: ReactNode;
   /** Ein Spiel für sich (gespeichertes Blatt): eigene Überschrift und eigener Knopf am Ende. */
   single?: SingleGame;
+  /** Übungsspiel: Erklärung über der Hand, vorgeschlagene Ansage oder Karte und eigenes Ende. */
+  practice?: Practice & { bid: number | null };
 }
 
-export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet, nextLabel, tips = false, onLevel, end, after, single, paused }: StBoardProps) {
+export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet, nextLabel, tips = false, onLevel, end, after, single, practice, paused }: StBoardProps) {
   const g = table.game;
   const n = g.hands.length;
   const prefs = useContext(PrefsCtx);
@@ -112,7 +115,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
   const showingLast = g.current.length === 0 && !!last;
   const plays = showingLast ? last.plays : g.current;
   const best = showingLast || prefs.highlightHighest ? winningIndex(plays, trump) : null;
-  const nudge = useTableFeel({ mine: myTurn, declaring: g.phase === 'bidding', step, won: g.won[me] ?? 0, events: { game: gameNo, laid: g.tricks.reduce((n, t) => n + t.plays.length, g.current.length), tricks: g.tricks.length, over: g.phase === 'finished' }, paused });
+  const nudge = useTableFeel({ mine: myTurn, declaring: g.phase === 'bidding', step, won: g.won[me] ?? 0, events: { game: gameNo, laid: g.tricks.reduce((n, t) => n + t.plays.length, g.current.length), tricks: g.tricks.length, over: g.phase === 'finished' }, paused: paused || !!practice });
   const sorted = spectator ? [] : sortHand(g.hands[me]!, trump);
   const hand = prefs.sideSort === 'wert' ? sideByValue(sorted, (c) => c.suit === trump, RANKS) : sorted;
 
@@ -205,6 +208,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
           </p>
         </div>
         <div className={`me ${spectator ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
+          {practice?.hint}
           <div className="st-mine">
             <div className={`seatinfo ${g.turn === pov ? 'active' : ''}`}>
               <b>{name(pov)}</b>
@@ -225,8 +229,8 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
               </div>
             )}
           </div>
-          {g.phase === 'bidding' && myTurn && <BidPanel g={g} me={me} act={act} tip={tip?.type === 'bid' ? tip.tricks : null} />}
-          {g.scores && <ResultPanel table={table} me={me} name={name} onNext={onNext} onSheet={onSheet} nextLabel={nextLabel} end={end} after={after} single={single} />}
+          {g.phase === 'bidding' && myTurn && <BidPanel g={g} me={me} act={act} tip={tip?.type === 'bid' ? tip.tricks : (practice?.bid ?? null)} />}
+          {g.scores && <ResultPanel table={table} me={me} name={name} onNext={onNext} onSheet={onSheet} nextLabel={nextLabel} end={end} after={after} single={single} practiceEnd={practice?.end} />}
           {openHand(pov, true)}
           {spectator && <div className="sitout">{lookPicker}</div>}
           {!spectator && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
@@ -237,7 +241,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
               return (
                 <button
                   key={id}
-                  className={`card ${playable ? 'playable' : ''} ${up ? 'lifted' : ''} ${tip?.type === 'play' && tip.card === id ? 'tip' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
+                  className={`card ${playable ? 'playable' : ''} ${up ? 'lifted' : ''} ${(tip?.type === 'play' && tip.card === id) || practice?.cards.includes(id) ? 'tip' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
                   aria-label={`${cardLabel(c)}${up ? ', angehoben: noch einmal tippen zum Legen' : ''}`}
                   disabled={!playable}
                   onClick={() => onCard(c)}
@@ -280,7 +284,7 @@ function BidPanel({ g, me, act, tip }: { g: GameState; me: number; act: (a: Acti
   );
 }
 
-function ResultPanel({ table, me, name, onNext, onSheet, nextLabel, end, after, single }: Pick<StBoardProps, 'table' | 'onNext' | 'onSheet' | 'nextLabel' | 'end' | 'after' | 'single'> & { me: number; name: (s: number) => string }) {
+function ResultPanel({ table, me, name, onNext, onSheet, nextLabel, end, after, single, practiceEnd }: Pick<StBoardProps, 'table' | 'onNext' | 'onSheet' | 'nextLabel' | 'end' | 'after' | 'single'> & { practiceEnd?: ReactNode; me: number; name: (s: number) => string }) {
   const g = table.game;
   const over = matchFinished(table);
   // Nach dem Eintragen steckt das Spiel schon im Stand.
@@ -334,7 +338,9 @@ function ResultPanel({ table, me, name, onNext, onSheet, nextLabel, end, after, 
           ))}
         </tbody>
       </table>
-      {over ? (
+      {practiceEnd ? (
+        practiceEnd
+      ) : over ? (
         <>
           {end}
           <div className="row">

@@ -7,7 +7,7 @@ import { type LiveLink, reconnecting } from '../net/reconnect';
 import { hidden } from '../net/useHostRoom';
 import { type HostEndpoint, type NetConfig, joinHost, openHost } from '../net/transport';
 import { type OnlineChoice, loadOnline, saveOnline } from '../online-choice';
-import { CARD_GAMES, type CardGame, type Look, canWatch, newRoomCode, normalizeCode } from '../net/protocol';
+import { CARD_GAMES, type CardGame, type Look, newRoomCode, normalizeCode } from '../net/protocol';
 import { friendsServer } from '../friends';
 import { FriendsButton, FriendsDialog } from './Friends';
 import { type TableLink, parseTableLink } from '../table-link';
@@ -276,13 +276,11 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join()}>
           Beitreten
         </button>
-        {canWatch(game) && (
-          <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join(true)}>
-            Zuschauen
-          </button>
-        )}
+        <button disabled={!name || code.length !== 6 || !!busy || serverMissing} onClick={() => void join(true)}>
+          Zuschauen
+        </button>
       </div>
-      {canWatch(game) && <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. Du siehst alle Karten oder nur die einer Person, und alle am Tisch sehen, dass du zuschaust.</p>}
+      <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. {game === 'bauernskat' ? 'Du siehst dieselben Karten wie die beiden am Tisch' : 'Du siehst alle Karten oder nur die einer Person'}, und alle am Tisch sehen, dass du zuschaust.</p>
       <p className="small">Du hast einen Link bekommen? Tippe ihn einfach an, oder füge ihn hier statt des Codes ein.</p>
       {!name && <p className="small">Gib zuerst deinen Namen ein.</p>}
       {busy && <p className="small">{busy}</p>}

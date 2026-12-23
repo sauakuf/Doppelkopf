@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BAUERN_RULES, type BauernSeat, bauernBotAction, cardId, createRng, legalBauernPlays } from '@doppelkopf/skat-engine';
 import { HostRoom } from '../src/net/room';
@@ -5,12 +7,13 @@ import { SecretTable, type SocketLike } from '../src/net/secret-table';
 import { buffered } from '../src/net/transport';
 import type { ToClient } from '../src/net/protocol';
 import { BauernHostCore, KONTRA_MS, type OnlineBauernTable, bauernView, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../src/games/skat/bauern-online';
+import { BauernBoard } from '../src/games/skat/BauernScreen';
 
 const RULES = { ...BAUERN_RULES, kontra: false };
 const last = (got: ToClient[]) => [...got].reverse().find((m) => m.t === 'state') as Extract<ToClient, { t: 'state' }> | undefined;
 const tableOf = (got: ToClient[]) => last(got)!.table as unknown as OnlineBauernTable;
 
-function guestLink(room: HostRoom, name = 'Anna', token = 'a') {
+function guestLink(room: HostRoom, name = 'Anna', token = 'a', hello: object = {}) {
   const toHost: ((m: unknown) => void)[] = [];
   const toGuest: ((m: unknown) => void)[] = [];
   const closers: (() => void)[] = [];
@@ -19,7 +22,7 @@ function guestLink(room: HostRoom, name = 'Anna', token = 'a') {
   room.attach(buffered({ send: (m) => toGuest.forEach((f) => f(m)), listen: (cb) => toHost.push(cb), onClose: (cb) => closers.push(cb), close }));
   toGuest.push((m) => got.push(m as ToClient));
   const send = (m: unknown) => toHost.forEach((f) => f(m));
-  send({ t: 'hello', name, token });
+  send({ t: 'hello', name, token, ...hello });
   return { got, send, close };
 }
 
@@ -189,6 +192,142 @@ describe('Bauernskat online: Ablauf', () => {
     expect(core.table.standIns).toEqual([]);
     expect(core.table.players[1]!.computer).toBe(false);
     expect(tableOf(back.got).history).toHaveLength(1);
+  });
+});
+
+describe('Bauernskat online: Zuschauen', () => {
+  const cardsIn = (x: unknown) => new Set([...JSON.stringify(x).matchAll(/"suit":"(\w+)","rank":"(\w+)"/g)].map((m) => `${m[1]}-${m[2]}`));
+
+  it('Zuschauer sehen in jedem Moment genau dasselbe wie die Spieler, egal wessen Karten sie verlangen', () => {
+    const s = setup();
+    const ben = guestLink(s.room, 'Ben', 'b', { watch: true });
+    expect(ben.got[0]).toEqual({ t: 'welcome', player: -1, game: 'bauernskat' });
+    let states = 0;
+    s.core.subscribe(() => {
+      for (const look of ['all', 0, 1]) {
+        ben.send({ t: 'look', look });
+        expect(tableOf(ben.got)).toEqual(tableOf(s.anna.got));
+      }
+      const g = s.core.table.game;
+      if (g.phase === 'finished') return;
+      // Was noch verdeckt liegt, steht nirgends in der Nachricht (Karo 7 ist der Platzhalter).
+      const sent = cardsIn(last(ben.got));
+      for (const st of g.stacks.flat()) if (st.bottom && !st.bottomOpen && cardId(st.bottom) !== cardId({ suit: 'karo', rank: '7' })) expect(sent).not.toContain(`${st.bottom.suit}-${st.bottom.rank}`);
+      states++;
+    });
+    playGame(s);
+    expect(states).toBeGreaterThan(20);
+    expect(last(s.anna.got)!.watchers).toEqual([{ name: 'Ben', look: 1 }]);
+  });
+
+  it('Zuschauer lösen nichts aus und gehen, wenn das Zuschauen ausgeschaltet wird', () => {
+    const { core, room } = setup();
+    const ben = guestLink(room, 'Ben', 'b', { watch: true });
+    const before = core.table;
+    const seat = before.game.turn!;
+    ben.send({ t: 'act', action: { type: 'declare', seat, kind: 'herz' } });
+    expect(core.table).toBe(before);
+    room.setWatchAllowed(false);
+    expect(ben.got.at(-1)).toMatchObject({ t: 'bye' });
+  });
+
+  it('die Anzeige spricht Zuschauer nie als Spieler an', () => {
+    const s = setup();
+    const show = () => {
+      const t = bauernView(s.core.table);
+      const html = renderToStaticMarkup(createElement(BauernBoard, { table: t, watched: 'Till', opponent: 'Anna', act: () => {}, onNext: () => {}, deck: 'franzoesisch', kontraWait: !!t.kontraWait }));
+      expect(html).toContain('Stapel von Till');
+      expect(html.replace('Du schaust zu', '')).not.toMatch(/\bDu\b|\bdich\b|Deine|<button|undefined|NaN/);
+    };
+    show();
+    s.core.subscribe(show);
+    for (let i = 0; i < 6; i++) {
+      playGame(s);
+      s.core.markReady(0, i);
+      s.anna.send({ t: 'ready', game: i });
+    }
+    expect(s.core.table.history).toHaveLength(6);
+  });
+});
+
+describe('Bauernskat online: für jemanden einsteigen', () => {
+  /** Anna ist weg und wird vertreten, das erste Spiel ist zu Ende; Ben kam mitten im Spiel. */
+  function away() {
+    const s = setup();
+    s.anna.close();
+    const early = guestLink(s.room, 'Ben', 'b');
+    expect(early.got[0]).toMatchObject({ t: 'bye', mayWatch: true });
+    s.room.botVoteFrom(0, 1, true);
+    const ben = guestLink(s.room, 'Ben', 'b');
+    return { ...s, ben };
+  }
+  const tillPlays = ({ core, clock }: ReturnType<typeof setup>) => {
+    for (let i = 0; i < 200 && core.table.game.phase !== 'finished'; i++) {
+      const g = core.table.game;
+      if (g.turn === 0) core.act(0, bauernBotAction(g, 0, 'leicht', createRng(i))!);
+      else clock.tick();
+    }
+    expect(core.table.game.phase).toBe('finished');
+  };
+
+  it('beim nächsten Geben samt Punktestand; Anna kann danach nur noch zuschauen', () => {
+    const s = away();
+    expect(s.ben.got.at(-1)).toMatchObject({ t: 'waiting', replaces: 'Anna', vacant: true, now: 'frei' });
+    expect(s.room.joinInfo()).toEqual({ next: [{ name: 'Ben', seat: 1 }], vote: null });
+    tillPlays(s);
+    s.core.markReady(0, 0);
+    expect(s.core.table.players).toEqual([{ name: 'Till', computer: false }, { name: 'Ben', computer: false }]);
+    expect(s.core.table.standIns).toEqual([]);
+    expect(s.core.table.totals).toEqual(s.core.table.history[0]!.scores);
+    expect(s.room.names()).toEqual(['Till', 'Ben']);
+    expect(s.ben.got.filter((m) => m.t === 'welcome')).toEqual([{ t: 'welcome', player: 1, game: 'bauernskat' }]);
+    playGame({ ...s, anna: s.ben });
+    expect(guestLink(s.room).got[0]).toMatchObject({ t: 'bye', mayWatch: true });
+    // Ben behält den Platz auch nach einem Abbruch.
+    s.ben.close();
+    expect(guestLink(s.room, 'Ben', 'b').got[0]).toMatchObject({ t: 'welcome', player: 1 });
+  });
+
+  it('sofort, wenn der Gegner zustimmt; das Spiel läuft vom jetzigen Stand weiter', () => {
+    const s = away();
+    for (let i = 0; i < 20 && s.core.table.game.tricks.length < 2; i++) {
+      const g = s.core.table.game;
+      if (g.turn === 0) s.core.act(0, bauernBotAction(g, 0, 'leicht', createRng(i))!);
+      else s.clock.tick();
+    }
+    const { actions } = s.core.table.game;
+    s.ben.send({ t: 'join', on: true, now: true });
+    expect(s.room.joinInfo()!.vote).toMatchObject({ name: 'Ben', seat: 1, needed: [0], vacant: true });
+    s.room.joinVoteFrom(0, true);
+    expect(s.core.table.players[1]).toEqual({ name: 'Ben', computer: false });
+    expect(s.core.table.game.actions).toEqual(actions);
+    playGame({ ...s, anna: s.ben });
+  });
+
+  it('kommt Anna vorher zurück, behält sie ihren Platz und Ben darf zuschauen', () => {
+    const s = away();
+    s.ben.send({ t: 'join', on: true, now: true });
+    const back = guestLink(s.room);
+    expect(back.got[0]).toMatchObject({ t: 'welcome', player: 1 });
+    expect(s.ben.got.at(-1)).toMatchObject({ t: 'bye', mayWatch: true, text: expect.stringContaining('Anna ist zurück') });
+    expect(s.room.joinInfo()).toBeUndefined();
+    s.room.joinVoteFrom(0, true);
+    expect(s.core.table.players[1]).toEqual({ name: 'Anna', computer: false });
+  });
+
+  it('auch wer zuschaut, kann sich vormerken; kommt Anna zurück, schaut er weiter zu', () => {
+    const s = setup();
+    const ben = guestLink(s.room, 'Ben', 'b', { watch: true });
+    expect(last(ben.got)!.joining).toBeUndefined();
+    s.anna.close();
+    s.room.botVoteFrom(0, 1, true);
+    expect(last(ben.got)!.joining).toBe(false);
+    ben.send({ t: 'join', on: true });
+    expect(last(ben.got)!.joining).toBe(true);
+    guestLink(s.room);
+    expect(last(ben.got)!.joining).toBeUndefined();
+    expect(s.room.watchers.map((w) => w.name)).toEqual(['Ben']);
+    expect(ben.got.some((m) => m.t === 'bye')).toBe(false);
   });
 });
 

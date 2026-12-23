@@ -94,12 +94,13 @@ export function StRulesText({ rules, plan }: { rules: Rules; plan: readonly numb
   );
 }
 
-export function StRules({ rules, plan, onClose }: { rules: Rules; plan: readonly number[]; onClose: () => void }) {
+export function StRules({ rules, plan, onClose, onPractice }: { rules: Rules; plan: readonly number[]; onClose: () => void; onPractice?: () => void }) {
   return (
     <Dialog title="So geht Stiche ansagen" onClose={onClose}>
       <StRulesText rules={rules} plan={plan} />
       <p className="small">Wertung ({SCORINGS.length} Arten), Trumpf und Kartenzahl stellt man vor der Partie ein.</p>
       <div className="row end sticky-foot">
+        {onPractice && <button onClick={onPractice}>Übungsspiel starten</button>}
         <button className="primary" autoFocus onClick={onClose}>
           Los geht’s
         </button>

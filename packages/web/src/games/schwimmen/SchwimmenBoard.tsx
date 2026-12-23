@@ -11,6 +11,7 @@ import { GameCardMark } from '../GameCardMark';
 import { TipBar, useTip } from '../TipBar';
 import { schwimmenTip } from './tips';
 import type { SingleGame } from '../single';
+import type { Practice } from '../PracticeParts';
 import { type NewsLine, useTableFeel, useTableNews } from '../table-feel';
 import { type SkatDeck, skatCardLabel, skatCardSrc } from '../skat/cards';
 import { type Action, type LogEntry, type Match, isAlive, points } from './engine';
@@ -151,9 +152,11 @@ export interface BoardProps {
   after?: ReactNode;
   /** Ein Spiel für sich (gespeichertes Blatt): eigene Überschrift und eigener Knopf am Ende. */
   single?: SingleGame;
+  /** Übungsspiel: Erklärung über der Hand, vorgeschlagene Karten und eigenes Ende. `other`: Der Geber soll das zweite Päckchen nehmen. */
+  practice?: Practice & { other: boolean };
 }
 
-export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true, tips = false, after, single, paused }: BoardProps) {
+export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true, tips = false, after, single, practice, paused }: BoardProps) {
   const r = m.round;
   const spectator = me < 0;
   const pov = bottomOf(me, look, m.players.length);
@@ -163,7 +166,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
   const prefs = useContext(PrefsCtx);
   // Mit dem letzten Zug kann auch das Spiel enden: Die Phase zählt als eigener Schritt.
   const step = r.log.length * 2 + (r.phase === 'finished' ? 1 : 0);
-  const nudge = useTableFeel({ mine: myTurn, step: `${m.no}:${step}`, events: { game: m.no, laid: r.log.filter((e) => 'gave' in e && e.gave).length, over: r.phase === 'finished' }, paused });
+  const nudge = useTableFeel({ mine: myTurn, step: `${m.no}:${step}`, events: { game: m.no, laid: r.log.filter((e) => 'gave' in e && e.gave).length, over: r.phase === 'finished' }, paused: paused || !!practice });
   const news = useTableNews(m, m.no, step, (before) => schwimmenNews(m, before?.round.log.length ?? 0, me, deck), prefs);
   const [tip, setTip] = useTip<Action>(`${m.no}:${step}`);
   const [pick, setPick] = useState<{ hand?: string; middle?: string; all?: boolean }>({});
@@ -187,7 +190,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
     return (
       <button
         key={id}
-        className={`card ${on ? 'picked' : ''} ${tip?.cards.includes(id) ? 'tip' : ''}`}
+        className={`card ${on ? 'picked' : ''} ${(tip ?? practice)?.cards.includes(id) ? 'tip' : ''}`}
         disabled={!playing}
         aria-pressed={playing ? on : undefined}
         aria-label={skatCardLabel(c, deck)}
@@ -215,7 +218,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
           <b>{resultText(m, me)}</b>
         </p>
         {!single && !spectator && m.winner !== null && m.winner !== me && <p className="small">Du bist auf Platz {places(m)[me]}.</p>}
-        <div className="row">
+        {practice ? practice.end : <div className="row">
           {!single && !spectator && m.winner !== null && <NeueErfolgeButton />}
           {canNext ? (
             <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
@@ -226,16 +229,16 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
           )}
           {after}
           {extra}
-        </div>
+        </div>}
       </div>
     ) : r.phase === 'choose' && myTurn ? (
       <div className="panel declare-panel">
         <p>Du gibst. Behältst du dein Blatt, oder nimmst du ungesehen das zweite Päckchen? Das andere kommt offen in die Mitte.</p>
         <div className="row">
-          <button className="primary" onClick={() => act({ type: 'keep', seat: me })}>
+          <button className={practice?.other ? '' : 'primary'} onClick={() => act({ type: 'keep', seat: me })}>
             Behalten
           </button>
-          <button onClick={() => act({ type: 'other', seat: me })}>Zweites Päckchen</button>
+          <button className={practice?.other ? 'primary' : ''} onClick={() => act({ type: 'other', seat: me })}>Zweites Päckchen</button>
         </div>
       </div>
     ) : null;
@@ -265,6 +268,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
           </p>
         </div>
         <div className={`me ${spectator ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
+          {practice?.hint}
           {spectator || r.phase === 'finished' || (r.phase === 'choose' && myTurn) ? null : !alive ? (
             <div className="panel skat-result">
               <p>Du bist raus und schaust zu.</p>

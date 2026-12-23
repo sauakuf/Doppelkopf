@@ -2,7 +2,7 @@ import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, 
 import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, canWatch, cleanChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 import type { SeatInfo } from './take-over';
 import { CLOSED_TEXT, type Stammtisch, startOf, startProblem, toCardGame } from './stammtisch';
@@ -423,10 +423,6 @@ export class HostRoom {
   /** Letzter Spielstand für Zuschauer (deren Sicht entsteht erst beim Schicken). */
   private watchState: { viewOf: (look: Look) => TableView; ready: number[]; votes: number[] } | null = null;
 
-  private get watchable(): boolean {
-    return canWatch(this.game);
-  }
-
   watchInfo(): Required<WatchInfo> {
     return { watchers: this.watchers.map(({ name, look }) => ({ name, look })), watchAllowed: this.watchAllowed };
   }
@@ -451,8 +447,7 @@ export class HostRoom {
   private watch(link: Link, name: string, token: string, look: unknown): boolean {
     if (token && this.players.some((p, i) => i >= this.firstRemote && p.token === token)) return false;
     const known = token ? this.watchers.find((w) => w.token === token) : undefined;
-    if (!this.watchable) this.refuse(link, 'Beim Bauernskat kann man nicht zuschauen.');
-    else if (!this.watchAllowed) this.refuse(link, 'An diesem Tisch sind keine Zuschauer erlaubt.');
+    if (!this.watchAllowed) this.refuse(link, 'An diesem Tisch sind keine Zuschauer erlaubt.');
     else if (known) {
       const old = known.link;
       known.link = link;
@@ -527,7 +522,10 @@ export class HostRoom {
         if (this.botVote?.target === known && !this.botVote.self) this.botVote = null;
         // Wer „kurz weg“ ist, bleibt vertreten, auch wenn die Verbindung zwischendurch neu aufgebaut wird.
         if (p.brb) this.sendMeta();
-        else this.handlers.presence?.(known, true);
+        else {
+          this.trimJoiners(p.name);
+          this.handlers.presence?.(known, true);
+        }
         if (this.joinAsk) this.sendMeta();
         // Wer zurückkommt, stimmt bei einer laufenden Abstimmung über die Spielstärke mit.
         if (this.levelVote) this.levelVoteCheck();
@@ -540,7 +538,7 @@ export class HostRoom {
     // Am Stammtisch ist die Runde vorbei: Wer jetzt kommt, setzt sich schon in den Warteraum.
     if (this.started && !this.renew?.()) {
       if (this.knock(link, name, token, extra)) return;
-      const mayWatch = this.watchAllowed && this.watchable;
+      const mayWatch = this.watchAllowed;
       return this.refuse(link, `Das Spiel läuft schon.${mayWatch ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, mayWatch);
     }
     if (this.players.length >= this.maxPlayers) {
@@ -568,9 +566,26 @@ export class HostRoom {
     return this.started ? (this.handlers.seats?.() ?? []) : [];
   }
 
-  /** Computerplätze, die noch niemandem versprochen sind. Die Computer sitzen immer hinter den Menschen. */
+  /**
+   * Plätze, die ein Neuer übernehmen kann, in der Reihenfolge der Vergabe: Computer (sie sitzen immer hinter den Menschen)
+   * und Menschen ohne Verbindung, die gerade vertreten werden und deren Platz das Spiel freigibt (`vacant`, nur Bauernskat).
+   */
+  private openSeats(): number[] {
+    return this.seats().flatMap((s, i) => ((i < this.players.length ? s.vacant && !this.isOnline(i) : s.computer) ? [i] : []));
+  }
+
+  /** Wie viele davon noch niemandem versprochen sind. */
   private freeSeats(): number {
-    return Math.max(0, this.seats().filter((s, i) => i >= this.players.length && s.computer).length - this.joiners.length);
+    return Math.max(0, this.openSeats().length - this.joiners.length);
+  }
+
+  /** `back` ist zurück und behält seinen Platz: Wer dafür vorgemerkt war, geht leer aus (zuschauen darf er weiter). */
+  private trimJoiners(back: string) {
+    for (const j of this.joiners.slice(this.openSeats().length)) {
+      const watching = this.isWatching(j.link);
+      this.dropJoiner(j.link);
+      if (!watching) this.refuse(j.link, `${back} ist zurück und spielt selbst weiter.${this.mayWatchToo() ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, this.mayWatchToo());
+    }
   }
 
   private isJoiner(link: Link): boolean {
@@ -618,7 +633,7 @@ export class HostRoom {
   }
 
   private mayWatchToo(): boolean {
-    return this.watchable && this.watchAllowed && this.watchers.length < MAX_WATCHERS;
+    return this.watchAllowed && this.watchers.length < MAX_WATCHERS;
   }
 
   /** Sofort einsteigen: nur im laufenden Spiel, ohne schon Karten gesehen zu haben, und immer nur einer zugleich. */
@@ -678,15 +693,16 @@ export class HostRoom {
     return waiting.map((j) => this.sit(j)).some(Boolean);
   }
 
-  /** Auf den ersten Computerplatz setzen. */
+  /** Auf den ersten freien Platz setzen. */
   private sit(j: RoomJoiner): boolean {
     this.joiners = this.joiners.filter((x) => x !== j);
-    const seat = this.players.length;
-    if (!this.seats()[seat]?.computer) {
+    const seat = this.openSeats()[0];
+    if (seat === undefined) {
       if (!this.isWatching(j.link)) this.refuse(j.link, 'Der Tisch ist voll.');
       return false;
     }
     const p = this.admit(j, seat);
+    if (this.botVote?.target === seat) this.botVote = null;
     j.link.send({ t: 'welcome', player: seat, ...this.gameTag() } satisfies ToClient);
     if (this.chatLog.length) j.link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
     this.onSeated?.(p.name);
@@ -698,7 +714,11 @@ export class HostRoom {
   private admit({ name, token, link, push, nudge, away }: RoomJoiner, seat = -1): RoomPlayer {
     this.watchers = this.watchers.filter((w) => w.link !== link);
     const p: RoomPlayer = { name: this.freeName(name, seat), token, link, push, nudge, away, ...(link.account ? { account: link.account } : {}) };
-    this.players.push(p);
+    // Der Platz eines Menschen, der nicht zurückkam, geht ganz an den Neuen; sonst kommt einer dazu.
+    if (seat >= 0 && seat < this.players.length) {
+      this.cancel(seat);
+      this.players[seat] = p;
+    } else this.players.push(p);
     this.stammtisch?.verify(p, () => !this.started && this.lobbyChanged());
     return p;
   }
@@ -707,15 +727,18 @@ export class HostRoom {
   joinInfo(): JoinInfo | undefined {
     if (!this.joiners.length) return undefined;
     const ask = this.joinAsk;
-    const seat = this.players.length;
-    const vote: JoinVote | null = ask && { name: ask.who.name, seat, yes: [...ask.yes], needed: this.voters(), ...(this.seats()[seat]?.again ? { again: true } : {}) };
-    return { next: this.joiners.map((j, i) => ({ name: j.name, seat: seat + i })).filter((_, i) => this.joiners[i] !== ask?.who), vote };
+    const open = this.openSeats();
+    const first = this.seats()[open[0]!];
+    const vote: JoinVote | null = ask && { name: ask.who.name, seat: open[0]!, yes: [...ask.yes], needed: this.voters(), ...(first?.again ? { again: true } : {}), ...(first?.vacant ? { vacant: true } : {}) };
+    return { next: this.joiners.map((j, i) => ({ name: j.name, seat: open[i]! })).filter((_, i) => this.joiners[i] !== ask?.who), vote };
   }
 
   /** Den Wartenden ihren Stand schicken, wenn sich etwas geändert hat. */
   private sendJoiners() {
     if (!this.joiners.length) return;
-    const names = this.seats().map((s) => s.name);
+    const seats = this.seats();
+    const names = seats.map((s) => s.name);
+    const open = this.openSeats();
     this.joiners.forEach((j, i) => {
       if (this.isWatching(j.link)) return;
       const asked = this.joinAsk?.who === j;
@@ -723,7 +746,8 @@ export class HostRoom {
         t: 'waiting',
         ...this.gameTag(),
         names,
-        replaces: names[this.players.length + i] ?? '',
+        replaces: names[open[i]!] ?? '',
+        ...(seats[open[i]!]?.vacant ? { vacant: true } : {}),
         over: this.over !== false,
         now: asked ? 'gefragt' : this.mayAsk(j) ? 'frei' : 'nein',
         open: asked ? this.voters().flatMap((p) => (this.joinAsk!.yes.includes(p) ? [] : [this.players[p]!.name])) : [],

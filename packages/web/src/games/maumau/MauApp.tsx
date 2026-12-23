@@ -17,6 +17,7 @@ import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop } from '../skat/useBotLoop';
 import { Loading, lazyNamed } from '../../lazy';
 import { MauBoard } from './MauBoard';
+import { MauPractice } from './MauPractice';
 import { MauRulesHelp } from './MauRulesHelp';
 import { MauStats, mauParty } from './MauStats';
 import { MauSetup, loadMauSetup } from './MauSetup';
@@ -36,7 +37,12 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   useEffect(() => saveMauTable(table), [table]);
   usePartyStats('maumau', table && mauParty(table), false);
   const [inHands, setInHands] = useState(false);
-  const waiting = paused || open !== null || inHands;
+  const [practice, setPractice] = useState(false);
+  const closeRules = () => {
+    writeFlag(RULES_SEEN, true);
+    setOpen(null);
+  };
+  const waiting = paused || open !== null || inHands || practice;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), mauComputerMove, (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]));
@@ -54,20 +60,30 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
         <div className="info" />
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
+          {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
           <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            <button onClick={() => setOpen('setup')}>Neue Partie</button>
+            <button
+              onClick={() => {
+                setPractice(false);
+                setOpen('setup');
+              }}
+            >
+              Neue Partie
+            </button>
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
             <ErfolgeButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
+            {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
           </GearMenu>
         </div>
       </header>
-      {table && (
+      {practice && <MauPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || open !== null} onExit={() => setPractice(false)} />}
+      {table && !practice && (
         <MauBoard
           table={table}
           act={(a) => setTable(mauAct(table, a))}
@@ -80,7 +96,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(mauPlayOn(table, n))} />}
         />
       )}
-      {(open === 'setup' || (!table && open === null)) && (
+      {(open === 'setup' || (!table && open === null && !practice)) && (
         <MauSetup
           onCancel={() => (table ? setOpen(null) : onSwitch())}
           onStart={(o) => {
@@ -93,10 +109,15 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
         <MauRulesHelp
           rules={table?.rules ?? loadMauSetup().rules}
           deck={prefs.deck}
-          onClose={() => {
-            writeFlag(RULES_SEEN, true);
-            setOpen(null);
-          }}
+          onClose={closeRules}
+          onPractice={
+            practice
+              ? undefined
+              : () => {
+                  closeRules();
+                  setPractice(true);
+                }
+          }
         />
       )}
       {open === 'stats' && <MauStats onClose={() => setOpen(null)} />}

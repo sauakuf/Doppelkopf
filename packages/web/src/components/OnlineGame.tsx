@@ -278,8 +278,9 @@ function WaitingRoom({ s, st, waiting: w, onLeave }: { s: Extract<OnlineSession,
       <Dialog title="Das Spiel läuft schon">
         {st.reconnecting && <p role="status">Verbindung unterbrochen, verbinde neu …</p>}
         <p>
-          Du übernimmst den Platz und den Punktestand von <b>{w.replaces}</b> (Computer). {w.over ? 'Das letzte Spiel wird gerade abgerechnet, beim nächsten Geben bist du dabei.' : 'Beim nächsten Geben bist du dabei.'}
+          Du übernimmst den Platz und den Punktestand von <b>{w.replaces}</b> ({w.vacant ? 'nicht verbunden, ein Computer vertritt' : 'Computer'}). {w.over ? 'Das letzte Spiel wird gerade abgerechnet, beim nächsten Geben bist du dabei.' : 'Beim nächsten Geben bist du dabei.'}
         </p>
+        {w.vacant && <p>Kommt {w.replaces} vorher zurück, bleibt der Platz besetzt.</p>}
         <p className="small">Am Tisch: {w.names.join(', ')}</p>
         <div role="status">
           {w.now === 'gefragt' && <p>Du hast gefragt, ob du sofort einsteigen darfst. Es fehlt noch: {w.open.join(', ')}.</p>}
