@@ -73,6 +73,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           m={m}
           me={0}
           deck={prefs.deck}
+          tips={prefs.tips}
           paused={paused || dialog !== null || setup}
           act={(a) => setM(applyAction(m, a))}
           onNext={() => setM(nextRound(m, randomSeed()))}

@@ -102,7 +102,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
         </Loading>
       )}
       {game === 'skat' && skat && !inDaily && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
-      {game === 'bauernskat' && bauern && <BauernScreen table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
+      {game === 'bauernskat' && bauern && <BauernScreen tips={prefs.tips} table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
       {tutorial !== null && <SkatTutorial deck={deck} start={tutorial} onClose={closeTutorial} />}
       {(setupOpen || needsSetup) &&
         (game === 'skat' ? (

@@ -97,6 +97,7 @@ function OnlineBoard({ t, me, ready, waiting, onMore, ...board }: { t: OnlineBau
       me={me}
       opponent={opponent}
       kontraWait={!!t.kontraWait}
+      tips={!!t.tips}
       nextLabel={ready.includes(me) && waiting ? `Warte auf ${opponent}` : undefined}
       end={<PlayOn players={t.players} me={me} more={t.more} games={BAUERN_MORE_GAMES} onMore={onMore} />}
     />

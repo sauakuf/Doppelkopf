@@ -115,6 +115,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onMore, 
         onNext={onNext}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         deck={prefs.deck}
+        tips={!!t.tips}
         end={me >= 0 && <PlayOn players={t.players} me={me} more={t.more} games={MAU_MORE_GAMES} onMore={onMore} />}
       />
       {children}

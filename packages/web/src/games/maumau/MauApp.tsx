@@ -60,6 +60,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           act={(a) => setTable(mauAct(table, a))}
           onNext={() => setTable(mauNextGame(table))}
           deck={prefs.deck}
+          tips={prefs.tips}
           paused={waiting}
           onLevel={(p, l) => setTable(queueMauLevel(table, p, l))}
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(mauPlayOn(table, n))} />}

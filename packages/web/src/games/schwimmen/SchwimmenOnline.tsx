@@ -131,6 +131,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLab
         look={watch.look}
         lookPicker={watch.lookPicker}
         deck={prefs.deck}
+        tips={!!m.tips}
         act={act}
         onNext={onNext}
         canNext={me >= 0 && (m.winner !== null || isAlive(m.players[me]!) || !humanLeft)}

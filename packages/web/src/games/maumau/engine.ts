@@ -91,7 +91,7 @@ const LOG_MAX = 12;
 
 export const mauPacks = (players: number): number => (players > 4 ? 2 : 1);
 
-function fullDeck(players: number): MauCard[] {
+export function fullDeck(players: number): MauCard[] {
   const one = MAU_SUITS.flatMap((suit) => MAU_RANKS.map((rank): MauCard => ({ suit, rank })));
   return mauPacks(players) === 1 ? one : [...one, ...one.map((c): MauCard => ({ ...c, pack: 1 }))];
 }

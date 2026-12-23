@@ -8,6 +8,8 @@ import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { BACK } from '../../table-info';
 import { GameCardMark } from '../GameCardMark';
+import { TipBar, useTip } from '../TipBar';
+import { schwimmenTip } from './tips';
 import { type NewsLine, useTableFeel, useTableNews } from '../table-feel';
 import { type SkatDeck, skatCardLabel, skatCardSrc } from '../skat/cards';
 import { type Action, type LogEntry, type Match, isAlive, points } from './engine';
@@ -132,6 +134,8 @@ export interface BoardProps {
   look?: Look;
   lookPicker?: ReactNode;
   deck: SkatDeck;
+  /** Knopf „💡 Tipp“ anbieten. */
+  tips?: boolean;
   /** Ein Dialog ist offen: nicht erinnern. */
   paused?: boolean;
   act: (a: Action) => void;
@@ -144,7 +148,7 @@ export interface BoardProps {
   canNext?: boolean;
 }
 
-export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true, paused }: BoardProps) {
+export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true, tips = false, paused }: BoardProps) {
   const r = m.round;
   const spectator = me < 0;
   const pov = bottomOf(me, look, m.players.length);
@@ -156,6 +160,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
   const step = r.log.length * 2 + (r.phase === 'finished' ? 1 : 0);
   const nudge = useTableFeel({ mine: myTurn, step: `${m.no}:${step}`, paused });
   const news = useTableNews(m, m.no, step, (before) => schwimmenNews(m, before?.round.log.length ?? 0, me, deck), prefs);
+  const [tip, setTip] = useTip<Action>(`${m.no}:${step}`);
   const [pick, setPick] = useState<{ hand?: string; middle?: string; all?: boolean }>({});
   // Nach jedem Zug und in jedem neuen Spiel ist die Auswahl wieder leer.
   useEffect(() => setPick({}), [m.no, r.log.length, r.phase]);
@@ -177,7 +182,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
     return (
       <button
         key={id}
-        className={`card ${on ? 'picked' : ''}`}
+        className={`card ${on ? 'picked' : ''} ${tip?.cards.includes(id) ? 'tip' : ''}`}
         disabled={!playing}
         aria-pressed={playing ? on : undefined}
         aria-label={skatCardLabel(c, deck)}
@@ -285,6 +290,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
               )}
             </div>
           )}
+          {tips && myTurn && <TipBar tip={tip} onAsk={() => setTip(schwimmenTip(m, me, deck))} />}
           {hand.length > 0 && (
             <div className="sw-row mine" role="group" aria-label={spectator ? `Karten von ${m.players[pov]!.name}` : 'Deine Karten'}>
               {hand.map((c) => card(c, 'hand'))}

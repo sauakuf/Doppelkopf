@@ -14,6 +14,8 @@ import { type MauLevel, MAU_LEVELS } from './bot';
 import { type MauTable, gamePoints, mauFinished, mauLeaders } from './mau-table';
 import { MAU_LEVEL_LABEL } from './MauSetup';
 import { GameCardMark } from '../GameCardMark';
+import { TipBar, useTip } from '../TipBar';
+import { mauTip } from './mau-tips';
 import { useTableFeel } from '../table-feel';
 import { useMauNews } from './mau-news';
 import { cardCount, eventText } from './mau-text';
@@ -34,6 +36,8 @@ export interface MauBoardProps {
   /** Online: Man hat schon „weiter“ gedrückt und wartet auf andere. */
   nextLabel?: string;
   deck: SkatDeck;
+  /** Knopf „💡 Tipp“ anbieten. */
+  tips?: boolean;
   /** Ein Dialog ist offen: nicht erinnern. */
   paused?: boolean;
   /** Gegen Computer: Stärke für das nächste Geben vormerken. */
@@ -42,7 +46,7 @@ export interface MauBoardProps {
   end: ReactNode;
 }
 
-export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, nextLabel, deck, onLevel, end, paused }: MauBoardProps) {
+export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, nextLabel, deck, tips = false, onLevel, end, paused }: MauBoardProps) {
   const g = t.game;
   const prefs = useContext(PrefsCtx);
   const n = t.players.length;
@@ -62,6 +66,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
   // Bube angetippt: erst die Farbe wählen. „Karte legen mit Bestätigung“: erster Tipp hebt an.
   const [jack, setJack] = useState<string | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
+  const [tip, setTip] = useTip<MauAction>(`${gameNo}:${g.moves}`);
   useEffect(() => {
     setJack(null);
     setLifted(null);
@@ -161,7 +166,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
                   {jack ? 'Welche Farbe wünschst du dir?' : status}
                 </p>
                 {jack ? (
-                  <WishPicker deck={deck} onPick={(wish) => act({ type: 'play', seat: me, card: jack, wish })} onCancel={() => setJack(null)} />
+                  <WishPicker deck={deck} tip={tip?.action.type === 'play' && tip.action.card === jack ? tip.action.wish : undefined} onPick={(wish) => act({ type: 'play', seat: me, card: jack, wish })} onCancel={() => setJack(null)} />
                 ) : (
                   <div className="mau-buttons">
                     {drawable && <button onClick={draw}>{drawLabel}</button>}
@@ -176,6 +181,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
                 )}
               </div>
           )}
+          {tips && myTurn && !over && <TipBar tip={tip} onAsk={() => setTip(mauTip(g, me, deck))} />}
           {spectator && !over && (
             <div className="openhand fan" role="group" aria-label={`Karten von ${name(pov)}`}>
               {hand.map((c) => (
@@ -191,7 +197,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
                 const id = mauId(c);
                 const ok = legal.some((x) => mauId(x) === id);
                 return (
-                  <button key={id} className={`card ${ok ? 'playable' : myTurn ? 'dim' : ''} ${lifted === id || jack === id ? 'lifted' : ''}`} disabled={!ok} aria-label={skatCardLabel(c, deck)} onClick={() => onCard(c)}>
+                  <button key={id} className={`card ${ok ? 'playable' : myTurn ? 'dim' : ''} ${lifted === id || jack === id ? 'lifted' : ''} ${tip?.cards.includes(id) ? 'tip' : ''}`} disabled={!ok} aria-label={skatCardLabel(c, deck)} onClick={() => onCard(c)}>
                     <CardImg card={c} deck={deck} />
                     <GameCardMark card={c} deck={deck} />
                   </button>
@@ -211,11 +217,11 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
   );
 }
 
-function WishPicker({ deck, onPick, onCancel }: { deck: SkatDeck; onPick: (s: MauSuit) => void; onCancel: () => void }) {
+function WishPicker({ deck, tip, onPick, onCancel }: { tip?: MauSuit; deck: SkatDeck; onPick: (s: MauSuit) => void; onCancel: () => void }) {
   return (
     <div className="mau-buttons mau-picker" role="group" aria-label="Farbe wünschen">
       {MAU_SUITS.map((s) => (
-        <button key={s} onClick={() => onPick(s)}>
+        <button key={s} className={tip === s ? 'primary' : ''} onClick={() => onPick(s)}>
           <img src={suitIcon(s, deck)} alt="" />
           {suitName(s, deck)}
         </button>
