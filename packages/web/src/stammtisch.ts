@@ -12,6 +12,8 @@ export interface MyTable {
   /** Wer gerade dort ist. */
   here: string[];
   playing: boolean;
+  /** Geschlossen: Es kommt niemand Neues dazu. */
+  closed: boolean;
   members: string[];
 }
 

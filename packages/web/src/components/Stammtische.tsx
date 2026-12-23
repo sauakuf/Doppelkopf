@@ -116,7 +116,7 @@ function Tables({ account, onReady }: { account: Account; onReady: (s: OnlineSes
                 <span className={t.here.length ? 'here some' : 'here'}>{hereText(t)}</span>
                 {t.here.length > 0 && <span className="small">{t.here.join(', ')}</span>}
                 <span className="small">
-                  {tableGameName(t.game)} · {t.members.length} {t.members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code <code>{t.code}</code>
+                  {tableGameName(t.game)} · {t.members.length} {t.members.length === 1 ? 'Mitglied' : 'Mitglieder'} · Code <code>{t.code}</code>{t.closed && ' · geschlossen'}
                 </span>
               </div>
               <button className="primary" disabled={busy} aria-label={`${t.name}: Hineingehen`} onClick={() => void enter(t)}>

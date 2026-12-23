@@ -139,6 +139,10 @@ spielen mit, stimmen aber nicht ab. Zum Einstellen dienen die normalen Warteräu
 `server/stammtisch.ts` speichert Hausregeln und jede zu Ende gespielte Runde aller Spiele, auch mit Gästen und Computern. Die
 Gruppenwertung der Liga läuft unverändert daneben.
 
+Mit dem Schalter „Stammtisch geschlossen“ im Warteraum (jedes Mitglied, ohne Abstimmung, Nachricht `close`) kommt niemand Neues
+dazu, weder an den Tisch oder zum Zuschauen (`admits`) noch in die Gruppe (`joinGroup`). Mitglieder kommen weiter herein, und wer
+schon am Tisch sitzt, bleibt. Der Zustand ist bei der Gruppe gespeichert und gilt, bis ihn jemand ändert.
+
 ### Zuschauer am Online-Tisch (alle Spiele außer Bauernskat)
 
 Mit dem Tischcode kann man statt „Beitreten“ auch „Zuschauen“ wählen, auch wenn das Spiel schon läuft (höchstens 10). Zuschauer

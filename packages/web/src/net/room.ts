@@ -4,7 +4,7 @@ import type { TableView } from './redact';
 import type { Link } from './transport';
 import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, canWatch, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
-import { type Stammtisch, startOf, startProblem, toCardGame } from './stammtisch';
+import { CLOSED_TEXT, type Stammtisch, startOf, startProblem, toCardGame } from './stammtisch';
 
 export interface RoomPlayer {
   name: string;
@@ -186,6 +186,7 @@ export class HostRoom {
 
   attach(link: Link): void {
     let greeted = false;
+    let gone = false;
     // Der Platz wird jedes Mal neu nachgeschlagen: In der Wartephase rücken die Plätze nach.
     const me = () => this.players.findIndex((p, i) => i >= this.firstRemote && p.link === link);
     link.onMessage((raw) => {
@@ -194,8 +195,18 @@ export class HostRoom {
       if (!greeted) {
         if (m.t !== 'hello') return;
         greeted = true;
-        if (m.watch && this.watch(link, cleanName(m.name), String(m.token ?? ''), m.look)) return;
-        this.join(link, cleanName(m.name), String(m.token ?? ''), { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away });
+        const token = String(m.token ?? '');
+        const enter = () => {
+          if (m.watch && this.watch(link, cleanName(m.name), token, m.look)) return;
+          this.join(link, cleanName(m.name), token, { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away });
+        };
+        // Geschlossener Stammtisch: Wer hier noch keinen Platz hat, muss Mitglied sein.
+        if (!this.stammtisch?.info.closed || (token && this.players.some((p) => p.token === token))) return enter();
+        void this.stammtisch.admits(link.account).then((yes) => {
+          if (gone) return;
+          if (yes) enter();
+          else this.refuse(link, CLOSED_TEXT);
+        });
         return;
       }
       const watcher = this.watchers.find((w) => w.link === link);
@@ -213,6 +224,9 @@ export class HostRoom {
           if (this.started || !this.stammtisch) return;
           this.stammtisch.vote(this.players[player]!, !!m.yes);
           return this.lobbyChanged();
+        case 'close':
+          if (!this.started && this.stammtisch?.close(this.players[player]!, !!m.on)) this.sendLobby();
+          return;
         case 'again':
           this.renew?.();
           return;
@@ -271,6 +285,7 @@ export class HostRoom {
       }
     });
     link.onClose(() => {
+      gone = true;
       if (this.watchers.some((w) => w.link === link)) {
         this.watchers = this.watchers.filter((w) => w.link !== link);
         return this.watchersChanged();

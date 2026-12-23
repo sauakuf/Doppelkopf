@@ -17,6 +17,7 @@ export interface TableStore {
   isMember(gid: string, account: string): Promise<boolean>;
   save(gid: string, game: TableGame, setup: TableSetup | null, account: string): Promise<void>;
   round(r: StammtischRound): Promise<void>;
+  close(gid: string, on: boolean, account: string): Promise<void>;
   here(gid: string, names: string[], playing: boolean): Promise<void>;
 }
 
@@ -28,6 +29,7 @@ export function makeStammtisch(table: SecretTable, info: StammtischInfo, store: 
     new Stammtisch(info, {
       isMember: (account) => store.isMember(info.id, account),
       save: (game, setup, account) => void store.save(info.id, game, setup, account).catch(onError),
+      close: (on, account) => void store.close(info.id, on, account).catch(onError),
     }),
   );
 }
@@ -41,7 +43,7 @@ export class Tables implements TableStore {
     private league: League,
   ) {
     for (const q of [
-      `CREATE TABLE IF NOT EXISTS stammtisch (gid TEXT PRIMARY KEY, game TEXT NOT NULL, setups TEXT NOT NULL, here TEXT NOT NULL, playing INTEGER NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS stammtisch (gid TEXT PRIMARY KEY, game TEXT NOT NULL, setups TEXT NOT NULL, here TEXT NOT NULL, playing INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)`,
       `CREATE TABLE IF NOT EXISTS stammtisch_runden (id INTEGER PRIMARY KEY AUTOINCREMENT, gid TEXT NOT NULL, t INTEGER NOT NULL, game TEXT NOT NULL, deals INTEGER NOT NULL)`,
       `CREATE INDEX IF NOT EXISTS stammtisch_runden_gid ON stammtisch_runden (gid, id)`,
       // `who`: Konto, sonst `gast:<Name>` oder `computer`.
@@ -56,12 +58,13 @@ export class Tables implements TableStore {
   }
 
   private row(gid: string) {
-    const r = this.rows(`SELECT game, setups, here, playing FROM stammtisch WHERE gid = ?`, gid)[0];
+    const r = this.rows(`SELECT game, setups, here, playing, closed FROM stammtisch WHERE gid = ?`, gid)[0];
     return {
       game: tableGame(r?.game) ?? ('doppelkopf' as const),
       setups: JSON.parse(String(r?.setups ?? '{}')) as StammtischInfo['setups'],
       here: JSON.parse(String(r?.here ?? '[]')) as string[],
       playing: !!r?.playing,
+      closed: !!r?.closed,
     };
   }
 
@@ -73,8 +76,8 @@ export class Tables implements TableStore {
     const id = this.rows(`SELECT id FROM groups WHERE code = ?`, code)[0]?.id;
     const g = id === undefined ? null : this.league.group(String(id));
     if (!g) return null;
-    const { game, setups } = this.row(g.id);
-    return { id: g.id, name: g.name, game, setups, members: g.members.length };
+    const { game, setups, closed } = this.row(g.id);
+    return { id: g.id, name: g.name, game, setups, members: g.members.length, closed };
   }
 
   async isMember(gid: string, account: string): Promise<boolean> {
@@ -89,6 +92,17 @@ export class Tables implements TableStore {
     const clean = setup && cleanSetup(setup);
     this.ensure(gid);
     this.sql.exec(`UPDATE stammtisch SET game = ?, setups = ? WHERE gid = ?`, game, JSON.stringify(clean ? { ...setups, [game]: clean } : setups), gid);
+  }
+
+  /** Schließen oder wieder öffnen (nur Mitglieder): Solange geschlossen ist, kommt niemand Neues dazu. */
+  async close(gid: string, on: boolean, account: string): Promise<void> {
+    if (!(await this.isMember(gid, account))) return;
+    this.ensure(gid);
+    this.sql.exec(`UPDATE stammtisch SET closed = ? WHERE gid = ?`, on ? 1 : 0, gid);
+  }
+
+  isClosed(gid: string): boolean {
+    return this.row(gid).closed;
   }
 
   async here(gid: string, names: string[], playing: boolean): Promise<void> {
@@ -108,8 +122,8 @@ export class Tables implements TableStore {
   list(account: string): { tables: MyTable[] } {
     return {
       tables: this.league.groupsOf(account).map((g) => {
-        const { game, here, playing } = this.row(g.id);
-        return { id: g.id, name: g.name, code: g.code, game, here, playing, members: g.members.map((m) => m.name) };
+        const { game, here, playing, closed } = this.row(g.id);
+        return { id: g.id, name: g.name, code: g.code, game, here, playing, closed, members: g.members.map((m) => m.name) };
       }),
     };
   }
@@ -139,7 +153,7 @@ export class Tables implements TableStore {
 
   /** Anfrage eines Tisches im Worker (nur intern erreichbar): Name der Methode und ihre Argumente. */
   async call(op: string, args: unknown[]): Promise<unknown> {
-    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { info: this.info, isMember: this.isMember, save: this.save, round: (r: never) => this.round(r), here: this.here };
+    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { info: this.info, isMember: this.isMember, save: this.save, round: (r: never) => this.round(r), here: this.here, close: this.close };
     const f = Object.hasOwn(ops, op) ? ops[op] : undefined;
     if (!f) throw new Error('Unbekannte Anfrage: ' + op);
     return (await f.apply(this, args as never[])) ?? null;
@@ -158,6 +172,7 @@ export function remoteTables(stub: { fetch(url: string, init: RequestInit): Prom
     isMember: (gid, account) => call('isMember', gid, account),
     save: (gid, game, setup, account) => call('save', gid, game, setup, account),
     round: (r) => call('round', r),
+    close: (gid, on, account) => call('close', gid, on, account),
     here: (gid, names, playing) => call('here', gid, names, playing),
   };
 }

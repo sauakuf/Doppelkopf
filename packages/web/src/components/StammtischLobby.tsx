@@ -92,7 +92,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   return (
     <div className="app">
       <Dialog title={view.name}>
-        <p>{reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : 'Der Tisch ist immer offen. Warte hier auf die anderen, sie kommen mit demselben Link oder Code dazu.'}</p>
+        <p>{reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : view.closed ? 'Der Stammtisch ist geschlossen, nur Mitglieder kommen herein. Warte hier auf die anderen.' : 'Der Tisch ist immer offen. Warte hier auf die anderen, sie kommen mit demselben Link oder Code dazu.'}</p>
         <h3 className="sub">Am Tisch ({names.length})</h3>
         <ol className="lobby">
           {names.map((n, i) => (
@@ -103,7 +103,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
           ))}
         </ol>
         <LobbyWatchers info={watch} />
-        {me >= 0 && !member && <BecomeMember s={s} />}
+        {me >= 0 && !member && (view.closed ? <p className="small">Du bist als Gast hier. Der Stammtisch ist geschlossen, neue Mitglieder kommen gerade nicht dazu.</p> : <BecomeMember s={s} />)}
         <h3 className="sub">Spiel und Hausregeln</h3>
         <p>
           <b>{tableGameName(view.game)}</b>
@@ -149,6 +149,17 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
           </div>
         )}
         <h3 className="sub">Einladen</h3>
+        {member ? (
+          <>
+            <label className="toggle">
+              <span>Stammtisch geschlossen</span>
+              <input type="checkbox" role="switch" checked={view.closed} onChange={(e) => send({ t: 'close', on: e.target.checked })} />
+            </label>
+            <p className="small">{view.closed ? 'Niemand Neues kann beitreten oder zuschauen, auch nicht mit Code oder Link. Mitglieder kommen weiter herein.' : 'Wer den Code oder Link hat, kann beitreten.'}</p>
+          </>
+        ) : (
+          view.closed && <p className="small">Der Stammtisch ist geschlossen: Nur Mitglieder kommen herein.</p>
+        )}
         <div className="row">
           <span>
             Code <code aria-label="Tischcode">{s.code}</code>

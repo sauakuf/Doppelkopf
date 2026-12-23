@@ -65,6 +65,8 @@ export interface StammtischView {
   /** Anwesende Mitglieder (Teilnehmer-Nummern); nur sie stimmen ab. */
   present: number[];
   proposal: StammtischProposal | null;
+  /** Geschlossen: Nur Mitglieder kommen herein, auch mit Code oder Link. */
+  closed: boolean;
 }
 
 /** Zuschauen gibt es überall außer bei Bauernskat: Dort kennt auch der Besitzer seine verdeckten Karten nicht. */
@@ -89,6 +91,8 @@ export type ToHost =
   | { t: 'propose'; game: TableGame; setup?: TableSetup }
   /** Stammtisch: über den Vorschlag abstimmen; ein Nein beendet die Abstimmung. */
   | { t: 'proposevote'; yes: boolean }
+  /** Stammtisch schließen oder wieder öffnen (nur Mitglieder). */
+  | { t: 'close'; on: boolean }
   /** Stammtisch, nach dem Rundenende: zurück in den Warteraum. */
   | { t: 'again' }
   /** Seite/App in den Hintergrund (true) oder wieder vorn (false). */

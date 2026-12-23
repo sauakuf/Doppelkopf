@@ -29,6 +29,7 @@ import { Friends, type InvitePush } from './friends';
 import { SavedHands } from './saved-hands';
 import { CORS, LeagueError, type SqlLike } from './shared';
 import { Tables } from './stammtisch';
+import { CLOSED_TEXT } from '../packages/web/src/net/stammtisch';
 
 export { LeagueError };
 
@@ -202,6 +203,8 @@ export class League {
       .replace(/[^A-Z0-9]/g, '');
     const g = this.rows(`SELECT id FROM groups WHERE code = ?`, code)[0];
     if (!g) throw new LeagueError(404, 'Unter diesem Code gibt es keine Gruppe.');
+    const member = this.rows(`SELECT 1 FROM members WHERE gid = ? AND account = ?`, g.id, account).length > 0;
+    if (!member && this.tables.isClosed(String(g.id))) throw new LeagueError(403, CLOSED_TEXT);
     this.sql.exec(`INSERT OR IGNORE INTO members (gid, account, start, joined) VALUES (?, ?, NULL, ?)`, g.id, account, now);
     return this.group(String(g.id))!;
   }

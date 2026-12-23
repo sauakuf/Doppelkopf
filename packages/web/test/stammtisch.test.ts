@@ -18,10 +18,10 @@ class Guest {
   got: ToClient[] = [];
   private msg: (t: string) => void = () => {};
   private gone: () => void = () => {};
-  constructor(table: SecretTable, name: string, secret: string | null) {
+  constructor(table: SecretTable, name: string, secret: string | null, watch = false) {
     table.connect({ send: (t) => void this.got.push((JSON.parse(t) as { data: ToClient }).data), close: () => this.gone(), onMessage: (cb) => (this.msg = cb), onClose: (cb) => (this.gone = cb) });
     if (secret) this.msg(JSON.stringify({ konto: secret }));
-    this.send({ t: 'hello', name, token: 'tok-' + name });
+    this.send({ t: 'hello', name, token: 'tok-' + name, ...(watch ? { watch } : {}) });
   }
   send(data: ToHost) {
     this.msg(JSON.stringify({ data }));
@@ -150,6 +150,55 @@ describe('Stammtisch', () => {
     t.send({ t: 'start', rounds: 1, level: 'mittel' });
     expect(table.core).not.toBeNull();
     expect(table.core).not.toBe(core);
+    table.stop();
+  });
+
+  it('lässt geschlossen nur Mitglieder herein, auch mit Code und als Zuschauer', async () => {
+    const { league, till, anna, ben, g, open } = await setup();
+    let table = await open();
+    const t = new Guest(table, 'Till', till.secret);
+    const gast = new Guest(table, 'Gast', null);
+    await flush();
+    gast.send({ t: 'close', on: true }); // Gäste dürfen das nicht
+    expect(t.lobby.stammtisch!.closed).toBe(false);
+    t.send({ t: 'close', on: true });
+    await flush();
+    expect(t.lobby.stammtisch!.closed).toBe(true);
+    const bye = (x: Guest) => x.got.find((m) => m?.t === 'bye');
+    const b = new Guest(table, 'Ben', ben.secret);
+    const fremd = new Guest(table, 'Fremd', null);
+    const zu = new Guest(table, 'Zu', null, true);
+    await flush();
+    for (const x of [b, fremd, zu]) expect(bye(x)).toMatchObject({ text: expect.stringMatching(/geschlossen/) });
+    expect(t.lobby.names).toEqual(['Till', 'Gast']);
+    expect(t.lobby.watchers).toEqual([]);
+    const a = new Guest(table, 'Anna', anna.secret);
+    // Wer während der Prüfung schon wieder weg ist, bekommt keinen Platz.
+    new Guest(table, 'Anna2', anna.secret).drop();
+    // Wer schon am Tisch sitzt, kommt nach einem Abbruch zurück.
+    gast.drop();
+    const zurueck = new Guest(table, 'Gast', null);
+    await flush();
+    expect(t.lobby.names).toEqual(['Till', 'Gast', 'Anna']);
+    expect(bye(zurueck)).toBeUndefined();
+    expect(bye(a)).toBeUndefined();
+    // Der Gruppe tritt auch niemand bei; Mitglieder stört das nicht.
+    expect(() => league.joinGroup(ben.id, g.code)).toThrow(/geschlossen/);
+    expect(league.joinGroup(anna.id, g.code).id).toBe(g.id);
+    expect(league.tables.list(till.id).tables[0]!.closed).toBe(true);
+    // Gilt auch am nächsten Abend, bis jemand wieder öffnet.
+    table.stop();
+    table = await open();
+    const a2 = new Guest(table, 'Anna', anna.secret);
+    const b2 = new Guest(table, 'Ben', ben.secret);
+    await flush();
+    expect(bye(b2)).toBeDefined();
+    a2.send({ t: 'close', on: false });
+    await flush();
+    const b3 = new Guest(table, 'Ben', ben.secret);
+    await flush();
+    expect(b3.lobby.names).toEqual(['Anna', 'Ben']);
+    expect(league.joinGroup(ben.id, g.code).id).toBe(g.id);
     table.stop();
   });
 

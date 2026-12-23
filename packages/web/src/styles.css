@@ -1281,6 +1281,11 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .proposal { border: 2px solid #1d5537; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
 .proposal ul { margin: 4px 0; padding-left: 20px; }
 .lobby-view :is(input, select, .choice, .check) { pointer-events: none; }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 700; }
+.toggle input { appearance: none; flex: none; position: relative; width: 52px; height: 30px; margin: 0; border-radius: 15px; background: rgba(34, 29, 20, 0.45); cursor: pointer; }
+.toggle input::before { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.toggle input:checked { background: #1d5537; }
+.toggle input:checked::before { transform: translateX(22px); }
 .again-bar { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 16px); background: #1d5537; color: #f3ead7; padding: 8px 14px; border-radius: 10px; z-index: 61; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
 .again-bar button { flex: none; }
 

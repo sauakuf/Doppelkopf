@@ -127,6 +127,26 @@ test('Der Link zum Stammtisch gilt auch, wenn niemand da ist; ohne Konto ist man
   await expect(room.getByText('Du bist als Gast hier.')).toBeVisible();
   await expect(room.getByRole('button', { name: 'Einstellungen ansehen' })).toBeVisible();
   await expect(room.getByRole('button', { name: 'Vorschlagen' })).toHaveCount(0);
+  // Till schließt den Tisch: Der nächste Gast kommt mit dem Link nicht mehr herein, der Code hilft auch nicht.
+  await dlg.getByRole('button', { name: /Hineingehen/ }).click();
+  const tills = till.getByRole('dialog', { name: 'Linkrunde' });
+  await tills.getByRole('switch', { name: 'Stammtisch geschlossen' }).click();
+  await expect(tills.getByRole('switch')).toBeChecked();
+  await tills.getByRole('switch').scrollIntoViewIfNeeded();
+  await shot(till, 'geschlossen');
+  await expect(room.getByText(/geschlossen/).first()).toBeVisible();
+  const late = await newPage(browser);
+  await late.goto(`${serverUrl}/?tisch=${code}`);
+  await late.getByLabel('Dein Name').fill('Paul');
+  await late.getByRole('button', { name: 'An den Tisch' }).click();
+  await expect(late.getByText(/Dieser Stammtisch ist geschlossen/)).toBeVisible();
+  await shot(late, 'abgewiesen');
+  const other = await newPage(browser);
+  const d2 = await signUp(other, `Uwe ${id}`);
+  await d2.getByLabel('Code des Stammtischs').fill(code);
+  await d2.getByRole('button', { name: 'Beitreten' }).click();
+  await expect(d2.getByText(/Dieser Stammtisch ist geschlossen/)).toBeVisible();
+  await tills.getByRole('button', { name: 'Verlassen' }).click();
   // Allein gegen Computer starten geht auch.
   await room.getByRole('button', { name: 'Spiel starten' }).click();
   await expect(guest.locator('.online-chip')).toContainText(code);

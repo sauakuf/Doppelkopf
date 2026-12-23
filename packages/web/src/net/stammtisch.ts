@@ -17,7 +17,11 @@ export interface StammtischInfo {
   setups: Partial<Record<TableGame, TableSetup>>;
   /** Mitglieder der Gruppe. */
   members: number;
+  /** Geschlossen: niemand Neues, auch nicht mit Code oder Link. */
+  closed?: boolean;
 }
+
+export const CLOSED_TEXT = 'Dieser Stammtisch ist geschlossen. Zurzeit kommen nur Mitglieder herein.';
 
 export const TABLE_GAMES: readonly TableGame[] = ['doppelkopf', ...(Object.keys(CARD_GAMES) as CardGame[])];
 export const tableGame = (x: unknown): TableGame | null => (TABLE_GAMES.includes(x as TableGame) ? (x as TableGame) : null);
@@ -99,6 +103,8 @@ export class Stammtisch {
       save(game: TableGame, setup: TableSetup | null, account: string): void;
       /** Gehört dieser Anmeldecode zu einem Mitglied? */
       isMember(account: string): Promise<boolean>;
+      /** Geschlossen oder wieder geöffnet: bei der Gruppe speichern. */
+      close(on: boolean, account: string): void;
     },
   ) {}
 
@@ -117,6 +123,19 @@ export class Stammtisch {
       },
       () => undefined,
     );
+  }
+
+  /** Darf jemand ohne Platz herein? Bei geschlossenem Tisch nur Mitglieder; klappt die Prüfung nicht, bleibt er zu. */
+  admits(account?: string): Promise<boolean> {
+    return account ? this.io.isMember(account).catch(() => false) : Promise.resolve(false);
+  }
+
+  /** Schließen oder öffnen. Das darf jedes Mitglied am Tisch, ohne Abstimmung. */
+  close(p: Voter, on: boolean): boolean {
+    if (!p.member || !p.account || on === !!this.info.closed) return false;
+    this.info = { ...this.info, closed: on };
+    this.io.close(on, p.account);
+    return true;
   }
 
   private voters(players: readonly Voter[]): Voter[] {
@@ -168,6 +187,6 @@ export class Stammtisch {
     const { name, game, setups, members } = this.info;
     const v = this.proposal;
     const proposal: StammtischProposal | null = v && { by: v.by.name, game: v.game, setup: v.setup, yes: at(v.yes), needed: at(this.voters(players)) };
-    return { name, game, setups, members, present: at(this.voters(players)), proposal };
+    return { name, game, setups, members, present: at(this.voters(players)), proposal, closed: !!this.info.closed };
   }
 }
