@@ -15,6 +15,7 @@ import type { SingleGame } from '../single';
 import type { SkatDeck } from '../skat/cards';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop, useLastCard } from '../skat/useBotLoop';
+import { GameReplay } from './GameReplay';
 import { type HandTrick, KITS, compareHands, nameIn, scriptedMove, summarizeHand } from './hand';
 import type { GameHand, GameHandSummary, HandKind, Move } from './types';
 
@@ -38,7 +39,7 @@ export interface HandTable<T, A> {
 }
 
 type Hand = SavedHand<GameHand>;
-type View = { at: 'liste' } | { at: 'spiel' | 'vergleich'; hand: Hand };
+type View = { at: 'liste' } | { at: 'spiel' | 'vergleich' | 'ansehen'; hand: Hand };
 
 const day = (t: number) => shortDate(new Date(t).toISOString());
 
@@ -62,11 +63,18 @@ export function GameHands<T, A>({ game, onExit }: { game: HandTable<T, A>; onExi
           <MuteButton />
         </div>
       </header>
-      {view.at === 'liste' && <HandList load={load} open={loadHand<GameHand>} onExit={onExit} onOpen={(at, hand) => setView({ at, hand })} />}
+      {view.at === 'liste' && <HandList load={load} open={loadHand<GameHand>} onExit={onExit} onOpen={(at, hand) => setView({ at, hand })} onReplay={(hand) => setView({ at: 'ansehen', hand })} />}
+      {view.at === 'ansehen' && <WatchHand hand={view.hand} deck={deck} onClose={onList} />}
       {view.at === 'spiel' && <PlayHand game={game} hand={view.hand} deck={deck} onList={onList} onDone={(hand) => setView({ at: 'vergleich', hand })} />}
       {view.at === 'vergleich' && <Compare game={game} hand={view.hand} deck={deck} onList={onList} onPlay={() => setView({ at: 'spiel', hand: view.hand })} />}
     </div>
   );
+}
+
+/** Das Spiel von damals, mit den Karten im Blatt, das man gerade eingestellt hat. */
+function WatchHand({ hand, deck, onClose }: { hand: Hand; deck: SkatDeck; onClose: () => void }) {
+  const h = useMemo(() => ({ ...hand.game, deck }), [hand, deck]);
+  return <GameReplay hand={h} title={`Spiel vom ${day(hand.t)}`} onClose={onClose} />;
 }
 
 function PlayHand<T, A>({ game, hand, deck, onList, onDone }: { game: HandTable<T, A>; hand: Hand; deck: SkatDeck; onList: () => void; onDone: (h: Hand) => void }) {

@@ -7,6 +7,7 @@ import { MAU_RULES } from '../src/games/maumau/engine';
 import { mauAct, mauComputerMove, newMauTable } from '../src/games/maumau/mau-table';
 import { bauernHand, mauHand, schafkopfHand, schwimmenHand, skatHand, stHand } from '../src/games/saved/from-table';
 import { KITS, checkHand, cleanHand, compareHands, scriptedMove, summarizeHand } from '../src/games/saved/hand';
+import { nextStop, replayFrames } from '../src/games/saved/replay';
 import { type GameHand, type HandKind, type Move, HAND_KINDS } from '../src/games/saved/types';
 import { act as schafkopfAct, botJob, newTable as newSchafkopf, runBotJob } from '../src/games/schafkopf/table';
 import { DEFAULT_RULES as SCHWIMMEN_RULES, applyAction as applySchwimmen } from '../src/games/schwimmen/engine';
@@ -117,6 +118,62 @@ describe.each(HAND_KINDS)('Blatt speichern: %s', (kind) => {
     if (start.deal) start.deal = { ...(start.deal as object), stock: [] };
     for (const bad of [null, {}, { ...h, kind: 'poker' }, { ...h, names: h.names.slice(1) }, { ...h, actions: h.actions.slice(0, -1) }, { ...h, actions: h.actions.filter((_, i) => i !== first) }, { ...h, start }, { ...h, names: ['x'.repeat(30_000)] }])
       await expect((async () => checkHand(bad as GameHand))()).rejects.toThrow();
+  });
+});
+
+describe.each(HAND_KINDS.filter((k) => k !== 'skat'))('Spiel ansehen: %s', (kind) => {
+  it('ein Bild je Zug, mit Satz und Ergebnis am Ende', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const h = PLAY[kind](seed, seed % 2);
+      if (!h) continue;
+      const frames = replayFrames(h);
+      expect(frames).toHaveLength(h.actions.length + 1);
+      frames.forEach((f, i) => {
+        expect(f.said).toMatch(i ? /^(Du hast|\S.* hat) .+\.$/ : /gegeben/);
+        expect(f.said + f.head + f.end + f.seats.map((s) => s.note).join()).not.toMatch(/undefined|NaN|\[object/);
+        expect(f.seats.filter((s) => s.active).length).toBeLessThanOrEqual(1);
+        expect(!!f.end).toBe(i === frames.length - 1);
+      });
+      expect(frames.filter((f) => f.stop).length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('Spiel ansehen', () => {
+  it('Stichspiele: jeder Stich ist eine Sprungstelle mit genau einer gewinnenden Karte', () => {
+    for (const [kind, size, tricks] of [['bauernskat', 2, 16], ['schafkopf', 4, 8], ['stiche', 4, 7]] as const) {
+      const stops = replayFrames(played(kind, 3)).filter((f) => f.stop);
+      expect(stops).toHaveLength(tricks);
+      for (const f of stops) {
+        const trick = f.mid.at(-1)!.cards;
+        expect(trick).toHaveLength(size);
+        expect(trick.filter((c) => c!.win)).toHaveLength(1);
+        expect(f.said).toContain('Stich an ');
+      }
+    }
+  });
+
+  it('Mau-Mau: Gezogene Karten werden genannt und hervorgehoben, vergessenes „Mau“ und Aussetzen stehen dabei', () => {
+    let drawn = 0;
+    const said: string[] = [];
+    for (let seed = 1; seed <= 25; seed++) {
+      const h = played('maumau', seed);
+      replayFrames(h).forEach((f, i) => {
+        said.push(f.said);
+        const a = h.actions[i - 1];
+        if (a?.type !== 'draw') return;
+        const fresh = f.seats[a.seat]!.rows[0]!.cards.filter((c) => c!.fresh).length;
+        if (fresh) drawn++;
+        expect(f.said.includes('nichts mehr')).toBe(fresh === 0);
+      });
+    }
+    expect(drawn).toBeGreaterThan(20);
+    expect(said.some((x) => /(musst|muss) aussetzen\.$/.test(x))).toBe(true);
+  });
+
+  it('springt zur nächsten Stelle, sonst an den Rand', () => {
+    const stops = [false, false, true, false, true, false];
+    expect([nextStop(stops, 0, 1), nextStop(stops, 2, 1), nextStop(stops, 4, 1), nextStop(stops, 4, -1), nextStop(stops, 2, -1)]).toEqual([2, 4, 5, 2, 0]);
   });
 });
 

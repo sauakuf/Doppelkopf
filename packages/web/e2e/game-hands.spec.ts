@@ -53,6 +53,22 @@ for (const g of GAMES)
     await setup.getByRole('button', { name: /^(Mischen und geben|Austeilen)$/ }).click();
     await play(page);
 
+    // Das Spiel noch einmal ansehen: Zug für Zug, Sprung und Ende.
+    await page.getByRole('button', { name: 'Spiel ansehen' }).click();
+    const watch = page.getByRole('dialog', { name: 'Spiel ansehen' });
+    await expect(watch.getByText('Die Karten sind gegeben.')).toBeVisible();
+    await watch.getByRole('button', { name: 'Nächster Zug' }).click();
+    await expect(watch.getByText(/Zug 1 von/)).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect(watch.getByText(/Zug 0 von/)).toBeVisible();
+    await watch.getByRole('button', { name: g.tricks ? 'Stich vor' : 'Eigener Zug vor' }).click();
+    await shot(page, `${g.id}-ansehen`);
+    await watch.getByRole('button', { name: 'Zum Ende' }).click();
+    await expect(watch.getByRole('button', { name: 'Nächster Zug' })).toBeDisabled();
+    await shot(page, `${g.id}-ansehen-ende`);
+    await watch.getByRole('button', { name: 'Schließen' }).click();
+    await expect(watch).toHaveCount(0);
+
     const save = page.getByRole('button', { name: 'Blatt speichern' });
     await save.click();
     await expect(page.getByText(/Auf diesem Gerät gespeichert/)).toBeVisible();
@@ -65,6 +81,8 @@ for (const g of GAMES)
     await page.getByRole('button', { name: 'Gespeicherte Blätter' }).click();
     const list = page.getByRole('dialog', { name: 'Gespeicherte Blätter' });
     await expect(list.locator('.hands-list li')).toHaveCount(1);
+    await list.getByRole('button', { name: 'Ansehen' }).click();
+    await page.getByRole('dialog', { name: /^Spiel vom/ }).getByRole('button', { name: 'Schließen' }).click();
     await list.getByRole('button', { name: 'Nochmal spielen' }).click();
     await page.getByRole('button', { name: 'Karten aufnehmen' }).click();
     await expect(page.getByText(/^Gespeichertes Blatt vom/)).toBeVisible();
