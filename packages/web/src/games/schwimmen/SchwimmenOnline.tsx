@@ -11,6 +11,7 @@ import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { useWatchLog } from '../../erfolge-log';
 import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { type Action, isAlive } from './engine';
@@ -96,6 +97,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, leaveLab
   const [prefs, updatePrefs] = useSkatPrefs();
   const [rules, setRules] = useState(false);
   const [stats, setStats] = useState(false);
+  useWatchLog(m.round.phase === 'finished' ? m.no : m.no - 1, me < 0);
   usePartyStats('schwimmen', me >= 0 ? schwimmenParty(m, me) : null, true);
   const humanLeft = m.players.some((p, i) => isAlive(p) && (!p.computer || m.standIns.includes(i)));
   return (

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DEFAULT_TABLE_SETTINGS, type Contract, type SeatFacts, type SessionState, createSession } from '@doppelkopf/engine';
 import { DEFAULT_SKAT_TABLE_SETTINGS, createSession as createSkat, type SessionState as SkatSession } from '@doppelkopf/skat-engine';
@@ -8,7 +10,7 @@ import { openSqlite } from '../../../server/sqlite-node';
 import { saveAccount } from '../src/account';
 import { Erfolge } from '../src/components/Erfolge';
 import { ERFOLGE, addTo, award, cleanData, emptyData, longestStreak, merge, reached, total } from '../src/erfolge';
-import { logErfolge, logPartyErfolge, logSkatErfolge } from '../src/erfolge-log';
+import { logErfolge, logPartyErfolge, logSkatErfolge, useWatchLog } from '../src/erfolge-log';
 import { loadErfolge, onUnlock } from '../src/erfolge-store';
 import type { Tally } from '../src/games/party-stats';
 import { putYearRounds } from '../src/year';
@@ -210,6 +212,31 @@ describe('Skat und die anderen Spiele', () => {
     [at(1, [0, 1, 1]), at(2, [0, 1, 1]), at(3, [2, 1, 1]), at(4, [3, 1, 1], true), at(4, [3, 1, 1], true)].forEach((p) => logPartyErfolge(p, false, true));
     expect([n('unten'), n('runden')]).toEqual([1, 4]);
     expect(loadErfolge().data.sets.freunde).toHaveLength(1);
+  });
+});
+
+describe('Zaungast', () => {
+  function Watch({ played, on }: { played: number; on: boolean }) {
+    useWatchLog(played, on);
+    return null;
+  }
+  it('zählt nur Runden, die man ganz gesehen hat', async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(document.createElement('div'));
+    const show = (played: number, on = true) => act(async () => root.render(<Watch played={played} on={on} />));
+    const counts: number[] = [];
+    for (const [played, on] of [[3, true], [4, true], [5, true], [5, true], [6, true], [0, true], [1, true], [2, false], [3, false], [3, true], [4, true], [5, true]] as const) {
+      await show(played, on);
+      counts.push(n('zaungast'));
+    }
+    expect(counts).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 4]);
+    await act(async () => root.unmount());
+  });
+
+  it('auch wer mit am Tisch saß und nie dran war', () => {
+    const s = add(add(table()));
+    logErfolge(end({ ...s, players: [...s.players, { name: 'Till', computer: false }], totals: [...s.totals, 0] }), 4, false);
+    expect([n('zaungast'), n('runden')]).toEqual([1, 0]);
   });
 });
 

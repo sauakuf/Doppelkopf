@@ -14,6 +14,7 @@ import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { useWatchLog } from '../../erfolge-log';
 import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { StBoard } from './StBoard';
@@ -95,6 +96,7 @@ export function StOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => vo
 /** Der Tisch aus Sicht von Spieler `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
 function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, leaveLabel, onLeave, onReload, children }: { t: StTable; me: number; watch: WatchProps; code: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [open, setOpen] = useState<'sheet' | 'rules' | 'stats' | null>(null);
+  useWatchLog(t.history.length, me < 0);
   usePartyStats('stiche', me >= 0 ? stParty(t, me) : null, true);
   return (
     <div className="app skat-app">

@@ -14,6 +14,7 @@ import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { useWatchLog } from '../../erfolge-log';
 import { usePartyStats } from '../PartyStats';
 import { SKAT_DECKS } from '../skat/cards';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
@@ -111,6 +112,7 @@ export function SchafkopfOnlineHost({ s, onLeave }: { s: HostSession; onLeave: (
 function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, onReload, children, ...board }: { t: OnlineSchafkopfTable; watch: WatchProps; code: string; ready: number[]; waiting: number[]; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode } & Pick<BoardProps, 'me' | 'act' | 'onNext' | 'onMore'>) {
   const [prefs, updatePrefs] = useSkatPrefs();
   const [open, setOpen] = useState<'sheet' | 'rules' | 'stats' | null>(null);
+  useWatchLog(t.session.games.length, me < 0);
   usePartyStats('schafkopf', me >= 0 ? schafkopfParty(t, me) : null, true);
   return (
     <div className="app skat-app">

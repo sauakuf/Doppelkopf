@@ -413,7 +413,7 @@ gegen Computer und online (Doppelkopf über `roundFacts` in der Engine, Skat üb
 des Tages, nachgespielte Blätter und vom Computer vertretene Spiele (nur bei Doppelkopf erkennbar).
 
 `src/erfolge-store.ts` speichert auf dem Gerät und gleicht mit Spielerkonto über `/liga/erfolge` ab (`server/erfolge.ts`). Zähler stehen
-je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger
+je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. „Zaungast“ zählt online ganz gesehene Runden (`useWatchLog`). Den Tagessieger
 bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können.
 
 ## Freunde einladen

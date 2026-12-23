@@ -1,5 +1,5 @@
 import { type Erfolg, RARITIES, RARITY_LABEL } from '../erfolge';
-import { faceSrc } from '../table-info';
+import { BACK, faceSrc } from '../table-info';
 
 /** Eine Sammelkarte auf Stufe `tier` (-1: noch nicht erreicht, dann grau mit dem nächsten Ziel). */
 export function ErfolgCard({ e, tier, value }: { e: Erfolg; tier: number; /** Fortschritt; fehlt auf der Einblendung. */ value?: number }) {
@@ -14,7 +14,7 @@ export function ErfolgCard({ e, tier, value }: { e: Erfolg; tier: number; /** Fo
         {typeof e.art === 'string' ? (
           <b className={e.art.length > 2 ? 'long' : ''}>{e.art}</b>
         ) : (
-          e.art.map((c, i) => <img key={i} src={faceSrc(`${c}-1`)} alt="" draggable={false} style={{ ['--i' as string]: i - (e.art.length - 1) / 2 }} />)
+          e.art.map((c, i) => <img key={i} src={c === 'back' ? BACK : faceSrc(`${c}-1`)} alt="" draggable={false} style={{ ['--i' as string]: i - (e.art.length - 1) / 2 }} />)
         )}
       </span>
       <span className="ek-text">{e.text(n)}</span>

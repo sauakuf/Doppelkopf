@@ -98,6 +98,8 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
   countRounds(s, rounds, now, humans.map((p) => p.name));
   m.foe = weakest(m.foe, players.flatMap((p, i) => (i === me ? [] : [foeOf(p.computer, p.level)])));
   if (finished && !m.done) {
+    // Mit am Tisch, aber jede Runde ausgesetzt (ab fünf Spielern).
+    if (games.every((g) => !g.seatPlayers.includes(me))) bump(s, 'zaungast');
     const won = isFirst(session.totals, me);
     if (won && games.length >= HALF_MIN && isLast(standingAfter(games, games.length >> 1, players.length), me)) bump(s, 'unten');
     if (won && !session.endedEarly) {
@@ -191,6 +193,23 @@ export function useRoundLog(played: number, friend: string | null): void {
     if (played > seen.current) logRound(friend);
     seen.current = played;
   }, [played]);
+}
+
+/**
+ * Zählt für „Zaungast“ jede Runde, die man als Zuschauer von Anfang bis Ende gesehen hat: Die beim Dazukommen laufende
+ * zählt nicht. `played`: beendete Spiele der Partie.
+ */
+export function useWatchLog(played: number, watching: boolean): void {
+  const seen = useRef({ played, start: false });
+  useEffect(() => {
+    const { played: before, start } = seen.current;
+    if (played !== before || !watching) seen.current = { played, start: watching && played !== before };
+    if (!watching || !start || played !== before + 1) return;
+    const s = initErfolge();
+    bump(s, 'zaungast');
+    saveErfolge(s);
+    syncSoon();
+  }, [played, watching]);
 }
 
 /** Stand laden; beim ersten Mal zählt mit, was die Aufzeichnungen dieses Geräts hergeben. */

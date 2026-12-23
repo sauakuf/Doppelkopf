@@ -43,7 +43,7 @@ import { CardMark } from './CardMark';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
-import { logErfolge } from '../erfolge-log';
+import { logErfolge, useWatchLog } from '../erfolge-log';
 import { logSession } from '../year';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
@@ -121,6 +121,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
+  useWatchLog(table.session.games.length, spectator);
   useYearLog(ctl.table, !tutorial && !daily && !spectator);
   useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'), spectator);
   useEffect(() => {

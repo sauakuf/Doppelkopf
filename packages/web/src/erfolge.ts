@@ -78,6 +78,7 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'stammgast', name: 'Stammgast', group: 'Alle Spiele', text: (n) => `An ${n} Tagen in Folge gespielt`, value: best('serie'), tiers: tiers(7, 14, 30, 100).from('uncommon'), art: '7' },
   { id: 'gesellschaft', name: 'Gute Gesellschaft', group: 'Alle Spiele', text: (n) => `Mit ${n} verschiedenen Freunden gespielt`, value: size('freunde'), tiers: tiers(10, 20, 40).from('rare'), art: ['kreuz-K', 'pik-D', 'herz-K', 'karo-D'] },
   { id: 'von-unten', name: 'Von ganz unten', group: 'Alle Spiele', text: times('Zur Halbzeit des Spiels Letzter und noch', 'gewonnen'), value: count('unten'), tiers: tiers(1, 5, 20, 50).from('uncommon'), art: ['karo-9', 'herz-10'] },
+  { id: 'zaungast', name: 'Zaungast', group: 'Alle Spiele', text: (n) => (n === 1 ? 'Online eine ganze Runde zugeschaut' : `Online ${n} ganze Runden zugeschaut`), value: count('zaungast'), tiers: tiers(1, 10, 50).from('common'), art: ['back', 'back', 'back'] },
   { id: 'hundert', name: 'Hundert voll', group: 'Alle Spiele', text: (n) => `${n.toLocaleString('de-DE')} Runden beendet`, value: count('runden'), tiers: tiers(100, 500, 1000, 2500, 5000).from('common'), art: '100' },
   { id: 'tagessieger', name: 'Tagessieger', group: 'Alle Spiele', text: times('Beim Blatt des Tages die meisten Punkte', 'geholt'), value: size('tagessiege'), tiers: tiers(1, 5, 20).from('rare'), art: '1.' },
 

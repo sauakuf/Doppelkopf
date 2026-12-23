@@ -23,7 +23,7 @@ import { RoundsField, SkatLevelSelect, ROUND_CHOICES, SkatRulesEditor, VariantCh
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 import { type OnlineSkatTable, SkatHostCore, maxHumans, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from './skat-online';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
-import { logSkatErfolge } from '../../erfolge-log';
+import { logSkatErfolge, useWatchLog } from '../../erfolge-log';
 import { listId, recordSkatList } from './skat-stats';
 import { SkatStats } from './SkatStats';
 
@@ -178,6 +178,7 @@ function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, wai
   const [sheet, setSheet] = useState(false);
   const [help, setHelp] = useState(false);
   useRecordList(t, me, code);
+  useWatchLog(t.session.games.length, me < 0);
   const players = t.session.players;
   return (
     <SkatOnlineFrame {...frame} notes={<WatchersNote info={watch} players={players} me={me} />} code={chip} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)}>
