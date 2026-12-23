@@ -77,12 +77,13 @@ export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): st
  * `only`: nur diese Einstellungen zeigen (Skat nutzt die, die dort wirken: Hintergrund, Kartenbild, Schrift …).
  * Dann fehlen auch die Doppelkopf-Zeilen unter „Häufig“, dort steht nur `game`.
  * `gameKeys`: weitere Suchwörter für die Zeilen in `game`.
+ * `declare`: Worauf man dort außer dem Kartenlegen noch reagieren muss, für die Erinnerung (z. B. „Reizen und Ansagen“).
  * `tipsBlocked`: Der Online-Tisch gibt einem keine Tipps; die Tipp-Einstellungen sind dann ausgegraut.
  */
-export function Settings({ prefs, update, onClose, game, gameKeys = '', only, tipsBlocked = false }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; gameKeys?: string; only?: readonly string[]; tipsBlocked?: boolean }) {
+export function Settings({ prefs, update, onClose, game, gameKeys = '', only, declare, tipsBlocked = false }: { prefs: Prefs; update: Update; onClose: () => void; game?: ReactNode; gameKeys?: string; only?: readonly string[]; declare?: string; tipsBlocked?: boolean }) {
   const [open, setOpen] = useState<SettingGroup | null>(null);
   const [query, setQuery] = useState('');
-  const items = settingItems(prefs, update, tipsBlocked).filter((it) => !only || only.includes(it.id));
+  const items = settingItems(prefs, update, tipsBlocked, only ? { declare } : undefined).filter((it) => !only || only.includes(it.id));
   const searching = query.trim() !== '';
   // „Häufig“ und die Zeilen des laufenden Spiels stehen in einer Karte und suchen mit.
   const common = [searchText(COMMON_SEARCH), ...(game ? [searchText({ ...GAME_SEARCH, keys: `${GAME_SEARCH.keys} ${gameKeys}` })] : [])];
@@ -186,8 +187,11 @@ export function Settings({ prefs, update, onClose, game, gameKeys = '', only, ti
   );
 }
 
-/** Alle Einstellungen als Liste; die Reihenfolge innerhalb eines Themas ist die Anzeigereihenfolge. */
-export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false): SettingItem[] {
+/**
+ * Alle Einstellungen als Liste; die Reihenfolge innerhalb eines Themas ist die Anzeigereihenfolge.
+ * `other`: für die Spiele neben Doppelkopf, ohne die Zeilen, die nur dort gelten.
+ */
+export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, other?: { declare?: string }): SettingItem[] {
   const check = (key: keyof Prefs, label: ReactNode, disabled = false) => (
     <label className={disabled ? 'check off' : 'check'}>
       <input type="checkbox" disabled={disabled} checked={prefs[key] as boolean} onChange={(e) => update({ [key]: e.target.checked })} />
@@ -288,10 +292,10 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       id: 'display',
       group: 'aussehen',
       title: 'Anzeige am Tisch',
-      keys: 'punktestand punkte hoechste karte einrahmen stich markieren',
+      keys: `${other ? '' : 'punktestand punkte '}hoechste karte einrahmen stich markieren`,
       body: (
         <>
-          {check('showTotals', 'Punktestand anzeigen')}
+          {!other && check('showTotals', 'Punktestand anzeigen')}
           {check('highlightHighest', 'Höchste Karte im Stich einrahmen')}
         </>
       ),
@@ -394,10 +398,16 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
               </button>
             ))}
           </div>
-          <p className="small">Trümpfe stehen immer vorn. Gilt im Normalspiel und in jedem Solo.</p>
-          <p className="small"><b>Normalspiel:</b></p>
-          <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
-          <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />
+          {other ? (
+            <p className="small">Trümpfe stehen immer vorn.</p>
+          ) : (
+            <>
+              <p className="small">Trümpfe stehen immer vorn. Gilt im Normalspiel und in jedem Solo.</p>
+              <p className="small"><b>Normalspiel:</b></p>
+              <p className="small">Karten ziehen, um die Reihenfolge zu ändern. Gilt auch für Hochzeit und Armut; Schweine stehen immer vorn.</p>
+              <OrderEditor order={prefs.normalOrder} onChange={(normalOrder) => update({ normalOrder })} />
+            </>
+          )}
         </>
       ),
     },
@@ -417,14 +427,14 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
     {
       id: 'notify',
       group: 'ansagen',
-      title: 'Meldung bei einer Ansage',
+      title: other ? 'Meldung bei Kontra und Re' : 'Meldung bei einer Ansage',
       keys: 'ton toene sound geraeusch einblendung banner gross re kontra laut',
       body: (
         <>
           {check('notifyVisual', 'Große Einblendung')}
           {check('notifySound', 'Ton')}
-          <p className="small">Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:</p>
-          <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} />
+          <p className="small">{other ? 'Probieren:' : 'Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:'}</p>
+          <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} short={!!other} />
           <p className="small">Alle Töne kurz aus: der Lautsprecher-Knopf oben am Tisch.</p>
         </>
       ),
@@ -432,7 +442,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
     {
       id: 'block',
       group: 'ansagen',
-      title: 'Nach einer Ansage',
+      title: other ? 'Nach Kontra und Re' : 'Nach einer Ansage',
       keys: 'karten sperren sperre warten sekunden versehentlich',
       body: (
         <label className="field">
@@ -453,15 +463,15 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
       id: 'remind',
       group: 'erinnerungen',
       title: 'Erinnerung, wenn du lange nicht reagierst',
-      keys: 'erinnern warten vorbehalt armut karte legen zeit minuten sekunden',
+      keys: `erinnern warten ${other ? 'reizen ansagen' : 'vorbehalt armut'} karte legen zeit minuten sekunden`,
       body: (
         <>
           {(
             [
-              ['remindDeclareSec', 'Vorbehalt und Armut'],
-              ['remindPlaySec', 'Karte legen'],
+              ['remindDeclareSec', other ? other.declare : 'Vorbehalt und Armut'],
+              ['remindPlaySec', other && !other.declare ? 'Wenn du dran bist' : 'Karte legen'],
             ] as const
-          ).map(([key, label]) => (
+          ).map(([key, label]) => label && (
             <label key={key} className="field">
               {label}
               <Select value={prefs[key]} options={REMIND_STEPS.map((s) => [s, s === 0 ? 'aus' : s < 60 ? `nach ${s} Sekunden` : `nach ${s / 60} Minute${s === 60 ? '' : 'n'}`])} onChange={(s) => update({ [key]: s })} />
@@ -590,7 +600,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false):
             'speech',
             <>
               Sprachausgabe
-              <span className="small"> (liest Ansagen, Vorbehalte, wer den Stich bekommt und „Du bist am Zug“ vor)</span>
+              <span className="small"> {other ? '(liest vor, was am Tisch passiert, und sagt, wenn du dran bist)' : '(liest Ansagen, Vorbehalte, wer den Stich bekommt und „Du bist am Zug“ vor)'}</span>
             </>,
           )}
           {prefs.speech && (

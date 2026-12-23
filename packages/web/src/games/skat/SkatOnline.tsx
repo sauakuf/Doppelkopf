@@ -4,7 +4,7 @@ import { type GameAction, type SkatBotLevel, formatOf, tablePlaces } from '@dopp
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { Check } from '../../components/Field';
-import { GearMenu } from '../../components/HeaderTools';
+import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
 import { RoomCode } from '../../components/Lobby';
@@ -14,8 +14,7 @@ import { LookPicker, WatchAllowed, WatchAllowedButton, WatchersNote } from '../.
 import type { Look, ToHost, WatchInfo } from '../../net/protocol';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useLobbySound } from '../../hooks';
-import { CardSizeRow } from './CardSizeRow';
-import { SKAT_DECKS } from './cards';
+import { GameSettingsDialog } from '../GameSettingsDialog';
 import { ReizHilfe } from './ReizHilfe';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
@@ -39,9 +38,12 @@ function useRecordList(t: OnlineSkatTable, me: number, code: string) {
   }, [t.session.finished]);
 }
 
+const FRAME_GAME = { Skat: 'skat', Bauernskat: 'bauernskat', 'Mau-Mau': 'maumau' } as const;
+
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
-export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, onHelp, leaveLabel, onLeave, onReload, children }: { title?: 'Skat' | 'Bauernskat' | 'Mau-Mau'; code: string; /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; /** Weitere Punkte im Zahnrad-Menü. */ menu?: ReactNode; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
-  const [prefs, updatePrefs] = useSkatPrefs();
+export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, onHelp, leaveLabel, onLeave, onReload, host = false, children }: { title?: keyof typeof FRAME_GAME; /** Gastgeber: Er bestimmt das Tempo der Computer. */ host?: boolean; code: string; /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; /** Weitere Punkte im Zahnrad-Menü. */ menu?: ReactNode; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+  const [prefs] = useSkatPrefs();
+  const [settings, setSettings] = useState(false);
   const [stats, setStats] = useState(false);
   return (
     <div className="app skat-app" data-cards={prefs.cardSize}>
@@ -52,22 +54,11 @@ export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, on
           <span className="online-chip">Online · {code}</span>
           <ReloadCards onReload={onReload} />
           {onSheet && <button onClick={onSheet}>Spielliste</button>}
+          <MuteButton />
           <GearMenu>
-            <div className="gear-row" role="group" aria-label="Blatt">
-              <span className="small">Blatt:</span>
-              {SKAT_DECKS.map((d) => (
-                <button key={d.id} aria-pressed={prefs.deck === d.id} onClick={() => updatePrefs({ deck: d.id })}>
-                  {d.name}
-                </button>
-              ))}
-            </div>
-            {title !== 'Mau-Mau' && <CardSizeRow prefs={prefs} update={updatePrefs} />}
+            <button onClick={() => setSettings(true)}>Einstellungen</button>
             {title === 'Skat' && (
               <>
-                <Check checked={prefs.bidInput} onChange={(bidInput) => updatePrefs({ bidInput })}>Beim Reizen Zahl eintippen</Check>
-                <Check checked={prefs.bidAdvice} hint="nur wenn der Tisch Tipps erlaubt; nicht zu fünft" onChange={(bidAdvice) => updatePrefs({ bidAdvice })}>
-                  Reizempfehlung zeigen
-                </Check>
                 {onHelp && <button onClick={onHelp}>Reizhilfe</button>}
                 <button onClick={() => setStats(true)}>Statistik</button>
               </>
@@ -80,6 +71,7 @@ export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, on
       </header>
       {children}
       {stats && <SkatStats onClose={() => setStats(false)} />}
+      {settings && <GameSettingsDialog game={FRAME_GAME[title]} online={host ? 'host' : 'guest'} onClose={() => setSettings(false)} />}
     </div>
   );
 }
@@ -173,7 +165,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer, dann mit `look`), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, waiting, act, onNext, onMore, children, ...frame }: { t: OnlineSkatTable; me: number; watch: WatchInfo; look?: Look; onLook?: (l: Look) => void; menu?: ReactNode; code: string; chip?: string; ready: number[]; waiting: number[]; act: (a: GameAction) => void; onNext: () => void; onMore: (rounds: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, waiting, act, onNext, onMore, children, ...frame }: { t: OnlineSkatTable; me: number; watch: WatchInfo; look?: Look; onLook?: (l: Look) => void; menu?: ReactNode; code: string; chip?: string; ready: number[]; waiting: number[]; act: (a: GameAction) => void; onNext: () => void; onMore: (rounds: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
   const [prefs] = useSkatPrefs();
   const [sheet, setSheet] = useState(false);
   const [help, setHelp] = useState(false);
@@ -225,6 +217,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
       onReload={() => reloadAsHost(s)}
+      host
     >
       <HostNetNote error={netError}>
         <AwayBar

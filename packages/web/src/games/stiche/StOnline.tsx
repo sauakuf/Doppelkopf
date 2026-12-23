@@ -4,7 +4,7 @@ import { type Action, MAX_PLAYERS, matchFinished } from '@doppelkopf/stiche-engi
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
-import { GearMenu } from '../../components/HeaderTools';
+import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import { PlayOn } from '../../components/PlayOn';
@@ -15,6 +15,7 @@ import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useWatchLog } from '../../erfolge-log';
+import { GameSettingsDialog } from '../GameSettingsDialog';
 import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { StBoard } from './StBoard';
@@ -94,12 +95,13 @@ export function StOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => vo
 }
 
 /** Der Tisch aus Sicht von Spieler `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, leaveLabel, onLeave, onReload, children }: { t: StTable; me: number; watch: WatchProps; code: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
-  const [open, setOpen] = useState<'sheet' | 'rules' | 'stats' | null>(null);
+function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; t: StTable; me: number; watch: WatchProps; code: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+  const [open, setOpen] = useState<'settings' | 'sheet' | 'rules' | 'stats' | null>(null);
+  const [prefs] = useSkatPrefs();
   useWatchLog(t.history.length, me < 0);
   usePartyStats('stiche', me >= 0 ? stParty(t, me) : null, true);
   return (
-    <div className="app skat-app">
+    <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
         <h1>Stiche ansagen</h1>
         <div className="info">
@@ -108,7 +110,9 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, 
         <div className="tools">
           <span className="online-chip">Online · {code}</span>
           <ReloadCards onReload={onReload} />
+          <MuteButton />
           <GearMenu>
+            <button onClick={() => setOpen('settings')}>Einstellungen</button>
             <button onClick={() => setOpen('sheet')}>Punkteblatt</button>
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
@@ -129,6 +133,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, 
         end={me >= 0 && <PlayOn compact players={t.players} me={me} more={t.more} games={MORE_GAMES} onMore={onMore} />}
       />
       {children}
+      {open === 'settings' && <GameSettingsDialog game="stiche" online={host ? 'host' : 'guest'} onClose={() => setOpen(null)} />}
       {open === 'sheet' && <StSheet table={t} me={me} onClose={() => setOpen(null)} />}
       {open === 'stats' && <StStats onClose={() => setOpen(null)} />}
       {open === 'rules' && <StRules rules={t.rules} plan={t.plan} onClose={() => setOpen(null)} />}
@@ -155,6 +160,7 @@ function StHostGame({ s, core, netError, onLeave }: { s: HostSession; core: StHo
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
       onReload={() => reloadAsHost(s)}
+      host
     >
       <HostNetNote error={netError}>
         <AwayBar

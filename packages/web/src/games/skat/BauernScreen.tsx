@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { useRoundLog } from '../../erfolge-log';
 import {
   type BauernAction,
@@ -8,6 +8,7 @@ import {
   type Stack,
   BAUERN_BOT_LEVELS,
   bauernVorhand,
+  bauernWinningIndex,
   cardId,
   legalBauernDeclarations,
   legalBauernKontra,
@@ -16,7 +17,13 @@ import {
   sameCard,
 } from '@doppelkopf/skat-engine';
 import { UpdateHint } from '../../components/UpdateHint';
+import { PrefsCtx } from '../../prefs-context';
+import { useSpeaking } from '../../speech';
 import { BACK } from '../../table-info';
+import { GameCardMark } from '../GameCardMark';
+import { KontraBanner } from '../KontraBanner';
+import { kontraPause, useKontra, useTableFeel, useTableNews } from '../table-feel';
+import { bauernNews } from './bauern-news';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus } from './labels';
 import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernBotMove, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
@@ -31,20 +38,22 @@ import { signed } from '../../format';
 /** Vor der Ansage sind nur die ersten vier offenen Karten jedes Spielers ausgeteilt. */
 const visibleTop = (g: BauernTable['game'], i: number): boolean => g.phase !== 'declare' || i < 4;
 
-function StackView({ st, show, deck, onPlay, playable, dim }: { st: Stack; show: boolean; deck: SkatDeck; onPlay?: () => void; playable?: boolean; dim?: boolean }) {
+function StackView({ st, show, deck, onPlay, playable, dim, lifted }: { st: Stack; show: boolean; deck: SkatDeck; onPlay?: () => void; playable?: boolean; dim?: boolean; lifted?: boolean }) {
   const open = st.top ?? (st.bottomOpen ? st.bottom : null);
-  const label = open && show ? skatCardLabel(open, deck) : st.bottom || st.top ? 'verdeckt' : 'leer';
+  const label = open && show ? `${skatCardLabel(open, deck)}${lifted ? ', angehoben: noch einmal tippen zum Legen' : ''}` : st.bottom || st.top ? 'verdeckt' : 'leer';
   return (
     <div className="stack">
       {st.bottom && (st.top || !st.bottomOpen) && <img className="under" src={BACK} alt="" />}
       {open &&
         (onPlay ? (
-          <button className={`card ${playable ? 'playable' : dim ? 'dim' : ''}`} disabled={!playable} aria-label={label} onClick={onPlay}>
+          <button className={`card ${playable ? 'playable' : dim ? 'dim' : ''} ${lifted ? 'lifted' : ''}`} disabled={!playable} aria-label={label} onClick={onPlay}>
             {show ? <CardImg card={open} deck={deck} /> : <img src={BACK} alt="" />}
+            {show && <GameCardMark card={open} deck={deck} />}
           </button>
         ) : (
           <span role="img" aria-label={label} className="card">
             {show ? <CardImg card={open} deck={deck} /> : <img src={BACK} alt="" />}
+            {show && <GameCardMark card={open} deck={deck} />}
           </span>
         ))}
     </div>
@@ -53,12 +62,17 @@ function StackView({ st, show, deck, onPlay, playable, dim }: { st: Stack; show:
 
 /** Bauernskat gegen den Computer an diesem Gerät. */
 export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }: { table: BauernTable; setTable: (t: BauernTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void }) {
-  useBotLoop(table, paused, bauernBotMove, (a) => setTable(bauernAct(table, a)), (t) => bauernDelay(t.game) * tempo);
+  const prefs = useContext(PrefsCtx);
+  const speaking = useSpeaking();
+  // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
+  const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
+  useBotLoop(table, waiting, bauernBotMove, (a) => setTable(bauernAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, bauernDelay(t.game) * tempo));
   useRoundLog(table.history.length, null);
-  useLastCard(table, paused, bauernLastCard, (a) => setTable(bauernAct(table, a)));
+  useLastCard(table, waiting, bauernLastCard, (a) => setTable(bauernAct(table, a)));
   return (
     <BauernBoard
       table={table}
+      paused={paused}
       opponent={BAUERN_BOT_NAME}
       act={(a) => setTable(bauernAct(table, a))}
       onNext={() => setTable(bauernNextGame(table))}
@@ -83,19 +97,39 @@ export interface BauernBoardProps {
   /** Online: Nach der Ansage wartet die erste Karte kurz, falls der Gegner Kontra sagt. */
   kontraWait?: boolean;
   deck: SkatDeck;
+  /** Ein Dialog ist offen: nicht erinnern. */
+  paused?: boolean;
   opponentTools?: ReactNode;
   /** Knöpfe nach dem Ende der Partie. */
   end: ReactNode;
 }
 
 /** Der Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, kontraWait = false, deck, opponentTools, end }: BauernBoardProps) {
+export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, kontraWait = false, deck, opponentTools, end, paused }: BauernBoardProps) {
   const g = table.game;
   const other = otherBauernSeat(me);
   const name = useCallback((s: number) => (s === me ? 'Du' : opponent), [me, opponent]);
   const myTurn = g.turn === me;
   const legal = myTurn && !kontraWait ? legalBauernPlays(g) : [];
   const { plays, last, showingLast } = shownTrick(g);
+  const prefs = useContext(PrefsCtx);
+  // Nach dem Ende der Partie bleibt das letzte Spiel stehen, obwohl es schon eingetragen ist.
+  const gameNo = table.history.length - (bauernFinished(table) ? 1 : 0);
+  const step = `${gameNo}:${g.actions.length}`;
+  const news = useTableNews(g, gameNo, g.actions.length, (before) => bauernNews(g, before?.actions.length ?? 0, me, name, deck), prefs);
+  const nudge = useTableFeel({ mine: myTurn && !kontraWait && !bauernFinished(table), declaring: g.phase === 'declare', step, won: g.tricks.filter((t) => t.winner === me).length, paused });
+  // Kontra sagt immer der Gegner des Ansagers, Re der Ansager selbst.
+  const level = g.kontra[g.kontra.length - 1];
+  const caller = level && g.declarer !== null ? name(level === 'kontra' ? otherBauernSeat(g.declarer) : g.declarer) : '';
+  const { banner, locked } = useKontra(gameNo, g.kontra.length, level ? { text: `${caller}: ${level === 'kontra' ? 'Kontra' : 'Re'}!`, party: level } : null);
+  // „Karte legen mit Bestätigung“: erster Tipp hebt die Karte an, zweiter legt sie.
+  const [lifted, setLifted] = useState<string | null>(null);
+  useEffect(() => setLifted(null), [step]);
+  const play = (c: Card) => {
+    const id = cardId(c);
+    if (prefs.confirmPlay && lifted !== id) return setLifted(id);
+    act({ type: 'play', seat: me, card: id });
+  };
 
   let status = '';
   if (g.phase === 'playing') status = showingLast ? `Stich an ${last.winner === me ? 'dich' : opponent} (${last.eyes} Augen). ` : '';
@@ -105,6 +139,7 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
   return (
     <main className="layout skat-layout">
       <section className="table bauern" aria-label="Spieltisch">
+        <KontraBanner banner={banner} />
         <div className="skat-info" aria-live="polite">
           <span>
             {bauernFinished(table) ? `Partie beendet nach ${table.history.length} Spielen` : `Spiel ${table.history.length + 1}${table.games ? ` von ${table.games}` : ''}`}
@@ -136,7 +171,7 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
         <TrickZone
           plays={plays}
           showingLast={showingLast}
-          best={showingLast ? plays.findIndex((p) => p.seat === last.winner) : null}
+          best={showingLast ? plays.findIndex((p) => p.seat === last.winner) : prefs.highlightHighest && g.phase === 'playing' ? bauernWinningIndex(g) : null}
           place={(seat) => (seat === me ? 'bottom' : 'top')}
           name={name}
           deck={deck}
@@ -144,12 +179,12 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
           status={status}
           trickNo={g.phase === 'playing' ? Math.min(g.tricks.length + 1, 16) : null}
         />
-        <div className="me">
+        <div className={`me ${nudge ? 'nudge' : ''}`}>
           <BauernPanel table={table} me={me} act={act} onNext={onNext} nextLabel={nextLabel} deck={deck} name={name} end={end} />
           <div className="stacks mine" role="group" aria-label="Deine Stapel">
             {g.stacks[me]!.map((st, i) => {
               const open = st.top ?? (st.bottomOpen ? st.bottom : null);
-              const playable = !!open && legal.some((c: Card) => sameCard(c, open));
+              const playable = !locked && !!open && legal.some((c: Card) => sameCard(c, open));
               return (
                 <StackView
                   key={i}
@@ -157,8 +192,9 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
                   show={visibleTop(g, i)}
                   deck={deck}
                   playable={playable}
-                  dim={g.phase === 'playing' && myTurn && !kontraWait && !playable}
-                  onPlay={() => playable && open && act({ type: 'play', seat: me, card: cardId(open) })}
+                  dim={g.phase === 'playing' && myTurn && !kontraWait && !locked && !playable}
+                  lifted={playable && lifted === cardId(open)}
+                  onPlay={() => playable && open && play(open)}
                 />
               );
             })}
@@ -170,6 +206,11 @@ export function BauernBoard({ table, me = 0, opponent, act, onNext, nextLabel, k
           </div>
         </div>
       </section>
+      <div className="sr-only" aria-live="polite" aria-relevant="additions">
+        {news.map((l) => (
+          <p key={l.id}>{l.text}</p>
+        ))}
+      </div>
     </main>
   );
 }

@@ -3,12 +3,12 @@ import { useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { Select } from '../../components/Field';
-import { GearMenu } from '../../components/HeaderTools';
-import { Settings } from '../../components/Settings';
-import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
+import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { GameSettingsDialog } from '../GameSettingsDialog';
+import { PrefsCtx } from '../../prefs-context';
+import { useSpeaking } from '../../speech';
 import { usePartyStats } from '../PartyStats';
 import { seenBefore, writeFlag } from '../../storage';
-import { SKAT_DECKS } from '../skat/cards';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop } from '../skat/useBotLoop';
@@ -20,29 +20,28 @@ import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauComputerMove, m
 
 const RULES_SEEN = 'maumau.rules.v1';
 
-/** Einstellungen der App, die bei Mau-Mau wirken. */
-const MAU_SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'stats', 'errors'] as const;
-
 export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; paused: boolean; onOnline: () => void }) {
   // Blatt und Tempo gelten für alle Kartenspiele neben Doppelkopf gemeinsam.
-  const [prefs, updatePrefs] = useSkatPrefs();
+  const [prefs] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
-  const updateApp = usePrefsUpdate();
+  const speaking = useSpeaking();
   const [table, setTable] = useState<MauTable | null>(loadMauTable);
   const [open, setOpen] = useState<null | 'setup' | 'rules' | 'settings' | 'stats'>(() => (table || seenBefore(RULES_SEEN) ? null : 'rules'));
   useEffect(() => saveMauTable(table), [table]);
   usePartyStats('maumau', table && mauParty(table), false);
   const waiting = paused || open !== null;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.
-  useBotLoop(table, waiting, mauComputerMove, (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]));
+  // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
+  useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), mauComputerMove, (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]));
 
   return (
-    <div className="app skat-app">
+    <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
         <h1>Mau-Mau</h1>
         <div className="info" />
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
+          <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
             <button onClick={() => setOpen('setup')}>Neue Partie</button>
@@ -60,6 +59,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           act={(a) => setTable(mauAct(table, a))}
           onNext={() => setTable(mauNextGame(table))}
           deck={prefs.deck}
+          paused={waiting}
           onLevel={(p, l) => setTable(queueMauLevel(table, p, l))}
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(mauPlayOn(table, n))} />}
         />
@@ -84,34 +84,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
         />
       )}
       {open === 'stats' && <MauStats onClose={() => setOpen(null)} />}
-      {open === 'settings' && (
-        <Settings
-          prefs={appPrefs}
-          update={updateApp}
-          only={MAU_SETTINGS}
-          onClose={() => setOpen(null)}
-          game={
-            <>
-              <div className="gear-row" role="group" aria-label="Blatt">
-                <span className="small">Blatt:</span>
-                {SKAT_DECKS.map((d) => (
-                  <button key={d.id} aria-pressed={prefs.deck === d.id} onClick={() => updatePrefs({ deck: d.id })}>
-                    {d.name}
-                  </button>
-                ))}
-              </div>
-              <div className="gear-row" role="group" aria-label="Tempo der Computer">
-                <span className="small">Tempo:</span>
-                {(['ruhig', 'normal', 'schnell'] as const).map((x) => (
-                  <button key={x} aria-pressed={prefs.tempo === x} onClick={() => updatePrefs({ tempo: x })}>
-                    {x[0]!.toUpperCase() + x.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </>
-          }
-        />
-      )}
+      {open === 'settings' && <GameSettingsDialog game="maumau" onClose={() => setOpen(null)} />}
     </div>
   );
 }

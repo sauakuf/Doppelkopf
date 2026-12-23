@@ -1,14 +1,11 @@
-import { useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
-import { Check } from '../../components/Field';
-import { GearMenu } from '../../components/HeaderTools';
-import { Settings } from '../../components/Settings';
-import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
+import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
 import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
-import { SKAT_DECKS } from '../skat/cards';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { RulesDialog, SchafkopfSetup, SheetDialog } from './SchafkopfDialogs';
 import { SchafkopfPractice } from './SchafkopfPractice';
@@ -18,14 +15,9 @@ import { type SchafkopfTable, loadTable, newTable, saveTable } from './table';
 
 const RULES_SEEN = 'schafkopf.rules.v1';
 
-/** Einstellungen aus Doppelkopf, die auch hier wirken. Blatt, Tempo und Tipp-Knopf teilt sich Schafkopf mit Skat. */
-const SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
-
 /** Schafkopf gegen Computer mit eigener Kopfzeile. */
 export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => void; onOnline: () => void; paused: boolean }) {
-  const [prefs, updatePrefs] = useSkatPrefs();
-  const appPrefs = useContext(PrefsCtx);
-  const updateApp = usePrefsUpdate();
+  const [prefs] = useSkatPrefs();
   const [table, setTable] = useState<SchafkopfTable | null>(loadTable);
   useEffect(() => saveTable(table), [table]);
   usePartyStats('schafkopf', table && schafkopfParty(table), false);
@@ -41,13 +33,14 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
   const setup = open === 'setup' || (!table && !rules && !practice);
   const { deck, tempo, tips } = prefs;
   return (
-    <div className="app skat-app">
+    <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
         <h1>Schafkopf</h1>
         <div className="info" />
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Spielliste</button>}
+          <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
             <button
@@ -94,35 +87,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
       )}
       {open === 'sheet' && table && <SheetDialog session={table.session} deck={deck} onClose={close} />}
       {open === 'stats' && <SchafkopfStats onClose={close} />}
-      {open === 'settings' && (
-        <Settings
-          prefs={appPrefs}
-          update={updateApp}
-          only={SETTINGS}
-          onClose={close}
-          game={
-            <>
-              <div className="gear-row" role="group" aria-label="Blatt">
-                <span className="small">Blatt:</span>
-                {SKAT_DECKS.map((d) => (
-                  <button key={d.id} aria-pressed={deck === d.id} onClick={() => updatePrefs({ deck: d.id })}>
-                    {d.name}
-                  </button>
-                ))}
-              </div>
-              <Check checked={tips} onChange={(on) => updatePrefs({ tips: on })}>Knopf „💡 Tipp“ zeigen</Check>
-              <div className="gear-row" role="group" aria-label="Tempo der Computer">
-                <span className="small">Tempo:</span>
-                {(['ruhig', 'normal', 'schnell'] as const).map((t) => (
-                  <button key={t} aria-pressed={tempo === t} onClick={() => updatePrefs({ tempo: t })}>
-                    {t[0]!.toUpperCase() + t.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </>
-          }
-        />
-      )}
+      {open === 'settings' && <GameSettingsDialog game="schafkopf" onClose={close} />}
     </div>
   );
 }

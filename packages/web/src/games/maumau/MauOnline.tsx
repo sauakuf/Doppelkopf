@@ -94,7 +94,7 @@ export function MauOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => v
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onMore, children, ...frame }: { t: MauTable; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: MauAction) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onMore, children, ...frame }: { t: MauTable; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: MauAction) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
   const [prefs] = useSkatPrefs();
   const [help, setHelp] = useState(false);
   const [stats, setStats] = useState(false);
@@ -139,6 +139,7 @@ function MauHostGame({ s, core, netError, onLeave }: { s: HostSession; core: Mau
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
       onReload={() => reloadAsHost(s)}
+      host
     >
       <HostNetNote error={netError}>
         <AwayBar

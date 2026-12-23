@@ -6,6 +6,7 @@ import {
   type Card,
   type GameState,
   BOT_LEVELS,
+  RANKS,
   bidSum,
   botAction,
   cardId,
@@ -28,6 +29,9 @@ import { signed } from '../../format';
 import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { faceSrc } from '../../table-info';
+import { sideByValue } from '../../sort';
+import { GameCardMark } from '../GameCardMark';
+import { useTableFeel } from '../table-feel';
 import { tricksText, useStNews } from './st-news';
 import type { StTable } from './st-table';
 
@@ -65,6 +69,8 @@ export interface StBoardProps {
   act: (a: Action) => void;
   onNext: () => void;
   onSheet: () => void;
+  /** Ein Dialog ist offen: nicht erinnern. */
+  paused?: boolean;
   /** Online: Man hat schon „weiter“ gedrückt und wartet auf andere. */
   nextLabel?: string;
   /** Knopf „💡 Tipp“ anbieten. */
@@ -75,7 +81,7 @@ export interface StBoardProps {
   end: ReactNode;
 }
 
-export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet, nextLabel, tips = false, onLevel, end }: StBoardProps) {
+export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet, nextLabel, tips = false, onLevel, end, paused }: StBoardProps) {
   const g = table.game;
   const n = g.hands.length;
   const prefs = useContext(PrefsCtx);
@@ -100,7 +106,10 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
   const last = g.tricks[g.tricks.length - 1];
   const showingLast = g.current.length === 0 && !!last;
   const plays = showingLast ? last.plays : g.current;
-  const best = winningIndex(plays, trump);
+  const best = showingLast || prefs.highlightHighest ? winningIndex(plays, trump) : null;
+  const nudge = useTableFeel({ mine: myTurn, declaring: g.phase === 'bidding', step, won: g.won[me] ?? 0, paused });
+  const sorted = spectator ? [] : sortHand(g.hands[me]!, trump);
+  const hand = prefs.sideSort === 'wert' ? sideByValue(sorted, (c) => c.suit === trump, RANKS) : sorted;
 
   /** Offene Hand für Zuschauer; bleibt zu, wenn sie nur einer anderen Person zusehen. */
   const openHand = (s: number, fan = false) =>
@@ -173,6 +182,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
                     {p ? (
                       <span key={cardId(p.card)} role="img" className={`tc ${i === best ? 'best' : ''}`} aria-label={`${name(s)}: ${cardLabel(p.card)}${i === best ? (showingLast ? ', gewinnt den Stich' : ', liegt vorn') : ''}`}>
                         <CardImg card={p.card} />
+                        <GameCardMark card={p.card} />
                       </span>
                     ) : (
                       <span className="st-empty" />
@@ -188,7 +198,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
             {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, g.cards)}</span>}
           </p>
         </div>
-        <div className={`me ${spectator ? 'watching' : ''}`}>
+        <div className={`me ${spectator ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
           <div className="st-mine">
             <div className={`seatinfo ${g.turn === pov ? 'active' : ''}`}>
               <b>{name(pov)}</b>
@@ -214,7 +224,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
           {openHand(pov, true)}
           {spectator && <div className="sitout">{lookPicker}</div>}
           {!spectator && <div className="hand skat-hand" role="group" aria-label="Deine Karten">
-            {sortHand(g.hands[me]!, trump).map((c) => {
+            {hand.map((c) => {
               const id = cardId(c);
               const playable = legal.some((x) => sameCard(x, c));
               const up = lifted === id && playable;
@@ -227,6 +237,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
                   onClick={() => onCard(c)}
                 >
                   <CardImg card={c} />
+                  <GameCardMark card={c} />
                 </button>
               );
             })}

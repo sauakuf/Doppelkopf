@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { type Card, cardId } from '@doppelkopf/skat-engine';
 import { type SkatDeck, skatCardLabel } from './cards';
+import { GameCardMark } from '../GameCardMark';
 import { CardImg } from './SkatScreen';
 
 interface Play {
@@ -57,6 +58,7 @@ export function TrickZone({
             style={{ zIndex: i + 1 }}
           >
             <CardImg card={p.card} deck={deck} />
+            <GameCardMark card={p.card} deck={deck} />
           </span>
         ))}
       </div>

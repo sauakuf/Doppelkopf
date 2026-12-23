@@ -1,15 +1,12 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
-import { StammtischButton } from '../../components/StammtischButton';
 import { logSkatErfolge } from '../../erfolge-log';
-import { Settings } from '../../components/Settings';
-import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
+import { StammtischButton } from '../../components/StammtischButton';
+import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from './GamePicker';
-import { GearMenu } from '../../components/HeaderTools';
-import { SKAT_DECKS } from './cards';
+import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { BauernScreen } from './BauernScreen';
-import { CardSizeRow } from './CardSizeRow';
 import { NORMAL_FORMAT, formatOf } from '@doppelkopf/skat-engine';
 import { Loading, lazyNamed } from '../../lazy';
 import { ReizHilfe } from './ReizHilfe';
@@ -30,20 +27,14 @@ import {
   saveBauernTable,
   saveSkatTable,
 } from './skat-table';
-import { Check } from '../../components/Field';
 
 const SkatDaily = lazyNamed(() => import('./SkatDaily'), 'SkatDaily');
 
 const TUTORIAL_SEEN = 'skat.tutorial.v1';
 
-/** Einstellungen aus Doppelkopf, die bei Skat wirken (die zweireihige Hand etwa lohnt bei zehn Karten nicht). */
-const SKAT_SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
-
 /** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
 export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<GameChoice, 'skat' | 'bauernskat'>; onSwitch: () => void; paused: boolean; onOnline: () => void }) {
-  const [prefs, updatePrefs] = useSkatPrefs();
-  const appPrefs = useContext(PrefsCtx);
-  const updateApp = usePrefsUpdate();
+  const [prefs] = useSkatPrefs();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [skat, setSkat] = useState<SkatTable | null>(loadSkatTable);
   const [bauern, setBauern] = useState<BauernTable | null>(loadBauernTable);
@@ -87,6 +78,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
               Spielliste
             </button>
           )}
+          <MuteButton />
           <GearMenu>
             <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
             {!inDaily && (
@@ -130,47 +122,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
             }}
           />
         ))}
-      {settingsOpen && (
-        <Settings
-          prefs={appPrefs}
-          update={updateApp}
-          only={SKAT_SETTINGS}
-          gameKeys="karten kartengroesse handkarten gross groesser blatt monitor"
-          onClose={() => setSettingsOpen(false)}
-          game={
-            <>
-              <div className="gear-row" role="group" aria-label="Blatt">
-                <span className="small">Blatt:</span>
-                {SKAT_DECKS.map((d) => (
-                  <button key={d.id} aria-pressed={deck === d.id} onClick={() => updatePrefs({ deck: d.id })}>
-                    {d.name}
-                  </button>
-                ))}
-              </div>
-              <CardSizeRow prefs={prefs} update={updatePrefs} />
-              {game === 'skat' && (
-                <Check checked={prefs.tips} onChange={(tips) => updatePrefs({ tips })}>Knopf „💡 Tipp“ zeigen</Check>
-              )}
-              {game === 'skat' && (
-                <Check checked={prefs.bidInput} onChange={(bidInput) => updatePrefs({ bidInput })}>Beim Reizen Zahl eintippen</Check>
-              )}
-              {game === 'skat' && (
-                <Check checked={prefs.bidAdvice} hint="weiter reizen oder passen, mit Gewinnchance; nicht zu fünft" onChange={(bidAdvice) => updatePrefs({ bidAdvice })}>
-                  Reizempfehlung zeigen
-                </Check>
-              )}
-              <div className="gear-row" role="group" aria-label="Tempo der Computer">
-                <span className="small">Tempo:</span>
-                {(['ruhig', 'normal', 'schnell'] as const).map((t) => (
-                  <button key={t} aria-pressed={prefs.tempo === t} onClick={() => updatePrefs({ tempo: t })}>
-                    {t[0]!.toUpperCase() + t.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </>
-          }
-        />
-      )}
+      {settingsOpen && <GameSettingsDialog game={game} onClose={() => setSettingsOpen(false)} />}
       {statsOpen && <SkatStats onClose={() => setStatsOpen(false)} running={!!skat && !skat.session.finished} />}
       {helpOpen && skat && <ReizHilfe format={inDaily ? NORMAL_FORMAT : formatOf(skat.game)} deck={deck} onClose={() => setHelpOpen(false)} />}
       {sheetOpen && skat && <ScoreSheet session={skat.session} deck={deck} onClose={() => setSheetOpen(false)} />}

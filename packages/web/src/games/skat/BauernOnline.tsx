@@ -104,7 +104,7 @@ function BauernHostGame({ s, core, netError, onLeave }: { s: HostSession; core: 
   const t = core.table;
   const gone = s.room.isOnline(1) ? [] : [1];
   return (
-    <SkatOnlineFrame title="Bauernskat" code={s.code} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)}>
+    <SkatOnlineFrame title="Bauernskat" code={s.code} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)} host>
       <OnlineBoard t={t} me={0} ready={core.ready} waiting={core.waitingFor().includes(1)} act={(a) => core.act(0, a)} onNext={() => core.markReady(0, t.history.length)} onMore={(n) => core.more(0, n)} deck={prefs.deck} />
       <HostNetNote error={netError}>
         <AwayBar

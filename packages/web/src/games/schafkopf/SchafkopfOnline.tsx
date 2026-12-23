@@ -5,7 +5,7 @@ import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { Check } from '../../components/Field';
-import { GearMenu } from '../../components/HeaderTools';
+import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
@@ -16,7 +16,7 @@ import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useWatchLog } from '../../erfolge-log';
 import { usePartyStats } from '../PartyStats';
-import { SKAT_DECKS } from '../skat/cards';
+import { GameSettingsDialog } from '../GameSettingsDialog';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { LevelSelect, RoundsField, RulesDialog, RulesFields, SheetDialog } from './SchafkopfDialogs';
 import { type BoardProps, SchafkopfBoard } from './SchafkopfScreen';
@@ -109,13 +109,13 @@ export function SchafkopfOnlineHost({ s, onLeave }: { s: HostSession; onLeave: (
 }
 
 /** Kopfzeile und Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer); `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, onReload, children, ...board }: { t: OnlineSchafkopfTable; watch: WatchProps; code: string; ready: number[]; waiting: number[]; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode } & Pick<BoardProps, 'me' | 'act' | 'onNext' | 'onMore'>) {
-  const [prefs, updatePrefs] = useSkatPrefs();
-  const [open, setOpen] = useState<'sheet' | 'rules' | 'stats' | null>(null);
+function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, onReload, host = false, children, ...board }: { host?: boolean; t: OnlineSchafkopfTable; watch: WatchProps; code: string; ready: number[]; waiting: number[]; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode } & Pick<BoardProps, 'me' | 'act' | 'onNext' | 'onMore'>) {
+  const [prefs] = useSkatPrefs();
+  const [open, setOpen] = useState<'settings' | 'sheet' | 'rules' | 'stats' | null>(null);
   useWatchLog(t.session.games.length, me < 0);
   usePartyStats('schafkopf', me >= 0 ? schafkopfParty(t, me) : null, true);
   return (
-    <div className="app skat-app">
+    <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
         <h1>Schafkopf</h1>
         <div className="info">
@@ -125,15 +125,9 @@ function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, 
           <span className="online-chip">Online · {code}</span>
           <ReloadCards onReload={onReload} />
           <button onClick={() => setOpen('sheet')}>Spielliste</button>
+          <MuteButton />
           <GearMenu>
-            <div className="gear-row" role="group" aria-label="Blatt">
-              <span className="small">Blatt:</span>
-              {SKAT_DECKS.map((d) => (
-                <button key={d.id} aria-pressed={prefs.deck === d.id} onClick={() => updatePrefs({ deck: d.id })}>
-                  {d.name}
-                </button>
-              ))}
-            </div>
+            <button onClick={() => setOpen('settings')}>Einstellungen</button>
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
             {watch.menu}
@@ -153,6 +147,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, 
         onSheet={() => setOpen('sheet')}
       />
       {children}
+      {open === 'settings' && <GameSettingsDialog game="schafkopf" online={host ? 'host' : 'guest'} onClose={() => setOpen(null)} />}
       {open === 'sheet' && <SheetDialog session={t.session} me={me} deck={prefs.deck} onClose={() => setOpen(null)} />}
       {open === 'stats' && <SchafkopfStats onClose={() => setOpen(null)} />}
       {open === 'rules' && <RulesDialog deck={prefs.deck} onClose={() => setOpen(null)} />}
@@ -180,6 +175,7 @@ function HostGame({ s, core, netError, onLeave }: { s: HostSession; core: Schafk
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
       onReload={() => reloadAsHost(s)}
+      host
     >
       <HostNetNote error={netError}>
         <AwayBar

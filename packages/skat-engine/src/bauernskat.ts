@@ -389,3 +389,6 @@ export function randomBauernAction(state: BauernState, rng: () => number, opts: 
   }
   return { type: 'play', seat, card: cardId(pick(legalBauernPlays(state), rng)) };
 }
+
+/** Stelle der Karte, die im laufenden Stich vorn liegt (null: noch keine Karte). */
+export const bauernWinningIndex = (s: BauernState): number | null => (s.currentTrick?.plays.length ? trickWinnerIndex(s.currentTrick.plays.map((p) => p.card), trickKind(s)) : null);

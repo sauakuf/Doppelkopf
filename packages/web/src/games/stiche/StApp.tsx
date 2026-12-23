@@ -3,11 +3,10 @@ import { useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { coursePlan, matchFinished, topCards } from '@doppelkopf/stiche-engine';
-import { Check } from '../../components/Field';
-import { GearMenu } from '../../components/HeaderTools';
+import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { PlayOn } from '../../components/PlayOn';
-import { Settings } from '../../components/Settings';
-import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
+import { GameSettingsDialog } from '../GameSettingsDialog';
+import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { seenBefore, writeFlag } from '../../storage';
 import { usePartyStats } from '../PartyStats';
@@ -22,9 +21,6 @@ import { MORE_GAMES, type StTable, loadOptions, loadStTable, newStTable, queueLe
 
 const RULES_SEEN = 'stiche.rules.v1';
 
-/** Einstellungen aus Doppelkopf, die hier wirken. */
-const SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
-
 /** Regeln und Kartenzahlen der nächsten Partie, solange noch keine läuft. */
 function nextMatch() {
   const { rules, course, top, seats } = loadOptions();
@@ -36,22 +32,21 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
   useEffect(() => saveStTable(table), [table]);
   usePartyStats('stiche', table && stParty(table), false);
   // Tempo und Tipps gelten wie bei Skat.
-  const [gamePrefs, updateGame] = useSkatPrefs();
-  const appPrefs = useContext(PrefsCtx);
-  const updateApp = usePrefsUpdate();
+  const [gamePrefs] = useSkatPrefs();
   const [open, setOpen] = useState<'setup' | 'sheet' | 'rules' | 'settings' | 'stats' | null>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const close = () => setOpen(null);
   // Ohne laufende Partie gleich die Einstellungen zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && open === null);
   const shown = table ?? nextMatch();
   return (
-    <div className="app skat-app">
+    <div className="app skat-app" data-cards={gamePrefs.cardSize}>
       <header className="bar">
         <h1>Stiche ansagen</h1>
         <div className="info" />
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {table && <button onClick={() => setOpen('sheet')}>Punkteblatt</button>}
+          <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
             <button onClick={() => setOpen('setup')}>Neue Partie</button>
@@ -85,29 +80,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
       )}
       {open === 'sheet' && table && <StSheet table={table} onClose={close} />}
       {open === 'stats' && <StStats onClose={close} />}
-      {open === 'settings' && (
-        <Settings
-          prefs={appPrefs}
-          update={updateApp}
-          only={SETTINGS}
-          onClose={close}
-          game={
-            <>
-              <Check checked={gamePrefs.tips} onChange={(tips) => updateGame({ tips })}>
-                Knopf „💡 Tipp“ zeigen
-              </Check>
-              <div className="gear-row" role="group" aria-label="Tempo der Computer">
-                <span className="small">Tempo:</span>
-                {(['ruhig', 'normal', 'schnell'] as const).map((t) => (
-                  <button key={t} aria-pressed={gamePrefs.tempo === t} onClick={() => updateGame({ tempo: t })}>
-                    {t[0]!.toUpperCase() + t.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </>
-          }
-        />
-      )}
+      {open === 'settings' && <GameSettingsDialog game="stiche" onClose={close} />}
     </div>
   );
 }
@@ -126,6 +99,7 @@ function LocalTable({ table, setTable, paused, tempo, tips, onNew, onSheet }: { 
       onNext={() => setTable(stNextGame(table))}
       onSheet={onSheet}
       tips={tips}
+      paused={paused}
       onLevel={matchFinished(table) ? undefined : (p, l) => setTable(queueLevel(table, p, l))}
       end={
         <>
