@@ -1,3 +1,4 @@
+import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { useRoundLog } from '../../erfolge-log';
 import {
@@ -220,6 +221,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
   const [more, setMore] = useState(6);
   return (
     <div className="row">
+      <NeueErfolgeButton />
       <button className="primary" autoFocus onClick={onNew}>
         Neue Partie
       </button>

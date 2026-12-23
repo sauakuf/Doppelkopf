@@ -418,10 +418,16 @@ Zahnrad → „Erfolge“ in jedem Spiel. Alle Karten mit Namen, Bedingung, Stuf
 (`src/erfolge.ts`); umbenennen geht dort in einer Zeile, nur `id` muss bleiben. `src/erfolge-log.ts` zählt nach jedem Spiel mit,
 gegen Computer und online (Doppelkopf über `roundFacts` in der Engine, Skat über die Spielberichte, die anderen Spiele über
 `usePartyStats`). Beim ersten Start zählt mit, was Jahresrückblick und Statistik des Geräts hergeben. Nicht mit zählen Tutorial, Blatt
-des Tages, nachgespielte Blätter und vom Computer vertretene Spiele (nur bei Doppelkopf erkennbar).
+des Tages, nachgespielte Blätter und vom Computer vertretene Spiele (nur bei Doppelkopf erkennbar). „Zaungast“ zählt online ganz
+gesehene Runden (`useWatchLog`). Karten mit `hidden` stehen bis zur ersten Stufe nur als „???“ in der Sammlung.
+
+Gezählt wird erst, wenn eine Runde abgerechnet ist, die Einblendung „Erfolg freigeschaltet“ (`ErfolgToast`) verrät also nichts
+Geheimes. Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
+`src/erfolge-sound.ts` im Gerät; Schalter und Probehören stehen in den Einstellungen unter „Neue Erfolge“. Abzeichen und Farben der
+Karten: `components/ErfolgEmblem.tsx`.
 
 `src/erfolge-store.ts` speichert auf dem Gerät und gleicht mit Spielerkonto über `/liga/erfolge` ab (`server/erfolge.ts`). Zähler stehen
-je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. „Zaungast“ zählt online ganz gesehene Runden (`useWatchLog`). Den Tagessieger
+je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger
 bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können.
 
 ## Freunde einladen

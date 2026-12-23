@@ -84,6 +84,8 @@ export interface Prefs {
   notifyVisual: boolean;
   /** Ton bei An- und Absagen. */
   notifySound: boolean;
+  /** Klang bei einem neuen Erfolg. */
+  erfolgSound: boolean;
   /** Eigene Sortierung der Hand im Normalspiel (auch Hochzeit und Armut). */
   normalOrder: FaceId[];
   /** Fehlkarten nach Farbe (Standard) oder farbenübergreifend nach Wert sortieren; gilt in allen Spielen. */
@@ -161,7 +163,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -190,6 +192,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     reportDelaySec: pick(r.reportDelaySec, REPORT_DELAYS, d.reportDelaySec),
     notifyVisual: bool('notifyVisual'),
     notifySound: bool('notifySound'),
+    erfolgSound: bool('erfolgSound'),
     normalOrder: normalizeOrder(Array.isArray(r.normalOrder) ? (r.normalOrder as string[]) : undefined),
     sideSort: pick(r.sideSort, SIDE_SORTS.map((x) => x.id), d.sideSort),
     remindDeclareSec: pick(r.remindDeclareSec, REMIND_STEPS, d.remindDeclareSec),

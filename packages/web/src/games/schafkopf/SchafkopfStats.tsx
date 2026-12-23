@@ -26,7 +26,7 @@ export function schafkopfParty(t: SchafkopfTable & { standIns?: number[] }, me =
     }
     return c;
   });
-  return { id: t.id, keys: partyKeys(players, me, t.standIns ?? [], (i) => t.levels[i - 1] ?? 'mittel'), games: games.length, results: totals.map((n) => signed(n)), done: finished, tally, standing: totals };
+  return { id: t.id, keys: partyKeys(players, me, t.standIns ?? [], (i) => t.levels[i - 1] ?? 'mittel'), games: games.length, results: totals.map((n) => signed(n)), done: finished, tally, standing: totals, unit: 10 };
 }
 
 const COLUMNS: StatColumn[] = [

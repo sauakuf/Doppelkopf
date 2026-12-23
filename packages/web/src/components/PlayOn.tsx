@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { MORE_ROUNDS, type MoreVote } from '../more-rounds';
 import { Select } from './Field';
+import { NeueErfolgeButton } from './NeueErfolge';
 
 /**
- * Am Rundenende (Skat: Ende der Liste): noch ein paar Runden dranhängen. Allein geht es sofort weiter;
+ * Was es am Ende noch gibt: neue Erfolge ansehen und weiterspielen. Am Rundenende (Skat: Ende der Liste): noch ein paar Runden dranhängen. Allein geht es sofort weiter;
  * online erst, wenn alle verbundenen Menschen derselben Anzahl zugestimmt haben.
  */
 export function PlayOn({
@@ -43,6 +44,7 @@ export function PlayOn({
     );
   return (
     <div className="more">
+      <NeueErfolgeButton />
       {more && (
         <div className="row">
           <p>

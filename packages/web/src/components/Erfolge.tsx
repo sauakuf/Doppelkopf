@@ -26,6 +26,8 @@ export function Erfolge({ onClose }: { onClose: () => void }) {
     };
   }, []);
   const d = state.data;
+  // Noch versteckte Karten stehen am Ende für sich: Schon ihre Gruppe würde etwas verraten.
+  const secret = (e: Erfolg) => !!e.hidden && !reached(d, e);
   if (open) return <Detail e={open} d={d} onBack={() => setOpen(null)} />;
   const have = ERFOLGE.filter((e) => reached(d, e) > 0).length;
   return (
@@ -37,7 +39,7 @@ export function Erfolge({ onClose }: { onClose: () => void }) {
         <section key={g} className="erfolge" aria-label={g}>
           <h3>{g}</h3>
           <div className="ek-grid">
-            {ERFOLGE.filter((e) => e.group === g).map((e) => (
+            {ERFOLGE.filter((e) => e.group === g && !secret(e)).map((e) => (
               <button key={e.id} className="ek-btn" onClick={() => setOpen(e)}>
                 <ErfolgCard e={e} tier={reached(d, e) - 1} value={e.value(d)} />
                 {unseen.has(e.id) && <span className="ek-new">Neu</span>}
@@ -46,6 +48,18 @@ export function Erfolge({ onClose }: { onClose: () => void }) {
           </div>
         </section>
       ))}
+      {ERFOLGE.some(secret) && (
+        <section className="erfolge" aria-label="Versteckt">
+          <h3>Versteckt</h3>
+          <div className="ek-grid">
+            {ERFOLGE.filter(secret).map((e) => (
+              <span key={e.id} className="ek-btn">
+                <ErfolgCard e={e} tier={-1} />
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
       <p className="small">
         {error
           ? `Der Abgleich mit deinem Spielerkonto hat nicht geklappt: ${error}`
@@ -81,7 +95,7 @@ function Detail({ e, d, onBack }: { e: Erfolg; d: ErfolgeData; onBack: () => voi
           })}
         </ul>
       </div>
-      {e.id === 'tagessieger' && <p className="small">Zählt, wenn mindestens drei mitgespielt haben. Der Sieger steht einen Tag später fest, weil Ergebnisse so lange nachkommen können. Dafür brauchst du ein Spielerkonto.</p>}
+      {e.note && <p className="small">{e.note}</p>}
       <div className="row end">
         <button className="primary" onClick={onBack}>
           Zurück zur Sammlung

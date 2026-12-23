@@ -15,6 +15,7 @@ import { type GameChoice, loadGameChoice, saveGameChoice } from './games/skat/sk
 import { GamePicker, SwitchGameButton } from './games/skat/GamePicker';
 import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
 import { ErfolgeButton, OpenErfolge } from './components/ErfolgeButton';
+import { NeueErfolge } from './components/NeueErfolge';
 import { ErfolgToast } from './components/ErfolgToast';
 import { OpenStammtische, StammtischButton } from './components/StammtischButton';
 import { Loading, lazyNamed } from './lazy';
@@ -65,14 +66,13 @@ export default function App() {
   const [online, setOnline] = useState<OnlineSession | null>(null);
   useEffect(() => setOnlineTable(!!online), [online]);
   const openTables = useCallback(() => setTablesOpen(true), []);
-  const [cardsOpen, setCardsOpen] = useState(false);
-  const openCards = useCallback(() => setCardsOpen(true), []);
+  const [cardsOpen, openCards] = useState<'alle' | 'neu' | null>(null);
   const leaveOnline = () => {
     setOnline(null);
     clearTableLink();
   };
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || cardsOpen || !!link;
+  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!cardsOpen || !!link;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     paused: dialogs || !!inTutorial || inDaily || inHands || !!online || game !== 'doppelkopf',
@@ -117,15 +117,15 @@ export default function App() {
           />
         </div>
       ) : game === 'schafkopf' && !online ? (
-        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'maumau' && !online ? (
-        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'stiche' && !online ? (
-        <StApp paused={pickerOpen || onlineOpen || tablesOpen || cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'schwimmen' && !online ? (
-        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
-        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
         <SkatOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' && online.game === 'bauernskat' ? (
@@ -189,8 +189,9 @@ export default function App() {
           onSkip={() => setOfferOpen(false)}
         />
       )}
-      <ErfolgToast onOpen={openCards} />
-      {cardsOpen && <Erfolge onClose={() => setCardsOpen(false)} />}
+      <ErfolgToast viewing={!!cardsOpen} />
+      {cardsOpen === 'alle' && <Erfolge onClose={() => openCards(null)} />}
+      {cardsOpen === 'neu' && <NeueErfolge onAll={() => openCards('alle')} onClose={() => openCards(null)} />}
       {tablesOpen && (
         <Stammtische
           onClose={() => setTablesOpen(false)}

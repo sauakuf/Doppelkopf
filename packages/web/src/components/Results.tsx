@@ -14,6 +14,7 @@ import { isSpectator } from '../table-logic';
 import { itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
+import { NeueErfolgeButton } from './NeueErfolge';
 import { PlayOn } from './PlayOn';
 import { ChoiceLine, Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
@@ -347,6 +348,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
           <span className="small">Wendepunkte und ein Titel für jeden</span>
         </button>
       )}
+      {!onMore && !isSpectator(table) && <NeueErfolgeButton />}
       {onMore && (
         <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={Math.ceil(s.dealsDone / s.players.length) * s.players.length - s.dealsDone} onMore={onMore} />
       )}

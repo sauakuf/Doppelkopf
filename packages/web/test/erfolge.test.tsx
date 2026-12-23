@@ -13,6 +13,8 @@ import { ERFOLGE, addTo, award, cleanData, emptyData, longestStreak, merge, reac
 import { logErfolge, logPartyErfolge, logSkatErfolge, useWatchLog } from '../src/erfolge-log';
 import { loadErfolge, onUnlock } from '../src/erfolge-store';
 import type { Tally } from '../src/games/party-stats';
+import { stParty } from '../src/games/stiche/StStats';
+import type { StTable } from '../src/games/stiche/st-table';
 import { putYearRounds } from '../src/year';
 import { daysBefore, dailyDay } from '../src/daily';
 
@@ -101,7 +103,7 @@ describe('Doppelkopf zählen', () => {
     expect(n('beideFuechse')).toBe(1);
     expect(n('runden')).toBe(3);
     expect(loadErfolge().data.best.fuechse).toBe(3);
-    expect(got()).toEqual(['jaeger:0', 'treibjagd:0', 'treibjagd:1', 'treibjagd:2']);
+    expect(got()).toEqual(['jaeger:0', 'lauf:0', 'treibjagd:0', 'treibjagd:1', 'treibjagd:2']);
   });
 
   it('Punktlandung mit 120 und 121, Knapp daneben nur verloren mit 120', () => {
@@ -125,7 +127,52 @@ describe('Doppelkopf zählen', () => {
     ] as Deal[]) s = add(s, d);
     log(s);
     expect(loadErfolge().data.sets.soli).toEqual(['damen', 'koehler']);
-    expect(['koehler', 'stille', 'keine60', 'schwarz', 'schwein', 'wildsau', 'armut'].map(n)).toEqual([1, 1, 2, 1, 1, 1, 1]);
+    expect(['koehler', 'stille', 'schwein', 'wildsau', 'armut'].map(n)).toEqual([1, 1, 1, 1, 1]);
+    expect(loadErfolge().data.best).toMatchObject({ klappe: 4, solist: 2 });
+  });
+
+  it('Lauf über mehrere Spiele, unterbrochen nur von einer nicht gewonnenen Runde', () => {
+    const lost = { scores: [-1, -1, 1, 1] };
+    log([{}, lost, {}, {}].reduce<SessionState>(add, table()));
+    expect(loadErfolge().data.best.lauf).toBe(2);
+    let s = table();
+    for (const d of [{}, {}, lost, {}]) {
+      s = add(s, d);
+      log(s);
+    }
+    expect(loadErfolge().data.best.lauf).toBe(4);
+    expect(loadErfolge().run).toBe(1);
+  });
+
+  it('Karlchen und Soli zählen je Spiel, „Schwarz“ im Solo ist die höchste Klappe, Eiskalt mit genau 121', () => {
+    const solo = { type: 'solo', soloist: 0, kind: 'damen', pflicht: false, vorgefuehrt: false } as Contract;
+    let s = add(table(), { mine: { karlchen: true }, contract: solo });
+    log(s);
+    s = add(add(s, { mine: { karlchen: true } }), { contract: solo, mine: { announced: 4, eyes: 121 } });
+    log(s);
+    log(add(table(), { mine: { karlchen: true, eyes: 121 }, contract: solo, scores: [-3, 1, 1, 1] }));
+    expect(loadErfolge().data.best).toMatchObject({ karlchen: 2, solist: 2, klappe: 5 });
+    expect(n('eiskalt')).toBe(1);
+  });
+
+  it('Phönix: größter Rückstand auf den Führenden, nur nach einem gewonnenen Spiel', () => {
+    const run = (last: number) => end([[-6, 2, 2, 2], [-6, 6, 0, 0], [last, -9, -9, -9]].reduce((s, scores) => add(s, { scores }), table()));
+    log(run(3));
+    expect(loadErfolge().data.best.phoenix).toBeUndefined();
+    log(run(27));
+    expect(loadErfolge().data.best.phoenix).toBe(20);
+    expect(got()).toEqual(expect.arrayContaining(['phoenix:0', 'phoenix:1', 'phoenix:2']));
+  });
+
+  it('Nachteule: ganzes Spiel zwischen 3 und 5 Uhr beendet, nicht erst beim Laden bemerkt', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 5, h, m);
+    log(end(add(table())), false, at(2, 59));
+    log(end(add(table())), false, at(5));
+    log(end(add(table())), true, at(4));
+    log({ ...end(add(table())), endedEarly: true }, false, at(4));
+    expect(n('nachteule')).toBe(0);
+    log(end(add(table())), false, at(4, 59));
+    expect(n('nachteule')).toBe(1);
   });
 
   it('Von ganz unten und Gottgleich: nur ganze, gewonnene Spiele, einmal je Spiel', () => {
@@ -195,7 +242,8 @@ describe('Skat und die anderen Spiele', () => {
       skat([decl('null', { ouvert: true, hand: true }), { ...decl('grand'), matadors: 4, bid: 72 }, { ...decl('grand'), matadors: -4 }, decl('herz', { hand: true, schneider: true }), { ...decl('null', { ouvert: true }), won: false }, { ...decl('grand'), matadors: 4, soloist: 1 }]),
       0, ['gott', 'gott'], false, false,
     );
-    expect(['ouvert', 'hand', 'grand4', 'gereizt', 'schneider', 'skatGott', 'runden'].map(n)).toEqual([1, 2, 1, 1, 1, 1, 6]);
+    expect(['ouvert', 'hand', 'grand4', 'schneider', 'skatGott', 'runden'].map(n)).toEqual([1, 2, 1, 1, 1, 6]);
+    expect(loadErfolge().data.best.gereizt).toBe(72);
   });
 
   it('Superhuman gegen Großmeister, Blasphemie gegen Gott, jeweils getrennt', () => {
@@ -205,6 +253,19 @@ describe('Skat und die anderen Spiele', () => {
     expect(got()).toEqual(['superhuman:0']);
     logSkatErfolge(list(), 0, ['gott', 'gott'], false, false);
     expect(['superhuman', 'skatGott', 'halbgott'].map(n)).toEqual([1, 1, 0]);
+  });
+
+  it('Hellseher und Phönix bei „Stiche ansagen“', () => {
+    const t = (hits: string) => {
+      const history = [...hits].map((h) => ({ bids: [1, 0], won: [h === 'x' ? 1 : 0, 0], scores: [0, 0], cards: 1, dealer: 0 }));
+      return { id: 'st', players: [{ name: 'Du', computer: false }, { name: 'C', computer: true, level: 'mittel' }], standIns: [], history, totals: [0, 0], plan: Array(20).fill(1) } as unknown as StTable;
+    };
+    const p = stParty(t('xx-xxxx-x'));
+    expect(p.exact).toBe(4);
+    logPartyErfolge(p, false, false);
+    logPartyErfolge({ ...p, id: 'zwei', games: 1, standing: [0, 80] }, false, false);
+    logPartyErfolge({ ...p, id: 'zwei', games: 2, standing: [90, 80], done: true, tally: [{ spiele: 2, erster: 1 }, {}] as Tally[] }, false, false);
+    expect(loadErfolge().data.best).toMatchObject({ hellseher: 4, phoenix: 16 });
   });
 
   it('Halbzeit in den anderen Spielen', () => {
@@ -281,6 +342,8 @@ describe('Konto und Server', () => {
 it('die Sammlung zeigt alle Karten', () => {
   log(add(table(), { mine: { foxes: 1 } }));
   const html = renderToStaticMarkup(<Erfolge onClose={() => {}} />);
-  for (const e of ERFOLGE) expect(html).toContain(e.name);
+  // Versteckte Karten verraten weder Namen noch Bedingung.
+  for (const e of ERFOLGE) expect(html.includes(e.name), e.name).toBe(!e.hidden);
+  expect(html.match(/\?\?\?/g)).toHaveLength(ERFOLGE.filter((e) => e.hidden).length);
   expect(html).toContain(`1 von ${ERFOLGE.length} Karten`);
 });

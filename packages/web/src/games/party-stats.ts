@@ -29,6 +29,10 @@ export interface Party {
   tally: Tally[];
   /** Zwischenstand je Teilnehmer, mehr ist besser (für die Erfolge, steht nicht im Archiv). */
   standing?: readonly number[];
+  /** Für die Erfolge: So viele Punkte entsprechen einem Punkt bei Doppelkopf (fehlt: Rückstände zählen nicht). */
+  unit?: number;
+  /** Für die Erfolge, „Stiche ansagen“: meiste genaue Ansagen in Folge. */
+  exact?: number;
 }
 
 export interface PartyEntry extends Party {
@@ -56,7 +60,7 @@ export function recordParty(game: StatGame, p: Party, online: boolean, now = new
   const all = loadParties(game);
   const old = all.find((e) => e.id === p.id);
   if (old && (old.games > p.games || (old.games === p.games && old.done === p.done))) return;
-  const { standing: _, ...rest } = p;
+  const { standing: _s, unit: _u, exact: _e, ...rest } = p;
   const entry: PartyEntry = { ...rest, id: p.id, online, t: now.toISOString() };
   writeJson(keyOf(game), [entry, ...all.filter((e) => e !== old)].slice(0, ARCHIVE_MAX));
 }

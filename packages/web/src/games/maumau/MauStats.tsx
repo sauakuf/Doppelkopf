@@ -19,7 +19,7 @@ export function mauParty(t: MauTable, me = 0): Party {
       }
     return c;
   });
-  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.levels[i] ?? 'mittel'), games: t.history.length, results: t.totals.map((n) => String(n)), done, tally, standing: t.totals.map((n) => -n) };
+  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.levels[i] ?? 'mittel'), games: t.history.length, results: t.totals.map((n) => String(n)), done, tally, standing: t.totals.map((n) => -n), unit: 10 };
 }
 
 const COLUMNS: StatColumn[] = [

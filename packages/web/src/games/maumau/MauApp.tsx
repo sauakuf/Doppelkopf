@@ -1,4 +1,5 @@
 /** Mau-Mau gegen Computer an diesem Gerät, mit eigener Kopfzeile und eigenem Spielstand. */
+import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
@@ -94,6 +95,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
   const [more, setMore] = useState<number>(5);
   return (
     <div className="row">
+      <NeueErfolgeButton />
       <button className="primary" autoFocus onClick={onNew}>
         Neue Partie
       </button>

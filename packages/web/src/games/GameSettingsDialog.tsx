@@ -9,7 +9,7 @@ import { type GameChoice, useSkatPrefs } from './skat/skat-prefs';
 
 type OtherGame = Exclude<GameChoice, 'doppelkopf'>;
 
-const COMMON = ['theme', 'fourColor', 'animate', 'vibrate', 'remind', 'sound', 'push', 'colorProfile', 'suitMarks', 'textScale', 'speech', 'stats', 'errors'];
+const COMMON = ['theme', 'fourColor', 'animate', 'vibrate', 'remind', 'sound', 'erfolge', 'push', 'colorProfile', 'suitMarks', 'textScale', 'speech', 'stats', 'errors'];
 const KONTRA = ['notify', 'block'];
 
 /** Welche Einstellungen aus Doppelkopf in welchem Spiel wirken. Nur was dort etwas tut, steht im Dialog. */

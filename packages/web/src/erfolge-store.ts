@@ -17,8 +17,12 @@ export interface PartyMark {
   n: number;
   /** Doppelkopf: davon vom Computer für mich gespielt. In den Partien von `party-stats`: davon von mir gespielt. */
   stood?: number;
-  /** Bis hierher im ganzen Spiel gefangene Füchse. */
+  /** Bis hierher im ganzen Spiel gefangene Füchse, geholte Karlchen und gewonnene Soli. */
   foxes?: number;
+  karlchen?: number;
+  soli?: number;
+  /** Größter Rückstand auf den Führenden bisher. */
+  behind?: number;
   /** Der schwächste Gegner bisher (siehe `foeOf`); fehlt, wenn die Partie nicht von Anfang an mitgezählt ist. */
   foe?: number;
   /** Je gezähltem Spiel: war ich danach Letzter? („1“ ja, „0“ nein, „?“ unbekannt) */
@@ -34,6 +38,8 @@ export interface ErfolgeState {
   dev: string;
   data: ErfolgeData;
   parties: Record<string, PartyMark>;
+  /** Zuletzt in Folge gewonnene Runden (Doppelkopf). */
+  run?: number;
   /** Karten mit neuer Stufe, die in der Sammlung noch niemand angesehen hat. */
   unseen: string[];
 }
@@ -41,7 +47,7 @@ export interface ErfolgeState {
 const read = (key: string): ErfolgeState | null => {
   const s = readJson<ErfolgeState>(key);
   if (!s || typeof s.dev !== 'string') return null;
-  return { owner: typeof s.owner === 'string' ? s.owner : null, dev: s.dev, data: cleanData(s.data), parties: s.parties && typeof s.parties === 'object' ? s.parties : {}, unseen: Array.isArray(s.unseen) ? s.unseen : [] };
+  return { owner: typeof s.owner === 'string' ? s.owner : null, dev: s.dev, data: cleanData(s.data), run: typeof s.run === 'number' ? s.run : 0, parties: s.parties && typeof s.parties === 'object' ? s.parties : {}, unseen: Array.isArray(s.unseen) ? s.unseen : [] };
 };
 
 /** Stand dieses Geräts, null beim allerersten Mal. */
@@ -78,12 +84,23 @@ export function saveErfolge(s: ErfolgeState, past = false, now = Date.now()): vo
   const { data, fresh } = award(s.data, now);
   const parties = Object.fromEntries(Object.entries(s.parties).slice(-PARTIES_MAX));
   writeJson(KEY, { ...s, data, parties, unseen: [...new Set([...s.unseen, ...fresh.map((f) => f.id)])] });
-  if (fresh.length) listeners.forEach((f) => f(fresh, past));
+  if (!fresh.length) return;
+  listeners.forEach((f) => f(fresh, past));
+  seen.forEach((f) => f());
+}
+
+const seen = new Set<() => void>();
+/** Meldet, sobald sich ändert, welche Karten noch niemand angesehen hat. */
+export function onUnseen(f: () => void): () => void {
+  seen.add(f);
+  return () => void seen.delete(f);
 }
 
 export function markSeen(): void {
   const s = readErfolge();
-  if (s?.unseen.length) writeJson(KEY, { ...s, unseen: [] });
+  if (!s?.unseen.length) return;
+  writeJson(KEY, { ...s, unseen: [] });
+  seen.forEach((f) => f());
 }
 
 /** Zähler dieses Geräts erhöhen. */

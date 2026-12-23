@@ -17,6 +17,24 @@ const dayOf = (t: Date) => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.
 const friendIds = (names: readonly string[]) => names.map((n) => textId(n.trim().toLowerCase()));
 
 const isLast = (standing: readonly number[], me: number) => standing.length > 2 && standing.every((x, i) => i === me || x > standing[me]!);
+/** Größter Rückstand auf den Führenden nach einem der Spiele, in Doppelkopf-Punkten: `unit` Punkte zählen als einer. */
+function deficit(games: Parameters<typeof standingAfter>[0], players: number, me: number, unit = 1): number {
+  const sum = Array.from({ length: players }, () => 0);
+  let max = 0;
+  for (const g of games) {
+    g.seatPlayers.forEach((p, seat) => (sum[p]! += g.report.result.scores[seat] ?? 0));
+    max = Math.max(max, Math.max(...sum) - sum[me]!);
+  }
+  return Math.floor(max / unit);
+}
+/** So viele Punkte zählen bei Skat für „Phönix“ wie einer bei Doppelkopf. */
+const SKAT_UNIT = 20;
+
+/** Ganzes Spiel zwischen 3 und 5 Uhr beendet; `first`: Es war schon beim Laden zu Ende. */
+const countNight = (s: ErfolgeState, first: boolean, now: Date) => {
+  if (!first && (now.getHours() === 3 || now.getHours() === 4)) bump(s, 'nachteule');
+};
+
 const isFirst = (standing: readonly number[], me: number) => standing[me] === Math.max(...standing);
 
 /** Zwischenstand nach den ersten `n` Spielen. */
@@ -68,6 +86,8 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
   // Vertretene Spiele sind die jüngsten, in denen ich am Tisch saß.
   let skip = stood - (m.stood ?? 0);
   let rounds = 0;
+  // Gewonnen oder nicht, in der Reihenfolge der Spiele.
+  const wins: boolean[] = [];
   for (const g of games.slice(m.n).reverse()) {
     const seat = g.seatPlayers.indexOf(me);
     const { contract: c, result } = g.report;
@@ -77,24 +97,36 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
     const f = roundFacts(g.report);
     if (!f) continue;
     const mine = f.seats[seat]!;
+    wins.unshift(mine.won === true);
     bump(s, 'fuechse', mine.foxes);
     if (mine.foxes >= 2) bump(s, 'beideFuechse');
     m.foxes = (m.foxes ?? 0) + mine.foxes;
     bump(s, 'doppelkopf', mine.doppelkopf);
-    if (mine.karlchen) bump(s, 'karlchen');
+    if (mine.karlchen) m.karlchen = (m.karlchen ?? 0) + 1;
     if (f.schweine.length === 4) bump(s, 'wildsau');
     if (mine.won) {
       if (mine.schweine.length) bump(s, 'schwein');
       if (mine.eyes === 120 || mine.eyes === 121) bump(s, 'punktlandung');
-      if (c.type === 'solo' && c.soloist === seat) wonSolo(s, c.kind);
+      const solo = c.type === 'solo' && c.soloist === seat;
+      if (solo) {
+        wonSolo(s, c.kind);
+        m.soli = (m.soli ?? 0) + 1;
+        if (mine.eyes === 121) bump(s, 'eiskalt');
+      }
       if (c.type === 'stille-hochzeit' && c.soloist === seat) bump(s, 'stille');
-      wonAnnounced(s, mine.announced);
+      wonAnnounced(s, mine.announced, solo);
     } else if (mine.won === false) {
       if (mine.eyes === 120) bump(s, 'daneben');
       if (c.type === 'armut' && c.poor === seat && c.partner !== null) bump(s, 'armut');
     }
   }
+  for (const won of wins) {
+    s.run = won ? (s.run ?? 0) + 1 : 0;
+    raise(s, 'lauf', s.run);
+  }
   raise(s, 'fuechse', m.foxes ?? 0);
+  raise(s, 'karlchen', m.karlchen ?? 0);
+  raise(s, 'solist', m.soli ?? 0);
   countRounds(s, rounds, now, humans.map((p) => p.name));
   m.foe = weakest(m.foe, players.flatMap((p, i) => (i === me ? [] : [foeOf(p.computer, p.level)])));
   if (finished && !m.done) {
@@ -102,6 +134,8 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
     if (games.every((g) => !g.seatPlayers.includes(me))) bump(s, 'zaungast');
     const won = isFirst(session.totals, me);
     if (won && games.length >= HALF_MIN && isLast(standingAfter(games, games.length >> 1, players.length), me)) bump(s, 'unten');
+    if (won) raise(s, 'phoenix', deficit(games, players.length, me));
+    if (!session.endedEarly) countNight(s, first, now);
     if (won && !session.endedEarly) {
       if (m.foe === GOTT) bump(s, 'halbgott');
       if (m.foe === PROFI) bump(s, 'superhuman');
@@ -120,10 +154,8 @@ const wonSolo = (s: ErfolgeState, kind: string) => {
   put(s, 'soli', [kind]);
   if (kind === 'koehler') bump(s, 'koehler');
 };
-const wonAnnounced = (s: ErfolgeState, level: number) => {
-  if (level >= 2) bump(s, 'keine60');
-  if (level >= 4) bump(s, 'schwarz');
-};
+/** Stufen von „Große Klappe“: 1 = keine 90 … 4 = schwarz, 5 = schwarz im eigenen Solo. */
+const wonAnnounced = (s: ErfolgeState, level: number, solo: boolean) => raise(s, 'klappe', solo && level >= 4 ? 5 : level);
 
 type SkatResult = SkatSession['games'][number]['report']['result'];
 function wonSkat(s: ErfolgeState, r: SkatResult): void {
@@ -133,7 +165,7 @@ function wonSkat(s: ErfolgeState, r: SkatResult): void {
   if (d.kind === 'null' && d.ouvert) bump(s, 'ouvert');
   if (d.kind === 'grand' && r.matadors >= 4) bump(s, 'grand4');
   if (d.schneider) bump(s, 'schneider');
-  if (r.bid >= 60) bump(s, 'gereizt');
+  raise(s, 'gereizt', r.bid);
 }
 
 /** Stand einer Skatliste. */
@@ -155,7 +187,9 @@ export function logSkatErfolge(session: SkatSession, me: number, levels: readonl
   }
   countRounds(s, rounds, now, players.filter((p, i) => i !== me && !p.computer).map((p) => p.name));
   m.foe = weakest(m.foe, players.flatMap((p, i) => (i === me ? [] : [foeOf(p.computer, levels[i - 1])])));
+  if (finished && !m.done) countNight(s, first, now);
   if (finished && !m.done && isFirst(session.totals, me)) {
+    raise(s, 'phoenix', deficit(games, players.length, me, SKAT_UNIT));
     if (games.length >= HALF_MIN && isLast(standingAfter(games, games.length >> 1, players.length), me)) bump(s, 'unten');
     if (m.foe === GOTT) bump(s, 'skatGott');
     if (m.foe === PROFI) bump(s, 'superhuman');
@@ -173,6 +207,10 @@ export function logPartyErfolge(p: Party, first: boolean, online: boolean, now =
   const m = markOf(s, p.id, p.games, first && (p.done || online), p.done, played);
   if (!m) return;
   countRounds(s, played - (m.stood ?? 0), now, p.keys.filter((k, i) => i !== me && !k.startsWith('Computer (')));
+  if (p.exact) raise(s, 'hellseher', p.exact);
+  if (p.standing) m.behind = Math.max(m.behind ?? 0, Math.max(...p.standing) - p.standing[me]!);
+  if (p.done && !m.done) countNight(s, first, now);
+  if (p.done && !m.done && p.unit && p.tally[me]?.erster) raise(s, 'phoenix', Math.floor((m.behind ?? 0) / p.unit));
   if (p.standing) m.last = (m.last ?? '').padEnd(p.games - 1, '?').slice(0, p.games - 1) + (isLast(p.standing, me) ? '1' : '0');
   if (p.done && !m.done && p.games >= HALF_MIN && p.tally[me]?.erster && m.last?.[(p.games >> 1) - 1] === '1') bump(s, 'unten');
   finish(s, p.id, { ...m, n: p.games, stood: played, done: m.done || p.done });
@@ -228,15 +266,19 @@ function fromYear(s: ErfolgeState, r: YearRound): void {
   // Eingelesene Spielberichte des alten Programms sind keine Spiele in dieser App.
   if (r.est === 'bericht') return;
   const friends = r.names.filter((_, i) => i !== r.me && r.bots[i] === null);
+  let soli = 0;
   for (const g of r.games) {
     if (g.k === 'kein' || g.pts[r.me] == null || g.bot?.includes(r.me)) continue;
     countRounds(s, 1, new Date(Date.parse(r.t) + g.s * 1000), friends);
     if (!g.re || !g.win || (g.win === 're') !== g.re.includes(r.me)) continue;
     if (g.k === 'solo' && g.by === r.me && g.solo) wonSolo(s, g.solo);
     if (g.k === 'stille' && g.by === r.me) bump(s, 'stille');
-    wonAnnounced(s, g.ann?.find(([p]) => p === r.me)?.[1] ?? -1);
+    const solo = g.k === 'solo' && g.by === r.me;
+    if (solo) soli++;
+    wonAnnounced(s, g.ann?.find(([p]) => p === r.me)?.[1] ?? -1, solo);
   }
-  mark(s, r.id, { n: r.games.length, stood: r.stood?.[r.me], done: r.done });
+  raise(s, 'solist', soli);
+  mark(s, r.id, { n: r.games.length, stood: r.stood?.[r.me], soli, done: r.done });
 }
 
 function fromSkatArchive(s: ErfolgeState): void {
