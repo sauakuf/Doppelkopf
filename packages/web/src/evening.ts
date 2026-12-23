@@ -5,7 +5,7 @@ import { formatPoints } from './points';
 
 /** Rückblick auf den Abend: Punktekurve, Wendepunkte und Titel einer Spielrunde. Reine Funktionen, auf jedem Gerät dasselbe Ergebnis. */
 
-const isPlayed = (g: SessionGame) => g.report.result.scoring !== 'kein-spiel';
+export const isPlayed = (g: SessionGame) => g.report.result.scoring !== 'kein-spiel';
 
 /** Ab zwei gespielten Spielen gibt es etwas zu erzählen; nachgespielte Blätter sind kein Abend. */
 export const hasEvening = (s: SessionState): boolean => !s.replay && s.games.filter(isPlayed).length >= 2;

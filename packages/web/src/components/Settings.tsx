@@ -14,6 +14,7 @@ import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
 import { DemoAnnounce, DemoHand, DemoNotify, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, MARK_DEMO, OrderEditor, PushSettings, StatsToggle, VoicePicker } from './SettingsParts';
 import { GearIcon } from './icons';
+import { AccountPrivacy, PrivacyLink } from './AccountPrivacy';
 import { usePwa } from '../pwa';
 import { search } from '../setting-search';
 import { Check, Select } from './Field';
@@ -27,7 +28,7 @@ export const SETTING_GROUPS = [
   { id: 'ansagen', name: 'Ansagen und Töne', text: 'Einblendung, Ton, Sperre, Vibrieren' },
   { id: 'erinnerungen', name: 'Erinnerungen', text: 'Erinnerung, Signal, Benachrichtigungen' },
   { id: 'barrierefreiheit', name: 'Barrierefreiheit', text: 'Farbprofil, Schriftgröße, Vorlesen' },
-  { id: 'datenschutz', name: 'Datenschutz', text: 'Nutzungsstatistik, Fehlerberichte' },
+  { id: 'datenschutz', name: 'Datenschutz', text: 'Nutzungsstatistik, Fehlerberichte, Konto löschen' },
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number]['id'];
 
@@ -669,6 +670,20 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       title: 'Fehlerberichte',
       keys: 'fehler absturz bericht datenschutz senden widerspruch',
       body: <ErrorsToggle />,
+    },
+    {
+      id: 'account',
+      group: 'datenschutz',
+      title: 'Spielerkonto löschen',
+      keys: 'konto account loeschen abmelden entfernen daten kuendigen',
+      body: <AccountPrivacy />,
+    },
+    {
+      id: 'privacy',
+      group: 'datenschutz',
+      title: 'Datenschutzerklärung',
+      keys: 'datenschutz privacy dsgvo impressum betreiber verantwortlicher',
+      body: <PrivacyLink />,
     },
   ];
 }

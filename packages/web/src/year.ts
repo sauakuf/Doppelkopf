@@ -128,7 +128,12 @@ export function sessionToYear(s: SessionState, me: number, old: YearRound | null
     const y = yearGame(g, n, numbers[i]!, old?.games[i]?.s ?? seconds);
     if (y.k === 'kein') return y;
     // Neue vertretene Spiele: Seit dem letzten Eintrag ist der Zähler gestiegen, das waren die jüngsten Spiele.
-    const bot = i < before ? old!.games[i]!.bot : stood.flatMap((x, p) => (y.pts[p] !== null && s.games.length - i <= x - (old?.stood?.[p] ?? 0) ? [p] : []));
+    // Wer erst später eingestiegen ist: Davor hat der Computer gespielt.
+    const byBot = (x: number, p: number) => {
+      const j = s.joined?.[p];
+      return (!!j && i < j.games) || s.games.length - i <= x - Math.max(old?.stood?.[p] ?? 0, j?.stood ?? 0);
+    };
+    const bot = i < before ? old!.games[i]!.bot : stood.flatMap((x, p) => (y.pts[p] !== null && byBot(x, p) ? [p] : []));
     return bot?.length ? { ...y, bot } : y;
   });
   return {

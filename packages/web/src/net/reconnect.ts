@@ -65,7 +65,7 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
   const deliver = (m: unknown) => {
     const kind = m && typeof m === 'object' ? (m as { t?: string }).t : undefined;
     if (kind === 'bye') final = true;
-    const fresh = kind === 'state' || kind === 'lobby';
+    const fresh = kind === 'state' || kind === 'lobby' || kind === 'waiting';
     if (fresh) stopCheck();
     if (subs.length) subs.forEach((f) => f(m));
     else queue.push(m);

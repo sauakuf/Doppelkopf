@@ -1,6 +1,29 @@
 import type { ReactNode } from 'react';
-import type { BotVote, LevelVote } from '../net/protocol';
+import type { BotVote, JoinInfo, JoinVote, LevelVote } from '../net/protocol';
+import type { HostRoom } from '../net/room';
+import type { ClientStatus } from '../net/useClientGame';
+import type { OnlineSession } from './Online';
 import { LEVEL_LABEL } from './Setup';
+
+/** Wer am laufenden Tisch einsteigen möchte, und was man selbst dazu tun kann. */
+export interface JoinProps {
+  info?: JoinInfo;
+  onVote: (yes: boolean) => void;
+  /** Nur Zuschauer: schon fürs nächste Geben vorgemerkt? Fehlt, wenn kein Platz frei ist. */
+  joining?: boolean;
+  onJoin?: (on: boolean) => void;
+}
+
+/** Beim Gastgeber am eigenen Gerät. */
+export const hostJoins = (room: HostRoom): JoinProps => ({ info: room.joinInfo(), onVote: (yes) => room.joinVoteFrom(0, yes) });
+
+/** Bei Mitspielern und Zuschauern. */
+export const clientJoins = (s: Extract<OnlineSession, { kind: 'client' }>, st: Pick<ClientStatus, 'joins' | 'joining'>): JoinProps => ({
+  info: st.joins,
+  onVote: (yes) => s.link.send({ t: 'joinvote', yes }),
+  joining: st.joining,
+  onJoin: (on) => s.link.send({ t: 'join', on }),
+});
 
 /**
  * Hinweis, wenn Mitspieler die Verbindung verloren haben. Standard: Der Tisch wartet auf sie. Wer will,
@@ -20,6 +43,7 @@ export function AwayBar({
   onBrb,
   levelVote,
   onLevelVote,
+  joins,
 }: {
   names: string[];
   me: number;
@@ -38,18 +62,34 @@ export function AwayBar({
   /** Laufende Abstimmung über die Spielstärke eines Computers. */
   levelVote?: LevelVote | null;
   onLevelVote?: (yes: boolean) => void;
+  joins?: JoinProps;
 }) {
   const away = gone.filter((p) => !isReplaced(p));
   const replaced = gone.filter(isReplaced);
   const selfVote = botVote?.self && !readOnly ? botVote : null;
   const shownLevelVote = readOnly ? null : levelVote;
-  if (!away.length && !replaced.length && !brb.length && !selfVote && !shownLevelVote) return null;
+  const joinVote = joins?.info?.vote;
+  const joinNext = joins?.info?.next ?? [];
+  const mayJoin = readOnly && joins?.joining !== undefined;
+  if (!away.length && !replaced.length && !brb.length && !selfVote && !shownLevelVote && !joinVote && !joinNext.length && !mayJoin) return null;
   const list = listOf(names);
   const vote = !readOnly && botVote && !botVote.self && away.includes(botVote.target) ? botVote : null;
   const others = brb.filter((p) => p !== me);
   const back = () => onBrb?.(false);
   return (
     <div className="net-note away-bar" role="status">
+      {joinVote && <JoinVoteRow names={names} me={me} vote={joinVote} readOnly={readOnly} onVote={joins.onVote} />}
+      {joinNext.map((j) => (
+        <div key={j.seat}>
+          {j.name} steigt beim nächsten Geben für {names[j.seat]} ein.
+        </div>
+      ))}
+      {mayJoin && (
+        <div className="away-row">
+          <span>{joins.joining ? 'Du bist beim nächsten Geben dabei.' : 'Ein Computerplatz ist frei.'}</span>
+          <button onClick={() => joins.onJoin?.(!joins.joining)}>{joins.joining ? 'Doch nur zuschauen' : 'Ab dem nächsten Geben mitspielen'}</button>
+        </div>
+      )}
       {brb.includes(me) && (
         <div className="away-row">
           <span>Ein Computer spielt für dich, solange du weg bist.</span>
@@ -136,6 +176,22 @@ function BrbVoteRow({ names, me, vote, onVote, onWithdraw }: { names: string[]; 
         {stillOpen(names, vote)}
       </span>
       {!vote.yes.includes(me) && <VoteButtons yes="Einverstanden" no="Nein" onVote={(yes) => onVote(vote.target, yes)} />}
+    </div>
+  );
+}
+
+/** Jemand möchte mitten im Spiel einsteigen; alle verbundenen Menschen am Tisch stimmen ab. */
+function JoinVoteRow({ names, me, vote, readOnly, onVote }: { names: string[]; me: number; vote: JoinVote; readOnly: boolean; onVote: (yes: boolean) => void }) {
+  const bot = names[vote.seat];
+  return (
+    <div className="away-row">
+      <span>
+        {vote.name} möchte sofort für {bot} (Computer) einsteigen.{' '}
+        {vote.again ? `Dann sagt ${vote.name} selbst an, und wer nach ${bot} schon dran war, sagt noch einmal an.` : `${vote.name} spielt dann ab dem jetzigen Stand weiter.`}
+        {vote.yes.length > 0 && ` Dafür: ${listOf(names)(vote.yes)}`}
+        {vote.yes.length > 0 && stillOpen(names, vote)}
+      </span>
+      {!readOnly && !vote.yes.includes(me) && <VoteButtons yes="Ja, sofort" no="Später" onVote={onVote} />}
     </div>
   );
 }

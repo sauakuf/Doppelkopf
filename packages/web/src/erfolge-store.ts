@@ -156,3 +156,9 @@ export function syncSoon(): void {
   }, SYNC_MS);
 }
 onAccountChange((now) => now && syncSoon());
+
+/** Konto gelöscht: Der Stand auf diesem Gerät gehört wieder niemandem und geht in ein später angelegtes Konto über. */
+export function releaseErfolge(account: string): void {
+  const s = read(KEY);
+  if (s?.owner === account) writeJson(KEY, { ...s, owner: null });
+}

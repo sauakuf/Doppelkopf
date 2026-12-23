@@ -180,10 +180,10 @@ describe('Tisch-Objekt: Server-Tisch übersteht einen Neustart', () => {
     expect(msgs).toContainEqual({ t: 'welcome', player: 0 });
     const state = msgs.find((m) => m?.t === 'state')!;
     expect(state.table!.game.initialHands).toEqual(stateBefore.table.game.initialHands);
-    // Ein Fremder kommt nicht an den laufenden Tisch.
+    // Wer neu kommt, bekommt nicht Tills Platz und keine Karten, sondern wartet auf das nächste Geben.
     const other = await connect(room, 'role=client');
     other.emit('message', JSON.stringify({ data: { t: 'hello', name: 'Eve', token: 'x' } }));
-    expect(other.sent.map((m) => (m.data as { t?: string })?.t)).toContain('bye');
+    expect(other.sent.flatMap((m) => (m.data as { t?: string })?.t ?? [])).toEqual(['waiting']);
   });
 
   const say = (ws: FakeSocket, data: unknown) => ws.emit('message', JSON.stringify({ data }));

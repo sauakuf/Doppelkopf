@@ -6,7 +6,7 @@ import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from '../skat/host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
 import { type MauAction, type MauCard, type MauState } from './engine';
 import { mauBotMove } from './bot';
 import { type MauTable, MAU_MORE_GAMES, mauAct, mauCanRematch, mauComputerMove, mauDelay, mauFinished, mauNextGame, mauPlayOn } from './mau-table';
@@ -81,11 +81,20 @@ export class MauHostCore extends TableHost<MauTable, MauAction> {
     return { ...this.table, players: this.table.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) };
   }
 
+  protected override seats() {
+    return seatsOf(this.table.players, this.table.standIns);
+  }
+
+  protected override taken(p: number, name: string): MauTable {
+    return { ...this.table, players: withHuman(this.table.players, p, name) };
+  }
+
   private moreSession() {
     return { finished: mauFinished(this.table), players: this.table.players, more: this.table.more };
   }
 
   changed() {
+    if (this.room.dealt(this.table.game.winner !== null)) return;
     const t = this.table;
     if (t.game.winner !== null && !mauFinished(t) && this.allReady()) {
       this.ready = [];

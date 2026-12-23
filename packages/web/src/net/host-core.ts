@@ -21,7 +21,9 @@ import {
   playOn,
   readyNeeded,
   resolveVote,
+  seatInfos,
   startOnlineTable,
+  takeOverSeat,
   voteMore,
   wishRematch,
   withComputer,
@@ -118,6 +120,8 @@ export class HostCore {
       replace: (p) => this.set(withComputer(this.table, p, true)),
       computers: () => levelTargets(this.table),
       setLevel: (target, level) => this.set(applyLevelVote(this.table, target, level)),
+      seats: () => seatInfos(this.table),
+      take: (p, name) => this.set(takeOverSeat(this.table, p, name)),
     });
     this.changed();
   }
@@ -163,6 +167,8 @@ export class HostCore {
   }
 
   private changed() {
+    // Frisch gegeben: Wer auf einen Platz wartet, steigt jetzt ein (dann ist der neue Stand schon verteilt).
+    if (this.room.dealt(this.table.game.phase === 'finished')) return;
     const t = this.table;
     // Nach einer Ansage kurz warten, damit alle sie sehen.
     const key = gameKeyOf(t);

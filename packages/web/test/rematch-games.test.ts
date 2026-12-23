@@ -28,12 +28,12 @@ function clock() {
       return t;
     },
     clear: (t: unknown) => void due.splice(due.indexOf(t as (typeof due)[number]) >>> 0, 1),
-    run() {
-      for (let i = 0; i < 5000 && due.length; i++) due.shift()!.fn();
+    run(max = 5000) {
+      for (let i = 0; i < max && due.length; i++) due.shift()!.fn();
     },
   };
 }
-const room = () => ({ setHandlers: () => {}, sendState: () => {}, isOnline: () => true, started: true }) as unknown as HostRoom;
+const room = () => ({ dealt: () => false, setHandlers: () => {}, sendState: () => {}, isOnline: () => true, started: true }) as unknown as HostRoom;
 const X = { moveTime: 30 };
 const on = { rematch: true };
 const left = (hands: string[]) => hands.map((_, i) => hands[(i + hands.length - 1) % hands.length]!);
@@ -166,5 +166,29 @@ describe('Revanche: Besonderheiten', () => {
     expect(t.session.finished).toBe(true);
     expect(ratedSession(t.session)).toBe(false);
     expect(ratedSession({ ...t.session, players: t.session.players.map((p) => ({ ...p, computer: false })) })).toBe(true);
+  });
+});
+
+describe('Einsteigen während einer Revanche', () => {
+  it('Stiche ansagen: Geht das Ansagen zurück, bleiben die Karten der Revanche', () => {
+    let handlers: { take?: (p: number, name: string) => void } = {};
+    const r = { ...room(), dealt: () => false, setHandlers: (h: typeof handlers) => (handlers = h) } as unknown as HostRoom;
+    const o = sanitizeOptions({ seats: 3, course: 'runter', top: 5, rules: on });
+    const c = clock();
+    const core = new StHostCore(r, withExtras(newStTable(['A', 'B'], o, 5), X), c as never);
+    c.run();
+    const no = core.table.history.length;
+    core.wishRematch(0, no, true);
+    core.wishRematch(1, no, true);
+    expect(core.table.again).toBe(true);
+    const given = ids(core.table.game.hands);
+    // Bis der Computer auf Platz 2 angesagt hat; für die Menschen sagt nach dem Zeitlimit der Computer an.
+    while (core.table.game.bids[2] === null) c.run(1);
+    // Menschen dürfen nur angesagt haben, sonst geht der Platz über, wie er steht.
+    expect(core.table.game.actions.every((a) => a.type === 'bid')).toBe(true);
+    handlers.take!(2, 'C');
+    expect(core.table.game.bids[2]).toBeNull();
+    expect(core.table.players[2]).toMatchObject({ name: 'C', computer: false });
+    expect(ids(dealOf(core.table.game).hands)).toEqual(given);
   });
 });

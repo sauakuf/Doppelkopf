@@ -2,7 +2,7 @@
 import { AfterGame } from '../../components/AfterGame';
 import { mauHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
-import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
@@ -156,6 +156,7 @@ function MauHostGame({ s, core, netError, onLeave }: { s: HostSession; core: Mau
           me={0}
           gone={t.players.map((_, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link)}
           isReplaced={(i) => t.standIns.includes(i)}
+          joins={hostJoins(s.room)}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
         />
@@ -188,7 +189,7 @@ export function MauClientGame({ s, st, onLeave }: { s: ClientSession; st: Client
       onReload={() => s.link.refresh()}
     >
       <ClientNetNote reconnecting={!!st.reconnecting} hostGone={!secret && gone.includes(0)}>
-        <AwayBar names={t.players.map((p) => p.name)} me={me} readOnly={me < 0} gone={gone} isReplaced={(i) => t.standIns.includes(i)} botVote={st.botVote} onVote={(target, yes) => send({ t: 'botvote', target, yes })} />
+        <AwayBar names={t.players.map((p) => p.name)} me={me} readOnly={me < 0} gone={gone} isReplaced={(i) => t.standIns.includes(i)} joins={clientJoins(s, st)} botVote={st.botVote} onVote={(target, yes) => send({ t: 'botvote', target, yes })} />
       </ClientNetNote>
     </OnlineTable>
   );

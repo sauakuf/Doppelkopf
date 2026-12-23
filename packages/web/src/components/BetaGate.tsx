@@ -1,9 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import { presetOnlineServer } from '../online-choice';
 import { betaToken, checkBeta, isNativeApp, loadBeta, normServer, saveBeta } from '../beta';
-
-/** Vorschlag für die Serveradresse in der App (beim Bauen über VITE_SERVER_URL). Nicht in beta.ts: das lädt auch der Server, ohne Vite. */
-const DEFAULT_SERVER: string = (import.meta.env.VITE_SERVER_URL as string | undefined) || 'https://doppelkopf.dokotisch.workers.dev';
+import { DEFAULT_SERVER } from '../default-server';
+import { PrivacyLink } from './AccountPrivacy';
 
 /**
  * Geschlossene Beta in der Android-/iOS-App: Beim ersten Start fragt die App nach dem Passwort, prüft es am
@@ -54,6 +53,9 @@ export function BetaGate({ children, native = isNativeApp() }: { children: React
         <button className="primary" disabled={busy || !key}>
           {busy ? 'Prüfe …' : 'Freischalten'}
         </button>
+        <p>
+          <PrivacyLink server={server} />
+        </p>
       </form>
     </main>
   );

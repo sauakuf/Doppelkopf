@@ -3,7 +3,7 @@ import { AfterGame } from '../../components/AfterGame';
 import { schafkopfHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SchafkopfLevel } from '@doppelkopf/schafkopf-engine';
-import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
@@ -190,6 +190,7 @@ function HostGame({ s, core, netError, onLeave }: { s: HostSession; core: Schafk
           me={0}
           gone={players.map((_, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link)}
           isReplaced={(i) => t.standIns.includes(i)}
+          joins={hostJoins(s.room)}
           botVote={s.room.botVote}
           onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
         />
@@ -229,6 +230,7 @@ export function SchafkopfClientGame({ s, st, onLeave }: { s: ClientSession; st: 
           readOnly={me < 0}
           gone={seats.filter((i) => i !== me && (secret || i > 0) && st.online[i] === false && (!players[i]!.computer || t.standIns.includes(i)))}
           isReplaced={(i) => t.standIns.includes(i)}
+          joins={clientJoins(s, st)}
           botVote={st.botVote}
           onVote={(target, yes) => send({ t: 'botvote', target, yes })}
         />

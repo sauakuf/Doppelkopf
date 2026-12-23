@@ -81,6 +81,11 @@ export class FeedbackStore {
     return { open: Number(r.n) - Number(r.d), done: Number(r.d) };
   }
 
+  /** Konto gelöscht: Der Text bleibt, alles, was zur Person führt (auch das beigelegte Spiel mit Namen), geht weg. */
+  forget(account: string): void {
+    if (account) this.sql.exec(`UPDATE feedback SET account = '', name = '', device = '', game = '' WHERE account = ?`, account);
+  }
+
   setStatus(id: number, status: string): void {
     if (status === 'loeschen') this.sql.exec(`DELETE FROM feedback WHERE id = ?`, id);
     else if (status === 'erledigt' || status === 'offen') this.sql.exec(`UPDATE feedback SET done = ? WHERE id = ?`, status === 'erledigt' ? 1 : 0, id);
@@ -101,6 +106,10 @@ export class FeedbackStore {
     if (req.method === 'POST' && url.pathname === '/status') {
       const m = (await req.json()) as { id: number; status: string };
       this.setStatus(m.id, m.status);
+      return new Response('ok');
+    }
+    if (req.method === 'POST' && url.pathname === '/forget') {
+      this.forget(((await req.json()) as { account: string }).account);
       return new Response('ok');
     }
     const done = url.searchParams.get('zeige') === 'erledigt';

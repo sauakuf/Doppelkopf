@@ -38,7 +38,7 @@ function fakeClock() {
 }
 type Clock = ReturnType<typeof fakeClock>;
 
-const room = () => ({ setHandlers: () => {}, sendState: () => {}, isOnline: () => true, started: true }) as unknown as HostRoom;
+const room = () => ({ dealt: () => false, setHandlers: () => {}, sendState: () => {}, isOnline: () => true, started: true }) as unknown as HostRoom;
 
 /** Je Spiel: Tisch mit zwei Menschen anlegen; liefert, ob das laufende Spiel zu Ende ist und wer dran ist. */
 const games: [string, (names: string[], x: TableExtras, c: Clock) => { over: () => boolean; moveTime: () => number | undefined }][] = [

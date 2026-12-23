@@ -59,6 +59,8 @@ export interface SessionState {
   standInGames?: number[];
   /** Online: wurde in dieser Runde einmal vom Computer vertreten (kein Strafpunkt für ein fehlendes Pflichtsolo). */
   excused?: boolean[];
+  /** Online: Ein Mensch hat den Platz eines Computers übernommen, nach so vielen Spielen (`stood`: davon als vertreten gezählt). */
+  joined?: ({ games: number; stood: number } | null)[];
   /** Nach dem Rundenende weitergespielt: Was bis dahin schon gewertet wurde (Archiv, Statistik, Rangliste). */
   booked?: { games: number; totals: number[]; penalties: number; standInGames?: number[] };
   /** Nach dem Rundenende: Vorschlag, noch so viele Runden zu spielen, und welche Teilnehmer dafür sind. */
@@ -79,6 +81,25 @@ export function setStandIn(s: SessionState, p: number, on: boolean): SessionStat
   if (!on) return { ...s, players };
   const flag = (a: boolean[] | undefined) => s.players.map((_, i) => i === p || (a?.[i] ?? false));
   return { ...s, players, standIn: flag(s.standIn), excused: flag(s.excused) };
+}
+
+/**
+ * Online: Ein Mensch übernimmt den Platz eines Computers samt Punktestand. Die Spiele, die der Computer bis dahin
+ * gespielt hat (mit `current` auch das laufende), zählen als vertreten, und ein fehlendes Pflichtsolo kostet nichts.
+ */
+export function takeOverPlayer(s: SessionState, p: number, name: string, current: boolean): SessionState {
+  const stoodIn = (games: readonly SessionGame[]) => games.filter((g) => g.seatPlayers.includes(p) && g.report.result.scoring !== 'kein-spiel').length;
+  const put = <T>(list: readonly T[] | undefined, or: T, value: T): T[] => s.players.map((_, i) => (i === p ? value : (list?.[i] ?? or)));
+  const stood = stoodIn(s.games);
+  return {
+    ...s,
+    players: s.players.map((q, i) => (i === p ? { name, computer: false } : q)),
+    standIn: put(s.standIn, false, current),
+    standInGames: put(s.standInGames, 0, stood),
+    excused: put(s.excused, false, true),
+    joined: put(s.joined, null, { games: s.games.length, stood }),
+    ...(s.booked ? { booked: { ...s.booked, standInGames: put(s.booked.standInGames, 0, stoodIn(s.games.slice(0, s.booked.games))) } } : {}),
+  };
 }
 
 /** Wie die Runde nach einem Aufhören-Wunsch enden soll. */

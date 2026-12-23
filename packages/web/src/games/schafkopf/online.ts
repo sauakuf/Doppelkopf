@@ -2,16 +2,17 @@
  * Schafkopf online für ein bis vier Menschen, freie Plätze übernehmen Computer. Wie bei Skat spielt der Gastgeber oder der
  * Server, jeder bekommt nur seine Sicht. Ohne React (testbar mit eigener Uhr).
  */
-import type { GameAction, RuleSet, SchafkopfLevel } from '@doppelkopf/schafkopf-engine';
+import { type GameAction, type RuleSet, type SchafkopfLevel, applyAction, createGame } from '@doppelkopf/schafkopf-engine';
 import { computeSchafkopfMove } from '../../bot-client';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
+import { rewindTo } from '../../net/take-over';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
 import { fresh } from '../rematch';
 import { type TableExtras, withExtras } from '../table-extras';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from '../skat/host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
 import { HIDDEN } from '../skat/skat-online';
 import { type SchafkopfTable, act, botDelay, botJob, canRematch, isSlowJob, lastCard, newTable, nextGame, playOn, runBotJob } from './table';
 
@@ -88,6 +89,26 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
     return { ...this.table, session: { ...session, players: session.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) } };
   }
 
+  /** Bis wohin das Ansagen zurückgeht, wenn jetzt jemand Platz `p` übernimmt. */
+  private rewind(p: number): number | null {
+    const { game: g, session } = this.table;
+    return g.phase === 'finished' ? null : rewindTo(g.actions, p, (s) => !session.players[s]!.computer, ['pass', 'declare']);
+  }
+
+  protected override seats() {
+    return seatsOf(this.table.session.players, this.table.standIns, (p) => this.rewind(p) !== null);
+  }
+
+  protected override taken(p: number, name: string): OnlineSchafkopfTable {
+    const { session, game: g } = this.table;
+    const back = this.rewind(p);
+    return {
+      ...this.table,
+      session: { ...session, players: withHuman(session.players, p, name) },
+      ...(back === null ? {} : { game: g.actions.slice(0, back).reduce(applyAction, createGame(g.config, g.initialHands)) }),
+    };
+  }
+
   override stop() {
     this.run++;
     super.stop();
@@ -105,6 +126,7 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
   }
 
   changed() {
+    if (this.room.dealt(this.table.game.phase === 'finished')) return;
     const t = this.table;
     if (t.game.phase === 'finished' && !t.session.finished && this.allReady()) {
       this.ready = [];

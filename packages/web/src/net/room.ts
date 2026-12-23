@@ -2,8 +2,9 @@ import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, 
 import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, canWatch, cleanChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, canWatch, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
+import type { SeatInfo } from './take-over';
 import { CLOSED_TEXT, type Stammtisch, startOf, startProblem, toCardGame } from './stammtisch';
 
 export interface RoomPlayer {
@@ -64,6 +65,10 @@ export interface RoomHandlers {
   computers?(): number[];
   /** Alle haben zugestimmt: Spielstärke ändern (`target` -1 = alle Computer aus `computers()`). */
   setLevel?(target: number, level: BotLevel): void;
+  /** Alle Plätze am laufenden Tisch: vorn die Teilnehmer des Raums, dahinter die Computer. */
+  seats?(): SeatInfo[];
+  /** Ein neuer Mensch übernimmt den Platz dieses Computers (er steht schon in `players`). */
+  take?(player: number, name: string): void;
   /** Nur am Server-Tisch, im Warteraum: Wer eröffnet hat, ist gegangen; der Tisch ist zu. */
   closed?(): void;
   /** Stammtisch: Beschlossen ist ein anderes Spiel. */
@@ -87,6 +92,17 @@ export interface RoomWatcher {
   token: string;
   link: Link;
   look: Look;
+}
+
+/** Möchte am laufenden Tisch einsteigen und wartet auf einen Computerplatz (vielleicht schaut er solange zu). */
+interface RoomJoiner extends Pick<RoomPlayer, 'push' | 'nudge' | 'away'> {
+  name: string;
+  token: string;
+  link: Link;
+  /** Die anderen haben den sofortigen Einstieg in diesem Spiel abgelehnt. */
+  refused?: boolean;
+  /** Zuletzt geschickter Stand (`waiting`), damit nicht jeder Zug am Tisch eine Nachricht auslöst. */
+  sent?: string;
 }
 
 /** So viele können höchstens gleichzeitig zuschauen. */
@@ -133,6 +149,8 @@ export class HostRoom {
   /** Stammtisch: Ist die Runde zu Ende, und zurück in den Warteraum (liefert, ob das ging). */
   isDone?: () => boolean;
   renew?: () => boolean;
+  /** Jemand ist am laufenden Tisch eingestiegen (Server-Tisch: zählt ab jetzt als Mensch). */
+  onSeated?: (name: string) => void;
 
   constructor(
     hostName: string,
@@ -211,6 +229,8 @@ export class HostRoom {
       }
       const watcher = this.watchers.find((w) => w.link === link);
       if (watcher) return this.fromWatcher(watcher, m);
+      const joiner = this.joiners.find((j) => j.link === link);
+      if (joiner) return this.fromJoiner(joiner, m);
       const player = me();
       if (player < 0) return;
       switch (m.t) {
@@ -255,6 +275,8 @@ export class HostRoom {
           return this.chat(player, m.text);
         case 'botvote':
           return this.botVoteFrom(player, Number(m.target), !!m.yes);
+        case 'joinvote':
+          return this.joinVoteFrom(player, !!m.yes);
         case 'brb':
           return this.brbFrom(player, !!m.on);
         case 'levelvote':
@@ -286,6 +308,7 @@ export class HostRoom {
     });
     link.onClose(() => {
       gone = true;
+      this.dropJoiner(link);
       if (this.watchers.some((w) => w.link === link)) {
         this.watchers = this.watchers.filter((w) => w.link !== link);
         return this.watchersChanged();
@@ -362,11 +385,20 @@ export class HostRoom {
     this.watchState = null;
     this.botVote = null;
     this.levelVote = null;
+    this.joinAsk = null;
+    this.over = undefined;
     this.chatLog = [];
     this.attention = new Map();
     for (const i of [...this.pending.keys()]) this.cancel(i);
     this.players = this.players.filter((p) => p.link);
     for (const p of this.players) p.brb = false;
+    // Wer auf einen Platz gewartet hat, sitzt jetzt im Warteraum.
+    const waiting = this.joiners;
+    this.joiners = [];
+    for (const j of waiting) {
+      if (this.players.length < this.maxPlayers) this.admit(j);
+      else if (!this.watchers.some((w) => w.link === j.link)) this.refuse(j.link, 'Der Tisch ist voll.');
+    }
     this.sendWelcomes();
     this.sendLobby();
   }
@@ -405,6 +437,7 @@ export class HostRoom {
     this.watchAllowed = on;
     const gone = on ? [] : this.watchers;
     if (!on) this.watchers = [];
+    for (const w of gone) this.dropJoiner(w.link);
     for (const w of gone) this.refuse(w.link, 'An diesem Tisch sind keine Zuschauer mehr erlaubt.');
     this.watchersChanged();
   }
@@ -429,6 +462,7 @@ export class HostRoom {
     } else if (this.watchers.length >= MAX_WATCHERS) this.refuse(link, 'Es schauen schon genug Leute zu.');
     else {
       this.watchers.push({ name: this.freeName(name), token, link, look: isLook(look) ? look : 'all' });
+      this.seen.add(token);
       this.welcomeWatcher(link);
     }
     return true;
@@ -445,6 +479,10 @@ export class HostRoom {
     if (m.t === 'look' && isLook(m.look) && m.look !== w.look) {
       w.look = m.look;
       this.watchersChanged();
+    } else if (m.t === 'join') {
+      if (!m.on) this.dropJoiner(w.link);
+      else if (this.started && !this.isJoiner(w.link) && this.freeSeats() > 0) this.joiners.push({ name: w.name, token: w.token, link: w.link });
+      this.watchersChanged();
     } else if (m.t === 'sync') this.sendWatcher(w); // „Karten neu laden“
   }
 
@@ -457,15 +495,16 @@ export class HostRoom {
   private sendWatcher(w: RoomWatcher) {
     const s = this.watchState;
     if (!s) return w.link.send(this.lobbyMsg());
-    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
+    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), ...(this.isJoiner(w.link) ? { joining: true } : this.freeSeats() > 0 ? { joining: false } : {}), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
   }
 
   private onlineList(): boolean[] {
     return this.players.map((_, i) => this.isOnline(i));
   }
 
-  private freeName(name: string): string {
-    const taken = new Set([...this.players, ...this.watchers].map((p) => p.name));
+  /** `except`: Platz des Computers, der gerade abgelöst wird; sein Name wird frei. */
+  private freeName(name: string, except = -1): string {
+    const taken = new Set([...this.players, ...this.watchers, ...this.joiners, ...this.seats().filter((_, i) => i !== except)].map((p) => p.name));
     let unique = name;
     for (let i = 2; taken.has(unique); i++) unique = `${name} ${i}`;
     return unique;
@@ -489,6 +528,7 @@ export class HostRoom {
         // Wer „kurz weg“ ist, bleibt vertreten, auch wenn die Verbindung zwischendurch neu aufgebaut wird.
         if (p.brb) this.sendMeta();
         else this.handlers.presence?.(known, true);
+        if (this.joinAsk) this.sendMeta();
         // Wer zurückkommt, stimmt bei einer laufenden Abstimmung über die Spielstärke mit.
         if (this.levelVote) this.levelVoteCheck();
         const last = this.last.get(known);
@@ -499,6 +539,7 @@ export class HostRoom {
     }
     // Am Stammtisch ist die Runde vorbei: Wer jetzt kommt, setzt sich schon in den Warteraum.
     if (this.started && !this.renew?.()) {
+      if (this.knock(link, name, token, extra)) return;
       const mayWatch = this.watchAllowed && this.watchable;
       return this.refuse(link, `Das Spiel läuft schon.${mayWatch ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, mayWatch);
     }
@@ -510,6 +551,190 @@ export class HostRoom {
     link.send({ t: 'welcome', player: this.players.length - 1, ...this.gameTag() } satisfies ToClient);
     this.lobbyChanged();
     this.stammtisch?.verify(p, () => !this.started && this.lobbyChanged());
+  }
+
+  // ---------- Einsteigen am laufenden Tisch ----------
+
+  /** Wer auf einen Computerplatz wartet, in der Reihenfolge des Kommens. Beim nächsten Geben steigen alle ein. */
+  private joiners: RoomJoiner[] = [];
+  /** Wer davon gerade darum bittet, sofort mitzuspielen, und wer dafür ist. */
+  private joinAsk: { who: RoomJoiner; yes: number[] } | null = null;
+  /** War das Spiel beim letzten Stand zu Ende? */
+  private over: boolean | undefined;
+  /** Kennzeichen aller, die in diesem Spiel schon fremde Karten gesehen haben: Sie steigen erst beim nächsten Geben ein. */
+  private seen = new Set<string>();
+
+  private seats(): SeatInfo[] {
+    return this.started ? (this.handlers.seats?.() ?? []) : [];
+  }
+
+  /** Computerplätze, die noch niemandem versprochen sind. Die Computer sitzen immer hinter den Menschen. */
+  private freeSeats(): number {
+    return Math.max(0, this.seats().filter((s, i) => i >= this.players.length && s.computer).length - this.joiners.length);
+  }
+
+  private isJoiner(link: Link): boolean {
+    return this.joiners.some((j) => j.link === link);
+  }
+
+  private isWatching(link: Link): boolean {
+    return this.watchers.some((w) => w.link === link);
+  }
+
+  /** Neu am laufenden Tisch: für den nächsten freien Computerplatz vormerken. False, wenn keiner frei ist. */
+  private knock(link: Link, name: string, token: string, extra: Pick<RoomPlayer, 'push' | 'nudge' | 'away'>): boolean {
+    // Dasselbe Gerät noch einmal (neu verbunden oder vom Zuschauen zurück): Die alte Verbindung fällt weg.
+    const old = token ? [...this.joiners, ...this.watchers].filter((x) => x.token === token).map((x) => x.link) : [];
+    for (const l of old) {
+      this.dropJoiner(l);
+      this.watchers = this.watchers.filter((w) => w.link !== l);
+      l.close();
+    }
+    if (this.freeSeats() <= 0) return false;
+    this.joiners.push({ name: this.freeName(name), token, link, ...extra });
+    this.sendMeta();
+    return true;
+  }
+
+  private fromJoiner(j: RoomJoiner, m: ToHost) {
+    if (m.t === 'leave') return this.dropJoiner(j.link);
+    if (m.t === 'away') j.away = !!m.away;
+    else if (m.t === 'push') Object.assign(j, { push: pushIdOf(m.push), nudge: !!m.nudge });
+    else if (m.t === 'join') {
+      if (!m.now) {
+        if (this.joinAsk?.who === j) this.joinAsk = null;
+      } else if (this.mayAsk(j)) this.joinAsk = { who: j, yes: [] };
+      this.sendMeta();
+    } else if (m.t === 'look' && isLook(m.look) && this.mayWatchToo()) {
+      // Bis zum nächsten Geben zuschauen. Sofort einsteigen geht dann nicht mehr.
+      if (this.joinAsk?.who === j) this.joinAsk = null;
+      this.watchers.push({ name: j.name, token: j.token, link: j.link, look: m.look });
+      this.seen.add(j.token);
+      this.welcomeWatcher(j.link);
+    } else if (m.t === 'sync') {
+      j.sent = undefined;
+      this.sendJoiners();
+    }
+  }
+
+  private mayWatchToo(): boolean {
+    return this.watchable && this.watchAllowed && this.watchers.length < MAX_WATCHERS;
+  }
+
+  /** Sofort einsteigen: nur im laufenden Spiel, ohne schon Karten gesehen zu haben, und immer nur einer zugleich. */
+  private mayAsk(j: RoomJoiner): boolean {
+    return this.over === false && !j.refused && !this.joinAsk && !this.seen.has(j.token) && !this.isWatching(j.link);
+  }
+
+  private dropJoiner(link: Link) {
+    if (!this.isJoiner(link)) return;
+    if (this.joinAsk?.who.link === link) this.joinAsk = null;
+    this.joiners = this.joiners.filter((j) => j.link !== link);
+    this.sendMeta();
+  }
+
+  /**
+   * Stimme über den sofortigen Einstieg. Stimmen alle verbundenen Menschen zu, übernimmt der Neue den Computer mitten
+   * im Spiel; bei einem Nein steigt er beim nächsten Geben ein.
+   */
+  joinVoteFrom(player: number, yes: boolean) {
+    const ask = this.joinAsk;
+    if (!this.started || !ask || !this.isVoter(player)) return;
+    if (!yes) {
+      ask.who.refused = true;
+      this.joinAsk = null;
+    } else if (!ask.yes.includes(player)) ask.yes.push(player);
+    this.sendMeta();
+  }
+
+  private voters(): number[] {
+    return this.players.map((_, i) => i).filter((i) => this.isVoter(i));
+  }
+
+  /** Auszählen; true, wenn dabei jemand eingestiegen ist (dann ist der neue Stand schon verteilt). */
+  private settleJoin(): boolean {
+    const ask = this.joinAsk;
+    const needed = ask ? this.voters() : [];
+    if (!ask || !needed.length || !needed.every((i) => ask.yes.includes(i))) return false;
+    this.joinAsk = null;
+    return this.sit(ask.who);
+  }
+
+  /**
+   * Jede Runde ruft das nach jeder Änderung auf (`over`: Das Spiel ist zu Ende). Ist frisch gegeben, steigen alle
+   * Wartenden ein. Liefert true, wenn jemand eingestiegen ist: Dann ist der neue Stand schon verteilt.
+   */
+  dealt(over: boolean): boolean {
+    const fresh = this.over === true && !over;
+    this.over = over;
+    if ((over || fresh) && this.joinAsk) {
+      this.joinAsk = null;
+      this.metaSubs.forEach((f) => f());
+    }
+    if (!fresh) return false;
+    const waiting = this.joiners;
+    this.seen = new Set(this.watchers.filter((w) => !this.isJoiner(w.link)).map((w) => w.token));
+    for (const j of waiting) j.refused = false;
+    return waiting.map((j) => this.sit(j)).some(Boolean);
+  }
+
+  /** Auf den ersten Computerplatz setzen. */
+  private sit(j: RoomJoiner): boolean {
+    this.joiners = this.joiners.filter((x) => x !== j);
+    const seat = this.players.length;
+    if (!this.seats()[seat]?.computer) {
+      if (!this.isWatching(j.link)) this.refuse(j.link, 'Der Tisch ist voll.');
+      return false;
+    }
+    const p = this.admit(j, seat);
+    j.link.send({ t: 'welcome', player: seat, ...this.gameTag() } satisfies ToClient);
+    if (this.chatLog.length) j.link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
+    this.onSeated?.(p.name);
+    this.handlers.take?.(seat, p.name);
+    return true;
+  }
+
+  /** Vom Wartenden (oder Zuschauer) zum Teilnehmer. */
+  private admit({ name, token, link, push, nudge, away }: RoomJoiner, seat = -1): RoomPlayer {
+    this.watchers = this.watchers.filter((w) => w.link !== link);
+    const p: RoomPlayer = { name: this.freeName(name, seat), token, link, push, nudge, away, ...(link.account ? { account: link.account } : {}) };
+    this.players.push(p);
+    this.stammtisch?.verify(p, () => !this.started && this.lobbyChanged());
+    return p;
+  }
+
+  /** Wer einsteigen möchte, für alle am Tisch. */
+  joinInfo(): JoinInfo | undefined {
+    if (!this.joiners.length) return undefined;
+    const ask = this.joinAsk;
+    const seat = this.players.length;
+    const vote: JoinVote | null = ask && { name: ask.who.name, seat, yes: [...ask.yes], needed: this.voters(), ...(this.seats()[seat]?.again ? { again: true } : {}) };
+    return { next: this.joiners.map((j, i) => ({ name: j.name, seat: seat + i })).filter((_, i) => this.joiners[i] !== ask?.who), vote };
+  }
+
+  /** Den Wartenden ihren Stand schicken, wenn sich etwas geändert hat. */
+  private sendJoiners() {
+    if (!this.joiners.length) return;
+    const names = this.seats().map((s) => s.name);
+    this.joiners.forEach((j, i) => {
+      if (this.isWatching(j.link)) return;
+      const asked = this.joinAsk?.who === j;
+      const msg: ToClient = {
+        t: 'waiting',
+        ...this.gameTag(),
+        names,
+        replaces: names[this.players.length + i] ?? '',
+        over: this.over !== false,
+        now: asked ? 'gefragt' : this.mayAsk(j) ? 'frei' : 'nein',
+        open: asked ? this.voters().flatMap((p) => (this.joinAsk!.yes.includes(p) ? [] : [this.players[p]!.name])) : [],
+        mayWatch: this.mayWatchToo(),
+        ...(j.refused ? { refused: true } : {}),
+      };
+      const text = JSON.stringify(msg);
+      if (text === j.sent) return;
+      j.sent = text;
+      j.link.send(msg);
+    });
   }
 
   private gameTag(): { game?: CardGame } {
@@ -539,15 +764,18 @@ export class HostRoom {
    * Wird auch für spätere Rückkehrer gemerkt.
    */
   sendState(viewOf: (player: number) => TableView, ready: number[], votes: number[], attention?: Map<number, PushKind>, watchView?: (look: Look) => TableView) {
+    if (this.settleJoin()) return;
+    const joins = this.joinInfo();
     const online = this.onlineList();
     this.players.forEach((p, i) => {
       if (i < this.firstRemote) return;
-      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() };
+      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, joins, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
     if (watchView) this.watchState = { viewOf: watchView, ready, votes };
     this.watchers.forEach((w) => this.sendWatcher(w));
+    this.sendJoiners();
     if (attention) this.need(attention);
   }
 
@@ -719,14 +947,17 @@ export class HostRoom {
 
   /** Neuen Stand der Abstimmungen an alle (mit dem zuletzt geschickten Spielstand). */
   private sendMeta() {
+    if (this.settleJoin()) return;
+    const joins = this.joinInfo();
     this.players.forEach((p, i) => {
       const last = this.last.get(i);
       if (last?.t !== 'state') return;
-      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote, ...this.watchInfo() };
+      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote, joins, ...this.watchInfo() };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
     this.watchers.forEach((w) => this.sendWatcher(w));
+    this.sendJoiners();
     this.metaSubs.forEach((f) => f());
   }
 
@@ -844,6 +1075,9 @@ export class HostRoom {
   kickAll(text: string) {
     for (const i of [...this.pending.keys()]) this.cancel(i);
     this.broadcast({ t: 'bye', text });
+    const waiting = this.joiners.filter((j) => !this.isWatching(j.link));
+    this.joiners = [];
+    for (const j of waiting) this.refuse(j.link, text);
     for (const p of this.players) p.link?.close();
     for (const w of [...this.watchers]) w.link.close();
   }

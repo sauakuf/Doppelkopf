@@ -4,7 +4,7 @@ import { type Speed, type Table, type TableControl, announcementTracker, gameKey
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type StammtischView, type ToClient, type WatchInfo, type ToHost, mergeChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type LevelVote, type WaitingView, type Look, type StammtischView, type ToClient, type WatchInfo, type ToHost, mergeChat } from './protocol';
 import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
@@ -35,6 +35,12 @@ export interface ClientStatus {
   botVote?: BotVote | null;
   /** Laufende Abstimmung über die Spielstärke eines Computers. */
   levelVote?: LevelVote | null;
+  /** Wer am laufenden Tisch einsteigen möchte. */
+  joins?: JoinInfo;
+  /** Nur Zuschauer: fürs nächste Geben vorgemerkt (true), Platz wäre frei (false), sonst keiner frei. */
+  joining?: boolean;
+  /** Das Spiel läuft schon, wir warten auf einen Platz (und sehen den Tisch nicht). */
+  waiting?: WaitingView | null;
   /** Verbindung kurz weg, es wird neu verbunden. */
   reconnecting?: boolean;
   /** Welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). */
@@ -61,16 +67,21 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
       if (m.t === 'welcome') {
         player.current = m.player;
         game.current = m.game;
-        setS((x) => ({ ...x, player: m.player, ...(m.game ? { game: m.game } : {}) }));
+        setS((x) => ({ ...x, player: m.player, waiting: null, ...(m.game ? { game: m.game } : {}) }));
+      } else if (m.t === 'waiting') {
+        const { t: _, game: g, ...waiting } = m;
+        // Einen Platz gibt es erst wieder: Was vorher auf dem Schirm war, gilt nicht mehr.
+        player.current = null;
+        setS((x) => ({ ...x, player: null, table: null, skat: undefined, lobbyOpen: false, game: g, waiting }));
       } else if (m.t === 'lobby') {
         game.current = m.game;
         // Am Stammtisch bleibt das Ergebnis der letzten Runde stehen, bis man weitergeht; das Spiel dazu auch.
         setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), secret: !!m.secret, stammtisch: m.stammtisch, lobbyOpen: true, ...(m.game && !m.stammtisch ? { game: m.game } : {}) }));
       } else if (m.t === 'state' && game.current) {
-        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, ...begun(x, m), game: game.current, table: null, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
+        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, ...begun(x, m), game: game.current, table: null, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, joins: m.joins, joining: m.joining }));
       } else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0, m.look);
-        if (t) setS((x) => ({ ...x, ...begun(x, m), game: undefined, skat: undefined, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
+        if (t) setS((x) => ({ ...x, ...begun(x, m), game: undefined, skat: undefined, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null, joins: m.joins, joining: m.joining }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
       else if (m.t === 'chat' && Array.isArray(m.lines)) setS((x) => ({ ...x, chat: mergeChat(x.chat, m.lines) }));
       else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text, mayWatch: !!m.mayWatch }));

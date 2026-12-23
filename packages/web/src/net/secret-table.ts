@@ -193,6 +193,7 @@ export class SecretTable {
       this.lobbyHandlers,
       { remoteHost: true, ...(game ? { game, maxPlayers: CARD_GAMES[game].maxPlayers } : {}), notify: { push, timer: { set: (f, ms) => clock.set(f, ms), clear: (id) => clock.clear(id) } } },
     );
+    this.room.onSeated = (name) => void this.humans.add(name);
   }
 
   // ---------- Stammtisch ----------
