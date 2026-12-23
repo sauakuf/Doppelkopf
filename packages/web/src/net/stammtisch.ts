@@ -184,9 +184,9 @@ export class Stammtisch {
 
   view(players: readonly Voter[]): StammtischView {
     const at = (list: Iterable<Voter>) => [...list].map((p) => players.indexOf(p as never)).filter((i) => i >= 0);
-    const { name, game, setups, members } = this.info;
+    const { id, name, game, setups, members } = this.info;
     const v = this.proposal;
     const proposal: StammtischProposal | null = v && { by: v.by.name, game: v.game, setup: v.setup, yes: at(v.yes), needed: at(this.voters(players)) };
-    return { name, game, setups, members, present: at(this.voters(players)), proposal, closed: !!this.info.closed };
+    return { id, name, game, setups, members, present: at(this.voters(players)), proposal, closed: !!this.info.closed };
   }
 }

@@ -1314,6 +1314,18 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stammtisch-stats table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .stammtisch-stats :is(td, th) { padding: 3px 6px; border-bottom: 1px solid rgba(34, 29, 20, 0.12); text-align: left; }
 .stammtisch-stats .num { text-align: right; }
+/* Tagesrückblick (`history` nur für die Kurve: ohne deren Listen-Einzug) */
+.dialog .day-review { padding-left: 0; }
+.day-review h3 { margin: 18px 0 6px; font: 700 1.375rem/1.1 'Alegreya SC', Georgia, serif; }
+.day-review :is(.people, .rounds) { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.day-review .people { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.day-review :is(.people, .rounds) li { padding: 10px 12px; border: 1px solid rgba(34, 29, 20, 0.2); border-radius: 12px; }
+.day-review :is(.people, .rounds) li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.day-review .people li.mine { border: 2px solid var(--accent); padding: 9px 11px; }
+.day-review .who { display: flex; align-items: center; gap: 6px; }
+.day-review .who b { margin-left: auto; font-size: 1.125rem; }
+.day-review .title { font: 700 1.375rem/1.15 'Alegreya SC', Georgia, serif; }
+.day-review .pts { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 0.9375rem; }
 .stammtische ~ form input { flex: 1 1 160px; min-width: 0; }
 .dialog code { letter-spacing: 0.06em; font-weight: 700; user-select: all; }
 .proposal { border: 2px solid #1d5537; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }

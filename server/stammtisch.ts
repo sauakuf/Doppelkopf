@@ -8,6 +8,7 @@ import type { SecretTable, StammtischRound } from '../packages/web/src/net/secre
 import type { TableGame, TableSetup } from '../packages/web/src/net/protocol';
 import { Stammtisch, type StammtischInfo, cleanSetup, tableGame } from '../packages/web/src/net/stammtisch';
 import type { GameStats, MyTable } from '../packages/web/src/stammtisch';
+import type { DayRound } from '../packages/web/src/stammtisch-day';
 import type { League } from './league';
 import type { SqlLike } from './shared';
 
@@ -36,6 +37,8 @@ export function makeStammtisch(table: SecretTable, info: StammtischInfo, store: 
 
 /** So viele letzte Runden zeigt die Statistik. */
 const RECENT = 10;
+/** So viele letzte Runden bekommt der Tagesrückblick. */
+const DAY_ROUNDS = 200;
 
 export class Tables implements TableStore {
   constructor(
@@ -148,6 +151,25 @@ export class Tables implements TableStore {
           players: this.rows(`SELECT COALESCE(a.name, p.name) AS name, p.points AS points FROM stammtisch_punkte p LEFT JOIN accounts a ON a.id = p.who WHERE p.gid = ? AND p.runde = ? ORDER BY p.points DESC`, gid, r.id).map((p) => ({ name: String(p.name), points: Number(p.points) })),
         })),
       })),
+    };
+  }
+
+  /** Die letzten Runden aller Spiele mit allen Teilnehmern, die älteste zuerst. `more`: Es gibt noch ältere. */
+  rounds(gid: string, limit = DAY_ROUNDS): { rounds: DayRound[]; more: boolean } {
+    const last = this.rows(`SELECT id, t, game, deals FROM stammtisch_runden WHERE gid = ? ORDER BY id DESC LIMIT ?`, gid, limit + 1);
+    const picked = last.slice(0, limit).reverse();
+    const by = new Map<number, DayRound['players']>(picked.map((r) => [Number(r.id), []]));
+    if (picked.length)
+      for (const p of this.rows(
+        `SELECT p.runde AS runde, p.who AS who, COALESCE(a.name, p.name) AS name, p.points AS points, p.won AS won
+         FROM stammtisch_punkte p LEFT JOIN accounts a ON a.id = p.who WHERE p.gid = ? AND p.runde >= ? ORDER BY p.rowid`,
+        gid,
+        picked[0]!.id,
+      ))
+        by.get(Number(p.runde))?.push({ id: String(p.who), name: String(p.name), guest: String(p.who).startsWith('gast:'), computer: p.who === 'computer', points: Number(p.points), won: !!p.won });
+    return {
+      rounds: picked.map((r) => ({ t: new Date(Number(r.t)).toISOString(), game: tableGame(r.game) ?? 'doppelkopf', deals: Number(r.deals), players: by.get(Number(r.id))! })),
+      more: last.length > limit,
     };
   }
 

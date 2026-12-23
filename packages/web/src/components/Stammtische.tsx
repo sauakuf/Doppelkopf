@@ -15,6 +15,7 @@ import { AccountSetup } from './LeagueView';
 import { type OnlineSession, joinTable, netConfig } from './Online';
 import { TextShareButton } from './Share';
 import { stammtischInvite } from './StammtischLobby';
+import { StammtischDay } from './StammtischDay';
 
 /** So oft wird nachgesehen, wer gerade da ist. */
 const REFRESH_MS = 10_000;
@@ -35,6 +36,8 @@ function useServer(): string | null | undefined {
 export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady: (s: OnlineSession) => void }) {
   const server = useServer();
   const [account, setAccount] = useState<Account | null>(() => loadAccount());
+  const [day, setDay] = useState<MyTable | null>(null);
+  if (day && account) return <StammtischDay account={account} group={day.id} name={day.name} onClose={() => setDay(null)} />;
   return (
     <Dialog title="Stammtische" onClose={onClose}>
       {server === undefined ? (
@@ -42,7 +45,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
       ) : server === null ? (
         <p>Stammtische liegen auf eurem eigenen Server. Trage ihn unter „Online spielen“ → „Über eigenen Server“ ein.</p>
       ) : account ? (
-        <Tables account={account} onReady={onReady} />
+        <Tables account={account} onReady={onReady} onDay={setDay} />
       ) : (
         <AccountSetup
           serverUrl={server}
@@ -58,7 +61,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
   );
 }
 
-function Tables({ account, onReady }: { account: Account; onReady: (s: OnlineSession) => void }) {
+function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: OnlineSession) => void; onDay: (t: MyTable) => void }) {
   const [tables, setTables] = useState<MyTable[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -127,6 +130,7 @@ function Tables({ account, onReady }: { account: Account; onReady: (s: OnlineSes
               <button aria-expanded={stats.includes(t.id)} onClick={() => setStats(setStatsShown(t.id, !stats.includes(t.id)))}>
                 {stats.includes(t.id) ? 'Statistik ausblenden' : 'Statistik einblenden'}
               </button>
+              <button onClick={() => onDay(t)}>Tagesrückblick</button>
               <TextShareButton title={t.name} label="Link teilen" text={() => stammtischInvite(t.name, t.code, tableLink(t.code, cfg))} />
             </div>
             {stats.includes(t.id) && <Stats call={call} id={t.id} />}

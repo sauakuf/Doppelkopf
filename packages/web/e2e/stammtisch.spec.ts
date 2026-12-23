@@ -96,6 +96,14 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await anna.getByRole('button', { name: 'Zurück an den Stammtisch' }).click();
   await expect(annaRoom.getByRole('button', { name: 'Spiel starten' })).toBeEnabled();
   await shot(anna, 'warteraum');
+  await annaRoom.getByRole('button', { name: 'Tagesrückblick' }).click();
+  const day = anna.getByRole('dialog', { name: 'Tagesrückblick' });
+  await expect(day.locator('.people li')).toHaveCount(2);
+  await expect(day.getByText('Eine Runde: Schwimmen. 2 Personen haben mitgespielt.')).toBeVisible();
+  // Nichts ragt seitlich heraus.
+  expect(await day.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  await shot(anna, 'tagesrueckblick');
+  await day.getByRole('button', { name: 'Schließen' }).click();
   await annaRoom.getByRole('button', { name: 'Freunde einladen' }).click();
   const friends = anna.getByRole('dialog', { name: /Freunde/ });
   await expect(friends).toBeVisible();
@@ -110,6 +118,12 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await shot(anna, 'statistik');
   await dlg.getByRole('button', { name: 'Statistik ausblenden' }).click();
   await expect(dlg.locator('.stammtisch-stats')).toHaveCount(0);
+  // Aus der Übersicht: Escape führt dorthin zurück.
+  await dlg.getByRole('button', { name: 'Tagesrückblick' }).click();
+  await expect(day.locator('.people li')).toHaveCount(2);
+  await anna.keyboard.press('Escape');
+  await expect(day).toBeHidden();
+  await expect(dlg).toBeVisible();
 });
 
 test('Der Link zum Stammtisch gilt auch, wenn niemand da ist; ohne Konto ist man Gast', async ({ browser }) => {
