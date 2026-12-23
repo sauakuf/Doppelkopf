@@ -98,6 +98,8 @@ const Feather = ({ x, y, r, len, w, c }: { x: number; y: number; r: number; len:
   <path d={`M0 0C${-w} ${-len * 0.35} ${-w * 0.8} ${-len * 0.8} 0 ${-len}C${w * 0.8} ${-len * 0.8} ${w} ${-len * 0.35} 0 0Z`} transform={`translate(${x} ${y}) rotate(${r})`} fill={c} />
 );
 
+const Steam = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 0C-12 -12 12 -22 0 -36C-8 -46 2 -54 6 -60" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" opacity="0.75" />;
+
 /** Schneeflocke mit Radius 10 um den Ursprung. */
 const FLAKE = range(6)
   .map((i) => {
@@ -312,19 +314,16 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   ),
 
   // Kochmütze über Messer und Löffel.
+  // Servierglocke
   meisterkoch: () => (
     <>
-      <L d="M34 178L150 74" c="#7a4a24" w={12} />
-      <F d="M124 82L176 26C188 52 172 84 142 104Z" c="#cfd8e0" />
-      <L d="M166 178L64 88" c="#b9c2cb" w={9} />
-      <ellipse cx="50" cy="76" rx="20" ry="27" transform="rotate(-48 50 76)" fill="#dfe6ec" />
-      <F d="M56 138L48 92C20 86 22 44 56 46C62 16 138 16 144 46C178 44 180 86 152 92L144 138Z" c="#fffdf8" />
-      <F d="M100 24C124 24 140 32 144 46C178 44 180 86 152 92L144 138H100Z" c="#ddd6cb" />
-      <L d="M78 98V130M100 92V130M122 98V130" c="#b8afa2" w={4} />
-      <F d="M54 134H146V156H54Z" c="#c0392b" />
-      <F d="M100 134H146V156H100Z" c="#982a1f" />
+      <Steam x={44} y={64} s={0.8} /><Steam x={156} y={64} s={0.8} />
+      <O x={100} y={42} r={10} c={GOLD} /><F d="M24 140C24 86 58 52 100 52C142 52 176 86 176 140Z" c="#dfe6ec" /><F d="M100 52C142 52 176 86 176 140H100Z" c="#aab6c2" />
+      <L d="M44 124C48 98 60 82 76 74" c="#fff" w={8} /><F d="M12 140H188V152H12Z" c={GOLD} /><F d="M34 152H166L150 168H50Z" c={DARK_GOLD} />
+      <At x={112} y={104} s={0.5}><F d={CLUB} c="#2b3038" /></At><Star x={150} y={72} r={14} c="#fff" />
     </>
   ),
+
 
   // Ein Tropfen über stillem Wasser, darin zwei Ringe.
   'stille-wasser': () => (
