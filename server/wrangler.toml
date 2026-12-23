@@ -8,7 +8,7 @@ compatibility_date = "2026-11-01"
 directory = "../packages/web/dist"
 binding = "ASSETS"
 # Erst der Worker (Beta-Passwort) für Startseite und Server; Bilder und Skripte direkt (kostet keine Aufrufe).
-run_worker_first = ["/", "/index.html", "/server-info", "/beta-login", "/admin-login", "/usage", "/errors", "/stats", "/push/*", "/liga/*", "/room/*"]
+run_worker_first = ["/", "/index.html", "/datenschutz", "/konto-loeschen", "/server-info", "/beta-login", "/admin-login", "/usage", "/errors", "/stats", "/push/*", "/liga/*", "/room/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -78,5 +78,8 @@ namespace_id = "4712"
   [ratelimits.simple]
   limit = 10
   period = 60
+
+# Angaben für /datenschutz (server/legal.ts), ebenfalls als Secrets, damit sie nicht im Repo stehen:
+# OPERATOR_NAME, OPERATOR_ADDRESS, OPERATOR_EMAIL, OPERATOR_AUTHORITY
 
 # Übersichten /stats und /errors: Schlüssel als Secret setzen (npx wrangler secret put ADMIN_KEY).

@@ -25,6 +25,7 @@ import type { PushKind } from '../packages/web/src/net/push-texts';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { logServerError } from './errors';
 import { League } from './league';
+import { type Operator, deleteAccountPage, privacyPage } from './legal';
 import { invitePush, serverPush } from './push-store';
 import { Relay, type RelayTag } from './relay';
 import { CORS, esc, preflight } from './shared';
@@ -37,7 +38,7 @@ export { PushStore } from './push-store';
 export { Stats } from './stats';
 export { Usage } from './usage';
 
-export interface Env {
+export interface Env extends Operator {
   ROOMS: DurableObjectNamespace;
   RATINGS: DurableObjectNamespace;
   /** Ungefährer Tageszähler fürs Gratis-Kontingent (server/usage.ts). */
@@ -82,6 +83,8 @@ function cookieValue(req: Request, name: string): string {
 /** Wohin nach der Anmeldung: nur die Startseite, samt Angaben wie `?tisch=CODE`, nie eine fremde Adresse. */
 const safeNext = (s: string): string => (/^\/\?[\w=&.%-]{1,200}$/.test(s) ? s : '/');
 
+const LEGAL_LINKS = '<p style="margin:16px 0 0"><a href="/datenschutz" style="color:#1d5537">Datenschutz</a> · <a href="/konto-loeschen" style="color:#1d5537">Spielerkonto löschen</a></p>';
+
 function loginPage(wrong: boolean, admin = false, next = '/'): Response {
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Doppelkopf · Beta</title><meta name="theme-color" content="#efe7d6"><link rel="stylesheet" href="/fonts/fonts.css"><style>
@@ -93,7 +96,7 @@ input{background:#fff;color:#221d14;margin-bottom:12px}button{background:#1d5537
 .err{color:#a5321f;margin:-4px 0 12px;font-size:15px}</style></head><body>
 <form method="post" action="${admin ? '/admin-login' : '/beta-login'}"><h1>Doppelkopf</h1><p>${admin ? 'Übersicht für Betreiber. Bitte den Admin-Schlüssel eingeben.' : 'Geschlossene Beta. Bitte das Passwort eingeben, das gilt dann auf diesem Gerät.'}</p>
 ${wrong ? `<div class="err">${admin ? 'Falscher Schlüssel.' : 'Falsches Passwort.'}</div>` : ''}<input type="hidden" name="next" value="${esc(safeNext(next))}"><input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
-<button>Weiter</button></form></body></html>`;
+<button>Weiter</button>${admin ? '' : LEGAL_LINKS}</form></body></html>`;
   return new Response(html, { status: wrong ? 401 : 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
@@ -137,6 +140,10 @@ export default {
     const url = new URL(req.url);
     const limited = await rateLimit(req, url, env);
     if (limited) return limited;
+    // Öffentlich, auch ohne Beta-Passwort.
+    if (url.pathname === '/datenschutz' && req.method === 'GET') return privacyPage(env, url.origin);
+    if (url.pathname === '/konto-loeschen' && (req.method === 'GET' || req.method === 'POST'))
+      return deleteAccountPage(req, env, (secret) => ratingsStub(env).fetch('https://ratings/liga/konto-loeschen', { method: 'POST', body: JSON.stringify({ secret }) }));
     const denied = await betaGate(req, url, env);
     if (denied) return denied;
     const isRoom = url.pathname.startsWith('/room/');
@@ -209,13 +216,13 @@ async function adminLogin(req: Request, env: Env): Promise<Response> {
 }
 
 /**
- * Begrenzung je IP-Adresse und Minute für alles, was schreibt oder einen Tisch öffnet. Anmeldungen und neue
- * Konten haben eine eigene, knappe Grenze (LOGIN_LIMITER), der Rest eine großzügige (LIMITER).
+ * Begrenzung je IP-Adresse und Minute für alles, was schreibt oder einen Tisch öffnet. Anmeldungen, neue
+ * Konten und die Löschseite haben eine eigene, knappe Grenze (LOGIN_LIMITER), der Rest eine großzügige (LIMITER).
  */
 function limitBucket(req: Request, url: URL, env: Env): { limiter: RateLimit; bucket: string } | null {
   const p = url.pathname;
   if (req.method === 'OPTIONS' || (req.method === 'GET' && !p.startsWith('/room/'))) return null;
-  if (p === '/liga/konto-neu' || p === '/admin-login' || p === '/beta-login') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'login' } : null;
+  if (p === '/liga/konto-neu' || p === '/konto-loeschen' || p === '/admin-login' || p === '/beta-login') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'login' } : null;
   const bucket = p.startsWith('/room/') ? 'room' : p.startsWith('/liga/') ? 'liga' : p.startsWith('/push/') ? 'push' : p === '/errors' || p === '/stats' ? 'report' : null;
   return bucket && env.LIMITER ? { limiter: env.LIMITER, bucket } : null;
 }

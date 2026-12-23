@@ -28,7 +28,7 @@ import { sha256Hex } from '../packages/web/src/sha256';
 import { Erfolge } from './erfolge';
 import { Friends, type InvitePush } from './friends';
 import { SavedHands } from './saved-hands';
-import { CORS, LeagueError, type SqlLike } from './shared';
+import { CORS, LeagueError, type SqlLike, randomCode } from './shared';
 import { Tables } from './stammtisch';
 import { CLOSED_TEXT } from '../packages/web/src/net/stammtisch';
 
@@ -49,14 +49,6 @@ const DAILY_ACTIONS_MAX = 120;
 const DAILY_SKAT_ACTIONS_MAX = 250;
 /** So viele Zeilen zeigt die Tagesliste höchstens. */
 const DAILY_ROWS = 500;
-const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-function randomCode(n: number): string {
-  const b = new Uint8Array(n);
-  crypto.getRandomValues(b);
-  return [...b].map((x) => ABC[x % ABC.length]).join('');
-}
-
 /** Anmeldecode in Vierergruppen; Eingaben werden großgeschrieben und von Leerzeichen/Strichen befreit. */
 const normalizeSecret = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const formatSecret = (s: string) => normalizeSecret(s).replace(/(.{4})(?=.)/g, '$1-');
@@ -177,6 +169,36 @@ export class League {
     if (other && other.id !== id) throw new LeagueError(409, `Den Namen „${name}“ gibt es schon.`);
     this.sql.exec(`UPDATE accounts SET name = ?, name_lc = ? WHERE id = ?`, name, name.toLowerCase(), id);
     return { id, name };
+  }
+
+  /**
+   * Konto mit allem löschen, was daran hängt. Jede Tabelle mit einer Spalte `account` wird von selbst geleert, also auch
+   * künftige; andere Spalten mit Konto-Nummern stehen einzeln hier oder in friends.ts und stammtisch.ts.
+   * Gruppen gehen an das Mitglied über, das am längsten dabei ist; ohne weitere Mitglieder verschwinden sie ganz.
+   */
+  deleteAccount(id: string): void {
+    const groups = this.rows(`SELECT id, owner FROM groups WHERE owner = ?1 OR id IN (SELECT gid FROM members WHERE account = ?1)`, id);
+    for (const r of this.rows(`SELECT name, sql FROM sqlite_master WHERE type = 'table'`)) if (/[(,]\s*account\s/i.test(String(r.sql))) this.sql.exec(`DELETE FROM "${String(r.name)}" WHERE account = ?`, id);
+    this.friends.forget(id);
+    this.tables.forget(id);
+    for (const g of groups) {
+      const next = this.rows(`SELECT account FROM members WHERE gid = ? ORDER BY joined, rowid LIMIT 1`, g.id)[0];
+      if (!next) this.deleteGroup(String(g.id));
+      else if (g.owner === id) this.sql.exec(`UPDATE groups SET owner = ? WHERE id = ?`, next.account, g.id);
+    }
+    for (const t of ['score', 'hist']) this.sql.exec(`DELETE FROM ${t} WHERE who = ?`, id);
+    this.sql.exec(`DELETE FROM accounts WHERE id = ?`, id);
+  }
+
+  private deleteGroup(gid: string) {
+    this.tables.drop(gid);
+    for (const t of ['score', 'hist'])
+      for (const pre of ['', prefixOf('skat')]) {
+        this.sql.exec(`DELETE FROM ${t} WHERE scope = ?`, `${pre}g:${gid}`);
+        this.sql.exec(`DELETE FROM ${t} WHERE scope LIKE ?`, `${pre}s:${gid}:%`);
+      }
+    for (const t of ['members', 'votes', 'seasons']) this.sql.exec(`DELETE FROM ${t} WHERE gid = ?`, gid);
+    this.sql.exec(`DELETE FROM groups WHERE id = ?`, gid);
   }
 
   /** Name der Konten (für Anzeigen). */
@@ -463,6 +485,9 @@ export class League {
       case 'stammtisch-runden':
         this.mustMember(me.id, gid);
         return this.tables.rounds(gid);
+      case 'konto-loeschen':
+        this.deleteAccount(me.id);
+        return { ok: true, name: me.name };
       case 'konto-name':
         return this.rename(me.id, body.name);
       case 'gruppe-neu':

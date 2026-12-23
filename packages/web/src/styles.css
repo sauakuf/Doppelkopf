@@ -877,6 +877,7 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .league-members td { padding: 3px 6px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .league-members input { width: 90px; flex: none; }
 .small.error { color: #b8432c; }
+.dialog button.danger { background: #a5321f; border-color: #a5321f; color: #fff; }
 
 /* Blatt des Tages: Liste der Ergebnisse */
 .daily-board { margin: 10px 0; }

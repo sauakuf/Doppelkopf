@@ -13,6 +13,7 @@ import { SecretTable } from '../packages/web/src/net/secret-table';
 import { type CardGame, cardGame } from '../packages/web/src/net/protocol';
 import { type StammtischInfo, toCardGame } from '../packages/web/src/net/stammtisch';
 import { League } from './league';
+import { deleteAccountPage, privacyPage } from './legal';
 import { Relay, type RelayIO, type RelayTag } from './relay';
 import { CORS, preflight } from './shared';
 import { openSqlite } from './sqlite-node';
@@ -72,6 +73,16 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
       const r = req.method === 'OPTIONS'
         ? preflight()
         : await league.respond(new Request('http://x' + req.url, { method: 'POST', body: Buffer.concat(chunks) }), liga[1]!);
+      res.writeHead(r.status, Object.fromEntries(r.headers));
+      return res.end(await r.text());
+    }
+    if (req.url === '/datenschutz' || req.url === '/konto-loeschen') {
+      const chunks: Buffer[] = [];
+      for await (const c of req) chunks.push(c as Buffer);
+      const page = new Request('http://x' + req.url, { method: req.method, headers: { 'content-type': req.headers['content-type'] ?? 'text/plain' }, ...(req.method === 'POST' ? { body: Buffer.concat(chunks) } : {}) });
+      const r = req.url === '/datenschutz'
+        ? privacyPage(process.env, `http://${req.headers.host}`)
+        : await deleteAccountPage(page, process.env, (secret) => league.respond(new Request('http://x/liga/konto-loeschen', { method: 'POST', body: JSON.stringify({ secret }) }), 'konto-loeschen'));
       res.writeHead(r.status, Object.fromEntries(r.headers));
       return res.end(await r.text());
     }
