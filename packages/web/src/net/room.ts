@@ -2,7 +2,7 @@ import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, 
 import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type WatchInfo, QUICK_EMOJIS, type ToClient, type ToHost, canWatch, cleanChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type LevelVote, type Look, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, canWatch, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 
 export interface RoomPlayer {
@@ -37,13 +37,17 @@ export interface RoomNotify {
 const pushIdOf = (x: unknown): string | undefined => (typeof x === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(x) ? x : undefined);
 
 const cleanName = (x: unknown): string => String(x ?? '').slice(0, 20).trim() || 'Gast';
-const isLook = (x: unknown): x is Look => x === 'all' || (Number.isInteger(x) && (x as number) >= 0 && (x as number) < PLAYER_COUNT_RANGE.max);
+/** Größter Tisch aller Spiele (Schwimmen: neun). */
+const MAX_SEATS = Math.max(PLAYER_COUNT_RANGE.max, ...Object.values(CARD_GAMES).map((g) => g.maxPlayers));
+const isLook = (x: unknown): x is Look => x === 'all' || (Number.isInteger(x) && (x as number) >= 0 && (x as number) < MAX_SEATS);
 
 /** Was der Raum weitergibt. Alles freiwillig: Im Warteraum hört nur `lobby`, das Spiel meldet beim Start seine eigenen Handler an. */
 export interface RoomHandlers {
   lobby?(names: string[]): void;
   act?(player: number, action: GameAction): void;
   ready?(player: number, game: number): void;
+  /** Hausregel Revanche: dieselben Karten noch einmal (true) oder doch nicht. */
+  rematch?(player: number, game: number, on: boolean): void;
   quit?(player: number, wanted: boolean): void;
   vote?(player: number, choice: QuitChoice): void;
   withdraw?(player: number): void;
@@ -57,6 +61,8 @@ export interface RoomHandlers {
   computers?(): number[];
   /** Alle haben zugestimmt: Spielstärke ändern (`target` -1 = alle Computer aus `computers()`). */
   setLevel?(target: number, level: BotLevel): void;
+  /** Nur am Server-Tisch, im Warteraum: Wer eröffnet hat, ist gegangen; der Tisch ist zu. */
+  closed?(): void;
   /** Nur am Server-Tisch: Teilnehmer 0 startet das Spiel. */
   start?(setup: StartSetup): void;
 }
@@ -80,6 +86,14 @@ export interface RoomWatcher {
 
 /** So viele können höchstens gleichzeitig zuschauen. */
 export const MAX_WATCHERS = 10;
+
+/**
+ * Server-Tisch im Warteraum: So lange bleibt der Platz frei, wenn die Verbindung abbricht (Handy kurz in einer anderen
+ * App, etwa um den Link zu verschicken, oder Update des Servers). Wer eröffnet hat, bekommt mehr Zeit; kommt er nicht
+ * wieder, schließt der Tisch, denn nur er kann starten.
+ */
+export const SEAT_HOLD_MS = 30_000;
+export const OPENER_HOLD_MS = 10 * 60_000;
 
 /** Gespeicherter Raum (ohne Verbindungen). */
 export interface SavedRoom {
@@ -136,11 +150,15 @@ export class HostRoom {
     };
   }
 
-  /** Gespeicherten Raum übernehmen: alle Teilnehmer gelten als getrennt, bis sie sich mit ihrem Kennzeichen zurückmelden. */
-  restore(s: SavedRoom) {
+  /**
+   * Gespeicherten Raum übernehmen: alle Teilnehmer gelten als getrennt, bis sie sich mit ihrem Kennzeichen zurückmelden.
+   * `goneMs`: so lange war beim Speichern schon niemand mehr verbunden.
+   */
+  restore(s: SavedRoom, goneMs = 0) {
     this.players = s.players.map((p) => ({ ...p, link: null }));
     this.started = s.started;
     this.watchAllowed = !s.noWatching;
+    if (!this.started) for (const p of [...this.players]) this.holdSeat(p, goneMs);
   }
 
   setHandlers(h: RoomHandlers) {
@@ -175,6 +193,9 @@ export class HostRoom {
       const player = me();
       if (player < 0) return;
       switch (m.t) {
+        case 'leave':
+          if (this.remoteHost && !this.started) this.dropSeat(player);
+          return;
         case 'watching':
           if (this.remoteHost && player === 0) this.setWatchAllowed(!!m.on);
           return;
@@ -184,6 +205,8 @@ export class HostRoom {
           return this.handlers.act?.(player, m.action);
         case 'ready':
           return this.handlers.ready?.(player, m.game);
+        case 'rematch':
+          return this.handlers.rematch?.(player, m.game, !!m.on);
         case 'quit':
           return this.handlers.quit?.(player, !!m.wanted);
         case 'vote':
@@ -234,10 +257,10 @@ export class HostRoom {
       const player = me();
       if (player < 0) return;
       if (!this.started) {
-        // In der Wartephase einfach austragen; die anderen rücken nach.
-        this.players.splice(player, 1);
-        this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i, ...this.gameTag() } satisfies ToClient));
-        this.sendLobby();
+        const p = this.players[player]!;
+        if (!this.remoteHost) return this.dropSeat(player);
+        p.link = null;
+        this.holdSeat(p);
       } else {
         this.players[player]!.link = null;
         // Wer geht, zählt bei einer laufenden Abstimmung nicht mehr mit.
@@ -247,6 +270,37 @@ export class HostRoom {
         this.recheck(player);
       }
     });
+  }
+
+  /** Wartephase: austragen, die anderen rücken nach. Geht am Server-Tisch, wer eröffnet hat, schließt der Tisch. */
+  private dropSeat(player: number) {
+    if (this.remoteHost && player === 0) return this.closeTable('Wer den Tisch eröffnet hat, ist gegangen. Der Tisch ist geschlossen.');
+    this.players.splice(player, 1);
+    this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i, ...this.gameTag() } satisfies ToClient));
+    this.sendLobby();
+  }
+
+  /** Platz im Warteraum freihalten; danach zählt der Spieler als gegangen, wenn er nicht wieder verbunden ist. */
+  private holdSeat(p: RoomPlayer, goneMs = 0) {
+    const since = {};
+    this.holds.set(p, since);
+    this.timer.set(
+      () => {
+        // Inzwischen zurück (und vielleicht wieder weg, dann läuft eine neue Frist)?
+        if (this.started || p.link || this.holds.get(p) !== since) return;
+        const player = this.players.indexOf(p);
+        if (player >= 0) this.dropSeat(player);
+      },
+      Math.max(0, (this.players[0] === p ? OPENER_HOLD_MS : SEAT_HOLD_MS) - goneMs),
+    );
+  }
+  private holds = new WeakMap<RoomPlayer, object>();
+
+  private closeTable(text: string) {
+    this.kickAll(text);
+    this.players = [];
+    this.watchers = [];
+    this.handlers.closed?.();
   }
 
   // ---------- Zuschauer ----------
@@ -276,8 +330,8 @@ export class HostRoom {
     this.watchersChanged();
   }
 
-  private refuse(link: Link, text: string) {
-    link.send({ t: 'bye', text } satisfies ToClient);
+  private refuse(link: Link, text: string, mayWatch = false) {
+    link.send({ t: 'bye', text, ...(mayWatch ? { mayWatch } : {}) } satisfies ToClient);
     link.close();
   }
 
@@ -285,7 +339,7 @@ export class HostRoom {
   private watch(link: Link, name: string, token: string, look: unknown): boolean {
     if (token && this.players.some((p, i) => i >= this.firstRemote && p.token === token)) return false;
     const known = token ? this.watchers.find((w) => w.token === token) : undefined;
-    if (!this.watchable) this.refuse(link, `${this.game === 'bauernskat' ? 'Beim Bauernskat' : 'Bei diesem Spiel'} kann man nicht zuschauen.`);
+    if (!this.watchable) this.refuse(link, 'Beim Bauernskat kann man nicht zuschauen.');
     else if (!this.watchAllowed) this.refuse(link, 'An diesem Tisch sind keine Zuschauer erlaubt.');
     else if (known) {
       const old = known.link;
@@ -364,7 +418,8 @@ export class HostRoom {
       return;
     }
     if (this.started) {
-      return this.refuse(link, `Das Spiel läuft schon.${this.watchAllowed && this.watchable ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`);
+      const mayWatch = this.watchAllowed && this.watchable;
+      return this.refuse(link, `Das Spiel läuft schon.${mayWatch ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, mayWatch);
     }
     if (this.players.length >= this.maxPlayers) {
       return this.refuse(link, 'Der Tisch ist voll.');
@@ -379,7 +434,7 @@ export class HostRoom {
   }
 
   private lobbyMsg(): ToClient {
-    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo() };
+    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}) };
   }
 
   private sendLobby() {

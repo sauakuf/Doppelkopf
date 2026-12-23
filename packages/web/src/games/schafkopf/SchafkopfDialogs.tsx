@@ -148,7 +148,7 @@ function Cards({ ids, deck }: { ids: string; deck: SkatDeck }) {
 }
 
 /** Kurze Einführung, beim ersten Mal von selbst und später über das Zahnrad-Menü. */
-export function RulesDialog({ deck, onClose }: { deck: SkatDeck; onClose: () => void }) {
+export function RulesDialog({ deck, onClose, onPractice }: { deck: SkatDeck; onClose: () => void; onPractice?: () => void }) {
   const { ober, unter, ass, dasAss, einAss, gerufen } = highNames(deck);
   const kreuz = cardLabel({ suit: 'kreuz', rank: 'A' }, deck);
   return (
@@ -183,7 +183,12 @@ export function RulesDialog({ deck, onClose }: { deck: SkatDeck; onClose: () => 
       <p>
         <b>Kontra</b> dürfen die Gegner sagen, bevor sie ihre erste Karte legen, der Spieler oder sein Partner antwortet mit <b>Re</b>. Beides verdoppelt.
       </p>
+      <h3 className="sub">Hausregeln</h3>
+      <p>
+        Beides könnt ihr vor der Runde einschalten. <b>Geier</b> geht wie Wenz, nur sind die vier {ober} Trumpf; in der Rangfolge steht er zwischen Rufspiel und Wenz. <b>Ramsch</b> wird gespielt, wenn alle passen: Jeder spielt für sich, Trumpf wie im Rufspiel. Wer die meisten Augen hat, zahlt jedem 10, und jeder Mitspieler ganz ohne Stich verdoppelt das.
+      </p>
       <div className="row end sticky-foot">
+        {onPractice && <button onClick={onPractice}>Übungsspiel starten</button>}
         <button className="primary" onClick={onClose}>
           Alles klar
         </button>

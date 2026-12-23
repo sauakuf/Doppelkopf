@@ -20,7 +20,8 @@ import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
-import type { OnlineSession } from './Online';
+import { type OnlineSession, joinTable } from './Online';
+import { loadOnline } from '../online-choice';
 import { Loading, lazyNamed } from '../lazy';
 
 const loadSkatOnline = () => import('../games/skat/SkatOnline');
@@ -153,8 +154,9 @@ function HostGame({
 }
 
 /** Mitspieler: warten, dann das Spiel. */
-export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
+export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void; /** Das Spiel läuft schon: stattdessen als Zuschauer verbunden. */ onWatch?: (s: OnlineSession) => void }) {
   const st = useClientConnection(s.link, s.code);
+  const [watchNote, setWatchNote] = useState<string | null>(null);
   useLobbySound(st.lobby, st.game ?? 'doppelkopf', !st.table && !st.skat && !st.closed);
   // Benachrichtigungen ein- oder ausgeschaltet, oder Abo für diesen Server neu angemeldet: dem Tisch sagen.
   useEffect(() => {
@@ -164,18 +166,34 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
   }, [s]);
   useOnlineErrorContext(s.code, s.secret ? 'Mitspieler (Server-Tisch)' : 'Mitspieler', st.game);
   const leave = () => {
+    s.link.send({ t: 'leave' });
     s.link.close();
     onLeave();
+  };
+  const watch = () => {
+    const { name, token } = loadOnline();
+    setWatchNote('Verbinde …');
+    joinTable(s.cfg, s.code, name, token, true).then(onWatch, (e: Error) => setWatchNote(e.message));
   };
   if (st.closed)
     return (
       <div className="app">
-        <Dialog title="Online-Spiel beendet">
+        <Dialog title={st.mayWatch ? 'Das Spiel läuft schon' : 'Online-Spiel beendet'}>
           <p>{st.closed}</p>
+          {watchNote && (
+            <p className="small" role="status">
+              {watchNote}
+            </p>
+          )}
           <div className="row end">
-            <button className="primary" onClick={onLeave}>
+            <button className={st.mayWatch && onWatch ? undefined : 'primary'} onClick={onLeave}>
               Zurück
             </button>
+            {st.mayWatch && onWatch && (
+              <button className="primary" disabled={watchNote === 'Verbinde …'} onClick={watch}>
+                Zuschauen
+              </button>
+            )}
           </div>
         </Dialog>
       </div>
@@ -189,7 +207,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
     );
   }
   if (st.table && st.player != null) return <ClientGame s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} />;
-  if (s.secret && st.player === 0 && st.game) {
+  if ((s.secret || st.secret) && st.player === 0 && st.game) {
     const Lobby = SECRET_LOBBY[st.game];
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
@@ -197,11 +215,11 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave }: { s: Extract<O
       </Loading>
     );
   }
-  if (s.secret && st.player === 0) return <SecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} />;
+  if ((s.secret || st.secret) && st.player === 0) return <SecretLobby s={s} names={st.lobby} watch={st.watch} onLeave={leave} />;
   return (
     <div className="app">
       <Dialog title={`${!st.game ? 'Tisch' : st.game === 'stiche' ? 'Stiche ansagen, Tisch' : `${CARD_GAMES[st.game].name}-Tisch`} ${s.code}`}>
-        <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : st.player === -1 ? 'Du bist als Zuschauer verbunden.' : 'Du bist verbunden.'} {s.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
+        <p>{st.reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : st.player === -1 ? 'Du bist als Zuschauer verbunden.' : 'Du bist verbunden.'} {s.secret || st.secret ? 'Wer den Tisch eröffnet hat' : 'Der Gastgeber'} startet das Spiel.</p>
         <h3 className="sub">Am Tisch</h3>
         <ol className="lobby">
           {st.lobby.map((n, i) => (

@@ -1,4 +1,4 @@
-import { dealsPlayed, ownShares, ratingKey, unbookedPart } from '@doppelkopf/engine';
+import { dealsPlayed, ownShares, ratedSession, ratingKey, unbookedPart } from '@doppelkopf/engine';
 import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
@@ -39,7 +39,7 @@ export interface FinishedGame {
   shares?: number[];
 }
 
-/** Gespeicherter Server-Tisch (nur laufende Spiele; die Wartephase wird nicht gespeichert). */
+/** Gespeicherter Server-Tisch. Im Warteraum fehlt der Spielstand noch (`room.started` false). */
 export interface SavedSecret {
   v: 1;
   /** Ein anderes Spiel als Doppelkopf (dann steht der Stand im Feld dieses Spiels). */
@@ -54,6 +54,8 @@ export interface SavedSecret {
   schwimmen?: SavedSchwimmenCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
+  /** Seit wann niemand mehr verbunden ist (fehlt: jemand war verbunden). */
+  seen?: number;
 }
 
 /** So lange werden Änderungen gesammelt, bevor gespeichert wird. */
@@ -83,6 +85,8 @@ export class SecretTable {
   lastSeen: number;
   private humans = new Set<string>();
   private saveTimer: unknown = null;
+  /** Der wartende Tisch wurde geschlossen: Wer eröffnet hat, ist gegangen. */
+  onClosed?: () => void;
 
   constructor(
     private clock: CoreClock,
@@ -98,6 +102,8 @@ export class SecretTable {
     this.room = new HostRoom(
       '',
       {
+        lobby: () => this.scheduleSave(),
+        closed: () => this.onClosed?.(),
         start: (setup) => {
           if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche || this.schwimmen) return;
           if (this.game === 'schafkopf') {
@@ -213,7 +219,7 @@ export class SecretTable {
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       const s = unbookedPart(t.session);
-      this.report(s.players, (i) => ratingKey(s.players[i]!), { totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
+      if (ratedSession(s)) this.report(s.players, (i) => ratingKey(s.players[i]!), { totals: [...s.totals], deals: dealsPlayed(s), shares: ownShares(s) });
     };
     core.onChanged = () => this.scheduleSave();
     this.core = core;
@@ -229,25 +235,29 @@ export class SecretTable {
     }, SAVE_DELAY_MS);
   }
 
-  /** Stand zum Speichern, oder null, solange das Spiel noch nicht begonnen hat. */
+  /** Stand zum Speichern, auch im Warteraum; null, solange niemand am Tisch sitzt. */
   snapshot(): SavedSecret | null {
-    const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans] };
+    const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans], ...(this.empty ? { seen: this.lastSeen } : {}) };
     if (this.skat) return { ...base, game: 'skat', skat: this.skat.snapshot() };
     if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
     if (this.schafkopf) return { ...base, game: 'schafkopf', schafkopf: this.schafkopf.snapshot() };
     if (this.mau) return { ...base, game: 'maumau', mau: this.mau.snapshot() };
     if (this.stiche) return { ...base, game: 'stiche', stiche: this.stiche.snapshot() };
     if (this.schwimmen) return { ...base, game: 'schwimmen', schwimmen: this.schwimmen.snapshot() };
-    return this.core && { ...base, core: this.core.snapshot() };
+    if (this.core) return { ...base, core: this.core.snapshot() };
+    return this.room.players.length ? { ...base, ...(this.game ? { game: this.game } : {}) } : null;
   }
 
   /** Gespeicherten Tisch fortsetzen: Alle Teilnehmer kommen mit ihrem Kennzeichen an ihren Platz zurück. */
   static restore(saved: SavedSecret, clock: CoreClock, onGame?: (g: FinishedGame) => void, push?: RoomNotify['push'], save?: (s: SavedSecret) => void): SecretTable {
     if (saved?.v !== 1) throw new Error('Unbekannter Tischstand');
     const t = new SecretTable(clock, onGame, push, save, saved.game);
-    t.room.restore(saved.room);
+    // Die Zeit ohne Verbindung läuft über den Neustart weiter, sonst würde ein verlassener Tisch nie geräumt.
+    t.lastSeen = saved.seen ?? clock.now();
+    t.room.restore(saved.room, clock.now() - t.lastSeen);
     t.humans = new Set(saved.humans);
-    if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
+    if (!saved.room.started) t.scheduleSave();
+    else if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
     else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
     else if (saved.game === 'schafkopf') t.wireSchafkopf(SchafkopfHostCore.restore(t.room, saved.schafkopf!, clock));
     else if (saved.game === 'maumau') t.wireMau(MauHostCore.restore(t.room, saved.mau!, clock));
@@ -286,6 +296,7 @@ export class SecretTable {
           this.links--;
           this.lastSeen = this.clock.now();
           cb();
+          if (this.empty) this.scheduleSave();
         }),
       close: () => ws.close(),
     });

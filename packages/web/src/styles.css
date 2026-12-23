@@ -711,6 +711,20 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .levels-help { margin: 4px 0 10px; }
 .levels-help summary { cursor: pointer; font-size: 0.875rem; }
 .levels-help ul { margin-top: 6px; }
+/* Regeln zum Aufklappen bei „Neue Partie“ und die kleine Punktetabelle darin. */
+.rules-help { margin: 12px 0; }
+.rules-help summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.mini-table { border-collapse: collapse; margin: 6px 0 10px; }
+.mini-table :is(th, td) { padding: 3px 16px 3px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.lesson-cards figure img { width: 100%; }
+/* Übungsspiel Schafkopf: Erklärung über der Hand, der Knopf daneben, damit der Stich Platz behält. */
+.practice-hint { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.practice-hint p { flex: 1; }
+.practice-hint button { flex: none; }
+@media (max-width: 600px) {
+  .practice.bidding > .opp:is(.left, .right) { align-self: start; margin-top: 0; }
+  .practice.bidding > .opp:is(.left, .right) .backs { display: none; }
+}
 .tools button.mute, .tools button.icon-btn { font-size: 1.25rem; line-height: 1; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
 .tools button.mute.on { background: var(--btn-hover); border-color: var(--accent); }
 
@@ -1002,6 +1016,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stack .card img { width: 100%; display: block; border-radius: 5px; }
 .stacks.mine .card.playable img { transform: translateY(-6px); }
 .gear-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.settings-card .gear-row + .gear-row { margin-top: 10px; }
 .gear-row button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 600; }
 .reiz-table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
 .reiz-table th, .reiz-table td { padding: 5px 4px; text-align: right; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
@@ -1085,6 +1100,41 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .trick.four, .trick.five { width: min(calc(var(--cw) * 3), 100%); }
 }
 
+/* Skat und Bauernskat: Kartengröße „Groß“ und „Sehr groß“ (Einstellungen).
+   --hw ist die Breite der Handkarten, --cw die der übrigen Karten: Sie füllt die Höhe, die neben Hand und Anzeigen bleibt,
+   und wird nie kleiner als normal. --ch muss neben --cw neu stehen, sonst gilt die Höhe von :root. */
+@media (min-width: 601px) and (min-height: 501px) {
+  .skat-app[data-cards='gross'] .table { --big: min(10vw, 16vh); }
+  .skat-app[data-cards='sehrgross'] .table { --big: min(11.5vw, 20vh); }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table {
+    --norm: clamp(46px, min(8.4vw, 11.5vh), 104px);
+    --hw: clamp(var(--norm), var(--big), 240px);
+    --cw: clamp(var(--norm), calc((100vh - 290px - var(--hw) * 1.423) / 2.45), calc(var(--hw) * 0.88));
+    --ch: calc(var(--cw) * 1.423);
+  }
+  /* Zu viert und fünft sitzt noch jemand oben: weniger Höhe für Hand und Stich. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table:is(.skat4, .skat5) {
+    --hw: clamp(var(--norm), min(var(--big), calc((100vh - 330px - var(--norm) * 3.65) / 1.423)), 240px);
+    --cw: clamp(var(--norm), calc((100vh - 330px - var(--hw) * 1.423) / 3.65), calc(var(--hw) * 0.88));
+  }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.bauern { --cw: clamp(var(--norm), calc((100vh - 320px) / 5), var(--big)); }
+  .skat-app[data-cards='gross'] .table.bauern { --big: min(10vw, 13.5vh); }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .skat-hand { --cw: var(--hw); }
+  /* Der Skat liegt links neben dem Stich statt darüber. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.skat3 { grid-template-areas: 'info info info' 'left mid right' 'me me me'; grid-template-rows: auto 1fr auto; }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.skat3 .skat-pile { grid-area: mid; place-self: start; }
+  /* Solange nichts liegt, braucht der Stich keine volle Höhe: Platz für Reizen und Ansagen. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .trick:empty { height: calc(var(--ch) * 0.5); }
+}
+@media (max-width: 600px) {
+  .skat-app[data-cards='gross'] .skat-hand { --cw: clamp(50px, min(21vw, 12vh), 96px); }
+  .skat-app[data-cards='sehrgross'] .skat-hand { --cw: clamp(54px, min(25vw, 13.5vh), 110px); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .skat-app[data-cards='gross'] .skat-hand { --cw: clamp(42px, 17vh, 82px); }
+  .skat-app[data-cards='sehrgross'] .skat-hand { --cw: clamp(44px, 19vh, 90px); }
+}
+
 /* Knopf „Spiel wechseln“ in der Kopfzeile */
 .switch-game { white-space: nowrap; }
 .switch-game .switch-short { display: none; }
@@ -1124,6 +1174,12 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.skat4 .open-hand, .table.skat5 .open-hand { max-width: 100%; }
 }
 .look { display: inline-flex; align-items: center; gap: 8px; }
+/* „Stiche ansagen“: offene Hände für Zuschauer in den Feldern der Spieler. */
+.st-opps .open-hand { max-width: 100%; margin-top: 3px; }
+.st-opps .open-hand img { width: calc(var(--cw) * 0.42); }
+/* Zwei etwa gleich lange Reihen statt einer einzelnen Karte in der zweiten. */
+@media (max-width: 600px) { .st-opps .open-hand { max-width: min(100%, calc(var(--cw) * 1.25)); } }
+@media (min-width: 601px) { .table.schafkopf .open-hand { max-width: calc(var(--cw) * 2); } }
 
 /* Online: „Karten neu laden“ */
 .reload-cards.busy svg { animation: reload-spin 0.9s linear infinite; }
@@ -1207,4 +1263,62 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.stiche .trickzone { gap: 2px; }
   .table.stiche .me { gap: 2px; }
   .table.stiche.bidding .st-trump .small, .table.stiche.bidding .status { display: none; }
+}
+
+/* Freunde einladen */
+.friends input { flex: 1 1 160px; min-width: 0; }
+.friend-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 8px 0 14px; }
+.friend-picks .choice { min-height: 52px; padding: 8px 12px; text-align: left; gap: 2px; }
+.friend-picks .choice b { font-size: 1.0625rem; overflow-wrap: anywhere; }
+.friend-picks .choice:disabled { opacity: 1; background: none; }
+.friend-list { list-style: none; margin: 6px 0 12px; padding: 0; }
+.friend-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0; }
+.friend-list li > :first-child { flex: 1 1 130px; overflow-wrap: anywhere; }
+.invite-bar { position: fixed; z-index: 40; left: 50%; translate: -50% 0; top: calc(10px + env(safe-area-inset-top)); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 14px; background: #f6efdf; color: #221d14; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); }
+.invite-bar > span { flex: 1 1 200px; font-weight: 700; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .invite-bar { width: 100%; } .invite-bar > span, .friend-list.ask li > :first-child { flex-basis: 100%; } }
+.invite-bar button { background: #fff; color: #221d14; border-color: rgba(34, 29, 20, 0.3); }
+.invite-bar button.primary { background: #1d5537; border-color: #1d5537; color: #f3ead7; }
+
+/* Gespeicherte Blätter: Liste und Vergleich */
+.hands-list { list-style: none; margin: 10px 0; padding: 0; }
+.hands-list li { padding: 10px 0; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
+.save-note { flex: 1 1 100%; text-align: right; }
+.cmp { table-layout: fixed; margin: 8px 0; }
+.cmp th { text-align: left; vertical-align: top; padding: 4px 6px; }
+.cmp th:first-child { padding-left: 0; }
+.cmp th:first-child { width: 24%; }
+.cmp td { padding: 4px 6px; vertical-align: top; overflow-wrap: break-word; }
+.cmp tr.diff td { font-weight: 700; background: rgba(138, 100, 32, 0.14); }
+.cmp-tricks th:first-child { width: 44px; }
+.cmp-tricks td + td { padding-left: 12px; }
+.cmp-cards { display: flex; gap: 4px; }
+.cmp-cards figure { margin: 0; flex: 0 1 44px; min-width: 0; text-align: center; }
+.cmp-cards img { width: 100%; display: block; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.cmp-cards img.win { outline: 2px solid #1d5537; outline-offset: 1px; }
+.cmp-cards figcaption { font-size: 0.6875rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-cards .mine figcaption { font-weight: 700; }
+
+/* Jahresrückblick */
+.year h3 { margin: 22px 0 4px; font: 700 1.375rem/1.1 'Alegreya SC', Georgia, serif; }
+.year h4 { margin: 12px 0 0; font-size: 0.9375rem; }
+.year-filters { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.year-filters .field { margin: 4px 0; gap: 8px; }
+.year-filters select { max-width: 15em; }
+.year-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.year-tiles > div { padding: 10px 12px; border: 1px solid rgba(34, 29, 20, 0.2); border-radius: 10px; }
+.year-tiles dt { font-size: 0.875rem; }
+.year-tiles dd { margin: 0; }
+.year-tiles b { display: block; font-size: 1.625rem; line-height: 1.2; }
+.stats .year-bar { min-width: 150px; }
+.year-bar .track { display: inline-block; vertical-align: middle; width: calc(100% - 82px); min-width: 50px; height: 10px; margin-right: 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.2); }
+.year-bar .track i { display: block; min-width: 2px; height: 10px; border-radius: 0 4px 4px 0; background: #1d5537; }
+.year-list { margin: 6px 0 12px; padding-left: 20px; }
+.year details { margin: 10px 0; }
+/* Handy: ohne Balken und mit Umbruch in der ersten Spalte, damit alle Kennzahlen ohne Wischen zu sehen sind. */
+@media (max-width: 600px) {
+  .year .stats-scroll th, .year .stats-scroll td { padding: 4px; }
+  .year .stats-scroll td:first-child { white-space: normal; }
+  .stats .year-bar { min-width: 0; }
+  .year-bar .track { display: none; }
 }

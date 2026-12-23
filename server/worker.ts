@@ -24,9 +24,9 @@ import type { PushKind } from '../packages/web/src/net/push-texts';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { logServerError } from './errors';
 import { League } from './league';
-import { serverPush } from './push-store';
+import { invitePush, serverPush } from './push-store';
 import { Relay, type RelayTag } from './relay';
-import { CORS, preflight } from './shared';
+import { CORS, esc, preflight } from './shared';
 import { type ErrorSummary, type StatsDay, logStat, statsPage } from './stats';
 import { RoomMeter, reportUsage } from './usage';
 
@@ -77,7 +77,10 @@ function cookieValue(req: Request, name: string): string {
   return '';
 }
 
-function loginPage(wrong: boolean, admin = false): Response {
+/** Wohin nach der Anmeldung: nur die Startseite, samt Angaben wie `?tisch=CODE`, nie eine fremde Adresse. */
+const safeNext = (s: string): string => (/^\/\?[\w=&.%-]{1,200}$/.test(s) ? s : '/');
+
+function loginPage(wrong: boolean, admin = false, next = '/'): Response {
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Doppelkopf · Beta</title><meta name="theme-color" content="#efe7d6"><link rel="stylesheet" href="/fonts/fonts.css"><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 40%,#faf6ec 0%,#f1eadb 45%,#e2d7c0 100%) fixed;background-color:#f1eadb;font:17px/1.45 'Alegreya Sans','Segoe UI',system-ui,sans-serif;color:#2a2318}
@@ -87,7 +90,7 @@ input,button{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;bor
 input{background:#fff;color:#221d14;margin-bottom:12px}button{background:#1d5537;border-color:#1d5537;color:#f3ead7;font-weight:700;cursor:pointer}
 .err{color:#a5321f;margin:-4px 0 12px;font-size:15px}</style></head><body>
 <form method="post" action="${admin ? '/admin-login' : '/beta-login'}"><h1>Doppelkopf</h1><p>${admin ? 'Übersicht für Betreiber. Bitte den Admin-Schlüssel eingeben.' : 'Geschlossene Beta. Bitte das Passwort eingeben, das gilt dann auf diesem Gerät.'}</p>
-${wrong ? `<div class="err">${admin ? 'Falscher Schlüssel.' : 'Falsches Passwort.'}</div>` : ''}<input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
+${wrong ? `<div class="err">${admin ? 'Falscher Schlüssel.' : 'Falsches Passwort.'}</div>` : ''}<input type="hidden" name="next" value="${esc(safeNext(next))}"><input type="password" name="pw" autocomplete="current-password" autofocus required placeholder="Passwort">
 <button>Weiter</button></form></body></html>`;
   return new Response(html, { status: wrong ? 401 : 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
@@ -102,11 +105,13 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
   if (url.pathname === '/beta-login' && req.method === 'POST') {
     const form = await req.formData().catch(() => null);
     const given = String(form?.get('pw') ?? '');
-    if (!sameText(await passKey(given), want)) return loginPage(true);
+    // Wer über einen Tischlink kam, landet nach dem Passwort wieder dort.
+    const next = safeNext(String(form?.get('next') ?? ''));
+    if (!sameText(await passKey(given), want)) return loginPage(true, false, next);
     return new Response(null, {
       status: 303,
       headers: {
-        location: '/',
+        location: next,
         'set-cookie': `${COOKIE}=${want}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`,
         'cache-control': 'no-store',
       },
@@ -120,7 +125,7 @@ async function betaGate(req: Request, url: URL, env: Env): Promise<Response | nu
   // Vorabanfragen (CORS) tragen nie Zugangsdaten; sie verraten nichts.
   if (req.method === 'OPTIONS') return null;
   const page = req.method === 'GET' && req.headers.get('Upgrade') !== 'websocket' && url.pathname !== '/server-info';
-  if (page && (req.headers.get('accept') ?? '').includes('text/html')) return loginPage(false);
+  if (page && (req.headers.get('accept') ?? '').includes('text/html')) return loginPage(false, false, url.pathname + url.search);
   // Mit CORS, damit die App (anderer Ursprung) „falsches Passwort“ von „nicht erreichbar“ unterscheiden kann.
   return new Response('Passwort fehlt', { status: 401, headers: CORS });
 }
@@ -248,8 +253,8 @@ async function statsRoute(req: Request, url: URL, env: Env): Promise<Response> {
 export class RatingsStore {
   private league: League;
 
-  constructor(state: DurableObjectState, _env: Env) {
-    this.league = new League(state.storage.sql);
+  constructor(state: DurableObjectState, env: Env) {
+    this.league = new League(state.storage.sql, invitePush(env.PUSH));
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -274,7 +279,7 @@ const SECRET_IDLE_MS = 30 * 60_000;
  * zwei Nachrichten darf das Objekt ruhen und kostet dann nichts; was es sich merken muss (Rolle und
  * Kennung je Verbindung, Schlüssel des Gastgebers), steht an den Verbindungen und im Speicher.
  *
- * Server-Tisch: Der Spielstand wird laufend gespeichert (`secret` im Speicher des Objekts). Startet das Objekt
+ * Server-Tisch: Der Tisch wird laufend gespeichert, auch schon im Warteraum (`secret` im Speicher des Objekts). Startet das Objekt
  * neu, etwa nach einem Update des Servers, geht das Spiel weiter; die Apps verbinden sich von selbst neu und
  * kommen mit ihrem Kennzeichen an ihren Platz zurück.
  */
@@ -352,7 +357,9 @@ export class Room {
     const save = (table: SavedSecret) => {
       this.state.storage.put('secret', { code, origin, table }).catch((e: unknown) => logServerError(this.env.ERRORS, 'Tisch nicht gespeichert: ' + String(e), undefined, 'Server-Tisch'));
     };
-    return saved ? SecretTable.restore(saved, clock, this.reportGame, push, save) : new SecretTable(clock, this.reportGame, push, save, game);
+    const table = saved ? SecretTable.restore(saved, clock, this.reportGame, push, save) : new SecretTable(clock, this.reportGame, push, save, game);
+    table.onClosed = () => void (table === this.secret && this.dropSecret());
+    return table;
   }
 
   /** Wecker zum Aufräumen, falls niemand zurückkommt. */

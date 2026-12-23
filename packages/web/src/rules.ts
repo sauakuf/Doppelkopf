@@ -80,6 +80,12 @@ export function withRevoke(r: RuleSet, on: boolean, penalty: RuleSet['revokePena
   return on ? { ...rest, revoke: true, ...(penalty && penalty !== 'verloren' && penalty in REVOKE_PENALTY_LABEL ? { revokePenalty: penalty } : {}) } : rest;
 }
 
+/** „Revanche erlaubt“ setzen. Aus steht nicht in den Regeln, siehe `withRevoke`. */
+export function withRematch(r: RuleSet, on: boolean): RuleSet {
+  const { rematch: _, ...rest } = r;
+  return on ? { ...rest, rematch: true } : rest;
+}
+
 /** Prüft die Regeln; Fehlerliste, leer wenn gültig. */
 export function ruleErrors(rules: RuleSet): string[] {
   const errors = validateTableSettings(resolveTableSettings({ playerCount: 1, rounds: 4, rules }));
@@ -133,6 +139,7 @@ export function sanitizeRules(raw: unknown): RuleSet {
     out.revoke = true;
     if (r.revokePenalty && r.revokePenalty !== 'verloren' && r.revokePenalty in REVOKE_PENALTY_LABEL) out.revokePenalty = r.revokePenalty;
   }
+  if (r.rematch === true) out.rematch = true;
   for (const k of SOLO_KINDS) out.soli[k] = bool(r.soli?.[k], base.soli[k]);
   for (const k of Object.keys(base.specials) as SpecialKey[]) {
     const v = r.specials?.[k];
@@ -185,6 +192,7 @@ export function rulesSummary(r: RuleSet): string[] {
     r.withNines ? 'Mit Neunen (12 Karten)' : 'Ohne Neunen (10 Karten)',
     ...(r.bock ? ['Bockrunden nach verlorenem Solo, 120:120 oder Re und Kontra'] : []),
     ...(r.revoke ? [`Falsch bedienen erlaubt. Strafe: ${REVOKE_PENALTY_LABEL[r.revokePenalty ?? 'verloren']}`] : []),
+    ...(r.rematch ? ['Revanche erlaubt: dieselben Karten noch einmal, jeder mit dem Blatt seines rechten Nachbarn'] : []),
     ...(r.moveTimeSec ? [`Zeitlimit: ${r.moveTimeSec} s je Zug, danach zieht der Computer`] : []),
     r.secondDulleBeatsFirst ? `Zweite Dulle sticht die erste${r.dulleExceptLastTrick ? ', außer im letzten Stich' : ''}` : 'Erste Dulle sticht die zweite',
     r.maxSchwein ? `Schweine bis ${SCHWEIN_LABEL[r.maxSchwein]}` : 'Ohne Schweine',

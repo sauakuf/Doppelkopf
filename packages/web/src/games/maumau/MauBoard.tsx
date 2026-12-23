@@ -2,6 +2,8 @@
 import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { LevelMenu } from '../../components/LevelMenu';
 import { UpdateHint } from '../../components/UpdateHint';
+import { bottomOf, isOpenFor } from '../../components/Watchers';
+import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { BACK } from '../../table-info';
 import { type SkatDeck, skatCardLabel, suitIcon, suitName } from '../skat/cards';
@@ -21,6 +23,9 @@ export interface MauBoardProps {
   /** Tisch aus Sicht von `me` (online: nur die eigenen Karten sind echt). */
   table: MauTable;
   me?: number;
+  /** Nur Zuschauer am Online-Tisch: wessen Karten offen liegen, und die Auswahl dazu (steht unten am Tisch). */
+  look?: Look;
+  lookPicker?: ReactNode;
   act: (a: MauAction) => void;
   onNext: () => void;
   /** Online: Man hat schon „weiter“ gedrückt und wartet auf andere. */
@@ -32,17 +37,19 @@ export interface MauBoardProps {
   end: ReactNode;
 }
 
-export function MauBoard({ table: t, me = 0, act, onNext, nextLabel, deck, onLevel, end }: MauBoardProps) {
+export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, nextLabel, deck, onLevel, end }: MauBoardProps) {
   const g = t.game;
   const prefs = useContext(PrefsCtx);
   const n = t.players.length;
   const name = (p: number) => (p === me ? 'Du' : t.players[p]!.name);
+  const spectator = me < 0;
+  const pov = bottomOf(me, look, n);
   const myTurn = g.turn === me;
   const legal = legalMauPlays(g, me);
   const over = g.winner !== null;
-  const hand = sortMauHand(g.hands[me]!);
+  const hand = sortMauHand(g.hands[pov]!);
   // Reihum ab dem linken Nachbarn, so wie gespielt wird.
-  const others = Array.from({ length: n - 1 }, (_, i) => (me + 1 + i) % n);
+  const others = Array.from({ length: n - 1 }, (_, i) => (pov + 1 + i) % n);
   // Bube angetippt: erst die Farbe wählen. „Karte legen mit Bestätigung“: erster Tipp hebt an.
   const [jack, setJack] = useState<string | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
@@ -90,8 +97,8 @@ export function MauBoard({ table: t, me = 0, act, onNext, nextLabel, deck, onLev
                 <span className="tricks">{cardCount(g.hands[p]!.length)}</span>
                 <MinusPoints n={t.totals[p]!} />
               </div>
-              {over ? (
-                <div className="mau-open">
+              {over || (spectator && isOpenFor(look, p)) ? (
+                <div className="mau-open" role="group" aria-label={`Karten von ${name(p)}`}>
                   {sortMauHand(g.hands[p]!).map((c) => (
                     <span key={mauId(c)} role="img" aria-label={skatCardLabel(c, deck)}>
                       <CardImg card={c} deck={deck} />
@@ -135,7 +142,7 @@ export function MauBoard({ table: t, me = 0, act, onNext, nextLabel, deck, onLev
             ))}
           </ol>
         </div>
-        <div className="me">
+        <div className={`me ${spectator ? 'watching' : ''}`}>
           {over ? (
             <MauResult t={t} me={me} name={name} onNext={onNext} nextLabel={nextLabel} end={end} />
           ) : (
@@ -159,7 +166,16 @@ export function MauBoard({ table: t, me = 0, act, onNext, nextLabel, deck, onLev
                 )}
               </div>
           )}
-          {!over && (
+          {spectator && !over && (
+            <div className="openhand fan" role="group" aria-label={`Karten von ${name(pov)}`}>
+              {hand.map((c) => (
+                <span key={mauId(c)} role="img" aria-label={skatCardLabel(c, deck)}>
+                  <CardImg card={c} deck={deck} />
+                </span>
+              ))}
+            </div>
+          )}
+          {!spectator && !over && (
             <div className={`mau-hand ${hand.length > 9 ? 'many' : ''}`} role="group" aria-label="Deine Karten">
               {hand.map((c) => {
                 const id = mauId(c);
@@ -172,11 +188,12 @@ export function MauBoard({ table: t, me = 0, act, onNext, nextLabel, deck, onLev
               })}
             </div>
           )}
-          <div className={`seatinfo ${myTurn ? 'active' : ''}`}>
-            <b>Du</b>
-            <span className="tricks">{cardCount(g.hands[me]!.length)}</span>
-            <MinusPoints n={t.totals[me]!} />
+          <div className={`seatinfo ${g.turn === pov ? 'active' : ''}`}>
+            <b>{name(pov)}</b>
+            <span className="tricks">{cardCount(g.hands[pov]!.length)}</span>
+            <MinusPoints n={t.totals[pov]!} />
           </div>
+          {spectator && <div className="sitout">{lookPicker}</div>}
         </div>
       </section>
     </main>
@@ -249,7 +266,7 @@ function MauResult({ t, me, name, onNext, nextLabel, end }: { t: MauTable; me: n
       {done ? (
         end
       ) : (
-        <div className="row">
+        me >= 0 && <div className="row">
           <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
             {nextLabel ?? (last ? 'Partie abschließen' : 'Nächstes Spiel')}
           </button>

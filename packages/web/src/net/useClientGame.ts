@@ -21,6 +21,8 @@ export interface ClientStatus {
   secret?: boolean;
   /** Verbindung beendet, mit Grund. */
   closed: string | null;
+  /** Abgewiesen, weil das Spiel schon läuft; zuschauen darf man. */
+  mayWatch?: boolean;
   /** Laufende Abstimmung, einen Spieler ohne Verbindung durch einen Computer zu ersetzen. */
   botVote?: BotVote | null;
   /** Laufende Abstimmung über die Spielstärke eines Computers. */
@@ -31,7 +33,7 @@ export interface ClientStatus {
   game?: CardGame;
   /** Alle Spiele außer Doppelkopf: der Tisch aus eigener Sicht, wie der Gastgeber ihn schickt (statt `table`). */
   skat?: unknown;
-  /** Skat, nur Zuschauer: wessen Karten der Stand in `skat` zeigt (bei Doppelkopf steht das im Tisch). */
+  /** Nur Zuschauer: wessen Karten der Stand in `skat` zeigt (bei Doppelkopf steht das im Tisch). */
   look?: Look;
   /** Schnell-Emojis: je Teilnehmer das zuletzt geschickte, mit fortlaufender Nummer. */
   emojis?: Record<number, { e: string; n: number }>;
@@ -52,7 +54,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         player.current = m.player;
         if (m.game) game.current = m.game;
         setS((x) => ({ ...x, player: m.player, ...(m.game ? { game: m.game } : {}) }));
-      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), ...(m.game ? { game: m.game } : {}) }));
+      } else if (m.t === 'lobby') setS((x) => ({ ...x, lobby: m.names, secret: !!m.secret, watch: watchOf(m), ...(m.game ? { game: m.game } : {}) }));
       else if (m.t === 'state' && game.current) {
         if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null }));
       } else if (m.t === 'state') {
@@ -60,7 +62,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         if (t) setS((x) => ({ ...x, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
       else if (m.t === 'chat' && Array.isArray(m.lines)) setS((x) => ({ ...x, chat: mergeChat(x.chat, m.lines) }));
-      else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text }));
+      else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text, mayWatch: !!m.mayWatch }));
       // Der Tisch braucht uns, die Seite/App liegt im Hintergrund: selbst eine Meldung zeigen.
       else if (m.t === 'nudge') void showLocalNotice(m.kind, code);
     });
@@ -122,6 +124,7 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
         speed,
         setSpeed,
         continueSession: () => send({ t: 'ready', game: table.session.games.length }),
+        rematch: (on: boolean) => send({ t: 'rematch', game: table.session.games.length, on }),
         more: (rounds: number) => send({ t: 'more', rounds }),
         restart: noop,
         blockUntil,

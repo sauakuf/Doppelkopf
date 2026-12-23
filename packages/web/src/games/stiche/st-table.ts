@@ -29,6 +29,7 @@ import { randomBotNames } from '../../bot-names';
 import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
+import { newPartyId } from '../party-stats';
 
 const TABLE_KEY = 'stiche.table.v1';
 const SETUP_KEY = 'stiche.setup.v1';
@@ -57,6 +58,8 @@ export interface StPlayer {
 }
 
 export interface StTable extends Match {
+  /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
+  id?: string;
   players: StPlayer[];
   /** Online: Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
@@ -89,7 +92,7 @@ export function newStTable(humans: readonly string[], o: StOptions, seed = rando
   const people = humans.slice(0, n);
   const names = [...people, ...randomBotNames(n - people.length, people, createRng(seed + 1))];
   const match = newMatch({ players: n, rules: o.rules, course: o.course, top: o.top, dealer: seed % n, seed });
-  return { ...match, players: names.map((name, i) => ({ name, computer: i >= people.length, level: i >= people.length ? o.level : 'mittel' })), standIns: [], seed };
+  return { id: newPartyId(), ...match, players: names.map((name, i) => ({ name, computer: i >= people.length, level: i >= people.length ? o.level : 'mittel' })), standIns: [], seed };
 }
 
 export const stAct = <T extends StTable>(t: T, a: Action): T => ({ ...t, game: applyAction(t.game, a) });
@@ -139,5 +142,5 @@ export const queueLevel = (t: StTable, player: number, level: BotLevel): StTable
 export const saveStTable = (t: StTable | null): void => writeJson(TABLE_KEY, t);
 export function loadStTable(): StTable | null {
   const t = readJson<StTable>(TABLE_KEY);
-  return t?.game?.hands && Array.isArray(t.players) && Array.isArray(t.plan) ? t : null;
+  return t?.game?.hands && Array.isArray(t.players) && Array.isArray(t.plan) ? { ...t, id: t.id ?? newPartyId() } : null;
 }

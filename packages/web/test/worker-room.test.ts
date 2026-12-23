@@ -184,4 +184,85 @@ describe('Tisch-Objekt: Server-Tisch übersteht einen Neustart', () => {
     other.emit('message', JSON.stringify({ data: { t: 'hello', name: 'Eve', token: 'x' } }));
     expect(other.sent.map((m) => (m.data as { t?: string })?.t)).toContain('bye');
   });
+
+  const say = (ws: FakeSocket, data: unknown) => ws.emit('message', JSON.stringify({ data }));
+  const hello = async (room: Room, name: string, query = 'role=client') => {
+    const ws = await connect(room, query);
+    say(ws, { t: 'hello', name, token: name });
+    return ws;
+  };
+  const drop = (ws: FakeSocket) => {
+    ws.closed = true;
+    ws.emit('close');
+  };
+  const got = (ws: FakeSocket) => ws.sent.map((m) => m.data as { t: string; player?: number; names?: string[]; text?: string } | undefined);
+  const names = (ws: FakeSocket) => got(ws).filter((m) => m?.t === 'lobby').at(-1)?.names;
+
+  it.each([undefined, 'skat', 'bauernskat', 'schafkopf', 'maumau', 'stiche', 'schwimmen'])('ein wartender Tisch übersteht den Neustart, Plätze und Spiel bleiben: %s', async (game) => {
+    const storage = fakeStorage();
+    const first = await boot(storage);
+    await hello(first.room, 'Till', `role=secret${game ? `&game=${game}` : ''}`);
+    await hello(first.room, 'Anna');
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    const { room } = await boot(storage);
+    // Anna ist zuerst zurück und bleibt trotzdem Nummer 1; starten darf nur Till.
+    const anna = await hello(room, 'Anna');
+    expect(got(anna)).toContainEqual({ t: 'welcome', player: 1, ...(game ? { game } : {}) });
+    say(anna, { t: 'start', rounds: 4, level: 'leicht' });
+    expect(names(anna)).toEqual(['Till', 'Anna']);
+    const till = await hello(room, 'Till');
+    expect(got(till)).toContainEqual({ t: 'welcome', player: 0, ...(game ? { game } : {}) });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(names(till)).toEqual(['Till', 'Anna']);
+    say(till, { t: 'start', rounds: 4, level: 'leicht' });
+    for (const ws of [till, anna]) expect(got(ws).some((m) => m?.t === 'state')).toBe(true);
+  });
+
+  it('Warteraum: Wer nicht zurückkommt, macht den Platz frei; der Eröffnende darf länger weg sein', async () => {
+    const storage = fakeStorage();
+    const { room } = await boot(storage);
+    const till = await hello(room, 'Till', 'role=secret');
+    const anna = await hello(room, 'Anna');
+    // Till verschickt den Link in einer anderen App, die Verbindung bricht ab.
+    drop(till);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const ben = await hello(room, 'Ben');
+    expect(names(ben)).toEqual(['Till', 'Anna', 'Ben']);
+    const back = await hello(room, 'Till');
+    expect(got(back)).toContainEqual({ t: 'welcome', player: 0 });
+    drop(anna);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(names(back)).toEqual(['Till', 'Ben']);
+    // Bewusst gehen macht den Platz sofort frei.
+    say(ben, { t: 'leave' });
+    expect(names(back)).toEqual(['Till']);
+  });
+
+  it.each(['geht', 'kommt nicht wieder'])('Warteraum: Wer eröffnet hat, %s: Der Tisch ist zu und der Code frei', async (how) => {
+    const storage = fakeStorage();
+    const { room } = await boot(storage);
+    const till = await hello(room, 'Till', 'role=secret');
+    const anna = await hello(room, 'Anna');
+    if (how === 'geht') say(till, { t: 'leave' });
+    else drop(till);
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 2_000);
+    expect(got(anna).at(-1)?.t).toBe('bye');
+    expect(anna.closed).toBe(true);
+    expect(storage.data.has('secret')).toBe(false);
+    expect((await connect(room, 'role=client')).sent[0]).toEqual({ type: 'error', text: 'Unter diesem Code ist kein Tisch offen.' });
+  });
+
+  it('ein verlassener Tisch wird geräumt, auch wenn das Objekt zwischendurch schläft', async () => {
+    const storage = fakeStorage();
+    const first = await boot(storage);
+    const till = await hello(first.room, 'Till', 'role=secret');
+    say(till, { t: 'start', rounds: 1, level: 'leicht' });
+    drop(till);
+    await vi.advanceTimersByTimeAsync(2_000);
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+    const { room } = await boot(storage);
+    await room.alarm();
+    expect(storage.data.has('secret')).toBe(false);
+  });
 });

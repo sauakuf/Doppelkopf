@@ -1,6 +1,6 @@
 /** „Stiche ansagen“ gegen den Computer an diesem Gerät, mit eigener Kopfzeile. */
 import { useContext, useEffect, useState } from 'react';
-import { matchFinished } from '@doppelkopf/stiche-engine';
+import { coursePlan, matchFinished, topCards } from '@doppelkopf/stiche-engine';
 import { Check } from '../../components/Field';
 import { GearMenu } from '../../components/HeaderTools';
 import { PlayOn } from '../../components/PlayOn';
@@ -8,29 +8,40 @@ import { Settings } from '../../components/Settings';
 import { PrefsCtx, usePrefsUpdate } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { seenBefore, writeFlag } from '../../storage';
+import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop, useLastCard } from '../skat/useBotLoop';
 import { StBoard } from './StBoard';
-import { StRules, StSetup, StSheet } from './StDialogs';
-import { MORE_GAMES, type StTable, loadStTable, newStTable, queueLevel, saveStTable, stAct, stBotMove, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
+import { StSetup, StSheet } from './StDialogs';
+import { StRules } from './StRules';
+import { StStats, stParty } from './StStats';
+import { MORE_GAMES, type StTable, loadOptions, loadStTable, newStTable, queueLevel, saveStTable, stAct, stBotMove, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
 
 const RULES_SEEN = 'stiche.rules.v1';
 
 /** Einstellungen aus Doppelkopf, die hier wirken. */
 const SETTINGS = ['theme', 'fourColor', 'animate', 'confirmPlay', 'colorProfile', 'textScale', 'speech', 'stats', 'errors'] as const;
 
+/** Regeln und Kartenzahlen der nächsten Partie, solange noch keine läuft. */
+function nextMatch() {
+  const { rules, course, top, seats } = loadOptions();
+  return { rules, plan: coursePlan(course, topCards(top, seats)) };
+}
+
 export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; paused: boolean; onOnline: () => void }) {
   const [table, setTable] = useState<StTable | null>(loadStTable);
   useEffect(() => saveStTable(table), [table]);
+  usePartyStats('stiche', table && stParty(table), false);
   // Tempo und Tipps gelten wie bei Skat.
   const [gamePrefs, updateGame] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();
-  const [open, setOpen] = useState<'setup' | 'sheet' | 'rules' | 'settings' | null>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
+  const [open, setOpen] = useState<'setup' | 'sheet' | 'rules' | 'settings' | 'stats' | null>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const close = () => setOpen(null);
   // Ohne laufende Partie gleich die Einstellungen zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && open === null);
+  const shown = table ?? nextMatch();
   return (
     <div className="app skat-app">
       <header className="bar">
@@ -43,6 +54,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
             <button onClick={() => setOpen('setup')}>Neue Partie</button>
             <button onClick={onOnline}>Online spielen</button>
+            <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
           </GearMenu>
         </div>
@@ -50,6 +62,8 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
       {table && <LocalTable table={table} setTable={setTable} paused={paused || setup || open !== null} tempo={TEMPO_FACTOR[gamePrefs.tempo]} tips={gamePrefs.tips} onNew={() => setOpen('setup')} onSheet={() => setOpen('sheet')} />}
       {open === 'rules' && (
         <StRules
+          rules={shown.rules}
+          plan={shown.plan}
           onClose={() => {
             writeFlag(RULES_SEEN, true);
             close();
@@ -66,6 +80,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
         />
       )}
       {open === 'sheet' && table && <StSheet table={table} onClose={close} />}
+      {open === 'stats' && <StStats onClose={close} />}
       {open === 'settings' && (
         <Settings
           prefs={appPrefs}

@@ -15,14 +15,14 @@ function Cards({ cards, deck }: { cards: MauCard[]; deck: SkatDeck }) {
   );
 }
 
-/** Die Regeln auf einer Seite, so wie sie am Tisch eingestellt sind. */
-export function MauRulesHelp({ rules: r, deck, onClose }: { rules: MauRules; deck: SkatDeck; onClose: () => void }) {
+/** Die Regeln, so wie sie eingestellt sind; auch zum Aufklappen bei „Neue Partie“ und im Warteraum. */
+export function MauRulesText({ rules: r, deck }: { rules: MauRules; deck: SkatDeck }) {
   const jack = deck === 'deutsch' ? 'Unter' : 'Bube';
   const aJack = deck === 'deutsch' ? 'einen Unter' : 'einen Buben';
   return (
-    <Dialog title="So geht Mau-Mau" onClose={onClose}>
+    <>
       <p>
-        Jeder bekommt {r.handSize} Karten. Du legst eine Karte auf die Ablage, die in <b>Farbe oder Wert</b> passt. Auf Herz 9 passt also jedes Herz und jede 9:
+        Gespielt wird mit 32 Karten, ab fünf Spielern mit zwei Blättern. Jeder bekommt {r.handSize} Karten. Du legst eine Karte auf die Ablage, die in <b>Farbe oder Wert</b> passt. Auf Herz 9 passt also jedes Herz und jede 9:
       </p>
       <Cards deck={deck} cards={[{ suit: 'herz', rank: '9' }, { suit: 'herz', rank: 'K' }, { suit: 'pik', rank: '9' }]} />
       <p>
@@ -42,7 +42,7 @@ export function MauRulesHelp({ rules: r, deck, onClose }: { rules: MauRules; dec
         </li>
         {r.nineReverses && (
           <li>
-            <b>9:</b> Die Richtung wechselt.
+            <b>9:</b> Die Richtung wechselt. Zu zweit ändert das nichts.
           </li>
         )}
         {r.aceAgain && (
@@ -58,7 +58,15 @@ export function MauRulesHelp({ rules: r, deck, onClose }: { rules: MauRules; dec
       )}
       <h3 className="sub">Minuspunkte</h3>
       <p>Für übrige Karten: 7, 8, 9 und 10 zählen ihren Wert, Ass 11, König 4, {deck === 'deutsch' ? 'Ober' : 'Dame'} 3, {jackName(deck)} 20. Wer am Ende die wenigsten Minuspunkte hat, gewinnt die Partie.</p>
-      <div className="row end">
+    </>
+  );
+}
+
+export function MauRulesHelp({ rules, deck, onClose }: { rules: MauRules; deck: SkatDeck; onClose: () => void }) {
+  return (
+    <Dialog title="So geht Mau-Mau" onClose={onClose}>
+      <MauRulesText rules={rules} deck={deck} />
+      <div className="row end sticky-foot">
         <button className="primary" onClick={onClose}>
           Verstanden
         </button>

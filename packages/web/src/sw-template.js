@@ -63,19 +63,24 @@ self.addEventListener('push', (event) => {
       renotify: true,
       icon: './icons/icon-192.png',
       badge: './icons/favicon-32.png',
-      data: { code: m.code || '' },
+      data: { code: m.code || '', url: m.url || '' },
     }),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  // Einladung an einen Tisch: Der Link (…?tisch=CODE) kommt vom Server, geöffnet wird nur die eigene App.
+  const url = String((event.notification.data || {}).url || '');
+  const table = url.startsWith('./?tisch=') ? url : '';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       // Offenen Tab (mit dem Tisch) nach vorn holen, sonst die App öffnen.
       const open = list.find((c) => new URL(c.url).origin === self.location.origin);
-      if (open) return open.focus();
-      return self.clients.openWindow('./');
+      if (!open) return self.clients.openWindow(table || './');
+      // Die offene App entscheidet selbst: Wer schon online spielt, wird nicht vom Tisch geholt.
+      if (table) open.postMessage({ type: 'einladung', url: table });
+      return open.focus();
     }),
   );
 });

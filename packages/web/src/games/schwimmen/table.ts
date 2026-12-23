@@ -3,6 +3,7 @@ import { createRng } from '@doppelkopf/skat-engine';
 import { randomBotNames } from '../../bot-names';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
+import { newPartyId } from '../party-stats';
 import { botAction } from './bot';
 import { type Action, type Level, type Match, type Rules, BOT_LEVELS, DEFAULT_RULES, LIVES, PLAYER_RANGE, applyAction, createMatch, nextRound } from './engine';
 
@@ -42,11 +43,12 @@ export const saveSetup = (s: Setup): void => writeJson(SETUP_KEY, s);
 /** Neue Partie: Menschen zuerst, freie Plätze bekommen Computer. */
 export function newMatch(humans: readonly string[], o: Setup, seed = randomSeed()): Match {
   const bots = randomBotNames(sanitizeSeats(o.seats, humans.length) - humans.length, humans, createRng(seed + 1));
-  return createMatch(
+  const match = createMatch(
     [...humans.map((name) => ({ name, computer: false, level: 'mittel' as const })), ...bots.map((name) => ({ name, computer: true, level: o.level }))],
     o.rules,
     seed,
   );
+  return { ...match, id: newPartyId() };
 }
 
 /** Zug des Computers, der gerade dran ist, sonst null. */
@@ -87,5 +89,5 @@ export function places(m: Match): (number | null)[] {
 export const saveMatch = (m: Match | null): void => writeJson(TABLE_KEY, m);
 export function loadMatch(): Match | null {
   const m = readJson<Match>(TABLE_KEY);
-  return m?.round?.hands && Array.isArray(m.players) && m.rules ? m : null;
+  return m?.round?.hands && Array.isArray(m.players) && m.rules ? { ...m, id: m.id ?? newPartyId() } : null;
 }

@@ -5,6 +5,7 @@
  */
 import { type Action, type Card, matchFinished } from '@doppelkopf/stiche-engine';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
+import type { Look } from '../../net/protocol';
 import type { PushKind } from '../../net/push-texts';
 import type { HostRoom } from '../../net/room';
 import { LAST_CARD_MS } from '../../table-logic';
@@ -21,6 +22,9 @@ export const HIDDEN: Card = { suit: 'karo', rank: '2' };
 export function stViewFor(t: StTable, p: number): StTable {
   return { ...t, seed: 0, game: { ...t.game, hands: t.game.hands.map((h, s) => (s === p ? h : h.map(() => HIDDEN))) } };
 }
+
+/** Tischstand für einen Zuschauer: alle Hände offen, oder genau die Sicht eines Spielers. */
+export const stWatchView = (t: StTable, look: Look): StTable => (look === 'all' ? { ...t, seed: 0 } : stViewFor(t, look));
 
 export class StHostCore extends TableHost<StTable, Action> {
   constructor(room: HostRoom, table: StTable, clock: HostClock = REAL_CLOCK, ready: number[] = []) {
@@ -75,7 +79,7 @@ export class StHostCore extends TableHost<StTable, Action> {
       const { more, ...rest } = t;
       return this.set(stPlayOn(rest, more.rounds));
     }
-    this.publish((p) => stViewFor(t, p), this.attention(), () => this.schedule());
+    this.publish((p) => stViewFor(t, p), this.attention(), () => this.schedule(), (look) => stWatchView(t, look));
   }
 
   /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */

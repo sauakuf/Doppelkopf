@@ -20,7 +20,15 @@ export function loadAccount(server?: string): Account | null {
   return server === undefined || normServer(server) === normServer(a.server) ? a : null;
 }
 
-export const saveAccount = (a: Account | null): void => writeJson(KEY, a && { ...a, server: normServer(a.server) });
+const listeners = new Set<(now: Account | null, before: Account | null) => void>();
+/** Bei jeder An- und Abmeldung auf diesem Gerät. */
+export const onAccountChange = (f: (now: Account | null, before: Account | null) => void): void => void listeners.add(f);
+
+export function saveAccount(a: Account | null): void {
+  const before = loadAccount();
+  writeJson(KEY, a && { ...a, server: normServer(a.server) });
+  listeners.forEach((f) => f(loadAccount(), before));
+}
 
 /** Anfrage an /liga/<op> des Servers. Wirft mit der Meldung des Servers. */
 export async function liga<T>(server: string, op: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {

@@ -2,7 +2,7 @@ import { type PflichtsoloMode, type Rank, type RuleSet, SCHWEIN_LEVELS, SOLO_KIN
 import { useState } from 'react';
 import { SOLO_LABEL } from '../labels';
 import { Check, Select, labelled } from './Field';
-import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withRevoke } from '../rules';
+import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withRematch, withRevoke } from '../rules';
 import { OWN_NAME_MAX, addOwnRules, loadOwnRules, ownRulesOf, saveOwnRules, type OwnRules } from '../own-rules';
 
 const RANK_LABEL: Partial<Record<Rank, string>> = { A: 'Karo Ass', '10': 'Karo 10', K: 'Karo König', '9': 'Karo 9' };
@@ -196,6 +196,17 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
           {check('schmeissenVolle', 'Schmeißen bei 7 Vollen', false, 'Asse und Zehnen')}
           {check('schmeissenNeunen', 'Schmeißen bei 5 Neunen', !rules.withNines)}
           {check('schmeissenNichtsUeberHerzBube', 'Schmeißen, wenn kein Trumpf höher als Herz Bube')}
+        </fieldset>
+
+        <fieldset>
+          <legend>Revanche</legend>
+          <Check
+            checked={!!rules.rematch}
+            onChange={(on) => onChange(withRematch(rules, on))}
+            hint="nach dem Spiel noch einmal dieselben Karten, jeder mit dem Blatt seines rechten Nachbarn. Alle Mitspieler müssen zustimmen, und die Revanche zählt als nächstes Spiel der Runde. Mit Computern am Tisch zählt eine solche Runde nicht für die Rangliste, weil ihr die Karten dann schon kennt."
+          >
+            Revanche mit gleichem Blatt erlauben
+          </Check>
         </fieldset>
 
         <fieldset>

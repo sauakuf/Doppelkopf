@@ -79,6 +79,8 @@ export interface MauState {
   winner: number | null;
   /** Die letzten Ereignisse, neueste zuletzt. */
   log: MauEvent[];
+  /** Für die Statistik je Spieler: gezogene Karten und vergessene „Mau“ (fehlt bei Spielen aus älteren Versionen). */
+  counts?: { drawn: number[]; forgot: number[] };
   /** Anzahl der Aktionen bisher. */
   moves: number;
   /** Zufall fürs Neumischen der Ablage; bleibt beim Gastgeber. */
@@ -105,7 +107,7 @@ export function createMauGame(rules: MauRules, players: number, dealer: number, 
   let at = stock.length - 1;
   while (at > 0 && isActionCard(stock[at]!, rules)) at--;
   const [first] = stock.splice(at, 1);
-  return { rules, hands, stock, discard: [first!], wish: null, penalty: 0, dir: 1, turn: (dealer + 1) % players, drawn: false, mauSaid: false, mauOpen: null, winner: null, log: [], moves: 0, seed };
+  return { rules, hands, stock, discard: [first!], wish: null, penalty: 0, dir: 1, turn: (dealer + 1) % players, drawn: false, mauSaid: false, mauOpen: null, winner: null, log: [], moves: 0, seed, counts: { drawn: hands.map(() => 0), forgot: hands.map(() => 0) } };
 }
 
 export const topCard = (g: MauState): MauCard => g.discard[g.discard.length - 1]!;
@@ -161,6 +163,7 @@ export function applyMau(old: MauState, a: MauAction): MauState {
       g.stock = g.stock.slice(0, -1);
     }
     g.hands[p] = [...g.hands[p]!, ...got];
+    if (g.counts) g.counts = { ...g.counts, drawn: g.counts.drawn.map((x, i) => (i === p ? x + got.length : x)) };
     return got.length;
   };
   const after = (p: number) => (p + g.dir + n) % n;
@@ -193,6 +196,7 @@ export function applyMau(old: MauState, a: MauAction): MauState {
     const late = g.mauOpen;
     g.mauOpen = null;
     take(late, 1);
+    if (g.counts) g.counts = { ...g.counts, forgot: g.counts.forgot.map((x, i) => (i === late ? x + 1 : x)) };
     note({ type: 'forgot', seat: late });
   }
 

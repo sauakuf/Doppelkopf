@@ -14,6 +14,7 @@ import { rulesName } from "../own-rules";
 import { formatPoints } from "../points";
 
 const HistoryView = lazyNamed(() => import("./HistoryView"), "HistoryView");
+const YearView = lazyNamed(() => import("./YearView"), "YearView");
 const RatingView = lazyNamed(() => import("./RatingView"), "RatingView");
 
 /** Seitenleiste: dieses Spiel, Punktestand, Geber. Im Tutorial (`tutorial`) nur „Dieses Spiel“ und darunter `children` (die Tipps). */
@@ -193,9 +194,11 @@ export function Scores({
   );
 }
 
+type StatsTab = "runde" | "alle" | "verlauf" | "rang" | "jahr";
+
 /** Statistik: diese Runde oder alle Runden (auch am Rundenende aufrufbar). */
-export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: SessionState; /** Welcher Teilnehmer du bist (online nicht immer der erste). */ me?: number; initial?: "runde" | "alle" | "verlauf" | "rang"; onClose: () => void }) {
-  const [tab, setTab] = useState<"runde" | "alle" | "verlauf" | "rang">(initial);
+export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: SessionState; /** Welcher Teilnehmer du bist (online nicht immer der erste). */ me?: number; initial?: StatsTab; onClose: () => void }) {
+  const [tab, setTab] = useState<StatsTab>(initial);
   return (
     <Dialog title="Statistik" wide onClose={onClose}>
       <div className="row tabs">
@@ -211,10 +214,17 @@ export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: Sess
         <button className={tab === "rang" ? "primary" : ""} onClick={() => setTab("rang")}>
           Rangliste
         </button>
+        <button className={tab === "jahr" ? "primary" : ""} onClick={() => setTab("jahr")}>
+          Jahresrückblick
+        </button>
       </div>
       {tab === "verlauf" ? (
         <Loading fallback={<p className="small">Lädt …</p>}>
           <HistoryView />
+        </Loading>
+      ) : tab === "jahr" ? (
+        <Loading fallback={<p className="small">Lädt …</p>}>
+          <YearView />
         </Loading>
       ) : tab === "rang" ? (
         <Loading fallback={<p className="small">Lädt …</p>}>

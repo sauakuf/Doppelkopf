@@ -4,6 +4,7 @@
  */
 import type { GameAction, RuleSet, SchafkopfLevel } from '@doppelkopf/schafkopf-engine';
 import { computeSchafkopfMove } from '../../bot-client';
+import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
@@ -36,6 +37,9 @@ export function schafkopfView(t: OnlineSchafkopfTable, p: number): OnlineSchafko
   if (g.phase === 'finished') return { ...t, seed: 0 };
   return { ...t, seed: 0, game: { ...g, initialHands: g.initialHands.map((h, s) => (s === p ? h : [])), hands: g.hands.map((h, s) => (s === p ? h : h.map(() => HIDDEN))) } };
 }
+
+/** Tischstand für einen Zuschauer: alle Hände offen, oder genau die Sicht eines Teilnehmers. */
+export const schafkopfWatchView = (t: OnlineSchafkopfTable, look: Look): OnlineSchafkopfTable => (look === 'all' ? { ...t, seed: 0 } : schafkopfView(t, look));
 
 /** Der Tisch beim Gastgeber oder am Server: nimmt Züge an, lässt die Computer ziehen und verteilt den Stand. */
 export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameAction> {
@@ -102,7 +106,7 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
       this.ready = [];
       return this.set(playOn(t, t.session.more.rounds));
     }
-    this.publish((p) => schafkopfView(t, p), this.attention(), () => this.schedule());
+    this.publish((p) => schafkopfView(t, p), this.attention(), () => this.schedule(), (look) => schafkopfWatchView(t, look));
   }
 
   /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */

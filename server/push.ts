@@ -9,10 +9,11 @@
  * - /push/unregister {id}
  * - /push/notify {id, kind, code}: feste Texte („Du bist dran“), nie frei wählbarer Text, damit niemand
  *   über den Server beliebige Nachrichten verschicken kann. Höchstens eine Meldung je Gerät alle 20 s.
+ * Einladungen von Freunden gehen nicht über diese Wege, sondern nur von `RatingsStore` aus (friends.ts, push-store.ts).
  */
 
 import { fromB64u, toB64u } from '../packages/web/src/base64url';
-import { type PushKind, PUSH_KINDS, pushMessage } from '../packages/web/src/net/push-texts';
+import { type PushKind, type PushNote, PUSH_KINDS, pushMessage } from '../packages/web/src/net/push-texts';
 import { CORS, type SqlLike } from './shared';
 
 const MIN_GAP_MS = 20_000;
@@ -147,27 +148,41 @@ export class PushService {
 
   /** Schickt die Meldung. Liefert, ob sie beim Push-Dienst angekommen ist. */
   async notify(id: string, kind: PushKind, code: string, subject: string): Promise<'sent' | 'unknown' | 'too-soon' | 'failed'> {
-    const row = rows<{ endpoint: string; p256dh: string; auth: string; last_sent: number }>(this.sql.exec(`SELECT endpoint, p256dh, auth, last_sent FROM push_subs WHERE id = ?`, id))[0];
+    const row = rows<{ last_sent: number }>(this.sql.exec(`SELECT last_sent FROM push_subs WHERE id = ?`, id))[0];
     if (!row) return 'unknown';
     if (this.now() - Number(row.last_sent) < MIN_GAP_MS) return 'too-soon';
     this.sql.exec(`UPDATE push_subs SET last_sent = ? WHERE id = ?`, this.now(), id);
-    const msg = pushMessage(kind, code);
-    const body = await encryptPayload({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, JSON.stringify({ ...msg, code }));
+    // Neuere Meldung zum selben Tisch ersetzt eine noch nicht zugestellte ältere.
+    const r = await this.deliver(id, { ...pushMessage(kind, code), code }, subject, { ttl: 600, topic: `dk${code}` });
+    return r === 'gone' ? 'failed' : r;
+  }
+
+  /** Einladung an einen Tisch. Nur für den Server selbst: Wer wen wie oft einladen darf, prüft friends.ts. */
+  invite(id: string, note: PushNote, subject: string): Promise<'sent' | 'gone' | 'failed'> {
+    return this.deliver(id, note, subject, { ttl: 1800, topic: `dke${note.code}` });
+  }
+
+  private async deliver(id: string, note: PushNote, subject: string, o: { ttl: number; topic: string }): Promise<'sent' | 'gone' | 'failed'> {
+    const row = rows<{ endpoint: string; p256dh: string; auth: string }>(this.sql.exec(`SELECT endpoint, p256dh, auth FROM push_subs WHERE id = ?`, id))[0];
+    if (!row) return 'gone';
+    const body = await encryptPayload({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, JSON.stringify(note));
     const r = await this.send(row.endpoint, {
       method: 'POST',
       headers: {
         authorization: await vapidAuth(row.endpoint, await this.keys(), subject, this.now()),
         'content-encoding': 'aes128gcm',
         'content-type': 'application/octet-stream',
-        ttl: '600',
+        ttl: String(o.ttl),
         urgency: 'high',
-        // Neuere Meldung zum selben Tisch ersetzt eine noch nicht zugestellte ältere.
-        topic: `dk${code}`.slice(0, 32),
+        topic: o.topic.slice(0, 32),
       },
       body: body as BodyInit,
     }).catch(() => ({ status: 0 }));
     // Abo abgelaufen oder vom Nutzer zurückgezogen: vergessen.
-    if (r.status === 404 || r.status === 410) this.unregister(id);
+    if (r.status === 404 || r.status === 410) {
+      this.unregister(id);
+      return 'gone';
+    }
     return r.status >= 200 && r.status < 300 ? 'sent' : 'failed';
   }
 

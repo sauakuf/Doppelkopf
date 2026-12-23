@@ -29,8 +29,8 @@ export const CARD_GAMES: Record<CardGame, { name: string; maxPlayers: number; se
 };
 export const cardGame = (x: unknown): CardGame | undefined => (Object.keys(CARD_GAMES).includes(x as string) ? (x as CardGame) : undefined);
 
-/** Zuschauen gibt es bei Doppelkopf und Skat. Bei Bauernskat kennt auch der Besitzer seine verdeckten Karten nicht. */
-export const canWatch = (game?: CardGame): boolean => !game || game === 'skat';
+/** Zuschauen gibt es überall außer bei Bauernskat: Dort kennt auch der Besitzer seine verdeckten Karten nicht. */
+export const canWatch = (game?: CardGame): boolean => game !== 'bauernskat';
 
 /** Nachrichten vom Mitspieler an den Gastgeber. */
 export type ToHost =
@@ -45,6 +45,8 @@ export type ToHost =
   | { t: 'look'; look: Look }
   /** Nur am Server-Tisch, von Teilnehmer 0: Zuschauer zulassen oder nicht. */
   | { t: 'watching'; on: boolean }
+  /** Den Tisch bewusst verlassen (die Verbindung schließt gleich danach). Ohne das hält der Server-Tisch im Warteraum den Platz kurz frei. */
+  | { t: 'leave' }
   /** Seite/App in den Hintergrund (true) oder wieder vorn (false). */
   | { t: 'away'; away: boolean }
   /** Benachrichtigungen ein- oder ausgeschaltet (während man am Tisch sitzt). */
@@ -53,6 +55,8 @@ export type ToHost =
   | { t: 'sync' }
   | { t: 'act'; action: GameAction }
   | { t: 'ready'; game: number }
+  /** Hausregel Revanche: nach dem Spiel dieselben Karten noch einmal (zählt zugleich als „Weiter“) oder doch nicht. */
+  | { t: 'rematch'; game: number; on: boolean }
   | { t: 'quit'; wanted: boolean }
   | { t: 'vote'; choice: QuitChoice }
   | { t: 'withdraw' }
@@ -81,7 +85,8 @@ export type ToHost =
 export type ToClient =
   /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). Zuschauer bekommen `player` -1. */
   | { t: 'welcome'; player: number; game?: CardGame }
-  | ({ t: 'lobby'; names: string[]; game?: CardGame } & WatchInfo)
+  /** `secret`: Der Tisch läuft auf dem Server. */
+  | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean } & WatchInfo)
   | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; botVote?: BotVote | null; levelVote?: LevelVote | null; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
   | { t: 'emoji'; player: number; e: string }
   /** Chatzeilen (neue einzeln, nach dem Zurückkommen die letzten zusammen); `id` zählt hoch, doppelte werden verworfen. */
@@ -89,7 +94,8 @@ export type ToClient =
   | { t: 'error'; text: string }
   /** Du wirst gebraucht (nur an Geräte ohne Web Push, die im Hintergrund sind): die App zeigt eine Meldung. */
   | { t: 'nudge'; kind: PushKind }
-  | { t: 'bye'; text: string };
+  /** `mayWatch`: abgewiesen, weil das Spiel schon läuft; Zuschauen geht aber. */
+  | { t: 'bye'; text: string; mayWatch?: boolean };
 
 /** Spielcode: 6 Zeichen ohne verwechselbare (0/O, 1/I/L). */
 export function newRoomCode(rng = Math.random): string {
