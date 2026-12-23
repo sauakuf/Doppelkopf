@@ -378,12 +378,18 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Tipps, kein Zurücknehmen; zählt nicht in Statistik und Rangliste. Mit Spielerkonto geht das Ergebnis an den Server
   (`/liga/tages-ergebnis`, `/liga/tages-liste`), der die Züge nachspielt und selbst abrechnet; Vergleich mit allen oder einer Gruppe,
   auch für die sechs Tage davor. Ob die Computerzüge echt sind, prüft der Server nicht.
-- Blatt des Tages für Skat (bei Skat: Zahnrad → „Blatt des Tages“, `src/games/skat/daily-skat.ts`, `SkatDaily.tsx`): genauso, mit
-  eigener Liste (dieselben Anfragen mit `game: 'skat'`). Turnierregeln mit Ramsch, wenn alle passen, gegen zwei „Könner“. Bei
-  gleichen Punkten steht oben, wer mehr Augen hat (Ramsch: weniger). Die beiden Computer sind eingefroren (`tagescomputer.js`,
-  erzeugt mit `npx vite-node scripts/skat-tagescomputer.ts`): Änderungen an `skat-bot.ts` wirken hier nicht, damit an einem Tag
-  alle gegen dieselben spielen. Sollen sie neu werden, die neue Fassung erst ab einem späteren Datum verwenden und die alte bis
-  dahin behalten.
+- Blatt des Tages für Skat, Schafkopf und „Stiche ansagen“ (dort: Zahnrad → „Blatt des Tages“; `src/games/DailyTable.tsx` als
+  gemeinsamer Rahmen, je Spiel `daily-*.ts` und `*Daily.tsx`): genauso, mit eigener Liste (dieselben Anfragen mit `game`, auf dem
+  Server `DAILY_OTHERS` in `league.ts`). Skat: Turnierregeln mit Ramsch, wenn alle passen, gegen zwei „Könner“. Schafkopf: normale
+  Regeln, ebenfalls mit Ramsch, gegen drei „Könner“. Bei gleichen Punkten steht dort oben, wer mehr Augen hat (Ramsch: weniger).
+  Stiche ansagen: 10 Karten, Wertung mit Abzug, gegen drei Computer „Schwer“; bei gleichen Punkten zählt, wie wenig die Computer haben.
+- Die Computer dieser drei Spiele sind für das Blatt des Tages eingefroren (`tagescomputer.js`, erzeugt mit
+  `npx vite-node scripts/tagescomputer.ts skat|schafkopf|stiche`): Änderungen an den Computern der Engines wirken hier nicht, damit an
+  einem Tag alle gegen dieselben spielen. Sollen sie neu werden, die neue Fassung erst ab einem späteren Datum verwenden und die alte
+  bis dahin behalten.
+- Die Blätter des Tages sind verbunden (`components/DailyNav.tsx`, Reihenfolge `DAILY_GAMES` in `daily-store.ts`): Einführung und
+  Ergebnis zeigen alle Spiele mit dem eigenen Stand von heute, nach dem Spiel steht das nächste offene als „Weiter mit …“ darüber.
+  `App.tsx` legt das Blatt des Tages (`DailyApp`) über das eigentliche Spiel, zurück geht es immer an dessen Tisch.
 - Gespeicherte Blätter (`src/saved-hands.ts`, `src/saved-hands-store.ts`, `src/components/SavedHands.tsx`, Server: `server/saved-hands.ts`):
   „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, mit Spielerkonto auf dem Server (höchstens 50 Blätter, je 10
   Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
@@ -393,6 +399,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   man auf Platz 0 sitzt): `from-table.ts` macht es aus dem Tisch, `hand.ts` prüft, spielt nach und vergleicht (`KITS` je Spiel),
   `GameHands.tsx` ist die Ansicht. Jedes Spiel hat seine eigene Liste mit 50 Blättern. Nicht speichern lassen sich eingepasste Spiele
   und solche, in denen man nicht am Zug war.
+- Spiel ansehen (`src/games/saved/replay.ts`, `GameReplay.tsx`, bei allen Spielen außer Doppelkopf): Knopf nach dem Spiel, auch online,
+  und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
+  (Mau-Mau und Schwimmen: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
+  Speichern; `replayFrames` macht daraus ein Bild je Zug. Skat nutzt seine ältere `SkatReplay.tsx`, die auch in der Spielliste steckt.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
@@ -496,7 +506,8 @@ Fremde Profile erscheinen in der Ansicht, die ihr Besitzer gewählt hat, dazu ei
   online, ohne vertretene Spiele), Skat aus dem Archiv, die anderen aus `games/party-stats.ts`. An den Server (`/liga/profil`,
   `server/profiles.ts`) geht nach jedem Spiel die Summe des Geräts und ersetzt dessen vorige. Meldet sich ein anderes Konto an, zählt für
   es nur, was ab da gespielt wird.
-- Sichtbar ist ein Profil für Freunde und Gruppenmitglieder (Standard), nur für einen selbst oder auch für alle am selben Online-Tisch. Dafür
+- Sichtbar ist ein Profil nur für einen selbst (Standard, auch für Konten von vor dem Profil), für Freunde und Gruppenmitglieder oder auch
+  für alle am selben Online-Tisch. Gewählt wird beim Anlegen des Kontos (`AccountSetup`) und unter „Bearbeiten“. Für den Tisch
   meldet die App alle vier Minuten den Tischcode (`/liga/profil-tisch`). Der Server gibt nie Verlauf, Zeitpunkte oder Mitspieler heraus, und
   versteckte Erfolge, die der Betrachter selbst nicht hat, nur als Anzahl.
 

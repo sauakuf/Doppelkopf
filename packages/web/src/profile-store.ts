@@ -9,7 +9,7 @@ import { erfolgeAccount, onErfolgeSynced } from './erfolge-store';
 import { ME, addTally, loadParties, type Tally } from './games/party-stats';
 import { loadSkatArchive, loadSkatRatings, skatStats } from './games/skat/skat-stats';
 import { loadRatings } from './persist';
-import { type FormPoint, type OwnProfile, type OwnedCard, type ProfileList, type ProfileLook, type PublicProfile, type Ranks, type Stats, DEFAULT_LOOK, FORM_MAX, cleanLook, cleanStats, statsSince } from './profile';
+import { type Audience, type FormPoint, type OwnProfile, type OwnedCard, type ProfileList, type ProfileLook, type PublicProfile, type Ranks, type Stats, DEFAULT_LOOK, FORM_MAX, cleanLook, cleanStats, statsSince } from './profile';
 import { readJson, savedStore, writeJson } from './storage';
 import { allRounds } from './year';
 
@@ -137,6 +137,12 @@ export function ownProfile(): { look: ProfileLook; stats: Stats[]; ranks: Ranks;
   return { look: s.look, stats: [s.server?.others ?? {}, statsSince(all, s.base, s.since)], ranks, since: s.server?.since || null };
 }
 
+/** Vor dem Anmelden mit einem neuen Konto: wer das Profil sehen darf. Geht mit dem ersten Abgleich an den Server. */
+export function startProfile(a: Account, audience: Audience): void {
+  const s = current(a);
+  saved.set({ ...s, look: { ...s.look, audience }, dirty: true });
+}
+
 export function setLook(change: Partial<ProfileLook>): void {
   const s = current(profileAccount());
   saved.set({ ...s, look: cleanLook({ ...s.look, ...change }), dirty: true });
@@ -176,9 +182,10 @@ export function setupProfileSync(): void {
   sync();
 }
 
-/** Konto gelöscht: Was hier gezählt wurde, geht in ein später angelegtes Konto über. */
+/** Konto gelöscht: Was hier gezählt wurde, geht in ein später angelegtes Konto über; wer es sehen darf, wird dort neu gewählt. */
 export function releaseProfile(account: string): void {
-  if (readJson<Saved>(KEY)?.account === account) writeJson(KEY, { ...saved.get(), account: null, dev: newDev(), server: null, dirty: true });
+  const s = saved.get();
+  if (readJson<Saved>(KEY)?.account === account) writeJson(KEY, { ...s, look: { ...s.look, audience: DEFAULT_LOOK.audience }, account: null, dev: newDev(), server: null, dirty: true });
 }
 
 const HERE_MS = 4 * 60_000;

@@ -87,7 +87,7 @@ ${operatorBlock(o)}
 <li><b>gespeicherte Blätter</b> mit Karten, Zügen und Namen am Tisch,</li>
 <li><b>Einstellungen,</b> damit sie auf deinen Geräten gleich sind.</li>
 </ul>
-<p>Deinen Kontonamen sehen alle, die Rangliste oder Blatt des Tages aufrufen; ein Spitzname ist also eine gute Wahl. Was in einer Gruppe oder am Stammtisch passiert, sehen deren Mitglieder. Dein Spielerprofil mit Erfolgen, Rangwert und den Summen je Spiel sehen bestätigte Freunde und Mitglieder deiner Gruppen; unter „Mein Profil“ → „Bearbeiten“ beschränkst du es auf dich oder zeigst es auch allen, mit denen du gerade an einem Online-Tisch sitzt. Die letzten Ergebnisse, Blätter und Einstellungen sieht nur dein Konto. Wer deinen Anmeldecode kennt, kann unter deinem Namen spielen; gib ihn nicht weiter.</p>
+<p>Deinen Kontonamen sehen alle, die Rangliste oder Blatt des Tages aufrufen; ein Spitzname ist also eine gute Wahl. Was in einer Gruppe oder am Stammtisch passiert, sehen deren Mitglieder. Dein Spielerprofil mit Erfolgen, Rangwert und den Summen je Spiel siehst zunächst nur du. Beim Anlegen des Kontos und unter „Mein Profil“ → „Bearbeiten“ kannst du es für bestätigte Freunde und Mitglieder deiner Gruppen freigeben, auf Wunsch auch für alle, mit denen du gerade an einem Online-Tisch sitzt. Die letzten Ergebnisse, Blätter und Einstellungen sieht nur dein Konto. Wer deinen Anmeldecode kennt, kann unter deinem Namen spielen; gib ihn nicht weiter.</p>
 <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Punkte und Namen von Gästen am Stammtisch Art. 6 Abs. 1 lit. f DSGVO (Interesse der Gruppe an einer vollständigen Statistik). Die Daten bleiben, bis du dein Konto löschst oder die Gruppe keine Mitglieder mehr hat.</p>
 
 <h2 id="loeschen">7. Spielerkonto löschen</h2>

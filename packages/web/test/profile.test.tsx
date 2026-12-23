@@ -8,7 +8,7 @@ import { Compare, ProfileBody, type ProfileData } from '../src/components/Profil
 import { emptyData } from '../src/erfolge';
 import { recordParty } from '../src/games/party-stats';
 import { DEFAULT_LOOK, VIEWS, addStats, cleanStats, showcase, statsSince } from '../src/profile';
-import { deviceStats, ownProfile, releaseProfile, setLook, syncProfile } from '../src/profile-store';
+import { deviceStats, ownProfile, releaseProfile, setLook, startProfile, syncProfile } from '../src/profile-store';
 import { putYearRounds } from '../src/year';
 
 const SERVER = 'http://liga.test';
@@ -40,10 +40,13 @@ describe('Profil auf dem Server', () => {
     await expect(call(l, till, 'profil', { dev: '../x' })).rejects.toMatchObject({ status: 400 });
   });
 
-  it('zeigt sich Freunden und Gruppen, Fremden nicht; „Nur ich“ gilt auch für Freunde', async () => {
+  it('zeigt sich erst nach der Freigabe, dann Freunden und Gruppen, Fremden nicht', async () => {
     const { l, till, anna, bert } = await setup();
     for (const a of [till, anna, bert]) await call(l, a, 'profil', { dev: 'geraet', stats: skat(2) });
     befriend(l, till, anna);
+    // Ohne Auswahl, also auch bei Konten von vor dem Profil: nur ich.
+    expect(await call(l, anna, 'profil-liste')).toEqual({ friends: [], table: [] });
+    await call(l, till, 'profil', { dev: 'geraet', stats: skat(2), look: { ...DEFAULT_LOOK, audience: 'freunde' } });
     const see = (a: typeof till) => call<object>(l, a, 'profil-von', { id: till.id });
     expect(await call(l, anna, 'profil-liste')).toEqual({ friends: [{ id: till.id, name: 'Till' }], table: [] });
     // Der Verlauf mit den Zeitpunkten und die Einstellung selbst gehen nicht heraus.
@@ -81,7 +84,7 @@ describe('Profil auf dem Server', () => {
     befriend(l, till, anna);
     const data = { ...emptyData(), got: { 'eiskalt:0': 1, 'jaeger:0': 1 } };
     await call(l, till, 'erfolge', { data });
-    await call(l, till, 'profil', { dev: 'geraet', stats: {}, look: { ...DEFAULT_LOOK, emblem: 'eiskalt', cards: ['eiskalt', 'jaeger'] } });
+    await call(l, till, 'profil', { dev: 'geraet', stats: {}, look: { audience: 'freunde', emblem: 'eiskalt', cards: ['eiskalt', 'jaeger'] } });
     const see = () => call<object>(l, anna, 'profil-von', { id: till.id });
     expect(await see()).toMatchObject({ cards: [{ id: 'jaeger', tier: 0 }], secret: 1, look: { emblem: null, cards: ['jaeger'] } });
     expect(JSON.stringify(await see())).not.toContain('eiskalt');
@@ -156,10 +159,20 @@ describe('Profil auf dem Gerät', () => {
     expect(await games(till)).toBe(2);
     expect(addStats(...ownProfile().stats).doppelkopf!.tally.spiele).toBe(2);
     expect(ownProfile().look.view).toBe('zettel');
-    // Konto gelöscht: Der Stand wartet auf ein neues.
+    // Neues Konto: Die Auswahl beim Anlegen kommt mit dem ersten Abgleich an.
+    const neu = { server: SERVER, ...(await l.createAccount('Neu')) };
+    startProfile(neu, 'freunde');
+    saveAccount(neu);
+    await syncProfile();
+    befriend(l, neu, anna);
+    expect(await call(l, anna, 'profil-von', { id: neu.id })).toMatchObject({ name: 'Neu', stats: {} });
+    saveAccount({ server: SERVER, ...till });
+    await syncProfile();
+    setLook({ audience: 'tisch' });
+    // Konto gelöscht: Der Stand wartet auf ein neues, die Freigabe nicht.
     releaseProfile(till.id);
     saveAccount(null);
-    expect(ownProfile().look.view).toBe('zettel');
+    expect(ownProfile().look).toMatchObject({ view: 'zettel', audience: 'ich' });
     vi.unstubAllGlobals();
   });
 

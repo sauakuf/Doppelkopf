@@ -1,8 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { RATING_START } from '@doppelkopf/engine';
 import { type Account, liga, loadAccount, login, loginLink, saveAccount } from '../account';
+import { normServer } from '../beta';
+import { serverBase } from '../error-report';
+import { type Audience, DEFAULT_LOOK } from '../profile';
+import { startProfile } from '../profile-store';
 import { RatingChart, RatingTable, fmtRating as fmt } from './RatingView';
 import { seriesStyle, type SeriesStyle } from './LineChart';
+import { AUDIENCE_TEXT, Choices } from './Choices';
 import { Select } from './Field';
 import { DeleteAccount, PrivacyLink } from './AccountPrivacy';
 
@@ -62,6 +67,10 @@ export function LeagueView({ serverUrl, suggestedName, game }: { serverUrl: stri
 /** Konto anlegen oder anmelden. `intro`: Erklärung, wenn es nicht um die Rangliste geht. */
 export function AccountSetup({ serverUrl, suggestedName, onDone, intro }: { serverUrl: string; suggestedName: string; onDone: (a: Account) => void; intro?: string }) {
   const [name, setName] = useState(suggestedName);
+  const [audience, setAudience] = useState<Audience>(DEFAULT_LOOK.audience);
+  const own = serverBase();
+  // Profile gibt es nur auf dem Server dieser App.
+  const withProfile = !!own && normServer(own) === normServer(serverUrl);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -85,9 +94,18 @@ export function AccountSetup({ serverUrl, suggestedName, onDone, intro }: { serv
       <h3 className="sub">Neues Konto</h3>
       <div className="row">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Dein Name" maxLength={20} aria-label="Name für das Konto" />
+      </div>
+      {withProfile && (
+        <>
+          <Choices title="Wer sieht mein Profil?" texts={AUDIENCE_TEXT} value={audience} onPick={setAudience} />
+          <p className="small">Das Profil zeigt deine Statistik und deine Erfolge. Ändern kannst du das jederzeit unter „Mein Profil“ → „Bearbeiten“.</p>
+        </>
+      )}
+      <div className="row">
         <button className="primary" disabled={busy || !name.trim()} onClick={() => run(async () => {
           const a = await liga<{ id: string; name: string; secret: string }>(serverUrl, 'konto-neu', { name });
           const acc = { server: serverUrl, ...a };
+          if (withProfile) startProfile(acc, audience);
           saveAccount(acc);
           return acc;
         })}>

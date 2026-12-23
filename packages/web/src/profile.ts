@@ -33,7 +33,7 @@ export interface ProfileLook {
   audience: Audience;
 }
 export const CARDS_MAX = 3;
-export const DEFAULT_LOOK: ProfileLook = { view: 'pass', emblem: null, cards: [], audience: 'freunde' };
+export const DEFAULT_LOOK: ProfileLook = { view: 'pass', emblem: null, cards: [], audience: 'ich' };
 
 /** Erreichte Karte mit ihrer höchsten Stufe (ab 0). */
 export interface OwnedCard {

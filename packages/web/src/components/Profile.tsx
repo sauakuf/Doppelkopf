@@ -5,8 +5,9 @@ import { initErfolge } from '../erfolge-log';
 import { syncErfolge } from '../erfolge-store';
 import { serverBase } from '../error-report';
 import { loadOnline } from '../online-choice';
-import { type Audience, type OwnedCard, type ProfileList, type ProfileLook, type ProfileViewKind, type PublicProfile, CARDS_MAX, addStats, bestFirst, erfolgOf, showcase } from '../profile';
+import { type OwnedCard, type ProfileList, type ProfileLook, type ProfileViewKind, type PublicProfile, CARDS_MAX, addStats, bestFirst, erfolgOf, showcase } from '../profile';
 import { loadProfile, loadProfiles, ownProfile, ownedCards, profileAccount, setLook, syncProfile } from '../profile-store';
+import { AUDIENCE_TEXT, Choices } from './Choices';
 import { Dialog } from './Dialog';
 import { AccountSetup } from './LeagueView';
 import { Compare, Emblem, type Near, type ProfileData, ProfileBody } from './ProfileViews';
@@ -15,11 +16,6 @@ const VIEW_TEXT: Record<ProfileViewKind, [name: string, text: string]> = {
   pass: ['Spielerpass', 'Ausweis mit Wappen, Lieblingskarten und allen Spielen'],
   vitrine: ['Vitrine', 'Die Erfolge groß im Regal, die Statistik in Kürze'],
   zettel: ['Spielzettel', 'Die Statistik vorn, je Spiel mit Verlauf und Tabelle'],
-};
-const AUDIENCE_TEXT: Record<Audience, [name: string, text: string]> = {
-  ich: ['Nur ich', 'Andere sehen nur deinen Namen.'],
-  freunde: ['Freunde und Gruppen', 'Bestätigte Freunde und Mitglieder deiner Gruppen.'],
-  tisch: ['Alle an meinem Tisch', 'Freunde und Gruppen, dazu Fremde, solange ihr zusammen an einem Online-Tisch sitzt.'],
 };
 
 /** Karten, denen am wenigsten zur nächsten Stufe fehlt. */
@@ -217,21 +213,5 @@ function Edit({ data, account, onAccount, onChange, onDone }: { data: ProfileDat
         </button>
       </div>
     </Dialog>
-  );
-}
-
-function Choices<T extends string>({ title, texts, value, onPick }: { title: string; texts: Record<T, [name: string, text: string]>; value: T; onPick: (x: T) => void }) {
-  return (
-    <>
-      <h3 className="sub">{title}</h3>
-      <div className="pf-choices" role="group" aria-label={title}>
-        {(Object.entries(texts) as [T, [string, string]][]).map(([id, [name, text]]) => (
-          <button key={id} className="choice" aria-pressed={id === value} onClick={() => onPick(id)}>
-            <b>{name}</b>
-            <span className="small">{text}</span>
-          </button>
-        ))}
-      </div>
-    </>
   );
 }

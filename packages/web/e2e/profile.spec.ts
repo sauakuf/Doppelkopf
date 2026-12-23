@@ -64,27 +64,39 @@ test('Eigenes Profil in drei Ansichten, mit Wappen und Lieblingskarten', async (
   await expect(page.getByRole('dialog', { name: 'Erfolge' })).toBeVisible();
 });
 
-async function player(browser: Browser, name: string, storage: Record<string, string> = {}) {
+/** `account` false: Das Konto legt der Test selbst in der App an. */
+async function player(browser: Browser, name: string, storage: Record<string, string> = {}, withAccount = true) {
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = test.info().project.use;
   const page = await (await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch })).newPage();
-  const account = await (await page.request.post(`${serverUrl}/liga/konto-neu`, { data: { name } })).json();
-  await freshStart(page, {}, { ...storage, 'doppelkopf.online.v1': JSON.stringify({ name, way: 'server', serverUrl }), 'doppelkopf.account.v1': JSON.stringify({ server: serverUrl, ...account }) }, serverUrl);
+  const account = withAccount ? await (await page.request.post(`${serverUrl}/liga/konto-neu`, { data: { name } })).json() : null;
+  await freshStart(page, {}, { ...storage, 'doppelkopf.online.v1': JSON.stringify({ name, way: 'server', serverUrl }), ...(account ? { 'doppelkopf.account.v1': JSON.stringify({ server: serverUrl, ...account }) } : {}) }, serverUrl);
   return { page, account: account as { id: string; secret: string } };
 }
 
-test('Profil eines Freundes ansehen, bis er es verbirgt', async ({ browser }) => {
+test('Beim Anlegen des Kontos freigegebenes Profil eines Freundes ansehen, bis er es verbirgt', async ({ browser }) => {
   test.setTimeout(90_000);
   const tag = Math.random().toString(36).slice(2, 8);
-  const till = await player(browser, `Till ${tag}`, STORAGE);
+  const till = await player(browser, `Till ${tag}`, STORAGE, false);
   const anna = await player(browser, `Anna ${tag}`, { 'maumau.archive.v1': JSON.stringify(mau.slice(0, 1)) });
   const post = (p: typeof till, op: string, data: object) => p.page.request.post(`${serverUrl}/liga/${op}`, { data: { secret: p.account.secret, ...data } });
+  // Till legt sein Konto in der App an und wählt dabei, wer sein Profil sieht.
+  const own = await openProfile(till.page);
+  await own.getByRole('button', { name: 'Bearbeiten' }).click();
+  await till.page.getByText('Profil mit Freunden teilen').click();
+  const audience = till.page.getByRole('group', { name: 'Wer sieht mein Profil?' });
+  await expect(audience.getByRole('button', { name: /^Nur ich/ })).toHaveAttribute('aria-pressed', 'true');
+  await audience.getByRole('button', { name: /^Freunde und Gruppen/ }).click();
+  await audience.scrollIntoViewIfNeeded();
+  await fits(till.page);
+  await shot(till.page, 'konto');
+  await till.page.getByRole('button', { name: 'Konto anlegen' }).click();
+  await expect(till.page.getByText('Zu sehen sind Wappen')).toBeVisible();
+  await till.page.getByRole('button', { name: 'Fertig' }).click();
+  till.account = await till.page.evaluate(() => JSON.parse(localStorage.getItem('doppelkopf.account.v1')!));
   await post(till, 'freund-anfragen', { name: `Anna ${tag}` });
   await post(anna, 'freund-antwort', { id: till.account.id, yes: true });
 
-  // Till öffnet sein Profil: Damit sind auch seine Erfolge beim Server.
-  const own = await openProfile(till.page);
   await expect(own.getByText('Sichtbar für: Freunde und Gruppen')).toBeVisible();
-  await expect(own.getByRole('button', { name: `Anna ${tag}` })).toBeVisible();
 
   const dlg = await openProfile(anna.page);
   await dlg.getByRole('button', { name: `Till ${tag}` }).click();

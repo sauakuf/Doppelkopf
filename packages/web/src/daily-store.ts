@@ -5,6 +5,15 @@ import { type SavedTable, restoreTable, serializeTable } from './persist';
 import { readJson, writeJson } from './storage';
 import type { Table } from './table-logic';
 
+/** Spiele mit einem Blatt des Tages, in der Reihenfolge, in der sie einander folgen. */
+export const DAILY_GAMES = [
+  { id: 'doppelkopf', name: 'Doppelkopf' },
+  { id: 'skat', name: 'Skat' },
+  { id: 'schafkopf', name: 'Schafkopf' },
+  { id: 'stiche', name: 'Stiche ansagen' },
+] as const;
+export type DailyGameId = (typeof DAILY_GAMES)[number]['id'];
+
 /** So viele eigene Ergebnisse bleiben gespeichert. */
 const RESULTS_MAX = 60;
 
@@ -16,11 +25,8 @@ export type DailyResult<S> = S & {
   sentTo?: string;
 };
 
-interface DailyGame<T, Saved, S> {
-  /** Vorsatz der Schlüssel im Browser-Speicher. */
-  key: string;
-  /** Spiel in Anfragen an den Server (fehlt: Doppelkopf). */
-  game?: 'skat';
+interface DailyGame<T, Saved, S, G> {
+  game: G;
   save: (t: T) => Saved;
   restore: (saved: Saved) => T | null;
   /** Ergebnis eines beendeten Spiels, sonst null. */
@@ -29,19 +35,46 @@ interface DailyGame<T, Saved, S> {
 
 /** Was die Ergebnisliste vom Speicher braucht. */
 export interface DailyStore<S> {
-  game?: 'skat';
+  game: DailyGameId;
   result: (day: string) => DailyResult<S> | null;
   send: (account: Account, today: string) => Promise<void>;
 }
 
+const tableKeyOf = (game: DailyGameId) => `${game}.daily.table.v1`;
+const resultsKeyOf = (game: DailyGameId) => `${game}.daily.results.v1`;
+
+function readResults<S extends { points: number }>(game: DailyGameId): DailyResult<S>[] {
+  const raw = readJson<unknown>(resultsKeyOf(game));
+  return Array.isArray(raw) ? (raw as DailyResult<S>[]).filter((r) => r && typeof r.day === 'string' && typeof r.points === 'number') : [];
+}
+
+/** Stand eines Spiels an einem Tag: eigene Punkte (null: noch nicht zu Ende gespielt) und ob es angefangen ist. */
+export interface DailyState {
+  id: DailyGameId;
+  name: string;
+  points: number | null;
+  begun: boolean;
+}
+
+/** Stand aller Blätter eines Tages auf diesem Gerät. Liest nur den Speicher, lädt also keines der Spiele. */
+export const dailyStates = (day: string): DailyState[] =>
+  DAILY_GAMES.map((g) => ({
+    ...g,
+    points: readResults<{ points: number }>(g.id).find((r) => r.day === day)?.points ?? null,
+    begun: readJson<{ day?: unknown }>(tableKeyOf(g.id))?.day === day,
+  }));
+
+/** Das nächste noch nicht gespielte Blatt nach `game`, reihum; null, wenn alle gespielt sind. */
+export function nextDaily(game: DailyGameId, states: readonly DailyState[]): DailyState | null {
+  const at = states.findIndex((s) => s.id === game);
+  return [...states.slice(at + 1), ...states.slice(0, at)].find((s) => s.points === null) ?? null;
+}
+
 /** Speicher für das Blatt des Tages eines Spiels; jedes Spiel hat seinen eigenen. */
-export function dailyStore<T extends { game: { actions: unknown[] } }, Saved, S extends { points: number }>(o: DailyGame<T, Saved, S>) {
-  const tableKey = `${o.key}.table.v1`;
-  const resultsKey = `${o.key}.results.v1`;
-  const results = (): DailyResult<S>[] => {
-    const raw = readJson<unknown>(resultsKey);
-    return Array.isArray(raw) ? (raw as DailyResult<S>[]).filter((r) => r && typeof r.day === 'string' && typeof r.points === 'number') : [];
-  };
+export function dailyStore<T extends { game: { actions: unknown[] } }, Saved, S extends { points: number }, G extends DailyGameId = DailyGameId>(o: DailyGame<T, Saved, S, G>) {
+  const tableKey = tableKeyOf(o.game);
+  const resultsKey = resultsKeyOf(o.game);
+  const results = () => readResults<S>(o.game);
   const result = (day: string): DailyResult<S> | null => results().find((r) => r.day === day) ?? null;
   return {
     game: o.game,
@@ -77,4 +110,4 @@ export function dailyStore<T extends { game: { actions: unknown[] } }, Saved, S 
   };
 }
 
-export const doppelkopfDailyStore = dailyStore<Table, SavedTable, DailyScore>({ key: 'doppelkopf.daily', save: serializeTable, restore: restoreTable, score: dailyScore });
+export const doppelkopfDailyStore = dailyStore<Table, SavedTable, DailyScore>({ game: 'doppelkopf', save: serializeTable, restore: restoreTable, score: dailyScore });

@@ -1,4 +1,4 @@
-// Eingefrorene Computer für das Skat-Blatt des Tages. Erzeugt von scripts/skat-tagescomputer.ts, nicht von Hand ändern.
+// Eingefrorene Computer für das Skat-Blatt des Tages. Erzeugt von scripts/tagescomputer.ts, nicht von Hand ändern.
 // packages/core/src/random.ts
 function createRng(seed) {
 	let a = seed >>> 0;

@@ -23,7 +23,7 @@ export interface HandRow {
 }
 
 /** Liste der gespeicherten Blätter eines Spiels. */
-export function HandList<H>({ load, open: openHand, onExit, onOpen }: { load: () => Promise<{ hands: HandRow[]; error: string | null }>; open: (id: string) => Promise<H>; onExit: () => void; onOpen: (at: 'spiel' | 'vergleich', hand: H) => void }) {
+export function HandList<H>({ load, open: openHand, onExit, onOpen, onReplay }: { load: () => Promise<{ hands: HandRow[]; error: string | null }>; open: (id: string) => Promise<H>; onExit: () => void; onOpen: (at: 'spiel' | 'vergleich', hand: H) => void; /** Knopf „Ansehen“ anbieten. */ onReplay?: (hand: H) => void }) {
   const server = serverBase();
   const [account, setAccount] = useState<Account | null>(handsAccount);
   const [list, setList] = useState<HandRow[] | null>(null);
@@ -77,6 +77,7 @@ export function HandList<H>({ load, open: openHand, onExit, onOpen }: { load: ()
                     <button className="primary" onClick={() => open('spiel', h.id)}>
                       Nochmal spielen
                     </button>
+                    {onReplay && <button onClick={() => attempt(async () => onReplay(await openHand(h.id)))}>Ansehen</button>}
                     {h.tries.length > 0 && <button onClick={() => open('vergleich', h.id)}>Vergleich</button>}
                     <button onClick={() => setAsking(h.id)}>Löschen</button>
                   </>
