@@ -200,7 +200,7 @@ export function statsPage(days: StatsDay[], totals: Record<string, number>, erro
     .join('');
   return adminPage('Nutzung', 900, STATS_CSS, `
 <h1>Nutzung</h1>
-<nav><a href="/stats">Nutzung</a><a href="/errors">Fehlerberichte</a></nav>
+<nav><a href="/stats">Nutzung</a><a href="/errors">Fehlerberichte</a><a href="/feedback">Meldungen und Wünsche</a></nav>
 <p class="muted">Nur Zähler je Tag (UTC), ohne Geräte-Kennung, Namen oder IP-Adresse. Wer die Statistik in den Einstellungen abschaltet, fehlt hier.</p>
 <div class="tiles">
 ${tile('Aktive Geräte heute', days[0]?.counts['aktiv:tag'] ?? 0)}

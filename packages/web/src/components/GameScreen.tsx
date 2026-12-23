@@ -35,7 +35,7 @@ import { Scores } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
 import { QuitAlone, QuitVote } from './QuitVote';
 import { ShareButton } from './Share';
-import { sharedFromTable } from '../share';
+import { encodeShared, sharedFromTable } from '../share';
 import { Trick } from './TrickArea';
 import { UpdateHint } from './UpdateHint';
 import { TableRulesIntro } from './TableRules';
@@ -306,6 +306,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
         </div>
       ) : null;
 
+  // Einer Fehlermeldung lässt sich das Spiel beilegen, sobald dieses Gerät alle Karten kennt. Festgehalten wird der Stand beim Öffnen.
+  const feedbackGame = !tutorial && (!ctl.remote || g.phase === 'finished') ? () => encodeShared(sharedFromTable(table)) : undefined;
+
   const pickLevel = !tutorial && !daily && !ctl.remote && !levelByVote(ctl, alone) ? changeLevel : undefined;
 
   return (
@@ -331,7 +334,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
         <div className="tools">
           {tools}
           <MuteButton />
-          <GearMenu>
+          <GearMenu gameCode={feedbackGame}>
             <button className="primary menu-settings" onClick={() => setSettingsOpen(true)}>
               Einstellungen
             </button>

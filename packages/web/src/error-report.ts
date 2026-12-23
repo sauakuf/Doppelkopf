@@ -28,6 +28,10 @@ export function setErrorContext(c: string) {
   context = c.slice(0, 120);
 }
 
+/** Die aktuelle Zusatzangabe (auch für Meldungen der Spieler, siehe feedback.ts). */
+export const errorContext = (): string => context;
+
+/** Der eigene Server, der Berichte und Meldungen annimmt; null, wenn keiner bekannt ist. */
 export function serverBase(): string | null {
   const beta = loadBeta();
   if (beta?.server && /^https?:\/\//.test(beta.server)) return normServer(beta.server);
