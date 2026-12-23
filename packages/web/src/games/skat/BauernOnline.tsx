@@ -1,6 +1,7 @@
 /** Bauernskat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useState } from 'react';
 import { type BauernSeat, otherBauernSeat } from '@doppelkopf/skat-engine';
+import { useRoundLog } from '../../erfolge-log';
 import { AwayBar, ClientNetNote, HostNetNote } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
@@ -82,6 +83,7 @@ export function BauernOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () =
 /** Der Tisch aus Sicht von Teilnehmer `me`, gleich für Gastgeber und Mitspieler. */
 function OnlineBoard({ t, me, ready, waiting, onMore, ...board }: { t: OnlineBauernTable; me: BauernSeat; ready: number[]; waiting: boolean; onMore: (games: number) => void } & Pick<BauernBoardProps, 'act' | 'onNext' | 'deck'>) {
   const opponent = t.players[otherBauernSeat(me)]!.name;
+  useRoundLog(t.history.length, opponent);
   return (
     <BauernBoard
       {...board}

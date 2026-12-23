@@ -27,6 +27,8 @@ export interface Party {
   results: string[];
   done: boolean;
   tally: Tally[];
+  /** Zwischenstand je Teilnehmer, mehr ist besser (für die Erfolge, steht nicht im Archiv). */
+  standing?: readonly number[];
 }
 
 export interface PartyEntry extends Party {
@@ -54,7 +56,8 @@ export function recordParty(game: StatGame, p: Party, online: boolean, now = new
   const all = loadParties(game);
   const old = all.find((e) => e.id === p.id);
   if (old && (old.games > p.games || (old.games === p.games && old.done === p.done))) return;
-  const entry: PartyEntry = { ...p, id: p.id, online, t: now.toISOString() };
+  const { standing: _, ...rest } = p;
+  const entry: PartyEntry = { ...rest, id: p.id, online, t: now.toISOString() };
   writeJson(keyOf(game), [entry, ...all.filter((e) => e !== old)].slice(0, ARCHIVE_MAX));
 }
 

@@ -1,5 +1,5 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type GameAction, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
@@ -22,11 +22,18 @@ import { SkatBoard } from './SkatScreen';
 import { RoundsField, SkatLevelSelect, ROUND_CHOICES, SkatRulesEditor, VariantChoice, loadSetup } from './SkatSetup';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 import { type OnlineSkatTable, SkatHostCore, maxHumans, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from './skat-online';
+import { ErfolgeButton } from '../../components/ErfolgeButton';
+import { logSkatErfolge } from '../../erfolge-log';
 import { listId, recordSkatList } from './skat-stats';
 import { SkatStats } from './SkatStats';
 
-/** Beendete Online-Liste in die eigene Statistik übernehmen (einmal je Liste; Zuschauer haben nicht mitgespielt). */
+/** Erfolge nach jedem Spiel zählen, die beendete Online-Liste in die eigene Statistik übernehmen (einmal je Liste; Zuschauer haben nicht mitgespielt). */
 function useRecordList(t: OnlineSkatTable, me: number, code: string) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (me >= 0) logSkatErfolge(t.session, me, t.levels, first.current, true);
+    first.current = false;
+  }, [t.session.games.length, t.session.finished]);
   useEffect(() => {
     if (t.session.finished && me >= 0) recordSkatList(t.session, me, t.levels, true, `online:${code}:${listId(t.session)}`);
   }, [t.session.finished]);
@@ -66,6 +73,7 @@ export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, on
               </>
             )}
             {menu}
+            <ErfolgeButton />
             <button onClick={onLeave}>{leaveLabel}</button>
           </GearMenu>
         </div>

@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useState } from 'react';
+import { useRoundLog } from '../../erfolge-log';
 import {
   type BauernAction,
   type BauernKind,
@@ -53,6 +54,7 @@ function StackView({ st, show, deck, onPlay, playable, dim }: { st: Stack; show:
 /** Bauernskat gegen den Computer an diesem Gerät. */
 export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }: { table: BauernTable; setTable: (t: BauernTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew: () => void }) {
   useBotLoop(table, paused, bauernBotMove, (a) => setTable(bauernAct(table, a)), (t) => bauernDelay(t.game) * tempo);
+  useRoundLog(table.history.length, null);
   useLastCard(table, paused, bauernLastCard, (a) => setTable(bauernAct(table, a)));
   return (
     <BauernBoard

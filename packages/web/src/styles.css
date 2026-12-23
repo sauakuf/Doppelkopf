@@ -1346,3 +1346,51 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .stats .year-bar { min-width: 0; }
   .year-bar .track { display: none; }
 }
+
+/* Erfolge als Sammelkarten */
+.dialog:has(.erfolge) { width: min(820px, 100%); }
+.erfolge h3 { margin: 18px 0 8px; }
+.ek-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.25rem), 1fr)); gap: 12px; }
+.ek-btn { position: relative; display: flex; padding: 0; border: 0; border-radius: 14px; }
+.dialog button.ek-btn { background: none; }
+.ek-btn .ek { flex: 1; }
+.ek { --r: #5f6670; --r-soft: #e4e6e9; display: flex; flex-direction: column; box-sizing: border-box; border: 4px solid var(--r); border-radius: 14px; overflow: hidden; background: #fffdf6; color: #221d14; text-align: center; font-size: 0.9375rem; line-height: 1.25; }
+.r-uncommon { --r: #25733d; --r-soft: #dcefdd; }
+.r-rare { --r: #235f9f; --r-soft: #d9e7f6; }
+.r-epic { --r: #6d35a3; --r-soft: #e9dcf5; }
+.r-legendary { --r: #8a5a00; --r-soft: #fbe6ae; }
+.ek-name { padding: 6px 6px 4px; font: 700 1.1875rem/1.1 'Alegreya SC', Georgia, serif; overflow-wrap: anywhere; min-height: 2.2em; display: flex; align-items: center; justify-content: center; }
+.ek-art { display: grid; place-items: center; height: 96px; background: var(--r-soft); overflow: hidden; }
+.r-epic .ek-art, .r-legendary .ek-art { background: radial-gradient(circle at 50% 45%, #fff 0, var(--r-soft) 45%, color-mix(in srgb, var(--r) 45%, var(--r-soft)) 100%); }
+.ek-art img { grid-area: 1 / 1; height: 78px; width: auto; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); transform: translateX(calc(var(--i) * 20px)) rotate(calc(var(--i) * 9deg)); transform-origin: 50% 90%; }
+.ek-art b { font: 700 4rem/1 'Alegreya SC', Georgia, serif; color: var(--r); }
+.ek-art b.long { font-size: 3.25rem; }
+.ek-text { flex: 1; padding: 8px 8px 6px; }
+.ek-foot { padding: 4px 6px; background: var(--r); color: #fff; font-weight: 700; }
+.ek-dots { margin-right: 6px; font-size: 0.75em; letter-spacing: 1px; }
+.ek-next { padding: 5px 8px 6px; font-size: 0.875rem; }
+.ek-bar { display: block; height: 6px; margin-bottom: 3px; border-radius: 3px; background: rgba(34, 29, 20, 0.15); overflow: hidden; }
+.ek-bar i { display: block; height: 100%; background: var(--r); }
+.ek.locked { border-style: dashed; background: #f1ecdf; }
+.ek.locked .ek-art { filter: grayscale(1) opacity(0.45); }
+.ek-new { position: absolute; top: -6px; right: -6px; padding: 2px 8px; border-radius: 999px; background: #a5321f; color: #fff; font-weight: 700; font-size: 0.875rem; }
+.ek-detail { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.ek-detail > .ek { width: 180px; margin: 0 auto; }
+.ek-detail ul { flex: 1 1 200px; list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ek-detail li { display: grid; gap: 2px; justify-items: start; }
+.ek-chip { padding: 1px 8px; border: 2px solid var(--r, #5f6670); border-radius: 999px; color: var(--r, #5f6670); }
+.ek-detail li.got .ek-chip { background: var(--r, #5f6670); color: #fff; }
+.ek-toast { position: fixed; z-index: 60; left: 50%; translate: -50% 0; top: calc(10px + env(safe-area-inset-top)); width: max-content; max-width: min(460px, calc(100vw - 24px)); box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 14px; padding: 12px; border-radius: 16px; background: #f6efdf; color: #221d14; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); animation: ek-in 0.4s ease-out; }
+.ek-toast .ek { width: 118px; grid-row: span 2; }
+.ek-toast .ek-text, .ek-toast .ek-name { display: none; }
+.ek-toast-text { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.ek-toast-text:first-child, .ek-toast-text:first-child + .ek-toast-tools { grid-column: 1 / -1; }
+.ek-toast-text b { font-size: 1.125rem; }
+.ek-toast-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.ek-toast button { background: #fff; color: #221d14; border-color: rgba(34, 29, 20, 0.3); }
+.ek-toast button.primary { background: #1d5537; border-color: #1d5537; color: #f3ead7; }
+@keyframes ek-in { from { opacity: 0; transform: translateY(-24px) rotate(-3deg); } }
+.noanim .ek-toast { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ek-toast { animation: none; } }
+[data-profile='kontrast'] .ek, [data-profile='kontrast'] .ek.locked { background: #fff; color: #000; }
+[data-profile='kontrast'] .ek-toast { background: #fff; color: #000; border: 3px solid #ffd60a; }

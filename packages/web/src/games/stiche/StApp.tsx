@@ -1,5 +1,6 @@
 /** „Stiche ansagen“ gegen den Computer an diesem Gerät, mit eigener Kopfzeile. */
 import { useContext, useEffect, useState } from 'react';
+import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { coursePlan, matchFinished, topCards } from '@doppelkopf/stiche-engine';
 import { Check } from '../../components/Field';
@@ -56,6 +57,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
             <button onClick={() => setOpen('setup')}>Neue Partie</button>
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
+            <ErfolgeButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
           </GearMenu>

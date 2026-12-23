@@ -13,7 +13,7 @@ export function schwimmenParty(m: Match & { standIns?: number[] }, me = 0): Part
   // Wer ausgeschieden ist, hat seinen Platz schon, auch wenn die anderen noch spielen.
   const tally = m.players.map((_, p): Tally => ({ ...m.counts?.[p], ...(place[p] ? { partien: 1, erster: place[p] === 1 ? 1 : 0, plaetze: place[p]! } : {}) }));
   const results = m.players.map((p, i) => (place[i] ? `Platz ${place[i]}` : isAlive(p) ? `${p.lives} Leben` : ''));
-  return { id: m.counts && m.id, keys: partyKeys(m.players, me, m.standIns ?? [], (i) => m.players[i]!.level), games, results, done, tally };
+  return { id: m.counts && m.id, keys: partyKeys(m.players, me, m.standIns ?? [], (i) => m.players[i]!.level), games, results, done, tally, standing: m.players.map((p) => (isAlive(p) ? p.lives : -1)) };
 }
 
 const COLUMNS: StatColumn[] = [

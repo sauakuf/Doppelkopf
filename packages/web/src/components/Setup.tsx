@@ -16,7 +16,7 @@ export const LEVEL_LABEL: Record<BotLevel, string> = {
   mittel: 'Geübt',
   schwer: 'Könner',
   profi: 'Meister',
-  gott: 'Gott',
+  gott: 'Halbgott',
 };
 const LEVEL_TEXT: Record<BotLevel, string> = {
   random: 'legt eine zufällige erlaubte Karte',

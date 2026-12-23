@@ -46,7 +46,7 @@ export function searchText(item: { title: string; keys?: string; group?: Setting
 }
 
 const COMMON_SEARCH = { title: 'Häufig', keys: 'ton toene sound schrift schriftgroesse text gross' };
-const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer profi gott' };
+const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer profi halbgott gott' };
 
 const INSTALL_SEARCH = { title: 'Als App installieren', keys: 'app installation startbildschirm home bildschirm offline handy' };
 

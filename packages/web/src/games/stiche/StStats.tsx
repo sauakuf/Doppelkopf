@@ -25,7 +25,7 @@ export function stParty(t: StTable, me = 0): Party {
     }
     return c;
   });
-  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.players[i]!.level), games: t.history.length, results: t.totals.map(points), done, tally };
+  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.players[i]!.level), games: t.history.length, results: t.totals.map(points), done, tally, standing: t.totals };
 }
 
 const perGame = (f: string) => (t: Tally) => decimal(count(t, f) / count(t, 'spiele')).replace('-', '−');
