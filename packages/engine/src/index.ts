@@ -15,3 +15,4 @@ export * from './stats.js';
 export * from './rating.js';
 export * from './revoke-bot.js';
 export * from './armut-review.js';
+export * from './round-facts.js';

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ErfolgeButton } from '../../components/ErfolgeButton';
+import { logSkatErfolge } from '../../erfolge-log';
 import { StammtischButton } from '../../components/StammtischButton';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
@@ -42,6 +44,11 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
   const [inDaily, setInDaily] = useState(false);
   const [tutorial, setTutorial] = useState<number | null>(() => (seenBefore(TUTORIAL_SEEN) ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
   useEffect(() => saveSkatTable(skat), [skat]);
+  const firstLog = useRef(true);
+  useEffect(() => {
+    if (skat) logSkatErfolge(skat.session, 0, skat.levels, firstLog.current, false);
+    firstLog.current = false;
+  }, [skat?.session.games.length, skat?.session.finished]);
   // Beendete Liste in Statistik und Rangliste (einmal je Liste).
   useEffect(() => {
     if (skat?.session.finished) recordSkatList(skat.session, 0, skat.levels, false, 'lokal:' + listId(skat.session));
@@ -79,6 +86,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
                 <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
                 <button onClick={onOnline}>Online spielen</button>
                 <StammtischButton />
+                <ErfolgeButton />
                 {game === 'skat' && <button onClick={() => setInDaily(true)}>Blatt des Tages</button>}
                 {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
               </>

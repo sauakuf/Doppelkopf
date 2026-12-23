@@ -1,4 +1,6 @@
+import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { useRoundLog } from '../../erfolge-log';
 import {
   type BauernAction,
   type BauernKind,
@@ -66,6 +68,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, onNew }
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
   useBotLoop(table, waiting, bauernBotMove, (a) => setTable(bauernAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, bauernDelay(t.game) * tempo));
+  useRoundLog(table.history.length, null);
   useLastCard(table, waiting, bauernLastCard, (a) => setTable(bauernAct(table, a)));
   return (
     <BauernBoard
@@ -218,6 +221,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
   const [more, setMore] = useState(6);
   return (
     <div className="row">
+      <NeueErfolgeButton />
       <button className="primary" autoFocus onClick={onNew}>
         Neue Partie
       </button>

@@ -59,7 +59,7 @@ export function setMuted(on: boolean): void {
 }
 
 /** Tonausgabe, beim ersten Gebrauch gestartet. Wirft, wenn es keine gibt. */
-function audio(): AudioContext {
+export function audio(): AudioContext {
   ctx ??= new AudioContext();
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;

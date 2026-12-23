@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { GameSettingsDialog } from '../GameSettingsDialog';
@@ -52,6 +53,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
             </button>
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
+            <ErfolgeButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setRules(true)}>Regeln lernen</button>
             {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}

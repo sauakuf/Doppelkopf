@@ -12,6 +12,7 @@ import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { useWatchLog } from '../../erfolge-log';
 import { usePartyStats } from '../PartyStats';
 import { SkatOnlineFrame } from '../skat/SkatOnline';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
@@ -97,6 +98,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onMore, 
   const [prefs] = useSkatPrefs();
   const [help, setHelp] = useState(false);
   const [stats, setStats] = useState(false);
+  useWatchLog(t.history.length, me < 0);
   usePartyStats('maumau', me >= 0 ? mauParty(t, me) : null, true);
   return (
     <SkatOnlineFrame {...frame} title="Mau-Mau" code={chip} notes={<WatchersNote info={watch.info} players={t.players} me={me} />} menu={<><button onClick={() => setStats(true)}>Statistik</button><button onClick={() => setHelp(true)}>Regeln lernen</button>{watch.menu}</>}>

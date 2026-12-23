@@ -1,5 +1,7 @@
 /** Mau-Mau gegen Computer an diesem Gerät, mit eigener Kopfzeile und eigenem Spielstand. */
+import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { useContext, useEffect, useState } from 'react';
+import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { Select } from '../../components/Field';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
@@ -46,6 +48,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
             <button onClick={() => setOpen('setup')}>Neue Partie</button>
             <button onClick={onOnline}>Online spielen</button>
             <StammtischButton />
+            <ErfolgeButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
           </GearMenu>
@@ -92,6 +95,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
   const [more, setMore] = useState<number>(5);
   return (
     <div className="row">
+      <NeueErfolgeButton />
       <button className="primary" autoFocus onClick={onNew}>
         Neue Partie
       </button>

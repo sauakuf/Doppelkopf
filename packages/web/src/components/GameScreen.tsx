@@ -43,6 +43,7 @@ import { CardMark } from './CardMark';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
+import { logErfolge, useWatchLog } from '../erfolge-log';
 import { logSession } from '../year';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
@@ -120,6 +121,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
+  useWatchLog(table.session.games.length, spectator);
   useYearLog(ctl.table, !tutorial && !daily && !spectator);
   useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'), spectator);
   useEffect(() => {
@@ -563,12 +565,16 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   );
 }
 
-/** Hält jede Partie für den Jahresrückblick fest: nach jedem Spiel und am Rundenende, lokal und online. */
+/** Hält jede Partie für Erfolge und Jahresrückblick fest: nach jedem Spiel und am Rundenende, lokal und online. */
 function useYearLog(table: TableControl['table'], on: boolean) {
   const s = table.session;
   const first = useRef(true);
   useEffect(() => {
-    if (on) logSession(s, table.me ?? 0, first.current);
+    if (on) {
+      // Erst die Erfolge: Beim allerersten Mal übernehmen sie den Rückblick, so wie er vor diesem Spiel war.
+      logErfolge(s, table.me ?? 0, first.current);
+      logSession(s, table.me ?? 0, first.current);
+    }
     first.current = false;
   }, [s.games.length, s.finished, on]);
 }

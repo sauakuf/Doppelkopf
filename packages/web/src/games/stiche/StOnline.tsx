@@ -14,6 +14,7 @@ import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { useWatchLog } from '../../erfolge-log';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
@@ -97,6 +98,7 @@ export function StOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => vo
 function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; t: StTable; me: number; watch: WatchProps; code: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [open, setOpen] = useState<'settings' | 'sheet' | 'rules' | 'stats' | null>(null);
   const [prefs] = useSkatPrefs();
+  useWatchLog(t.history.length, me < 0);
   usePartyStats('stiche', me >= 0 ? stParty(t, me) : null, true);
   return (
     <div className="app skat-app" data-cards={prefs.cardSize}>

@@ -1,0 +1,349 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { DEFAULT_TABLE_SETTINGS, type Contract, type SeatFacts, type SessionState, createSession } from '@doppelkopf/engine';
+import { DEFAULT_SKAT_TABLE_SETTINGS, createSession as createSkat, type SessionState as SkatSession } from '@doppelkopf/skat-engine';
+import { League } from '../../../server/league';
+import { openSqlite } from '../../../server/sqlite-node';
+import { saveAccount } from '../src/account';
+import { Erfolge } from '../src/components/Erfolge';
+import { ERFOLGE, addTo, award, cleanData, emptyData, longestStreak, merge, reached, total } from '../src/erfolge';
+import { logErfolge, logPartyErfolge, logSkatErfolge, useWatchLog } from '../src/erfolge-log';
+import { loadErfolge, onUnlock } from '../src/erfolge-store';
+import type { Tally } from '../src/games/party-stats';
+import { stParty } from '../src/games/stiche/StStats';
+import type { StTable } from '../src/games/stiche/st-table';
+import { putYearRounds } from '../src/year';
+import { daysBefore, dailyDay } from '../src/daily';
+
+/** Was `roundFacts` für ein Spiel liefert, steht hier im Bericht selbst: So lassen sich seltene Fälle stellen. */
+vi.mock('@doppelkopf/engine', async (load) => ({ ...(await load<object>()), roundFacts: (r: { facts?: unknown }) => r.facts ?? null }));
+
+beforeEach(() => localStorage.clear());
+
+const got = () => Object.keys(loadErfolge().data.got).sort();
+const n = (key: string) => total(loadErfolge().data, key);
+
+interface Deal {
+  scores?: number[];
+  contract?: Contract;
+  mine?: Partial<SeatFacts>;
+  schweine?: string[];
+}
+let deck = 0;
+function table(level = 'gott', names = ['Du']): SessionState {
+  return createSession(names, { ...DEFAULT_TABLE_SETTINGS, playerCount: names.length, rounds: 4 }, { levels: [level, level, level] as never });
+}
+/** Hängt ein Spiel an, in dem Teilnehmer 0 auf Sitz 0 sitzt. */
+function add(s: SessionState, d: Deal = {}): SessionState {
+  const scores = d.scores ?? [1, 1, -1, -1];
+  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, schweine: [], announced: -1, ...d.mine }] };
+  const report = { initialHands: [[`k${deck++}`]], contract: d.contract ?? { type: 'normal' }, actions: [], result: { scoring: 'normal', scores, items: [], winner: 're', parties: ['re', 're', 'kontra', 'kontra'] }, facts };
+  return { ...s, games: [...s.games, { report: report as never, seatPlayers: [0, 1, 2, 3] }], totals: s.totals.map((t, i) => t + scores[i]!) };
+}
+const end = (s: SessionState): SessionState => ({ ...s, finished: true });
+const log = (s: SessionState, first = false, now?: Date) => logErfolge(s, 0, first, now);
+
+describe('Karten', () => {
+  it('haben eindeutige Namen und aufsteigende Stufen', () => {
+    expect(new Set(ERFOLGE.map((e) => e.id)).size).toBe(ERFOLGE.length);
+    expect(new Set(ERFOLGE.map((e) => e.name)).size).toBe(ERFOLGE.length);
+    for (const e of ERFOLGE) {
+      const ns = e.tiers.map(([x]) => x);
+      expect(ns).toEqual([...ns].sort((a, b) => a - b));
+      expect(e.tiers.every(([, r]) => r)).toBe(true);
+    }
+    // tills Vorgabe für Füchse in einem Spiel.
+    expect(ERFOLGE.find((e) => e.id === 'treibjagd')!.tiers).toEqual([[1, 'common'], [2, 'uncommon'], [3, 'rare'], [5, 'epic'], [7, 'legendary']]);
+  });
+
+  it('vergibt jede Stufe einmal und meldet nur die höchste neue', () => {
+    const d = { ...emptyData(), best: { fuechse: 3 } };
+    const one = award(d, 5);
+    expect(one.fresh).toEqual([{ id: 'treibjagd', tier: 2 }]);
+    expect(award(one.data, 9)).toEqual({ data: one.data, fresh: [] });
+    expect(reached(one.data, ERFOLGE.find((e) => e.id === 'treibjagd')!)).toBe(3);
+  });
+
+  it('Tage in Folge auch über Monatsgrenzen', () => {
+    expect(longestStreak(['2026-12-30', '2027-01-01', '2026-12-31', '2027-01-03'])).toBe(3);
+    expect(longestStreak([])).toBe(0);
+  });
+});
+
+describe('Zusammenführen', () => {
+  it('zählt je Gerät einmal, egal wie oft und in welcher Reihenfolge', () => {
+    const a = addTo({ ...emptyData(), counts: { a: { runden: 5 } }, best: { fuechse: 2 }, got: { 'hundert:0': 20 } }, 'tage', ['2026-12-01']);
+    const b = addTo({ ...emptyData(), counts: { b: { runden: 3 }, a: { runden: 4 } }, best: { fuechse: 1 }, got: { 'hundert:0': 10 } }, 'tage', ['2026-12-02']);
+    const ab = merge(a, b);
+    expect(total(ab, 'runden')).toBe(8);
+    expect(ab.best).toEqual({ fuechse: 2, serie: 2 });
+    expect(ab.got).toEqual({ 'hundert:0': 10 });
+    expect(merge(ab, a)).toEqual(ab);
+    expect(merge(b, a)).toEqual(ab);
+  });
+
+  it('verwirft Unsinn', () => {
+    expect(cleanData(null)).toEqual(emptyData());
+    expect(cleanData({ counts: { a: { runden: 'x', ok: 2, minus: -1 }, 'böse <b>': {} }, sets: { soli: ['karo', 3, 'x'.repeat(99)] }, best: [1], got: { 'a:0': null } })).toEqual({ counts: { a: { ok: 2 } }, best: {}, sets: { soli: ['karo'] }, got: {} });
+  });
+});
+
+describe('Doppelkopf zählen', () => {
+  it('jedes Spiel einmal, Füchse je Spiel und insgesamt', () => {
+    let s = add(table(), { mine: { foxes: 2 } });
+    log(s);
+    log(s);
+    s = add(s, { mine: { foxes: 1 } });
+    log(s);
+    log(add(table(), { mine: { foxes: 1 } }));
+    expect(n('fuechse')).toBe(4);
+    expect(n('beideFuechse')).toBe(1);
+    expect(n('runden')).toBe(3);
+    expect(loadErfolge().data.best.fuechse).toBe(3);
+    expect(got()).toEqual(['jaeger:0', 'lauf:0', 'treibjagd:0', 'treibjagd:1', 'treibjagd:2']);
+  });
+
+  it('Punktlandung mit 120 und 121, Knapp daneben nur verloren mit 120', () => {
+    let s = table();
+    for (const [scores, eyes] of [[[1, 1, -1, -1], 120], [[1, 1, -1, -1], 121], [[1, 1, -1, -1], 122], [[-1, -1, 1, 1], 120], [[-1, -1, 1, 1], 119]] as const) s = add(s, { scores: [...scores], mine: { eyes } });
+    log(s);
+    expect([n('punktlandung'), n('daneben')]).toEqual([2, 1]);
+  });
+
+  it('Soli, stille Hochzeit, Ansagen, Schweine und Armut', () => {
+    const lost = [-1, -1, 1, 1];
+    const armut = (partner: number | null) => ({ type: 'armut', poor: 0, partner, cardCount: 3 }) as Contract;
+    const solo = (kind: string, soloist = 0) => ({ type: 'solo', soloist, kind, pflicht: false, vorgefuehrt: false }) as Contract;
+    let s = table();
+    for (const d of [
+      { contract: solo('koehler') }, { contract: solo('damen') }, { contract: solo('buben', 1) }, { contract: solo('asse'), scores: [-3, 1, 1, 1] },
+      { contract: { type: 'stille-hochzeit', soloist: 0 } as Contract },
+      { mine: { announced: 2 } }, { mine: { announced: 4 } }, { mine: { announced: 4 }, scores: lost },
+      { mine: { schweine: ['schwein'] }, schweine: ['schwein', 'superschwein', 'hyperschwein', 'wildsau'] }, { mine: { schweine: ['schwein'] }, scores: lost },
+      { contract: armut(1), scores: lost }, { contract: armut(1) }, { contract: armut(null), scores: lost },
+    ] as Deal[]) s = add(s, d);
+    log(s);
+    expect(loadErfolge().data.sets.soli).toEqual(['damen', 'koehler']);
+    expect(['koehler', 'stille', 'schwein', 'wildsau', 'armut'].map(n)).toEqual([1, 1, 1, 1, 1]);
+    expect(loadErfolge().data.best).toMatchObject({ klappe: 4, solist: 2 });
+  });
+
+  it('Lauf über mehrere Spiele, unterbrochen nur von einer nicht gewonnenen Runde', () => {
+    const lost = { scores: [-1, -1, 1, 1] };
+    log([{}, lost, {}, {}].reduce<SessionState>(add, table()));
+    expect(loadErfolge().data.best.lauf).toBe(2);
+    let s = table();
+    for (const d of [{}, {}, lost, {}]) {
+      s = add(s, d);
+      log(s);
+    }
+    expect(loadErfolge().data.best.lauf).toBe(4);
+    expect(loadErfolge().run).toBe(1);
+  });
+
+  it('Karlchen und Soli zählen je Spiel, „Schwarz“ im Solo ist die höchste Klappe, Eiskalt mit genau 121', () => {
+    const solo = { type: 'solo', soloist: 0, kind: 'damen', pflicht: false, vorgefuehrt: false } as Contract;
+    let s = add(table(), { mine: { karlchen: true }, contract: solo });
+    log(s);
+    s = add(add(s, { mine: { karlchen: true } }), { contract: solo, mine: { announced: 4, eyes: 121 } });
+    log(s);
+    log(add(table(), { mine: { karlchen: true, eyes: 121 }, contract: solo, scores: [-3, 1, 1, 1] }));
+    expect(loadErfolge().data.best).toMatchObject({ karlchen: 2, solist: 2, klappe: 5 });
+    expect(n('eiskalt')).toBe(1);
+  });
+
+  it('Phönix: größter Rückstand auf den Führenden, nur nach einem gewonnenen Spiel', () => {
+    const run = (last: number) => end([[-6, 2, 2, 2], [-6, 6, 0, 0], [last, -9, -9, -9]].reduce((s, scores) => add(s, { scores }), table()));
+    log(run(3));
+    expect(loadErfolge().data.best.phoenix).toBeUndefined();
+    log(run(27));
+    expect(loadErfolge().data.best.phoenix).toBe(20);
+    expect(got()).toEqual(expect.arrayContaining(['phoenix:0', 'phoenix:1', 'phoenix:2']));
+  });
+
+  it('Nachteule: ganzes Spiel zwischen 3 und 5 Uhr beendet, nicht erst beim Laden bemerkt', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 5, h, m);
+    log(end(add(table())), false, at(2, 59));
+    log(end(add(table())), false, at(5));
+    log(end(add(table())), true, at(4));
+    log({ ...end(add(table())), endedEarly: true }, false, at(4));
+    expect(n('nachteule')).toBe(0);
+    log(end(add(table())), false, at(4, 59));
+    expect(n('nachteule')).toBe(1);
+  });
+
+  it('Von ganz unten und Gottgleich: nur ganze, gewonnene Spiele, einmal je Spiel', () => {
+    const back = [[-3, 1, 1, 1], [-3, 1, 1, 1], [9, -3, -3, -3], [9, -3, -3, -3]];
+    const run = (level: string) => back.reduce((s, scores) => add(s, { scores }), table(level));
+    log(run('gott'));
+    expect([n('unten'), n('halbgott')]).toEqual([0, 0]);
+    const s = end(run('gott'));
+    log(s);
+    log(s);
+    log({ ...add(s), finished: true });
+    expect([n('unten'), n('halbgott')]).toEqual([1, 1]);
+    log(end(run('profi')));
+    log({ ...end(run('gott')), endedEarly: true });
+    expect([n('unten'), n('halbgott'), n('superhuman')]).toEqual([3, 1, 1]);
+  });
+
+  it('ein zeitweise schwächerer Computer zählt nicht als „Gott“', () => {
+    const s = add(table('schwer'));
+    log(s);
+    log(end({ ...add(add(s)), players: table('gott').players }));
+    expect(n('halbgott')).toBe(0);
+  });
+
+  it('zählt vom Computer vertretene Spiele nicht und online nur, was dieses Gerät miterlebt', () => {
+    const s = add(add(table('mittel', ['Till', 'Anna']), { mine: { foxes: 1 } }));
+    log(s, true);
+    expect(n('runden')).toBe(0);
+    const later = { ...add(add(s, { mine: { foxes: 1 } }), { mine: { foxes: 2 } }), standInGames: [1, 0, 0, 0] };
+    log(later);
+    expect([n('runden'), n('fuechse')]).toEqual([1, 1]);
+    expect(loadErfolge().data.sets.freunde).toHaveLength(1);
+    expect(JSON.stringify(loadErfolge())).not.toMatch(/anna/i);
+  });
+
+  it('übernimmt beim ersten Mal den Jahresrückblick, ohne etwas doppelt zu zählen', () => {
+    const s = add(add(table(), { contract: { type: 'solo', soloist: 0, kind: 'damen', pflicht: true, vorgefuehrt: false } }));
+    const seen: boolean[] = [];
+    const off = onUnlock((_, past) => seen.push(past));
+    putYearRounds([
+      { id: 'alt', t: '2026-12-01T18:00:00Z', names: ['Till', 'Anna', 'X', 'Y'], me: 0, bots: [null, null, 'gott', 'gott'], rounds: 1, games: Array.from({ length: 100 }, () => ({ s: 0, r: 1, k: 'solo' as const, solo: 'koehler' as const, by: 0, pts: [3, -1, -1, -1], re: [0], win: 're' as const })) },
+      { id: 'bericht', t: '2025-12-01T18:00:00Z', names: ['Till', 'Anna', 'X', 'Y'], me: 0, bots: [null, null, null, null], rounds: 1, est: 'bericht', games: [{ s: 0, r: 1, k: 'stille', by: 0, pts: [3, -1, -1, -1], re: [0], win: 're' }] },
+    ]);
+    log(s);
+    off();
+    expect([n('runden'), n('koehler'), n('stille')]).toEqual([102, 100, 0]);
+    expect(loadErfolge().data.sets.soli).toEqual(['damen', 'koehler']);
+    expect(seen[0]).toBe(true);
+  });
+
+  it('sieben Tage in Folge', () => {
+    for (let d = 1; d <= 7; d++) log(add(table()), false, new Date(2026, 11, d, 20));
+    expect(got()).toContain('stammgast:0');
+  });
+});
+
+describe('Skat und die anderen Spiele', () => {
+  const skat = (results: object[], done = true): SkatSession => {
+    const s = createSkat(['Du'], { ...DEFAULT_SKAT_TABLE_SETTINGS, playerCount: 1 });
+    const games = results.map((r) => ({ seatPlayers: [0, 1, 2], report: { initialHands: [], initialSkat: [`s${deck++}`], result: { type: 'spiel', soloist: 0, won: true, bid: 18, matadors: 1, scores: [50, 0, 0], ...r } } }));
+    return { ...s, games: games as never, finished: done, totals: [100, 0, 0] };
+  };
+  const decl = (kind: string, more = {}) => ({ declaration: { kind, hand: false, schneider: false, schwarz: false, ouvert: false, ...more } });
+
+  it('zählt nur eigene, gewonnene Alleinspiele', () => {
+    logSkatErfolge(
+      skat([decl('null', { ouvert: true, hand: true }), { ...decl('grand'), matadors: 4, bid: 72 }, { ...decl('grand'), matadors: -4 }, decl('herz', { hand: true, schneider: true }), { ...decl('null', { ouvert: true }), won: false }, { ...decl('grand'), matadors: 4, soloist: 1 }]),
+      0, ['gott', 'gott'], false, false,
+    );
+    expect(['ouvert', 'hand', 'grand4', 'schneider', 'skatGott', 'runden'].map(n)).toEqual([1, 2, 1, 1, 1, 6]);
+    expect(loadErfolge().data.best.gereizt).toBe(72);
+  });
+
+  it('Superhuman gegen Großmeister, Blasphemie gegen Gott, jeweils getrennt', () => {
+    const list = () => skat([decl('null')]);
+    logSkatErfolge(list(), 0, ['profi', 'profi'], false, false);
+    logSkatErfolge(list(), 0, ['profi', 'schwer'], false, false);
+    expect(got()).toEqual(['superhuman:0']);
+    logSkatErfolge(list(), 0, ['gott', 'gott'], false, false);
+    expect(['superhuman', 'skatGott', 'halbgott'].map(n)).toEqual([1, 1, 0]);
+  });
+
+  it('Hellseher und Phönix bei „Stiche ansagen“', () => {
+    const t = (hits: string) => {
+      const history = [...hits].map((h) => ({ bids: [1, 0], won: [h === 'x' ? 1 : 0, 0], scores: [0, 0], cards: 1, dealer: 0 }));
+      return { id: 'st', players: [{ name: 'Du', computer: false }, { name: 'C', computer: true, level: 'mittel' }], standIns: [], history, totals: [0, 0], plan: Array(20).fill(1) } as unknown as StTable;
+    };
+    const p = stParty(t('xx-xxxx-x'));
+    expect(p.exact).toBe(4);
+    logPartyErfolge(p, false, false);
+    logPartyErfolge({ ...p, id: 'zwei', games: 1, standing: [0, 80] }, false, false);
+    logPartyErfolge({ ...p, id: 'zwei', games: 2, standing: [90, 80], done: true, tally: [{ spiele: 2, erster: 1 }, {}] as Tally[] }, false, false);
+    expect(loadErfolge().data.best).toMatchObject({ hellseher: 4, phoenix: 16 });
+  });
+
+  it('Halbzeit in den anderen Spielen', () => {
+    const at = (games: number, standing: number[], done = false) => ({ id: 'p', keys: ['Du', 'Anna', 'Computer (mittel)'], games, results: [], done, standing, tally: [{ spiele: games, erster: done ? 1 : 0 }, {}, {}] as Tally[] });
+    [at(1, [0, 1, 1]), at(2, [0, 1, 1]), at(3, [2, 1, 1]), at(4, [3, 1, 1], true), at(4, [3, 1, 1], true)].forEach((p) => logPartyErfolge(p, false, true));
+    expect([n('unten'), n('runden')]).toEqual([1, 4]);
+    expect(loadErfolge().data.sets.freunde).toHaveLength(1);
+  });
+});
+
+describe('Zaungast', () => {
+  function Watch({ played, on }: { played: number; on: boolean }) {
+    useWatchLog(played, on);
+    return null;
+  }
+  it('zählt nur Runden, die man ganz gesehen hat', async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(document.createElement('div'));
+    const show = (played: number, on = true) => act(async () => root.render(<Watch played={played} on={on} />));
+    const counts: number[] = [];
+    for (const [played, on] of [[3, true], [4, true], [5, true], [5, true], [6, true], [0, true], [1, true], [2, false], [3, false], [3, true], [4, true], [5, true]] as const) {
+      await show(played, on);
+      counts.push(n('zaungast'));
+    }
+    expect(counts).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 4]);
+    await act(async () => root.unmount());
+  });
+
+  it('auch wer mit am Tisch saß und nie dran war', () => {
+    const s = add(add(table()));
+    logErfolge(end({ ...s, players: [...s.players, { name: 'Till', computer: false }], totals: [...s.totals, 0] }), 4, false);
+    expect([n('zaungast'), n('runden')]).toEqual([1, 0]);
+  });
+});
+
+describe('Konto und Server', () => {
+  it('jedes Konto hat auf dem Gerät seinen eigenen Stand; der bisherige gehört dem ersten', () => {
+    const acc = (id: string) => ({ server: 'https://x.example', id, name: id, secret: 's' });
+    log(add(table()));
+    saveAccount(acc('A'));
+    expect(n('runden')).toBe(1);
+    log(add(table()));
+    saveAccount(acc('B'));
+    expect(n('runden')).toBe(0);
+    saveAccount(acc('A'));
+    expect(n('runden')).toBe(2);
+  });
+
+  it('der Server führt Geräte zusammen', async () => {
+    const league = new League(openSqlite());
+    const { secret } = await league.createAccount('Till');
+    const sync = async (data: object) => ((await league.handle('erfolge', { secret, data })) as { data: ReturnType<typeof emptyData> }).data;
+    await sync({ ...emptyData(), counts: { a: { runden: 60 } } });
+    const d = await sync({ ...emptyData(), counts: { b: { runden: 50 } }, sets: { tagessiege: ['daily:2026-01-01'] } });
+    expect(total(d, 'runden')).toBe(110);
+    expect(d.sets.tagessiege).toBeUndefined();
+    await expect(league.handle('erfolge', { secret: 'FALSCHFALSCH', data: {} })).rejects.toThrow();
+  });
+
+  it('Tagessieger erst nach Ende des Tages und ab drei Teilnehmern', async () => {
+    const sql = openSqlite();
+    const league = new League(sql);
+    const [a, b, c] = await Promise.all(['A', 'B', 'C'].map((x) => league.createAccount(x)));
+    const today = dailyDay();
+    const put = (day: string, id: string, points: number) => sql.exec(`INSERT INTO daily (day, account, points, eyes, party, kind, t) VALUES (?, ?, ?, 1, 're', 'x', 1)`, day, id, points);
+    for (const back of [1, 2]) [a!, b!, c!].forEach((x, i) => put(daysBefore(today, back), x.id, i ? 1 : 5));
+    [a!, b!].forEach((x, i) => put(daysBefore(today, 3), x.id, i ? 1 : 5));
+    const wins = async (x: { secret: string }) => ((await league.handle('erfolge', { secret: x.secret, data: {} })) as { data: { sets: Record<string, string[]> } }).data.sets.tagessiege;
+    expect(await wins(a!)).toEqual([`daily:${daysBefore(today, 2)}`]);
+    expect(await wins(b!)).toBeUndefined();
+  });
+});
+
+it('die Sammlung zeigt alle Karten', () => {
+  log(add(table(), { mine: { foxes: 1 } }));
+  const html = renderToStaticMarkup(<Erfolge onClose={() => {}} />);
+  // Versteckte Karten verraten weder Namen noch Bedingung.
+  for (const e of ERFOLGE) expect(html.includes(e.name), e.name).toBe(!e.hidden);
+  expect(html.match(/\?\?\?/g)).toHaveLength(ERFOLGE.filter((e) => e.hidden).length);
+  expect(html).toContain(`1 von ${ERFOLGE.length} Karten`);
+});

@@ -74,7 +74,7 @@ export function putYearRounds(add: readonly YearRound[]): boolean {
 }
 
 /** Kurzes Kennzeichen eines Textes (FNV-1a, zweimal mit anderem Startwert). */
-function textId(text: string): string {
+export function textId(text: string): string {
   const h = (seed: number) => {
     let x = seed;
     for (let i = 0; i < text.length; i++) x = Math.imul(x ^ text.charCodeAt(i), 16777619);

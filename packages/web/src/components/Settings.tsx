@@ -2,6 +2,8 @@ import { type ReactNode, useState } from 'react';
 import { type Card } from '@doppelkopf/engine';
 import { type Prefs, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, TABLE_LAYOUTS } from '../prefs';
 import { REMINDER_SOUNDS, playReminderSound } from '../notify';
+import { RARITIES, RARITY_LABEL } from '../erfolge';
+import { playErfolgSound } from '../erfolge-sound';
 import { SIDE_SORTS } from '../sort';
 import { BASE, faceSrc } from '../table-info';
 import { Dialog } from './Dialog';
@@ -46,7 +48,7 @@ export function searchText(item: { title: string; keys?: string; group?: Setting
 }
 
 const COMMON_SEARCH = { title: 'Häufig', keys: 'ton toene sound schrift schriftgroesse text gross' };
-const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer profi gott' };
+const GAME_SEARCH = { title: 'Dieses Spiel', keys: 'tempo schnell langsam spielstaerke staerke computer gegner schwierigkeit level leicht mittel schwer profi halbgott gott' };
 
 const INSTALL_SEARCH = { title: 'Als App installieren', keys: 'app installation startbildschirm home bildschirm offline handy' };
 
@@ -436,6 +438,25 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
           <p className="small">{other ? 'Probieren:' : 'Je höher die Ansage und je mehr schon angesagt ist, desto stärker die Meldung. Probieren:'}</p>
           <DemoNotify visual={prefs.notifyVisual} sound={prefs.notifySound} short={!!other} />
           <p className="small">Alle Töne kurz aus: der Lautsprecher-Knopf oben am Tisch.</p>
+        </>
+      ),
+    },
+    {
+      id: 'erfolge',
+      group: 'ansagen',
+      title: 'Neue Erfolge',
+      keys: 'ton toene sound klang erfolg freigeschaltet achievement karte anhoeren',
+      body: (
+        <>
+          {check('erfolgSound', 'Klang, wenn ein Erfolg freigeschaltet wird')}
+          <p className="small">Je seltener die Karte, desto größer der Klang. Anhören:</p>
+          <div className="row">
+            {RARITIES.map((r) => (
+              <button key={r} onClick={() => playErfolgSound(r)}>
+                {RARITY_LABEL[r]}
+              </button>
+            ))}
+          </div>
         </>
       ),
     },

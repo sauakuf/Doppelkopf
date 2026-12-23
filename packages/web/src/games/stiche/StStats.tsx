@@ -25,7 +25,13 @@ export function stParty(t: StTable, me = 0): Party {
     }
     return c;
   });
-  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.players[i]!.level), games: t.history.length, results: t.totals.map(points), done, tally };
+  let exact = 0;
+  let run = 0;
+  for (const h of t.history) {
+    run = h.won[me] === h.bids[me] ? run + 1 : 0;
+    exact = Math.max(exact, run);
+  }
+  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.players[i]!.level), games: t.history.length, results: t.totals.map(points), done, tally, standing: t.totals, unit: 5, exact };
 }
 
 const perGame = (f: string) => (t: Tally) => decimal(count(t, f) / count(t, 'spiele')).replace('-', '−');

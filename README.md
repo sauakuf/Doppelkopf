@@ -178,7 +178,7 @@ Fuchs, Doppelkopf, Karlchen, „gegen die Kreuz Damen", Spielrunde mit 1–7 Spi
 spielt Fehl-Asse vor, schmiert dem Partner, sticht billig und sagt bei sehr starker Hand Re/Kontra an.
 Er sieht nur, was ein Spieler am Tisch sieht; `knownParty` sagt, welche Parteien schon bekannt sind.
 
-`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet sieben Stärken, alle außer „Gott“ nur mit Tischwissen
+`botAction(state, seat, level)` (smart-bot.ts, pimc.ts) bietet sieben Stärken, alle außer `gott` (in der App „Halbgott“) nur mit Tischwissen
 (eigene Hand, gespielte Karten, Ansagen, offen bekannte Parteien):
 `random` (zufällige erlaubte Karte), `random+` (beliebige Karte, darf falsch bedienen; nur wenn
 `GameConfig.revokeAllowed` es dem Sitz erlaubt), `leicht` (`beginnerAction`: nimmt den Stich billig, wenn es geht), `mittel`, `schwer`, `profi` und `gott` (kennt alle Karten; siehe unten).
@@ -263,7 +263,7 @@ wurde er wieder herausgenommen (alte Spielstände und Einstellungen mit `profi2`
 Abstand jeder Stufe zur nächstschwächeren (Duplikat, neue Blätter, Punkte je Spieler und Spiel): Leicht–Zufall
 +0,76 ± 0,03, Mittel–Leicht +0,52 ± 0,03, Schwer–Mittel +0,24 ± 0,04, Profi–Schwer +0,26 ± 0,02, Gott–Profi +0,34 ± 0,06.
 
-**Gott** (`botAction(…, 'gott')`, Stellschrauben in `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
+**Halbgott** (`botAction(…, 'gott')`, bis Dezember 2026 „Gott“; bei Skat heißt die Stufe weiter so, Stellschrauben in `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
 flachen Baumsuche über die echten Hände (4 Karten tief, danach Probespiel und die letzten 5 Stiche exakt), wählt Soli
 wie Profi, verwirft aber jedes, das mit den echten Karten verloren geht, und sagt an, wenn das offene Probespiel klar
 gewinnt. Gegen Profi: +0,34 ± 0,06 (1.200 Spiele). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
@@ -416,6 +416,24 @@ Hintergrund liegt oder die Verbindung weg ist; danach erst wieder, wenn man zur�
   es Firebase Cloud Messaging.
 - Wer gebraucht wird, rechnet `attentionOf` (table-logic.ts); `HostRoom` (net/room.ts) wartet, prüft und löst
   aus, am Server-Tisch und beim Gastgeber am eigenen Gerät gleich.
+
+## Erfolge als Sammelkarten
+
+Zahnrad → „Erfolge“ in jedem Spiel. Alle Karten mit Namen, Bedingung, Stufen (gewöhnlich bis legendär) und Bild stehen in `ERFOLGE`
+(`src/erfolge.ts`); umbenennen geht dort in einer Zeile, nur `id` muss bleiben. `src/erfolge-log.ts` zählt nach jedem Spiel mit,
+gegen Computer und online (Doppelkopf über `roundFacts` in der Engine, Skat über die Spielberichte, die anderen Spiele über
+`usePartyStats`). Beim ersten Start zählt mit, was Jahresrückblick und Statistik des Geräts hergeben. Nicht mit zählen Tutorial, Blatt
+des Tages, nachgespielte Blätter und vom Computer vertretene Spiele (nur bei Doppelkopf erkennbar). „Zaungast“ zählt online ganz
+gesehene Runden (`useWatchLog`). Karten mit `hidden` stehen bis zur ersten Stufe nur als „???“ in der Sammlung.
+
+Gezählt wird erst, wenn eine Runde abgerechnet ist, die Einblendung „Erfolg freigeschaltet“ (`ErfolgToast`) verrät also nichts
+Geheimes. Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
+`src/erfolge-sound.ts` im Gerät; Schalter und Probehören stehen in den Einstellungen unter „Neue Erfolge“. Abzeichen und Farben der
+Karten: `components/ErfolgEmblem.tsx`.
+
+`src/erfolge-store.ts` speichert auf dem Gerät und gleicht mit Spielerkonto über `/liga/erfolge` ab (`server/erfolge.ts`). Zähler stehen
+je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger
+bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können.
 
 ## Freunde einladen
 

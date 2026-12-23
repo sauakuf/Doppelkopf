@@ -1,5 +1,6 @@
 /** Schwimmen gegen den Computer, mit eigener Kopfzeile; „Spiel wechseln“ führt zur Auswahl. */
 import { type ReactNode, useContext, useEffect, useState } from 'react';
+import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { GameSettingsDialog } from '../GameSettingsDialog';
@@ -61,6 +62,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           <button onClick={() => setDialog('setup')}>Neue Partie</button>
           <button onClick={onOnline}>Online spielen</button>
           <StammtischButton />
+          <ErfolgeButton />
           <button onClick={() => setDialog('stats')}>Statistik</button>
           <button onClick={() => setDialog('rules')}>Regeln lernen</button>
         </>
