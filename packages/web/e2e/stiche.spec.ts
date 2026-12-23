@@ -12,10 +12,13 @@ const shot = async (p: Page, name: string) => {
 
 const result = (p: Page) => p.locator('.st-result');
 
-/** Einen eigenen Zug machen, falls man dran ist: ansagen (0 oder das erste Erlaubte) oder die erste spielbare Karte. */
+/**
+ * Einen eigenen Zug machen, falls man dran ist: ansagen (0 oder das erste Erlaubte) oder die erste spielbare Karte.
+ * Klick direkt auf das Element statt Eingabetaste: Die letzte Karte fällt von selbst, danach träfe die Taste schon „Nächstes Spiel“.
+ */
 async function move(p: Page): Promise<boolean> {
   for (const b of [p.locator('.st-bids button:enabled').first(), p.locator('button.card.playable').first()])
-    if (await b.isVisible()) return b.press('Enter', { timeout: 2000 }).then(() => true, () => false);
+    if (await b.isVisible()) return b.dispatchEvent('click', undefined, { timeout: 2000 }).then(() => true, () => false);
   return false;
 }
 
