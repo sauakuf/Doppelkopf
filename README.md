@@ -75,8 +75,11 @@ Mittel +1,3/+0,6/+1,7, Schwer +1,3/+0,8/+0,6 (Messfehler 0,2–0,4).
 mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die drei Computerstärken, `online.ts` den Tisch beim
 Gastgeber oder am Server. Messen: `npx vite-node scripts/schwimmen-arena.ts schwer mittel 3 400`. Zählt nicht für die Rangliste.
 
-**Einführung in die neuen Spiele:** Schafkopf hat ein Übungsspiel (`schafkopf/practice.ts` mit festem Blatt und den Erklärungen,
-`SchafkopfPractice.tsx` am normalen Tisch), erreichbar über die Regeln und das Zahnrad-Menü. Die Regeltexte von Mau-Mau, Schwimmen
+**Einführung in die neuen Spiele:** Schafkopf, Mau-Mau, Schwimmen und Stiche ansagen haben je ein Übungsspiel (`practice.ts` im Ordner
+des Spiels mit festem Blatt und den Erklärungen, `…Practice.tsx` am normalen Tisch, gemeinsame Bausteine in `games/PracticeParts.tsx`),
+erreichbar über die Regeln und das Zahnrad-Menü. Außer bei Schafkopf spielen die Mitspieler dort nach einer eigenen einfachen Regel in
+`practice.ts`, damit Änderungen an den Computergegnern den Ablauf nicht verschieben. Ändert sich eine Regel oder das Mischen, zeigt
+`test/practice.test.tsx`, ob das Blatt noch zum Unterricht passt. Die Regeltexte von Mau-Mau, Schwimmen
 und Stiche ansagen richten sich nach den eingestellten Regeln; sie kommen beim ersten Öffnen und stehen aufklappbar bei „Neue Partie“
 und im Warteraum. Wer dort eine Regel ergänzt, ergänzt auch `MauRulesText`, `SchwimmenRulesText` oder `StRulesText`.
 
