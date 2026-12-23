@@ -103,7 +103,7 @@ for (const secret of [false, true])
     const host = await newPage(browser);
     const guest = await newPage(browser);
     const both = [host.page, guest.page];
-    await freshStart(host.page, {}, { ...storage({ seats: 3, games: 5 }), 'doppelkopf.game.v1': 'maumau' });
+    await freshStart(host.page, {}, { ...storage({ seats: 3, games: 5, rules: { rematch: secret } }), 'doppelkopf.game.v1': 'maumau' });
     await host.page.getByRole('button', { name: 'Austeilen' }).click();
     const hostDlg = await openOnline(host.page, 'Till');
     if (secret) await hostDlg.getByRole('button', { name: /Der Server \(geheim\)/ }).click();
@@ -128,9 +128,20 @@ for (const secret of [false, true])
     await expect(guest.page.locator('.mau-opps')).toContainText('Till');
     await playGame(both);
     await shot(guest.page, 'online-ergebnis');
-    await host.page.getByRole('button', { name: 'Nächstes Spiel' }).click();
-    await expect(host.page.getByRole('button', { name: 'Warte auf Anna' })).toBeVisible();
-    await guest.page.getByRole('button', { name: 'Nächstes Spiel' }).click();
+    const revanche = (p: Page) => p.getByRole('button', { name: 'Revanche, gleiches Blatt' });
+    if (secret) {
+      await revanche(host.page).click();
+      await expect(guest.page.getByText('Till möchte eine Revanche mit denselben Karten.')).toBeVisible();
+      await expect(host.page.getByRole('button', { name: 'Revanche gewünscht ✓' })).toBeVisible();
+      await shot(guest.page, 'online-revanche');
+      await revanche(guest.page).click();
+      for (const p of both) await expect(p.getByText('Revanche: gleiche Karten')).toBeVisible();
+    } else {
+      await expect(revanche(host.page)).toHaveCount(0);
+      await host.page.getByRole('button', { name: 'Nächstes Spiel' }).click();
+      await expect(host.page.getByRole('button', { name: 'Warte auf Anna' })).toBeVisible();
+      await guest.page.getByRole('button', { name: 'Nächstes Spiel' }).click();
+    }
     for (const p of both) await expect(p.getByText('Spiel 2 von 5')).toBeVisible();
     expect([...host.errors, ...guest.errors]).toEqual([]);
   });

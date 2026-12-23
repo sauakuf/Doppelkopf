@@ -1,3 +1,5 @@
+import { AfterGame } from '../../components/AfterGame';
+import { schafkopfHand } from '../saved/from-table';
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { type Card, RANKS, cardId, parseCardId, sameCard } from '@doppelkopf/skat-engine';
 import {
@@ -17,25 +19,27 @@ import { useSpeaking } from '../../speech';
 import { backSrc } from '../../table-info';
 import type { SkatDeck } from '../skat/cards';
 import { shownTrick } from '../skat/TrickZone';
+import type { SingleGame } from '../single';
 import { useBotLoop, useLastCard } from '../skat/useBotLoop';
-import { LEVEL_LABEL, cardLabel, cardSrc, contractLabel, highNames, resultText, valueText } from './labels';
+import { cardSrc } from './card-src';
+import { LEVEL_LABEL, cardLabel, contractLabel, highNames, resultText, valueText } from './labels';
 import { sideByValue } from '../../sort';
 import { GameCardMark } from '../GameCardMark';
 import { KontraBanner } from '../KontraBanner';
 import { kontraPause, useKontra, useTableFeel } from '../table-feel';
 import { useNews } from './news';
-import { type SchafkopfTable, act, botDelay, botJob, isSlowJob, lastCard, nextGame, playOn, queueLevel, runBotJob } from './table';
+import { type SchafkopfTable, act, botDelay, botJob, canRematch, isSlowJob, lastCard, nextGame, playOn, queueLevel, runBotJob } from './table';
 
 const POS = ['bottom', 'left', 'top', 'right'] as const;
 const posOf = (seat: number, me: number) => POS[(seat - me + 4) % 4]!;
 
 export const CardImg = ({ card, deck }: { card: Card; deck: SkatDeck }) => <img src={cardSrc(card, deck)} alt="" draggable={false} />;
 
-const slowTable = (t: SchafkopfTable) => {
+export const slowTable = (t: SchafkopfTable) => {
   const job = botJob(t);
   return !!job && isSlowJob(job);
 };
-const moveOf = (t: SchafkopfTable) => {
+export const moveOf = (t: SchafkopfTable) => {
   const job = botJob(t);
   return job && (isSlowJob(job) ? computeSchafkopfMove(job) : runBotJob(job));
 };
@@ -49,7 +53,7 @@ export function SchafkopfScreen({ table, setTable, paused, tempo, ...board }: { 
   const apply = (a: GameAction) => setTable(act(table, a));
   useBotLoop(table, waiting, moveOf, apply, (t) => kontraPause(t.game.actions, prefs.blockSeconds, botDelay(t.game) * tempo), slowTable);
   useLastCard(table, waiting, lastCard, apply);
-  return <SchafkopfBoard {...board} paused={paused} table={table} me={0} act={apply} onNext={() => setTable(nextGame(table))} onMore={(n) => setTable(playOn(table, n))} onLevel={(s, l) => setTable(queueLevel(table, s, l))} />;
+  return <SchafkopfBoard {...board} paused={paused} table={table} me={0} act={apply} onNext={() => setTable(nextGame(table))} after={<AfterGame hand={schafkopfHand(table, 0, board.deck)} me={0} name={(p) => table.session.players[p]!.name} onRematch={canRematch(table) ? () => setTable(nextGame(table, true)) : undefined} />} onMore={(n) => setTable(playOn(table, n))} onLevel={(s, l) => setTable(queueLevel(table, s, l))} />;
 }
 
 export interface BoardProps {
@@ -78,10 +82,14 @@ export interface BoardProps {
   onLevel?: (seat: number, level: SchafkopfLevel) => void;
   /** Übungsspiel: Erklärung über der Hand, vorgeschlagene Karte und das Ende statt „Nächstes Spiel“. */
   practice?: { hint: ReactNode; card: string | null; end: ReactNode };
+  /** Weitere Knöpfe nach dem Spiel (Blatt speichern, Revanche). */
+  after?: ReactNode;
+  /** Ein Spiel für sich (gespeichertes Blatt): eigene Überschrift und eigener Knopf am Ende. */
+  single?: SingleGame;
 }
 
 /** Der Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMore, nextLabel, deck, tips, onSheet, onNew, onLevel, practice, paused }: BoardProps) {
+export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMore, nextLabel, deck, tips, onSheet, onNew, onLevel, practice, after, single, paused }: BoardProps) {
   const { game: g, session } = table;
   const prefs = useContext(PrefsCtx);
   const name = useCallback((s: number) => (s === me ? 'Du' : session.players[s]!.name), [me, session]);
@@ -187,8 +195,9 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
       <section className={`table skat4 schafkopf ${practice ? `practice ${g.phase}` : ''}`} aria-label="Spieltisch">
         <KontraBanner banner={banner} />
         <div className="skat-info" aria-live="polite">
-          <span>{practice ? 'Übungsspiel' : session.finished ? `Runde beendet nach ${session.games.length} Spielen` : `Spiel ${session.games.length + 1} von ${deals}`}</span>
+          <span>{single ? single.title : practice ? 'Übungsspiel' : session.finished ? `Runde beendet nach ${session.games.length} Spielen` : `Spiel ${session.games.length + 1} von ${deals}`}</span>
           <UpdateHint />
+          {table.again && <span>Revanche: gleiche Karten</span>}
           {g.contract && (
             <span className="contract">
               {name(g.declarer!)} {g.declarer === me ? 'spielst' : 'spielt'} {contractLabel(g.contract, deck)}
@@ -245,7 +254,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
             </div>
           )}
           {practice?.hint}
-          {g.phase === 'finished' && <ResultPanel {...{ table, me, name, deck, onNext, onMore, nextLabel, onSheet, onNew }} end={practice?.end} />}
+          {g.phase === 'finished' && <ResultPanel {...{ table, me, name, deck, onNext, onMore, nextLabel, onSheet, onNew, after, single }} end={practice?.end} />}
           {g.phase === 'bidding' && myTurn && <BidPanel table={table} me={me} deck={deck} name={name} picked={picked} setPicked={setPicked} act={act} />}
           {kontra && (
             <div className="announce">
@@ -341,7 +350,7 @@ function BidPanel({ table: { game: g }, me, deck, name, picked, setPicked, act }
   );
 }
 
-function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet, onNew, end }: Pick<BoardProps, 'table' | 'me' | 'deck' | 'onNext' | 'onMore' | 'nextLabel' | 'onSheet' | 'onNew'> & { name: (s: number) => string; end?: ReactNode }) {
+function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet, onNew, after, single, end }: Pick<BoardProps, 'table' | 'me' | 'deck' | 'onNext' | 'onMore' | 'nextLabel' | 'onSheet' | 'onNew' | 'after' | 'single'> & { name: (s: number) => string; end?: ReactNode }) {
   const { game, session } = table;
   const r = game.result!;
   return (
@@ -371,10 +380,11 @@ function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet
         <div className="row">
           {me >= 0 && (
             <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
-              {nextLabel ?? (session.games.length + 1 >= totalDeals(session) ? 'Runde abschließen' : 'Nächstes Spiel')}
+              {nextLabel ?? single?.endLabel ?? (session.games.length + 1 >= totalDeals(session) ? 'Runde abschließen' : 'Nächstes Spiel')}
             </button>
           )}
-          <button onClick={onSheet}>Spielliste</button>
+          {!single && <button onClick={onSheet}>Spielliste</button>}
+          {after}
         </div>
       ))}
     </div>

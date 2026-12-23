@@ -1,4 +1,6 @@
 /** Schwimmen gegen den Computer, mit eigener Kopfzeile; „Spiel wechseln“ führt zur Auswahl. */
+import { AfterGame } from '../../components/AfterGame';
+import { schwimmenHand } from '../saved/from-table';
 import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
@@ -12,13 +14,16 @@ import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop } from '../skat/useBotLoop';
-import { type Match, applyAction, isAlive, nextRound } from './engine';
+import { type Match, applyAction, canRematch, isAlive, nextRound, rematchRound } from './engine';
+import { Loading, lazyNamed } from '../../lazy';
 import { SchwimmenBoard } from './SchwimmenBoard';
 import { SchwimmenRules } from './SchwimmenRules';
 import { SchwimmenSetup } from './SchwimmenSetup';
 import { SchwimmenStats, schwimmenParty } from './SchwimmenStats';
 import { botDelay, botMove, fastForward, loadMatch, loadSetup, newMatch, saveMatch } from './table';
 import './schwimmen.css';
+
+const SchwimmenHands = lazyNamed(() => import('./SchwimmenHands'), 'SchwimmenHands');
 
 const RULES_SEEN = 'schwimmen.rules.v1';
 
@@ -50,9 +55,16 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
   usePartyStats('schwimmen', m && schwimmenParty(m), false);
   const [dialog, setDialog] = useState<null | 'setup' | 'settings' | 'rules' | 'stats'>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const setup = dialog === 'setup' || (!m && dialog === null);
+  const [inHands, setInHands] = useState(false);
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(m, paused || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), botMove, (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo]);
+  useBotLoop(m, paused || inHands || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), botMove, (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo]);
   const out = !!m && m.winner === null && !isAlive(m.players[0]!);
+  if (inHands)
+    return (
+      <Loading>
+        <SchwimmenHands onExit={() => setInHands(false)} />
+      </Loading>
+    );
   return (
     <Frame
       tools={<SwitchGameButton to="doppelkopf" onClick={onSwitch} />}
@@ -64,6 +76,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           <StammtischButton />
           <ErfolgeButton />
           <button onClick={() => setDialog('stats')}>Statistik</button>
+          <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
           <button onClick={() => setDialog('rules')}>Regeln lernen</button>
         </>
       }
@@ -73,9 +86,11 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           m={m}
           me={0}
           deck={prefs.deck}
+          tips={prefs.tips}
           paused={paused || dialog !== null || setup}
           act={(a) => setM(applyAction(m, a))}
           onNext={() => setM(nextRound(m, randomSeed()))}
+          after={<AfterGame hand={schwimmenHand(m, 0, prefs.deck)} me={0} name={(p) => m.players[p]!.name} onRematch={canRematch(m) ? () => setM(rematchRound(m, randomSeed())) : undefined} />}
           extra={out ? <button onClick={() => setM(fastForward(m))}>Bis zum Ende vorspulen</button> : m.winner !== null ? <button onClick={() => setDialog('setup')}>Neue Partie</button> : null}
         />
       )}

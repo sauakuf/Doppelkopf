@@ -25,6 +25,8 @@ export interface BauernRules {
   nullspiel: boolean;
   /** Der Gegenspieler darf vor der ersten Karte Kontra sagen, der Ansager Re. */
   kontra: boolean;
+  /** Revanche: Nach dem Spiel darf man dieselben Karten mit vertauschten Seiten noch einmal verlangen (fehlt: aus). */
+  rematch?: boolean;
 }
 
 /** Grundform: Vorhand sagt an, Kontra/Re erlaubt, Wertung nach Spielwert. */

@@ -18,12 +18,12 @@ const KONTRA = ['notify', 'block'];
 /** Welche Einstellungen aus Doppelkopf in welchem Spiel wirken. Nur was dort etwas tut, steht im Dialog. */
 export const GAME_SETTINGS: Record<OtherGame, { items: readonly string[]; /** Was man außer Kartenlegen noch entscheiden muss (Erinnerung). */ declare?: string; deck: boolean; tips: boolean; /** Gibt es Stiche? */ tricks: boolean }> = {
   skat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Reizen und Ansagen', deck: true, tips: true, tricks: true },
-  bauernskat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display'], declare: 'Spiel ansagen', deck: true, tips: false, tricks: true },
+  bauernskat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
   schafkopf: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
-  maumau: { items: [...COMMON, 'confirmPlay'], deck: true, tips: false, tricks: false },
+  maumau: { items: [...COMMON, 'confirmPlay'], deck: true, tips: true, tricks: false },
   stiche: { items: [...COMMON, 'confirmPlay', 'display', 'order'], declare: 'Stiche ansagen', deck: false, tips: true, tricks: true },
   // Getauscht wird bei Schwimmen ohnehin erst mit einem Knopf, eine Bestätigung braucht es dort nicht.
-  schwimmen: { items: COMMON, deck: true, tips: false, tricks: false },
+  schwimmen: { items: COMMON, deck: true, tips: true, tricks: false },
 };
 
 /** `online`: Tipps regelt dann der Tisch, das Tempo der Computer nur der Gastgeber (`host`). */

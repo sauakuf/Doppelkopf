@@ -6,6 +6,8 @@
 import type { PushKind } from '../../net/push-texts';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
+import type { RematchWishes } from '../rematch';
+import { type TableExtras, moveLimit } from '../table-extras';
 import type { SeatInfo } from '../../net/take-over';
 
 export interface HostClock {
@@ -22,7 +24,7 @@ export interface SavedTable<T> {
 }
 
 /** `T`: Tisch, `A`: Zug. Unterklassen rufen am Ende ihres Konstruktors `changed()`. */
-export abstract class TableHost<T extends { standIns: number[] }, A> {
+export abstract class TableHost<T extends { standIns: number[] } & TableExtras & RematchWishes, A> {
   /** Wartezeit der Computer (Faktor auf die Standard-Pausen, 0 in Tests). */
   tempo = 1;
   private timer: unknown = null;
@@ -39,6 +41,7 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
       act: (p, action) => this.act(p, action as unknown as A),
       ready: (p, game) => this.markReady(p, game),
       more: (p, n) => this.more(p, n),
+      rematch: (p, game, on) => this.wishRematch(p, game, on),
       presence: (p, online) => {
         // Zurück: Der Computer gibt den Platz wieder ab.
         if (online && this.table.standIns.includes(p)) this.setStandIn(p, false);
@@ -56,10 +59,14 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
   abstract more(p: number, n: number): void;
   /** Gilt ein „weiter“ für Spiel Nummer `game` gerade? */
   protected abstract awaitsReady(game: number): boolean;
+  /** Könnte es jetzt eine Revanche mit denselben Karten geben (Hausregel)? */
+  protected abstract canRematch(): boolean;
   /** Teilnehmer, auf deren „weiter“ der Tisch wartet: verbunden und selbst am Spiel. */
   protected abstract present(): number[];
   /** Der Tisch, nachdem Platz `p` an den Computer gegangen (`on`) oder zurückgegeben ist. */
   protected abstract withComputer(p: number, on: boolean): T;
+  /** Alle am Tisch, in der Reihenfolge der Teilnehmer. */
+  protected abstract players(): readonly { computer: boolean }[];
   /** Die Plätze am Tisch: Wo spielt ein Computer, den ein Mensch ablösen kann? (Bauernskat: nirgends.) */
   protected seats(): SeatInfo[] {
     return [];
@@ -87,6 +94,28 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
     if (!this.awaitsReady(game) || this.ready.includes(p)) return;
     this.ready = [...this.ready, p];
     this.changed();
+  }
+
+  /**
+   * Teilnehmer `p` möchte dieselben Karten noch einmal (oder doch nicht). Das heißt zugleich „weiter“. Wer schon
+   * weitergedrückt hatte, wird noch einmal gefragt, denn den Wunsch kannte er da noch nicht.
+   */
+  wishRematch(p: number, game: number, on: boolean) {
+    if (!this.awaitsReady(game) || !this.canRematch() || !this.played().includes(p)) return;
+    const others = (this.table.rematch ?? []).filter((x) => x !== p);
+    const rematch = on ? [...others, p] : others;
+    this.ready = on ? rematch : this.ready;
+    this.set({ ...this.table, rematch });
+  }
+
+  /** Menschen, die das beendete Spiel mitgespielt haben: Sie alle müssen die Revanche wollen. */
+  protected played(): number[] {
+    return this.players().flatMap((p, i) => (p.computer ? [] : [i]));
+  }
+
+  protected rematchAgreed(): boolean {
+    const played = this.played();
+    return played.length > 0 && this.canRematch() && played.every((p) => this.table.rematch?.includes(p));
   }
 
   /** Wer noch „weiter“ drücken muss. */
@@ -121,6 +150,15 @@ export abstract class TableHost<T extends { standIns: number[] }, A> {
       this.timer = null;
       f();
     }, ms);
+  }
+
+  /**
+   * Teilnehmer `p` ist als Mensch am Zug: Nach Ablauf des Zeitlimits macht `move` den Zug für ihn (ein Computer der
+   * Stärke „mittel“). Das Limit folgt nicht dem Tempo der Computer und gilt nur, wenn mindestens zwei Menschen spielen.
+   */
+  protected onTimeout(p: number | null, move: () => void) {
+    const sec = moveLimit(this.table, this.players());
+    if (sec && p !== null && this.players()[p]?.computer === false) this.later(sec * 1000, move);
   }
 
   private setStandIn(p: number, on: boolean) {

@@ -14,6 +14,9 @@ import { type MauLevel, MAU_LEVELS } from './bot';
 import { type MauTable, gamePoints, mauFinished, mauLeaders } from './mau-table';
 import { MAU_LEVEL_LABEL } from './MauSetup';
 import { GameCardMark } from '../GameCardMark';
+import { TipBar, useTip } from '../TipBar';
+import { mauTip } from './mau-tips';
+import type { SingleGame } from '../single';
 import { useTableFeel } from '../table-feel';
 import { useMauNews } from './mau-news';
 import { cardCount, eventText } from './mau-text';
@@ -34,15 +37,21 @@ export interface MauBoardProps {
   /** Online: Man hat schon „weiter“ gedrückt und wartet auf andere. */
   nextLabel?: string;
   deck: SkatDeck;
+  /** Knopf „💡 Tipp“ anbieten. */
+  tips?: boolean;
   /** Ein Dialog ist offen: nicht erinnern. */
   paused?: boolean;
   /** Gegen Computer: Stärke für das nächste Geben vormerken. */
   onLevel?: (p: number, level: MauLevel) => void;
   /** Knöpfe nach dem Ende der Partie. */
   end: ReactNode;
+  /** Weitere Knöpfe nach dem Spiel (Blatt speichern, Revanche). */
+  after?: ReactNode;
+  /** Ein Spiel für sich (gespeichertes Blatt): eigene Überschrift und eigener Knopf am Ende. */
+  single?: SingleGame;
 }
 
-export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, nextLabel, deck, onLevel, end, paused }: MauBoardProps) {
+export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, nextLabel, deck, tips = false, onLevel, end, after, single, paused }: MauBoardProps) {
   const g = t.game;
   const prefs = useContext(PrefsCtx);
   const n = t.players.length;
@@ -62,6 +71,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
   // Bube angetippt: erst die Farbe wählen. „Karte legen mit Bestätigung“: erster Tipp hebt an.
   const [jack, setJack] = useState<string | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
+  const [tip, setTip] = useTip<MauAction>(`${gameNo}:${g.moves}`);
   useEffect(() => {
     setJack(null);
     setLifted(null);
@@ -91,8 +101,9 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
     <main className="layout skat-layout">
       <section className={`table maumau ${n > 4 ? 'full' : ''}`} aria-label="Spieltisch">
         <div className="skat-info">
-          <span>{mauFinished(t) ? `Partie beendet nach ${t.history.length} Spielen` : `Spiel ${t.history.length + 1}${t.games ? ` von ${t.games}` : ''}`}</span>
+          <span>{single ? single.title : mauFinished(t) ? `Partie beendet nach ${t.history.length} Spielen` : `Spiel ${t.history.length + 1}${t.games ? ` von ${t.games}` : ''}`}</span>
           <UpdateHint />
+          {t.again && <span>Revanche: gleiche Karten</span>}
           {g.rules.nineReverses && n > 2 && <span>Richtung: {g.dir === 1 ? 'im Uhrzeigersinn ↻' : 'gegen den Uhrzeigersinn ↺'}</span>}
         </div>
         <div className="mau-opps">
@@ -154,14 +165,14 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
         </div>
         <div className={`me ${spectator ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
           {over ? (
-            <MauResult t={t} me={me} name={name} onNext={onNext} nextLabel={nextLabel} end={end} />
+            <MauResult t={t} me={me} name={name} onNext={onNext} nextLabel={nextLabel ?? single?.endLabel} blocked={!!nextLabel} end={end} after={after} />
           ) : (
               <div className="mau-act">
                 <p className="status" role="status">
                   {jack ? 'Welche Farbe wünschst du dir?' : status}
                 </p>
                 {jack ? (
-                  <WishPicker deck={deck} onPick={(wish) => act({ type: 'play', seat: me, card: jack, wish })} onCancel={() => setJack(null)} />
+                  <WishPicker deck={deck} tip={tip?.action.type === 'play' && tip.action.card === jack ? tip.action.wish : undefined} onPick={(wish) => act({ type: 'play', seat: me, card: jack, wish })} onCancel={() => setJack(null)} />
                 ) : (
                   <div className="mau-buttons">
                     {drawable && <button onClick={draw}>{drawLabel}</button>}
@@ -176,6 +187,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
                 )}
               </div>
           )}
+          {tips && myTurn && !over && <TipBar tip={tip} onAsk={() => setTip(mauTip(g, me, deck))} />}
           {spectator && !over && (
             <div className="openhand fan" role="group" aria-label={`Karten von ${name(pov)}`}>
               {hand.map((c) => (
@@ -191,7 +203,7 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
                 const id = mauId(c);
                 const ok = legal.some((x) => mauId(x) === id);
                 return (
-                  <button key={id} className={`card ${ok ? 'playable' : myTurn ? 'dim' : ''} ${lifted === id || jack === id ? 'lifted' : ''}`} disabled={!ok} aria-label={skatCardLabel(c, deck)} onClick={() => onCard(c)}>
+                  <button key={id} className={`card ${ok ? 'playable' : myTurn ? 'dim' : ''} ${lifted === id || jack === id ? 'lifted' : ''} ${tip?.cards.includes(id) ? 'tip' : ''}`} disabled={!ok} aria-label={skatCardLabel(c, deck)} onClick={() => onCard(c)}>
                     <CardImg card={c} deck={deck} />
                     <GameCardMark card={c} deck={deck} />
                   </button>
@@ -211,11 +223,11 @@ export function MauBoard({ table: t, me = 0, look, lookPicker, act, onNext, next
   );
 }
 
-function WishPicker({ deck, onPick, onCancel }: { deck: SkatDeck; onPick: (s: MauSuit) => void; onCancel: () => void }) {
+function WishPicker({ deck, tip, onPick, onCancel }: { tip?: MauSuit; deck: SkatDeck; onPick: (s: MauSuit) => void; onCancel: () => void }) {
   return (
     <div className="mau-buttons mau-picker" role="group" aria-label="Farbe wünschen">
       {MAU_SUITS.map((s) => (
-        <button key={s} onClick={() => onPick(s)}>
+        <button key={s} className={tip === s ? 'primary' : ''} onClick={() => onPick(s)}>
           <img src={suitIcon(s, deck)} alt="" />
           {suitName(s, deck)}
         </button>
@@ -237,7 +249,7 @@ function MinusPoints({ n }: { n: number }) {
   );
 }
 
-function MauResult({ t, me, name, onNext, nextLabel, end }: { t: MauTable; me: number; name: (p: number) => string; onNext: () => void; nextLabel?: string; end: ReactNode }) {
+function MauResult({ t, me, name, onNext, nextLabel, blocked, end, after }: { blocked: boolean; after?: ReactNode; t: MauTable; me: number; name: (p: number) => string; onNext: () => void; nextLabel?: string; end: ReactNode }) {
   const done = mauFinished(t);
   const w = t.game.winner!;
   // Vor „Nächstes Spiel“ stehen die Punkte dieses Spiels noch nicht in den Summen.
@@ -278,9 +290,10 @@ function MauResult({ t, me, name, onNext, nextLabel, end }: { t: MauTable; me: n
         end
       ) : (
         me >= 0 && <div className="row">
-          <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
+          <button className="primary" autoFocus disabled={blocked} onClick={onNext}>
             {nextLabel ?? (last ? 'Partie abschließen' : 'Nächstes Spiel')}
           </button>
+          {after}
         </div>
       )}
     </div>

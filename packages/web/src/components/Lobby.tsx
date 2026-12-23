@@ -11,6 +11,7 @@ import type { OnlineSetup } from '../table-logic';
 import type { OnlineSession } from './Online';
 import { Du, LobbyModeCtx, useHouseSetup } from './LobbyMode';
 import { Check, Select } from './Field';
+import { MoveTimeField } from './TableExtras';
 import { LevelHelp, LevelSelect, SeatsField, StyleSelect } from './Setup';
 import { RulesEditor } from './RulesEditor';
 import { TextShareButton } from './Share';
@@ -117,10 +118,7 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
       </ol>
       <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind. Tipps: Dieser Spieler bekommt den Knopf „💡 Tipp“.</p>
       <SeatsField seats={seats} min={names.length} onChange={(n) => set({ seats: n })} />
-      <label className="field">
-        Zeitlimit je Zug
-        <Select value={choice.moveTime} options={[0, 30, 60, 120].map((x) => [x, x === 0 ? 'aus' : `${x} s, dann zieht der Computer`])} onChange={(moveTime) => set({ moveTime })} />
-      </label>
+      <MoveTimeField value={choice.moveTime} onChange={(moveTime) => set({ moveTime })} />
       <label className="field">
         Runden
         <Select value={choice.rounds} options={[1, 2, 3, 4, 5, 6, 8, 10].map((r) => [r, `${r} (${r * seats} Spiele)`])} onChange={(rounds) => set({ rounds })} />

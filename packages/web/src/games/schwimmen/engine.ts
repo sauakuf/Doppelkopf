@@ -5,6 +5,7 @@
  * Mit dem Zug darf man klopfen, dann kommt jeder andere noch einmal dran. Wer am Ende am wenigsten hat, verliert ein Leben.
  * Sitz = Platz in `players`; Ausgeschiedene behalten ihren Platz und werden übersprungen.
  */
+import { passLeft } from '../rematch';
 import { type Card, type Rank, cardId, createDeck, createRng, sameCard, shuffle } from '@doppelkopf/skat-engine';
 
 export const PLAYER_RANGE = { min: 2, max: 9 } as const;
@@ -21,6 +22,8 @@ export interface Rules {
   fire: boolean;
   /** Auch bei 31 verlieren alle anderen ein Leben (sonst nur der Schlechteste). */
   allLoseAt31: boolean;
+  /** Revanche: Nach dem Spiel darf man dieselben Karten noch einmal verlangen (fehlt: aus). */
+  rematch?: boolean;
 }
 export const DEFAULT_RULES: Rules = { lives: 3, dealerChoice: true, fire: true, allLoseAt31: false };
 
@@ -57,6 +60,17 @@ export interface Result {
 /** Ein öffentliches Ereignis dieses Spiels (für die Anzeige). */
 export type LogEntry = { seat: number; type: Action['type']; gave?: Card; took?: Card; knock?: boolean } | { seat: -1; type: 'renew' };
 
+/** Was gegeben wurde, zum Wiederholen und Nachspielen. */
+export interface Deal {
+  /** Hände je Sitz (Ausgeschiedene leer). */
+  hands: Card[][];
+  /** Das zweite Päckchen, aus dem die Mitte wird. */
+  second: Card[];
+  stock: Card[];
+  /** Zufall fürs Mischen der weggelegten Karten. */
+  seed: number;
+}
+
 export interface Round {
   phase: 'choose' | 'playing' | 'finished';
   dealer: number;
@@ -77,6 +91,8 @@ export interface Round {
   passes: number;
   log: LogEntry[];
   result: Result | null;
+  /** Fehlt bei Spielen aus älteren Versionen. */
+  deal?: Deal;
 }
 
 /** Zähler je Sitz für die Statistik. `punkte`: Summe der Punkte am Spielende. */
@@ -97,6 +113,8 @@ export interface Match {
   /** Ausgeschiedene in der Reihenfolge des Ausscheidens; wer im selben Spiel ausschied, steht zusammen. */
   outOrder: number[][];
   winner: number | null;
+  /** Das laufende Spiel ist eine Revanche. */
+  again?: boolean;
 }
 
 const VALUE: Record<Rank, number> = { A: 11, '10': 10, K: 10, D: 10, B: 10, '9': 9, '8': 8, '7': 7 };
@@ -138,6 +156,13 @@ function deal(m: Omit<Match, 'round'>, dealer: number): Match {
   const take = () => deck.splice(0, 3);
   const hands = m.players.map((p) => (isAlive(p) ? take() : []));
   const second = take();
+  return startRound(m, dealer, { hands, second, stock: deck, seed: m.seed });
+}
+
+/** Ein Spiel mit genau diesen Karten beginnen. */
+export function startRound(o: Omit<Match, 'round'>, dealer: number, cards: Deal): Match {
+  const m = { ...o, seed: cards.seed };
+  const { hands, second, stock } = cards;
   const choice = m.rules.dealerChoice;
   const round: Round = {
     phase: choice ? 'choose' : 'playing',
@@ -146,7 +171,7 @@ function deal(m: Omit<Match, 'round'>, dealer: number): Match {
     hands,
     middle: choice ? [] : second,
     extra: choice ? second : [],
-    stock: deck,
+    stock,
     discard: [],
     known: hands.map(() => []),
     knockedBy: null,
@@ -154,6 +179,7 @@ function deal(m: Omit<Match, 'round'>, dealer: number): Match {
     passes: 0,
     log: [],
     result: null,
+    deal: cards,
   };
   const next = { ...m, round };
   return choice ? next : checkDealt(next);
@@ -169,8 +195,25 @@ const rematchId = (id: string): string => {
 export function nextRound(m: Match, seed: number): Match {
   if (m.round.phase !== 'finished') throw new Error('Das Spiel läuft noch');
   if (m.winner !== null) return { ...createMatch(m.players, m.rules, seed), ...(m.id ? { id: rematchId(m.id) } : {}) };
-  const { round, ...rest } = m;
+  const { round, again: _, ...rest } = m;
   return deal({ ...rest, no: m.no + 1, seed }, nextAlive(m.players, round.dealer));
+}
+
+/** Kann es nach diesem Spiel eine Revanche geben (Hausregel)? Nur, wenn noch dieselben mitspielen. */
+export const canRematch = (m: Match): boolean => !!m.rules.rematch && !!m.round.deal && m.round.phase === 'finished' && m.winner === null && m.round.result!.out.length === 0;
+
+/**
+ * Revanche: dieselben Karten, jeder bekommt das Blatt seines rechten Nachbarn, das zweite Päckchen bleibt dasselbe.
+ * Der Stapel wird neu gemischt, sonst wüsste man, was in die Mitte kommt.
+ */
+export function rematchRound(m: Match, seed: number): Match {
+  if (!canRematch(m)) return nextRound(m, seed);
+  const { round, ...others } = m;
+  const rest = { ...others, again: true };
+  const { hands, second, stock } = round.deal!;
+  const alive = aliveSeats(m);
+  const passed = passLeft(alive.map((s) => hands[s]!));
+  return startRound({ ...rest, no: m.no + 1, seed }, nextAlive(m.players, round.dealer), { hands: hands.map((h, s) => (alive.includes(s) ? passed[alive.indexOf(s)]! : h)), second, stock: shuffle(stock, createRng(seed)), seed });
 }
 
 const special = (m: Match, h: readonly Card[]): Result['kind'] | null => {

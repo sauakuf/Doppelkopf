@@ -10,8 +10,11 @@ import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { RulesDialog, SchafkopfSetup, SheetDialog } from './SchafkopfDialogs';
 import { SchafkopfPractice } from './SchafkopfPractice';
 import { SchafkopfScreen } from './SchafkopfScreen';
+import { Loading, lazyNamed } from '../../lazy';
 import { SchafkopfStats, schafkopfParty } from './SchafkopfStats';
 import { type SchafkopfTable, loadTable, newTable, saveTable } from './table';
+
+const SchafkopfHands = lazyNamed(() => import('./SchafkopfHands'), 'SchafkopfHands');
 
 const RULES_SEEN = 'schafkopf.rules.v1';
 
@@ -24,6 +27,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
   const [rules, setRules] = useState(() => !seenBefore(RULES_SEEN));
   const [open, setOpen] = useState<'setup' | 'sheet' | 'settings' | 'stats' | null>(null);
   const close = () => setOpen(null);
+  const [inHands, setInHands] = useState(false);
   const [practice, setPractice] = useState(false);
   const closeRules = () => {
     setRules(false);
@@ -32,6 +36,12 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
   // Ohne laufendes Spiel gleich die Einstellungen der Runde zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && !rules && !practice);
   const { deck, tempo, tips } = prefs;
+  if (inHands)
+    return (
+      <Loading>
+        <SchafkopfHands onExit={() => setInHands(false)} />
+      </Loading>
+    );
   return (
     <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
@@ -55,6 +65,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
             <StammtischButton />
             <ErfolgeButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
+            <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
             <button onClick={() => setRules(true)}>Regeln lernen</button>
             {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
           </GearMenu>

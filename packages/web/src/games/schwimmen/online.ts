@@ -3,29 +3,33 @@
  * Teilnehmer = Sitz. Freie Plätze übernehmen Computer. Sind alle Menschen ausgeschieden, wird die Partie gleich zu Ende
  * gerechnet. Ohne React (testbar mit eigener Uhr).
  */
+import { createRng } from '@doppelkopf/skat-engine';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { randomSeed } from '../../table-logic';
+import type { RematchWishes } from '../rematch';
+import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
 import { HIDDEN } from '../skat/skat-online';
-import { type Action, type Match, applyAction, isAlive, nextRound } from './engine';
+import { type Action, type Match, applyAction, canRematch, isAlive, nextRound, rematchRound } from './engine';
+import { botAction } from './bot';
 import { type Setup, botDelay, botMove, fastForward, newMatch } from './table';
 
-export interface OnlineMatch extends Match {
+export interface OnlineMatch extends Match, TableExtras, RematchWishes {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
 }
 export type SavedSchwimmenCore = SavedTable<OnlineMatch>;
 
-export const newOnlineMatch = (names: readonly string[], o: Setup, seed?: number): OnlineMatch => ({ ...newMatch(names, o, seed), standIns: [] });
+export const newOnlineMatch = (names: readonly string[], o: Setup & TableExtras, seed?: number): OnlineMatch => withExtras({ ...newMatch(names, o, seed), standIns: [] }, o);
 
 /** Was Sitz `p` sehen darf: die eigene Hand, die Mitte und alles Öffentliche. Nach dem Aufdecken alle Hände. */
 export function viewFor(m: OnlineMatch, p: number): OnlineMatch {
   const r = m.round;
   const hide = (cs: readonly unknown[]) => cs.map(() => HIDDEN);
   const hands = r.phase === 'finished' ? r.hands : r.hands.map((h, i) => (i === p ? h : hide(h)));
-  return { ...m, seed: 0, round: { ...r, hands, extra: hide(r.extra), stock: hide(r.stock) } };
+  return { ...m, seed: 0, round: { ...r, hands, extra: hide(r.extra), stock: hide(r.stock), deal: r.phase === 'finished' ? r.deal : undefined } };
 }
 
 /** Tischstand für einen Zuschauer: alle Hände offen (nie Stapel und zweites Päckchen), oder genau die Sicht eines Sitzes. */
@@ -59,6 +63,19 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
   }
 
   /** Menschen, auf deren „weiter“ es ankommt: wer noch im Spiel ist; nach der Partie (oder ohne solche) alle. */
+  protected players() {
+    return this.table.players;
+  }
+
+  protected canRematch(): boolean {
+    return canRematch(this.table);
+  }
+
+  /** Ausgeschiedene schauen nur zu. */
+  protected override played(): number[] {
+    return super.played().filter((p) => isAlive(this.table.players[p]!));
+  }
+
   protected present(): number[] {
     const { players, winner } = this.table;
     const here = players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
@@ -93,8 +110,9 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
     if (m.round.phase === 'finished' && this.allReady()) {
       this.ready = [];
       const humanLeft = m.players.some((pl, i) => isAlive(pl) && (!pl.computer || m.standIns.includes(i)));
-      const next = m.winner === null && !humanLeft ? fastForward(m) : nextRound(m, randomSeed());
-      return this.set({ ...next, standIns: m.standIns });
+      const { rematch: _, ...rest } = m;
+      const next = m.winner === null && !humanLeft ? fastForward(rest) : this.rematchAgreed() ? rematchRound(rest, randomSeed()) : nextRound(rest, randomSeed());
+      return this.set(withExtras({ ...next, standIns: m.standIns }, m));
     }
     this.publish((p) => viewFor(m, p), this.attention(), () => this.schedule(), (look) => watchView(m, look));
   }
@@ -114,7 +132,8 @@ export class SchwimmenHostCore extends TableHost<OnlineMatch, Action> {
   private schedule() {
     this.stop();
     const ms = botDelay(this.table);
-    if (ms < 0) return;
+    const { turn, log } = this.table.round;
+    if (ms < 0) return this.onTimeout(turn, () => this.apply(botAction(this.table, turn!, 'mittel', createRng(this.table.seed + log.length * 7919))));
     this.later(ms * this.tempo, () => {
       const a = botMove(this.table);
       if (a) this.apply(a);

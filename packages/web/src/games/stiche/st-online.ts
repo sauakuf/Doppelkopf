@@ -3,7 +3,7 @@
  * jeder bekommt nur seine Sicht. Wer die Verbindung verliert, wird nach einer Abstimmung vom Computer vertreten.
  * Ohne React (testbar mit eigener Uhr).
  */
-import { type Action, type Card, applyAction, createGame, matchFinished } from '@doppelkopf/stiche-engine';
+import { type Action, type Card, botAction, canRematch, createRng, dealOf, matchFinished, applyAction, createGame } from '@doppelkopf/stiche-engine';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import type { Look } from '../../net/protocol';
 import type { PushKind } from '../../net/push-texts';
@@ -58,6 +58,14 @@ export class StHostCore extends TableHost<StTable, Action> {
     return this.table.game.phase === 'finished' && !matchFinished(this.table) && game === this.table.history.length;
   }
 
+  protected players() {
+    return this.table.players;
+  }
+
+  protected canRematch(): boolean {
+    return canRematch(this.table);
+  }
+
   protected present(): number[] {
     return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -80,7 +88,8 @@ export class StHostCore extends TableHost<StTable, Action> {
     const t = this.table;
     const { game: g } = t;
     const back = this.rewind(p);
-    const start = () => createGame({ players: t.players.length, cards: g.cards, dealer: g.dealer, rules: g.rules, seed: t.seed });
+    // Die Karten kommen aus dem Spiel selbst: Bei einer Revanche ergeben sie sich nicht aus dem Zufall des Tisches.
+    const start = () => createGame({ players: t.players.length, cards: g.cards, dealer: g.dealer, rules: g.rules, seed: t.seed, deal: dealOf(g) });
     return { ...t, players: withHuman(t.players, p, name), ...(back === null ? {} : { game: g.actions.slice(0, back).reduce(applyAction, start()) }) };
   }
 
@@ -93,7 +102,7 @@ export class StHostCore extends TableHost<StTable, Action> {
     const t = this.table;
     if (this.awaitsReady(t.history.length) && this.allReady()) {
       this.ready = [];
-      return this.set(stNextGame(t));
+      return this.set(stNextGame(t, this.rematchAgreed()));
     }
     if (t.more && moreAgreedIn(this.moreSession(), this.present())) {
       const { more, ...rest } = t;
@@ -118,6 +127,7 @@ export class StHostCore extends TableHost<StTable, Action> {
     const bot = stBotMove(t);
     // Zieht kein Computer, wird nach kurzer Wartezeit die letzte Karte eines Menschen von selbst gelegt.
     const move = bot ?? stLastCard(t);
-    if (move) this.later(bot ? stDelay(t.game) * this.tempo : LAST_CARD_MS, () => this.set(stAct(this.table, move)));
+    if (move) return this.later(bot ? stDelay(t.game) * this.tempo : LAST_CARD_MS, () => this.set(stAct(this.table, move)));
+    this.onTimeout(t.game.turn, () => this.set(stAct(t, botAction(t.game, t.game.turn!, 'mittel', createRng(t.seed + t.game.actions.length * 7919))!)));
   }
 }

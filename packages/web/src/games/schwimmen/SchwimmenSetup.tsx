@@ -1,6 +1,7 @@
 /** Neue Partie Schwimmen: Spieler, Computer und Regeln, gleich für den eigenen Tisch und den Online-Warteraum. */
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
+import { RematchCheck } from '../../components/Rematch';
 import { Check, Select, labelled } from '../../components/Field';
 import { type Level, type Rules, BOT_LEVELS, LIVES, PLAYER_RANGE } from './engine';
 import { useSkatPrefs } from '../skat/skat-prefs';
@@ -40,6 +41,7 @@ export function SetupFields({ o, onChange, humans = 1 }: { o: Setup; onChange: (
       <Check hint="sonst nur, wer am wenigsten hat" checked={o.rules.allLoseAt31} onChange={(allLoseAt31) => rules({ allLoseAt31 })}>
         Bei 31 verlieren alle anderen ein Leben
       </Check>
+      <RematchCheck checked={o.rules.rematch} more="Es geht nur, solange dabei niemand ausgeschieden ist, und der Stapel wird neu gemischt" onChange={(rematch) => rules({ rematch })} />
       <details className="rules-help">
         <summary>So geht Schwimmen</summary>
         <SchwimmenRulesText rules={o.rules} deck={deck} />

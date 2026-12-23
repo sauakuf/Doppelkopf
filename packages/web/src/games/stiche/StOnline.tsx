@@ -1,12 +1,15 @@
 /** „Stiche ansagen“ online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { AfterGame } from '../../components/AfterGame';
+import { stHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type Action, MAX_PLAYERS, matchFinished } from '@doppelkopf/stiche-engine';
+import { type Action, MAX_PLAYERS, canRematch, matchFinished } from '@doppelkopf/stiche-engine';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
+import { MoveTimeField, MoveTimeNote } from '../../components/TableExtras';
 import { PlayOn } from '../../components/PlayOn';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
 import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../../components/Watchers';
@@ -16,6 +19,7 @@ import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useWatchLog } from '../../erfolge-log';
 import { GameSettingsDialog } from '../GameSettingsDialog';
+import { type TableExtras, extrasFrom, extrasMessage, withExtras } from '../table-extras';
 import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { StBoard } from './StBoard';
@@ -29,8 +33,9 @@ type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
 /** Warteraum für den, der den Tisch eröffnet hat. */
-function StLobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: StOptions) => void }) {
+function StLobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: StOptions, extras: TableExtras) => void }) {
   const [o, setO] = useState(useHouseSetup(loadOptions, (h) => sanitizeOptions(h.rules)));
+  const [extras, setExtras] = useState(useHouseSetup<TableExtras>(() => ({}), extrasFrom));
   const free = Math.max(0, o.seats - names.length);
   return (
     <div className="app skat-app">
@@ -53,13 +58,14 @@ function StLobby({ title, s, names, watch, onWatch, note, error, onLeave, onStar
           ))}
         </ol>
         <OptionsFields o={o} humans={names.length} onChange={setO} />
+        <MoveTimeField value={extras.moveTime ?? 0} onChange={(moveTime) => setExtras({ moveTime })} />
         <WatchAllowed info={watch} onChange={onWatch} />
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
           <LeaveLobby onLeave={onLeave} />
           <StartButton disabled={names.length < 2 || names.length > MAX_PLAYERS} onClick={() => {
               saveOptions(o);
-              onStart(o);
+              onStart(o, extras);
             }} />
         </div>
         {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
@@ -79,7 +85,7 @@ export function StSecretLobby({ s, names, watch, onLeave }: { s: ClientSession; 
       onWatch={(on) => s.link.send({ t: 'watching', on })}
       note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
       onLeave={onLeave}
-      onStart={(o) => s.link.send({ t: 'start', rounds: 0, level: o.level, rules: o })}
+      onStart={(o, extras) => s.link.send({ t: 'start', rounds: 0, level: o.level, rules: o, ...extrasMessage(extras) })}
     />
   );
 }
@@ -91,11 +97,11 @@ export function StOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => vo
   useLobbySound(names, 'stiche', !core);
   useEffect(() => () => core?.stop(), [core]);
   if (core) return <StHostGame s={s} core={core} netError={netError} onLeave={leave} />;
-  return <StLobby title="Dein Tisch „Stiche ansagen“ ist offen" s={s} names={names} watch={s.room.watchInfo()} onWatch={(on) => s.room.setWatchAllowed(on)} error={netError} onLeave={leave} onStart={(o) => setCore(new StHostCore(s.room, newStTable(s.room.names(), o)))} />;
+  return <StLobby title="Dein Tisch „Stiche ansagen“ ist offen" s={s} names={names} watch={s.room.watchInfo()} onWatch={(on) => s.room.setWatchAllowed(on)} error={netError} onLeave={leave} onStart={(o, extras) => setCore(new StHostCore(s.room, withExtras(newStTable(s.room.names(), o), extras)))} />;
 }
 
 /** Der Tisch aus Sicht von Spieler `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; t: StTable; me: number; watch: WatchProps; code: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onRematch, onMore, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; t: StTable; me: number; watch: WatchProps; code: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; onRematch: (on: boolean) => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [open, setOpen] = useState<'settings' | 'sheet' | 'rules' | 'stats' | null>(null);
   const [prefs] = useSkatPrefs();
   useWatchLog(t.history.length, me < 0);
@@ -105,6 +111,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, 
       <header className="bar">
         <h1>Stiche ansagen</h1>
         <div className="info">
+          <MoveTimeNote table={t} players={t.players} />
           <WatchersNote info={watch.info} players={t.players} me={me} />
         </div>
         <div className="tools">
@@ -128,6 +135,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onMore, 
         lookPicker={watch.lookPicker}
         act={act}
         onNext={onNext}
+        after={<AfterGame hand={stHand(t, me)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={canRematch(t) ? onRematch : undefined} />}
         onSheet={() => setOpen('sheet')}
         nextLabel={!matchFinished(t) && ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         end={me >= 0 && <PlayOn compact players={t.players} me={me} more={t.more} games={MORE_GAMES} onMore={onMore} />}
@@ -156,6 +164,7 @@ function StHostGame({ s, core, netError, onLeave }: { s: HostSession; core: StHo
       waiting={core.waitingFor().filter((p) => p !== 0)}
       act={(a) => core.act(0, a)}
       onNext={() => core.markReady(0, t.history.length)}
+      onRematch={(on) => core.wishRematch(0, t.history.length, on)}
       onMore={(n) => core.more(0, n)}
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
@@ -194,6 +203,7 @@ export function StClientGame({ s, st, onLeave }: { s: ClientSession; st: ClientS
       waiting={t.players.flatMap((p, i) => (p.computer || i === me || gone.includes(i) || st.ready.includes(i) ? [] : [i]))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: t.history.length })}
+      onRematch={(on) => send({ t: 'rematch', game: t.history.length, on })}
       onMore={(rounds) => send({ t: 'more', rounds })}
       leaveLabel={me < 0 ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}

@@ -46,6 +46,15 @@ sich dort geändert hat, je Einstellung gilt die letzte Änderung. Meldet sich e
 Benachrichtigungen und Datenschutz, dazu Schrift- und Kartengröße, Tisch und Handkarten, wenn man sie nicht mit abgleicht. Neue Felder in `Prefs`
 und `SkatPrefs` gehen von selbst mit; was am Gerät hängt, gehört in `NEVER` oder `SIZES`.
 
+**Zeitlimit, Tipps und Revanche in den Spielen neben Doppelkopf**: Online stellt der Gastgeber im Warteraum ein Zeitlimit je Zug
+ein (`games/table-extras.ts`, `moveTime`, Standard aus). Danach zieht der Computer einmal (`TableHost.onTimeout`), sagt für einen
+Menschen aber nie Kontra; allein gegen Computer läuft keine Uhr. „💡 Tipp“ gibt es auch in Bauernskat, Mau-Mau und Schwimmen
+(`games/TipBar.tsx`), nur mit Tischwissen. Die Hausregel Revanche (aus; `rematch` in den Regeln jedes Spiels) gibt nach dem Spiel
+dieselben Karten noch einmal, jedem das Blatt seines rechten Nachbarn; online müssen alle Menschen zustimmen
+(`TableHost.wishRematch`). Sie zählt als nächstes Spiel, bei „Stiche ansagen“ als zusätzliches. In Mau-Mau und Schwimmen wird der
+Stapel neu gemischt, und im Schwimmen geht sie nur, solange dabei niemand ausgeschieden ist. Skat mit Computern zählt nach einer
+Revanche nicht mehr für die Rangliste (`ratedSession`).
+
 **Mau-Mau** (`packages/web/src/games/maumau`): zu zweit bis zu sechst (ab fünf mit zwei Blättern), gegen Computer oder online
 über alle drei Wege. 7: zwei ziehen, 8: aussetzen, Bube: Farbe wünschen; weitere Regeln einstellbar (`MauRules`). `engine.ts`
 und `bot.ts` sind reine Spiellogik (Leicht zufällig, Mittel Faustregeln, Schwer 100 Probespiele je Karte), `mau-table.ts` ist die
@@ -373,6 +382,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
   die anderen wie damals (`scriptedMove`), danach entscheiden Computer mit festem Zufall. Am Ende steht der Vergleich mit damals
   (`compareGames`). Zählt nicht in Statistik und Rangliste.
+  Die anderen sechs Spiele speichern in `src/games/saved` dasselbe in einem gemeinsamen Format (`GameHand`, immer so gedreht, dass
+  man auf Platz 0 sitzt): `from-table.ts` macht es aus dem Tisch, `hand.ts` prüft, spielt nach und vergleicht (`KITS` je Spiel),
+  `GameHands.tsx` ist die Ansicht. Jedes Spiel hat seine eigene Liste mit 50 Blättern. Nicht speichern lassen sich eingepasste Spiele
+  und solche, in denen man nicht am Zug war.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei

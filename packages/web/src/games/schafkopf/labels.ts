@@ -1,6 +1,6 @@
 import type { Card } from '@doppelkopf/skat-engine';
 import type { Contract, GameResult, SchafkopfLevel, SkSuit } from '@doppelkopf/schafkopf-engine';
-import { type SkatDeck, skatCardLabel, skatCardSrc } from '../skat/cards';
+import { type SkatDeck, skatCardLabel } from '../skat/card-names';
 
 /** Bayerische Namen fürs deutsche Blatt; beim französischen bleibt alles, wie man es von Skat kennt. */
 const SUIT_DE: Record<SkSuit, string> = { kreuz: 'Eichel', pik: 'Gras', herz: 'Herz', karo: 'Schellen' };
@@ -9,8 +9,6 @@ const RANK_DE: Partial<Record<Card['rank'], string>> = { A: 'Sau', '10': 'Zehn',
 
 export const suitLabel = (s: SkSuit, deck: SkatDeck): string => (deck === 'deutsch' ? SUIT_DE : SUIT_FR)[s];
 export const cardLabel = (c: Card, deck: SkatDeck): string => (deck === 'deutsch' ? `${SUIT_DE[c.suit as SkSuit]}-${RANK_DE[c.rank]}` : skatCardLabel(c, deck));
-/** Kartenbild; im deutschen Blatt heißt das Ass hier Sau statt Daus. */
-export const cardSrc = (c: Card, deck: SkatDeck): string => skatCardSrc(c, deck).replace('Daus', 'Sau');
 
 /** „Ober und Unter“ bzw. „Damen und Buben“. */
 export const highNames = (deck: SkatDeck) => (deck === 'deutsch' ? { ober: 'Ober', unter: 'Unter', ass: 'Sau', dasAss: 'die Sau', einAss: 'eine Sau', gerufen: 'Die gerufene Sau' } : { ober: 'Damen', unter: 'Buben', ass: 'Ass', dasAss: 'das Ass', einAss: 'ein Ass', gerufen: 'Das gerufene Ass' });
