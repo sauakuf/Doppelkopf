@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { isMuted, setMuted } from '../notify';
 import { FeedbackDialog } from './Feedback';
 import { GearIcon } from './icons';
+import { ProfileButton } from './ProfileButton';
 import { SpeakerIcon } from './SpeakerIcon';
 
 /** Ton schnell aus- und wieder einschalten (Ansagen, Erinnerungen), ohne die Einstellungen zu ändern. */
@@ -53,6 +54,7 @@ export function GearMenu({ children, gameCode }: { children: ReactNode; gameCode
         }}
       >
         {children}
+        <ProfileButton />
         <button onClick={openFeedback}>Fehler oder Wunsch melden</button>
       </div>
     </details>

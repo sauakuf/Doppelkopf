@@ -16,6 +16,8 @@ import { type GameChoice, loadGameChoice, saveGameChoice } from './games/skat/sk
 import { GamePicker, SwitchGameButton } from './games/skat/GamePicker';
 import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
 import { ErfolgeButton, OpenErfolge } from './components/ErfolgeButton';
+import { OpenProfile } from './components/ProfileButton';
+import { atTable } from './profile-store';
 import { NeueErfolge } from './components/NeueErfolge';
 import { ErfolgToast } from './components/ErfolgToast';
 import { OpenStammtische, StammtischButton } from './components/StammtischButton';
@@ -26,6 +28,7 @@ const loadOnlineStart = () => import('./components/Online');
 const OnlineStart = lazyNamed(loadOnlineStart, 'OnlineStart');
 const JoinByLink = lazyNamed(loadOnlineStart, 'JoinByLink');
 const Erfolge = lazyNamed(() => import('./components/Erfolge'), 'Erfolge');
+const Profile = lazyNamed(() => import('./components/Profile'), 'Profile');
 const Stammtische = lazyNamed(() => import('./components/Stammtische'), 'Stammtische');
 const InviteBar = lazyNamed(() => import('./components/Friends'), 'InviteBar');
 const loadOnlineGame = () => import('./components/OnlineGame');
@@ -70,12 +73,15 @@ export default function App() {
   useShowGame(!online ? game : online.kind === 'host' ? (online.game ?? 'doppelkopf') : null);
   const openTables = useCallback(() => setTablesOpen(true), []);
   const [cardsOpen, openCards] = useState<'alle' | 'neu' | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const openProfile = useCallback(() => setProfileOpen(true), []);
+  useEffect(() => atTable(online?.code ?? null), [online?.code]);
   const leaveOnline = () => {
     setOnline(null);
     clearTableLink();
   };
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!cardsOpen || !!link;
+  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!cardsOpen || profileOpen || !!link;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     paused: dialogs || !!inTutorial || inDaily || inHands || !!online || game !== 'doppelkopf',
@@ -104,6 +110,7 @@ export default function App() {
       <PrefsUpdateCtx.Provider value={update}>
       <OpenStammtische.Provider value={openTables}>
       <OpenErfolge.Provider value={openCards}>
+      <OpenProfile.Provider value={openProfile}>
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
       {link ? (
         <div className="app">
@@ -120,15 +127,15 @@ export default function App() {
           />
         </div>
       ) : game === 'schafkopf' && !online ? (
-        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'maumau' && !online ? (
-        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'stiche' && !online ? (
-        <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'schwimmen' && !online ? (
-        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
-        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
         <SkatOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' && online.game === 'bauernskat' ? (
@@ -195,6 +202,15 @@ export default function App() {
       <ErfolgToast viewing={!!cardsOpen} />
       {cardsOpen === 'alle' && <Erfolge onClose={() => openCards(null)} />}
       {cardsOpen === 'neu' && <NeueErfolge onAll={() => openCards('alle')} onClose={() => openCards(null)} />}
+      {profileOpen && (
+        <Profile
+          onClose={() => setProfileOpen(false)}
+          onCards={() => {
+            setProfileOpen(false);
+            openCards('alle');
+          }}
+        />
+      )}
       {tablesOpen && (
         <Stammtische
           onClose={() => setTablesOpen(false)}
@@ -243,6 +259,7 @@ export default function App() {
         />
       )}
       </Loading>
+      </OpenProfile.Provider>
       </OpenErfolge.Provider>
       </OpenStammtische.Provider>
       </PrefsUpdateCtx.Provider>

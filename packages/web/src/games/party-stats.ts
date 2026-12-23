@@ -70,15 +70,17 @@ export interface PlayerTally {
   tally: Tally;
 }
 
+/** Zwei Zähler addieren. */
+export function addTally(a: Tally, b: Tally): Tally {
+  const sum = { ...a };
+  for (const [f, n] of Object.entries(b)) sum[f] = f in sum ? (f.startsWith('max') ? Math.max(sum[f]!, n) : sum[f]! + n) : n;
+  return sum;
+}
+
 /** Zähler je Spieler über alle Partien: du zuerst, dann Menschen, dann Computer, jeweils nach Zahl der Spiele. */
 export function sumParties(entries: readonly PartyEntry[]): PlayerTally[] {
   const m = new Map<string, Tally>();
-  for (const e of entries)
-    e.keys.forEach((k, i) => {
-      const sum = m.get(k) ?? {};
-      for (const [f, n] of Object.entries(e.tally[i] ?? {})) sum[f] = f in sum ? (f.startsWith('max') ? Math.max(sum[f]!, n) : sum[f]! + n) : n;
-      m.set(k, sum);
-    });
+  for (const e of entries) e.keys.forEach((k, i) => m.set(k, addTally(m.get(k) ?? {}, e.tally[i] ?? {})));
   const group = (k: string) => (k === ME ? 0 : k.startsWith('Computer (') ? 2 : 1);
   return [...m].map(([key, tally]) => ({ key, tally })).sort((a, b) => group(a.key) - group(b.key) || (b.tally.spiele ?? 0) - (a.tally.spiele ?? 0));
 }

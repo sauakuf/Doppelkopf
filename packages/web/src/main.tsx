@@ -12,6 +12,7 @@ import { consumeLoginLink } from './account';
 import { upgradeBeta } from './beta';
 import { setupInvites } from './push';
 import { setupSettingsSync } from './settings-sync';
+import { setupProfileSync } from './profile-store';
 
 // Alle Kartenbilder vorladen, damit gelegte Karten sofort erscheinen.
 for (const src of new Set(createDeck().map(cardSrc))) new Image().src = src;
@@ -27,6 +28,8 @@ setupInvites();
 void consumeLoginLink();
 // Einstellungen mit dem Spielerkonto abgleichen.
 setupSettingsSync();
+// Statistik fürs Spielerprofil ebenso.
+setupProfileSync();
 // Beta-Passwort nur noch als Prüfwert speichern und senden.
 void upgradeBeta();
 

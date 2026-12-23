@@ -4,6 +4,7 @@ import { type Account, deleteAccount, loadAccount } from '../account';
 import { normServer } from '../beta';
 import { DEFAULT_SERVER } from '../default-server';
 import { releaseErfolge } from '../erfolge-store';
+import { releaseProfile } from '../profile-store';
 import { serverBase } from '../error-report';
 
 export function PrivacyLink({ server }: { server?: string }) {
@@ -27,6 +28,7 @@ export function DeleteAccount({ account, onDone }: { account: Account; onDone: (
     try {
       await deleteAccount(account);
       releaseErfolge(account.id);
+      releaseProfile(account.id);
       onDone();
     } catch (e) {
       setError((e as Error).message);
