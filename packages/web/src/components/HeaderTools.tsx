@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isMuted, setMuted } from '../notify';
+import { FeedbackDialog } from './Feedback';
 import { GearIcon } from './icons';
 import { SpeakerIcon } from './SpeakerIcon';
 
@@ -22,8 +24,12 @@ export function MuteButton() {
   );
 }
 
-/** Zahnrad in der Kopfzeile: oben „Einstellungen“, darunter seltene Aktionen (Neue Runde, Online, Teilen …). */
-export function GearMenu({ children }: { children: ReactNode }) {
+/**
+ * Zahnrad in der Kopfzeile: oben „Einstellungen“, darunter seltene Aktionen (Neue Runde, Online, Teilen …), zuletzt in jedem Spiel
+ * „Fehler oder Wunsch melden“. `gameCode`: Spielcode, der sich einer Fehlermeldung beilegen lässt.
+ */
+export function GearMenu({ children, gameCode }: { children: ReactNode; gameCode?: () => Promise<string> }) {
+  const [feedback, setFeedback] = useState<{ place: string; gameCode?: () => Promise<string> } | null>(null);
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (e: Event) => {
@@ -32,7 +38,10 @@ export function GearMenu({ children }: { children: ReactNode }) {
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, []);
+  // Welches Spiel offen ist, steht in der Überschrift der Kopfzeile.
+  const openFeedback = () => setFeedback({ place: ref.current?.closest('header')?.querySelector('h1')?.textContent ?? '', gameCode });
   return (
+    <>
     <details className="gear" ref={ref}>
       <summary aria-label="Menü und Einstellungen" title="Menü und Einstellungen">
         <GearIcon />
@@ -44,7 +53,10 @@ export function GearMenu({ children }: { children: ReactNode }) {
         }}
       >
         {children}
+        <button onClick={openFeedback}>Fehler oder Wunsch melden</button>
       </div>
     </details>
+    {feedback && createPortal(<FeedbackDialog {...feedback} onClose={() => setFeedback(null)} />, document.body)}
+    </>
   );
 }

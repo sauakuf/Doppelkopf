@@ -12,6 +12,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { SecretTable } from '../packages/web/src/net/secret-table';
 import { type CardGame, cardGame } from '../packages/web/src/net/protocol';
 import { type StammtischInfo, toCardGame } from '../packages/web/src/net/stammtisch';
+import { FeedbackStore, receiveFeedback } from './feedback';
 import { League } from './league';
 import { deleteAccountPage, privacyPage } from './legal';
 import { Relay, type RelayIO, type RelayTag } from './relay';
@@ -63,8 +64,10 @@ function memoryRelay(): Relay<WebSocket> {
 export function startDevServer(port = 8787): Promise<{ port: number; close: () => Promise<void> }> {
   const rooms = new Map<string, DevRoom>();
   const clock = { set: (f: () => void, ms: number) => setTimeout(f, ms), clear: (id: unknown) => clearTimeout(id as NodeJS.Timeout), now: () => Date.now() };
+  // Meldungen der Spieler; die Übersicht ist hier ohne Anmeldung offen. BETA=1: ohne Grenze wie in der Beta.
+  const feedback = new FeedbackStore(openSqlite());
   // Konten und Rangliste: SQLite im Speicher (oder Datei über DOPPELKOPF_DB).
-  const league = new League(openSqlite(process.env.DOPPELKOPF_DB));
+  const league = new League(openSqlite(process.env.DOPPELKOPF_DB), null, async (account) => feedback.forget(account));
   const http = createServer(async (req, res) => {
     const liga = /^\/liga\/([a-z-]+)$/.exec(new URL(req.url ?? '/', 'http://x').pathname);
     if (liga) {
@@ -84,6 +87,20 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
         ? privacyPage(process.env, `http://${req.headers.host}`)
         : await deleteAccountPage(page, process.env, (secret) => league.respond(new Request('http://x/liga/konto-loeschen', { method: 'POST', body: JSON.stringify({ secret }) }), 'konto-loeschen'));
       res.writeHead(r.status, Object.fromEntries(r.headers));
+      return res.end(await r.text());
+    }
+    if (new URL(req.url ?? '/', 'http://x').pathname === '/feedback') {
+      const chunks: Buffer[] = [];
+      for await (const c of req) chunks.push(c as Buffer);
+      const accountOf = async (secret: string) => {
+        const k = await league.respond(new Request('http://x/liga/konto', { method: 'POST', body: JSON.stringify({ secret }) }), 'konto');
+        return k.ok ? ((await k.json()) as { id: string; name: string }) : null;
+      };
+      const r = req.method === 'POST'
+        ? await receiveFeedback(new Request('http://x/feedback', { method: 'POST', body: Buffer.concat(chunks) }), process.env.BETA === '1', accountOf, (x) => feedback.respond(x))
+        : await feedback.respond(new Request('http://x' + req.url));
+      const origin = req.headers.origin;
+      res.writeHead(r.status, { ...Object.fromEntries(r.headers), 'access-control-allow-origin': origin ?? '*', 'access-control-allow-credentials': 'true' });
       return res.end(await r.text());
     }
     if (req.url === '/server-info') {

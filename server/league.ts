@@ -114,6 +114,8 @@ export class League {
   constructor(
     private sql: SqlLike,
     push: InvitePush | null = null,
+    /** Löscht, was außerhalb dieser Datenbank an einem Konto hängt (Meldungen, feedback.ts). */
+    private forgetElsewhere: (account: string) => Promise<void> = async () => undefined,
   ) {
     this.hands = new SavedHands(sql, (status, message) => new LeagueError(status, message));
     this.tables = new Tables(sql, this);
@@ -486,6 +488,8 @@ export class League {
         this.mustMember(me.id, gid);
         return this.tables.rounds(gid);
       case 'konto-loeschen':
+        // Zuerst außerhalb: Schlägt das fehl, bleibt das Konto, und man kann es noch einmal versuchen.
+        await this.forgetElsewhere(me.id);
         this.deleteAccount(me.id);
         return { ok: true, name: me.name };
       case 'konto-name':

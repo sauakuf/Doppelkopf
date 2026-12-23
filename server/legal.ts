@@ -36,7 +36,7 @@ function operatorBlock(o: Operator): string {
 const DELETED = `<ul>
 <li><b>Gelöscht werden sofort:</b> Kontoname und Anmeldecode, Rangpunkte mit Verlauf, Ergebnisse beim Blatt des Tages, Erfolge, gespeicherte Blätter und Einstellungen auf dem Server, Freundschaften, Anfragen und Einladungen, Mitgliedschaften in Gruppen und Stammtischen.</li>
 <li><b>Gruppen, die du angelegt hast,</b> gehen an das Mitglied über, das am längsten dabei ist. Ohne weitere Mitglieder werden sie mit allen Runden gelöscht.</li>
-<li><b>Ohne Namen bleiben:</b> die Punkte gemeinsamer Stammtisch-Runden, damit die Statistik der anderen stimmt. Dort steht dann „Gelöschtes Konto“.</li>
+<li><b>Ohne Namen bleiben:</b> die Punkte gemeinsamer Stammtisch-Runden, damit die Statistik der anderen stimmt. Dort steht dann „Gelöschtes Konto“. Ebenso bleibt der Text von Meldungen und Wünschen, die du uns geschickt hast.</li>
 <li><b>Auf deinem Gerät bleiben</b> Einstellungen, Spiele und Statistik, bis du sie dort löschst.</li>
 <li><b>Sicherungskopien</b> der Datenbank bei unserem Hoster Cloudflare überschreiben sich nach höchstens 30 Tagen von selbst.</li>
 </ul>`;

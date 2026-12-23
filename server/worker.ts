@@ -24,6 +24,7 @@ import { type StammtischInfo, toCardGame } from '../packages/web/src/net/stammti
 import type { PushKind } from '../packages/web/src/net/push-texts';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { logServerError } from './errors';
+import { receiveFeedback } from './feedback';
 import { League } from './league';
 import { type Operator, deleteAccountPage, privacyPage } from './legal';
 import { invitePush, serverPush } from './push-store';
@@ -34,6 +35,7 @@ import { type ErrorSummary, type StatsDay, logStat, statsPage } from './stats';
 import { RoomMeter, reportUsage } from './usage';
 
 export { ErrorLog } from './errors';
+export { Feedback } from './feedback';
 export { PushStore } from './push-store';
 export { Stats } from './stats';
 export { Usage } from './usage';
@@ -45,6 +47,8 @@ export interface Env extends Operator {
   USAGE?: DurableObjectNamespace;
   /** Fehlerberichte (server/errors.ts). */
   ERRORS?: DurableObjectNamespace;
+  /** Fehlermeldungen und Wünsche der Spieler (server/feedback.ts). */
+  FEEDBACK?: DurableObjectNamespace;
   /** Push-Benachrichtigungen (server/push.ts). */
   PUSH?: DurableObjectNamespace;
   /** Nutzungsstatistik ohne personenbezogene Daten (server/stats.ts). */
@@ -52,7 +56,7 @@ export interface Env extends Operator {
   ASSETS: Fetcher;
   /** Beta-Passwort (Worker-Secret). Ohne Secret ist der Server offen. */
   BETA_PASSWORD?: string;
-  /** Schlüssel für die Übersichten /stats und /errors (Worker-Secret). Ohne Secret sind sie gesperrt. */
+  /** Schlüssel für die Übersichten /stats, /errors und /feedback (Worker-Secret). Ohne Secret sind sie gesperrt. */
   ADMIN_KEY?: string;
   /** Begrenzung je IP-Adresse (Cloudflare Rate Limiting, siehe wrangler.toml). Fehlt: keine Begrenzung. */
   LIMITER?: RateLimit;
@@ -163,6 +167,7 @@ export default {
       const r = await errors.fetch(req);
       return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), ...postCors(req) } });
     }
+    if (env.FEEDBACK && (url.pathname === '/feedback' || url.pathname === '/feedback/status')) return feedbackRoute(req, url, env);
     if (url.pathname.startsWith('/push/')) {
       if (req.method === 'OPTIONS') return preflight();
       if (!env.PUSH || req.method !== 'POST') return new Response('Nicht verfügbar', { status: 404, headers: CORS });
@@ -190,7 +195,7 @@ const ADMIN_COOKIE = 'dk_admin';
 const adminToken = (key: string) => passKey('admin:' + key);
 
 /**
- * Übersichten (/stats, /errors) nur für den Betreiber: Worker-Secret ADMIN_KEY, eingegeben einmal je Gerät
+ * Übersichten (/stats, /errors, /feedback) nur für den Betreiber: Worker-Secret ADMIN_KEY, eingegeben einmal je Gerät
  * (Cookie). Ohne Secret bleiben sie gesperrt.
  */
 async function adminGate(req: Request, env: Env): Promise<Response | null> {
@@ -208,7 +213,7 @@ async function adminLogin(req: Request, env: Env): Promise<Response> {
   return new Response(null, {
     status: 303,
     headers: {
-      location: back === '/errors' ? '/errors' : '/stats',
+      location: ['/errors', '/feedback'].includes(back) ? back : '/stats',
       'set-cookie': `${ADMIN_COOKIE}=${want}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict`,
       'cache-control': 'no-store',
     },
@@ -223,6 +228,7 @@ function limitBucket(req: Request, url: URL, env: Env): { limiter: RateLimit; bu
   const p = url.pathname;
   if (req.method === 'OPTIONS' || (req.method === 'GET' && !p.startsWith('/room/'))) return null;
   if (p === '/liga/konto-neu' || p === '/konto-loeschen' || p === '/admin-login' || p === '/beta-login') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'login' } : null;
+  if (p === '/feedback') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'feedback' } : null;
   const bucket = p.startsWith('/room/') ? 'room' : p.startsWith('/liga/') ? 'liga' : p.startsWith('/push/') ? 'push' : p === '/errors' || p === '/stats' ? 'report' : null;
   return bucket && env.LIMITER ? { limiter: env.LIMITER, bucket } : null;
 }
@@ -258,12 +264,38 @@ async function statsRoute(req: Request, url: URL, env: Env): Promise<Response> {
   return statsPage(data.days, data.totals, errors);
 }
 
+/** POST /feedback: Meldung eines Spielers (jede App, mit CORS). Lesen und Abhaken nur für den Betreiber. */
+async function feedbackRoute(req: Request, url: URL, env: Env): Promise<Response> {
+  const stub = env.FEEDBACK!.get(env.FEEDBACK!.idFromName('feedback'));
+  if (url.pathname === '/feedback' && req.method === 'POST') {
+    const accountOf = async (secret: string) => {
+      const r = await ratingsStub(env).fetch('https://ratings/liga/konto', { method: 'POST', body: JSON.stringify({ secret }) });
+      return r.ok ? ((await r.json()) as { id: string; name: string }) : null;
+    };
+    // Beta heißt: Der Server verlangt das Beta-Passwort. Ohne das Secret gilt die Grenze je Spieler.
+    const r = await receiveFeedback(req, !!env.BETA_PASSWORD, accountOf, (x) => stub.fetch(x));
+    return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', ...postCors(req) } });
+  }
+  const denied = await adminGate(req, env);
+  if (denied) return denied;
+  if (url.pathname === '/feedback' && req.method === 'GET') return stub.fetch('https://feedback/list' + url.search);
+  if (url.pathname !== '/feedback/status' || req.method !== 'POST') return new Response('Nicht erlaubt', { status: 405 });
+  const form = await req.formData().catch(() => null);
+  const status = String(form?.get('status') ?? '');
+  await stub.fetch('https://feedback/status', { method: 'POST', body: JSON.stringify({ id: Number(form?.get('id')), status }) });
+  return new Response(null, { status: 303, headers: { location: status === 'offen' ? '/feedback?zeige=erledigt' : '/feedback', 'cache-control': 'no-store' } });
+}
+
 /** Rangliste aller Server-Tische (SQLite im Durable Object). */
 export class RatingsStore {
   private league: League;
 
   constructor(state: DurableObjectState, env: Env) {
-    this.league = new League(state.storage.sql, invitePush(env.PUSH));
+    this.league = new League(state.storage.sql, invitePush(env.PUSH), async (account) => {
+      if (!env.FEEDBACK) return;
+      const r = await env.FEEDBACK.get(env.FEEDBACK.idFromName('feedback')).fetch('https://feedback/forget', { method: 'POST', body: JSON.stringify({ account }) });
+      if (!r.ok) throw new Error(`Meldungen: ${r.status}`);
+    });
   }
 
   async fetch(req: Request): Promise<Response> {
