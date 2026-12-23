@@ -135,6 +135,30 @@ const PhoenixHead = ({ scream }: { scream: boolean }) => (
   </g>
 );
 
+/** Stille Wasserfläche mit Wellenringen nach einem Einschlag. */
+const Pool = () => (
+  <>
+    <ellipse cx="100" cy="142" rx="94" ry="40" fill="#0f3f73" />
+    <ellipse cx="100" cy="140" rx="94" ry="38" fill="#2f7fc4" />
+    <ellipse cx="100" cy="141" rx="80" ry="31" fill="#1c5f9f" />
+    <ellipse cx="100" cy="139" rx="76" ry="28" fill="#4a9fdc" />
+    <ellipse cx="100" cy="140" rx="58" ry="21" fill="#1c5f9f" />
+    <ellipse cx="100" cy="138" rx="54" ry="18.5" fill="#6bbcf0" />
+    <ellipse cx="100" cy="139" rx="36" ry="12.5" fill="#15508a" />
+    <path d="M12 130C22 114 48 105 78 102M188 150C178 164 152 173 122 176M32 130C42 120 58 114 78 112M168 148C158 158 142 164 124 166" fill="none" stroke="#dff3ff" strokeWidth="3.5" strokeLinecap="round" />
+  </>
+);
+/** Wassersäule, die nach dem Einschlag in der Mitte hochschießt. */
+const Jet = ({ top }: { top: number }) => (
+  <>
+    <path d={`M66 142C86 138 91 124 92 ${top + 34}C92 ${top + 22} 88 ${top + 18} 88 ${top + 11}A12 12 0 0 1 112 ${top + 11}C112 ${top + 18} 108 ${top + 22} 108 ${top + 34}C109 124 114 138 134 142C122 150 78 150 66 142Z`} fill="#a9dcfa" />
+    <path d={`M100 ${top - 1}A12 12 0 0 1 112 ${top + 11}C112 ${top + 18} 108 ${top + 22} 108 ${top + 34}C109 124 114 138 134 142C126 147 112 148 100 148Z`} fill="#3f97d8" />
+    <L d={`M95 ${top + 8}C95 ${top + 14} 97 ${top + 24} 97 ${top + 42}`} c="#fff" w={3.5} />
+  </>
+);
+const Drop = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c="#a9dcfa" /><path d={`M${x} ${y - r}A${r} ${r} 0 0 1 ${x} ${y + r}Z`} fill="#3f97d8" /><O x={x - r * 0.35} y={y - r * 0.35} r={r * 0.25} c="#fff" /></>);
+const Ring = ({ x, y, r, c = GOLD }: { x: number; y: number; r: number; c?: string }) => (<><circle cx={x} cy={y} r={r} fill="none" stroke={DARK_GOLD} strokeWidth={r * 0.42} /><circle cx={x - 1} cy={y - 1} r={r} fill="none" stroke={c} strokeWidth={r * 0.26} /></>);
+
 /** Schneeflocke mit Radius 10 um den Ursprung. */
 const FLAKE = range(6)
   .map((i) => {
@@ -362,17 +386,18 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
 
   // Ein Tropfen über stillem Wasser, darin zwei Ringe.
   'stille-wasser': () => (
-    <>
-      <ellipse cx="100" cy="156" rx="84" ry="24" fill="#2a6fb0" />
-      <ellipse cx="100" cy="154" rx="60" ry="15" fill="none" stroke="#8fd0f5" strokeWidth="4" />
-      <ellipse cx="100" cy="152" rx="36" ry="8" fill="none" stroke="#cdeeff" strokeWidth="4" />
-      <F d="M100 6C84 44 54 66 54 98C54 126 74 144 100 144Z" c="#6fc3f7" />
-      <F d="M100 6C116 44 146 66 146 98C146 126 126 144 100 144Z" c="#3a8fd0" />
-      <O x={88} y={102} r={19} line="#fbe08a" w={7} />
-      <O x={112} y={102} r={19} line={GOLD} w={7} />
-      <L d="M72 84C74 74 80 66 86 58" c="#e6f7ff" w={6} />
-    </>
+    <At x={100} y={96} s={1.14}>
+      <Pool />
+      <Jet top={76} />
+      <Ring x={89} y={42} r={17} />
+      <Ring x={112} y={42} r={17} c="#ffe08a" />
+      <Drop x={70} y={90} r={5} />
+      <Drop x={131} y={86} r={6} />
+      <Drop x={62} y={66} r={4} />
+      <Drop x={140} y={62} r={4} />
+    </At>
   ),
+
 
   // Pfeil genau in der Mitte.
   punktlandung: () => (
