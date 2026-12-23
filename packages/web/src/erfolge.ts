@@ -42,8 +42,6 @@ export interface Erfolg {
   steps?: true;
   /** Erklärung unter den Stufen. */
   note?: string;
-  /** Bild der Karte: Spielkarten oder eine große Zahl. */
-  art: readonly string[] | string;
 }
 
 /** Summe eines Zählers über alle Geräte. */
@@ -59,44 +57,44 @@ const tiers = (...ns: number[]) => ({ from: (first: Rarity) => ns.map((n, i) => 
 const KLAPPE = ['„Keine 90“', '„Keine 60“', '„Keine 30“', '„Schwarz“', '„Schwarz“ im Solo'];
 
 export const ERFOLGE: readonly Erfolg[] = [
-  { id: 'treibjagd', name: 'Treibjagd', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Fuchs in einem Spiel gefangen' : `${n} Füchse in einem Spiel gefangen`), value: best('fuechse'), tiers: tiers(1, 2, 3, 5, 7).from('common'), art: ['karo-A', 'karo-A'] },
-  { id: 'jaeger', name: 'Jäger', group: 'Doppelkopf', text: times('Beide Füchse in einer Runde', 'gefangen'), value: count('beideFuechse'), tiers: tiers(1, 5, 20, 50).from('uncommon'), art: ['karo-A', 'karo-A'] },
-  { id: 'fuchssammler', name: 'Gotta catch ’em all', group: 'Doppelkopf', text: (n) => `${n} Füchse insgesamt gefangen`, value: count('fuechse'), tiers: tiers(10, 25, 50, 75, 100).from('common'), art: ['karo-A', 'karo-A', 'karo-A', 'karo-A', 'karo-A'] },
-  { id: 'karlchen', name: 'Karlchens Liebling', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Den letzten Stich mit dem Kreuz Buben geholt' : `${n}‑mal in einem Spiel den letzten Stich mit dem Kreuz Buben geholt`), value: best('karlchen'), tiers: tiers(1, 2, 3, 4, 5).from('common'), art: ['kreuz-B'] },
-  { id: 'lauf', name: 'Lauf', group: 'Doppelkopf', text: (n) => `${n} Runden in Folge gewonnen`, value: best('lauf'), tiers: tiers(3, 4, 5, 7, 10).from('common'), art: ['karo-9', 'karo-10', 'karo-K', 'karo-A'] },
-  { id: 'solist', name: 'Solist', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Ein Solo gewonnen' : `${n} Soli in einem Spiel gewonnen`), value: best('solist'), tiers: tiers(1, 2, 3, 4, 5).from('common'), art: ['kreuz-D'] },
-  { id: 'eiskalt', name: 'Eiskalt', group: 'Doppelkopf', hidden: true, text: times('Ein Solo mit genau 121 Augen', 'gewonnen'), value: count('eiskalt'), tiers: tiers(1, 3, 10).from('rare'), art: '121' },
-  { id: 'doppelkopf', name: 'Doppelkopf!', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Stich mit mindestens 40 Augen geholt' : `${n} Stiche mit mindestens 40 Augen geholt`), value: count('doppelkopf'), tiers: tiers(1, 10, 50, 200, 500).from('common'), art: ['kreuz-A', 'pik-A', 'herz-A', 'herz-10'] },
-  { id: 'schwein', name: 'Schwein gehabt!', group: 'Doppelkopf', text: times('Mit einem eigenen Schwein', 'gewonnen'), value: count('schwein'), tiers: tiers(1, 10, 50, 200, 500).from('common'), art: ['karo-10', 'karo-A'] },
-  { id: 'wildsau', name: 'Wildsau', group: 'Doppelkopf', hidden: true, text: times('Alle vier Schweinestufen in einer Runde', 'erlebt'), value: count('wildsau'), tiers: tiers(1, 3).from('epic'), art: ['karo-A', 'karo-10', 'karo-K', 'karo-9'] },
-  { id: 'solosammler', name: 'Solosammler', group: 'Doppelkopf', text: (n) => (n === 18 ? 'Jede Soloart gewonnen, auch die seltenen' : n === 12 ? '12 verschiedene Soloarten gewonnen, so viele wie in den Hausregeln' : `${n} verschiedene Soloarten gewonnen`), value: size('soli'), tiers: tiers(3, 6, 9, 12, 18).from('common'), art: ['kreuz-D', 'pik-B', 'herz-K'] },
-  { id: 'meisterkoch', name: 'Meisterkoch', group: 'Doppelkopf', text: times('Einen Köhler', 'gewonnen'), value: count('koehler'), tiers: tiers(1, 5, 20).from('rare'), art: ['kreuz-K', 'kreuz-D', 'kreuz-B'] },
-  { id: 'stille-wasser', name: 'Stille Wasser', group: 'Doppelkopf', hidden: true, text: times('Eine stille Hochzeit', 'gewonnen'), value: count('stille'), tiers: tiers(1, 5, 20).from('rare'), art: ['kreuz-D', 'kreuz-D'] },
-  { id: 'grosse-klappe', name: 'Große Klappe', group: 'Doppelkopf', text: (n) => `${KLAPPE[n - 1]} angesagt und geschafft`, value: best('klappe'), steps: true, tiers: tiers(1, 2, 3, 4, 5).from('common'), art: ['pik-A', 'herz-B', 'karo-A'] },
-  { id: 'punktlandung', name: 'Punktlandung', group: 'Doppelkopf', text: times('Mit genau 120 oder 121 Augen', 'gewonnen'), value: count('punktlandung'), tiers: tiers(1, 5, 20, 50).from('uncommon'), art: '121' },
+  { id: 'treibjagd', name: 'Treibjagd', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Fuchs in einem Spiel gefangen' : `${n} Füchse in einem Spiel gefangen`), value: best('fuechse'), tiers: tiers(1, 2, 3, 5, 7).from('common') },
+  { id: 'jaeger', name: 'Jäger', group: 'Doppelkopf', text: times('Beide Füchse in einer Runde', 'gefangen'), value: count('beideFuechse'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
+  { id: 'fuchssammler', name: 'Gotta catch ’em all', group: 'Doppelkopf', text: (n) => `${n} Füchse insgesamt gefangen`, value: count('fuechse'), tiers: tiers(10, 25, 50, 75, 100).from('common') },
+  { id: 'karlchen', name: 'Karlchens Liebling', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Den letzten Stich mit dem Kreuz Buben geholt' : `${n}‑mal in einem Spiel den letzten Stich mit dem Kreuz Buben geholt`), value: best('karlchen'), tiers: tiers(1, 2, 3, 4, 5).from('common') },
+  { id: 'lauf', name: 'Lauf', group: 'Doppelkopf', text: (n) => `${n} Runden in Folge gewonnen`, value: best('lauf'), tiers: tiers(3, 4, 5, 7, 10).from('common') },
+  { id: 'solist', name: 'Solist', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Ein Solo gewonnen' : `${n} Soli in einem Spiel gewonnen`), value: best('solist'), tiers: tiers(1, 2, 3, 4, 5).from('common') },
+  { id: 'eiskalt', name: 'Eiskalt', group: 'Doppelkopf', hidden: true, text: times('Ein Solo mit genau 121 Augen', 'gewonnen'), value: count('eiskalt'), tiers: tiers(1, 3, 10).from('rare') },
+  { id: 'doppelkopf', name: 'Doppelkopf!', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Stich mit mindestens 40 Augen geholt' : `${n} Stiche mit mindestens 40 Augen geholt`), value: count('doppelkopf'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
+  { id: 'schwein', name: 'Schwein gehabt!', group: 'Doppelkopf', text: times('Mit einem eigenen Schwein', 'gewonnen'), value: count('schwein'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
+  { id: 'wildsau', name: 'Wildsau', group: 'Doppelkopf', hidden: true, text: times('Alle vier Schweinestufen in einer Runde', 'erlebt'), value: count('wildsau'), tiers: tiers(1, 3).from('epic') },
+  { id: 'solosammler', name: 'Solosammler', group: 'Doppelkopf', text: (n) => (n === 18 ? 'Jede Soloart gewonnen, auch die seltenen' : n === 12 ? '12 verschiedene Soloarten gewonnen, so viele wie in den Hausregeln' : `${n} verschiedene Soloarten gewonnen`), value: size('soli'), tiers: tiers(3, 6, 9, 12, 18).from('common') },
+  { id: 'meisterkoch', name: 'Meisterkoch', group: 'Doppelkopf', text: times('Einen Köhler', 'gewonnen'), value: count('koehler'), tiers: tiers(1, 5, 20).from('rare') },
+  { id: 'stille-wasser', name: 'Stille Wasser', group: 'Doppelkopf', hidden: true, text: times('Eine stille Hochzeit', 'gewonnen'), value: count('stille'), tiers: tiers(1, 5, 20).from('rare') },
+  { id: 'grosse-klappe', name: 'Große Klappe', group: 'Doppelkopf', text: (n) => `${KLAPPE[n - 1]} angesagt und geschafft`, value: best('klappe'), steps: true, tiers: tiers(1, 2, 3, 4, 5).from('common') },
+  { id: 'punktlandung', name: 'Punktlandung', group: 'Doppelkopf', text: times('Mit genau 120 oder 121 Augen', 'gewonnen'), value: count('punktlandung'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
   // Halbgott ist bei Doppelkopf die stärkste Stufe (intern `gott`), siehe LEVEL_LABEL.
-  { id: 'gottgleich', name: 'Gottgleich', group: 'Doppelkopf', text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Halbgott“', 'gewonnen'), value: count('halbgott'), tiers: tiers(1, 5).from('epic'), art: ['herz-10', 'kreuz-D', 'herz-10'] },
+  { id: 'gottgleich', name: 'Gottgleich', group: 'Doppelkopf', text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Halbgott“', 'gewonnen'), value: count('halbgott'), tiers: tiers(1, 5).from('epic') },
 
-  { id: 'handarbeit', name: 'Handarbeit', group: 'Skat', text: times('Ein Handspiel', 'gewonnen'), value: count('hand'), tiers: tiers(1, 10, 50, 200, 500).from('common'), art: ['herz-A', 'herz-10', 'herz-K', 'herz-D'] },
-  { id: 'ouvertuere', name: 'Ouvertüre', group: 'Skat', text: times('Null ouvert', 'gewonnen'), value: count('ouvert'), tiers: tiers(1, 5, 20, 50).from('uncommon'), art: ['pik-7', 'pik-8', 'pik-9'] },
-  { id: 'hoch-gepokert', name: 'Hoch gepokert', group: 'Skat', text: (n) => `Ab ${n} gereizt und gewonnen`, value: best('gereizt'), tiers: tiers(40, 60, 80, 100, 120).from('common'), art: ['kreuz-B', 'pik-B'] },
-  { id: 'grandios', name: 'Grandios', group: 'Skat', text: times('Einen Grand mit vier Buben', 'gewonnen'), value: count('grand4'), tiers: tiers(1, 5, 20).from('rare'), art: ['kreuz-B', 'pik-B', 'herz-B', 'karo-B'] },
-  { id: 'schneiderlehre', name: 'Schneiderlehre', group: 'Skat', text: times('Schneider angesagt und', 'geschafft'), value: count('schneider'), tiers: tiers(1, 5, 20).from('rare'), art: '90' },
-  { id: 'blasphemie', name: 'Blasphemie', group: 'Skat', hidden: true, text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Gott“', 'gewonnen'), value: count('skatGott'), tiers: tiers(1, 5).from('epic'), art: ['pik-A', 'kreuz-B', 'herz-A'] },
+  { id: 'handarbeit', name: 'Handarbeit', group: 'Skat', text: times('Ein Handspiel', 'gewonnen'), value: count('hand'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
+  { id: 'ouvertuere', name: 'Ouvertüre', group: 'Skat', text: times('Null ouvert', 'gewonnen'), value: count('ouvert'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
+  { id: 'hoch-gepokert', name: 'Hoch gepokert', group: 'Skat', text: (n) => `Ab ${n} gereizt und gewonnen`, value: best('gereizt'), tiers: tiers(40, 60, 80, 100, 120).from('common') },
+  { id: 'grandios', name: 'Grandios', group: 'Skat', text: times('Einen Grand mit vier Buben', 'gewonnen'), value: count('grand4'), tiers: tiers(1, 5, 20).from('rare') },
+  { id: 'schneiderlehre', name: 'Schneiderlehre', group: 'Skat', text: times('Schneider angesagt und', 'geschafft'), value: count('schneider'), tiers: tiers(1, 5, 20).from('rare') },
+  { id: 'blasphemie', name: 'Blasphemie', group: 'Skat', hidden: true, text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Gott“', 'gewonnen'), value: count('skatGott'), tiers: tiers(1, 5).from('epic') },
 
-  { id: 'superhuman', name: 'Superhuman', group: 'Alle Spiele', text: times('Ein ganzes Spiel gegen lauter Meister (Doppelkopf) oder Großmeister (Skat)', 'gewonnen'), value: count('superhuman'), tiers: tiers(1, 5, 20).from('rare'), art: ['kreuz-B', 'herz-A', 'pik-B'] },
-  { id: 'stammgast', name: 'Stammgast', group: 'Alle Spiele', text: (n) => `An ${n} Tagen in Folge gespielt`, value: best('serie'), tiers: tiers(7, 14, 30, 100).from('uncommon'), art: '7' },
-  { id: 'gesellschaft', name: 'Gute Gesellschaft', group: 'Alle Spiele', text: (n) => `Mit ${n} verschiedenen Freunden gespielt`, value: size('freunde'), tiers: tiers(10, 20, 40).from('rare'), art: ['kreuz-K', 'pik-D', 'herz-K', 'karo-D'] },
-  { id: 'von-unten', name: 'Von ganz unten', group: 'Alle Spiele', text: times('Zur Halbzeit des Spiels Letzter und noch', 'gewonnen'), value: count('unten'), tiers: tiers(1, 5, 20, 50).from('uncommon'), art: ['karo-9', 'herz-10'] },
-  { id: 'phoenix', name: 'Phönix', group: 'Alle Spiele', text: (n) => `${n} Punkte Rückstand aufgeholt und das Spiel gewonnen`, value: best('phoenix'), tiers: tiers(10, 15, 20, 30, 40).from('common'), note: 'Es zählt der größte Rückstand auf den Führenden im Lauf des Spiels. Die Zahlen gelten für Doppelkopf, sonst zählt entsprechend mehr: „Stiche ansagen“ 5‑mal, Schafkopf und Mau‑Mau 10‑mal und Skat 20‑mal so viel. Schwimmen zählt nicht.', art: ['herz-7', 'herz-A'] },
-  { id: 'hellseher', name: 'Hellseher', group: 'Alle Spiele', text: (n) => `Bei „Stiche ansagen“ ${n} Ansagen in Folge genau getroffen`, value: best('hellseher'), tiers: tiers(3, 4, 5, 7, 10).from('common'), art: ['pik-D'] },
-  { id: 'nachteule', name: 'Nachteule', group: 'Zum Schmunzeln', hidden: true, text: times('Ein ganzes Spiel zwischen 3 und 5 Uhr nachts', 'beendet'), value: count('nachteule'), tiers: tiers(1, 5, 20).from('rare'), art: '3:00' },
-  { id: 'zaungast', name: 'Zaungast', group: 'Alle Spiele', hidden: true, text: (n) => (n === 1 ? 'Online eine ganze Runde zugeschaut' : `Online ${n} ganze Runden zugeschaut`), value: count('zaungast'), tiers: tiers(1, 10, 50).from('common'), art: ['back', 'back', 'back'] },
-  { id: 'hundert', name: 'Hundert voll', group: 'Alle Spiele', text: (n) => `${n.toLocaleString('de-DE')} Runden beendet`, value: count('runden'), tiers: tiers(100, 500, 1000, 2500, 5000).from('common'), art: '100' },
-  { id: 'tagessieger', name: 'Tagessieger', group: 'Alle Spiele', text: times('Beim Blatt des Tages die meisten Punkte', 'geholt'), value: size('tagessiege'), tiers: tiers(1, 5, 20).from('rare'), note: 'Zählt, wenn mindestens drei mitgespielt haben. Der Sieger steht einen Tag später fest, weil Ergebnisse so lange nachkommen können. Dafür brauchst du ein Spielerkonto.', art: '1.' },
+  { id: 'superhuman', name: 'Superhuman', group: 'Alle Spiele', text: times('Ein ganzes Spiel gegen lauter Meister (Doppelkopf) oder Großmeister (Skat)', 'gewonnen'), value: count('superhuman'), tiers: tiers(1, 5, 20).from('rare') },
+  { id: 'stammgast', name: 'Stammgast', group: 'Alle Spiele', text: (n) => `An ${n} Tagen in Folge gespielt`, value: best('serie'), tiers: tiers(7, 14, 30, 100).from('uncommon') },
+  { id: 'gesellschaft', name: 'Gute Gesellschaft', group: 'Alle Spiele', text: (n) => `Mit ${n} verschiedenen Freunden gespielt`, value: size('freunde'), tiers: tiers(10, 20, 40).from('rare') },
+  { id: 'von-unten', name: 'Von ganz unten', group: 'Alle Spiele', text: times('Zur Halbzeit des Spiels Letzter und noch', 'gewonnen'), value: count('unten'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
+  { id: 'phoenix', name: 'Phönix', group: 'Alle Spiele', text: (n) => `${n} Punkte Rückstand aufgeholt und das Spiel gewonnen`, value: best('phoenix'), tiers: tiers(10, 15, 20, 30, 40).from('common'), note: 'Es zählt der größte Rückstand auf den Führenden im Lauf des Spiels. Die Zahlen gelten für Doppelkopf, sonst zählt entsprechend mehr: „Stiche ansagen“ 5‑mal, Schafkopf und Mau‑Mau 10‑mal und Skat 20‑mal so viel. Schwimmen zählt nicht.' },
+  { id: 'hellseher', name: 'Hellseher', group: 'Alle Spiele', text: (n) => `Bei „Stiche ansagen“ ${n} Ansagen in Folge genau getroffen`, value: best('hellseher'), tiers: tiers(3, 4, 5, 7, 10).from('common') },
+  { id: 'nachteule', name: 'Nachteule', group: 'Zum Schmunzeln', hidden: true, text: times('Ein ganzes Spiel zwischen 3 und 5 Uhr nachts', 'beendet'), value: count('nachteule'), tiers: tiers(1, 5, 20).from('rare') },
+  { id: 'zaungast', name: 'Zaungast', group: 'Alle Spiele', hidden: true, text: (n) => (n === 1 ? 'Online eine ganze Runde zugeschaut' : `Online ${n} ganze Runden zugeschaut`), value: count('zaungast'), tiers: tiers(1, 10, 50).from('common') },
+  { id: 'hundert', name: 'Hundert voll', group: 'Alle Spiele', text: (n) => `${n.toLocaleString('de-DE')} Runden beendet`, value: count('runden'), tiers: tiers(100, 500, 1000, 2500, 5000).from('common') },
+  { id: 'tagessieger', name: 'Tagessieger', group: 'Alle Spiele', text: times('Beim Blatt des Tages die meisten Punkte', 'geholt'), value: size('tagessiege'), tiers: tiers(1, 5, 20).from('rare'), note: 'Zählt, wenn mindestens drei mitgespielt haben. Der Sieger steht einen Tag später fest, weil Ergebnisse so lange nachkommen können. Dafür brauchst du ein Spielerkonto.' },
 
-  { id: 'armer-schlucker', name: 'Armer Schlucker', group: 'Zum Schmunzeln', hidden: true, text: times('Die eigene Armut wurde mitgenommen und trotzdem', 'verloren'), value: count('armut'), tiers: tiers(1, 5, 20).from('uncommon'), art: ['karo-9', 'herz-9', 'pik-9'] },
-  { id: 'knapp-daneben', name: 'Knapp daneben', group: 'Zum Schmunzeln', hidden: true, text: times('Mit genau 120 Augen', 'verloren'), value: count('daneben'), tiers: tiers(1, 5, 20).from('uncommon'), art: '120' },
+  { id: 'armer-schlucker', name: 'Armer Schlucker', group: 'Zum Schmunzeln', hidden: true, text: times('Die eigene Armut wurde mitgenommen und trotzdem', 'verloren'), value: count('armut'), tiers: tiers(1, 5, 20).from('uncommon') },
+  { id: 'knapp-daneben', name: 'Knapp daneben', group: 'Zum Schmunzeln', hidden: true, text: times('Mit genau 120 Augen', 'verloren'), value: count('daneben'), tiers: tiers(1, 5, 20).from('uncommon') },
 ];
 
 /** Erreichte Stufen einer Karte (0 = noch keine). */

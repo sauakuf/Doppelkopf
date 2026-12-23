@@ -1,0 +1,606 @@
+import type { ReactNode } from 'react';
+
+/**
+ * Wappenmotive der Erfolge, je in einem Feld von 200 × 200 (sichtbar ist etwa ein Kreis mit Radius 90 um die Mitte).
+ * Alles sind einfache Flächen mit wenigen Farben; auf „legendär“ färbt `ErfolgEmblem` sie golden ein. `level` 0–4 ist
+ * die Seltenheit: Manche Motive wachsen mit.
+ */
+export type Motif = (level: number) => ReactNode;
+
+/** Fläche: Pfad und Füllfarbe. */
+const F = ({ d, c, o }: { d: string; c: string; o?: number }) => <path d={d} fill={c} opacity={o} />;
+/** Linie. */
+const L = ({ d, c, w }: { d: string; c: string; w: number }) => <path d={d} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+const O = ({ x, y, r, c, line, w }: { x: number; y: number; r: number; c?: string; line?: string; w?: number }) => <circle cx={x} cy={y} r={r} fill={c ?? 'none'} stroke={line} strokeWidth={w} />;
+/** Linke Hälfte zeichnen, die rechte entsteht gespiegelt und etwas dunkler: So wirkt das Motiv geschliffen. */
+const Both = ({ children }: { children: ReactNode }) => (
+  <>
+    {children}
+    <g transform="translate(200 0) scale(-1 1)" style={{ filter: 'brightness(0.84)' }}>
+      {children}
+    </g>
+  </>
+);
+const At = ({ x, y, s = 1, r = 0, children }: { x: number; y: number; s?: number; r?: number; children: ReactNode }) => <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s}) translate(-100 -100)`}>{children}</g>;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+const INK = '#20140f';
+const PAPER = '#fff6ea';
+const GOLD = '#f2b632';
+const DARK_GOLD = '#b9780f';
+
+/** Fuchskopf, zugleich das Motiv von „Treibjagd“. */
+const Fox = () => (
+  <Both>
+    <F d="M22 4L34 86 72 56zM72 56L78 104 100 112zM34 86L12 112 78 104z" c="#f0822e" />
+    <F d="M30 24L40 74 62 56z" c="#5a2413" />
+    <F d="M72 56L100 66 100 112zM78 104L86 160 100 170z" c="#ff9d45" />
+    <F d="M72 56L34 86 78 104zM78 104L100 112 100 170z" c="#d9651c" />
+    <F d="M12 112L46 140 78 104z" c={PAPER} />
+    <F d="M46 140L86 160 78 104z" c="#e6d6c6" />
+    <F d="M86 160L100 186 100 166zM56 97L78 104 74 112z" c={INK} />
+    <F d="M66 100.5L73 103 70 107z" c="#ffd77a" />
+  </Both>
+);
+
+const HEART = 'M100 84C84 58 50 74 60 104C66 122 88 132 100 148C112 132 134 122 140 104C150 74 116 58 100 84Z';
+const DIAMOND = 'M100 56L138 102 100 148 62 102Z';
+const SPADE = 'M100 54C86 78 56 90 60 114C64 134 88 132 96 120C96 134 92 142 84 148H116C108 142 104 134 104 120C112 132 136 134 140 114C144 90 114 78 100 54Z';
+const CLUB = 'M100 56C80 56 74 78 86 90C66 82 52 98 60 114C68 130 90 128 96 116C96 132 92 142 84 148H116C108 142 104 132 104 116C110 128 132 130 140 114C148 98 134 82 114 90C126 78 120 56 100 56Z';
+
+const Target = () => (
+  <>
+    {([[78, '#c0392b'], [62, PAPER], [46, '#c0392b'], [30, PAPER], [14, '#c0392b']] as const).map(([r, c]) => (
+      <O key={r} x={100} y={104} r={r} c={c} />
+    ))}
+    <F d="M100 26A78 78 0 0 1 100 182Z" c="#000" o={0.13} />
+  </>
+);
+/** Pfeil, dessen Spitze in (100|100) steckt. */
+const Arrow = () => (
+  <>
+    <L d="M100 100L158 42" c={INK} w={9} />
+    <L d="M100 100L158 42" c="#c98b4a" w={5} />
+    <F d="M150 50L150 26 172 8 172 28zM150 50L174 50 192 28 172 28z" c="#3b82d6" />
+    <F d="M150 50L174 50 192 28 172 28z" c="#255fa3" />
+  </>
+);
+
+/** Lorbeerkranz, links und rechts sieben Blätter. */
+const Laurel = () => (
+  <Both>
+    <L d="M94 178C40 168 14 122 30 54" c="#3f7d3a" w={5} />
+    {([[34, 60, -10], [24, 84, -28], [24, 108, -45], [32, 132, -62], [47, 152, -80], [66, 167, -98]] as const).map(([x, y, r]) => (
+      <g key={y} transform={`translate(${x} ${y}) rotate(${r})`}>
+        <F d="M0 6C-16 0 -16 -18 -6 -28C2 -18 4 -6 0 6Z" c="#69b355" />
+        <F d="M2 8C16 0 18 -14 12 -26C2 -18 -2 -6 2 8Z" c="#4c9340" />
+      </g>
+    ))}
+  </Both>
+);
+
+const Star = ({ x, y, r, c = GOLD }: { x: number; y: number; r: number; c?: string }) => (
+  <polygon fill={c} points={range(10).map((i) => { const a = (i * Math.PI) / 5; const q = i % 2 ? r * 0.42 : r; return `${(x + q * Math.sin(a)).toFixed(1)},${(y - q * Math.cos(a)).toFixed(1)}`; }).join(' ')} />
+);
+
+export const MOTIFS: Readonly<Record<string, Motif>> = {
+  treibjagd: () => <Fox />,
+
+  // Zwei Füchse im Fadenkreuz.
+  jaeger: () => (
+    <>
+      <At x={62} y={106} s={0.44}><Fox /></At>
+      <At x={138} y={106} s={0.44}><Fox /></At>
+      <O x={100} y={104} r={74} line={INK} w={11} />
+      <O x={100} y={104} r={74} line="#e8ecf0" w={6} />
+      <L d="M100 16V58M100 150V192M12 104H40M160 104H188" c={INK} w={11} />
+      <L d="M100 16V58M100 150V192M12 104H40M160 104H188" c="#e8ecf0" w={6} />
+      <O x={100} y={104} r={6} c="#e23b2e" />
+    </>
+  ),
+
+  // Mit jeder Stufe ein Fuchs mehr, von zwei bis sechs.
+  fuchssammler: (level) => {
+    const rows = [[2], [1, 2], [2, 2], [2, 3], [1, 2, 3]][level]!;
+    const step = rows.length > 2 ? 48 : 60;
+    return rows.flatMap((n, r) =>
+      range(n).map((i) => (
+        <At key={`${r}:${i}`} x={100 + (i - (n - 1) / 2) * (rows.length === 1 ? 80 : n > 2 ? 56 : 66)} y={102 + (r - (rows.length - 1) / 2) * step} s={rows.length === 1 ? 0.42 : n > 2 ? 0.34 : 0.38}>
+          <Fox />
+        </At>
+      )),
+    );
+  },
+
+  // Der Kreuz Bube mit Federhut.
+  karlchen: () => (
+    <>
+      <F d="M138 62C150 28 172 14 186 16C186 40 170 62 144 74Z" c="#e4573d" />
+      <L d="M142 70C152 46 166 30 180 22" c="#a5321f" w={3} />
+      <Both>
+        <F d="M58 82C44 104 44 140 56 160L76 150V84Z" c="#c98127" />
+        <F d="M64 82H100V170C80 168 66 148 64 124Z" c="#f3c9a0" />
+        <F d="M36 78C40 48 70 34 100 34V84C76 80 54 80 36 78Z" c="#2f5fa8" />
+        <F d="M30 76C52 82 78 84 100 84V94C74 94 44 92 30 76Z" c={GOLD} />
+        <L d="M74 106H88" c="#6b3d16" w={4} />
+        <O x={82} y={115} r={4.5} c={INK} />
+        <F d="M100 140C90 134 78 138 70 146C82 148 92 150 100 146Z" c="#8a4f1a" />
+        <F d="M60 160L100 172V190C80 190 62 180 60 160Z" c="#a5321f" />
+      </Both>
+      <L d="M100 112L95 130H102" c="#c98f63" w={3.5} />
+      <At x={100} y={60} s={0.38}><F d={CLUB} c={PAPER} /></At>
+    </>
+  ),
+
+  // Heiß gelaufen: Die Flamme wird mit jeder Stufe größer.
+  lauf: (level) => (
+    <At x={100} y={110} s={0.8 + level * 0.06}>
+      <F d="M100 8C112 44 154 60 154 118C154 160 130 186 100 186C68 186 44 160 46 120C48 94 64 84 66 58C78 66 84 76 86 88C98 66 104 40 100 8Z" c="#e2461f" />
+      <F d="M100 8C112 44 154 60 154 118C154 160 130 186 100 186C116 150 112 80 100 8Z" c="#b8300f" />
+      <F d="M102 72C108 96 134 106 134 138C134 166 120 184 100 184C78 184 66 166 66 144C66 126 78 118 80 102C88 108 92 114 92 122C100 108 104 92 102 72Z" c="#ff9a2e" />
+      <F d="M102 122C104 136 118 142 118 160C118 176 110 184 100 184C88 184 82 174 82 162C82 150 90 146 92 136C98 140 98 144 98 148C102 140 103 132 102 122Z" c="#ffe27a" />
+    </At>
+  ),
+
+  // Ein Mikrofon im Scheinwerferlicht.
+  solist: () => (
+    <>
+      <F d="M100 -4L44 178H156Z" c="#fff3b8" o={0.28} />
+      <F d="M92 150H108V176H92zM66 176H134L142 188H58Z" c="#59616b" />
+      <L d="M58 92V104C58 130 76 146 100 146C124 146 142 130 142 104V92" c="#8d97a3" w={8} />
+      <F d="M72 54C72 36 84 24 100 24V130C84 130 72 118 72 102Z" c="#dfe5ec" />
+      <F d="M128 54C128 36 116 24 100 24V130C116 130 128 118 128 102Z" c="#a9b3bf" />
+      <L d="M74 48H126M72 62H128M72 76H128M100 26V84M86 30V84M114 30V84" c="#6d7783" w={3} />
+      <F d="M70 86H130V98H70Z" c="#c0392b" />
+    </>
+  ),
+
+  // Eiskristall.
+  eiskalt: () => (
+    <>
+      <polygon points="100,46 147,73 147,127 100,154 53,127 53,73" fill="#7cc6f2" opacity="0.45" />
+      {range(6).map((i) => (
+        <g key={i} transform={`rotate(${i * 60} 100 100)`}>
+          <F d="M100 100L91 40 100 12Z" c="#f2fbff" />
+          <F d="M100 100L109 40 100 12Z" c="#a9dbf7" />
+          <F d="M96 62L72 38 76 34 100 52ZM97 82L76 64 80 60 100 73Z" c="#f2fbff" />
+          <F d="M104 62L128 38 124 34 100 52ZM103 82L124 64 120 60 100 73Z" c="#8ccdf0" />
+        </g>
+      ))}
+      <polygon points="100,82 116,91 116,109 100,118 84,109 84,91" fill="#e4f6ff" />
+      <polygon points="100,82 116,91 116,109 100,118" fill="#9fd6f5" />
+    </>
+  ),
+
+  // Weit aufgerissener Mund.
+  'grosse-klappe': () => (
+    <>
+      <F d="M14 84C40 48 74 36 88 48C94 52 106 52 112 48C126 36 160 48 186 84C182 146 146 182 100 182C54 182 18 146 14 84Z" c="#d63a3a" />
+      <F d="M100 51C106 52 108 51 112 48C126 36 160 48 186 84C182 146 146 182 100 182Z" c="#ab2528" />
+      <F d="M32 88C70 72 130 72 168 88C160 136 134 164 100 164C66 164 40 136 32 88Z" c="#3a0d10" />
+      <F d="M42 85C76 74 124 74 158 85L152 106C120 98 80 98 48 106Z" c={PAPER} />
+      <F d="M100 77C122 77 142 80 158 85L152 106C136 102 118 100 100 100Z" c="#dccfc0" />
+      <F d="M58 142C66 116 90 118 100 128C110 118 134 116 142 142C130 158 116 164 100 164C84 164 70 158 58 142Z" c="#f07a86" />
+      <F d="M100 128C110 118 134 116 142 142C130 158 116 164 100 164Z" c="#d25a69" />
+    </>
+  ),
+
+  // Zwei Köpfe, die in verschiedene Richtungen schauen.
+  doppelkopf: () => (
+    <Both>
+      <F d="M100 40C76 26 46 40 42 70C41 80 34 90 24 102C26 108 32 108 36 108C34 114 32 118 36 122C34 126 36 130 38 132C36 146 48 150 64 146C68 158 64 170 54 180H100Z" c="#f3c9a0" />
+      <F d="M100 40C76 26 46 40 42 70C62 66 72 74 74 92C76 108 84 116 100 118Z" c="#7a3f1d" />
+      <F d="M54 180C64 170 68 158 64 146L100 132V184H52Z" c="#c0392b" />
+      <F d="M44 84L58 82 57 92Z" c={INK} />
+      <F d="M36 118H52L38 124Z" c="#a5321f" />
+      <F d="M40 60L38 34 58 46 74 22 86 42 100 24V52C78 44 58 48 40 60Z" c={GOLD} />
+    </Both>
+  ),
+
+  // Glücksschwein mit Kleeblatt.
+  schwein: () => (
+    <>
+      <Both>
+        <F d="M30 26C28 56 36 74 50 82L84 48C68 34 48 26 30 26Z" c="#e88a9b" />
+        <F d="M40 38C40 56 46 66 54 72L74 50C64 42 52 38 40 38Z" c="#b9536a" />
+        <F d="M100 36C58 36 28 66 28 108C28 150 60 178 100 178Z" c="#f7aebb" />
+        <F d="M28 108C28 150 60 178 100 178V150C70 150 44 136 28 108Z" c="#ec8fa1" />
+        <O x={68} y={92} r={8} c={INK} />
+        <O x={65} y={89} r={2.6} c="#fff" />
+        <F d="M100 102C76 102 62 114 62 130C62 146 78 156 100 156Z" c="#e27389" />
+        <F d="M82 118C88 118 91 124 91 130C91 137 88 142 83 142C78 142 76 136 76 130C76 124 78 118 82 118Z" c="#8c2f45" />
+      </Both>
+      <At x={138} y={44} s={0.42}>
+        {range(4).map((i) => <g key={i} transform={`rotate(${i * 90 + 20} 100 100)`}><F d="M100 100C70 84 66 40 88 38C96 38 100 46 100 50C100 46 104 38 112 38C134 40 130 84 100 100Z" c={i % 2 ? '#3f9142' : '#5cb85a'} /></g>)}
+      </At>
+    </>
+  ),
+
+  // Keiler mit Hauern.
+  wildsau: () => (
+    <Both>
+      <F d="M100 8L86 26 78 10 70 32 56 22 56 46 40 44 48 62 100 70Z" c="#2d1a10" />
+      <F d="M22 34L30 82 66 58Z" c="#4a2b1a" />
+      <F d="M30 46L38 74 54 62Z" c="#8c5a3c" />
+      <F d="M66 40L100 52V120L72 112 34 90Z" c="#7b4b2c" />
+      <F d="M66 40L100 52V84Z" c="#935d39" />
+      <F d="M34 90L72 112 66 158 38 130Z" c="#56331e" />
+      <F d="M72 112L100 120V186L80 178 66 158Z" c="#6a3f25" />
+      <F d="M52 92L78 102 72 112 58 104Z" c={INK} />
+      <F d="M62 97L72 101 69 106Z" c="#ff5b3a" />
+      <F d="M100 140C84 140 74 148 74 160C74 174 84 184 100 184Z" c="#c98d7a" />
+      <F d="M84 156L94 154V170L86 168Z" c="#3b1a14" />
+      <F d="M74 164C54 162 40 146 42 116C48 136 58 146 76 148Z" c={PAPER} />
+    </Both>
+  ),
+
+  // Alle vier Farben.
+  solosammler: () => (
+    <At x={100} y={100} s={0.88}>
+      {([[CLUB, 58, 60, '#2b3038', '#2b3038'], [SPADE, 142, 60, '#2b3038', ''], [HEART, 58, 142, '#d0312d', ''], [DIAMOND, 142, 142, '#d0312d', '']] as const).map(([d, x, y, c]) => (
+        <g key={d}>
+          <rect x={x - 37} y={y - 37} width="74" height="74" rx="10" fill={x < 100 === y < 100 ? PAPER : '#e2d5c4'} stroke={GOLD} strokeWidth="4" />
+          <At x={x} y={y + 1} s={0.58}><F d={d} c={c} /></At>
+        </g>
+      ))}
+    </At>
+  ),
+
+  // Kochmütze über Messer und Löffel.
+  meisterkoch: () => (
+    <>
+      <L d="M34 178L150 74" c="#7a4a24" w={12} />
+      <F d="M124 82L176 26C188 52 172 84 142 104Z" c="#cfd8e0" />
+      <L d="M166 178L64 88" c="#b9c2cb" w={9} />
+      <ellipse cx="50" cy="76" rx="20" ry="27" transform="rotate(-48 50 76)" fill="#dfe6ec" />
+      <F d="M56 138L48 92C20 86 22 44 56 46C62 16 138 16 144 46C178 44 180 86 152 92L144 138Z" c="#fffdf8" />
+      <F d="M100 24C124 24 140 32 144 46C178 44 180 86 152 92L144 138H100Z" c="#ddd6cb" />
+      <L d="M78 98V130M100 92V130M122 98V130" c="#b8afa2" w={4} />
+      <F d="M54 134H146V156H54Z" c="#c0392b" />
+      <F d="M100 134H146V156H100Z" c="#982a1f" />
+    </>
+  ),
+
+  // Ein Tropfen über stillem Wasser, darin zwei Ringe.
+  'stille-wasser': () => (
+    <>
+      <ellipse cx="100" cy="156" rx="84" ry="24" fill="#2a6fb0" />
+      <ellipse cx="100" cy="154" rx="60" ry="15" fill="none" stroke="#8fd0f5" strokeWidth="4" />
+      <ellipse cx="100" cy="152" rx="36" ry="8" fill="none" stroke="#cdeeff" strokeWidth="4" />
+      <F d="M100 6C84 44 54 66 54 98C54 126 74 144 100 144Z" c="#6fc3f7" />
+      <F d="M100 6C116 44 146 66 146 98C146 126 126 144 100 144Z" c="#3a8fd0" />
+      <O x={88} y={102} r={19} line="#fbe08a" w={7} />
+      <O x={112} y={102} r={19} line={GOLD} w={7} />
+      <L d="M72 84C74 74 80 66 86 58" c="#e6f7ff" w={6} />
+    </>
+  ),
+
+  // Pfeil genau in der Mitte.
+  punktlandung: () => (
+    <>
+      <Target />
+      <At x={100} y={104}><Arrow /></At>
+    </>
+  ),
+
+  // Blitz mit Götterkranz.
+  gottgleich: () => (
+    <>
+      <Laurel />
+      <F d="M118 6L62 104H94L78 188 146 80H108Z" c={INK} />
+      <F d="M114 18L72 98H102L88 166 134 86H100Z" c="#ffd84a" />
+      <F d="M114 18L100 86H134L88 166 102 98 88 98Z" c="#f0a41c" />
+    </>
+  ),
+
+  // Erhobene Faust.
+  handarbeit: () => (
+    <>
+      <F d="M66 142H138V190H66Z" c="#2f5fa8" />
+      <F d="M102 142H138V190H102Z" c="#21467f" />
+      <F d="M60 138H144V154H60Z" c={PAPER} />
+      <F d="M50 66C50 52 72 52 72 66V60C72 46 96 46 96 60V58C96 44 120 44 120 58V64C120 52 144 52 144 66V108C144 128 134 140 122 140H78C60 140 50 124 50 106Z" c="#f3c9a0" />
+      <F d="M120 64C120 52 144 52 144 66V108C144 128 134 140 122 140H100C116 130 120 100 120 64Z" c="#d9a477" />
+      <L d="M72 62V92M96 58V92M120 62V92" c="#b57d50" w={4} />
+      <F d="M44 96C44 86 54 84 62 86L104 92C116 94 116 112 104 112L84 112C82 122 74 130 64 130C50 126 44 112 44 96Z" c="#ffdcb8" />
+      <L d="M84 112C92 113 98 113 104 112" c="#b57d50" w={4} />
+      <L d="M30 44L18 34M100 26V8M170 44L182 34" c={GOLD} w={7} />
+    </>
+  ),
+
+  // Vorhang auf.
+  ouvertuere: () => (
+    <>
+      <F d="M22 38H178V170H22Z" c="#2a1230" />
+      <F d="M100 60L52 170H148Z" c="#fff3b8" o={0.5} />
+      <ellipse cx="100" cy="168" rx="48" ry="9" fill="#ffe9a0" />
+      <At x={100} y={128} s={0.62}><F d={SPADE} c={PAPER} /></At>
+      <Both>
+        <F d="M20 36H92C86 84 66 116 34 126L44 176H20Z" c="#c22f2f" />
+        <F d="M36 36H52C50 80 42 108 28 122L34 176H26L22 120C32 100 36 70 36 36ZM68 36H82C76 76 62 102 44 118C58 96 66 68 68 36Z" c="#8f1d20" />
+        <F d="M24 118C36 126 40 126 46 118L48 130C40 138 30 138 22 130Z" c={GOLD} />
+        <F d="M14 22H100V48C88 62 76 62 66 48C54 62 42 62 32 48C26 56 20 56 14 48Z" c="#de4a3f" />
+        <F d="M14 16H100V26H14Z" c={GOLD} />
+      </Both>
+    </>
+  ),
+
+  // Chips: Der Stapel wächst mit der Stufe.
+  'hoch-gepokert': (level) => {
+    const stack = (x: number, n: number, colors: readonly [string, string]) =>
+      range(n).map((i) => {
+        const y = 164 - i * 17;
+        return (
+          <g key={`${x}:${i}`}>
+            <path d={`M${x - 34} ${y - 12}V${y}A34 13 0 0 0 ${x + 34} ${y}V${y - 12}Z`} fill={colors[1]} />
+            <path d={`M${x - 14} ${y - 1}V${y + 11}M${x + 14} ${y - 1}V${y + 11}`} stroke={PAPER} strokeWidth="9" />
+            <ellipse cx={x} cy={y - 12} rx="34" ry="13" fill={colors[0]} />
+            <ellipse cx={x} cy={y - 12} rx="22" ry="8" fill="none" stroke={PAPER} strokeWidth="3.5" strokeDasharray="8 5" />
+          </g>
+        );
+      });
+    return (
+      <g transform={`translate(0 ${(level - 4) * 8})`}>
+        {stack(60, 2 + level, ['#e04a3f', '#a92b26'])}
+        {stack(142, 1 + level, ['#3f86dc', '#28599a'])}
+        {stack(100, 1 + Math.ceil(level / 2), ['#3d434c', '#1d2127']).map((c, i) => <g key={i} transform="translate(0 14)">{c}</g>)}
+      </g>
+    );
+  },
+
+  // Geschliffener Edelstein.
+  grandios: () => (
+    <>
+      <F d="M54 40H146L182 86 100 180 18 86Z" c="#3aa7d8" />
+      <F d="M54 40L62 86H18Z" c="#8fe0fa" />
+      <F d="M54 40H100L62 86Z" c="#d4f6ff" />
+      <F d="M100 40L138 86H62Z" c="#7ad3f3" />
+      <F d="M100 40H146L138 86Z" c="#a9e8fb" />
+      <F d="M146 40L182 86H138Z" c="#4db3df" />
+      <F d="M18 86H62L100 180Z" c="#5cc4ec" />
+      <F d="M62 86H138L100 180Z" c="#a4e6fb" />
+      <F d="M100 86H138L100 180Z" c="#6fcdf0" />
+      <F d="M138 86H182L100 180Z" c="#2386b5" />
+      <Star x={160} y={34} r={15} c="#fff" />
+      <Star x={36} y={138} r={11} c="#fff" />
+    </>
+  ),
+
+  // Schere mit Faden.
+  schneiderlehre: () => (
+    <>
+      <L d="M20 158C60 190 66 132 100 164C132 194 146 146 182 166" c="#d0312d" w={5} />
+      <F d="M100 104L58 16C44 34 52 60 90 112Z" c="#e6ecf1" />
+      <F d="M100 104L58 16C64 48 78 82 90 112Z" c="#a3aeb9" />
+      <F d="M100 104L142 16C156 34 148 60 110 112Z" c="#c9d2db" />
+      <F d="M100 104L142 16C136 48 122 82 110 112Z" c="#8b97a3" />
+      <L d="M100 100L78 128M100 100L122 128" c="#8b97a3" w={11} />
+      <O x={64} y={146} r={21} line="#d07a1d" w={11} />
+      <O x={136} y={146} r={21} line="#a85a10" w={11} />
+      <O x={100} y={102} r={7} c={INK} />
+      <O x={100} y={102} r={3.5} c={GOLD} />
+    </>
+  ),
+
+  // Teufelchen mit verrutschtem Heiligenschein.
+  blasphemie: () => (
+    <>
+      <Both>
+        <F d="M36 26C28 54 38 76 60 84L76 62C56 58 42 46 36 26Z" c={PAPER} />
+        <F d="M100 50C62 50 42 76 44 108C46 144 72 164 100 186Z" c="#d6372e" />
+        <F d="M44 108C46 144 72 164 100 186V160C76 152 54 136 44 108Z" c="#a8211d" />
+        <F d="M44 100L18 84 34 126 48 124Z" c="#b92a24" />
+        <F d="M58 92L90 106 86 116C72 118 62 108 58 92Z" c={INK} />
+        <F d="M68 101L82 108 78 112Z" c="#ffd84a" />
+        <F d="M100 136C86 136 74 132 66 126C70 146 84 154 100 154Z" c={INK} />
+        <F d="M74 131L82 134 78 142ZM90 136H98L94 143Z" c={PAPER} />
+        <F d="M100 162L92 160 100 192Z" c={INK} />
+      </Both>
+      <ellipse cx="112" cy="26" rx="46" ry="13" transform="rotate(14 112 26)" fill="none" stroke={DARK_GOLD} strokeWidth="11" />
+      <ellipse cx="112" cy="26" rx="46" ry="13" transform="rotate(14 112 26)" fill="none" stroke="#ffe27a" strokeWidth="6" />
+    </>
+  ),
+
+  // Besiegter Roboter.
+  superhuman: () => (
+    <>
+      <L d="M100 48V26" c="#7d8893" w={7} />
+      <O x={100} y={20} r={10} c="#e23b2e" />
+      <Both>
+        <F d="M22 84H40V130H22Z" c="#59636e" />
+        <F d="M100 46H50C42 46 38 52 38 60V142C38 154 44 160 54 160H100Z" c="#c3ced8" />
+        <F d="M38 124V142C38 154 44 160 54 160H100V144C72 146 50 140 38 124Z" c="#93a0ad" />
+        <F d="M100 66H58C52 66 50 70 50 76V108C50 114 54 118 60 118H100Z" c="#16222e" />
+        <L d="M66 80L86 104M86 80L66 104" c="#ff5b4a" w={7} />
+        <F d="M76 160H100V184H64Z" c="#59636e" />
+      </Both>
+      <L d="M72 142L82 134 92 142 102 134 112 142 122 134 130 140" c="#16222e" w={5} />
+      <F d="M124 40L112 66 126 74 114 98 142 66 128 60 138 40Z" c="#ffd84a" />
+    </>
+  ),
+
+  // Bierkrug für den Stammgast.
+  stammgast: () => (
+    <>
+      <path d="M140 84H158C176 84 178 100 178 116C178 138 164 150 140 150" fill="none" stroke="#c7d3dc" strokeWidth="13" />
+      <F d="M44 62H144V166C144 178 136 184 126 184H62C52 184 44 178 44 166Z" c="#f0a92a" />
+      <F d="M104 62H144V166C144 178 136 184 126 184H104Z" c="#cc7d12" />
+      <F d="M60 86H72V166H60ZM88 86H100V166H88ZM116 86H128V166H116Z" c="#ffd982" />
+      <F d="M36 66C24 44 44 30 58 36C64 16 94 14 104 28C120 14 146 24 144 42C164 46 160 72 144 72C142 84 126 84 122 74C114 84 100 82 96 74C92 98 74 98 74 76C60 84 44 80 36 66Z" c="#fffdf8" />
+      <F d="M104 28C120 14 146 24 144 42C164 46 160 72 144 72C142 84 126 84 122 74C118 79 112 80 106 79C116 64 114 44 104 28Z" c="#e4dccf" />
+    </>
+  ),
+
+  // Drei Freunde.
+  gesellschaft: () => {
+    const friend = (shirt: string, dark: string, hair: string) => (
+      <>
+        <F d="M100 100C62 100 46 126 44 176H156C154 126 138 100 100 100Z" c={shirt} />
+        <F d="M100 100C138 100 154 126 156 176H100Z" c={dark} />
+        <O x={100} y={62} r={33} c="#f3c9a0" />
+        <F d="M100 29A33 33 0 0 1 100 95Z" c="#d9a477" />
+        <F d="M66 62C62 34 80 22 102 24C126 24 138 40 134 62C124 48 108 44 92 48C82 50 72 54 66 62Z" c={hair} />
+      </>
+    );
+    return (
+      <>
+        <At x={46} y={104} s={0.78}>{friend('#3f86dc', '#28599a', '#6b3d16')}</At>
+        <At x={154} y={104} s={0.78}>{friend('#4ba356', '#2f7139', '#d8a13a')}</At>
+        <At x={100} y={116}>{friend('#d6453a', '#a02c25', '#2d1a10')}</At>
+      </>
+    );
+  },
+
+  // Vom Tal auf den Gipfel.
+  'von-unten': () => (
+    <>
+      <L d="M112 48V10" c="#e6ecf1" w={5} />
+      <F d="M114 10L150 20 114 32Z" c="#e23b2e" />
+      <F d="M112 44L190 172H10L58 100 74 114Z" c="#7d8a98" />
+      <F d="M112 44L190 172H118L126 130 106 104Z" c="#566270" />
+      <F d="M112 44L138 86 124 80 116 94 104 82 92 90 88 80Z" c="#f7fbff" />
+      <F d="M112 44L138 86 124 80 116 94 110 78Z" c="#cddae6" />
+      <path d="M36 166C70 168 86 154 66 142C56 134 82 126 96 124C116 120 96 106 106 98" fill="none" stroke="#ffd84a" strokeWidth="6" strokeLinecap="round" strokeDasharray="3 11" />
+      <F d="M10 172H190L176 184H24Z" c="#4c9340" />
+    </>
+  ),
+
+  // Der Vogel aus der Asche.
+  phoenix: () => (
+    <>
+      <F d="M40 176C56 150 78 164 84 142C92 156 108 156 116 142C122 164 144 150 160 176C140 190 60 190 40 176Z" c="#8f2a12" />
+      <Both>
+        <F d="M92 116C60 118 20 92 12 22C32 40 40 42 46 40C40 30 40 22 42 14C56 44 76 60 92 78Z" c="#f0641e" />
+        <F d="M92 116C66 112 34 90 22 48C40 66 52 66 60 64C56 56 54 50 54 42C66 62 80 72 92 86Z" c="#ffa531" />
+        <F d="M92 112C74 106 56 92 46 72C62 82 74 82 92 92Z" c="#ffe27a" />
+        <F d="M100 62C88 66 84 84 86 106C88 124 94 134 100 142Z" c="#e2461f" />
+        <F d="M100 134C90 144 84 160 70 170C84 170 94 164 100 154Z" c="#ffa531" />
+      </Both>
+      <F d="M100 34C86 34 80 46 82 58C84 68 92 72 100 72C110 72 118 64 118 54L136 50 116 44C112 38 108 34 100 34Z" c="#f0641e" />
+      <F d="M118 54L136 50 116 44Z" c={GOLD} />
+      <F d="M98 36C92 24 84 22 76 24C82 28 84 32 86 40ZM102 34C102 22 96 14 90 10C92 20 90 26 92 36Z" c="#ffd84a" />
+      <O x={104} y={50} r={4} c={INK} />
+    </>
+  ),
+
+  // Kristallkugel.
+  hellseher: () => (
+    <>
+      <F d="M56 150H144L160 184H40Z" c="#7a4a24" />
+      <F d="M100 150H144L160 184H100Z" c="#56321a" />
+      <F d="M50 146H150V158H50Z" c={GOLD} />
+      <O x={100} y={88} r={66} c="#7b5bd0" />
+      <F d="M100 22A66 66 0 0 1 100 154C130 130 136 60 100 22Z" c="#5638a8" />
+      <F d="M44 104C64 84 84 120 106 102C126 86 142 104 156 98C150 130 128 154 100 154C72 154 50 134 44 104Z" c="#b79cf5" o={0.75} />
+      <F d="M54 90C74 60 126 60 146 90C126 118 74 118 54 90Z" c={PAPER} />
+      <O x={100} y={90} r={19} c="#2f8fb8" />
+      <O x={100} y={90} r={9} c={INK} />
+      <O x={94} y={83} r={4.5} c="#fff" />
+      <L d="M56 62C62 50 72 42 84 38" c="#fff" w={7} />
+    </>
+  ),
+
+  // Eule vor dem Mond.
+  nachteule: () => (
+    <>
+      <O x={100} y={96} r={84} c="#f7e7a6" />
+      <O x={52} y={56} r={9} c="#e5cf80" />
+      <O x={158} y={120} r={7} c="#e5cf80" />
+      <Both>
+        <F d="M48 18L58 70 92 46Z" c="#5c3b22" />
+        <F d="M100 40C66 40 46 64 46 104C46 148 66 178 100 182Z" c="#7d5230" />
+        <F d="M46 104C46 148 66 178 92 181C74 160 66 130 70 100Z" c="#53341d" />
+        <F d="M100 104C84 108 76 122 78 142C80 160 90 172 100 176Z" c="#d9b17c" />
+        <L d="M86 128L92 134 98 128M84 146L91 152 98 146" c="#7d5230" w={4} />
+        <O x={76} y={82} r={24} c="#f1dcb4" />
+        <O x={77} y={82} r={16} c="#ffb52e" />
+        <O x={78} y={82} r={9} c={INK} />
+        <O x={74} y={78} r={3.2} c="#fff" />
+        <F d="M100 86L90 94 100 114Z" c="#e8861e" />
+        <L d="M80 180V186M90 182V188" c="#e8861e" w={6} />
+      </Both>
+      <L d="M16 188H184" c="#53341d" w={8} />
+    </>
+  ),
+
+  // Jemand schaut über den Zaun.
+  zaungast: () => (
+    <>
+      <Both>
+        <F d="M100 24C66 24 52 46 52 78V120H100Z" c="#f3c9a0" />
+        <F d="M50 74C46 34 70 14 100 14V44C78 42 62 52 50 74Z" c="#7a3f1d" />
+        <O x={80} y={74} r={13} c="#fff" />
+        <O x={83} y={77} r={6.5} c={INK} />
+        <L d="M66 56C72 50 82 50 90 54" c="#5a2c12" w={5} />
+      </Both>
+      <F d="M94 82H106L104 98H96Z" c="#d9a477" />
+      <F d="M10 118H190V130H10ZM10 158H190V170H10Z" c="#a7713b" />
+      {range(5).map((i) => (
+        <g key={i} transform={`translate(${i * 36} 0)`}>
+          <F d="M12 108L28 90 44 108V190H12Z" c="#d9a05e" />
+          <F d="M28 90L44 108V190H28Z" c="#b97e40" />
+        </g>
+      ))}
+      {[62, 138].map((x) => <F key={x} d={`M${x - 14} 104C${x - 14} 92 ${x + 14} 92 ${x + 14} 104V116H${x - 14}Z`} c="#ffdcb8" />)}
+    </>
+  ),
+
+  // Hundert im Kranz.
+  hundert: () => (
+    <>
+      <Laurel />
+      <text x="100" y="118" textAnchor="middle" fontSize="70" fill={INK} stroke={INK} strokeWidth="9" strokeLinejoin="round">100</text>
+      <text x="100" y="118" textAnchor="middle" fontSize="70" fill="#ffe27a">100</text>
+      <Star x={100} y={38} r={17} />
+      <Star x={100} y={146} r={10} />
+    </>
+  ),
+
+  // Pokal vor der aufgehenden Sonne.
+  tagessieger: () => (
+    <>
+      {range(12).map((i) => <g key={i} transform={`rotate(${i * 30} 100 92)`}><F d="M92 30L100 0 108 30Z" c="#ffb52e" /></g>)}
+      <O x={100} y={92} r={62} c="#ffd84a" />
+      <path d="M58 56H36C34 88 48 100 68 104M142 56H164C166 88 152 100 132 104" fill="none" stroke="#a9690a" strokeWidth="9" />
+      <F d="M54 44H146C148 96 132 122 108 128V152H92V128C68 122 52 96 54 44Z" c="#e59a1c" />
+      <F d="M100 44H146C148 96 132 122 108 128V152H100Z" c="#b9700f" />
+      <F d="M66 152H134V168H66ZM56 168H144V186H56Z" c="#5a2f12" />
+      <F d="M92 72L104 60H110V108H98V78L92 82Z" c="#fff6d8" />
+    </>
+  ),
+
+  // Leere Geldbörse mit Motte.
+  'armer-schlucker': () => (
+    <>
+      <F d="M40 92C14 120 14 178 60 186H140C186 178 186 120 160 92Z" c="#9a6233" />
+      <F d="M100 92H160C186 120 186 178 140 186H100Z" c="#74451f" />
+      <F d="M40 92C60 76 140 76 160 92C140 106 60 106 40 92Z" c="#2a150a" />
+      <path d="M38 92C60 74 140 74 162 92" fill="none" stroke={GOLD} strokeWidth="9" strokeLinecap="round" />
+      <path d="M38 92C60 110 140 110 162 92" fill="none" stroke={DARK_GOLD} strokeWidth="7" strokeLinecap="round" />
+      <O x={92} y={74} r={9} c={GOLD} />
+      <O x={108} y={74} r={9} c={DARK_GOLD} />
+      <F d="M104 124L144 118 150 156 110 162Z" c="#c98b4a" />
+      <path d="M104 124L144 118 150 156 110 162Z" fill="none" stroke={PAPER} strokeWidth="3" strokeDasharray="6 5" />
+      <g transform="translate(34 -8) rotate(24 100 40)">
+        <Both>
+          <F d="M98 44C80 14 50 14 48 30C48 46 76 54 98 52Z" c="#e7dcc4" />
+          <F d="M98 52C80 52 62 60 66 70C74 78 92 66 98 58Z" c="#c9b890" />
+          <O x={66} y={33} r={5} c="#8a7448" />
+        </Both>
+        <L d="M100 38V62" c="#5a4726" w={7} />
+        <L d="M99 36L90 20M101 36L110 20" c="#5a4726" w={3} />
+      </g>
+    </>
+  ),
+
+  // Haarscharf vorbei.
+  'knapp-daneben': () => (
+    <>
+      <At x={84} y={108} s={0.86}><Target /></At>
+      <At x={152} y={92} s={0.92}>
+        <Arrow />
+        <L d="M88 92L78 88M92 110L84 118M106 114L106 124" c="#ffe27a" w={5} />
+      </At>
+    </>
+  ),
+};

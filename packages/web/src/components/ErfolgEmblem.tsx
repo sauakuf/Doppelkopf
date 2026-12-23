@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { type Erfolg, RARITIES, type Rarity } from '../erfolge';
-import { BACK, faceSrc } from '../table-info';
+import { MOTIFS } from './erfolg-motifs';
 
 /** Farben je Seltenheit: Akzent, Rand, Fläche, dunkler Grund, Glanz. */
 const COLORS: Record<Rarity | 'locked', readonly [accent: string, edge: string, plate: string, deep: string, shine: string]> = {
@@ -12,29 +12,6 @@ const COLORS: Record<Rarity | 'locked', readonly [accent: string, edge: string, 
   legendary: ['#ffc94a', '#d98a16', '#8f4a08', '#2b1203', '#fff1c0'],
 };
 
-/** Fuchskopf aus Flächen, linke Hälfte in einem Feld von 200 × 200: Punkte und Farbe (Nummer in `FOX`). */
-const FOX_HALF: readonly (readonly [points: string, color: number])[] = [
-  ['22,4 34,86 72,56', 0], ['30,24 40,74 62,56', 3], ['72,56 100,66 100,112', 1], ['72,56 34,86 78,104', 2], ['72,56 78,104 100,112', 0],
-  ['34,86 12,112 78,104', 0], ['12,112 46,140 78,104', 4], ['46,140 86,160 78,104', 5], ['78,104 100,112 100,170', 2], ['78,104 86,160 100,170', 1],
-  ['86,160 100,186 100,166', 6], ['56,97 78,104 74,112', 6], ['66,100.5 73,103 70,107', 7],
-];
-const EYES = ['#20140f', '#ffd77a'];
-const FOX = {
-  red: [['#f0822e', '#ff9d45', '#d9651c', '#5a2413', '#fff6ea', '#e6d6c6', ...EYES], ['#d9651c', '#f0822e', '#b94e12', '#45190d', '#efe2d3', '#cdbbaa', ...EYES]],
-  gold: [['#ffcf5a', '#fff0b0', '#e79a1c', '#6a2c05', '#fffdf0', '#f7dc98', ...EYES], ['#e79a1c', '#ffcf5a', '#b96a0b', '#4d1e03', '#fbe9bb', '#dfb75c', ...EYES]],
-} as const;
-
-function Fox({ gold }: { gold: boolean }) {
-  const half = (colors: readonly string[]) => FOX_HALF.map(([points, c], i) => <polygon key={i} points={points} fill={colors[c]} stroke={colors[c]} strokeWidth="0.6" />);
-  const [left, right] = gold ? FOX.gold : FOX.red;
-  return (
-    <g transform="translate(64 65) scale(0.86)">
-      {half(left)}
-      <g transform="translate(200 0) scale(-1 1)">{half(right)}</g>
-    </g>
-  );
-}
-
 const hexagon = (r: number) => [0, 1, 2, 3, 4, 5].map((i) => `${(150 + r * Math.sin((i * Math.PI) / 3)).toFixed(1)},${(150 - r * Math.cos((i * Math.PI) / 3)).toFixed(1)}`).join(' ');
 const SPARKS: readonly (readonly [x: number, y: number, size: number])[] = [[34, 62, 9], [262, 44, 8], [272, 226, 10], [52, 246, 7], [18, 190, 5], [226, 22, 5], [284, 120, 5], [70, 24, 6], [240, 268, 6], [92, 278, 4]];
 const spark = ([x, y, s]: readonly [number, number, number]) => `M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}`;
@@ -45,8 +22,6 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
   const [accent, edge, plate, deep, shine] = COLORS[rarity ?? 'locked'];
   const level = rarity ? RARITIES.indexOf(rarity) : -1;
   const metal = `url(#${id}m)`;
-  const cards = typeof e.art === 'string' ? [] : e.art;
-  const word = secret ? '?' : typeof e.art === 'string' ? e.art : null;
   return (
     <svg className="ek-emblem" viewBox="0 0 300 300" aria-hidden="true">
       <defs>
@@ -61,9 +36,17 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
           <stop offset="0" stopColor={shine} stopOpacity="0.9" />
           <stop offset="1" stopColor={accent} stopOpacity="0" />
         </radialGradient>
-        <clipPath id={`${id}c`}>
-          <polygon points={hexagon(94)} />
-        </clipPath>
+        {/* Legendär: Jedes Motiv wird zu Gold, hell bleibt hell und dunkel bleibt dunkel. */}
+        {level === 4 && (
+          <filter id={`${id}f`} colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" values="0.4 0.5 0.1 0 0 0.4 0.5 0.1 0 0 0.4 0.5 0.1 0 0 0 0 0 1 0" />
+            <feComponentTransfer>
+              <feFuncR type="table" tableValues="0.18 0.62 0.93 1 1" />
+              <feFuncG type="table" tableValues="0.07 0.3 0.62 0.86 0.99" />
+              <feFuncB type="table" tableValues="0.02 0.03 0.1 0.42 0.93" />
+            </feComponentTransfer>
+          </filter>
+        )}
       </defs>
       {level >= 2 && <circle cx="150" cy="150" r="150" fill={`url(#${id}g)`} opacity={0.2 + level * 0.12} />}
       {level >= 3 &&
@@ -78,26 +61,13 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
       <polygon points={hexagon(101)} fill={deep} />
       <polygon points={hexagon(95)} fill={plate} stroke={accent} strokeWidth="1.5" />
       <g className="ek-motif">
-        {word !== null ? (
-          <text x="150" y="150" dy="0.33em" textAnchor="middle" fontSize={secret ? 130 : [130, 130, 104, 78, 62][word.length] ?? 54} fill={shine}>
-            {word}
+        {secret ? (
+          <text x="150" y="150" dy="0.33em" textAnchor="middle" fontSize="130" fill={shine}>
+            ?
           </text>
-        ) : e.id === 'treibjagd' ? (
-          <Fox gold={rarity === 'legendary'} />
         ) : (
-          <g clipPath={`url(#${id}c)`}>
-            {/* Ein voller Fächer etwas kleiner, damit er ins Sechseck passt. */}
-            <g transform={cards.length > 4 ? 'translate(150 150) scale(0.76) translate(-150 -158)' : undefined}>
-            {cards.map((c, i) => {
-              const at = i - (cards.length - 1) / 2;
-              return (
-                <g key={i} transform={`rotate(${at * 11} 150 300) translate(${at * 6} 0)`}>
-                  <image href={c === 'back' ? BACK : faceSrc(`${c}-1`)} x="111" y="95" width="78" height="111" />
-                  <rect x="111" y="95" width="78" height="111" rx="5" fill="none" stroke={deep} strokeWidth="1.8" />
-                </g>
-              );
-            })}
-            </g>
+          <g transform="translate(64 65) scale(0.86)" filter={level === 4 ? `url(#${id}f)` : undefined}>
+            {MOTIFS[e.id]?.(Math.max(0, level))}
           </g>
         )}
       </g>

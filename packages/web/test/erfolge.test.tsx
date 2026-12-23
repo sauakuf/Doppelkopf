@@ -9,6 +9,7 @@ import { League } from '../../../server/league';
 import { openSqlite } from '../../../server/sqlite-node';
 import { saveAccount } from '../src/account';
 import { Erfolge } from '../src/components/Erfolge';
+import { MOTIFS } from '../src/components/erfolg-motifs';
 import { ERFOLGE, addTo, award, cleanData, emptyData, longestStreak, merge, reached, total } from '../src/erfolge';
 import { logErfolge, logPartyErfolge, logSkatErfolge, useWatchLog } from '../src/erfolge-log';
 import { loadErfolge, onUnlock } from '../src/erfolge-store';
@@ -50,6 +51,8 @@ describe('Karten', () => {
   it('haben eindeutige Namen und aufsteigende Stufen', () => {
     expect(new Set(ERFOLGE.map((e) => e.id)).size).toBe(ERFOLGE.length);
     expect(new Set(ERFOLGE.map((e) => e.name)).size).toBe(ERFOLGE.length);
+    // Jede Karte hat ihr eigenes Wappen.
+    expect(Object.keys(MOTIFS).sort()).toEqual(ERFOLGE.map((e) => e.id).sort());
     for (const e of ERFOLGE) {
       const ns = e.tiers.map(([x]) => x);
       expect(ns).toEqual([...ns].sort((a, b) => a - b));
