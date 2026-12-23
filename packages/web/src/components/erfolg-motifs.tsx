@@ -185,6 +185,8 @@ const Back = ({ x, y, r, s = 1 }: { x: number; y: number; r: number; s?: number 
   </g>
 );
 
+const ABSAGEN = ['Keine 90', 'Keine 60', 'Keine 30', 'Schwarz!', 'Schwarz-Solo'];
+
 /** Schneeflocke mit Radius 10 um den Ursprung. */
 const FLAKE = range(6)
   .map((i) => {
@@ -325,17 +327,18 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   ),
 
   // Weit aufgerissener Mund.
-  'grosse-klappe': () => (
+  // Filmklappe mit der Absage der jeweiligen Stufe
+  'grosse-klappe': (level) => (
     <>
-      <F d="M14 84C40 48 74 36 88 48C94 52 106 52 112 48C126 36 160 48 186 84C182 146 146 182 100 182C54 182 18 146 14 84Z" c="#d63a3a" />
-      <F d="M100 51C106 52 108 51 112 48C126 36 160 48 186 84C182 146 146 182 100 182Z" c="#ab2528" />
-      <F d="M32 88C70 72 130 72 168 88C160 136 134 164 100 164C66 164 40 136 32 88Z" c="#3a0d10" />
-      <F d="M42 85C76 74 124 74 158 85L152 106C120 98 80 98 48 106Z" c={PAPER} />
-      <F d="M100 77C122 77 142 80 158 85L152 106C136 102 118 100 100 100Z" c="#dccfc0" />
-      <F d="M58 142C66 116 90 118 100 128C110 118 134 116 142 142C130 158 116 164 100 164C84 164 70 158 58 142Z" c="#f07a86" />
-      <F d="M100 128C110 118 134 116 142 142C130 158 116 164 100 164Z" c="#d25a69" />
+      <F d="M20 88H180V172C180 178 176 182 170 182H30C24 182 20 178 20 172Z" c="#2b3038" /><F d="M100 88H180V172C180 178 176 182 170 182H100Z" c="#1d2127" />
+      <F d="M20 66H180V90H20Z" c="#fff6ea" /><F d="M34 66H58L46 90H22ZM82 66H106L94 90H70ZM130 66H154L142 90H118ZM178 66H180V90H166Z" c="#2b3038" />
+      <g transform="rotate(-20 24 62)"><F d="M20 38H180V62H20Z" c="#fff6ea" /><F d="M22 38H46L58 62H34ZM70 38H94L106 62H82ZM118 38H142L154 62H130ZM166 38H180V54Z" c="#2b3038" /></g>
+      <O x={26} y={64} r={7} c={GOLD} />
+      <L d="M34 116H166M34 146H166M84 146V176" c="#8d97a3" w={3.5} />
+      <text x="100" y="140" textAnchor="middle" fontSize={level === 4 ? 20 : 24} fontWeight="700" fill="#ffe27a">{ABSAGEN[level]}</text>
     </>
   ),
+
 
   // Zwei Köpfe, die in verschiedene Richtungen schauen.
   doppelkopf: () => (
