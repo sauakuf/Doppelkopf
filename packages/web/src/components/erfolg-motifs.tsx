@@ -11,7 +11,7 @@ export type Motif = (level: number) => ReactNode;
 const F = ({ d, c, o }: { d: string; c: string; o?: number }) => <path d={d} fill={c} opacity={o} />;
 /** Linie. */
 const L = ({ d, c, w }: { d: string; c: string; w: number }) => <path d={d} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
-const O = ({ x, y, r, c, line, w }: { x: number; y: number; r: number; c?: string; line?: string; w?: number }) => <circle cx={x} cy={y} r={r} fill={c ?? 'none'} stroke={line} strokeWidth={w} />;
+const O = ({ x, y, r, c, line, w, o }: { x: number; y: number; r: number; c?: string; line?: string; w?: number; o?: number }) => <circle cx={x} cy={y} r={r} opacity={o} fill={c ?? 'none'} stroke={line} strokeWidth={w} />;
 /** Linke Hälfte zeichnen, die rechte entsteht gespiegelt und etwas dunkler: So wirkt das Motiv geschliffen. */
 const Both = ({ children }: { children: ReactNode }) => (
   <>
@@ -83,6 +83,78 @@ const Star = ({ x, y, r, c = GOLD }: { x: number; y: number; r: number; c?: stri
   <polygon fill={c} points={range(10).map((i) => { const a = (i * Math.PI) / 5; const q = i % 2 ? r * 0.42 : r; return `${(x + q * Math.sin(a)).toFixed(1)},${(y - q * Math.cos(a)).toFixed(1)}`; }).join(' ')} />
 );
 
+const FLAME = [0.5, 0.7, 0.92, 1.08, 1.2];
+const Flame = () => (
+  <>
+    <F d="M100 8C112 44 154 60 154 118C154 160 130 186 100 186C68 186 44 160 46 120C48 94 64 84 66 58C78 66 84 76 86 88C98 66 104 40 100 8Z" c="#e2461f" />
+    <F d="M100 8C112 44 154 60 154 118C154 160 130 186 100 186C116 150 112 80 100 8Z" c="#b8300f" />
+    <F d="M102 72C108 96 134 106 134 138C134 166 120 184 100 184C78 184 66 166 66 144C66 126 78 118 80 102C88 108 92 114 92 122C100 108 104 92 102 72Z" c="#ff9a2e" />
+    <F d="M102 122C104 136 118 142 118 160C118 176 110 184 100 184C88 184 82 174 82 162C82 150 90 146 92 136C98 140 98 144 98 148C102 140 103 132 102 122Z" c="#ffe27a" />
+  </>
+);
+
+/** Feder ab (x|y), `r` Grad gegen oben gedreht. */
+const Feather = ({ x, y, r, len, w, c }: { x: number; y: number; r: number; len: number; w: number; c: string }) => (
+  <path d={`M0 0C${-w} ${-len * 0.35} ${-w * 0.8} ${-len * 0.8} 0 ${-len}C${w * 0.8} ${-len * 0.8} ${w} ${-len * 0.35} 0 0Z`} transform={`translate(${x} ${y}) rotate(${r})`} fill={c} />
+);
+
+/** Schneeflocke mit Radius 10 um den Ursprung. */
+const FLAKE = range(6)
+  .map((i) => {
+    const at = (r: number, off: number) => { const a = ((i * 60 + off) * Math.PI) / 180; return `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`; };
+    return `M0 0L${at(10, 0)}M${at(5.5, 0)}L${at(9, 24)}M${at(5.5, 0)}L${at(9, -24)}`;
+  })
+  .join('');
+export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: number, r: number])[]; c: string }) => (
+  <>
+    {flakes.map(([x, y, r], i) => <path key={i} d={FLAKE} transform={`translate(${x} ${y}) rotate(${i * 17}) scale(${r / 10})`} fill="none" stroke={c} strokeWidth="1.7" strokeLinecap="round" />)}
+  </>
+);
+
+/** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
+export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix']);
+/** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
+export const WINGED: ReadonlySet<string> = new Set(['phoenix']);
+
+const TONGUE = 'M-14 0C-20 -26 -4 -34 -8 -62C2 -52 4 -42 4 -34C10 -40 10 -46 9 -52C20 -34 18 -14 14 0Z';
+/** Flammen in einem Feld von 200 × 330 (ganze Karte): je Lage Farbe, Größe und Abstand der Zungen. */
+const Blaze = () => (
+  <>
+    <F d="M0 330V0H200V330Z" c="#3a0d04" />
+    {([['#8f1f08', 3.9, 0, 5], ['#c93a10', 3, 14, 6], ['#f0701c', 2.1, 4, 7], ['#ffae35', 1.3, 12, 9], ['#ffe27a', 0.7, 6, 11]] as const).map(([c, size, off, n]) => (
+      <g key={c} fill={c}>
+        {range(n).map((i) => {
+          const x = off + (i * 200) / (n - 1);
+          // An den Rändern schlagen die Flammen höher als in der Mitte, wo der Text steht.
+          const high = 0.75 + 0.75 * Math.abs(x / 100 - 1);
+          return <path key={i} d={TONGUE} transform={`translate(${x} 334) scale(${(i % 2 ? -1 : 1) * size} ${size * high})`} />;
+        })}
+      </g>
+    ))}
+    {/* Rauch hinter dem Text, damit er lesbar bleibt */}
+    <radialGradient id="ek-smoke">
+      <stop offset="0.45" stopColor="#1c0502" stopOpacity="0.86" />
+      <stop offset="1" stopColor="#1c0502" stopOpacity="0" />
+    </radialGradient>
+    <ellipse cx="100" cy="266" rx="112" ry="74" fill="url(#ek-smoke)" />
+  </>
+);
+const FLAKES = [[20, 24, 9], [172, 40, 11], [184, 128, 7], [14, 112, 8], [24, 196, 10], [178, 214, 9], [60, 286, 8], [172, 308, 10], [100, 12, 6], [14, 290, 6], [188, 282, 6]] as const;
+
+/** Was auf „legendär“ die ganze Karte füllt, hinter Abzeichen und Text. */
+export const BACKDROPS: Readonly<Record<string, ReactNode>> = {
+  lauf: <Blaze />,
+  eiskalt: <Snow flakes={FLAKES} c="#eaf8ff" />,
+};
+
+/** Gleißendes Licht hinter einem Motiv. */
+const Light = () => (
+  <>
+    {range(16).map((i) => <path key={i} d={i % 2 ? 'M92 100L100 6 108 100Z' : 'M90 100L100 -26 110 100Z'} transform={`rotate(${i * 22.5} 100 100)`} fill="#fffbe0" opacity={i % 2 ? 0.4 : 0.65} />)}
+    {([[62, 0.3], [48, 0.45], [34, 0.8]] as const).map(([r, o]) => <O key={r} x={100} y={100} r={r} c="#fffdf0" o={o} />)}
+  </>
+);
+
 export const MOTIFS: Readonly<Record<string, Motif>> = {
   treibjagd: () => <Fox />,
 
@@ -132,15 +204,8 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-  // Heiß gelaufen: Die Flamme wird mit jeder Stufe größer.
-  lauf: (level) => (
-    <At x={100} y={110} s={0.8 + level * 0.06}>
-      <F d="M100 8C112 44 154 60 154 118C154 160 130 186 100 186C68 186 44 160 46 120C48 94 64 84 66 58C78 66 84 76 86 88C98 66 104 40 100 8Z" c="#e2461f" />
-      <F d="M100 8C112 44 154 60 154 118C154 160 130 186 100 186C116 150 112 80 100 8Z" c="#b8300f" />
-      <F d="M102 72C108 96 134 106 134 138C134 166 120 184 100 184C78 184 66 166 66 144C66 126 78 118 80 102C88 108 92 114 92 122C100 108 104 92 102 72Z" c="#ff9a2e" />
-      <F d="M102 122C104 136 118 142 118 160C118 176 110 184 100 184C88 184 82 174 82 162C82 150 90 146 92 136C98 140 98 144 98 148C102 140 103 132 102 122Z" c="#ffe27a" />
-    </At>
-  ),
+  // Heiß gelaufen: Die Flamme wächst mit jeder Stufe über das Sechseck hinaus.
+  lauf: (level) => <At x={100} y={186 - 86 * FLAME[level]!} s={FLAME[level]}><Flame /></At>,
 
   // Ein Mikrofon im Scheinwerferlicht.
   solist: () => (
@@ -286,6 +351,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   // Blitz mit Götterkranz.
   gottgleich: () => (
     <>
+      <Light />
       <Laurel />
       <F d="M118 6L62 104H94L78 188 146 80H108Z" c={INK} />
       <F d="M114 18L72 98H102L88 166 134 86H100Z" c="#ffd84a" />
@@ -465,22 +531,39 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </>
   ),
 
-  // Der Vogel aus der Asche.
+  // Der Vogel aus der Asche, mit ausgebreiteten Schwingen vor der Sonne.
   phoenix: () => (
-    <>
-      <F d="M40 176C56 150 78 164 84 142C92 156 108 156 116 142C122 164 144 150 160 176C140 190 60 190 40 176Z" c="#8f2a12" />
+    <At x={100} y={96} s={1.2}>
+      <O x={100} y={84} r={62} c="#ffd34d" o={0.35} />
+      <O x={100} y={84} r={46} c="#ffe9a0" o={0.5} />
+      {/* Schweif */}
+      {([[-34, 78, '#c92f12'], [34, 78, '#a82410'], [-18, 92, '#f0641e'], [18, 92, '#d9500f'], [0, 100, '#ffa531']] as const).map(([r, len, c]) => (
+        <g key={r} transform={`translate(100 118) rotate(${r})`}>
+          <path d={`M-5 0C-16 ${len * 0.4} 12 ${len * 0.55} 0 ${len}C14 ${len * 0.6} 6 ${len * 0.3} 5 0Z`} fill={c} />
+          <O x={1} y={len * 0.8} r={6} c="#ffe27a" />
+          <O x={1} y={len * 0.8} r={2.8} c="#c92f12" />
+        </g>
+      ))}
       <Both>
-        <F d="M92 116C60 118 20 92 12 22C32 40 40 42 46 40C40 30 40 22 42 14C56 44 76 60 92 78Z" c="#f0641e" />
-        <F d="M92 116C66 112 34 90 22 48C40 66 52 66 60 64C56 56 54 50 54 42C66 62 80 72 92 86Z" c="#ffa531" />
-        <F d="M92 112C74 106 56 92 46 72C62 82 74 82 92 92Z" c="#ffe27a" />
-        <F d="M100 62C88 66 84 84 86 106C88 124 94 134 100 142Z" c="#e2461f" />
-        <F d="M100 134C90 144 84 160 70 170C84 170 94 164 100 154Z" c="#ffa531" />
+        {/* Schwungfedern in drei Lagen, von außen nach innen */}
+        {range(9).map((i) => <Feather key={i} x={24 + i * 7.6} y={50 + i * 6.4} r={-8 - i * 15} len={70 - i * 3.4} w={9} c={i % 2 ? '#c92f12' : '#dd4215'} />)}
+        {range(8).map((i) => <Feather key={i} x={29 + i * 7.6} y={52 + i * 5.8} r={-6 - i * 15} len={48 - i * 2} w={8} c={i % 2 ? '#f0641e' : '#ff7f2a'} />)}
+        {range(7).map((i) => <Feather key={i} x={34 + i * 7.8} y={54 + i * 5.2} r={-4 - i * 16} len={28 - i} w={7} c={i % 2 ? '#ffa531' : '#ffc24a'} />)}
+        <path d="M22 50C30 42 40 46 48 56C60 66 76 70 94 78L90 98C70 92 52 84 40 70C34 62 28 56 22 50Z" fill="#ffe27a" />
       </Both>
-      <F d="M100 34C86 34 80 46 82 58C84 68 92 72 100 72C110 72 118 64 118 54L136 50 116 44C112 38 108 34 100 34Z" c="#f0641e" />
-      <F d="M118 54L136 50 116 44Z" c={GOLD} />
-      <F d="M98 36C92 24 84 22 76 24C82 28 84 32 86 40ZM102 34C102 22 96 14 90 10C92 20 90 26 92 36Z" c="#ffd84a" />
-      <O x={104} y={50} r={4} c={INK} />
-    </>
+      {/* Körper und Hals */}
+      <path d="M100 50C88 56 88 70 86 84C80 104 88 122 100 134C112 122 120 104 114 84C112 70 112 56 100 50Z" fill="#e8481a" />
+      <path d="M100 50C112 56 112 70 114 84C120 104 112 122 100 134Z" fill="#b92f10" />
+      {range(3).map((i) => <L key={i} d={`M92 ${84 + i * 13}L100 ${90 + i * 13} 108 ${84 + i * 13}`} c="#ffc24a" w={3.5} />)}
+      {/* Kopf mit Krone aus Federn */}
+      <Feather x={95} y={32} r={-52} len={30} w={5} c="#ffa531" />
+      <Feather x={97} y={30} r={-28} len={36} w={5} c="#ffd34d" />
+      <Feather x={99} y={29} r={-4} len={34} w={5} c="#ffe9a0" />
+      <F d="M101 24C88 24 82 36 87 46C90 54 96 58 102 58C112 58 116 50 116 43L134 45C128 36 120 34 114 32C110 26 106 24 101 24Z" c="#ff7f2a" />
+      <F d="M114 32C120 34 128 36 134 45L116 43Z" c={GOLD} />
+      <F d="M102 58C112 58 116 50 116 43L104 44C98 46 94 50 95 55C97 57 99 58 102 58Z" c="#d9500f" />
+      <F d="M101 37L112 38 106 42Z" c={INK} />
+    </At>
   ),
 
   // Kristallkugel.

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { type Erfolg, RARITIES, type Rarity } from '../erfolge';
-import { MOTIFS } from './erfolg-motifs';
+import { MOTIFS, NATURAL, Snow, WINGED } from './erfolg-motifs';
 
 /** Farben je Seltenheit: Akzent, Rand, Fläche, dunkler Grund, Glanz. */
 const COLORS: Record<Rarity | 'locked', readonly [accent: string, edge: string, plate: string, deep: string, shine: string]> = {
@@ -21,6 +21,7 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
   const id = useId();
   const [accent, edge, plate, deep, shine] = COLORS[rarity ?? 'locked'];
   const level = rarity ? RARITIES.indexOf(rarity) : -1;
+  const sparks = SPARKS.slice(0, level === 4 ? 10 : 5);
   const metal = `url(#${id}m)`;
   return (
     <svg className="ek-emblem" viewBox="0 0 300 300" aria-hidden="true">
@@ -50,6 +51,7 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
       </defs>
       {level >= 2 && <circle cx="150" cy="150" r="150" fill={`url(#${id}g)`} opacity={0.2 + level * 0.12} />}
       {level >= 3 &&
+        !WINGED.has(e.id) &&
         [1, -1].map((side) => (
           <g key={side} transform={`translate(150 150) scale(${side} 1)`} fill={metal} stroke={deep} strokeWidth="1.5">
             {Array.from({ length: level }, (_, j) => (
@@ -66,13 +68,13 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
             ?
           </text>
         ) : (
-          <g transform="translate(64 65) scale(0.86)" filter={level === 4 ? `url(#${id}f)` : undefined}>
+          <g transform="translate(64 65) scale(0.86)" filter={level === 4 && !NATURAL.has(e.id) ? `url(#${id}f)` : undefined}>
             {MOTIFS[e.id]?.(Math.max(0, level))}
           </g>
         )}
       </g>
       {level === 4 && <path d="M112 58l-6-30 22 15 22-26 22 26 22-15-6 30z" transform="translate(0 -6)" fill={metal} stroke={deep} strokeWidth="2" />}
-      {level >= 3 && <path className="ek-sparks" d={SPARKS.slice(0, level === 4 ? 10 : 5).map(spark).join('')} fill={shine} />}
+      {level >= 3 && (e.id === 'eiskalt' ? <Snow flakes={sparks} c="#eaf8ff" /> : <path d={sparks.map(spark).join('')} fill={shine} />)}
     </svg>
   );
 }

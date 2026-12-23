@@ -1445,6 +1445,12 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .ek-bar { display: block; height: 6px; margin-bottom: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
 .ek-bar i { display: block; height: 100%; background: var(--r); }
 .ek.r-legendary::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(115deg, transparent 32%, rgba(255, 122, 176, 0.25) 42%, rgba(255, 228, 107, 0.3) 48%, rgba(109, 255, 208, 0.25) 54%, rgba(109, 180, 255, 0.25) 60%, transparent 70%) 0 0 / 300% 100%; }
+.ek-backdrop { position: absolute; z-index: -1; inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); border-radius: 11px; }
+.ek-full .ek-name, .ek-full .ek-text, .ek-full .ek-foot, .ek-full .ek-next { background: none; text-shadow: 0 0 5px #000, 0 0 3px #000, 0 1px 2px #000; }
+.ek-full .ek-name { border-top: 0; }
+.ek.ek-full::after { content: none; }
+.ek-lauf { --shine: #fff; --r: #ffe27a; background: linear-gradient(0deg, #ffe27a, #f0701c 40%, #c93a10 75%, #ffae35); }
+.ek-eiskalt { --r: #a9e4ff; --edge: #5fb4e0; --plate: #1f6a9c; --deep: #06263d; --shine: #f2fbff; }
 .ek.locked { --r: #c3c6ca; --edge: #5b5f66; --plate: #3a3d42; --deep: #1c1e21; --shine: #dcdee1; background: #5b5f66; }
 .ek.locked .ek-motif { filter: grayscale(1); opacity: 0.45; }
 .ek-new { position: absolute; top: -6px; right: -6px; padding: 2px 8px; border-radius: 999px; background: #a5321f; color: #fff; font-weight: 700; font-size: 0.875rem; }

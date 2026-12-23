@@ -1,4 +1,5 @@
 import { type Erfolg, RARITIES, RARITY_LABEL } from '../erfolge';
+import { BACKDROPS } from './erfolg-motifs';
 import { ErfolgEmblem } from './ErfolgEmblem';
 
 /** Eine Sammelkarte auf Stufe `tier` (-1: noch nicht erreicht, dann grau mit dem nächsten Ziel, versteckte als „???“). */
@@ -7,8 +8,14 @@ export function ErfolgCard({ e, tier, value }: { e: Erfolg; tier: number; /** Fo
   const next = e.tiers[tier + 1];
   const got = tier >= 0;
   const secret = !got && !!e.hidden;
+  const backdrop = got && rarity === 'legendary' ? BACKDROPS[e.id] : undefined;
   return (
-    <span className={`ek ${got ? `r-${rarity}` : 'locked'}`}>
+    <span className={`ek ${got ? `r-${rarity}` : 'locked'}${backdrop ? ` ek-full ek-${e.id}` : ''}`}>
+      {backdrop && (
+        <svg className="ek-backdrop" viewBox="0 0 200 330" preserveAspectRatio="none" aria-hidden="true">
+          {backdrop}
+        </svg>
+      )}
       <ErfolgEmblem e={e} rarity={got ? rarity : null} secret={secret} />
       <span className="ek-name">{secret ? '???' : e.name}</span>
       <span className="ek-text">{secret ? 'Versteckter Erfolg. Finde heraus, wofür es ihn gibt.' : e.text(n)}</span>
