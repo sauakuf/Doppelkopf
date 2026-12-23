@@ -393,6 +393,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   man auf Platz 0 sitzt): `from-table.ts` macht es aus dem Tisch, `hand.ts` prüft, spielt nach und vergleicht (`KITS` je Spiel),
   `GameHands.tsx` ist die Ansicht. Jedes Spiel hat seine eigene Liste mit 50 Blättern. Nicht speichern lassen sich eingepasste Spiele
   und solche, in denen man nicht am Zug war.
+- Spiel ansehen (`src/games/saved/replay.ts`, `GameReplay.tsx`, bei allen Spielen außer Doppelkopf): Knopf nach dem Spiel, auch online,
+  und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
+  (Mau-Mau und Schwimmen: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
+  Speichern; `replayFrames` macht daraus ein Bild je Zug. Skat nutzt seine ältere `SkatReplay.tsx`, die auch in der Spielliste steckt.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei

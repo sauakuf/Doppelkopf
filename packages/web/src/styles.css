@@ -1079,6 +1079,18 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .skat-replay .replay-mid { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0; }
 .replay-controls { justify-content: center; }
 .replay-btn { padding: 2px 6px; min-height: 0; }
+/* Wiederholung der anderen Spiele: Mitte oben, darunter alle Hände, die Knöpfe bleiben beim Blättern stehen. */
+.game-replay .replay-mid { margin: 0 0 8px; min-height: 92px; }
+.replay-cards figure { margin: 0; width: 40px; }
+.replay-cards figcaption { font-size: 0.75rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay-cards img.win { outline: 3px solid var(--good); }
+.replay-cards img.fresh { outline: 3px solid var(--accent); }
+.replay-gap { width: 40px; height: calc(40px * 1.423); border: 1px dashed rgba(34, 29, 20, 0.25); border-radius: 3px; }
+.replay-end { font-weight: 700; }
+.replay-seats.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 8px; }
+.replay-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.replay-foot .row { margin: 0; }
+@media (max-width: 600px) { .game-replay .replay-row .replay-cards :is(figure, .replay-gap) { width: 34px; } .game-replay .replay-cards img { width: 34px; } .game-replay .replay-cards { min-height: 48px; } .replay-gap { height: 48px; } }
 /* Skat auf schmalen Handys: Die Gegner sitzen nur links und rechts, dort ist mehr Platz für Namen und „Mittelhand“. */
 @media (max-width: 600px) {
   .table.skat3 { grid-template-columns: minmax(80px, 1fr) minmax(0, 2.4fr) minmax(80px, 1fr); }
