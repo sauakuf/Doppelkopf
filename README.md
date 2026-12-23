@@ -487,9 +487,14 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
   `CLOUDFLARE_ACCOUNT_ID` gesetzt sind, sonst wird der Schritt mit einem Hinweis übersprungen.
   Das Beta-Passwort bleibt ein Worker-Secret bei Cloudflare (`npx wrangler secret put BETA_PASSWORD`
   im Ordner `server/`) und gehört nicht ins Repo; ein Deploy lässt es unverändert.
-  Ebenso der Admin-Schlüssel für die Übersichten `/stats` und `/errors` (`npx wrangler secret put ADMIN_KEY`);
-  ohne ihn sind beide gesperrt. Online-Tische überstehen ein Deploy: Server-Tische speichern ihren
+  Ebenso der Admin-Schlüssel für die Übersichten `/stats`, `/errors` und `/feedback` (`npx wrangler secret put ADMIN_KEY`);
+  ohne ihn sind sie gesperrt. Online-Tische überstehen ein Deploy: Server-Tische speichern ihren
   Stand im Tisch-Objekt, auch schon im Warteraum, bei Weiterleitungs-Tischen wartet der Server 2 Minuten auf den Gastgeber, und die
   Apps verbinden sich von selbst neu.
 - **Begrenzung:** `[[ratelimits]]` in `server/wrangler.toml` (je IP-Adresse und Minute: 120 Anfragen für
-  Tische, Meldungen, Liga und Push, 10 für Anmeldungen und neue Konten).
+  Tische, Fehlerberichte, Liga und Push, 10 für Anmeldungen, neue Konten sowie Meldungen und Wünsche).
+- **Fehler und Wünsche der Spieler:** Zahnrad → „Fehler oder Wunsch melden“ in jedem Spiel (`src/feedback.ts`,
+  `components/Feedback.tsx`), auch nach einem Absturz. Bei Doppelkopf lässt sich das laufende Spiel als Spielcode beilegen.
+  Der Server sammelt alles in `server/feedback.ts`; lesen, abhaken und löschen unter `/feedback` mit dem Admin-Schlüssel.
+  Solange das Secret `BETA_PASSWORD` gesetzt ist, gibt es keine Grenze, danach je Spieler (Gerät oder Konto) 5 am Tag und 15 in der
+  Woche, zusammen gezählt.
