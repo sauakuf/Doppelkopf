@@ -100,6 +100,41 @@ const Feather = ({ x, y, r, len, w, c }: { x: number; y: number; r: number; len:
 
 const Steam = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 0C-12 -12 12 -22 0 -36C-8 -46 2 -54 6 -60" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" opacity="0.75" />;
 
+/** Gefiederter Kragen, der den Kopf in den Hals übergehen lässt. */
+const Collar = ({ c, d, y = 58 }: { c: string; d: string; y?: number }) => (
+  <g transform={`translate(0 ${y})`}>
+    <F d="M88 0L85 13 92 10 95 19 100 12V0Z" c={c} /><F d="M112 0L115 13 108 10 105 19 100 12V0Z" c={d} />
+  </g>
+);
+/** Kopf des Phönix. Auf „legendär“ erhebt er ihn und schreit. */
+const PhoenixHead = ({ scream }: { scream: boolean }) => (
+  <g transform="translate(100 60) scale(1.15) translate(-100 -60)">
+    {scream ? (
+      <>
+        <F d="M96 24L66 26 80 34 60 42 78 46 64 60 86 58Z" c="#c92f12" /><F d="M98 26L78 30 88 36 74 44 87 47 80 56 92 56Z" c="#ffa531" />
+        <F d="M88 66C82 50 84 34 94 25C102 18 112 18 118 23L120 38C114 44 112 54 113 66Z" c="#ff7f2a" />
+        <F d="M113 66C112 54 114 44 120 38L108 42C100 48 98 56 100 66Z" c="#d9500f" />
+        <F d="M110 20C118 10 128 6 142 8C136 12 133 18 128 24L117 31Z" c="#ffd34d" />
+        <F d="M112 30L128 23 122 31 128 38 114 43Z" c="#8f1d20" /><F d="M111 38L118 36C125 39 131 38 137 35C134 44 124 50 113 46Z" c="#d99a1a" />
+        <F d="M97 32L111 23 113 27 107 32Z" c={INK} /><O x={107.5} y={28.5} r={1.9} c="#ffe27a" />
+        <Collar c="#ff7f2a" d="#d9500f" y={65} />
+      </>
+    ) : (
+      <>
+        <F d="M104 20L70 12 84 24 62 26 80 35 60 42 82 46 70 58 92 58Z" c="#c92f12" />
+        <F d="M106 21L82 18 92 27 76 31 90 38 78 46 94 50Z" c="#ffa531" />
+        <F d="M88 62C84 50 84 34 94 26C102 18 116 20 122 30L120 44C114 48 112 54 112 62Z" c="#ff7f2a" />
+        <F d="M88 62C94 56 104 54 120 44C114 48 112 54 112 62Z" c="#d9500f" />
+        <F d="M117 27C130 26 140 34 138 50C134 44 128 43 120 45L113 40Z" c="#ffd34d" />
+        <F d="M113 40L120 45C128 43 134 44 138 50C137 44 130 38 113 38Z" c="#c98a12" />
+        <F d="M98 27L118 34 117 38 108 40 102 35Z" c={INK} /><O x={110} y={36.5} r={2.2} c="#ffe27a" />
+        <F d="M94 24L120 30 119 34 98 29Z" c="#ffe27a" />
+        <Collar c="#ff7f2a" d="#d9500f" y={61} />
+      </>
+    )}
+  </g>
+);
+
 /** Schneeflocke mit Radius 10 um den Ursprung. */
 const FLAKE = range(6)
   .map((i) => {
@@ -115,7 +150,7 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
 
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
 export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix']);
-/** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
+/** Motive mit eigenen Schwingen: Der Rahmen bekommt dann weder Flügel noch Krone. */
 export const WINGED: ReadonlySet<string> = new Set(['phoenix']);
 
 const TONGUE = 'M-14 0C-20 -26 -4 -34 -8 -62C2 -52 4 -42 4 -34C10 -40 10 -46 9 -52C20 -34 18 -14 14 0Z';
@@ -531,7 +566,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   ),
 
   // Der Vogel aus der Asche, mit ausgebreiteten Schwingen vor der Sonne.
-  phoenix: () => (
+  phoenix: (level) => (
     <At x={100} y={96} s={1.2}>
       <O x={100} y={84} r={62} c="#ffd34d" o={0.35} />
       <O x={100} y={84} r={46} c="#ffe9a0" o={0.5} />
@@ -554,14 +589,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <path d="M100 50C88 56 88 70 86 84C80 104 88 122 100 134C112 122 120 104 114 84C112 70 112 56 100 50Z" fill="#e8481a" />
       <path d="M100 50C112 56 112 70 114 84C120 104 112 122 100 134Z" fill="#b92f10" />
       {range(3).map((i) => <L key={i} d={`M92 ${84 + i * 13}L100 ${90 + i * 13} 108 ${84 + i * 13}`} c="#ffc24a" w={3.5} />)}
-      {/* Kopf mit Krone aus Federn */}
-      <Feather x={95} y={32} r={-52} len={30} w={5} c="#ffa531" />
-      <Feather x={97} y={30} r={-28} len={36} w={5} c="#ffd34d" />
-      <Feather x={99} y={29} r={-4} len={34} w={5} c="#ffe9a0" />
-      <F d="M101 24C88 24 82 36 87 46C90 54 96 58 102 58C112 58 116 50 116 43L134 45C128 36 120 34 114 32C110 26 106 24 101 24Z" c="#ff7f2a" />
-      <F d="M114 32C120 34 128 36 134 45L116 43Z" c={GOLD} />
-      <F d="M102 58C112 58 116 50 116 43L104 44C98 46 94 50 95 55C97 57 99 58 102 58Z" c="#d9500f" />
-      <F d="M101 37L112 38 106 42Z" c={INK} />
+      <PhoenixHead scream={level === 4} />
     </At>
   ),
 

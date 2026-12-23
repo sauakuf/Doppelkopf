@@ -73,7 +73,7 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
           </g>
         )}
       </g>
-      {level === 4 && <path d="M112 58l-6-30 22 15 22-26 22 26 22-15-6 30z" transform="translate(0 -6)" fill={metal} stroke={deep} strokeWidth="2" />}
+      {level === 4 && !WINGED.has(e.id) && <path d="M112 58l-6-30 22 15 22-26 22 26 22-15-6 30z" transform="translate(0 -6)" fill={metal} stroke={deep} strokeWidth="2" />}
       {level >= 3 && (e.id === 'eiskalt' ? <Snow flakes={sparks} c="#eaf8ff" /> : <path d={sparks.map(spark).join('')} fill={shine} />)}
     </svg>
   );
