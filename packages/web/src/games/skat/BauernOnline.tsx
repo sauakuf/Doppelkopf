@@ -1,4 +1,6 @@
 /** Bauernskat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { AfterGame } from '../../components/AfterGame';
+import { bauernHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import { type BauernSeat, otherBauernSeat } from '@doppelkopf/skat-engine';
 import { useRoundLog } from '../../erfolge-log';
@@ -7,25 +9,29 @@ import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } 
 import { Dialog } from '../../components/Dialog';
 import { RoomCode } from '../../components/Lobby';
 import type { OnlineSession } from '../../components/Online';
+import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
 import { PlayOn } from '../../components/PlayOn';
 import { reloadAsHost } from '../../components/ReloadCards';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useLobbySound } from '../../hooks';
 import type { ToHost } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
+import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
 import { BauernBoard, type BauernBoardProps } from './BauernScreen';
 import { SkatOnlineFrame } from './SkatOnline';
 import { BauernGamesField, BauernRulesEditor, loadBauernSetup } from './SkatSetup';
 import { BAUERN_PLAYERS, BauernHostCore, type OnlineBauernTable, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from './bauern-online';
-import { BAUERN_MORE_GAMES } from './skat-table';
+import { BAUERN_MORE_GAMES, bauernCanRematch } from './skat-table';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
 type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
 
+type Start = { rules: OnlineBauernTable['rules']; games: number } & TableExtras;
+
 /** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Spiele und Regeln. */
-function BauernLobby({ title, s, names, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: { rules: OnlineBauernTable['rules']; games: number }) => void }) {
-  const [o, setO] = useState(useHouseSetup(loadBauernSetup, (h) => ({ rules: sanitizeBauernRules(h.rules), games: sanitizeBauernGames(h.rounds) })));
+function BauernLobby({ title, s, names, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: Start) => void }) {
+  const [o, setO] = useState(useHouseSetup<Start>(loadBauernSetup, (h) => ({ rules: sanitizeBauernRules(h.rules), games: sanitizeBauernGames(h.rounds), ...extrasFrom(h) })));
   return (
     <div className="app skat-app">
       <Dialog title={useLobbyTitle(title)}>
@@ -43,6 +49,8 @@ function BauernLobby({ title, s, names, note, error, onLeave, onStart }: { title
           {names.length < BAUERN_PLAYERS && <li className="small">frei: dein Gegner</li>}
         </ol>
         <BauernGamesField games={o.games} onChange={(games) => setO({ ...o, games })} />
+        <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
+        <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
         <h3 className="sub">Regeln</h3>
         <BauernRulesEditor rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
         {error && <p className="small share-error">{error}</p>}
@@ -65,7 +73,7 @@ export function BauernSecretLobby({ s, names, onLeave }: { s: ClientSession; nam
       names={names}
       note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann verdeckte Karten auslesen.</p>}
       onLeave={onLeave}
-      onStart={(o) => s.link.send({ t: 'start', rounds: o.games, level: 'mittel', rules: o.rules })}
+      onStart={(o) => s.link.send({ t: 'start', rounds: o.games, level: 'mittel', rules: o.rules, ...extrasMessage(o) })}
     />
   );
 }
@@ -81,7 +89,7 @@ export function BauernOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () =
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me`, gleich für Gastgeber und Mitspieler. */
-function OnlineBoard({ t, me, ready, waiting, onMore, ...board }: { t: OnlineBauernTable; me: BauernSeat; ready: number[]; waiting: boolean; onMore: (games: number) => void } & Pick<BauernBoardProps, 'act' | 'onNext' | 'deck'>) {
+function OnlineBoard({ t, me, ready, waiting, onRematch, onMore, ...board }: { t: OnlineBauernTable; me: BauernSeat; ready: number[]; waiting: boolean; onRematch: (on: boolean) => void; onMore: (games: number) => void } & Pick<BauernBoardProps, 'act' | 'onNext' | 'deck'>) {
   const opponent = t.players[otherBauernSeat(me)]!.name;
   useRoundLog(t.history.length, opponent);
   return (
@@ -91,7 +99,9 @@ function OnlineBoard({ t, me, ready, waiting, onMore, ...board }: { t: OnlineBau
       me={me}
       opponent={opponent}
       kontraWait={!!t.kontraWait}
+      tips={!!t.tips}
       nextLabel={ready.includes(me) && waiting ? `Warte auf ${opponent}` : undefined}
+      after={<AfterGame hand={bauernHand(t, me, board.deck, t.players)} me={me} name={() => opponent} wishes={t.rematch} onRematch={bauernCanRematch(t) ? onRematch : undefined} />}
       end={<PlayOn players={t.players} me={me} more={t.more} games={BAUERN_MORE_GAMES} onMore={onMore} />}
     />
   );
@@ -104,8 +114,8 @@ function BauernHostGame({ s, core, netError, onLeave }: { s: HostSession; core: 
   const t = core.table;
   const gone = s.room.isOnline(1) ? [] : [1];
   return (
-    <SkatOnlineFrame title="Bauernskat" code={s.code} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)} host>
-      <OnlineBoard t={t} me={0} ready={core.ready} waiting={core.waitingFor().includes(1)} act={(a) => core.act(0, a)} onNext={() => core.markReady(0, t.history.length)} onMore={(n) => core.more(0, n)} deck={prefs.deck} />
+    <SkatOnlineFrame title="Bauernskat" notes={<MoveTimeNote table={t} players={t.players} />} code={s.code} leaveLabel="Online-Tisch schließen" onLeave={onLeave} onReload={() => reloadAsHost(s)} host>
+      <OnlineBoard t={t} me={0} ready={core.ready} waiting={core.waitingFor().includes(1)} act={(a) => core.act(0, a)} onNext={() => core.markReady(0, t.history.length)} onRematch={(on) => core.wishRematch(0, t.history.length, on)} onMore={(n) => core.more(0, n)} deck={prefs.deck} />
       <HostNetNote error={netError}>
         <AwayBar
           names={t.players.map((p) => p.name)}
@@ -130,7 +140,7 @@ export function BauernClientGame({ s, st, onLeave }: { s: ClientSession; st: Cli
   const secret = s.secret || st.secret;
   const gone = st.online[other] === false ? [other] : [];
   return (
-    <SkatOnlineFrame title="Bauernskat" code={secret ? `${s.code} · geheim` : s.code} leaveLabel="Online-Tisch verlassen" onLeave={onLeave} onReload={() => s.link.refresh()}>
+    <SkatOnlineFrame title="Bauernskat" notes={<MoveTimeNote table={t} players={t.players} />} code={secret ? `${s.code} · geheim` : s.code} leaveLabel="Online-Tisch verlassen" onLeave={onLeave} onReload={() => s.link.refresh()}>
       <OnlineBoard
         t={t}
         me={me}
@@ -138,6 +148,7 @@ export function BauernClientGame({ s, st, onLeave }: { s: ClientSession; st: Cli
         waiting={!t.players[other]!.computer && !gone.length && !st.ready.includes(other)}
         act={(action) => send({ t: 'act', action: action as never })}
         onNext={() => send({ t: 'ready', game: t.history.length })}
+        onRematch={(on) => send({ t: 'rematch', game: t.history.length, on })}
         onMore={(rounds) => send({ t: 'more', rounds })}
         deck={prefs.deck}
       />

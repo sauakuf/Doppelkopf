@@ -8,6 +8,9 @@ import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { BACK } from '../../table-info';
 import { GameCardMark } from '../GameCardMark';
+import { TipBar, useTip } from '../TipBar';
+import { schwimmenTip } from './tips';
+import type { SingleGame } from '../single';
 import { type NewsLine, useTableFeel, useTableNews } from '../table-feel';
 import { type SkatDeck, skatCardLabel, skatCardSrc } from '../skat/cards';
 import { type Action, type LogEntry, type Match, isAlive, points } from './engine';
@@ -132,6 +135,8 @@ export interface BoardProps {
   look?: Look;
   lookPicker?: ReactNode;
   deck: SkatDeck;
+  /** Knopf „💡 Tipp“ anbieten. */
+  tips?: boolean;
   /** Ein Dialog ist offen: nicht erinnern. */
   paused?: boolean;
   act: (a: Action) => void;
@@ -142,9 +147,13 @@ export interface BoardProps {
   extra?: ReactNode;
   /** Muss dieser Spieler „weiter“ drücken? (Ausgeschiedene warten online nur.) */
   canNext?: boolean;
+  /** Weitere Knöpfe nach dem Spiel (Blatt speichern, Revanche). */
+  after?: ReactNode;
+  /** Ein Spiel für sich (gespeichertes Blatt): eigene Überschrift und eigener Knopf am Ende. */
+  single?: SingleGame;
 }
 
-export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true, paused }: BoardProps) {
+export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nextLabel, extra, canNext = true, tips = false, after, single, paused }: BoardProps) {
   const r = m.round;
   const spectator = me < 0;
   const pov = bottomOf(me, look, m.players.length);
@@ -156,6 +165,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
   const step = r.log.length * 2 + (r.phase === 'finished' ? 1 : 0);
   const nudge = useTableFeel({ mine: myTurn, step: `${m.no}:${step}`, paused });
   const news = useTableNews(m, m.no, step, (before) => schwimmenNews(m, before?.round.log.length ?? 0, me, deck), prefs);
+  const [tip, setTip] = useTip<Action>(`${m.no}:${step}`);
   const [pick, setPick] = useState<{ hand?: string; middle?: string; all?: boolean }>({});
   // Nach jedem Zug und in jedem neuen Spiel ist die Auswahl wieder leer.
   useEffect(() => setPick({}), [m.no, r.log.length, r.phase]);
@@ -177,7 +187,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
     return (
       <button
         key={id}
-        className={`card ${on ? 'picked' : ''}`}
+        className={`card ${on ? 'picked' : ''} ${tip?.cards.includes(id) ? 'tip' : ''}`}
         disabled={!playing}
         aria-pressed={playing ? on : undefined}
         aria-label={skatCardLabel(c, deck)}
@@ -200,20 +210,21 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
   const panel =
     r.phase === 'finished' ? (
       <div className="panel skat-result" role="status">
-        {m.winner !== null && <h2>{m.winner === me ? 'Du gewinnst die Partie!' : `${m.players[m.winner]!.name} gewinnt die Partie`}</h2>}
+        {!single && m.winner !== null && <h2>{m.winner === me ? 'Du gewinnst die Partie!' : `${m.players[m.winner]!.name} gewinnt die Partie`}</h2>}
         <p>
           <b>{resultText(m, me)}</b>
         </p>
-        {!spectator && m.winner !== null && m.winner !== me && <p className="small">Du bist auf Platz {places(m)[me]}.</p>}
+        {!single && !spectator && m.winner !== null && m.winner !== me && <p className="small">Du bist auf Platz {places(m)[me]}.</p>}
         <div className="row">
-          {!spectator && m.winner !== null && <NeueErfolgeButton />}
+          {!single && !spectator && m.winner !== null && <NeueErfolgeButton />}
           {canNext ? (
             <button className="primary" autoFocus disabled={!!nextLabel} onClick={onNext}>
-              {nextLabel ?? (m.winner !== null ? 'Revanche' : 'Nächstes Spiel')}
+              {nextLabel ?? single?.endLabel ?? (m.winner !== null ? 'Revanche' : 'Nächstes Spiel')}
             </button>
           ) : (
             !spectator && <span className="small">Die anderen spielen weiter.</span>
           )}
+          {after}
           {extra}
         </div>
       </div>
@@ -233,9 +244,10 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
     <main className="layout skat-layout">
       <section className={`table schwimmen n${m.players.length}`} aria-label="Spieltisch">
         <div className="skat-info">
-          <span>Spiel {m.no}</span>
+          <span>{single ? single.title : `Spiel ${m.no}`}</span>
           <UpdateHint />
-          {m.winner === null && <span>noch {m.players.filter(isAlive).length} im Spiel</span>}
+          {m.again && <span>Revanche: gleiche Karten</span>}
+          {!single && m.winner === null && <span>noch {m.players.filter(isAlive).length} im Spiel</span>}
         </div>
         <div className="sw-others">
           {others.map((s) => (
@@ -285,6 +297,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
               )}
             </div>
           )}
+          {tips && myTurn && <TipBar tip={tip} onAsk={() => setTip(schwimmenTip(m, me, deck))} />}
           {hand.length > 0 && (
             <div className="sw-row mine" role="group" aria-label={spectator ? `Karten von ${m.players[pov]!.name}` : 'Deine Karten'}>
               {hand.map((c) => card(c, 'hand'))}

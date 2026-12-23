@@ -5,13 +5,15 @@
 import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
-import { type MauAction, type MauRules, type MauState, MAU_HANDS, MAU_PLAYERS, MAU_RULES, applyMau, createMauGame, handPoints } from './engine';
+import { type MauAction, type MauRules, type MauState, MAU_HANDS, MAU_PLAYERS, MAU_RULES, applyMau, createMauGame, handPoints, mauRematchDeal, startMau } from './engine';
 import { newPartyId } from '../party-stats';
+import { type RematchWishes, fresh } from '../rematch';
+import type { TableExtras } from '../table-extras';
 import { type MauLevel, MAU_LEVELS, mauBotMove } from './bot';
 
 const TABLE_KEY = 'maumau.table.v1';
 
-export interface MauTable {
+export interface MauTable extends TableExtras, RematchWishes {
   /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
   id?: string;
   players: { name: string; computer: boolean }[];
@@ -67,20 +69,26 @@ export const mauAct = (t: MauTable, a: MauAction): MauTable => ({ ...t, game: ap
 /** Minuspunkte des beendeten Spiels je Teilnehmer. */
 export const gamePoints = (g: MauState): number[] => g.hands.map((h) => handPoints(h));
 
-function deal(t: MauTable): MauTable {
+function deal(t: MauTable, rematch = false): MauTable {
   const seed = randomSeed();
   const dealer = (t.dealer + 1) % t.players.length;
-  const { pendingLevels, ...rest } = t;
-  return { ...rest, levels: t.levels.map((l, i) => pendingLevels?.[i] ?? l), dealer, seed, game: createMauGame(t.rules, t.players.length, dealer, seed) };
+  const { pendingLevels, ...rest } = fresh(t);
+  const again = rematch && !!t.game.deal;
+  const game = again ? startMau(t.rules, mauRematchDeal(t.game.deal!, dealer, seed)) : createMauGame(t.rules, t.players.length, dealer, seed);
+  return { ...rest, levels: t.levels.map((l, i) => pendingLevels?.[i] ?? l), dealer, seed, game, ...(again ? { again } : {}) };
 }
 
-/** Beendetes Spiel eintragen und, wenn die Partie nicht vorbei ist, neu geben. */
-export function mauNextGame(t: MauTable): MauTable {
+/** Kann es nach diesem Spiel eine Revanche mit denselben Karten geben (Hausregel)? */
+export const mauCanRematch = (t: MauTable): boolean => !!t.rules.rematch && !!t.game.deal && t.game.winner !== null && !mauFinished(t) && (t.games === 0 || t.history.length + 1 < t.games);
+
+/** Beendetes Spiel eintragen und, wenn die Partie nicht vorbei ist, neu geben (`rematch`: mit denselben Karten). */
+export function mauNextGame(t: MauTable, rematch = false): MauTable {
+  const again = rematch && mauCanRematch(t);
   const winner = t.game.winner;
   if (winner === null || mauFinished(t)) return t;
   const points = gamePoints(t.game);
   const done = { ...t, history: [...t.history, { winner, points, ...t.game.counts }], totals: t.totals.map((x, i) => x + points[i]!), wins: t.wins.map((x, i) => x + (i === winner ? 1 : 0)) };
-  return mauFinished(done) ? done : deal(done);
+  return mauFinished(done) ? done : deal(done, again);
 }
 
 /** Nach dem Ende der Partie doch weiterspielen, der Stand läuft weiter. */
@@ -125,6 +133,7 @@ export function sanitizeMauRules(raw: unknown): MauRules {
   const out: MauRules = { ...MAU_RULES };
   if ((MAU_HANDS as readonly unknown[]).includes(r.handSize)) out.handSize = r.handSize as number;
   for (const k of ['stackSevens', 'playAfterSeven', 'jackOnJack', 'playDrawn', 'sayMau', 'nineReverses', 'aceAgain'] as const) if (typeof r[k] === 'boolean') out[k] = r[k] as boolean;
+  if (r.rematch === true) out.rematch = true;
   return out;
 }
 

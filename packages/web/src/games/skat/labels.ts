@@ -1,5 +1,5 @@
 import { type BauernKind, type BauernResult, type Declaration, type GameKind, type GameResult, type KontraLevel, type Suit, type GameState, type Seat, BASE_VALUE, SUITS, hinterhandOf, matadors, mittelhandOf, nullValue, type Card, vorhandOf } from '@doppelkopf/skat-engine';
-import { type SkatDeck, skatCardLabel, suitName } from './cards';
+import { type SkatDeck, skatCardLabel, suitName } from './card-names';
 
 export function kindName(k: GameKind | BauernKind, deck: SkatDeck): string {
   if (k === 'grand') return 'Grand';

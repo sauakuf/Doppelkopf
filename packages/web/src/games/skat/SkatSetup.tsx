@@ -15,6 +15,7 @@ import {
   tablePlaces,
 } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
+import { RematchCheck } from '../../components/Rematch';
 import { Check, Select, labelled, setAt } from '../../components/Field';
 import { readJson, writeJson } from '../../storage';
 import { WinLimit, WinLimitReference } from './WinLimit';
@@ -107,8 +108,8 @@ export function SkatLevelSelect({ level, onChange }: { level: SkatBotLevel; onCh
 
 export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { variant?: SkatVariant; rules: RuleSet; onChange: (r: RuleSet) => void }) {
   const set = (p: Partial<RuleSet>) => onChange({ ...rules, ...p });
-  // Die Regeln nur für Skat zu fünft gehören zu keiner Vorlage und bleiben beim Umschalten stehen.
-  const five = { partner: rules.partner, soloWinAt: rules.soloWinAt ?? ISKO_RULES.soloWinAt!, partnerWinAt: rules.partnerWinAt ?? ISKO_RULES.partnerWinAt! };
+  // Die Revanche und die Regeln nur für Skat zu fünft gehören zu keiner Vorlage und bleiben beim Umschalten stehen.
+  const five = { ...(rules.rematch ? { rematch: true } : {}), partner: rules.partner, soloWinAt: rules.soloWinAt ?? ISKO_RULES.soloWinAt!, partnerWinAt: rules.partnerWinAt ?? ISKO_RULES.partnerWinAt! };
   const seeger = rules.scoring === 'seeger-fabian';
   const preset = PRESETS.find((p) => JSON.stringify({ ...p.rules, ...five }) === JSON.stringify({ ...rules, ...five }));
   return (
@@ -175,6 +176,8 @@ export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { varia
           <Check checked={rules.ramschAfterBock} disabled={!rules.ramsch} onChange={(v) => set({ ramschAfterBock: v })}>Nach jeder Bockrunde eine Ramschrunde</Check>
         </>
       )}
+      <h4 className="sub">Revanche</h4>
+      <RematchCheck checked={rules.rematch} more="Mit Computern am Tisch zählt eine solche Liste nicht für die Rangliste, weil ihr die Karten dann schon kennt" onChange={(rematch) => set({ rematch })} />
     </>
   );
 }
@@ -268,6 +271,7 @@ export function BauernRulesEditor({ rules, onChange }: { rules: BauernRules; onC
       <Check checked={rules.nullspiel} onChange={(v) => set({ nullspiel: v })}>Null als Ansage</Check>
       <Check hint="dann sagt der Geber an" checked={rules.passen} onChange={(v) => set({ passen: v, ramsch: v && rules.ramsch })}>Passen erlaubt</Check>
       <Check checked={rules.ramsch} disabled={!rules.passen} onChange={(v) => set({ ramsch: v })}>Ramsch, wenn beide passen</Check>
+      <RematchCheck checked={rules.rematch} who="diesmal mit der Auslage des anderen" onChange={(rematch) => set({ rematch })} />
     </>
   );
 }

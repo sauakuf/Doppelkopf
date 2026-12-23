@@ -5,12 +5,13 @@
 import { cardId, createRng } from '@doppelkopf/skat-engine';
 import {
   type GameAction, type GameState, type RuleSet, type SchafkopfLevel, type SessionState,
-  DEFAULT_RULES, PLAYERS, SCHAFKOPF_LEVELS, applyAction, createGame, createSession, dealCards, defaultConfig, extendSession, recordGame, schafkopfBotAction,
+  DEFAULT_RULES, PLAYERS, SCHAFKOPF_LEVELS, applyAction, createGame, createSession, dealCards, defaultConfig, extendSession, recordGame, schafkopfBotAction, totalDeals,
 } from '@doppelkopf/schafkopf-engine';
 import { isMoreRounds } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { newPartyId } from '../party-stats';
+import { type RematchWishes, fresh, passLeft } from '../rematch';
 
 const TABLE_KEY = 'schafkopf.table.v1';
 const SETUP_KEY = 'schafkopf.setup.v1';
@@ -18,7 +19,7 @@ const SETUP_KEY = 'schafkopf.setup.v1';
 const BOT_NAMES = ['Resi', 'Sepp', 'Vroni', 'Xaver', 'Zenzi', 'Korbinian', 'Burgi'] as const;
 export const ROUND_CHOICES: readonly number[] = [1, 2, 4, 8, 12];
 
-export interface SchafkopfTable {
+export interface SchafkopfTable extends RematchWishes {
   /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
   id?: string;
   session: SessionState;
@@ -46,6 +47,7 @@ export function sanitizeRules(raw: unknown): RuleSet {
     allPass: oneOf(r.allPass, ['neu', 'ramsch'] as const, DEFAULT_RULES.allPass),
     kontra: oneOf(r.kontra, [true, false], DEFAULT_RULES.kontra),
     soloValue: oneOf(r.soloValue, [20, 50] as const, DEFAULT_RULES.soloValue),
+    ...(r.rematch === true ? { rematch: true } : {}),
   };
 }
 export const sanitizeLevel = (x: unknown): SchafkopfLevel => oneOf(x, SCHAFKOPF_LEVELS, 'mittel');
@@ -57,9 +59,9 @@ export function loadSetup(): SchafkopfOptions {
 }
 export const saveSetup = (o: SchafkopfOptions): void => writeJson(SETUP_KEY, o);
 
-function deal(session: SessionState): Pick<SchafkopfTable, 'session' | 'game' | 'seed'> {
+function deal(session: SessionState, hands?: GameState['hands']): Pick<SchafkopfTable, 'session' | 'game' | 'seed'> {
   const seed = randomSeed();
-  return { session, seed, game: createGame(defaultConfig(session.dealer, session.rules), dealCards(seed)) };
+  return { session, seed, game: createGame(defaultConfig(session.dealer, session.rules), hands ?? dealCards(seed)) };
 }
 
 /** Neue Runde für 1–4 Menschen; freie Plätze bekommen Computer mit eigenen Namen. */
@@ -106,12 +108,16 @@ export function lastCard(t: SchafkopfTable): GameAction | null {
   return hand.length === 1 ? { type: 'play', seat: g.turn, card: cardId(hand[0]!) } : null;
 }
 
-/** Beendetes Spiel in die Liste übernehmen und das nächste geben. */
-export function nextGame(t: SchafkopfTable): SchafkopfTable {
-  const { pendingLevels, ...rest } = t;
+/** Kann es nach diesem Spiel eine Revanche mit denselben Karten geben (Hausregel)? */
+export const canRematch = ({ session: s, game: g }: SchafkopfTable): boolean => !!s.rules.rematch && g.phase === 'finished' && g.result!.type !== 'eingepasst' && !s.finished && s.games.length + 1 < totalDeals(s);
+
+/** Beendetes Spiel in die Liste übernehmen und das nächste geben (`rematch`: mit denselben Karten). */
+export function nextGame(t: SchafkopfTable, rematch = false): SchafkopfTable {
+  const { pendingLevels, ...rest } = fresh(t);
+  const hands = rematch && canRematch(t) ? passLeft(t.game.initialHands) : undefined;
   const session = recordGame(t.session, t.game);
   const levels = t.levels.map((l, i) => pendingLevels?.[i + 1] ?? l);
-  return { ...rest, levels, ...(session.finished ? { session } : deal(session)) };
+  return { ...rest, levels, ...(session.finished ? { session } : { ...deal(session, hands), ...(hands ? { again: true } : {}) }) };
 }
 
 /** Nach dem Ende doch weiterspielen: noch `rounds` Runden, gleich das nächste Spiel geben. */

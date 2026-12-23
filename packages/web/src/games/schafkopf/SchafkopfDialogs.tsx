@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { parseCardId } from '@doppelkopf/skat-engine';
 import { type RuleSet, type SchafkopfLevel, type SessionState, PLAYERS, SCHAFKOPF_LEVELS } from '@doppelkopf/schafkopf-engine';
 import { Dialog } from '../../components/Dialog';
+import { RematchCheck } from '../../components/Rematch';
 import { Check, Select, labelled, setAt } from '../../components/Field';
 import { signed } from '../../format';
 import type { SkatDeck } from '../skat/cards';
@@ -35,6 +36,7 @@ export function RulesFields({ rules, onChange }: { rules: RuleSet; onChange: (r:
       </label>
       <Check checked={rules.kontra} onChange={(kontra) => set({ kontra })}>Kontra und Re</Check>
       <Check checked={rules.geier} hint="wie Wenz, aber die Ober bzw. Damen sind Trumpf" onChange={(geier) => set({ geier })}>Geier erlaubt</Check>
+      <RematchCheck checked={rules.rematch} onChange={(rematch) => set({ rematch })} />
     </>
   );
 }

@@ -56,7 +56,7 @@ function guess(g: MauState, seat: number, rng: Rng): MauState {
   let at = 0;
   const hands = g.hands.map((h, i) => (i === seat ? h : unseen.slice(at, (at += h.length))));
   // In Probespielen denkt jeder an sein „Mau“.
-  return { ...g, rules: { ...g.rules, sayMau: false }, mauOpen: null, hands, stock: unseen.slice(at), log: [], seed: Math.floor(rng() * 2 ** 31) };
+  return { ...g, deal: undefined, actions: undefined, rules: { ...g.rules, sayMau: false }, mauOpen: null, hands, stock: unseen.slice(at), log: [], seed: Math.floor(rng() * 2 ** 31) };
 }
 
 /** Wie gut ist das Ende für `seat`: gewonnen zählt am meisten, sonst wenige Minuspunkte. */

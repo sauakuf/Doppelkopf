@@ -1,8 +1,10 @@
 /** „Stiche ansagen“ gegen den Computer an diesem Gerät, mit eigener Kopfzeile. */
+import { AfterGame } from '../../components/AfterGame';
+import { stHand } from '../saved/from-table';
 import { useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
-import { coursePlan, matchFinished, topCards } from '@doppelkopf/stiche-engine';
+import { canRematch, coursePlan, matchFinished, topCards } from '@doppelkopf/stiche-engine';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { PlayOn } from '../../components/PlayOn';
 import { GameSettingsDialog } from '../GameSettingsDialog';
@@ -13,11 +15,14 @@ import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop, useLastCard } from '../skat/useBotLoop';
+import { Loading, lazyNamed } from '../../lazy';
 import { StBoard } from './StBoard';
 import { StSetup, StSheet } from './StDialogs';
 import { StRules } from './StRules';
 import { StStats, stParty } from './StStats';
 import { MORE_GAMES, type StTable, loadOptions, loadStTable, newStTable, queueLevel, saveStTable, stAct, stBotMove, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
+
+const StHands = lazyNamed(() => import('./StHands'), 'StHands');
 
 const RULES_SEEN = 'stiche.rules.v1';
 
@@ -35,9 +40,16 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
   const [gamePrefs] = useSkatPrefs();
   const [open, setOpen] = useState<'setup' | 'sheet' | 'rules' | 'settings' | 'stats' | null>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const close = () => setOpen(null);
+  const [inHands, setInHands] = useState(false);
   // Ohne laufende Partie gleich die Einstellungen zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && open === null);
   const shown = table ?? nextMatch();
+  if (inHands)
+    return (
+      <Loading>
+        <StHands onExit={() => setInHands(false)} />
+      </Loading>
+    );
   return (
     <div className="app skat-app" data-cards={gamePrefs.cardSize}>
       <header className="bar">
@@ -54,6 +66,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
             <StammtischButton />
             <ErfolgeButton />
             <button onClick={() => setOpen('stats')}>Statistik</button>
+            <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
             <button onClick={() => setOpen('rules')}>Regeln lernen</button>
           </GearMenu>
         </div>
@@ -99,6 +112,7 @@ function LocalTable({ table, setTable, paused, tempo, tips, onNew, onSheet }: { 
       onNext={() => setTable(stNextGame(table))}
       onSheet={onSheet}
       tips={tips}
+      after={<AfterGame hand={stHand(table, 0)} me={0} name={(p) => table.players[p]!.name} onRematch={canRematch(table) ? () => setTable(stNextGame(table, true)) : undefined} />}
       paused={paused}
       onLevel={matchFinished(table) ? undefined : (p, l) => setTable(queueLevel(table, p, l))}
       end={

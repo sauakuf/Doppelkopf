@@ -18,18 +18,22 @@ import {
   TOP_CARDS,
   applyAction,
   botAction,
+  canRematch,
   cardId,
   createRng,
   extendMatch,
   matchFinished,
   newMatch,
   nextGame,
+  rematchGame,
 } from '@doppelkopf/stiche-engine';
 import { randomBotNames } from '../../bot-names';
 import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { newPartyId } from '../party-stats';
+import { type RematchWishes, fresh } from '../rematch';
+import type { TableExtras } from '../table-extras';
 
 const TABLE_KEY = 'stiche.table.v1';
 const SETUP_KEY = 'stiche.setup.v1';
@@ -57,7 +61,7 @@ export interface StPlayer {
   pending?: BotLevel;
 }
 
-export interface StTable extends Match {
+export interface StTable extends Match, TableExtras, RematchWishes {
   /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
   id?: string;
   players: StPlayer[];
@@ -80,7 +84,7 @@ export function sanitizeOptions(raw: unknown): StOptions {
     level: pick(r.level, BOT_LEVELS, 'mittel'),
     course: pick(r.course, COURSES, 'hoch-runter'),
     top: pick<number>(r.top, TOP_CARDS, 7),
-    rules: { scoring: pick(rules.scoring, SCORINGS, DEFAULT_RULES.scoring), mustMiss: flag(rules.mustMiss, DEFAULT_RULES.mustMiss), trump: flag(rules.trump, DEFAULT_RULES.trump) },
+    rules: { scoring: pick(rules.scoring, SCORINGS, DEFAULT_RULES.scoring), mustMiss: flag(rules.mustMiss, DEFAULT_RULES.mustMiss), trump: flag(rules.trump, DEFAULT_RULES.trump), ...(rules.rematch === true ? { rematch: true } : {}) },
   };
 }
 export const loadOptions = (): StOptions => sanitizeOptions(readJson(SETUP_KEY));
@@ -119,11 +123,12 @@ export function stDelay(g: GameState): number {
   return g.phase === 'bidding' ? 650 : 750;
 }
 
-/** Beendetes Spiel eintragen und das nächste geben; vorgemerkte Stärken gelten ab jetzt. */
-export function stNextGame(t: StTable): StTable {
+/** Beendetes Spiel eintragen und das nächste geben (`rematch`: dieselben Karten als zusätzliches Spiel); vorgemerkte Stärken gelten ab jetzt. */
+export function stNextGame(t: StTable, rematch = false): StTable {
   const seed = randomSeed();
-  const next = nextGame(t, seed);
-  if (next === t) return t;
+  const rest = fresh(t);
+  const next: StTable = rematch && canRematch(t) ? { ...rematchGame(rest, seed), again: true } : nextGame(rest, seed);
+  if (next === rest) return t;
   return { ...next, seed, players: t.players.map(({ pending, ...p }) => ({ ...p, level: pending ?? p.level })) };
 }
 

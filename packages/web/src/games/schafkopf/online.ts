@@ -10,23 +10,23 @@ import { rewindTo } from '../../net/take-over';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
+import { fresh } from '../rematch';
+import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
 import { HIDDEN } from '../skat/skat-online';
-import { type SchafkopfTable, act, botDelay, botJob, isSlowJob, lastCard, newTable, nextGame, playOn, runBotJob } from './table';
+import { type SchafkopfTable, act, botDelay, botJob, canRematch, isSlowJob, lastCard, newTable, nextGame, playOn, runBotJob } from './table';
 
 export const SCHAFKOPF_PLAYERS = 4;
 
-export interface OnlineSchafkopfTable extends SchafkopfTable {
+export interface OnlineSchafkopfTable extends SchafkopfTable, TableExtras {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
-  /** Knopf „💡 Tipp“ für alle erlaubt. */
-  tips?: boolean;
 }
 
 export type SavedSchafkopfCore = SavedTable<OnlineSchafkopfTable>;
 
-export function newOnlineTable(names: readonly string[], o: { rules: RuleSet; rounds: number; level: SchafkopfLevel; tips?: boolean }, dealer?: number): OnlineSchafkopfTable {
-  return { ...newTable(names.slice(0, SCHAFKOPF_PLAYERS), { rules: o.rules, rounds: o.rounds, levels: [o.level] }, dealer), standIns: [], ...(o.tips ? { tips: true } : {}) };
+export function newOnlineTable(names: readonly string[], o: { rules: RuleSet; rounds: number; level: SchafkopfLevel } & TableExtras, dealer?: number): OnlineSchafkopfTable {
+  return withExtras({ ...newTable(names.slice(0, SCHAFKOPF_PLAYERS), { rules: o.rules, rounds: o.rounds, levels: [o.level] }, dealer), standIns: [] }, o);
 }
 
 /**
@@ -70,6 +70,14 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
   protected awaitsReady(game: number): boolean {
     const t = this.table;
     return t.game.phase === 'finished' && !t.session.finished && game === t.session.games.length;
+  }
+
+  protected players() {
+    return this.table.session.players;
+  }
+
+  protected canRematch(): boolean {
+    return canRematch(this.table);
   }
 
   protected present(): number[] {
@@ -122,7 +130,7 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
     const t = this.table;
     if (t.game.phase === 'finished' && !t.session.finished && this.allReady()) {
       this.ready = [];
-      return this.set({ ...t, ...nextGame(t) });
+      return this.set({ ...fresh(t), ...nextGame(t, this.rematchAgreed()) });
     }
     if (t.session.more && moreAgreedIn(t.session, this.present())) {
       this.ready = [];
@@ -147,7 +155,13 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
     const job = botJob(t);
     if (!job) {
       const own = lastCard(t);
-      if (own) this.later(LAST_CARD_MS, () => this.apply(own));
+      if (own) return this.later(LAST_CARD_MS, () => this.apply(own));
+      const g = t.game;
+      this.onTimeout(g.turn, () => {
+        // Kontra und Re sagt der Computer nicht im Namen eines anderen.
+        const a = runBotJob({ game: { ...g, config: { ...g.config, rules: { ...g.config.rules, kontra: false } } }, seat: g.turn!, level: 'mittel', seed: t.seed + g.actions.length * 7919 });
+        if (a) this.apply(a);
+      });
       return;
     }
     const ms = botDelay(t.game) * this.tempo;

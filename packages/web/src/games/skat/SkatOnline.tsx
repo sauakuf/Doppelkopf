@@ -1,9 +1,11 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { AfterGame } from '../../components/AfterGame';
+import { skatHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type GameAction, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
-import { Check } from '../../components/Field';
+import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
@@ -14,8 +16,10 @@ import { LookPicker, WatchAllowed, WatchAllowedButton, WatchersNote } from '../.
 import type { Look, ToHost, WatchInfo } from '../../net/protocol';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { useLobbySound } from '../../hooks';
+import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { ReizHilfe } from './ReizHilfe';
+import { skatCanRematch } from './skat-table';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
 import { RoundsField, SkatLevelSelect, ROUND_CHOICES, SkatRulesEditor, VariantChoice, loadSetup } from './SkatSetup';
@@ -77,7 +81,7 @@ export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, on
 }
 
 /** Runden, Computer und Regeln im Warteraum (Gastgeber am eigenen Gerät und Server-Tisch). */
-function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips }: { names: string[]; setup: ReturnType<typeof loadSetup>; setSetup: (o: ReturnType<typeof loadSetup>) => void; level: SkatBotLevel; setLevel: (l: SkatBotLevel) => void; tips: boolean; setTips: (v: boolean) => void }) {
+function LobbySettings({ names, setup, setSetup, level, setLevel, extras, setExtras }: { names: string[]; setup: ReturnType<typeof loadSetup>; setSetup: (o: ReturnType<typeof loadSetup>) => void; level: SkatBotLevel; setLevel: (l: SkatBotLevel) => void; extras: TableExtras; setExtras: (x: TableExtras) => void }) {
   const variant = setup.variant ?? 'normal';
   const places = tablePlaces(variant);
   const seats = Math.max(places, names.length);
@@ -107,7 +111,8 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
           <SkatLevelSelect level={level} onChange={setLevel} />
         </label>
       )}
-      <Check checked={tips} onChange={setTips}>Tipps erlaubt (Knopf „💡 Tipp“ für alle)</Check>
+      <MoveTimeField value={extras.moveTime ?? 0} onChange={(moveTime) => setExtras({ ...extras, moveTime })} />
+      <TipsCheck checked={!!extras.tips} onChange={(tips) => setExtras({ ...extras, tips })} />
       <h3 className="sub">Regeln</h3>
       <SkatRulesEditor variant={variant} rules={setup.rules} onChange={(rules) => setSetup({ ...setup, rules })} />
     </>
@@ -118,18 +123,18 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, tips, setTips 
 export function SkatSecretLobby({ s, names, watch, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; watch: WatchInfo; onLeave: () => void }) {
   const [setup, setSetup] = useState(useHouseSetup(loadSetup, (h) => ({ ...loadSetup(), rules: sanitizeSkatRules(h.rules), rounds: ROUND_CHOICES.includes(h.rounds ?? 0) ? h.rounds! : 4, variant: sanitizeSkatVariant(h.variant) })));
   const [level, setLevel] = useState<SkatBotLevel>(useHouseSetup<SkatBotLevel>(() => 'mittel', (h) => sanitizeSkatLevel(h.level)));
-  const [tips, setTips] = useState(useHouseSetup(() => false, (h) => !!h.tips?.length));
+  const [extras, setExtras] = useState(useHouseSetup<TableExtras>(() => ({}), extrasFrom));
   return (
     <div className="app skat-app">
       <Dialog title={useLobbyTitle('Dein Skat-Tisch ist offen (geheim)')}>
         <RoomCode s={s} game="Skat">
           <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>
         </RoomCode>
-        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
+        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} extras={extras} setExtras={setExtras} />
         <WatchAllowed info={watch} onChange={(on) => s.link.send({ t: 'watching', on })} />
         <div className="row end sticky-foot">
           <LeaveLobby onLeave={onLeave} />
-          <StartButton disabled={names.length > maxHumans(setup.variant)} onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, tips: tips ? [0] : [], variant: setup.variant ?? 'normal' })} />
+          <StartButton disabled={names.length > maxHumans(setup.variant)} onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, ...extrasMessage(extras), variant: setup.variant ?? 'normal' })} />
         </div>
       </Dialog>
     </div>
@@ -143,15 +148,15 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
   useLobbySound(names, 'skat', !core);
   const [setup, setSetup] = useState(loadSetup);
   const [level, setLevel] = useState<SkatBotLevel>('mittel');
-  const [tips, setTips] = useState(false);
+  const [extras, setExtras] = useState<TableExtras>({});
   useEffect(() => () => core?.stop(), [core]);
   if (core) return <SkatHostGame s={s} core={core} netError={netError} onLeave={leave} />;
-  const start = () => setCore(new SkatHostCore(s.room, newOnlineSkatTable(s.room.names(), { rules: setup.rules, rounds: setup.rounds, level, tips, variant: setup.variant ?? 'normal' })));
+  const start = () => setCore(new SkatHostCore(s.room, newOnlineSkatTable(s.room.names(), { rules: setup.rules, rounds: setup.rounds, level, ...extras, variant: setup.variant ?? 'normal' })));
   return (
     <div className="app skat-app">
       <Dialog title="Dein Skat-Tisch ist offen">
         <RoomCode s={s} game="Skat" />
-        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} tips={tips} setTips={setTips} />
+        <LobbySettings names={names} setup={setup} setSetup={setSetup} level={level} setLevel={setLevel} extras={extras} setExtras={setExtras} />
         <WatchAllowed info={s.room.watchInfo()} onChange={(on) => s.room.setWatchAllowed(on)} />
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end sticky-foot">
@@ -165,7 +170,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
 }
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer, dann mit `look`), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, waiting, act, onNext, onMore, children, ...frame }: { t: OnlineSkatTable; me: number; watch: WatchInfo; look?: Look; onLook?: (l: Look) => void; menu?: ReactNode; code: string; chip?: string; ready: number[]; waiting: number[]; act: (a: GameAction) => void; onNext: () => void; onMore: (rounds: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
+function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, waiting, act, onNext, onRematch, onMore, children, ...frame }: { t: OnlineSkatTable; me: number; watch: WatchInfo; look?: Look; onLook?: (l: Look) => void; menu?: ReactNode; code: string; chip?: string; ready: number[]; waiting: number[]; act: (a: GameAction) => void; onNext: () => void; onRematch: (on: boolean) => void; onMore: (rounds: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
   const [prefs] = useSkatPrefs();
   const [sheet, setSheet] = useState(false);
   const [help, setHelp] = useState(false);
@@ -173,7 +178,7 @@ function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, wai
   useWatchLog(t.session.games.length, me < 0);
   const players = t.session.players;
   return (
-    <SkatOnlineFrame {...frame} notes={<WatchersNote info={watch} players={players} me={me} />} code={chip} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)}>
+    <SkatOnlineFrame {...frame} notes={<><MoveTimeNote table={t} players={players} /><WatchersNote info={watch} players={players} me={me} /></>} code={chip} onSheet={() => setSheet(true)} onHelp={() => setHelp(true)}>
       <SkatBoard
         table={t}
         me={me}
@@ -181,6 +186,7 @@ function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, wai
         lookPicker={look !== undefined && onLook && <LookPicker players={players} out={players.flatMap((_, i) => (t.next.seatPlayers.includes(i) ? [] : [i]))} look={look} onLook={onLook} />}
         act={act}
         onNext={onNext}
+        after={<AfterGame hand={skatHand(t, me, prefs.deck)} me={me} name={(p) => players[p]!.name} wishes={t.rematch} onRematch={skatCanRematch(t) && t.next.seatPlayers.includes(me) ? onRematch : undefined} />}
         onMore={onMore}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => players[p]!.name).join(', ')}` : undefined}
         deck={prefs.deck}
@@ -213,6 +219,7 @@ function SkatHostGame({ s, core, netError, onLeave }: { s: Extract<OnlineSession
       waiting={core.waitingFor().filter((p) => p !== 0)}
       act={(a) => core.act(0, a)}
       onNext={() => core.markReady(0, t.session.games.length)}
+      onRematch={(on) => core.wishRematch(0, t.session.games.length, on)}
       onMore={(rounds) => core.more(0, rounds)}
       leaveLabel="Online-Tisch schließen"
       onLeave={onLeave}
@@ -260,6 +267,7 @@ export function SkatClientGame({ s, st, onLeave }: { s: Extract<OnlineSession, {
       waiting={seats.filter((h) => !players[h]!.computer && h !== st.player && st.online[h] !== false && !st.ready.includes(h))}
       act={(action) => send({ t: 'act', action: action as never })}
       onNext={() => send({ t: 'ready', game: t.session.games.length })}
+      onRematch={(on) => send({ t: 'rematch', game: t.session.games.length, on })}
       onMore={(rounds) => send({ t: 'more', rounds })}
       leaveLabel={spectator ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
       onLeave={onLeave}

@@ -1,5 +1,5 @@
 import { PLAYER_COUNT_RANGE, dealsPlayed, ownShares, ratedSession, ratingKey, unbookedPart } from '@doppelkopf/engine';
-import { unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
+import { ratedSession as ratedSkat, unbookedPart as unbookedSkat } from '@doppelkopf/skat-engine';
 import { HostRoom, type RoomHandlers, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Stammtisch } from './stammtisch';
@@ -17,6 +17,7 @@ import { type SavedStCore, StHostCore } from '../games/stiche/st-online';
 import { newStTable, sanitizeOptions } from '../games/stiche/st-table';
 import { type SavedSchwimmenCore, SchwimmenHostCore, newOnlineMatch } from '../games/schwimmen/online';
 import { sanitizeLevel, sanitizeRules, sanitizeSeats } from '../games/schwimmen/table';
+import { extrasFrom, withExtras } from '../games/table-extras';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -135,29 +136,30 @@ export class SecretTable {
         closed: () => this.onClosed?.(),
         start: (setup) => {
           if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche || this.schwimmen) return;
+          const extras = extrasFrom(setup);
           if (this.game === 'schafkopf') {
             const names = this.room.names();
             this.humans = new Set(names);
-            this.wireSchafkopf(new SchafkopfHostCore(this.room, newOnlineSchafkopf(names, { rules: schafkopfRules(setup.rules), rounds: schafkopfRounds(setup.rounds), level: schafkopfLevel(setup.level), tips: setup.tips.length > 0 }), this.clock));
+            this.wireSchafkopf(new SchafkopfHostCore(this.room, newOnlineSchafkopf(names, { rules: schafkopfRules(setup.rules), rounds: schafkopfRounds(setup.rounds), level: schafkopfLevel(setup.level), ...extras }), this.clock));
             return;
           }
           if (this.game === 'maumau') {
             const names = this.room.names();
             this.humans = new Set(names);
-            this.wireMau(new MauHostCore(this.room, newMauTable(names, sanitizeMauOptions({ ...setup, games: setup.rounds })), this.clock));
+            this.wireMau(new MauHostCore(this.room, withExtras(newMauTable(names, sanitizeMauOptions({ ...setup, games: setup.rounds })), extras), this.clock));
             return;
           }
           if (this.game === 'stiche') {
             const names = this.room.names();
             this.humans = new Set(names);
-            this.wireStiche(new StHostCore(this.room, newStTable(names, sanitizeOptions(setup.rules)), this.clock));
+            this.wireStiche(new StHostCore(this.room, withExtras(newStTable(names, sanitizeOptions(setup.rules)), { moveTime: extras.moveTime }), this.clock));
             return;
           }
           if (this.game === 'schwimmen') {
             const names = this.room.names();
             if (names.length < 2) return;
             this.humans = new Set(names);
-            const table = { seats: sanitizeSeats(setup.seats, names.length), level: sanitizeLevel(setup.level), rules: sanitizeRules(setup.rules) };
+            const table = { seats: sanitizeSeats(setup.seats, names.length), level: sanitizeLevel(setup.level), rules: sanitizeRules(setup.rules), ...extras };
             this.wireSchwimmen(new SchwimmenHostCore(this.room, newOnlineMatch(names, table), this.clock));
             return;
           }
@@ -165,12 +167,12 @@ export class SecretTable {
             const names = this.room.names();
             if (names.length !== BAUERN_PLAYERS) return;
             this.humans = new Set(names);
-            this.wireBauern(new BauernHostCore(this.room, newOnlineBauernTable(names, { rules: sanitizeBauernRules(setup.rules), games: sanitizeBauernGames(setup.rounds) }), this.clock));
+            this.wireBauern(new BauernHostCore(this.room, newOnlineBauernTable(names, { rules: sanitizeBauernRules(setup.rules), games: sanitizeBauernGames(setup.rounds), ...extras }), this.clock));
             return;
           }
           if (this.game === 'skat') {
             const rounds = [2, 4, 8, 12].includes(setup.rounds) ? setup.rounds : 4;
-            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(setup.rules), rounds, level: sanitizeSkatLevel(setup.level), tips: setup.tips.length > 0, variant: sanitizeSkatVariant(setup.variant) }), this.clock);
+            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(setup.rules), rounds, level: sanitizeSkatLevel(setup.level), ...extras, variant: sanitizeSkatVariant(setup.variant) }), this.clock);
             this.humans = new Set(skat.table.session.players.filter((p) => !p.computer).map((p) => p.name));
             this.wireSkat(skat);
             return;
@@ -285,6 +287,7 @@ export class SecretTable {
     skat.onSessionFinished = (t) => {
       // Nach „Doch weiterspielen“ nur die neuen Spiele werten.
       const s = unbookedSkat(t.session);
+      if (!ratedSkat({ games: s.games, players: s.players.map((p) => ({ ...p, computer: !this.humans.has(p.name) })) })) return;
       const games = s.games.length;
       const stood = (t.standInGames ?? []).map((n, i) => n - (t.bookedStandInGames?.[i] ?? 0));
       this.report(s.players, (i) => `Computer (${t.levels[i - 1] ?? 'mittel'})`, {

@@ -1059,8 +1059,8 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 @media (max-width: 520px) { .lesson-cards.fan > span + span { margin-left: -40px; } }
 .game-pick { display: grid; gap: 8px; }
 .skat-hand .card:disabled, .stacks .card:disabled { opacity: 1; cursor: default; }
-/* Skat: vom Tipp gemeinte Karten */
-.skat-hand .card.tip img { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* Vom Tipp gemeinte Karten */
+:is(.skat-hand, .stacks, .mau-hand, .sw-row) .card.tip img { outline: 3px solid var(--accent); outline-offset: -3px; }
 .skat-hand + .tipbar, .me .tipbar { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
 /* Schafkopf am Handy: Der Tipp bricht um, statt über die Karten links und rechts zu laufen. */
 @media (max-width: 600px) { .schafkopf .me .tipbar { flex-wrap: nowrap; max-width: calc(100% - 140px); margin-inline: auto; } .schafkopf .me .tipbar button { flex: none; } }
@@ -1205,6 +1205,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .sitout-info .seat-emoji { margin-left: 4px; }
 /* Zuschauer: offene Karten unten als Fächer, der sich bei wenig Platz enger schiebt. */
 .watchers { color: var(--ink); font-weight: 600; }
+.move-time { font-variant-numeric: tabular-nums; }
 .openhand.fan { display: flex; width: 100%; max-width: calc(var(--cw) * 9); gap: 0; }
 .openhand.fan span { flex: 0 1 calc(var(--cw) * 0.75); min-width: 0; }
 .openhand.fan span:last-child { flex-shrink: 0; }
@@ -1362,6 +1363,8 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .hands-list { list-style: none; margin: 10px 0; padding: 0; }
 .hands-list li { padding: 10px 0; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
 .save-note { flex: 1 1 100%; text-align: right; }
+/* Mittige Abrechnung der Kartenspiele neben Doppelkopf: Hinweise unter den Knöpfen. */
+.skat-result :is(.save-note, .rematch-ask) { flex: 1 1 100%; order: 1; text-align: center; }
 .cmp { table-layout: fixed; margin: 8px 0; }
 .cmp th { text-align: left; vertical-align: top; padding: 4px 6px; }
 .cmp th:first-child { padding-left: 0; }

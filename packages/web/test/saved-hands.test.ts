@@ -133,7 +133,7 @@ describe('Gespeicherte Blätter: Gerät und Server', () => {
     expect(await saveHand(game)).toEqual({ where: 'gerät', error: null });
     const id = await handId(game);
     await addTry(await loadHand(id), replay(game, 2).actions, 7);
-    expect((await listHands()).hands[0]!.tries).toHaveLength(1);
+    expect((await listHands('doppelkopf', summarize)).hands[0]!.tries).toHaveLength(1);
 
     const l = new League(openSqlite());
     const acc = await l.createAccount('Till');
@@ -144,19 +144,19 @@ describe('Gespeicherte Blätter: Gerät und Server', () => {
     });
     store.set('doppelkopf.beta.v1', JSON.stringify({ server: 'https://dk.example', key: 'x', hashed: true }));
     store.set('doppelkopf.account.v1', JSON.stringify({ ...acc, server: 'https://dk.example' }));
-    const first = await listHands();
+    const first = await listHands('doppelkopf', summarize);
     expect(first).toMatchObject({ error: null, hands: [{ id, tries: [expect.any(Number)] }] });
     expect(store.has('doppelkopf.blaetter.v1')).toBe(false);
 
     up = false;
     const second = sample(300);
     expect(await saveHand(second)).toMatchObject({ where: 'gerät', error: 'Keine Verbindung zum Server.' });
-    expect((await listHands()).hands).toHaveLength(1);
+    expect((await listHands('doppelkopf', summarize)).hands).toHaveLength(1);
     up = true;
-    expect((await listHands()).hands).toHaveLength(2);
+    expect((await listHands('doppelkopf', summarize)).hands).toHaveLength(2);
     expect(store.has('doppelkopf.blaetter.v1')).toBe(false);
     await deleteHand(id);
-    expect((await listHands()).hands.map((h) => h.id)).toEqual([await handId(second)]);
+    expect((await listHands('doppelkopf', summarize)).hands.map((h) => h.id)).toEqual([await handId(second)]);
     expect(summarize(await loadHand(await handId(second))).others).toHaveLength(3);
   });
 });

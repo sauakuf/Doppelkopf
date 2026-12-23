@@ -4,6 +4,7 @@
  */
 import { type Card, type Rank, type Suit, createRng, shuffle } from '@doppelkopf/skat-engine';
 import { IllegalActionError } from '@doppelkopf/core';
+import { passLeft } from '../rematch';
 
 export type MauSuit = Extract<Suit, 'kreuz' | 'pik' | 'herz' | 'karo'>;
 export const MAU_SUITS: readonly MauSuit[] = ['kreuz', 'pik', 'herz', 'karo'];
@@ -35,6 +36,8 @@ export interface MauRules {
   nineReverses: boolean;
   /** Nach einem Ass legt derselbe Spieler noch einmal. */
   aceAgain: boolean;
+  /** Revanche: Nach dem Spiel darf man dieselben Karten noch einmal verlangen (fehlt: aus). */
+  rematch?: boolean;
 }
 export const MAU_RULES: MauRules = { handSize: 5, stackSevens: true, playAfterSeven: false, jackOnJack: false, playDrawn: true, sayMau: true, nineReverses: false, aceAgain: false };
 
@@ -55,6 +58,17 @@ export type MauEvent =
   | { type: 'mau'; seat: number }
   /** „Mau“ vergessen: eine Strafkarte. */
   | { type: 'forgot'; seat: number };
+
+/** Was gegeben wurde, zum Wiederholen und Nachspielen. */
+export interface MauDeal {
+  hands: MauCard[][];
+  stock: MauCard[];
+  /** Die erste offene Karte. */
+  first: MauCard;
+  dealer: number;
+  /** Zufall fürs Neumischen der Ablage. */
+  seed: number;
+}
 
 export interface MauState {
   rules: MauRules;
@@ -85,13 +99,16 @@ export interface MauState {
   moves: number;
   /** Zufall fürs Neumischen der Ablage; bleibt beim Gastgeber. */
   seed: number;
+  /** Wie gegeben wurde und alle Züge (fehlt bei Spielen aus älteren Versionen und in Probespielen). */
+  deal?: MauDeal;
+  actions?: MauAction[];
 }
 
 const LOG_MAX = 12;
 
 export const mauPacks = (players: number): number => (players > 4 ? 2 : 1);
 
-function fullDeck(players: number): MauCard[] {
+export function fullDeck(players: number): MauCard[] {
   const one = MAU_SUITS.flatMap((suit) => MAU_RANKS.map((rank): MauCard => ({ suit, rank })));
   return mauPacks(players) === 1 ? one : [...one, ...one.map((c): MauCard => ({ ...c, pack: 1 }))];
 }
@@ -107,7 +124,17 @@ export function createMauGame(rules: MauRules, players: number, dealer: number, 
   let at = stock.length - 1;
   while (at > 0 && isActionCard(stock[at]!, rules)) at--;
   const [first] = stock.splice(at, 1);
-  return { rules, hands, stock, discard: [first!], wish: null, penalty: 0, dir: 1, turn: (dealer + 1) % players, drawn: false, mauSaid: false, mauOpen: null, winner: null, log: [], moves: 0, seed, counts: { drawn: hands.map(() => 0), forgot: hands.map(() => 0) } };
+  return startMau(rules, { hands, stock, first: first!, dealer, seed });
+}
+
+/** Dieselben Karten noch einmal: Jeder bekommt das Blatt seines rechten Nachbarn. Der Stapel wird neu gemischt, sonst wüsste man, was man zieht. */
+export const mauRematchDeal = (d: MauDeal, dealer: number, seed: number): MauDeal => ({ ...d, hands: passLeft(d.hands), stock: shuffle(d.stock, createRng(seed)), dealer, seed });
+
+/** Ein Spiel mit genau diesen Karten beginnen. */
+export function startMau(rules: MauRules, deal: MauDeal): MauState {
+  const { hands, stock, first, dealer, seed } = deal;
+  const players = hands.length;
+  return { rules, deal, actions: [], hands, stock, discard: [first], wish: null, penalty: 0, dir: 1, turn: (dealer + 1) % players, drawn: false, mauSaid: false, mauOpen: null, winner: null, log: [], moves: 0, seed, counts: { drawn: hands.map(() => 0), forgot: hands.map(() => 0) } };
 }
 
 export const topCard = (g: MauState): MauCard => g.discard[g.discard.length - 1]!;
@@ -143,7 +170,7 @@ const illegal = (text: string): never => {
 export function applyMau(old: MauState, a: MauAction): MauState {
   if (old.winner !== null) illegal('Das Spiel ist zu Ende');
   if (!Number.isInteger(a.seat) || !old.hands[a.seat]) illegal('Unbekannter Spieler');
-  const g: MauState = { ...old, hands: [...old.hands], stock: old.stock, discard: old.discard, log: [...old.log], moves: old.moves + 1 };
+  const g: MauState = { ...old, hands: [...old.hands], stock: old.stock, discard: old.discard, log: [...old.log], moves: old.moves + 1, ...(old.actions ? { actions: [...old.actions, a] } : {}) };
   const n = g.hands.length;
   const seat = a.seat;
   const note = (e: MauEvent) => {

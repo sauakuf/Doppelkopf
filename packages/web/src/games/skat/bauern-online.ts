@@ -9,9 +9,11 @@ import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
 import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
+import { fresh } from '../rematch';
+import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady } from './host-core';
 import { HIDDEN } from './skat-online';
-import { type BauernTable, BAUERN_GAMES, BAUERN_MORE_GAMES, bauernAct, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, newBauernTable } from './skat-table';
+import { type BauernTable, BAUERN_GAMES, BAUERN_MORE_GAMES, bauernAct, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, newBauernTable } from './skat-table';
 
 export const BAUERN_PLAYERS = 2;
 
@@ -21,7 +23,7 @@ export const KONTRA_MS = 4000;
 /** Stärke des Computers, der jemanden ohne Verbindung vertritt. */
 const STAND_IN_LEVEL: BauernBotLevel = 'mittel';
 
-export interface OnlineBauernTable extends BauernTable {
+export interface OnlineBauernTable extends BauernTable, TableExtras {
   players: { name: string; computer: boolean }[];
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
@@ -40,15 +42,16 @@ export function sanitizeBauernRules(raw: unknown): BauernRules {
   const out: BauernRules = { ...BAUERN_RULES };
   if (r.scoring === 'spielwert' || r.scoring === 'einfach') out.scoring = r.scoring;
   for (const k of ['passen', 'ramsch', 'nullspiel', 'kontra'] as const) if (typeof r[k] === 'boolean') out[k] = r[k] as boolean;
+  if (r.rematch === true) out.rematch = true;
   if (!out.passen) out.ramsch = false;
   return out;
 }
 
 export const sanitizeBauernGames = (n: unknown): number => ((BAUERN_GAMES as readonly unknown[]).includes(n) ? (n as number) : 10);
 
-export function newOnlineBauernTable(names: readonly string[], o: { rules: BauernRules; games: number }, seed?: number): OnlineBauernTable {
+export function newOnlineBauernTable(names: readonly string[], o: { rules: BauernRules; games: number } & TableExtras, seed?: number): OnlineBauernTable {
   if (names.length !== BAUERN_PLAYERS) throw new Error('Bauernskat braucht genau zwei Spieler');
-  return { ...newBauernTable(o.rules, STAND_IN_LEVEL, o.games, seed), players: names.map((name) => ({ name, computer: false })), standIns: [] };
+  return withExtras({ ...newBauernTable(o.rules, STAND_IN_LEVEL, o.games, seed), players: names.map((name) => ({ name, computer: false })), standIns: [] }, o);
 }
 
 /**
@@ -104,6 +107,14 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
     return this.table.game.phase === 'finished' && !bauernFinished(this.table) && game === this.table.history.length;
   }
 
+  protected players() {
+    return this.table.players;
+  }
+
+  protected canRematch(): boolean {
+    return bauernCanRematch(this.table);
+  }
+
   protected present(): number[] {
     return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
   }
@@ -128,7 +139,7 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
     const t = this.table;
     if (t.game.phase === 'finished' && !bauernFinished(t) && this.allReady()) {
       this.ready = [];
-      return this.set({ ...t, ...bauernNextGame(t) });
+      return this.set({ ...fresh(t), ...bauernNextGame(t, this.rematchAgreed()) });
     }
     if (t.more && moreAgreedIn(this.moreSession(), this.present())) {
       const { more, ...rest } = t;
@@ -176,6 +187,11 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
     const bot = this.botMove();
     // Zieht kein Computer, wird nach kurzer Wartezeit die letzte Karte eines Menschen von selbst gelegt.
     const move = bot ?? (g.turn !== null && !t.players[g.turn]!.computer ? bauernLastCard(t, g.turn) : null);
-    if (move) this.later(bot ? bauernDelay(g) * this.tempo : LAST_CARD_MS, () => this.apply(move));
+    if (move) return this.later(bot ? bauernDelay(g) * this.tempo : LAST_CARD_MS, () => this.apply(move));
+    this.onTimeout(g.turn, () => {
+      // Kontra und Re sagt der Computer nicht im Namen eines anderen.
+      const a = bauernBotAction({ ...g, config: { ...g.config, rules: { ...g.config.rules, kontra: false } } }, g.turn!, 'mittel', createRng(t.seed + g.actions.length * 7919));
+      if (a) this.apply(a);
+    });
   }
 }

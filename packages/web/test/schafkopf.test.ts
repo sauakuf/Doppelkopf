@@ -6,7 +6,8 @@ import { SecretTable, type SocketLike } from '../src/net/secret-table';
 import { buffered } from '../src/net/transport';
 import type { ToClient } from '../src/net/protocol';
 import { newsSince } from '../src/games/schafkopf/news';
-import { cardSrc, contractLabel, resultText } from '../src/games/schafkopf/labels';
+import { cardSrc } from '../src/games/schafkopf/card-src';
+import { contractLabel, resultText } from '../src/games/schafkopf/labels';
 import { type OnlineSchafkopfTable, SchafkopfHostCore, newOnlineTable, schafkopfView } from '../src/games/schafkopf/online';
 import { type SchafkopfTable, act, botJob, lastCard, newTable, nextGame, playOn, queueLevel, runBotJob, sanitizeRounds, sanitizeRules } from '../src/games/schafkopf/table';
 
