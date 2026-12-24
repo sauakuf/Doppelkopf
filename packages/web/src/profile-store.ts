@@ -9,7 +9,7 @@ import { erfolgeAccount, onErfolgeSynced } from './erfolge-store';
 import { ME, addTally, loadParties, type Tally } from './games/party-stats';
 import { loadSkatArchive, loadSkatRatings, skatStats } from './games/skat/skat-stats';
 import { loadRatings } from './persist';
-import { type Audience, type FormPoint, type OwnProfile, type OwnedCard, type ProfileList, type ProfileLook, type PublicProfile, type Ranks, type Stats, DEFAULT_LOOK, FORM_MAX, cleanLook, cleanStats, statsSince } from './profile';
+import { type FormPoint, type OwnProfile, type OwnedCard, type ProfileList, type ProfileLook, type PublicProfile, type Ranks, type Stats, DEFAULT_LOOK, FORM_MAX, cleanLook, cleanStats, statsSince } from './profile';
 import { readJson, savedStore, writeJson } from './storage';
 import { allRounds } from './year';
 
@@ -137,10 +137,10 @@ export function ownProfile(): { look: ProfileLook; stats: Stats[]; ranks: Ranks;
   return { look: s.look, stats: [s.server?.others ?? {}, statsSince(all, s.base, s.since)], ranks, since: s.server?.since || null };
 }
 
-/** Vor dem Anmelden mit einem neuen Konto: wer das Profil sehen darf. Geht mit dem ersten Abgleich an den Server. */
-export function startProfile(a: Account, audience: Audience): void {
+/** Vor dem Anmelden mit einem neuen Konto: was beim Anlegen gewählt wurde. Geht mit dem ersten Abgleich an den Server. */
+export function startProfile(a: Account, change: Partial<ProfileLook>): void {
   const s = current(a);
-  saved.set({ ...s, look: { ...s.look, audience }, dirty: true });
+  saved.set({ ...s, look: cleanLook({ ...s.look, ...change }), dirty: true });
 }
 
 export function setLook(change: Partial<ProfileLook>): void {

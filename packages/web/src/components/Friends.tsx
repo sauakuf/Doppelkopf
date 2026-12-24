@@ -5,7 +5,7 @@ import { type Friend, type FriendsList, type Inbox, type InviteTable, ask, close
 import { loadOnline } from '../online-choice';
 import { type TableLink, parseTableLink } from '../table-link';
 import { Dialog } from './Dialog';
-import { AccountSetup } from './LeagueView';
+import { AccountSetup } from './AccountSetup';
 import { OtherProfile } from './Profile';
 import { PushSettings } from './SettingsParts';
 
