@@ -1,18 +1,19 @@
 /**
- * Bot-Arena für „Stiche ansagen“: npx vite-node scripts/stiche-arena.ts schwer mittel 90
+ * Bot-Arena für „Stiche ansagen“: npx vite-node scripts/stiche-arena.ts schwer mittel 90 0   (A, B, Blätter, erstes Blatt)
  * Ein A sitzt auf jedem Platz desselben Blatts einmal unter lauter B; verglichen wird mit einem B auf diesem Platz.
- * TUNE='{"samples":200}' ändert die Stellschrauben von A.
+ * PLAYERS=4 misst nur diese Spielerzahl, TUNE='{"samples":200}' ändert die Stellschrauben von A.
  */
 import { type BotLevel, type GameState, BOT_TUNING, DEFAULT_RULES, applyAction, botAction, createGame, createRng } from '../packages/stiche-engine/src/index.js';
 
 const [A, B, N] = [process.argv[2] as BotLevel, process.argv[3] as BotLevel, Number(process.argv[4] ?? 90)];
+const FROM = Number(process.argv[5] ?? 0);
 if (process.env.TUNE && A !== 'leicht') Object.assign(BOT_TUNING[A], JSON.parse(process.env.TUNE));
 
-for (const n of [3, 4, 6]) {
+for (const n of process.env.PLAYERS ? [Number(process.env.PLAYERS)] : [3, 4, 6]) {
   const diffs: number[] = [];
   const sum = { a: 0, b: 0, hitA: 0, hitB: 0 };
   const time = { total: 0, moves: 0, max: 0 };
-  for (let s = 0; s < N; s++) {
+  for (let s = FROM; s < FROM + N; s++) {
     const play = (seatA: number): GameState => {
       let g = createGame({ players: n, cards: 1 + (s % 8), dealer: s % n, rules: DEFAULT_RULES, seed: s * 31 + 7 });
       for (let i = 0; g.turn !== null; i++) {

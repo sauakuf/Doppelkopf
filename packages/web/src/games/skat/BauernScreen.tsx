@@ -29,7 +29,7 @@ import { kontraPause, useKontra, useTableFeel, useTableNews } from '../table-fee
 import { bauernNews } from './bauern-news';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus } from './labels';
-import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernBotMove, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
+import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
 import { BAUERN_LEVEL_LABEL } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
@@ -37,6 +37,8 @@ import { TipBar, useTip } from '../TipBar';
 import { bauernTip } from './bauern-tips';
 import { TrickZone, shownTrick } from './TrickZone';
 import type { SingleGame } from '../single';
+import { computerMove } from '../../bot-client';
+import { isSlowTable } from '../computer-move';
 import { useBotLoop, useLastCard } from './useBotLoop';
 import { Select } from '../../components/Field';
 import { signed } from '../../format';
@@ -72,7 +74,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, tips, o
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
-  useBotLoop(table, waiting, bauernBotMove, (a) => setTable(bauernAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, bauernDelay(t.game) * tempo));
+  useBotLoop(table, waiting, (t) => computerMove('bauernskat', t), (a) => setTable(bauernAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, bauernDelay(t.game) * tempo), (t) => isSlowTable('bauernskat', t));
   useRoundLog(table.history.length, null);
   useLastCard(table, waiting, bauernLastCard, (a) => setTable(bauernAct(table, a)));
   return (

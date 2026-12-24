@@ -3,6 +3,8 @@
  * jeder bekommt nur seine Sicht. Wer die Verbindung verliert, wird nach einer Abstimmung vom Computer vertreten.
  * Ohne React (testbar mit eigener Uhr).
  */
+import { computerMove } from '../../bot-client';
+import { isSlowTable } from '../computer-move';
 import { type Action, type Card, botAction, canRematch, createRng, dealOf, matchFinished, applyAction, createGame } from '@doppelkopf/stiche-engine';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import type { Look } from '../../net/protocol';
@@ -124,6 +126,7 @@ export class StHostCore extends TableHost<StTable, Action> {
   private schedule() {
     this.stop();
     const t = this.table;
+    if (isSlowTable('stiche', t)) return this.laterMove(computerMove('stiche', t), stDelay(t.game) * this.tempo, (a) => this.set(stAct(this.table, a)));
     const bot = stBotMove(t);
     // Zieht kein Computer, wird nach kurzer Wartezeit die letzte Karte eines Menschen von selbst gelegt.
     const move = bot ?? stLastCard(t);

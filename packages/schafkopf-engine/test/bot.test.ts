@@ -1,7 +1,7 @@
 import { createRng } from '@doppelkopf/core';
 import { cardId } from '@doppelkopf/skat-engine';
-import { describe, expect, it } from 'vitest';
-import { type GameState, type RuleSet, DEFAULT_RULES, SCHAFKOPF_LEVELS, applyAction, calledAce, createGame, dealCards, defaultConfig, legalDeclarations, legalKontra, legalPlays, modeOf, sampleHands, schafkopfBotAction, trumpsOf } from '../src/index.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type GameState, type RuleSet, DEFAULT_RULES, SCHAFKOPF_LEVELS, SCHAFKOPF_TUNING, applyAction, calledAce, createGame, dealCards, defaultConfig, legalDeclarations, legalKontra, legalPlays, modeOf, sampleHands, schafkopfBotAction, trumpsOf } from '../src/index.js';
 import { type World, bits, cardAt, cardIndex, legalMask, playIn } from '../src/sim.js';
 
 const RULES: RuleSet = { ...DEFAULT_RULES, geier: true, allPass: 'ramsch' };
@@ -59,6 +59,11 @@ describe('Probespiele', () => {
 });
 
 describe('Computer', () => {
+  // Mit weniger Probespielen prüfen die Tests dasselbe schneller.
+  const { bid, play } = SCHAFKOPF_TUNING.profi;
+  beforeAll(() => void Object.assign(SCHAFKOPF_TUNING.profi, { bid: 20, play: 20 }));
+  afterAll(() => void Object.assign(SCHAFKOPF_TUNING.profi, { bid, play }));
+
   for (const level of SCHAFKOPF_LEVELS)
     it(`${level}: spielt ganze Spiele nur mit erlaubten Zügen`, () => {
       for (let seed = 1; seed <= 12; seed++) {
@@ -75,7 +80,7 @@ describe('Computer', () => {
         const me = g.turn!;
         const hidden = { suit: 'karo', rank: '7' } as const;
         const view: GameState = { ...g, initialHands: [], hands: g.hands.map((h, s) => (s === me ? h : h.map(() => hidden))) };
-        for (const level of ['leicht', 'mittel'] as const) expect(schafkopfBotAction(view, me, level, createRng(seed))).toEqual(schafkopfBotAction(g, me, level, createRng(seed)));
+        for (const level of ['leicht', 'mittel', 'profi'] as const) expect(schafkopfBotAction(view, me, level, createRng(seed))).toEqual(schafkopfBotAction(g, me, level, createRng(seed)));
       });
   });
 
@@ -90,5 +95,18 @@ describe('Computer', () => {
     expect(a).toMatchObject({ type: 'declare', contract: { type: 'solo' } });
     const weak = createGame(defaultConfig(0), [top, low, others.slice(0, 8), others.slice(8)]);
     expect(schafkopfBotAction(weak, 1, 'mittel', createRng(1))).toEqual({ type: 'pass', seat: 1 });
+  });
+
+  it('Großmeister sagt gegen Solo und Wenz seltener Kontra als Schwer', () => {
+    const count = { schwer: 0, profi: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      let g = createGame(defaultConfig(seed % 4, DEFAULT_RULES), dealCards(seed));
+      for (let i = 0; g.phase === 'bidding'; i++) g = applyAction(g, schafkopfBotAction(g, g.turn!, 'mittel', createRng(i))!);
+      if (!g.contract || g.contract.type === 'ruf') continue;
+      for (; g.tricks.length === 0; g = applyAction(g, { type: 'play', seat: g.turn!, card: cardId(legalPlays(g)[0]!) }))
+        for (const level of ['schwer', 'profi'] as const) if (legalKontra(g, g.turn!).length && schafkopfBotAction(g, g.turn!, level, createRng(seed))?.type === 'kontra') count[level]++;
+    }
+    expect(count.schwer).toBeGreaterThan(0);
+    expect(count.profi).toBeLessThan(count.schwer);
   });
 });

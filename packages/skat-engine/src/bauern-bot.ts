@@ -1,6 +1,6 @@
 /**
- * Einfacher Computergegner für Bauernskat. Beide Spieler sehen die offenen Karten des anderen,
- * daher reicht eine Faustregel-Strategie: Stiche mit Augen billig gewinnen, sonst wenig abwerfen.
+ * Computergegner für Bauernskat. Beide Spieler sehen die offenen Karten des anderen, daher kommen die einfachen Stufen mit
+ * Faustregeln aus: Stiche mit Augen billig gewinnen, sonst wenig abwerfen. Die starken rechnen in `bauern-pro.ts`.
  */
 import { clone, shuffle } from '@doppelkopf/core';
 import { type Card, cardId, eyes, isJack } from './cards.js';
@@ -17,6 +17,7 @@ import {
   openCards,
   otherBauernSeat,
 } from './bauernskat.js';
+import { BAUERN_TUNING, estimateBauernGame, estimateBauernKinds, proBauernPlay } from './bauern-pro.js';
 import { isTrump, trickWinnerIndex } from './rules.js';
 
 /** Wie gut eine Hand (die vor der Ansage sichtbaren Karten) zu einer Spielart passt. */
@@ -43,19 +44,42 @@ export function chooseBauernKind(state: BauernState, seat: BauernSeat): BauernKi
 const cheapest = (cards: readonly Card[], kind: BauernState['kind']) =>
   cards.slice().sort((a, b) => eyes(a) - eyes(b) || Number(isTrump(a, kind!)) - Number(isTrump(b, kind!)))[0]!;
 
-export type BauernBotLevel = 'leicht' | 'mittel';
-export const BAUERN_BOT_LEVELS: readonly BauernBotLevel[] = ['leicht', 'mittel'];
+export type BauernBotLevel = 'leicht' | 'mittel' | 'schwer' | 'profi';
+export const BAUERN_BOT_LEVELS: readonly BauernBotLevel[] = ['leicht', 'mittel', 'schwer', 'profi'];
 
 /**
  * Nächste Aktion des Computers. „leicht“ folgt nur Faustregeln; „mittel“ probiert jede erlaubte Karte
  * in mehreren möglichen Verteilungen der verdeckten Karten aus und spielt sie mit den Faustregeln zu Ende.
+ * „schwer“ und „profi“ sagen nach erwarteten Punkten an und rechnen Spiele genau aus.
  */
 export function bauernBotAction(state: BauernState, seat: BauernSeat, level: BauernBotLevel = 'mittel', rng: () => number = Math.random): BauernAction | null {
+  if (level === 'schwer' || level === 'profi') return strongAction(state, seat, level, rng);
   if (level === 'mittel' && state.phase === 'playing' && state.turn === seat && !legalBauernKontra(state, seat).length) {
     const legal = legalBauernPlays(state);
     if (legal.length > 1) return { type: 'play', seat, card: cardId(bestBySimulation(state, seat, legal, 12, rng)) };
   }
   return heuristicAction(state, seat, true);
+}
+
+/** Passen, wenn die beste Ansage im Schnitt weniger bringt (beim einfachen Zählen bzw. nach Spielwert). */
+const PASS_BELOW = { einfach: 0, spielwert: 0 };
+/** Kontra und Re, wenn die eigene Seite im Schnitt mindestens so viele Punkte gewinnt. */
+const KONTRA_FROM = { einfach: 0.3, spielwert: 3 };
+
+function strongAction(state: BauernState, seat: BauernSeat, level: 'schwer' | 'profi', rng: () => number): BauernAction | null {
+  const tune = BAUERN_TUNING[level];
+  const { rules } = state.config;
+  const [say] = legalBauernKontra(state, seat);
+  if (say) {
+    const value = estimateBauernGame(state, tune.bid, rng);
+    if ((state.declarer === seat ? value : -value) >= KONTRA_FROM[rules.scoring]) return { type: 'kontra', seat, level: say };
+  }
+  if (state.turn !== seat) return null;
+  if (state.phase === 'declare') {
+    const best = estimateBauernKinds(state, seat, tune.bid, rng).reduce((a, b) => (b.value > a.value ? b : a));
+    return rules.passen && best.value < PASS_BELOW[rules.scoring] ? { type: 'pass', seat } : { type: 'declare', seat, kind: best.kind };
+  }
+  return state.phase === 'playing' ? { type: 'play', seat, card: cardId(proBauernPlay(state, tune, rng)) } : null;
 }
 
 function heuristicAction(state: BauernState, seat: BauernSeat, allowKontra: boolean): BauernAction | null {

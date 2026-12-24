@@ -21,11 +21,12 @@ export function contractLabel(c: Contract, deck: SkatDeck): string {
   return c.tout ? `${name} Tout` : name;
 }
 
-export const LEVEL_LABEL: Record<SchafkopfLevel, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' };
+export const LEVEL_LABEL: Record<SchafkopfLevel, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister', profi: 'Großmeister' };
 export const LEVEL_TEXT: Record<SchafkopfLevel, string> = {
   leicht: 'spielt nach Faustregeln und sagt nie Kontra',
   mittel: 'probiert einige mögliche Kartenverteilungen durch',
   schwer: 'probiert sehr viele Verteilungen durch und rechnet die letzten Stiche genau aus',
+  profi: 'probiert fünfmal so viele Verteilungen durch wie der Meister und rechnet schon die letzten fünf Stiche genau aus',
 };
 
 const list = (names: string[]) => names.join(' und ');

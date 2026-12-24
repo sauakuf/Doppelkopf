@@ -37,7 +37,7 @@ import { useTableFeel } from '../table-feel';
 import { tricksText, useStNews } from './st-news';
 import type { StTable } from './st-table';
 
-export const LEVEL_LABEL: Record<BotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
+export const LEVEL_LABEL: Record<BotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer', profi: 'Profi' };
 
 /** Punkte mit richtigem Minuszeichen. */
 export const points = (n: number): string => String(n).replace('-', '−');

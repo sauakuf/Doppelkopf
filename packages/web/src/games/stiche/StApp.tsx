@@ -15,6 +15,8 @@ import { seenBefore, writeFlag } from '../../storage';
 import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
+import { computerMove } from '../../bot-client';
+import { isSlowTable } from '../computer-move';
 import { useBotLoop, useLastCard } from '../skat/useBotLoop';
 import { Loading, lazyNamed } from '../../lazy';
 import { StBoard } from './StBoard';
@@ -22,7 +24,7 @@ import { StSetup, StSheet } from './StDialogs';
 import { StPractice } from './StPractice';
 import { StRules } from './StRules';
 import { StStats, stParty } from './StStats';
-import { MORE_GAMES, type StTable, loadOptions, loadStTable, newStTable, queueLevel, saveStTable, stAct, stBotMove, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
+import { MORE_GAMES, type StTable, loadOptions, loadStTable, newStTable, queueLevel, saveStTable, stAct, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
 
 const StHands = lazyNamed(() => import('./StHands'), 'StHands');
 
@@ -125,7 +127,7 @@ function LocalTable({ table, setTable, paused, tempo, tips, onNew, onSheet }: { 
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
-  useBotLoop(table, waiting, stBotMove, (a) => setTable(stAct(table, a)), (t) => (t.game.turn === null || !t.players[t.game.turn]!.computer ? -1 : stDelay(t.game) * tempo));
+  useBotLoop(table, waiting, (t) => computerMove('stiche', t), (a) => setTable(stAct(table, a)), (t) => (t.game.turn === null || !t.players[t.game.turn]!.computer ? -1 : stDelay(t.game) * tempo), (t) => isSlowTable('stiche', t));
   useLastCard(table, waiting, stLastCard, (a) => setTable(stAct(table, a)));
   return (
     <StBoard

@@ -5,11 +5,12 @@
 import { type Card, cardId, sameCard } from '@doppelkopf/skat-engine';
 import { legalContracts, calledAce, contractRank, followSuit, modeOf } from './rules.js';
 import { legalKontra, legalPlays } from './game.js';
-import { type World, EYES, bits, cardAt, cardIndex, cloneWorld, partyEyes, partyTricks, playIn, playOut, policy, solve, tableFor } from './sim.js';
+import { type World, EYES, bits, cardAt, cardIndex, cloneWorld, partyEyes, partyTricks, playIn, playOut, policy, tableFor } from './sim.js';
+import { newSearch, searchNodes, solveFast } from './solver.js';
 import { type Contract, type GameAction, type GameState, type Seat, HAND_SIZE, PLAYERS, SEATS, SK_SUITS } from './types.js';
 
-export type SchafkopfLevel = 'leicht' | 'mittel' | 'schwer';
-export const SCHAFKOPF_LEVELS: readonly SchafkopfLevel[] = ['leicht', 'mittel', 'schwer'];
+export type SchafkopfLevel = 'leicht' | 'mittel' | 'schwer' | 'profi';
+export const SCHAFKOPF_LEVELS: readonly SchafkopfLevel[] = ['leicht', 'mittel', 'schwer', 'profi'];
 
 interface Tuning {
   /** Probeverteilungen beim Ansagen und je Karte (0: eine Karte nach Faustregel). */
@@ -17,13 +18,23 @@ interface Tuning {
   play: number;
   /** Ab so vielen Karten je Hand wird das Endspiel genau gerechnet. */
   exact: number;
+  /** Ab `deep` Karten je Hand genau rechnen, aber höchstens so viele Stellungen je Zug. */
+  nodes?: number;
+  deep?: number;
   /** Nötige Gewinnchance der eigenen Seite für Kontra und Re. */
   kontra: number;
+  /**
+   * Eigene Schwelle für Kontra gegen Solo, Wenz und Geier: Dort hält sich die Gegenseite für viel stärker, als sie ist,
+   * weil sie dem Ansager ein mittleres Blatt zutraut (geschätzte 80 % Gewinnchance sind in Wahrheit rund 25 %).
+   */
+  kontraSolo?: number;
+  re?: number;
 }
-const TUNING: Record<SchafkopfLevel, Tuning> = {
+export const SCHAFKOPF_TUNING: Record<SchafkopfLevel, Tuning> = {
   leicht: { bid: 10, play: 0, exact: 0, kontra: 2 },
   mittel: { bid: 24, play: 16, exact: 0, kontra: 0.92 },
   schwer: { bid: 80, play: 160, exact: 3, kontra: 0.9 },
+  profi: { bid: 300, play: 800, exact: 0, kontra: 0.62, kontraSolo: 0.97, re: 0.8, nodes: 1.5e6, deep: 5 },
 };
 /** Nötiger erwarteter Gewinn je Mitspieler (in Grundtarifen), um statt „weiter“ ein Spiel anzusagen. */
 const BID_MARGIN = { ruf: 0.15, solo: 0.6 };
@@ -153,13 +164,24 @@ function utility(g: GameState, w: World, me: Seat, eyes: number): number {
 
 function finishWorld(g: GameState, w: World, me: Seat, exact: boolean): number {
   if (!w.ramsch && !isTout(g.contract!) && exact) {
-    const eyes = solve(w);
+    newSearch();
+    const eyes = solveFast(w);
     // Alle bzw. keine Augen heißt so gut wie immer schwarz.
     const v = payoff(g.contract!, g.config.rules.soloValue / 10, eyes, eyes === 120 ? HAND_SIZE : eyes === 0 ? 0 : 1);
     return (w.party >> me) & 1 ? v : -v;
   }
   playOut(w);
   return utility(g, w, me, partyEyes(w));
+}
+
+/** Wert der Welt bei bestem Spiel aller, aus Sicht von `me`; null, wenn dafür mehr als `nodes` Stellungen zu prüfen wären. */
+function deepValue(g: GameState, w: World, me: Seat, nodes: number): number | null {
+  const c = g.contract!;
+  // Im Tout zählt nur, ob es alle Stiche werden.
+  const eyes = isTout(c) ? solveFast(w, nodes, 119, 120) : solveFast(w, nodes);
+  if (eyes < 0) return null;
+  const v = payoff(c, g.config.rules.soloValue / 10, eyes, eyes === 120 ? HAND_SIZE : eyes === 0 ? 0 : 1);
+  return (w.party >> me) & 1 ? v : -v;
 }
 
 function chooseCard(g: GameState, me: Seat, tune: Tuning, rng: () => number): Card {
@@ -169,17 +191,36 @@ function chooseCard(g: GameState, me: Seat, tune: Tuning, rng: () => number): Ca
   const moves = legal.map(cardIndex);
   const sums = moves.map(() => 0);
   const exact = g.hands[me]!.length <= tune.exact;
-  for (let i = 0; i < tune.play; i++) {
+  let left = tune.nodes ?? 0;
+  const deep = left > 0 && !g.ramsch && g.hands[me]!.length <= tune.deep!;
+  let worlds = 0;
+  for (; worlds < tune.play; worlds++) {
     const w = worldOf(g, sampleHands(g, me, rng));
+    if (deep) {
+      newSearch();
+      const values: number[] = [];
+      for (const c of moves) {
+        const n = cloneWorld(w);
+        playIn(n, c);
+        const v = deepValue(g, n, me, Math.max(1, left));
+        left -= searchNodes();
+        if (v === null) break;
+        values.push(v);
+      }
+      if (values.length < moves.length) break;
+      values.forEach((v, j) => (sums[j]! += v));
+      continue;
+    }
     moves.forEach((c, j) => {
       const n = cloneWorld(w);
       playIn(n, c);
       sums[j]! += finishWorld(g, n, me, exact);
     });
   }
+  if (!worlds) return chooseCard(g, me, { ...tune, nodes: 0 }, rng);
   // Bei Gleichstand die kleinere Karte behalten bzw. die billigere legen.
   const t = tableFor(modeOf(g.contract));
-  const score = (j: number) => sums[j]! / tune.play - (EYES[moves[j]!]! + t.cost[moves[j]!]!) / 5000;
+  const score = (j: number) => sums[j]! / worlds - (EYES[moves[j]!]! + t.cost[moves[j]!]!) / 5000;
   let best = 0;
   for (let j = 1; j < moves.length; j++) if (score(j) > score(best)) best = j;
   return cardAt(moves[best]!);
@@ -243,10 +284,11 @@ function winChance(g: GameState, me: Seat, n: number, rng: () => number): number
 /** Nächste Aktion von Sitz `seat`, oder null, wenn er nicht am Zug ist. */
 export function schafkopfBotAction(g: GameState, seat: Seat, level: SchafkopfLevel, rng: () => number): GameAction | null {
   if (g.turn !== seat) return null;
-  const tune = TUNING[level];
+  const tune = SCHAFKOPF_TUNING[level];
   if (g.phase === 'bidding') return chooseBid(g, seat, tune, rng);
   if (g.phase !== 'playing') return null;
   const [say] = legalKontra(g, seat);
-  if (say && tune.kontra <= 1 && winChance(g, seat, tune.bid, rng) >= tune.kontra) return { type: 'kontra', seat, level: say };
+  const from = (say === 're' ? tune.re : g.contract?.type !== 'ruf' ? tune.kontraSolo : undefined) ?? tune.kontra;
+  if (say && from <= 1 && winChance(g, seat, tune.bid, rng) >= from) return { type: 'kontra', seat, level: say };
   return { type: 'play', seat, card: cardId(chooseCard(g, seat, tune, rng)) };
 }

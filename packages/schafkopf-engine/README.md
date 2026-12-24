@@ -8,7 +8,7 @@ Reines TypeScript, gleiches Muster wie `@doppelkopf/skat-engine` (von dort komme
 - `game.ts` – Ablauf: eine Ansagerunde ab dem Ausspieler, Kontra/Re, Stiche
 - `scoring.ts` – Abrechnung und Ramsch
 - `session.ts` – Spielrunde: Geberwechsel, Stand, Weiterspielen
-- `sim.ts`, `bot.ts` – schnelle Probespiele und Computergegner
+- `sim.ts`, `solver.ts`, `bot.ts` – schnelle Probespiele, genauer Löser fürs Endspiel und Computergegner
 
 ## Regeln
 
@@ -27,3 +27,15 @@ Reines TypeScript, gleiches Muster wie `@doppelkopf/skat-engine` (von dort komme
 dazu verteilt und nach Faustregeln ausgespielt: `leicht` eine Verteilung, `mittel` 16, `schwer` 160 und die letzten drei Stiche genau.
 Gemessen in Duplikatspielen bei gleicher Ansage (zwei gegen zwei, Punkte je Spieler und Spiel, Tarif 10/50): mittel gegen leicht
 +4,1 ± 0,6, schwer gegen mittel +3,3 ± 1,5 und +2,1 ± 1,6 (zwei Messreihen).
+
+`profi` (in der App „Großmeister“) nimmt 800 Verteilungen je Karte und 300 je Ansage, rechnet die letzten fünf Stiche genau (`solver.ts`,
+höchstens 1,5 Mio. Stellungen je Zug) und sagt anders Kontra: gegen ein Rufspiel schon ab 62 % geschätzter Gewinnchance, gegen Solo, Wenz
+und Geier fast nie. Dort überschätzen sich die Gegner stark: Wo sie 80 % schätzen, gewinnen sie rund 25 %.
+Gegen `schwer` (`scripts/schafkopf-arena.ts`):
+
+- Kontra gegen Solo, Wenz und Geier: +5,7 ± 0,8 Punkte je Spieler und solches Spiel; im Rufspiel +0,1 ± 0,1.
+- Ansage und Kontra zusammen über alle Spiele: +0,9 ± 0,2 Punkte je Spieler und Spiel (5000 Blätter).
+- Nur das Ausspielen im Rufspiel: +0,1 ± 0,1 (zwei Messreihen, 600 Blätter), also kein sicherer Vorsprung.
+
+Ohne Nutzen beim Ausspielen waren: aus Ansagen und Zügen auf die fremden Karten schließen, dem Solospieler ein stärkeres Blatt zutrauen,
+ein Suchbaum über alle Verteilungen (ISMCTS) und genaues Rechnen ab der ersten Karte.

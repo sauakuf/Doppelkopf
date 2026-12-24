@@ -10,7 +10,7 @@ import { type Card, type Rank, cardId, createDeck, createRng, sameCard, shuffle 
 
 export const PLAYER_RANGE = { min: 2, max: 9 } as const;
 export const LIVES = [1, 2, 3, 4, 5] as const;
-export const BOT_LEVELS = ['leicht', 'mittel', 'schwer'] as const;
+export const BOT_LEVELS = ['leicht', 'mittel', 'schwer', 'profi'] as const;
 export type Level = (typeof BOT_LEVELS)[number];
 
 export interface Rules {

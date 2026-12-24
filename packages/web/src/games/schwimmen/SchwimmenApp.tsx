@@ -13,6 +13,8 @@ import { randomSeed } from '../../table-logic';
 import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
+import { computerMove } from '../../bot-client';
+import { isSlowTable } from '../computer-move';
 import { useBotLoop } from '../skat/useBotLoop';
 import { type Match, applyAction, canRematch, isAlive, nextRound, rematchRound } from './engine';
 import { Loading, lazyNamed } from '../../lazy';
@@ -21,7 +23,7 @@ import { SchwimmenPractice } from './SchwimmenPractice';
 import { SchwimmenRules } from './SchwimmenRules';
 import { SchwimmenSetup } from './SchwimmenSetup';
 import { SchwimmenStats, schwimmenParty } from './SchwimmenStats';
-import { botDelay, botMove, fastForward, loadMatch, loadSetup, newMatch, saveMatch } from './table';
+import { botDelay, fastForward, loadMatch, loadSetup, newMatch, saveMatch } from './table';
 import './schwimmen.css';
 
 const SchwimmenHands = lazyNamed(() => import('./SchwimmenHands'), 'SchwimmenHands');
@@ -63,7 +65,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
     setDialog(null);
   };
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(m, paused || inHands || practice || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), botMove, (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo]);
+  useBotLoop(m, paused || inHands || practice || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
   const out = !!m && m.winner === null && !isAlive(m.players[0]!);
   if (inHands)
     return (
