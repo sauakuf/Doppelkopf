@@ -16,7 +16,7 @@ function openOnly(g: BauernState): BauernState {
 
 export function bauernTip(g: BauernState, me: BauernSeat, deck: SkatDeck): Tip<BauernAction> | null {
   if (g.turn !== me) return null;
-  const action = bauernBotAction(openOnly(g), me, 'mittel', createRng(1000 + g.actions.length));
+  const action = bauernBotAction(openOnly(g), me, 'schwer', createRng(1000 + g.actions.length));
   if (!action) return null;
   switch (action.type) {
     case 'declare':

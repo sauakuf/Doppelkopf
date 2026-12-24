@@ -8,7 +8,7 @@ import { useSkatPrefs } from '../skat/skat-prefs';
 import { SchwimmenRulesText } from './SchwimmenRules';
 import { type Setup, loadSetup, saveSetup } from './table';
 
-export const LEVEL_LABEL: Record<Level, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' };
+export const LEVEL_LABEL: Record<Level, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister', profi: 'Großmeister' };
 
 export function SetupFields({ o, onChange, humans = 1 }: { o: Setup; onChange: (o: Setup) => void; humans?: number }) {
   const [{ deck }] = useSkatPrefs();

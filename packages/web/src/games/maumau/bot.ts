@@ -1,14 +1,19 @@
-/** Computergegner für Mau-Mau. Alle sehen nur die eigene Hand, die Ablage und die Kartenzahl der anderen. */
+/** Computergegner für Mau-Mau. Alle sehen nur die eigene Hand, die Ablage, die Kartenzahl der anderen und die letzten Züge. */
 import { createRng, shuffle } from '@doppelkopf/skat-engine';
 import { type MauAction, type MauCard, type MauState, type MauSuit, MAU_SUITS, applyMau, canDraw, canPass, canSayMau, handPoints, legalMauPlays, mauId } from './engine';
 
-export type MauLevel = 'leicht' | 'mittel' | 'schwer';
-export const MAU_LEVELS: readonly MauLevel[] = ['leicht', 'mittel', 'schwer'];
+export type MauLevel = 'leicht' | 'mittel' | 'schwer' | 'profi';
+export const MAU_LEVELS: readonly MauLevel[] = ['leicht', 'mittel', 'schwer', 'profi'];
 
 /** Leicht vergisst manchmal „Mau“. */
 const FORGET = 0.25;
 /** Schwer: so oft wird jede mögliche Karte mit zufällig verteilten fremden Karten zu Ende gespielt. */
 const SAMPLES = 100;
+/**
+ * Profi: viel mehr Probespiele, und die fremden Karten passen zu dem, was man gesehen hat (`remember`).
+ * Beim Buben jede Farbe zu prüfen statt nur die eigenen, brachte nichts.
+ */
+export const MAU_PROFI = { samples: 1000, remember: true };
 /** Probespiele, die sich hinziehen, werden abgebrochen und nach Karten bewertet. */
 const MAX_MOVES = 120;
 
@@ -50,13 +55,77 @@ function quickMove(g: MauState, rng: Rng): MauAction {
   return { type: g.drawn ? 'pass' : 'draw', seat };
 }
 
+/** Eine Karte auf einer fremden Hand: was sie nicht sein kann. */
+type Slot = { suit: MauSuit; rank: MauCard['rank'] | null }[];
+
+/**
+ * Was die letzten Züge über die fremden Karten verraten: Wer zieht, konnte nicht bedienen. Alle Karten, die er da hatte,
+ * haben also weder die Farbe noch den Wert von damals (ein Bube kann es sein, den hebt man auch mal auf).
+ */
+export function mauSlots(g: MauState): Slot[][] {
+  const { log } = g;
+  const slots = g.hands.map((h, s) => {
+    let n = h.length;
+    for (const e of log) if ('seat' in e && e.seat === s) n += e.type === 'play' ? 1 : e.type === 'draw' ? -e.n : e.type === 'forgot' ? -1 : 0;
+    return Array.from({ length: Math.max(0, n) }, (): Slot => []);
+  });
+  const plays = log.filter((e) => e.type === 'play').length;
+  // Was vor dem ersten bekannten Zug oben lag; bei einem Buben fehlt der Wunsch.
+  const before = g.discard[g.discard.length - 1 - plays];
+  let top: Slot[number] | null = before && before.rank !== 'B' ? { suit: before.suit as MauSuit, rank: before.rank } : null;
+  log.forEach((e, i) => {
+    const own = slots[e.seat]!;
+    if (e.type === 'play') {
+      const last = log[i - 1];
+      const could = (x: Slot) => !x.some((b) => b.suit === e.card.suit || b.rank === e.card.rank) || e.card.rank === 'B';
+      // Gleich nach dem Ziehen kommt meist die gezogene Karte, sonst die, über die man am wenigsten weiß.
+      let at = last?.type === 'draw' && last.seat === e.seat ? own.length - 1 : -1;
+      if (at < 0) own.forEach((x, k) => could(x) && (at < 0 || x.length < own[at]!.length) && (at = k));
+      own.splice(at < 0 ? 0 : at, 1);
+      top = e.card.rank === 'B' ? { suit: e.wish!, rank: null } : { suit: e.card.suit as MauSuit, rank: e.card.rank };
+    } else if (e.type === 'draw') {
+      if (!e.penalty && top) for (const x of own) x.push(top);
+      for (let k = 0; k < e.n; k++) own.push([]);
+      // Ging es gleich beim Nächsten weiter, passte auch die gezogene Karte nicht.
+      const next = log[i + 1];
+      const stays = next ? next.seat === e.seat && next.type !== 'forgot' : g.turn === e.seat;
+      if (!e.penalty && top && !stays && g.rules.playDrawn) own[own.length - 1]?.push(top);
+    } else if (e.type === 'forgot') own.push([]);
+  });
+  return slots;
+}
+
+/** Alles, was `seat` nicht sieht, in fester Reihenfolge (sie darf nichts verraten). */
+const unseenCards = (g: MauState, seat: number): MauCard[] =>
+  [...g.stock, ...g.hands.flatMap((h, i) => (i === seat ? [] : h))].sort((a, b) => (mauId(a) < mauId(b) ? -1 : 1));
+
+/** Fremde Hände passend zu `slots` aus den ungesehenen Karten ziehen; der Rest ist der Stapel. */
+function fill(g: MauState, seat: number, unseen: readonly MauCard[], slots: Slot[][], rng: Rng): { hands: MauCard[][]; stock: MauCard[] } {
+  const pool = shuffle(unseen, rng);
+  const hands: MauCard[][] = g.hands.map((h, i) => (i === seat ? h : []));
+  const todo = slots.flatMap((list, p) => (p === seat ? [] : list.slice(0, g.hands[p]!.length).map((slot) => ({ p, slot }))));
+  todo.sort((a, b) => b.slot.length - a.slot.length);
+  for (const { p, slot } of todo) {
+    let at = pool.findIndex((c) => c.rank === 'B' || !slot.some((b) => b.suit === c.suit || b.rank === c.rank));
+    if (at < 0) at = 0;
+    hands[p]!.push(...pool.splice(at, 1));
+  }
+  hands.forEach((h, p) => p !== seat && h.push(...pool.splice(0, g.hands[p]!.length - h.length)));
+  return { hands, stock: pool };
+}
+
 /** Die fremden Hände und der Stapel zufällig neu verteilt; bekannt sind nur die eigenen Karten und die Ablage. */
-function guess(g: MauState, seat: number, rng: Rng): MauState {
+function guess(g: MauState, seat: number, rng: Rng, seen?: { unseen: readonly MauCard[]; slots: Slot[][] }): MauState {
+  const cards = seen ? fill(g, seat, seen.unseen, seen.slots, rng) : dealAnew(g, seat, rng);
+  // In Probespielen denkt jeder an sein „Mau“.
+  return { ...g, deal: undefined, actions: undefined, rules: { ...g.rules, sayMau: false }, mauOpen: null, ...cards, log: [], seed: Math.floor(rng() * 2 ** 31) };
+}
+
+function dealAnew(g: MauState, seat: number, rng: Rng): { hands: MauCard[][]; stock: MauCard[] } {
   const unseen = shuffle([...g.stock, ...g.hands.flatMap((h, i) => (i === seat ? [] : h))], rng);
   let at = 0;
   const hands = g.hands.map((h, i) => (i === seat ? h : unseen.slice(at, (at += h.length))));
-  // In Probespielen denkt jeder an sein „Mau“.
-  return { ...g, deal: undefined, actions: undefined, rules: { ...g.rules, sayMau: false }, mauOpen: null, hands, stock: unseen.slice(at), log: [], seed: Math.floor(rng() * 2 ** 31) };
+  return { hands, stock: unseen.slice(at) };
 }
 
 /** Wie gut ist das Ende für `seat`: gewonnen zählt am meisten, sonst wenige Minuspunkte. */
@@ -65,7 +134,7 @@ function outcome(g: MauState, seat: number): number {
   return -handPoints(g.hands[seat]!);
 }
 
-function sampleMove(g: MauState, seat: number, legal: readonly MauCard[], rng: Rng): MauAction {
+function sampleMove(g: MauState, seat: number, legal: readonly MauCard[], rng: Rng, profi = false): MauAction {
   const hand = g.hands[seat]!;
   const options: MauAction[] = legal.flatMap((c): MauAction[] => {
     if (c.rank !== 'B') return [{ type: 'play', seat, card: mauId(c) }];
@@ -77,8 +146,9 @@ function sampleMove(g: MauState, seat: number, legal: readonly MauCard[], rng: R
   if (legal.every((c) => c.rank === 'B')) options.push({ type: g.drawn ? 'pass' : 'draw', seat });
   if (options.length === 1) return options[0]!;
   const score = options.map(() => 0);
-  for (let i = 0; i < SAMPLES; i++) {
-    const world = guess(g, seat, rng);
+  const seen = profi ? { unseen: unseenCards(g, seat), slots: MAU_PROFI.remember ? mauSlots(g) : g.hands.map(() => []) } : undefined;
+  for (let i = 0; i < (profi ? MAU_PROFI.samples : SAMPLES); i++) {
+    const world = guess(g, seat, rng, seen);
     options.forEach((o, k) => {
       let s = applyMau(world, o);
       for (let m = 0; m < MAX_MOVES && s.winner === null; m++) s = applyMau(s, quickMove(s, rng));
@@ -95,7 +165,7 @@ export function mauBotAction(g: MauState, seat: number, level: MauLevel, rng: Rn
   if (legal.length) {
     if (canSayMau(g, seat) && (level !== 'leicht' || rng() >= FORGET)) return { type: 'mau', seat };
     if (level === 'leicht') return playOf(seat, legal[Math.floor(rng() * legal.length)]!, g.hands[seat]!, rng);
-    return level === 'schwer' ? sampleMove(g, seat, legal, rng) : ruleMove(g, seat, legal, rng);
+    return level === 'schwer' || level === 'profi' ? sampleMove(g, seat, legal, rng, level === 'profi') : ruleMove(g, seat, legal, rng);
   }
   if (canDraw(g, seat)) return { type: 'draw', seat };
   return canPass(g, seat) ? { type: 'pass', seat } : null;

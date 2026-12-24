@@ -48,7 +48,7 @@ const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   profi: 'reizt nach Gewinnchance, rechnet ab der ersten Karte ganze Spiele durch und schließt aus dem Reizen auf die Karten der anderen (Ramsch wie Meister)',
   gott: 'schummelt: kennt alle Karten und den Skat (bei Ramsch und zu fünft mit einfacheren Probespielen)',
 };
-export const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel' };
+export const BAUERN_LEVEL_LABEL: Record<BauernBotLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer', profi: 'Profi' };
 
 const BOCK_LABEL: Record<BockTrigger, string> = {
   'kontra-verloren': 'verlorenes Kontra-Spiel',

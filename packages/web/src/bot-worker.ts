@@ -3,12 +3,14 @@ import { type BotLevel, type GameState, type Seat, botAction, createRng } from '
 import { type GameState as SkatState, bidAdvice } from '@doppelkopf/skat-engine';
 import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import { type SchafkopfJob, runBotJob as runSchafkopfJob } from './games/schafkopf/table';
+import { type ComputerGame, type ComputerGames, runComputerMove } from './games/computer-move';
 import { gameReview } from './review';
 import { soloChances, type ChoiceKind } from './win-chance';
 
 type Msg = { id: number } & (
   | { skat: SkatBotJob }
   | { schafkopf: SchafkopfJob }
+  | { computer: ComputerGame; table: ComputerGames[ComputerGame][0] }
   | { bidding: SkatState; seat: number }
   | { state: GameState; seat: Seat; level: BotLevel; seed?: number }
   | { state: GameState; seat: Seat; kinds: ChoiceKind[] }
@@ -18,6 +20,7 @@ type Msg = { id: number } & (
 function solve(d: Msg) {
   if ('skat' in d) return runSkatBotJob(d.skat);
   if ('schafkopf' in d) return runSchafkopfJob(d.schafkopf);
+  if ('computer' in d) return runComputerMove(d.computer, d.table);
   if ('bidding' in d) return bidAdvice(d.bidding, d.seat);
   if ('review' in d) return gameReview(d.state, d.seat);
   if ('kinds' in d) return soloChances(d.state, d.seat, d.kinds);

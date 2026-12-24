@@ -57,7 +57,9 @@ Revanche nicht mehr für die Rangliste (`ratedSession`).
 
 **Mau-Mau** (`packages/web/src/games/maumau`): zu zweit bis zu sechst (ab fünf mit zwei Blättern), gegen Computer oder online
 über alle drei Wege. 7: zwei ziehen, 8: aussetzen, Bube: Farbe wünschen; weitere Regeln einstellbar (`MauRules`). `engine.ts`
-und `bot.ts` sind reine Spiellogik (Leicht zufällig, Mittel Faustregeln, Schwer 100 Probespiele je Karte), `mau-table.ts` ist die
+und `bot.ts` sind reine Spiellogik (Leicht zufällig, Mittel Faustregeln, Schwer 100 Probespiele je Karte, Profi 1000, und er merkt sich abgelegte Karten auch nach
+dem Mischen; Messung mit `scripts/maumau-arena.ts`: Profi gewinnt gegen Schwer zu zweit 51,6 ± 0,7 % statt 50 %, gegen zwei Schwere
+36,4 ± 0,7 % statt 33,3 %), `mau-table.ts` ist die
 Partie mit Minuspunkten, `mau-online.ts` der Online-Tisch (`mauView`: fremde Karten und Stapel verlassen den Gastgeber
 nicht). Zählt nicht für die Rangliste.
 
@@ -66,14 +68,22 @@ gebaut). Jeder sagt seine Stiche an, Punkte gibt es fürs genaue Treffen. Spiell
 (`game.ts` ein Spiel, `match.ts` die Partie, `bot.ts` Computer), Oberfläche in `packages/web/src/games/stiche`. Online über
 alle drei Wege mit Computern auf freien Plätzen, fremde Hände sind Platzhalter (`stViewFor`). Einstellbar: Wertung,
 „Ansagen dürfen nicht aufgehen“, Trumpf, Kartenzahl je Spiel. Zählt nicht für die Rangliste.
-Computer: `leicht` nach Faustregel, `mittel` mit 6 und `schwer` mit 120 Probespielen je Zug, alle nur mit Tischwissen.
+Computer: `leicht` nach Faustregel, `mittel` mit 6 und `schwer` mit 120 Probespielen je Zug, `profi` mit bis zu 1000 und einem
+Suchbaum über alle Verteilungen, alle nur mit Tischwissen.
 Messung mit `scripts/stiche-arena.ts`, Punkte je Spiel mehr als die Stufe darunter (3/4/6 Spieler, 80–90 Blätter):
-Mittel +1,3/+0,6/+1,7, Schwer +1,3/+0,8/+0,6 (Messfehler 0,2–0,4).
+Mittel +1,3/+0,6/+1,7, Schwer +1,3/+0,8/+0,6 (Messfehler 0,2–0,4). Profi +0,3/+0,3/+0,1 (100 Blätter, Messfehler 0,1–0,3), also nur
+ein kleiner Vorsprung.
 
 **Schwimmen (31)** (zu zweit bis zu neunt, gegen Computer oder online): alles in `packages/web/src/games/schwimmen`.
 `engine.ts` hat die Regeln als reine Funktionen (nach [pagat.com](https://www.pagat.com/commerce/schwimmen.html); bei Gleichstand verlieren alle
-mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die drei Computerstärken, `online.ts` den Tisch beim
+mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die vier Computerstärken (Großmeister schließt aus Tauschen und Klopfen auf fremde Karten; er verliert je 100 Runden zu zweit
+5,1 ± 1,1 und zu dritt 1,0 ± 0,5 Leben weniger als Schwer), `online.ts` den Tisch beim
 Gastgeber oder am Server. Messen: `npx vite-node scripts/schwimmen-arena.ts schwer mittel 3 400`. Zählt nicht für die Rangliste.
+
+**Rechnen im Hintergrund:** Die stärkste Stufe von Bauernskat, Mau-Mau, Schwimmen und „Stiche ansagen“ rechnet im Web Worker
+(`games/computer-move.ts`: `isSlowTable`, `runComputerMove`; Aufruf über `computerMove` in `bot-client.ts`), damit der Tisch nicht
+stockt. Ohne Worker (Server, Tests) wird direkt gerechnet. Die Rechenmenge ist in Probespielen und Stellungen begrenzt, nicht in
+Zeit: Dieselben Karten ergeben auf jedem Gerät denselben Zug.
 
 **Einführung in die neuen Spiele:** Schafkopf, Mau-Mau, Schwimmen und Stiche ansagen haben je ein Übungsspiel (`practice.ts` im Ordner
 des Spiels mit festem Blatt und den Erklärungen, `…Practice.tsx` am normalen Tisch, gemeinsame Bausteine in `games/PracticeParts.tsx`),

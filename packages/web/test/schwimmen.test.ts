@@ -146,7 +146,7 @@ describe('Schwimmen: Ablauf', () => {
 describe('Schwimmen: Computer', () => {
   it.each([2, 3, 5, 9])('zu %d spielen alle Stufen ganze Partien, keine Karte geht verloren', (n) => {
     const rng = createRng(n);
-    let m = createMatch(players(n).map((p, i) => ({ ...p, level: BOT_LEVELS[i % 3]! })), { ...DEFAULT_RULES, lives: 1 }, n);
+    let m = createMatch(players(n).map((p, i) => ({ ...p, level: BOT_LEVELS[(i + 3) % 4]! })), { ...DEFAULT_RULES, lives: 1 }, n);
     for (let i = 0; m.winner === null; i++) {
       if (i > 5000) throw new Error('hängt');
       const r = m.round;

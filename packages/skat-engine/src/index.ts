@@ -13,3 +13,4 @@ export * from './bauernskat.js';
 export * from './skat-bot.js';
 export * from './bauern-bot.js';
 export { type BidAdvice, bidAdvice } from './skat-pro.js';
+export { BAUERN_TUNING } from './bauern-pro.js';
