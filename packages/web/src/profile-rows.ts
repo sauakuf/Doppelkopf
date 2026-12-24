@@ -117,6 +117,20 @@ export const GAME_TEXT: Record<ProfileGame, GameText> = {
     ],
     form: 'siege',
   },
+  romme: {
+    card: 'herz-D-1',
+    all: 'spiele',
+    part: 'siege',
+    short: 'gewonnen',
+    long: 'der Spiele gewonnen',
+    rows: (t) => [
+      ['Partien Erster', of(t, 'erster', 'partien')],
+      ['Ø Minuspunkte', decimal(count(t, 'minus') / count(t, 'spiele'))],
+      ['Alles in einem Zug', String(count(t, 'hand'))],
+      ['Teuerstes Spiel', String(count(t, 'maxMinus'))],
+    ],
+    form: 'siege',
+  },
 };
 
 export const mainNumber = (g: ProfileGame, t: Tally): string => percent(count(t, GAME_TEXT[g].part), count(t, GAME_TEXT[g].all));

@@ -1,4 +1,4 @@
-/** Statistik-Dialog für Schafkopf, Mau-Mau, „Stiche ansagen“ und Schwimmen: Übersicht je Spieler und letzte Partien. */
+/** Statistik-Dialog für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen und Rommé: Übersicht je Spieler und letzte Partien. */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { Select } from '../components/Field';

@@ -5,12 +5,14 @@
 import { cardId } from '@doppelkopf/skat-engine';
 import { dealOf } from '@doppelkopf/stiche-engine';
 import type { MauTable } from '../maumau/mau-table';
+import type { RommeTable } from '../romme/romme-table';
+import { cardId as rommeId } from '../romme/melds';
 import type { SchafkopfTable } from '../schafkopf/table';
 import type { Match } from '../schwimmen/engine';
 import type { SkatDeck } from '../skat/card-names';
 import { type BauernTable, type SkatTable, BAUERN_BOT_NAME } from '../skat/skat-table';
 import type { StTable } from '../stiche/st-table';
-import type { BauernStart, MauStart, SchafkopfStart, SchwimmenStart, SkatStart, StStart } from './hand';
+import type { BauernStart, MauStart, RommeStart, SchafkopfStart, SchwimmenStart, SkatStart, StStart } from './hand';
 import type { GameHand, Move } from './types';
 
 /** Liste je Platz so drehen, dass `me` vorn steht. */
@@ -74,6 +76,16 @@ export function mauHand(t: MauTable, me: number, deck: SkatDeck): GameHand<MauSt
   if (g.winner === null || me < 0 || !g.deal || !g.actions) return null;
   const players = t.players.map((p, i) => ({ ...p, level: t.levels[i] }));
   return hand('maumau', deck, me, players, { rules: g.rules, deal: { ...g.deal, hands: turned(g.deal.hands, me), dealer: seatOf(g.deal.dealer, me, players.length) } }, g.actions);
+}
+
+export function rommeHand(t: RommeTable, me: number): GameHand<RommeStart> | null {
+  const g = t.game;
+  if (g.winner === null || me < 0 || !g.deal || !g.actions) return null;
+  const players = t.players.map((p, i) => ({ ...p, level: t.levels[i] }));
+  const { hands, stock, first, dealer, seed } = g.deal;
+  // 110 Karten: Als Kennungen bleibt das Blatt klein genug zum Speichern.
+  const start: RommeStart = { rules: g.rules, deal: { hands: turned(hands, me).map((h) => h.map(rommeId)), stock: stock.map(rommeId), first: rommeId(first), dealer: seatOf(dealer, me, players.length), seed } };
+  return hand('romme', 'franzoesisch', me, players, start, g.actions);
 }
 
 export function schwimmenHand(m: Match, me: number, deck: SkatDeck): GameHand<SchwimmenStart> | null {

@@ -118,7 +118,7 @@ export function DayView({ days, me }: { days: readonly Day[]; me: string }) {
         })}
       </ol>
       <p className="small">
-        Gezählt wird jede zu Ende gespielte Runde. Was nach Mitternacht gespielt wird, gehört noch zum Tag davor.{day.rounds.some((r) => r.game === 'maumau') && ' Bei Mau-Mau sind die Punkte Minuspunkte.'}
+        Gezählt wird jede zu Ende gespielte Runde. Was nach Mitternacht gespielt wird, gehört noch zum Tag davor.{day.rounds.some((r) => r.game === 'maumau' || r.game === 'romme') && ' Bei Mau-Mau und Rommé sind die Punkte Minuspunkte.'}
       </p>
     </div>
   );

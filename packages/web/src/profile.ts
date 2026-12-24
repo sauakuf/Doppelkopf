@@ -5,7 +5,7 @@
 import { ERFOLGE, RARITIES } from './erfolge';
 import { type Tally, addTally } from './games/party-stats';
 
-export const PROFILE_GAMES = ['doppelkopf', 'skat', 'stiche', 'schafkopf', 'maumau', 'schwimmen'] as const;
+export const PROFILE_GAMES = ['doppelkopf', 'skat', 'stiche', 'schafkopf', 'maumau', 'schwimmen', 'romme'] as const;
 export type ProfileGame = (typeof PROFILE_GAMES)[number];
 
 /** Ein Ergebnis im Verlauf: Zeitpunkt und Punkte. */

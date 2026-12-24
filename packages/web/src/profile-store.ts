@@ -64,21 +64,21 @@ function skatOwn(): Stats[keyof Stats] {
   return { tally, form: latest(form) };
 }
 
-function partyOwn(game: 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen'): Stats[keyof Stats] {
+function partyOwn(game: 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen' | 'romme'): Stats[keyof Stats] {
   let tally: Tally = {};
   const form: FormPoint[] = [];
   for (const p of loadParties(game)) {
     const mine = p.tally[p.keys.indexOf(ME)];
     if (!mine) continue;
     tally = addTally(tally, mine);
-    if (p.done) form.push([Date.parse(p.t), game === 'maumau' || game === 'schwimmen' ? (mine.erster ? 1 : -1) : (mine.punkte ?? 0)]);
+    if (p.done) form.push([Date.parse(p.t), game === 'maumau' || game === 'schwimmen' || game === 'romme' ? (mine.erster ? 1 : -1) : (mine.punkte ?? 0)]);
   }
   return { tally, form: latest(form) };
 }
 
 /** Alles, was dieses Gerät aufgezeichnet hat. */
 export const deviceStats = (): Stats =>
-  cleanStats({ doppelkopf: dokoStats(), skat: skatOwn(), schafkopf: partyOwn('schafkopf'), maumau: partyOwn('maumau'), stiche: partyOwn('stiche'), schwimmen: partyOwn('schwimmen') });
+  cleanStats({ doppelkopf: dokoStats(), skat: skatOwn(), schafkopf: partyOwn('schafkopf'), maumau: partyOwn('maumau'), stiche: partyOwn('stiche'), schwimmen: partyOwn('schwimmen'), romme: partyOwn('romme') });
 
 const localRanks = (): Ranks => ({ doppelkopf: loadRatings().ratings[ME], skat: loadSkatRatings().ratings[ME] });
 

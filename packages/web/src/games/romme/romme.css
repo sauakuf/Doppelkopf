@@ -1,0 +1,29 @@
+/* Rommé: Aufbau wie Mau-Mau, dazwischen eine Fläche für alles, was ausliegt. */
+.table.romme { grid-template-areas: 'info' 'top' 'mid' 'melds' 'me'; grid-template-rows: auto auto auto 1fr auto; --mw: calc(var(--cw) * 0.62); }
+.romme .mau-mid { padding: 6px 0; }
+.romme .mau-piles { --cw: clamp(44px, min(6.5vw, 9vh), 84px); }
+.romme .mau-stock .mau-landed { position: relative; }
+.romme-melds { grid-area: melds; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px 12px; min-width: 0; min-height: calc(var(--mw) * 1.5); padding: 4px 0; }
+.romme-melds > p { align-self: center; color: var(--muted); }
+.romme-meld { display: flex; min-height: 0; padding: 3px; border: 0; border-radius: 8px; background: none; }
+.romme-meld.can { background: none; outline: 3px solid var(--accent); cursor: pointer; }
+.romme-meld.tip { outline: 3px dashed var(--accent); }
+.romme-laid { --cw: var(--mw); position: relative; width: var(--mw); }
+.romme-laid + .romme-laid { margin-left: calc(var(--mw) * -0.48); }
+.romme-laid img { display: block; width: 100%; border-radius: 4px; box-shadow: -1px 1px 3px rgba(0, 0, 0, 0.45); }
+/* Wofür der Joker liegt: unten links, damit es auch unter der nächsten Karte zu sehen ist. */
+.romme-laid > i:last-child:not(.mark) { position: absolute; left: 2px; bottom: 2px; min-width: 1.5em; padding: 0 3px; border-radius: 4px; background: #7a2a8a; color: #fff; font-style: normal; font-weight: 700; font-size: 0.75rem; line-height: 1.4; text-align: center; }
+.romme-hand .card.fresh img { box-shadow: 0 0 0 3px #2f9e44, -2px 2px 6px rgba(0, 0, 0, 0.45); }
+.romme-hand .card.picked { z-index: 3; }
+.romme-sort { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.romme-sort button { min-height: 34px; padding: 2px 12px; }
+@media (max-width: 600px) {
+  .table.romme { --mw: 40px; }
+  .romme-melds { gap: 6px 8px; }
+  .romme .mau-piles { --cw: 50px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .table.romme { --mw: 36px; }
+  .romme-melds { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; }
+  .romme-meld { flex: none; }
+}

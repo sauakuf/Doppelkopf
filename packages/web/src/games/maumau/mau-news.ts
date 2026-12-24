@@ -2,11 +2,11 @@
 import type { Prefs } from '../../prefs';
 import type { SkatDeck } from '../skat/cards';
 import { type NewsLine, useTableNews } from '../table-feel';
-import { type MauEvent, type MauState, legalMauPlays } from './engine';
+import { type MauState, legalMauPlays } from './engine';
 import { eventText } from './mau-text';
 
 /** Ereignisse, die in `now` neu sind. Das Protokoll ist gekürzt: Gesucht ist das längste Ende von `before`, mit dem `now` anfängt. */
-export function newEvents(before: readonly MauEvent[], now: readonly MauEvent[]): MauEvent[] {
+export function newEvents<E>(before: readonly E[], now: readonly E[]): E[] {
   const [a, b] = [before, now].map((l) => l.map((e) => JSON.stringify(e)));
   for (let k = Math.min(a!.length, b!.length); k > 0; k--) if (a!.slice(-k).every((e, i) => e === b![i])) return now.slice(k);
   return [...now];
