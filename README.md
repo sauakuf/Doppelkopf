@@ -363,7 +363,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - `src/tutorial.ts`, `src/components/Tutorial.tsx` – Tutorial für Neulinge: Lektionen zu Karten, Augen,
   Trümpfen, Stich und Parteien; Übungsspiel 1 mit festem Blatt, offenen Karten und Tipps (Vorschlag
   leuchtet); Sonderregeln und ein Lehrbeispiel zu Fuchs und Karlchen; Übungsspiel 2 mit Sonderpunkten
-  und Warnungen. Wird beim ersten Besuch angeboten, später über „Tutorial“ in der Kopfleiste.
+  und Warnungen; Kapitel „Sonderspiele“ (`src/components/SpecialGames.tsx`): Vorbehalt, Hochzeit, Armut, Solo, Schweine und
+  Aufgaben „Was meldest du?“ (`src/special-quiz.ts`, geprüft mit der Spiellogik), auch einzeln über „Lernen und üben“. Wird beim ersten Besuch angeboten, später über „Tutorial“ in der Kopfleiste.
 - `src/components/StatsView.tsx` (Engine: `src/stats.ts`) – persönliche Statistik aus den Spielberichten: Spiele,
   Siege, Punkte, Spiele mit eigener Ansage bzw. Absage und wie oft sie schiefgingen, „Mitgezogen“/„Runtergezogen“
   (Punkte der Partner, wenn der Spieler für seine Partei als Erster angesagt hat). Filter nach Spielart: Normalspiel,
@@ -542,10 +543,6 @@ npm run typecheck
 npm run e2e -w @doppelkopf/web  # Browser-Tests mit Playwright (Desktop und Handy), vorher: npx playwright install chromium
 npm run coverage  # Testabdeckung (Spiellogik ~99 %, Oberfläche ~77 % der Anweisungen)
 ```
-
-## Offene Ideen
-
-- **Tutorial:** Vorbehalte (Hochzeit, Armut, Solo, Schweine) ausführlicher erklären.
 
 ## Android- und iOS-App (Capacitor)
 

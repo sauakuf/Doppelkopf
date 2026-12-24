@@ -381,7 +381,7 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .lesson-page h2 { margin: 0 0 10px; font: 700 1.625rem/1.1 'Alegreya SC', Georgia, serif; color: var(--accent); }
 .lesson-page button:not(.primary) { color: var(--paper-ink); border-color: rgba(34, 29, 20, 0.25); background: rgba(34, 29, 20, 0.06); }
 .lesson-page h3.sub { margin: 0 0 8px; font: 700 1.1875rem/1.2 'Alegreya SC', Georgia, serif; }
-.lesson-page ul { padding-left: 20px; }
+.lesson-page :is(ul, ol) { padding-left: 20px; }
 .lesson-page li { margin-bottom: 6px; }
 .lesson-cards { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .lesson-cards figure { margin: 0; width: 64px; text-align: center; }
@@ -603,6 +603,14 @@ textarea.code { width: 100%; box-sizing: border-box; font: 0.75rem/1.4 ui-monosp
 .puzzle-card.wrong img { outline: 3px solid #a8261b; outline-offset: 1px; }
 .puzzle-card.dim img { opacity: 0.55; }
 .puzzle-card.picked { transform: translateY(-8px); }
+.lesson-cards.quiz-hand { gap: 4px; }
+.lesson-cards.quiz-hand img { width: 58px; }
+.quiz-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.quiz-options button:disabled { cursor: default; opacity: 1; filter: none; }
+.quiz-options button.best { outline: 3px solid #1d5537; outline-offset: 1px; }
+.quiz-options button.wrong { outline: 3px solid #a8261b; outline-offset: 1px; }
+.quiz-options button.dim { opacity: 0.55; }
+@media (max-width: 520px) { .lesson-cards.quiz-hand img { width: 46px; } }
 .puzzle-verdict { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #eef3ea; border-left: 4px solid #1d5537; }
 .puzzle-verdict.ok { background: #f7f0dc; border-color: #8a6d1a; }
 .puzzle-verdict.wrong { background: #f6e4e0; border-color: #a8261b; }

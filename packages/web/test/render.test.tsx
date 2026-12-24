@@ -113,7 +113,7 @@ describe('Oberfläche baut sich auf', () => {
     expect(loadCompanion()).toEqual({ id: null, autoRead: true });
   });
   it('jede Dialekt-Figur hat zu jeder Lektion und jedem Übungsspiel einen Spruch', () => {
-    const keys = ['blatt', 'punkte', 'truempfe', 'fehl', 'stich', 'partner', 'abrechnung', 'sonder', 'spiel1', 'spiel2', 'fertig'] as const;
+    const keys = ['blatt', 'punkte', 'truempfe', 'fehl', 'stich', 'partner', 'abrechnung', 'sonder', 'spiel1', 'spiel2', 'vorbehalt', 'hochzeit', 'armut', 'solo', 'schweine', 'fertig'] as const;
     const dialects = COMPANIONS.filter((c) => c.dialect);
     expect(dialects.map((c) => c.dialect)).toEqual(['Kölsch', 'Plattdeutsch', 'Ruhrpott', 'Bairisch', 'Berlinerisch', 'Sächsisch', 'Schwäbisch']);
     expect(new Set(COMPANIONS.map((c) => c.id)).size).toBe(COMPANIONS.length);
