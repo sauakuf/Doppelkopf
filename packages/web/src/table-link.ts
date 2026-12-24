@@ -24,6 +24,15 @@ export function tableLink(code: string, cfg: NetConfig): string | null {
   return url && `${url}?tisch=${code}${cfg.way === 'p2p' ? '&weg=direkt' : ''}`;
 }
 
+/** Link zu einem Turnier (…/?turnier=CODE), oder null, wenn die App unter keiner Webadresse läuft. */
+export function turnierLink(id: string, cfg: NetConfig): string | null {
+  const url = appUrl(cfg);
+  return url && `${url}?turnier=${id}`;
+}
+
+/** Turnier aus der Adresse oder aus eingefügtem Text. */
+export const parseTurnierLink = (text: string): string | null => /[?&]turnier=([A-Za-z0-9]{6})(?![A-Za-z0-9])/.exec(text)?.[1]?.toUpperCase() ?? null;
+
 /** Tisch aus der Adresse oder aus eingefügtem Text (etwa der ganzen Einladung) lesen. */
 export function parseTableLink(text: string): TableLink | null {
   const m = /[?&]tisch=([A-Za-z0-9]{6})(?![A-Za-z0-9])(\S*)/.exec(text);
@@ -32,9 +41,8 @@ export function parseTableLink(text: string): TableLink | null {
 
 /** Den Tisch aus der Adresse nehmen, sobald man ihn verlassen hat. Bis dahin bleibt er stehen: Neu laden führt zurück an den Tisch. */
 export function clearTableLink(): void {
-  if (!parseTableLink(location.search)) return;
+  if (!parseTableLink(location.search) && !parseTurnierLink(location.search)) return;
   const url = new URL(location.href);
-  url.searchParams.delete('tisch');
-  url.searchParams.delete('weg');
+  for (const k of ['tisch', 'weg', 'turnier']) url.searchParams.delete(k);
   history.replaceState(null, '', url.toString());
 }

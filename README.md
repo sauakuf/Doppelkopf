@@ -204,6 +204,20 @@ Mit dem Schalter „Stammtisch geschlossen“ im Warteraum (jedes Mitglied, ohne
 dazu, weder an den Tisch oder zum Zuschauen (`admits`) noch in die Gruppe (`joinGroup`). Mitglieder kommen weiter herein, und wer
 schon am Tisch sitzt, bleibt. Der Zustand ist bei der Gruppe gespeichert und gilt, bis ihn jemand ändert.
 
+### Turnier
+
+Zahnrad → „Turniere“: Doppelkopf, Skat oder Schafkopf über 1 bis 10 Runden, 2 bis 64 Spieler mit Konto, beliebig viele Tische. Man tritt mit
+Code oder Link bei (`…/?turnier=CODE`). Wer das Turnier angelegt hat, leitet es: Setzliste (von Hand, ausgelost, nach Rangliste),
+Regeln, Start. `src/turnier.ts` hat Auslosung und Tabelle als reine Funktionen: Runde 1 in Schlangenlinie nach Setzliste, danach je nach
+`TurnierMode` möglichst neue Gegner, nach Zwischenstand oder neue Gegner mit Finalrunde. Freie Plätze füllen Computer,
+gleichmäßig auf die Tische verteilt. Es zählen die Spielpunkte, dann gewonnene Tische, dann die beste Runde.
+
+`server/turnier.ts` speichert das Turnier als ein Dokument und lost die nächste Runde aus, sobald alle Tische fertig sind. Jeder Tisch ist
+ein Server-Tisch, der sich von selbst öffnet (`openFixed` im Worker). `net/turnier-table.ts` lässt nur die Gesetzten Platz nehmen, erkannt am
+Konto; es geht los, wenn alle da sind, nach 3 Minuten (`TURNIER_WAIT_MS`) auf Wunsch auch ohne die Fehlenden. Wer später kommt,
+übernimmt einen Computerplatz. Wer gar nicht kommt, bekommt so viel wie der Schlechteste am Tisch, höchstens 0. Einen Tisch,
+der nicht weiterkommt, kann die Leitung ohne Ergebnis beenden. Das Siegerbild zeichnet `turnier-image.ts`.
+
 ### Zuschauer am Online-Tisch
 
 Mit dem Tischcode kann man statt „Beitreten“ auch „Zuschauen“ wählen, auch wenn das Spiel schon läuft (höchstens 10). Zuschauer

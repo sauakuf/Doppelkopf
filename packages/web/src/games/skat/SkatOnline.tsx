@@ -3,7 +3,7 @@ import { AfterGame } from '../../components/AfterGame';
 import { skatHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type GameAction, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
-import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
+import { Du, LeaveLobby, LobbyOnly, NotInTurnier, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
@@ -87,23 +87,25 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, extras, setExt
   const seats = Math.max(places, names.length);
   return (
     <>
-      <VariantChoice variant={variant} onChange={(v) => setSetup({ ...setup, variant: v })} />
-      <h3 className="sub">Am Tisch</h3>
-      <ol className="lobby">
-        {names.map((n, i) => (
-          <li key={n + i}>
-            {n}
-            <Du i={i} />
-          </li>
-        ))}
-        {Array.from({ length: Math.max(0, places - names.length) }, (_, i) => (
-          <li key={'c' + i} className="small">
-            frei: Computer
-          </li>
-        ))}
-        {variant === 'normal' && names.length === 3 && <li className="small">frei: noch ein Mensch (zu viert setzt der Geber aus)</li>}
-      </ol>
-      {names.length > maxHumans(variant) && <p className="small re">Zu dritt spielen höchstens vier Menschen. Wählt „Zu fünft“ oder einer geht.</p>}
+      <NotInTurnier>
+        <VariantChoice variant={variant} onChange={(v) => setSetup({ ...setup, variant: v })} />
+        <h3 className="sub">Am Tisch</h3>
+        <ol className="lobby">
+          {names.map((n, i) => (
+            <li key={n + i}>
+              {n}
+              <Du i={i} />
+            </li>
+          ))}
+          {Array.from({ length: Math.max(0, places - names.length) }, (_, i) => (
+            <li key={'c' + i} className="small">
+              frei: Computer
+            </li>
+          ))}
+          {variant === 'normal' && names.length === 3 && <li className="small">frei: noch ein Mensch (zu viert setzt der Geber aus)</li>}
+        </ol>
+        {names.length > maxHumans(variant) && <p className="small re">Zu dritt spielen höchstens vier Menschen. Wählt „Zu fünft“ oder einer geht.</p>}
+      </NotInTurnier>
       <RoundsField rounds={setup.rounds} seats={seats} onChange={(rounds) => setSetup({ ...setup, rounds })} />
       {names.length < places && (
         <label className="field">

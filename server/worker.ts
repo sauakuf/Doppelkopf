@@ -21,6 +21,7 @@
 import { type FinishedGame, type SavedSecret, SecretTable } from '../packages/web/src/net/secret-table';
 import { type CardGame, cardGame } from '../packages/web/src/net/protocol';
 import { type StammtischInfo, toCardGame } from '../packages/web/src/net/stammtisch';
+import type { TurnierTableInfo } from '../packages/web/src/net/turnier-table';
 import type { PushKind } from '../packages/web/src/net/push-texts';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { logServerError } from './errors';
@@ -31,6 +32,7 @@ import { invitePush, serverPush } from './push-store';
 import { Relay, type RelayTag } from './relay';
 import { CORS, esc, preflight } from './shared';
 import { makeStammtisch, remoteTables } from './stammtisch';
+import { makeTurnierTable, remoteTurniere } from './turnier';
 import { type ErrorSummary, type StatsDay, logStat, statsPage } from './stats';
 import { RoomMeter, reportUsage } from './usage';
 
@@ -306,6 +308,8 @@ export class RatingsStore {
     }
     const table = /^\/stammtisch\/(\w+)$/.exec(url.pathname);
     if (req.method === 'POST' && table) return Response.json(await this.league.tables.call(table[1]!, (await req.json()) as unknown[]));
+    const turnier = /^\/turnier\/(\w+)$/.exec(url.pathname);
+    if (req.method === 'POST' && turnier) return Response.json(await this.league.turniere.call(turnier[1]!, (await req.json()) as unknown[]));
     const m = /^\/liga\/([a-z-]+)$/.exec(url.pathname);
     if (m && req.method === 'POST') return this.league.respond(req, m[1]!);
     return new Response('Nicht gefunden', { status: 404 });
@@ -362,10 +366,10 @@ export class Room {
       newId: () => crypto.randomUUID().slice(0, 8),
     });
     void state.blockConcurrencyWhile(async () => {
-      const saved = await state.storage.get<{ code: string; origin: string; table: SavedSecret; stammtisch?: StammtischInfo }>('secret');
+      const saved = await state.storage.get<{ code: string; origin: string; table: SavedSecret; stammtisch?: StammtischInfo; turnier?: TurnierTableInfo }>('secret');
       if (!saved) return;
       try {
-        this.secret = this.newSecret(saved.code, saved.origin, saved.table, undefined, saved.stammtisch);
+        this.secret = this.newSecret(saved.code, saved.origin, saved.table, undefined, saved);
         await this.cleanupLater();
       } catch (e) {
         const err = e instanceof Error ? e : new Error(String(e));
@@ -394,15 +398,17 @@ export class Room {
       .catch(() => {});
   };
 
-  private newSecret(code: string, origin: string, saved?: SavedSecret, game?: CardGame, stammtisch?: StammtischInfo): SecretTable {
+  private newSecret(code: string, origin: string, saved?: SavedSecret, game?: CardGame, fixed: { stammtisch?: StammtischInfo; turnier?: TurnierTableInfo } = {}): SecretTable {
+    const { stammtisch, turnier } = fixed;
     const clock = { set: (f: () => void, ms: number) => setTimeout(() => this.guard(f), ms), clear: (id: unknown) => clearTimeout(id as number), now: () => Date.now() };
     const push = (id: string, kind: PushKind) => serverPush(this.env.PUSH, origin, id, kind, code);
     const save = (table: SavedSecret) => {
-      this.state.storage.put('secret', { code, origin, table, ...(made.room.stammtisch ? { stammtisch: made.room.stammtisch.info } : {}) }).catch((e: unknown) => logServerError(this.env.ERRORS, 'Tisch nicht gespeichert: ' + String(e), undefined, 'Server-Tisch'));
+      this.state.storage.put('secret', { code, origin, table, ...(made.room.stammtisch ? { stammtisch: made.room.stammtisch.info } : {}), ...(turnier ? { turnier } : {}) }).catch((e: unknown) => logServerError(this.env.ERRORS, 'Tisch nicht gespeichert: ' + String(e), undefined, 'Server-Tisch'));
     };
     const made: SecretTable = saved ? SecretTable.restore(saved, clock, this.reportGame, push, save) : new SecretTable(clock, this.reportGame, push, save, game);
     made.onClosed = () => void (made === this.secret && this.dropSecret());
     if (stammtisch && this.env.RATINGS) makeStammtisch(made, stammtisch, remoteTables(ratingsStub(this.env)), (e) => logServerError(this.env.ERRORS, String(e), undefined, 'Stammtisch'));
+    if (turnier && this.env.RATINGS) makeTurnierTable(made, code, turnier, remoteTurniere(ratingsStub(this.env)), (e) => logServerError(this.env.ERRORS, String(e), undefined, 'Turnier'));
     return made;
   }
 
@@ -425,7 +431,7 @@ export class Room {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     const account = url.searchParams.get('konto');
-    if (role !== 'secret' && role !== 'host') await this.openStammtisch(url);
+    if (role !== 'secret' && role !== 'host') await this.openFixed(url);
     if (role === 'secret' || this.secret) {
       server.accept();
       this.meter.watch(server);
@@ -440,19 +446,20 @@ export class Room {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** Gehört der Code zu einem Stammtisch, öffnet der Tisch sich von selbst. Ein verlassener mit beendeter Runde beginnt neu. */
-  private async openStammtisch(url: URL) {
+  /** Gehört der Code zu einem Stammtisch oder Turnier, öffnet der Tisch sich von selbst. Ein verlassener Stammtisch mit beendeter Runde beginnt neu. */
+  private async openFixed(url: URL) {
     if (this.secret?.room.stammtisch && this.secret.empty && (this.secret.finished || Date.now() - this.secret.lastSeen > SECRET_IDLE_MS)) await this.dropSecret();
     if (this.secret || !this.env.RATINGS || this.relay.hostSocket() || (await this.relay.hostAway())) return;
     const code = /^\/room\/([A-Z0-9]{6})$/.exec(url.pathname)?.[1] ?? '';
-    const info = await remoteTables(ratingsStub(this.env))
-      .info(code)
-      .catch((e: unknown) => {
-        logServerError(this.env.ERRORS, String(e), undefined, 'Stammtisch');
-        return null;
-      });
+    const failed = (what: string) => (e: unknown) => {
+      logServerError(this.env.ERRORS, String(e), undefined, what);
+      return null;
+    };
+    const stammtisch = await remoteTables(ratingsStub(this.env)).info(code).catch(failed('Stammtisch'));
+    const turnier = stammtisch ? null : await remoteTurniere(ratingsStub(this.env)).info(code).catch(failed('Turnier'));
+    const info = stammtisch ?? turnier;
     // Während der Anfrage kann schon jemand anders den Tisch geöffnet haben.
-    if (info && !this.secret) this.secret = this.newSecret(code, url.origin, undefined, toCardGame(info.game), info);
+    if (info && !this.secret) this.secret = this.newSecret(code, url.origin, undefined, toCardGame(info.game), { ...(stammtisch ? { stammtisch } : {}), ...(turnier ? { turnier } : {}) });
   }
 
   private async acceptSecret(ws: WebSocket, create: boolean, account: string | null, url: URL) {

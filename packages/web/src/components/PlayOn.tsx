@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { MORE_ROUNDS, type MoreVote } from '../more-rounds';
 import { Select } from './Field';
 import { NeueErfolgeButton } from './NeueErfolge';
+import { AtTurnier } from './TurnierContext';
 
 /**
  * Was es am Ende noch gibt: neue Erfolge ansehen und weiterspielen. Am Rundenende (Skat: Ende der Liste): noch ein paar Runden dranhängen. Allein geht es sofort weiter;
@@ -27,12 +28,15 @@ export function PlayOn({
   games?: readonly number[];
   onMore: (rounds: number) => void;
 }) {
+  const atTurnier = useContext(AtTurnier);
   const [rounds, setRounds] = useState(games ? games[1]! : 4);
   const online = players.filter((p) => !p.computer).length > 1;
   const label = (n: number) => (games ? `${n} Spiele` : `${n} ${n === 1 ? 'Runde' : 'Runden'}`);
   const yes = !!more?.yes.includes(me);
   const others = (more?.yes ?? []).filter((p) => p !== me).map((p) => players[p]!.name);
   const waiting = players.flatMap((p, i) => (p.computer || i === me || more?.yes.includes(i) ? [] : [p.name]));
+  // Im Turnier hat jeder Tisch gleich viele Spiele.
+  if (atTurnier) return <NeueErfolgeButton />;
   if (more && yes)
     return (
       <div className="more">

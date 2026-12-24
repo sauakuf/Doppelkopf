@@ -1367,6 +1367,23 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .again-bar { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 16px); background: #1d5537; color: #f3ead7; padding: 8px 14px; border-radius: 10px; z-index: 61; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
 .again-bar button { flex: none; }
 
+/* Turniere: Setzliste, Tische der Runde, Gesamtwertung */
+.turnier-form input { flex: 1 1 160px; min-width: 0; }
+.turnier-seeds { list-style: none; margin: 4px 0 10px; padding: 0; }
+.turnier-seeds li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; border-bottom: 1px solid rgba(34, 29, 20, 0.12); }
+.turnier-seeds li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.seed-tools { display: flex; flex: none; gap: 6px; }
+.seed-tools button { min-width: 40px; padding: 6px 0; text-align: center; }
+.turnier-tables { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.turnier-tables > li.mine { order: -1; border: 2px solid #1d5537; padding: 9px 11px; }
+.turnier-tables .stammtisch-head { margin-bottom: 0; }
+.turnier-table { overflow-x: auto; }
+.turnier-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.turnier-table :is(td, th) { padding: 6px 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.12); text-align: left; }
+.turnier-table .num { text-align: right; white-space: nowrap; }
+.turnier-table .mine td { background: rgba(29, 85, 55, 0.12); }
+.turnier-winner { font-size: 1.25rem; }
+
 /* Freunde einladen */
 .friends input { flex: 1 1 160px; min-width: 0; }
 .friend-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 8px 0 14px; }

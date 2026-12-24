@@ -9,13 +9,13 @@ import { dayLabel, dayOf } from './stammtisch-day';
 const W = 1080;
 const PAD = 72;
 const RIGHT = W - PAD;
-const INK = '#221d14';
-const SOFT = '#5c5240';
-const PAPER = '#f6efdf';
-const GREEN = '#1d5537';
-const SERIF = "'Alegreya SC', Georgia, serif";
-const SANS = "'Alegreya Sans', 'Segoe UI', system-ui, sans-serif";
-const FONTS = [`700 40px ${SERIF}`, `400 40px ${SANS}`, `500 40px ${SANS}`, `700 40px ${SANS}`];
+export const INK = '#221d14';
+export const SOFT = '#5c5240';
+export const PAPER = '#f6efdf';
+export const GREEN = '#1d5537';
+export const SERIF = "'Alegreya SC', Georgia, serif";
+export const SANS = "'Alegreya Sans', 'Segoe UI', system-ui, sans-serif";
+export const FONTS = [`700 40px ${SERIF}`, `400 40px ${SANS}`, `500 40px ${SANS}`, `700 40px ${SANS}`];
 
 /** Bricht an Leerzeichen um; `width` misst einen Text. Ein einzelnes zu langes Wort bleibt ganz. */
 export function wrapWords(text: string, max: number, width: (s: string) => number): string[] {

@@ -19,6 +19,7 @@ import { Relay, type RelayIO, type RelayTag } from './relay';
 import { CORS, preflight } from './shared';
 import { openSqlite } from './sqlite-node';
 import { makeStammtisch } from './stammtisch';
+import { makeTurnierTable } from './turnier';
 
 /** Die gebaute Web-App, die der Worker auch ausliefert (für Links zum Tisch). */
 const DIST = fileURLToPath(new URL('../packages/web/dist/', import.meta.url));
@@ -135,7 +136,7 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
         if (info) makeStammtisch(table, info, league.tables);
         return table;
       };
-      // Stammtisch: öffnet sich beim Hineingehen von selbst (wie `openStammtisch` in worker.ts).
+      // Stammtisch: öffnet sich beim Hineingehen von selbst (wie `openFixed` in worker.ts), ein Turniertisch auch.
       if (role === 'client') {
         if (room.secret?.room.stammtisch && room.secret.empty && room.secret.finished) {
           room.secret.stop();
@@ -146,8 +147,13 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
           const keep = (d: unknown) => void early.push(String(d));
           ws.on('message', keep);
           const info = await league.tables.info(code);
+          const turnier = info ? null : await league.turniere.info(code);
           ws.off('message', keep);
           if (info) room.secret ??= open(toCardGame(info.game), info);
+          if (turnier && !room.secret) {
+            room.secret = open(toCardGame(turnier.game));
+            makeTurnierTable(room.secret, code, turnier, league.turniere);
+          }
           if (early.length) setImmediate(() => early.forEach((d) => ws.emit('message', d)));
         }
       }

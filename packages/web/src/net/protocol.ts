@@ -71,6 +71,30 @@ export interface StammtischView {
   closed: boolean;
 }
 
+/** Was alle am Turniertisch im Warteraum sehen. */
+export interface TurnierTableView {
+  /** Turnier (zugleich sein Code). */
+  id: string;
+  name: string;
+  round: number;
+  rounds: number;
+  /** Nummer des Tisches in dieser Runde. */
+  table: number;
+  /** Gesetzt, aber noch nicht da. */
+  missing: string[];
+  /** So lange muss man noch warten, bis der Tisch ohne die Fehlenden anfangen darf. */
+  waitMs: number;
+}
+
+/** Turnier während des Spiels: `done`, sobald die Runde an diesem Tisch zu Ende ist. */
+export interface TurnierTag {
+  id: string;
+  name: string;
+  round: number;
+  rounds: number;
+  done: boolean;
+}
+
 /** Jemand steigt am laufenden Tisch ein: Name, und welchen Computer (Teilnehmer-Nummer) er ablöst. */
 export interface Joiner {
   name: string;
@@ -175,7 +199,7 @@ export type ToHost =
   | { t: 'emoji'; e: string }
   /** Chatnachricht an den Tisch. */
   | { t: 'chat'; text: string }
-  /** Nur am Server-Tisch, von Teilnehmer 0 (am Stammtisch von jedem, dort gelten die gespeicherten Einstellungen). `seats`: Teilnehmer am Tisch (Doppelkopf 4–7), freie Plätze bekommen Computer. */
+  /** Nur am Server-Tisch, von Teilnehmer 0 (am Stammtisch und im Turnier von jedem, dort gelten die gespeicherten Einstellungen). `seats`: Teilnehmer am Tisch (Doppelkopf 4–7), freie Plätze bekommen Computer. */
   | { t: 'start'; seats?: number; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[]; variant?: string };
 
 /** Nachrichten vom Gastgeber an einen Mitspieler. */
@@ -183,8 +207,8 @@ export type ToClient =
   /** `game`: welches Spiel am Tisch läuft (ohne Angabe Doppelkopf). Zuschauer bekommen `player` -1. */
   | { t: 'welcome'; player: number; game?: CardGame }
   /** `secret`: Der Tisch läuft auf dem Server. */
-  | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean; stammtisch?: StammtischView } & WatchInfo)
-  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean }; botVote?: BotVote | null; levelVote?: LevelVote | null; joins?: JoinInfo; /** Nur an Zuschauer: Ein Computerplatz ist frei (false) oder schon für einen vorgemerkt (true). */ joining?: boolean; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
+  | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean; stammtisch?: StammtischView; turnier?: TurnierTableView } & WatchInfo)
+  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean }; turnier?: TurnierTag; botVote?: BotVote | null; levelVote?: LevelVote | null; joins?: JoinInfo; /** Nur an Zuschauer: Ein Computerplatz ist frei (false) oder schon für einen vorgemerkt (true). */ joining?: boolean; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
   /** Das Spiel läuft schon: Man wartet auf einen Platz. */
   | ({ t: 'waiting'; game?: CardGame } & WaitingView)
   | { t: 'emoji'; player: number; e: string }

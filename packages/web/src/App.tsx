@@ -23,8 +23,9 @@ import { atTable } from './profile-store';
 import { NeueErfolge } from './components/NeueErfolge';
 import { ErfolgToast } from './components/ErfolgToast';
 import { OpenStammtische, StammtischButton } from './components/StammtischButton';
+import { OpenTurniere } from './components/TurnierContext';
 import { Loading, lazyNamed } from './lazy';
-import { clearTableLink, parseTableLink } from './table-link';
+import { clearTableLink, parseTableLink, parseTurnierLink } from './table-link';
 
 const loadOnlineStart = () => import('./components/Online');
 const OnlineStart = lazyNamed(loadOnlineStart, 'OnlineStart');
@@ -32,6 +33,7 @@ const JoinByLink = lazyNamed(loadOnlineStart, 'JoinByLink');
 const Erfolge = lazyNamed(() => import('./components/Erfolge'), 'Erfolge');
 const Profile = lazyNamed(() => import('./components/Profile'), 'Profile');
 const Stammtische = lazyNamed(() => import('./components/Stammtische'), 'Stammtische');
+const Turniere = lazyNamed(() => import('./components/Turniere'), 'Turniere');
 const InviteBar = lazyNamed(() => import('./components/Friends'), 'InviteBar');
 const loadOnlineGame = () => import('./components/OnlineGame');
 const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
@@ -61,8 +63,13 @@ export default function App() {
   const [saved] = useState(loadTable);
   // Über einen Link zum Tisch gekommen (…/?tisch=CODE).
   const [link, setLink] = useState(() => parseTableLink(globalThis.location?.search ?? ''));
+  // Offene Turnierübersicht, mit `id` gleich ein bestimmtes (auch über den Link …/?turnier=CODE).
+  const [turniere, setTurniere] = useState<{ id?: string } | null>(() => {
+    const id = parseTurnierLink(globalThis.location?.search ?? '');
+    return id ? { id } : null;
+  });
   // Ohne gespeicherten Spielstand und beim ersten Besuch das Tutorial anbieten.
-  const [offerOpen, setOfferOpen] = useState(() => !link && !saved && !tutorialOffered() && loadGameChoice() === 'doppelkopf');
+  const [offerOpen, setOfferOpen] = useState(() => !link && !turniere && !saved && !tutorialOffered() && loadGameChoice() === 'doppelkopf');
   const [inTutorial, setInTutorial] = useState<false | true | 'puzzles'>(false);
   const [learnOpen, setLearnOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -75,6 +82,7 @@ export default function App() {
   useEffect(() => setOnlineTable(!!online), [online]);
   useShowGame(!online ? game : online.kind === 'host' ? (online.game ?? 'doppelkopf') : null);
   const openTables = useCallback(() => setTablesOpen(true), []);
+  const openTurniere = useCallback((id?: string) => setTurniere({ id }), []);
   const [cardsOpen, openCards] = useState<'alle' | 'neu' | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const openProfile = useCallback(() => setProfileOpen(true), []);
@@ -84,7 +92,7 @@ export default function App() {
     clearTableLink();
   };
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!cardsOpen || profileOpen || !!link;
+  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!link;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     paused: dialogs || !!inTutorial || !!daily || inHands || !!online || game !== 'doppelkopf',
@@ -112,6 +120,7 @@ export default function App() {
     <PrefsCtx.Provider value={prefs}>
       <PrefsUpdateCtx.Provider value={update}>
       <OpenStammtische.Provider value={openTables}>
+      <OpenTurniere.Provider value={openTurniere}>
       <OpenErfolge.Provider value={openCards}>
       <OpenDaily.Provider value={setDaily}>
       <OpenProfile.Provider value={openProfile}>
@@ -133,15 +142,15 @@ export default function App() {
       ) : daily && !online ? (
         <DailyApp key={daily} game={daily} prefs={prefs} paused={dialogs} onExit={() => setDaily(null)} />
       ) : game === 'schafkopf' && !online ? (
-        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'maumau' && !online ? (
-        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'stiche' && !online ? (
-        <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'schwimmen' && !online ? (
-        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
-        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
         <SkatOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' && online.game === 'bauernskat' ? (
@@ -178,6 +187,7 @@ export default function App() {
             onJoin={(l) => {
               setOnlineOpen(false);
               setTablesOpen(false);
+              setTurniere(null);
               setLink(l);
             }}
           />
@@ -224,6 +234,20 @@ export default function App() {
           }}
         />
       )}
+      {turniere && (
+        <Turniere
+          key={turniere.id ?? ''}
+          start={turniere.id}
+          onClose={() => {
+            setTurniere(null);
+            clearTableLink();
+          }}
+          onReady={(o) => {
+            setOnline(o);
+            setTurniere(null);
+          }}
+        />
+      )}
       {onlineOpen && (
         <OnlineStart
           game={game === 'doppelkopf' ? undefined : game}
@@ -266,6 +290,7 @@ export default function App() {
       </OpenProfile.Provider>
       </OpenDaily.Provider>
       </OpenErfolge.Provider>
+      </OpenTurniere.Provider>
       </OpenStammtische.Provider>
       </PrefsUpdateCtx.Provider>
     </PrefsCtx.Provider>

@@ -34,7 +34,8 @@ export async function playUntil(page: Page, done: () => Promise<boolean>, maxSte
     if (await done()) return;
     const gesund = page.getByRole('button', { name: 'Gesund', exact: true });
     if (await gesund.isVisible().catch(() => false)) {
-      await gesund.click();
+      // Online kommt die Antwort des Servers etwas später: Der Knopf vom ersten Klick kann gerade verschwinden.
+      await gesund.click({ timeout: 2000 }).catch(() => undefined);
       continue;
     }
     const card = page.locator('button.card.playable').first();

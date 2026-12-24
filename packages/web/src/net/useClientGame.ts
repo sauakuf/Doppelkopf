@@ -4,7 +4,7 @@ import { type Speed, type Table, type TableControl, announcementTracker, gameKey
 import type { TableView } from './redact';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type LevelVote, type WaitingView, type Look, type StammtischView, type ToClient, type WatchInfo, type ToHost, mergeChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type LevelVote, type WaitingView, type Look, type StammtischView, type ToClient, type TurnierTableView, type TurnierTag, type WatchInfo, type ToHost, mergeChat } from './protocol';
 import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
@@ -17,6 +17,10 @@ export interface ClientStatus {
   stammtisch?: StammtischView;
   /** Am Stammtisch während des Spiels: sein Name und ob die Runde zu Ende ist. */
   atStammtisch?: { name: string; done: boolean };
+  /** Turniertisch im Warteraum. */
+  turnier?: TurnierTableView;
+  /** Turniertisch während des Spiels. */
+  atTurnier?: TurnierTag;
   /** Der Warteraum ist offen. Am Stammtisch kann daneben noch das Ergebnis der letzten Runde stehen. */
   lobbyOpen?: boolean;
   /** Zählt die Runden an diesem Tisch (steigt, wenn nach dem Warteraum ein Spiel beginnt). */
@@ -76,7 +80,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
       } else if (m.t === 'lobby') {
         game.current = m.game;
         // Am Stammtisch bleibt das Ergebnis der letzten Runde stehen, bis man weitergeht; das Spiel dazu auch.
-        setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), secret: !!m.secret, stammtisch: m.stammtisch, lobbyOpen: true, ...(m.game && !m.stammtisch ? { game: m.game } : {}) }));
+        setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), secret: !!m.secret, stammtisch: m.stammtisch, turnier: m.turnier, lobbyOpen: true, ...(m.game && !m.stammtisch ? { game: m.game } : {}) }));
       } else if (m.t === 'state' && game.current) {
         if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, ...begun(x, m), game: game.current, table: null, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, joins: m.joins, joining: m.joining }));
       } else if (m.t === 'state') {
@@ -108,7 +112,7 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
 }
 
 /** Ein Spielstand ist da: Der Warteraum ist vorbei. */
-const begun = (x: ClientStatus, m: { stammtisch?: ClientStatus['atStammtisch'] }) => ({ lobbyOpen: false, round: x.lobbyOpen ? x.round + 1 : x.round, atStammtisch: m.stammtisch });
+const begun = (x: ClientStatus, m: { stammtisch?: ClientStatus['atStammtisch']; turnier?: TurnierTag }) => ({ lobbyOpen: false, round: x.lobbyOpen ? x.round + 1 : x.round, atStammtisch: m.stammtisch, atTurnier: m.turnier });
 
 const watchOf = (m: WatchInfo): WatchInfo => ({ watchers: m.watchers ?? [], watchAllowed: m.watchAllowed });
 

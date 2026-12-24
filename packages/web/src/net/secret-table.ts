@@ -3,6 +3,7 @@ import { ratedSession as ratedSkat, unbookedPart as unbookedSkat } from '@doppel
 import { HostRoom, type RoomHandlers, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Stammtisch } from './stammtisch';
+import type { TurnierTisch } from './turnier-table';
 import { bauernFinished } from '../games/skat/skat-table';
 import { matchFinished } from '@doppelkopf/stiche-engine';
 import { type Link, buffered } from './transport';
@@ -114,6 +115,8 @@ export class SecretTable {
   onClosed?: () => void;
   /** Stammtisch: eine Runde ist zu Ende. */
   onRound?: (r: StammtischRound) => void;
+  /** Turnier: Die Runde an diesem Tisch ist zu Ende. Punkte je Gesetztem, der mitgespielt hat. */
+  onResult?: (points: Record<string, number>) => void;
   /** Stammtisch: wer gerade verbunden ist und ob gespielt wird (nur bei Änderungen). */
   onHere?: (names: string[], playing: boolean) => void;
   private hereSent = '';
@@ -206,6 +209,12 @@ export class SecretTable {
     this.reportHere();
   }
 
+  /** Diesen Tisch zum Turniertisch machen (gleich nach dem Anlegen oder Wiederherstellen). */
+  setTurnier(t: TurnierTisch) {
+    this.room.turnier = t;
+    this.room.isDone = () => this.finished;
+  }
+
   /** Stand der laufenden Partie, gleich für alle Spiele. */
   private standing(): { finished: boolean; deals: number; players: readonly { name: string }[]; points: number[] } | null {
     if (this.core) return ofSession(this.core.table.session, dealsPlayed(this.core.table.session));
@@ -229,7 +238,7 @@ export class SecretTable {
   private countRound() {
     const s = this.standing();
     const table = this.room.stammtisch;
-    if (!s || !table) return;
+    if (!s || (!table && !this.room.turnier)) return;
     if (!s.finished) {
       // Schwimmen zählt jede Partie einzeln, bei den anderen läuft der Punktestand weiter.
       if (this.counted?.done) this.counted = this.schwimmen ? null : { ...this.counted, done: false };
@@ -239,6 +248,7 @@ export class SecretTable {
     const before = this.counted;
     this.counted = { points: [...s.points], deals: s.deals, done: true };
     const deals = s.deals - (before?.deals ?? 0);
+    if (!table) return this.onResult?.(Object.fromEntries(this.room.players.flatMap((p, i) => (p.entrant && s.points[i] !== undefined ? [[p.entrant, s.points[i]]] : []))));
     if (deals <= 0) return;
     const accounts = this.room.accounts();
     this.onRound?.({

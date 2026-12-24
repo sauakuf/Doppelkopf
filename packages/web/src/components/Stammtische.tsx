@@ -21,7 +21,7 @@ import { StammtischDay } from './StammtischDay';
 const REFRESH_MS = 10_000;
 
 /** Der Server mit den Konten: der des Kontos, der eingetragene, der der App, sonst der, von dem diese Seite kommt. `undefined`: wird noch gesucht. */
-function useServer(): string | null | undefined {
+export function useServer(): string | null | undefined {
   const [url, setUrl] = useState<string | null | undefined>(() => loadAccount()?.server || savedServerUrl() || (isNativeApp() ? (loadBeta()?.server ?? null) : undefined));
   useEffect(() => {
     if (url !== undefined) return;

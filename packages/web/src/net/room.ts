@@ -2,9 +2,10 @@ import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, 
 import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type TurnierTag, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 import type { SeatInfo } from './take-over';
+import { NOT_HERE_TEXT, type TurnierTisch } from './turnier-table';
 import { CLOSED_TEXT, type Stammtisch, startOf, startProblem, toCardGame } from './stammtisch';
 
 export interface RoomPlayer {
@@ -14,6 +15,8 @@ export interface RoomPlayer {
   account?: string;
   /** Nur am Stammtisch: Mitglied der Gruppe (vom Server geprüft). */
   member?: boolean;
+  /** Nur am Turniertisch: Konto-Nummer des Gesetzten (vom Server geprüft). */
+  entrant?: string;
   link: Link | null;
   /** Benachrichtigungen: Nummer des Push-Abos beim Server (Web Push). */
   push?: string;
@@ -94,8 +97,11 @@ export interface RoomWatcher {
   look: Look;
 }
 
+/** Was beim Hinsetzen neben Name und Kennzeichen mitkommt. */
+type SeatExtra = Pick<RoomPlayer, 'push' | 'nudge' | 'away' | 'entrant'>;
+
 /** Möchte am laufenden Tisch einsteigen und wartet auf einen Computerplatz (vielleicht schaut er solange zu). */
-interface RoomJoiner extends Pick<RoomPlayer, 'push' | 'nudge' | 'away'> {
+interface RoomJoiner extends SeatExtra {
   name: string;
   token: string;
   link: Link;
@@ -146,6 +152,8 @@ export class HostRoom {
   game?: CardGame;
   /** Fester Tisch einer Gruppe (nur am Server): öffnet sich von selbst, Spiel und Regeln per Abstimmung. */
   stammtisch: Stammtisch | null = null;
+  /** Tisch in einem Turnier (nur am Server): Platz nehmen nur die Gesetzten, es geht von selbst los. */
+  turnier: TurnierTisch | null = null;
   /** Stammtisch: Ist die Runde zu Ende, und zurück in den Warteraum (liefert, ob das ging). */
   isDone?: () => boolean;
   renew?: () => boolean;
@@ -172,7 +180,7 @@ export class HostRoom {
   /** Teilnehmer und Stand des Raums zum Speichern (Server-Tisch übersteht so ein Update des Servers). */
   snapshot(): SavedRoom {
     return {
-      players: this.players.map(({ name, token, account, push, nudge, brb }) => ({ name, token, ...(account ? { account } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}), ...(brb ? { brb } : {}) })),
+      players: this.players.map(({ name, token, account, entrant, push, nudge, brb }) => ({ name, token, ...(account ? { account } : {}), ...(entrant ? { entrant } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}), ...(brb ? { brb } : {}) })),
       started: this.started,
       ...(this.watchAllowed ? {} : { noWatching: true }),
     };
@@ -214,10 +222,21 @@ export class HostRoom {
         if (m.t !== 'hello') return;
         greeted = true;
         const token = String(m.token ?? '');
+        const extra = { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away };
         const enter = () => {
           if (m.watch && this.watch(link, cleanName(m.name), token, m.look)) return;
-          this.join(link, cleanName(m.name), token, { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away });
+          this.join(link, cleanName(m.name), token, extra);
         };
+        if (this.turnier && !(token && this.players.some((p) => p.token === token)))
+          return void this.turnier.entrant(link.account).then(
+            (who) => {
+              if (gone) return;
+              if (who) this.seatEntrant(link, who, token, extra);
+              else if (m.watch) enter();
+              else this.refuse(link, NOT_HERE_TEXT, this.watchAllowed);
+            },
+            () => gone || this.refuse(link, 'Der Server konnte dein Konto gerade nicht prüfen. Versuche es noch einmal.'),
+          );
         // Geschlossener Stammtisch: Wer hier noch keinen Platz hat, muss Mitglied sein.
         if (!this.stammtisch?.info.closed || (token && this.players.some((p) => p.token === token))) return enter();
         void this.stammtisch.admits(link.account).then((yes) => {
@@ -268,7 +287,8 @@ export class HostRoom {
         case 'withdraw':
           return this.handlers.withdraw?.(player);
         case 'more':
-          return this.handlers.more?.(player, Number(m.rounds) || 0);
+          // Im Turnier hat jeder Tisch gleich viele Spiele.
+          return this.turnier ? undefined : this.handlers.more?.(player, Number(m.rounds) || 0);
         case 'emoji':
           return this.emoji(player, String(m.e ?? ''));
         case 'chat':
@@ -291,6 +311,7 @@ export class HostRoom {
         }
         case 'start':
           if (this.stammtisch) return this.startStammtisch();
+          if (this.turnier) return this.startTurnier();
           if (!this.remoteHost || player !== 0 || this.started) return;
           return this.handlers.start?.({
             // Bei Bauernskat und Mau-Mau heißt 0 „ohne Ende“.
@@ -333,7 +354,7 @@ export class HostRoom {
 
   /** Wartephase: austragen, die anderen rücken nach. Geht am Server-Tisch, wer eröffnet hat, schließt der Tisch. */
   private dropSeat(player: number) {
-    if (this.remoteHost && player === 0 && !this.stammtisch) return this.closeTable('Wer den Tisch eröffnet hat, ist gegangen. Der Tisch ist geschlossen.');
+    if (this.remoteHost && player === 0 && !this.hasOwnRules) return this.closeTable('Wer den Tisch eröffnet hat, ist gegangen. Der Tisch ist geschlossen.');
     this.players.splice(player, 1);
     this.players.forEach((p, i) => i >= this.firstRemote && p.link?.send({ t: 'welcome', player: i, ...this.gameTag() } satisfies ToClient));
     this.lobbyChanged();
@@ -350,7 +371,7 @@ export class HostRoom {
         const player = this.players.indexOf(p);
         if (player >= 0) this.dropSeat(player);
       },
-      Math.max(0, (this.players[0] === p && !this.stammtisch ? OPENER_HOLD_MS : SEAT_HOLD_MS) - goneMs),
+      Math.max(0, (this.players[0] === p && !this.hasOwnRules ? OPENER_HOLD_MS : SEAT_HOLD_MS) - goneMs),
     );
   }
   private holds = new WeakMap<RoomPlayer, object>();
@@ -361,6 +382,12 @@ export class HostRoom {
   private lobbyChanged() {
     if (this.stammtisch?.settle(this.players) && toCardGame(this.stammtisch.info.game) !== this.game) this.handlers.setGame?.(toCardGame(this.stammtisch.info.game));
     this.sendLobby();
+    if (this.turnier?.complete(this.players)) this.startTurnier();
+  }
+
+  /** Stammtisch oder Turnier: Spiel und Regeln stehen fest, und niemand hat den Tisch „eröffnet“. */
+  private get hasOwnRules() {
+    return !!(this.stammtisch || this.turnier);
   }
 
   /** Jeder darf starten, denn die Einstellungen stehen fest. Mit denen, die gerade verbunden sind. */
@@ -374,6 +401,28 @@ export class HostRoom {
     }
     st.drop();
     this.handlers.start?.(startOf(st.setup, st.info.game, this.names()));
+  }
+
+  // ---------- Turnier ----------
+
+  /** Sobald alle Gesetzten da sind, sonst nach der Wartezeit auf Wunsch; für die Fehlenden spielen Computer, bis sie kommen. */
+  private startTurnier() {
+    const t = this.turnier!;
+    if (this.started || !t.mayStart(this.players)) return;
+    this.players = this.players.filter((p) => p.link);
+    this.sendWelcomes();
+    this.handlers.start?.(startOf(t.info.setup, t.info.game, this.names()));
+  }
+
+  /** Ein Gesetzter kommt mit einem neuen Gerät oder zum ersten Mal: Einen Platz gibt es für jeden nur einmal. */
+  private seatEntrant(link: Link, who: { id: string; name: string }, token: string, extra: SeatExtra) {
+    const old = this.players.find((p) => p.entrant === who.id);
+    if (old) old.token = token;
+    for (const j of this.joiners.filter((x) => x.entrant === who.id)) {
+      this.dropJoiner(j.link);
+      j.link.close();
+    }
+    this.join(link, who.name, token, { ...extra, entrant: who.id });
   }
 
   /** Nach dem Rundenende zurück in den Warteraum: Wer noch verbunden ist, sitzt schon wieder am Tisch. */
@@ -476,7 +525,7 @@ export class HostRoom {
       this.watchersChanged();
     } else if (m.t === 'join') {
       if (!m.on) this.dropJoiner(w.link);
-      else if (this.started && !this.isJoiner(w.link) && this.freeSeats() > 0) this.joiners.push({ name: w.name, token: w.token, link: w.link });
+      else if (this.watcherSeats() > 0 && this.started && !this.isJoiner(w.link)) this.joiners.push({ name: w.name, token: w.token, link: w.link });
       this.watchersChanged();
     } else if (m.t === 'sync') this.sendWatcher(w); // „Karten neu laden“
   }
@@ -490,7 +539,7 @@ export class HostRoom {
   private sendWatcher(w: RoomWatcher) {
     const s = this.watchState;
     if (!s) return w.link.send(this.lobbyMsg());
-    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), ...(this.isJoiner(w.link) ? { joining: true } : this.freeSeats() > 0 ? { joining: false } : {}), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
+    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), ...(this.isJoiner(w.link) ? { joining: true } : this.watcherSeats() > 0 ? { joining: false } : {}), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
   }
 
   private onlineList(): boolean[] {
@@ -505,7 +554,7 @@ export class HostRoom {
     return unique;
   }
 
-  private join(link: Link, name: string, token: string, extra: Pick<RoomPlayer, 'push' | 'nudge' | 'away'> = {}): void {
+  private join(link: Link, name: string, token: string, extra: SeatExtra = {}): void {
     const known = token ? this.players.findIndex((p, i) => i >= this.firstRemote && p.token === token) : -1;
     if (known >= 0) {
       const p = this.players[known]!;
@@ -537,6 +586,7 @@ export class HostRoom {
     }
     // Am Stammtisch ist die Runde vorbei: Wer jetzt kommt, setzt sich schon in den Warteraum.
     if (this.started && !this.renew?.()) {
+      if (this.turnier && this.isDone?.()) return this.refuse(link, 'Die Runde ist an diesem Tisch schon zu Ende.');
       if (this.knock(link, name, token, extra)) return;
       const mayWatch = this.watchAllowed;
       return this.refuse(link, `Das Spiel läuft schon.${mayWatch ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, mayWatch);
@@ -579,6 +629,11 @@ export class HostRoom {
     return Math.max(0, this.openSeats().length - this.joiners.length);
   }
 
+  /** Freie Plätze für Zuschauer; am Turniertisch keine, dort sitzen nur die Gesetzten. */
+  private watcherSeats(): number {
+    return this.turnier ? 0 : this.freeSeats();
+  }
+
   /** `back` ist zurück und behält seinen Platz: Wer dafür vorgemerkt war, geht leer aus (zuschauen darf er weiter). */
   private trimJoiners(back: string) {
     for (const j of this.joiners.slice(this.openSeats().length)) {
@@ -597,7 +652,7 @@ export class HostRoom {
   }
 
   /** Neu am laufenden Tisch: für den nächsten freien Computerplatz vormerken. False, wenn keiner frei ist. */
-  private knock(link: Link, name: string, token: string, extra: Pick<RoomPlayer, 'push' | 'nudge' | 'away'>): boolean {
+  private knock(link: Link, name: string, token: string, extra: SeatExtra): boolean {
     // Dasselbe Gerät noch einmal (neu verbunden oder vom Zuschauen zurück): Die alte Verbindung fällt weg.
     const old = token ? [...this.joiners, ...this.watchers].filter((x) => x.token === token).map((x) => x.link) : [];
     for (const l of old) {
@@ -711,9 +766,9 @@ export class HostRoom {
   }
 
   /** Vom Wartenden (oder Zuschauer) zum Teilnehmer. */
-  private admit({ name, token, link, push, nudge, away }: RoomJoiner, seat = -1): RoomPlayer {
+  private admit({ name, token, link, push, nudge, away, entrant }: RoomJoiner, seat = -1): RoomPlayer {
     this.watchers = this.watchers.filter((w) => w.link !== link);
-    const p: RoomPlayer = { name: this.freeName(name, seat), token, link, push, nudge, away, ...(link.account ? { account: link.account } : {}) };
+    const p: RoomPlayer = { name: this.freeName(name, seat), token, link, push, nudge, away, ...(entrant ? { entrant } : {}), ...(link.account ? { account: link.account } : {}) };
     // Der Platz eines Menschen, der nicht zurückkam, geht ganz an den Neuen; sonst kommt einer dazu.
     if (seat >= 0 && seat < this.players.length) {
       this.cancel(seat);
@@ -765,12 +820,16 @@ export class HostRoom {
     return this.game ? { game: this.game } : {};
   }
 
-  private tableTag(): { stammtisch?: { name: string; done: boolean } } {
+  private tableTag(): { stammtisch?: { name: string; done: boolean }; turnier?: TurnierTag } {
+    if (this.turnier) {
+      const { id, name, round, rounds } = this.turnier.info;
+      return { turnier: { id, name, round, rounds, done: !!this.isDone?.() } };
+    }
     return this.stammtisch ? { stammtisch: { name: this.stammtisch.info.name, done: !!this.isDone?.() } } : {};
   }
 
   private lobbyMsg(): ToClient {
-    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...(this.stammtisch ? { stammtisch: this.stammtisch.view(this.players) } : {}) };
+    return { t: 'lobby', names: this.names(), ...this.gameTag(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...(this.stammtisch ? { stammtisch: this.stammtisch.view(this.players) } : {}), ...(this.turnier ? { turnier: this.turnier.view(this.players) } : {}) };
   }
 
   private sendLobby() {

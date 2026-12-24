@@ -9,7 +9,7 @@ import { tableLink } from '../table-link';
 import { withOwnTag } from '../own-rules';
 import type { OnlineSetup } from '../table-logic';
 import type { OnlineSession } from './Online';
-import { Du, LobbyModeCtx, useHouseSetup } from './LobbyMode';
+import { Du, LobbyModeCtx, NotInTurnier, useHouseSetup } from './LobbyMode';
 import { Check, Select } from './Field';
 import { MoveTimeField } from './TableExtras';
 import { LevelHelp, LevelSelect, SeatsField, StyleSelect } from './Setup';
@@ -94,30 +94,32 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
   const seats = tableSize(names.length, choice.seats);
   return (
     <>
-      <h3 className="sub">Am Tisch</h3>
-      <ol className="lobby">
-        {names.map((n, i) => (
-          <li key={n + i} className="lobby-player">
-            <span>
-              {n}
-              <Du i={i} />
-            </span>
-            <Check className="small" checked={choice.winChance.includes(n)} onChange={(on) => set({ winChance: toggle(choice.winChance, n, on) })}>
-              Gewinnchance
-            </Check>
-            <Check className="small" checked={choice.tips.includes(n)} onChange={(on) => set({ tips: toggle(choice.tips, n, on) })}>
-              Tipps
-            </Check>
-          </li>
-        ))}
-        {Array.from({ length: seats - names.length }, (_, i) => (
-          <li key={'c' + i} className="small">
-            frei: Computer
-          </li>
-        ))}
-      </ol>
-      <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind. Tipps: Dieser Spieler bekommt den Knopf „💡 Tipp“.</p>
-      <SeatsField seats={seats} min={names.length} onChange={(n) => set({ seats: n })} />
+      <NotInTurnier>
+        <h3 className="sub">Am Tisch</h3>
+        <ol className="lobby">
+          {names.map((n, i) => (
+            <li key={n + i} className="lobby-player">
+              <span>
+                {n}
+                <Du i={i} />
+              </span>
+              <Check className="small" checked={choice.winChance.includes(n)} onChange={(on) => set({ winChance: toggle(choice.winChance, n, on) })}>
+                Gewinnchance
+              </Check>
+              <Check className="small" checked={choice.tips.includes(n)} onChange={(on) => set({ tips: toggle(choice.tips, n, on) })}>
+                Tipps
+              </Check>
+            </li>
+          ))}
+          {Array.from({ length: seats - names.length }, (_, i) => (
+            <li key={'c' + i} className="small">
+              frei: Computer
+            </li>
+          ))}
+        </ol>
+        <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind. Tipps: Dieser Spieler bekommt den Knopf „💡 Tipp“.</p>
+        <SeatsField seats={seats} min={names.length} onChange={(n) => set({ seats: n })} />
+      </NotInTurnier>
       <MoveTimeField value={choice.moveTime} onChange={(moveTime) => set({ moveTime })} />
       <label className="field">
         Runden
