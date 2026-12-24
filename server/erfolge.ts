@@ -20,6 +20,12 @@ export class Erfolge {
     sql.exec(`CREATE TABLE IF NOT EXISTS erfolge (account TEXT PRIMARY KEY, data TEXT NOT NULL, t INTEGER NOT NULL)`);
   }
 
+  /** Gespeicherter Stand eines Kontos. */
+  read(account: string): ErfolgeData {
+    const row = this.sql.exec(`SELECT data FROM erfolge WHERE account = ?`, account).toArray()[0];
+    return row ? cleanData(JSON.parse(String(row.data))) : emptyData();
+  }
+
   sync(account: string, raw: unknown, now = Date.now()): { data: ErfolgeData } {
     const sent = cleanData(raw);
     // Tagessiege zählen nur, wenn der Server sie selbst kennt.

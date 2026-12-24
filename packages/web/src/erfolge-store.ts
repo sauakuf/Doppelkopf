@@ -130,6 +130,10 @@ export function erfolgeAccount(): Account | null {
   return server ? loadAccount(server) : null;
 }
 
+const synced = new Set<() => void>();
+/** Meldet jeden gelungenen Abgleich; der kommt auch bald nach jedem beendeten Spiel. */
+export const onErfolgeSynced = (f: () => void): void => void synced.add(f);
+
 /** Mit dem Server abgleichen. Liefert eine Fehlermeldung oder null. */
 export async function syncErfolge(): Promise<string | null> {
   const a = erfolgeAccount();
@@ -139,6 +143,7 @@ export async function syncErfolge(): Promise<string | null> {
     // Inzwischen kann hier weitergespielt oder das Konto gewechselt worden sein.
     const s = loadErfolge();
     if (s.owner === a.id) saveErfolge({ ...s, data: merge(s.data, cleanData(r.data)) }, true);
+    synced.forEach((f) => f());
     return null;
   } catch (e) {
     return (e as Error).message;

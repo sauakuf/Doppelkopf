@@ -6,6 +6,7 @@ import { loadOnline } from '../online-choice';
 import { type TableLink, parseTableLink } from '../table-link';
 import { Dialog } from './Dialog';
 import { AccountSetup } from './LeagueView';
+import { OtherProfile } from './Profile';
 import { PushSettings } from './SettingsParts';
 
 const INTRO =
@@ -14,9 +15,11 @@ const INTRO =
 /** Mit `table`: Antippen eines Namens lädt an diesen Tisch ein. Ohne: nur verwalten. */
 export function FriendsDialog({ server, table, onClose }: { server: string; table?: InviteTable; onClose: () => void }) {
   const [account, setAccount] = useState<Account | null>(() => loadAccount(server));
+  const [profile, setProfile] = useState<Friend | null>(null);
+  if (profile) return <OtherProfile id={profile.id} name={profile.name} onBack={() => setProfile(null)} />;
   return (
     <Dialog title={table ? 'Freunde einladen' : 'Freunde'} onClose={onClose}>
-      {account ? <FriendsView account={account} table={table} /> : <AccountSetup serverUrl={server} suggestedName={loadOnline().name.trim()} onDone={setAccount} intro={INTRO} />}
+      {account ? <FriendsView account={account} table={table} onProfile={setProfile} /> : <AccountSetup serverUrl={server} suggestedName={loadOnline().name.trim()} onDone={setAccount} intro={INTRO} />}
       <div className="row end">
         <button onClick={onClose}>Fertig</button>
       </div>
@@ -24,7 +27,7 @@ export function FriendsDialog({ server, table, onClose }: { server: string; tabl
   );
 }
 
-function FriendsView({ account, table }: { account: Account; table?: InviteTable }) {
+function FriendsView({ account, table, onProfile }: { account: Account; table?: InviteTable; onProfile: (f: Friend) => void }) {
   const [list, setList] = useState<FriendsList | null>(null);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
@@ -135,6 +138,9 @@ function FriendsView({ account, table }: { account: Account; table?: InviteTable
                   {f.name}
                   {!f.friend && <span className="small"> (aus deiner Gruppe)</span>}
                 </span>
+                <button className="link" aria-label={`Profil von ${f.name}`} onClick={() => onProfile(f)}>
+                  Profil
+                </button>
                 <button className="link" aria-pressed={f.muted} aria-label={`Einladungen von ${f.name} stummschalten`} onClick={() => void act('freund-stumm', { id: f.id, on: !f.muted })}>
                   {f.muted ? 'Stumm, wieder erlauben' : 'Stummschalten'}
                 </button>

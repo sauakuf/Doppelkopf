@@ -30,6 +30,7 @@ import { sha256Hex } from '../packages/web/src/sha256';
 import { Erfolge } from './erfolge';
 import { Friends, type InvitePush } from './friends';
 import { SavedHands } from './saved-hands';
+import { Profiles } from './profiles';
 import { Settings } from './settings';
 import { CORS, LeagueError, type SqlLike, randomCode } from './shared';
 import { Tables } from './stammtisch';
@@ -137,6 +138,7 @@ export class League {
   private hands: SavedHands;
   private erfolge: Erfolge;
   private settings: Settings;
+  private profiles: Profiles;
 
   constructor(
     private sql: SqlLike,
@@ -163,6 +165,10 @@ export class League {
     ])
       sql.exec(q);
     this.friends = new Friends(sql, push);
+    this.profiles = new Profiles(sql, this.friends, this.erfolge, (id) => {
+      const rating = (game?: string) => this.scores(`${prefixOf(game)}global`, [id]).get(id)?.rating;
+      return { doppelkopf: rating(), skat: rating('skat') };
+    });
   }
 
   private rows(q: string, ...b: unknown[]) {
@@ -504,6 +510,8 @@ export class League {
     const me = await this.auth(body.secret);
     const social = this.friends.handle(op, me, body);
     if (social !== undefined) return social;
+    const profile = this.profiles.handle(op, me, body);
+    if (profile !== undefined) return profile;
     const saved = op.startsWith('blatt-') ? await this.hands.handle(op, me.id, body) : null;
     if (saved) return saved;
     const gid = String(body.group ?? '');

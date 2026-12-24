@@ -44,7 +44,9 @@ async function press(page: Page, selectors: string[]): Promise<boolean> {
 }
 
 test('Mau-Mau: Übungsspiel', async ({ page }) => {
-  await practice(page, 'maumau', () => press(page, ['.mau-buttons button.re', '.mau-picker button.primary', '.mau-hand button.card.tip', '.mau-buttons button:has-text("ziehen")']), 'Du hast zuerst alle Karten abgelegt', 'Neue Partie Mau-Mau');
+  // Ziehen nur, wenn der Vorschlag es sagt: Der Knopf ist auch da, sobald man eine Karte legen könnte.
+  const step = (hint: string) => press(page, ['.mau-buttons button.re', '.mau-picker button.primary', '.mau-hand button.card.tip', ...(/Tippe auf „[^“]*ziehen“/.test(hint) ? ['.mau-buttons button:has-text("ziehen")'] : [])]);
+  await practice(page, 'maumau', step, 'Du hast zuerst alle Karten abgelegt', 'Neue Partie Mau-Mau');
 });
 
 test('Schwimmen: Übungsspiel', async ({ page }) => {

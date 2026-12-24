@@ -494,6 +494,23 @@ auch eins).
 je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger
 bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können.
 
+## Spielerprofil
+
+Zahnrad → „Mein Profil“ in jedem Spiel: Wappen, Lieblingskarten und Zahlen aller Spiele in einer von drei Ansichten (`ProfileViews.tsx`:
+Spielerpass, Vitrine, Spielzettel). „Bearbeiten“ (`Profile.tsx`) wählt Ansicht, Wappen, bis zu drei Lieblingskarten und wer das Profil sieht.
+Fremde Profile erscheinen in der Ansicht, die ihr Besitzer gewählt hat, dazu ein Vergleich mit den eigenen Zahlen.
+
+- `src/profile.ts`: Datenform, Prüfung und Addition, auch für den Server. `src/profile-rows.ts`: Hauptzahl und Zeilen je Spiel; ein neues
+  Spiel braucht dort und in `PROFILE_GAMES` einen Eintrag.
+- `src/profile-store.ts` rechnet die Zahlen aus dem, was das Gerät ohnehin aufzeichnet: Doppelkopf aus dem Jahresrückblick (gegen Computer und
+  online, ohne vertretene Spiele), Skat aus dem Archiv, die anderen aus `games/party-stats.ts`. An den Server (`/liga/profil`,
+  `server/profiles.ts`) geht nach jedem Spiel die Summe des Geräts und ersetzt dessen vorige. Meldet sich ein anderes Konto an, zählt für
+  es nur, was ab da gespielt wird.
+- Sichtbar ist ein Profil nur für einen selbst (Standard, auch für Konten von vor dem Profil), für Freunde und Gruppenmitglieder oder auch
+  für alle am selben Online-Tisch. Gewählt wird beim Anlegen des Kontos (`AccountSetup`) und unter „Bearbeiten“. Für den Tisch
+  meldet die App alle vier Minuten den Tischcode (`/liga/profil-tisch`). Der Server gibt nie Verlauf, Zeitpunkte oder Mitspieler heraus, und
+  versteckte Erfolge, die der Betrachter selbst nicht hat, nur als Anzahl.
+
 ## Freunde einladen
 
 Im Warteraum jedes Spiels öffnet „Freunde einladen“ die Freundesliste; ein Tippen auf einen Namen schickt eine

@@ -121,7 +121,8 @@ export class Friends {
     return this.rows(`SELECT 1 FROM friends WHERE account = ? AND other = ?`, a, b).length > 0;
   }
 
-  private mayInvite(from: string, to: string) {
+  /** Befreundet oder in derselben Gruppe. */
+  mayInvite(from: string, to: string) {
     return this.areFriends(from, to) || this.rows(`SELECT 1 FROM members a JOIN members b ON b.gid = a.gid WHERE a.account = ? AND b.account = ? LIMIT 1`, from, to).length > 0;
   }
 

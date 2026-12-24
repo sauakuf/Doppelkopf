@@ -34,7 +34,7 @@ function operatorBlock(o: Operator): string {
 
 /** Was eine Löschung entfernt und was bleibt (auf beiden Seiten gleich). */
 const DELETED = `<ul>
-<li><b>Gelöscht werden sofort:</b> Kontoname und Anmeldecode, Rangpunkte mit Verlauf, Ergebnisse beim Blatt des Tages, Erfolge, gespeicherte Blätter und Einstellungen auf dem Server, Freundschaften, Anfragen und Einladungen, Mitgliedschaften in Gruppen und Stammtischen.</li>
+<li><b>Gelöscht werden sofort:</b> Kontoname und Anmeldecode, Rangpunkte mit Verlauf, Ergebnisse beim Blatt des Tages, Erfolge, Spielerprofil mit Statistik, gespeicherte Blätter und Einstellungen auf dem Server, Freundschaften, Anfragen und Einladungen, Mitgliedschaften in Gruppen und Stammtischen.</li>
 <li><b>Gruppen, die du angelegt hast,</b> gehen an das Mitglied über, das am längsten dabei ist. Ohne weitere Mitglieder werden sie mit allen Runden gelöscht.</li>
 <li><b>Ohne Namen bleiben:</b> die Punkte gemeinsamer Stammtisch-Runden, damit die Statistik der anderen stimmt. Dort steht dann „Gelöschtes Konto“. Ebenso bleibt der Text von Meldungen und Wünschen, die du uns geschickt hast.</li>
 <li><b>Auf deinem Gerät bleiben</b> Einstellungen, Spiele und Statistik, bis du sie dort löschst.</li>
@@ -83,10 +83,11 @@ ${operatorBlock(o)}
 <li><b>Gruppen und Stammtische:</b> Mitgliedschaft, Startwert, Stimme zum Saisonende, wer gerade am Tisch ist, und die Punkte jeder dort gespielten Runde mit den Namen aller Teilnehmer, auch von Gästen ohne Konto,</li>
 <li><b>Freunde und Einladungen:</b> Freundschaften, offene und abgelehnte Anfragen, Stummschaltungen und Einladungen mit Tischcode, Spiel und Zeitpunkt. Einladungen gelten eine Stunde und werden gelöscht, sobald sie älter als ein Tag sind und jemand eine neue verschickt,</li>
 <li><b>Erfolge:</b> Zähler und erreichte Stufen; Mitspieler nur als Kürzel, aus dem kein Name hervorgeht,</li>
+<li><b>Spielerprofil:</b> je Gerät die Summen deiner Statistik je Spiel (zum Beispiel Spiele, Siege, Punkte), Punkte und Zeitpunkt der letzten 20 Ergebnisse je Spiel, gewählte Ansicht, Wappen und Lieblingskarten und wer das Profil sehen darf; außerdem, an welchem Online-Tisch du gerade sitzt. Das verfällt nach zehn Minuten und wird gelöscht, sobald du den Tisch verlässt oder sich danach jemand anderes an einen Tisch setzt,</li>
 <li><b>gespeicherte Blätter</b> mit Karten, Zügen und Namen am Tisch,</li>
 <li><b>Einstellungen,</b> damit sie auf deinen Geräten gleich sind.</li>
 </ul>
-<p>Deinen Kontonamen sehen alle, die Rangliste oder Blatt des Tages aufrufen; ein Spitzname ist also eine gute Wahl. Was in einer Gruppe oder am Stammtisch passiert, sehen deren Mitglieder. Blätter, Erfolge und Einstellungen sieht nur dein Konto. Wer deinen Anmeldecode kennt, kann unter deinem Namen spielen; gib ihn nicht weiter.</p>
+<p>Deinen Kontonamen sehen alle, die Rangliste oder Blatt des Tages aufrufen; ein Spitzname ist also eine gute Wahl. Was in einer Gruppe oder am Stammtisch passiert, sehen deren Mitglieder. Dein Spielerprofil mit Erfolgen, Rangwert und den Summen je Spiel siehst zunächst nur du. Beim Anlegen des Kontos und unter „Mein Profil“ → „Bearbeiten“ kannst du es für bestätigte Freunde und Mitglieder deiner Gruppen freigeben, auf Wunsch auch für alle, mit denen du gerade an einem Online-Tisch sitzt. Die letzten Ergebnisse, Blätter und Einstellungen sieht nur dein Konto. Wer deinen Anmeldecode kennt, kann unter deinem Namen spielen; gib ihn nicht weiter.</p>
 <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Punkte und Namen von Gästen am Stammtisch Art. 6 Abs. 1 lit. f DSGVO (Interesse der Gruppe an einer vollständigen Statistik). Die Daten bleiben, bis du dein Konto löschst oder die Gruppe keine Mitglieder mehr hat.</p>
 
 <h2 id="loeschen">7. Spielerkonto löschen</h2>
@@ -118,6 +119,7 @@ ${DELETED}
 <div class="wide"><table><tr><th>Daten</th><th>Wo</th><th>Wie lange</th></tr>
 <tr><td>Einstellungen, Spiele, Statistik</td><td>dein Gerät</td><td>bis du sie löschst</td></tr>
 <tr><td>Spielstand am Server-Tisch</td><td>Server</td><td>bis der Tisch schließt</td></tr>
+<tr><td>An welchem Online-Tisch du sitzt</td><td>Server</td><td>gültig 10 Minuten, siehe Abschnitt 6</td></tr>
 <tr><td>Spielerkonto und alles daran</td><td>Server</td><td>bis du es löschst</td></tr>
 <tr><td>Runden am Stammtisch</td><td>Server</td><td>bis die Gruppe keine Mitglieder mehr hat</td></tr>
 <tr><td>Fehlerberichte</td><td>Server</td><td>die letzten 500</td></tr>
