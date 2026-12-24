@@ -34,7 +34,7 @@ und Geier fast nie. Dort überschätzen sich die Gegner stark: Wo sie 80 % schä
 Gegen `schwer` (`scripts/schafkopf-arena.ts`):
 
 - Kontra gegen Solo, Wenz und Geier: +5,7 ± 0,8 Punkte je Spieler und solches Spiel; im Rufspiel +0,1 ± 0,1.
-- Ansage und Kontra zusammen über alle Spiele: GESAMT Punkte je Spieler und Spiel.
+- Ansage und Kontra zusammen über alle Spiele: +0,9 ± 0,2 Punkte je Spieler und Spiel (5000 Blätter).
 - Nur das Ausspielen im Rufspiel: +0,1 ± 0,1 (zwei Messreihen, 600 Blätter), also kein sicherer Vorsprung.
 
 Ohne Nutzen beim Ausspielen waren: aus Ansagen und Zügen auf die fremden Karten schließen, dem Solospieler ein stärkeres Blatt zutrauen,

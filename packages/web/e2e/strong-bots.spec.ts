@@ -6,7 +6,7 @@ const GAMES = [
   { game: 'bauernskat', setup: 'skat.bauern.setup.v1', rules: 'skat.tutorial.v1', label: 'Profi', hand: 'button.card.playable, .bid-panel button, .declare button' },
   { game: 'schafkopf', setup: 'schafkopf.setup.v1', rules: 'schafkopf.rules.v1', label: 'Großmeister', hand: 'button.card.playable, .bid-panel button:text-is("Weiter")' },
   { game: 'maumau', setup: 'maumau.setup.v1', rules: 'maumau.rules.v1', label: 'Profi', hand: 'button.card.playable, .mau-buttons button' },
-  { game: 'schwimmen', setup: 'schwimmen.setup.v1', rules: 'schwimmen.rules.v1', label: 'Großmeister', hand: 'button.card.playable' },
+  { game: 'schwimmen', setup: 'schwimmen.setup.v1', rules: 'schwimmen.rules.v1', label: 'Großmeister', hand: 'button.card.playable, button:text-is("Behalten"), button:text-is("Schieben")' },
   { game: 'stiche', setup: 'stiche.setup.v1', rules: 'stiche.rules.v1', label: 'Profi', hand: 'button.card.playable, .bid-panel button' },
 ];
 
