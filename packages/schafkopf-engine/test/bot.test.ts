@@ -96,4 +96,17 @@ describe('Computer', () => {
     const weak = createGame(defaultConfig(0), [top, low, others.slice(0, 8), others.slice(8)]);
     expect(schafkopfBotAction(weak, 1, 'mittel', createRng(1))).toEqual({ type: 'pass', seat: 1 });
   });
+
+  it('Großmeister sagt gegen Solo und Wenz seltener Kontra als Schwer', () => {
+    const count = { schwer: 0, profi: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      let g = createGame(defaultConfig(seed % 4, DEFAULT_RULES), dealCards(seed));
+      for (let i = 0; g.phase === 'bidding'; i++) g = applyAction(g, schafkopfBotAction(g, g.turn!, 'mittel', createRng(i))!);
+      if (!g.contract || g.contract.type === 'ruf') continue;
+      for (; g.tricks.length === 0; g = applyAction(g, { type: 'play', seat: g.turn!, card: cardId(legalPlays(g)[0]!) }))
+        for (const level of ['schwer', 'profi'] as const) if (legalKontra(g, g.turn!).length && schafkopfBotAction(g, g.turn!, level, createRng(seed))?.type === 'kontra') count[level]++;
+    }
+    expect(count.schwer).toBeGreaterThan(0);
+    expect(count.profi).toBeLessThan(count.schwer);
+  });
 });

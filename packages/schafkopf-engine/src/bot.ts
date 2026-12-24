@@ -23,12 +23,18 @@ interface Tuning {
   deep?: number;
   /** Nötige Gewinnchance der eigenen Seite für Kontra und Re. */
   kontra: number;
+  /**
+   * Eigene Schwelle für Kontra gegen Solo, Wenz und Geier: Dort hält sich die Gegenseite für viel stärker, als sie ist,
+   * weil sie dem Ansager ein mittleres Blatt zutraut (geschätzte 80 % Gewinnchance sind in Wahrheit rund 25 %).
+   */
+  kontraSolo?: number;
+  re?: number;
 }
 export const SCHAFKOPF_TUNING: Record<SchafkopfLevel, Tuning> = {
   leicht: { bid: 10, play: 0, exact: 0, kontra: 2 },
   mittel: { bid: 24, play: 16, exact: 0, kontra: 0.92 },
   schwer: { bid: 80, play: 160, exact: 3, kontra: 0.9 },
-  profi: { bid: 300, play: 800, exact: 0, kontra: 0.9, nodes: 1.5e6, deep: 5 },
+  profi: { bid: 300, play: 800, exact: 0, kontra: 0.62, kontraSolo: 0.97, re: 0.8, nodes: 1.5e6, deep: 5 },
 };
 /** Nötiger erwarteter Gewinn je Mitspieler (in Grundtarifen), um statt „weiter“ ein Spiel anzusagen. */
 const BID_MARGIN = { ruf: 0.15, solo: 0.6 };
@@ -282,6 +288,7 @@ export function schafkopfBotAction(g: GameState, seat: Seat, level: SchafkopfLev
   if (g.phase === 'bidding') return chooseBid(g, seat, tune, rng);
   if (g.phase !== 'playing') return null;
   const [say] = legalKontra(g, seat);
-  if (say && tune.kontra <= 1 && winChance(g, seat, tune.bid, rng) >= tune.kontra) return { type: 'kontra', seat, level: say };
+  const from = (say === 're' ? tune.re : g.contract?.type !== 'ruf' ? tune.kontraSolo : undefined) ?? tune.kontra;
+  if (say && from <= 1 && winChance(g, seat, tune.bid, rng) >= from) return { type: 'kontra', seat, level: say };
   return { type: 'play', seat, card: cardId(chooseCard(g, seat, tune, rng)) };
 }

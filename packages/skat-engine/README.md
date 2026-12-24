@@ -64,7 +64,17 @@ game = applyAction(game, { type: 'hold', seat: 0 });
 npm test -w @doppelkopf/skat-engine
 ```
 
-Noch offen: Computer für Bauernskat über den Zufallsbot hinaus, Harlekin- und Admiralsskat (bei Bedarf).
+Noch offen: Harlekin- und Admiralsskat (bei Bedarf).
+
+## Computer für Bauernskat
+
+`bauernBotAction(state, seat, level, rng)` kennt nur die offenen Karten und was gespielt ist, auch die eigenen verdeckten Karten nicht.
+`leicht` und `mittel` spielen nach Faustregeln (`bauern-bot.ts`). `schwer` und `profi` (`bauern-pro.ts`) verteilen die verdeckten Karten
+20- bzw. 60-mal, spielen sie aus und rechnen das Endspiel genau, Profi schon ab der Spielmitte (`bauern-sim.ts`: Bitmasken und
+Alpha-Beta-Löser). Spielart, Null, Ramsch und Kontra entscheiden sie genauso. Stellschrauben: `BAUERN_TUNING`.
+
+Messung mit `scripts/bauern-arena.ts` (jedes Blatt mit getauschten Plätzen, Seeger-Fabian, je 120 frische Blätter): Schwer gegen Mittel
++51,8 ± 4,9 Punkte je Spiel (77 % gewonnen), Profi gegen Schwer +16,1 ± 4,8 (62 % gewonnen).
 
 ## Skat zu fünft: Messung
 

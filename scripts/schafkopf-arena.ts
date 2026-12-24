@@ -1,14 +1,15 @@
 /**
  * Computer für Schafkopf messen: zwei A gegen zwei B, jedes Blatt in allen sechs Sitzverteilungen.
  * Aufruf: npx vite-node scripts/schafkopf-arena.ts profi schwer 40 0   (A, B, Blätter, erstes Blatt)
- * BID=mittel lässt alle gleich ansagen (misst nur das Ausspielen), dazu zählt RUF=1 nur Rufspiele (viel weniger Streuung), RAMSCH=1 spielt nach viermal „weiter“ Ramsch,
- * TUNE='{"play":80}' ändert die Stellschrauben von A.
+ * BID=mittel lässt alle gleich ansagen (misst nur das Ausspielen), dazu zählt RUF=1 nur Rufspiele (viel weniger Streuung) und SOLO=1 nur Soli, Wenz und Geier, RAMSCH=1 spielt nach viermal „weiter“ Ramsch,
+ * TUNE='{"play":80}' ändert die Stellschrauben von A, TUNEB die von B.
  */
 import { createRng } from '../packages/core/src/index.js';
 import { type SchafkopfLevel, DEFAULT_RULES, SCHAFKOPF_TUNING, SEATS, applyAction, createGame, dealCards, defaultConfig, schafkopfBotAction } from '../packages/schafkopf-engine/src/index.js';
 
 const [a = 'profi', b = 'schwer', deals = '40', from = '0'] = process.argv.slice(2) as [SchafkopfLevel, SchafkopfLevel, string, string];
 if (process.env.TUNE) Object.assign(SCHAFKOPF_TUNING[a], JSON.parse(process.env.TUNE));
+if (process.env.TUNEB) Object.assign(SCHAFKOPF_TUNING[b], JSON.parse(process.env.TUNEB));
 const bid = process.env.BID as SchafkopfLevel | undefined;
 const rules = { ...DEFAULT_RULES, allPass: process.env.RAMSCH ? ('ramsch' as const) : ('neu' as const) };
 const diffs: number[] = [];
@@ -32,6 +33,7 @@ for (let n = Number(from) + 1; n <= Number(from) + Number(deals); n++) {
       g = applyAction(g, move);
       // Bei gleicher Ansage sind alle sechs Sitzverteilungen dasselbe Spiel.
       if (process.env.RUF && g.phase !== 'bidding' && g.contract?.type !== 'ruf') skip = true;
+      if (process.env.SOLO && g.phase !== 'bidding' && (g.contract?.type ?? 'ruf') === 'ruf') skip = true;
       if (skip) break;
     }
     if (skip) break;
