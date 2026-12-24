@@ -11,7 +11,7 @@ import { rulesSummary, sanitizeRules } from '../rules';
 import { parseTurnierLink, turnierLink } from '../table-link';
 import { TABLE_SIZE, TURNIER_GAMES, TURNIER_MODES, TURNIER_PLAYERS, TURNIER_ROUNDS, type Turnier, type TurnierEntry, type TurnierMode, type TurnierTable, dealsPerRound, myTable, standings, tableSizes } from '../turnier';
 import { turnierImage, turnierText, winners } from '../turnier-image';
-import { AccountSetup } from './LeagueView';
+import { AccountSetup } from './AccountSetup';
 import { Dialog } from './Dialog';
 import { Select } from './Field';
 import { ImageDialog } from './ImageDialog';

@@ -85,7 +85,7 @@ export async function turnierImage(t: Turnier): Promise<File> {
     g.fill();
     text(String(r.place), cx, top + 112, `700 110px ${SERIF}`, INK, 'center');
     text(r.name, cx, top - 78, `700 46px ${SANS}`, INK, 'center', stepW - 8);
-    text(formatPoints(r.points), cx, top - 26, `700 44px ${SANS}`, GREEN, 'center');
+    text(formatPoints(r.points), cx, top - 26, `700 44px ${SANS}`, r.points < 0 ? INK : GREEN, 'center');
     if (r.place === 1) crown(cx, top - 150);
   });
   g.fillStyle = INK;
