@@ -11,7 +11,7 @@ import { type GameStats, type MyTable, hereText, setStatsShown, shownStats } fro
 import { tableLink } from '../table-link';
 import { Dialog } from './Dialog';
 import { Select } from './Field';
-import { AccountSetup } from './LeagueView';
+import { AccountSetup } from './AccountSetup';
 import { type OnlineSession, joinTable, netConfig } from './Online';
 import { TextShareButton } from './Share';
 import { stammtischInvite } from './StammtischLobby';

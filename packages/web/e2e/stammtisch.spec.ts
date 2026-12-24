@@ -1,5 +1,5 @@
 import { type Browser, type Page, expect, test } from '@playwright/test';
-import { freshStart } from './helpers';
+import { createAccount, freshStart } from './helpers';
 
 const serverUrl = 'http://127.0.0.1:8799';
 
@@ -23,7 +23,7 @@ const openTables = async (p: Page) => {
 async function signUp(p: Page, name: string) {
   const dlg = await openTables(p);
   await dlg.getByLabel('Name für das Konto').fill(name);
-  await dlg.getByRole('button', { name: 'Konto anlegen' }).click();
+  await createAccount(p);
   await expect(dlg.getByLabel('Name des Stammtischs')).toBeVisible();
   return dlg;
 }
