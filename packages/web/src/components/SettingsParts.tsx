@@ -342,7 +342,7 @@ export function SyncSettings() {
   return (
     <>
       <Check checked={!off} onChange={(on) => setSyncOptions({ off: !on })}>
-        Dieselben Einstellungen und eigenen Hausregeln auf allen Geräten
+        Dieselben Einstellungen auf allen Geräten
       </Check>
       <Check checked={sizes} disabled={off} onChange={(on) => setSyncOptions({ sizes: on })}>
         Auch Schrift- und Kartengröße, Tisch und Handkarten
@@ -352,7 +352,7 @@ export function SyncSettings() {
           ? `Der Abgleich mit deinem Spielerkonto hat nicht geklappt: ${error}`
           : off
             ? 'Dieses Gerät behält seine eigenen Einstellungen.'
-            : `Gespeichert im Spielerkonto „${account.name}“. Stimme, Benachrichtigungen und Datenschutz stellst du auf jedem Gerät selbst ein.`}
+            : `Gespeichert im Spielerkonto „${account.name}“, auch deine eigenen Hausregeln. Stimme, Benachrichtigungen und Datenschutz stellst du auf jedem Gerät selbst ein.`}
       </p>
     </>
   );
