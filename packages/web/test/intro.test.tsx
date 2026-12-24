@@ -8,6 +8,8 @@ import { mustRead, practiceEnd, practiceHint, practiceTable } from '../src/games
 import { type SchafkopfTable, act, botJob, runBotJob } from '../src/games/schafkopf/table';
 import { MAU_RULES } from '../src/games/maumau/engine';
 import { MauRulesText } from '../src/games/maumau/MauRulesHelp';
+import { ROMME_RULES } from '../src/games/romme/engine';
+import { RommeRulesText } from '../src/games/romme/RommeRulesHelp';
 import { DEFAULT_RULES as SW_RULES } from '../src/games/schwimmen/engine';
 import { SchwimmenRulesText } from '../src/games/schwimmen/SchwimmenRules';
 import { StRulesText, courseText } from '../src/games/stiche/StRules';
@@ -102,6 +104,16 @@ describe('Regelseiten folgen den Einstellungen', () => {
     expect(other).toContain('Gibt es in dieser Partie nicht');
     expect(other).toContain('auch genau aufgehen');
     expect(other).toContain('kostet jeder Stich');
+  });
+
+  it('Rommé: erstes Auslegen, Joker, Ablage und doppelt', () => {
+    const standard = text(<RommeRulesText rules={ROMME_RULES} />);
+    const other = text(<RommeRulesText rules={{ first: 0, jokers: 2, takeEarly: false, handDouble: false }} />);
+    expect(standard).toContain('40 Punkte');
+    expect(standard).toMatch(/doppelt/);
+    expect(other).not.toContain('40 Punkte');
+    expect(other).not.toMatch(/zählen .*doppelt/);
+    expect(standard + other).not.toMatch(/undefined|NaN/);
   });
 
   it('Schwimmen: Leben, Feuer, zweites Päckchen und 31', () => {

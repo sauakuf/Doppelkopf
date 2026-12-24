@@ -8,6 +8,10 @@ import { MauHostCore, mauView } from '../src/games/maumau/mau-online';
 import { mauComputerMove, mauAct, mauNextGame, newMauTable, sanitizeMauRules } from '../src/games/maumau/mau-table';
 import { SchafkopfHostCore, newOnlineTable } from '../src/games/schafkopf/online';
 import { sanitizeRules as sanitizeSchafkopf } from '../src/games/schafkopf/table';
+import { ROMME_RULES } from '../src/games/romme/engine';
+import { cardId as rommeId } from '../src/games/romme/melds';
+import { RommeHostCore, rommeView } from '../src/games/romme/romme-online';
+import { newRommeTable, sanitizeRommeRules } from '../src/games/romme/romme-table';
 import { DEFAULT_RULES as SCHWIMMEN_RULES } from '../src/games/schwimmen/engine';
 import { SchwimmenHostCore, newOnlineMatch, viewFor } from '../src/games/schwimmen/online';
 import { sanitizeRules as sanitizeSchwimmen } from '../src/games/schwimmen/table';
@@ -69,6 +73,10 @@ const games: [string, (rules: object, seed: number, c: ReturnType<typeof clock>)
     const core = new SchwimmenHostCore(room(), newOnlineMatch(['A', 'B'], { rules: { ...SCHWIMMEN_RULES, ...r }, level: 'leicht', seats: 3, ...X }, seed), c as never);
     return { core, no: () => core.table.no, over: () => core.table.round.phase === 'finished', again: () => !!core.table.again, hands: () => ids(core.table.round.deal!.hands), wishes: () => core.table.rematch };
   }],
+  ['Rommé', (r, seed, c) => {
+    const core = new RommeHostCore(room(), withExtras(newRommeTable(['A', 'B'], { rules: { ...ROMME_RULES, ...r }, games: 5, level: 'leicht', seats: 3 }, seed), X), c as never);
+    return { core, no: () => core.table.history.length, over: () => core.table.game.winner !== null, again: () => !!core.table.again, hands: () => core.table.game.deal!.hands.map((h) => h.map(rommeId).sort().join()), wishes: () => core.table.rematch };
+  }],
 ];
 
 describe.each(games)('Revanche online: %s', (_, open) => {
@@ -123,16 +131,19 @@ describe.each(games)('Revanche online: %s', (_, open) => {
 
 describe('Revanche: Besonderheiten', () => {
   it('bleibt beim Prüfen der Regeln erhalten, ist sonst aus', () => {
-    for (const f of [sanitizeSkatRules, sanitizeBauernRules, sanitizeSchafkopf, sanitizeMauRules, sanitizeSchwimmen, (r: unknown) => sanitizeOptions({ rules: r }).rules]) {
+    for (const f of [sanitizeSkatRules, sanitizeBauernRules, sanitizeSchafkopf, sanitizeMauRules, sanitizeRommeRules, sanitizeSchwimmen, (r: unknown) => sanitizeOptions({ rules: r }).rules]) {
       expect(f(on).rematch).toBe(true);
       expect(f({ rematch: 'ja' }).rematch).toBeUndefined();
     }
   });
 
-  it('Mau-Mau und Schwimmen: Wie gegeben wurde, erfährt niemand vor dem Ende', () => {
+  it('Mau-Mau, Rommé und Schwimmen: Wie gegeben wurde, erfährt niemand vor dem Ende', () => {
     const mau = newMauTable(['A', 'B'], { rules: MAU_RULES, games: 5, level: 'leicht', seats: 2 }, 5);
     expect(mau.game.deal).toBeDefined();
     expect(mauView(mau, 1).game.deal).toBeUndefined();
+    const romme = newRommeTable(['A', 'B'], { rules: ROMME_RULES, games: 5, level: 'leicht', seats: 2 }, 5);
+    expect(romme.game.deal).toBeDefined();
+    expect(rommeView(romme, 1).game.deal).toBeUndefined();
     const m = newOnlineMatch(['A', 'B'], { rules: SCHWIMMEN_RULES, level: 'leicht', seats: 2 }, 5);
     expect(viewFor(m, 1).round.deal).toBeUndefined();
   });

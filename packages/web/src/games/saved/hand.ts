@@ -310,7 +310,7 @@ const maumau: Kit<MauTable, MauAction, MauStart> = {
     const first = g.winner === 0;
     return {
       title: first ? 'Gewonnen' : 'Verloren',
-      text: first ? 'Du bist als Erster fertig.' : `${name(g.winner!)} ist als Erster fertig.`,
+      text: first ? 'Du bist zuerst fertig.' : `${name(g.winner!)} ist zuerst fertig.`,
       score: first ? 'gewonnen' : count(points[0]!, 'Minuspunkt', 'Minuspunkte'),
       value: -points[0]!,
       rows: [
@@ -400,7 +400,7 @@ const romme: Kit<RommeTable, RommeAction, RommeStart> = {
     const hand = g.hand ? ' Alles in einem Zug ausgelegt.' : '';
     return {
       title: first ? 'Gewonnen' : 'Verloren',
-      text: `${first ? 'Du bist als Erster fertig.' : `${name(g.winner!)} ist als Erster fertig.`}${hand}`,
+      text: `${first ? 'Du bist zuerst fertig.' : `${name(g.winner!)} ist zuerst fertig.`}${hand}`,
       score: first ? 'gewonnen' : count(points[0]!, 'Minuspunkt', 'Minuspunkte'),
       value: -points[0]!,
       rows: [

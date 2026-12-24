@@ -1,7 +1,7 @@
 /* Rommé: Aufbau wie Mau-Mau, dazwischen eine Fläche für alles, was ausliegt. */
 .table.romme { grid-template-areas: 'info' 'top' 'mid' 'melds' 'me'; grid-template-rows: auto auto auto 1fr auto; --mw: calc(var(--cw) * 0.62); }
 .romme .mau-mid { padding: 6px 0; }
-.romme .mau-piles { --cw: clamp(44px, min(6.5vw, 9vh), 84px); }
+.romme .mau-piles { --cw: clamp(44px, min(6.5vw, 9vh), 84px); --ch: calc(var(--cw) * 1.423); }
 .romme .mau-stock .mau-landed { position: relative; }
 .romme-melds { grid-area: melds; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px 12px; min-width: 0; min-height: calc(var(--mw) * 1.5); padding: 4px 0; }
 .romme-melds > p { align-self: center; color: var(--muted); }
@@ -17,13 +17,38 @@
 .romme-hand .card.picked { z-index: 3; }
 .romme-sort { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .romme-sort button { min-height: 34px; padding: 2px 12px; }
+/* Liegt viel aus, scrollt die Seite. Der eigene Bereich bleibt dabei unten stehen und deckt zu, was darunter durchläuft. */
+.romme .me { width: 100vw; margin-inline: calc(50% - 50vw); padding: 6px 8px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: linear-gradient(var(--panel), var(--panel)), var(--page); }
+.romme .me .mau-act { gap: 4px 12px; }
+.romme .me .tipbar { margin: 0; }
+.romme .skat-result { border: 0; background: none; padding: 4px; }
+.layout:has(> .romme) { overflow-x: clip; }
+.romme-foot .seatinfo { flex-flow: row nowrap; border-radius: 999px; }
+.romme-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; }
+@media (min-width: 900px) { .romme .mau-open { max-width: 340px; } }
 @media (max-width: 600px) {
   .table.romme { --mw: 40px; }
-  .romme-melds { gap: 6px 8px; }
-  .romme .mau-piles { --cw: 50px; }
+  .romme-melds { gap: 4px 6px; align-content: start; }
+  .romme .mau-mid { padding: 2px 0 0; }
+  .romme .mau-piles { --cw: 44px; }
+  .romme .mau-stock .small { margin-top: 2px; }
+  .romme .mau-act { min-height: 72px; }
+  .romme .mau-opps .opp .seatinfo { gap: 0 4px; }
+  /* Zwei Reihen auf der Hand: Die untere deckt den unteren Rand der oberen zu, das Eck mit dem Wert bleibt frei. */
+  .romme .mau-hand.many { padding-top: 10px; row-gap: 0; }
+  .romme .mau-hand.many .card { margin-bottom: -16px; }
+  .romme .mau-hand.many { padding-bottom: 18px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .table.romme { --mw: 36px; }
-  .romme-melds { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; }
-  .romme-meld { flex: none; }
+  .table.romme { --mw: 34px; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'info info' 'top top' 'mid melds' 'me me'; grid-template-rows: auto auto 1fr auto; gap: 2px 10px; }
+  .romme .mau-mid { display: block; align-self: start; padding: 2px 0; }
+  .romme .mau-log { display: none; }
+  .romme-melds { gap: 2px 6px; padding: 0; align-content: start; }
+  .romme .me { flex-flow: row wrap; justify-content: center; padding: 2px 8px; gap: 0 10px; }
+  .romme .me .mau-act { min-height: 0; gap: 2px 8px; }
+  .romme .me button { min-height: 34px; padding-block: 2px; }
+  .romme .mau-hand.many { padding-top: 8px; }
+  .romme .me .card { padding: 0; }
 }
+/* Die Karten schieben sich übereinander, die letzte einer Reihe ragt um diesen Rest heraus. */
+@media (min-width: 601px) and (min-height: 501px) { .romme .mau-hand.many { padding-inline: calc(var(--cw) * 0.14); } }

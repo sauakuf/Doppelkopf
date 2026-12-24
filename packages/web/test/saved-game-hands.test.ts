@@ -5,10 +5,11 @@ import { League } from '../../../server/league';
 import { openSqlite } from '../../../server/sqlite-node';
 import { MAU_RULES } from '../src/games/maumau/engine';
 import { mauAct, mauComputerMove, newMauTable } from '../src/games/maumau/mau-table';
-import { bauernHand, mauHand, schafkopfHand, schwimmenHand, skatHand, stHand } from '../src/games/saved/from-table';
+import { bauernHand, mauHand, rommeHand, schafkopfHand, schwimmenHand, skatHand, stHand } from '../src/games/saved/from-table';
 import { KITS, checkHand, cleanHand, compareHands, scriptedMove, summarizeHand } from '../src/games/saved/hand';
 import { nextStop, replayFrames } from '../src/games/saved/replay';
 import { type GameHand, type HandKind, type Move, HAND_KINDS } from '../src/games/saved/types';
+import { newRommeTable, rommeAct, rommeComputerMove, sanitizeRommeOptions } from '../src/games/romme/romme-table';
 import { act as schafkopfAct, botJob, newTable as newSchafkopf, runBotJob } from '../src/games/schafkopf/table';
 import { DEFAULT_RULES as SCHWIMMEN_RULES, applyAction as applySchwimmen } from '../src/games/schwimmen/engine';
 import { botMove, newMatch } from '../src/games/schwimmen/table';
@@ -55,6 +56,12 @@ const PLAY: Record<HandKind, (seed: number, me: number) => GameHand | null> = {
     let m = { ...m0, players: allBots(m0.players) };
     while (m.round.phase !== 'finished') m = applySchwimmen(m, botMove(m)!);
     return schwimmenHand(m, me, 'franzoesisch');
+  },
+  romme(seed, me) {
+    const t0 = newRommeTable(['Du'], sanitizeRommeOptions({ seats: 4 }), seed);
+    let t = { ...t0, players: allBots(t0.players) };
+    while (t.game.winner === null) t = rommeAct(t, rommeComputerMove(t)!);
+    return rommeHand(t, me);
   },
 };
 const played = (kind: HandKind, from: number, me = 0): GameHand => {

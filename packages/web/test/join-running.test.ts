@@ -223,9 +223,9 @@ describe('Am laufenden Tisch einsteigen', () => {
     expect(empty.table.core!.table.session.players[1]!.computer).toBe(true);
   });
 
-  for (const game of ['skat', 'schafkopf', 'maumau', 'stiche', 'schwimmen'] as const)
+  for (const game of ['skat', 'schafkopf', 'maumau', 'stiche', 'schwimmen', 'romme'] as const)
     it(`geht auch bei ${game}: sofort nach Zustimmung`, () => {
-      const { table, people } = open(['Till', 'Anna'], { seats: 4, rounds: game === 'maumau' ? 5 : 4 }, game);
+      const { table, people } = open(['Till', 'Anna'], { seats: 4, rounds: game === 'maumau' || game === 'romme' ? 5 : 4 }, game);
       const ben = connect(table, 'Ben');
       expect(ben.last('waiting')).toMatchObject({ game, now: 'frei' });
       ben.send({ t: 'join', on: true, now: true });

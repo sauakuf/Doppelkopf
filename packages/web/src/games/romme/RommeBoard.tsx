@@ -231,6 +231,10 @@ export function RommeBoard({ table: t, me = 0, look, lookPicker, act, onNext, ne
                   );
                 })}
               </div>
+            </>
+          )}
+          <div className="romme-foot">
+            {!spectator && !over && (
               <div className="romme-sort" role="group" aria-label="Karten ordnen">
                 <span className="small">Ordnen:</span>
                 <button aria-pressed={by === 'farbe'} onClick={() => sort('farbe')}>
@@ -240,12 +244,12 @@ export function RommeBoard({ table: t, me = 0, look, lookPicker, act, onNext, ne
                   Wert
                 </button>
               </div>
-            </>
-          )}
-          <div className={`seatinfo ${g.turn === pov ? 'active' : ''}`}>
-            <b>{name(pov)}</b>
-            <span className="tricks">{cardCount(g.hands[pov]!.length)}</span>
-            <MinusPoints n={t.totals[pov]!} />
+            )}
+            <div className={`seatinfo ${g.turn === pov ? 'active' : ''}`}>
+              <b>{name(pov)}</b>
+              <span className="tricks">{cardCount(g.hands[pov]!.length)}</span>
+              <MinusPoints n={t.totals[pov]!} />
+            </div>
           </div>
           {spectator && <div className="sitout">{lookPicker}</div>}
         </div>
