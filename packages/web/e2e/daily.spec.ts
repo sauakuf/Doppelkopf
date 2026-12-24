@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fastBots, freshStart, playUntil } from './helpers';
+import { createAccount, fastBots, freshStart, playUntil } from './helpers';
 
 // Zugang wie in den Apps (anderer Ursprung als der Server, deshalb Prüfwert statt Cookie).
 const SERVER = 'http://127.0.0.1:8799';
@@ -35,7 +35,7 @@ test('Blatt des Tages: spielen, neu laden, Ergebnis mit anderen vergleichen', as
   await expect(dialog.getByText(/für dich/)).toBeVisible();
   const name = `T${info.project.name}${Date.now() % 1e6}`;
   await dialog.getByLabel('Name für das Konto').fill(name);
-  await dialog.getByRole('button', { name: 'Konto anlegen' }).click();
+  await createAccount(page);
   await expect(dialog.locator('tr.mine')).toContainText(name);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/liste-${info.project.name}.png` });
 
