@@ -507,9 +507,15 @@ Fremde Profile erscheinen in der Ansicht, die ihr Besitzer gewählt hat, dazu ei
   `server/profiles.ts`) geht nach jedem Spiel die Summe des Geräts und ersetzt dessen vorige. Meldet sich ein anderes Konto an, zählt für
   es nur, was ab da gespielt wird.
 - Sichtbar ist ein Profil nur für einen selbst (Standard, auch für Konten von vor dem Profil), für Freunde und Gruppenmitglieder oder auch
-  für alle am selben Online-Tisch. Gewählt wird beim Anlegen des Kontos (`AccountSetup`) und unter „Bearbeiten“. Für den Tisch
+  für alle am selben Online-Tisch. Gewählt wird beim Anlegen des Kontos und unter „Bearbeiten“. Für den Tisch
   meldet die App alle vier Minuten den Tischcode (`/liga/profil-tisch`). Der Server gibt nie Verlauf, Zeitpunkte oder Mitspieler heraus, und
   versteckte Erfolge, die der Betrachter selbst nicht hat, nur als Anzahl.
+
+## Konto anlegen
+
+`AccountSetup.tsx` erscheint überall, wo ein Spielerkonto nötig ist. Beim Anlegen wählt man Name, Wappen (aus den schon erreichten Erfolgen) und
+wer das Profil sieht. Danach steht der Anmeldecode groß da, mit „Kopieren“ und „Teilen“. Die letzte Seite lässt sich überspringen: Abgleich der
+Einstellungen, Benachrichtigungen und der Einladungscode eines Stammtischs.
 
 ## Freunde einladen
 

@@ -1,5 +1,5 @@
 import { type Browser, type Page, expect, test } from '@playwright/test';
-import { freshStart } from './helpers';
+import { createAccount, freshStart } from './helpers';
 
 /** Freunde einladen: Der Testserver kennt Konten, verschickt aber keine Benachrichtigungen; die Einladung erscheint in der App. */
 const serverUrl = 'http://127.0.0.1:8799';
@@ -27,7 +27,7 @@ test('Freundschaft anfragen, annehmen, einladen und mit einem Tippen am Tisch si
   for (const p of [anna, till]) {
     await openOnline(p);
     await p.getByRole('button', { name: 'Freunde', exact: true }).click();
-    await p.getByRole('button', { name: 'Konto anlegen' }).click();
+    await createAccount(p);
     await expect(p.getByLabel('Name des Spielerkontos')).toBeVisible();
   }
   await till.getByLabel('Name des Spielerkontos').fill(`anna ${tag}`);

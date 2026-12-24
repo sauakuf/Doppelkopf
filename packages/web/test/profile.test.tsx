@@ -161,7 +161,7 @@ describe('Profil auf dem Gerät', () => {
     expect(ownProfile().look.view).toBe('zettel');
     // Neues Konto: Die Auswahl beim Anlegen kommt mit dem ersten Abgleich an.
     const neu = { server: SERVER, ...(await l.createAccount('Neu')) };
-    startProfile(neu, 'freunde');
+    startProfile(neu, { audience: 'freunde' });
     saveAccount(neu);
     await syncProfile();
     befriend(l, neu, anna);

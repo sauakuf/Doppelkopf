@@ -8,7 +8,7 @@ import type { CompareRow } from '../saved-hands';
 import { deleteHand, handsAccount } from '../saved-hands-store';
 import { Dialog } from './Dialog';
 import { Select } from './Field';
-import { AccountSetup } from './LeagueView';
+import { AccountSetup } from './AccountSetup';
 
 /** Eine Zeile der Liste, für jedes Spiel gleich. */
 export interface HandRow {

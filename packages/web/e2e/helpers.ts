@@ -78,3 +78,10 @@ export async function playSkat(page: Page, done: () => Promise<boolean>, maxStep
   }
   expect(await done(), 'Spielende nicht erreicht').toBe(true);
 }
+
+/** Im offenen Dialog ein Spielerkonto anlegen und die Seiten danach überspringen. */
+export async function createAccount(p: Page) {
+  await p.getByRole('button', { name: 'Konto anlegen' }).click();
+  await p.getByRole('group', { name: 'Sichere deinen Anmeldecode' }).getByRole('button', { name: 'Weiter' }).click();
+  await p.getByRole('button', { name: 'Einrichtung abschließen' }).click();
+}
