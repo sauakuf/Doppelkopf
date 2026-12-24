@@ -7,9 +7,9 @@ import { serverBase } from '../error-report';
 import { loadOnline } from '../online-choice';
 import { type OwnedCard, type ProfileList, type ProfileLook, type ProfileViewKind, type PublicProfile, CARDS_MAX, addStats, bestFirst, erfolgOf, showcase } from '../profile';
 import { loadProfile, loadProfiles, ownProfile, ownedCards, profileAccount, setLook, syncProfile } from '../profile-store';
-import { AUDIENCE_TEXT, Choices } from './Choices';
+import { AUDIENCE_TEXT, Choices, EmblemPick } from './Choices';
 import { Dialog } from './Dialog';
-import { AccountSetup } from './LeagueView';
+import { AccountSetup } from './AccountSetup';
 import { Compare, Emblem, type Near, type ProfileData, ProfileBody } from './ProfileViews';
 
 const VIEW_TEXT: Record<ProfileViewKind, [name: string, text: string]> = {
@@ -168,14 +168,7 @@ function Edit({ data, account, onAccount, onChange, onDone }: { data: ProfileDat
       <Choices title="Ansicht" texts={VIEW_TEXT} value={look.view} onPick={(view) => onChange({ view })} />
       <h3 className="sub">Wappen</h3>
       {!cards.length && <p className="small">Wappen und Lieblingskarten wählst du aus deinen Erfolgen. Noch ist keiner dabei.</p>}
-      <div className="pf-pick" role="group" aria-label="Wappen">
-        {cards.map((c) => (
-          <button key={c.id} aria-pressed={c.id === emblem?.id} onClick={() => onChange({ emblem: c.id })}>
-            <Emblem card={c} />
-            {erfolgOf(c.id)!.name}
-          </button>
-        ))}
-      </div>
+      <EmblemPick cards={cards} chosen={emblem?.id ?? null} onPick={(id) => onChange({ emblem: id })} />
       {cards.length > 0 && (
         <>
           <h3 className="sub">Lieblingskarten</h3>
@@ -203,7 +196,7 @@ function Edit({ data, account, onAccount, onChange, onDone }: { data: ProfileDat
         server && (
           <details className="league-admin">
             <summary>Profil mit Freunden teilen</summary>
-            <AccountSetup serverUrl={server} suggestedName={loadOnline().name.trim()} onDone={onAccount} intro="Mit einem Spielerkonto ist dein Profil auf allen Geräten gleich, und Freunde können es ansehen. Es hat kein Passwort: Du bekommst einen Anmeldecode für weitere Geräte." />
+            <AccountSetup emblem={false} serverUrl={server} suggestedName={loadOnline().name.trim()} onDone={onAccount} intro="Mit einem Spielerkonto ist dein Profil auf allen Geräten gleich, und Freunde können es ansehen. Es hat kein Passwort: Du bekommst einen Anmeldecode für weitere Geräte." />
           </details>
         )
       )}

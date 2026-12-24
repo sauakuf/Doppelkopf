@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { freshStart } from './helpers';
+import { createAccount, freshStart } from './helpers';
 
 // Zugang wie in den Apps (anderer Ursprung als der Server, deshalb Prüfwert statt Cookie).
 const SERVER = 'http://127.0.0.1:8799';
@@ -54,7 +54,7 @@ test('Blätter des Tages verbunden: nach Doppelkopf und Skat weiter mit Schafkop
   await expect(dialog.getByText(/für dich/)).toBeVisible();
   const name = `V${info.project.name}${Date.now() % 1e6}`;
   await dialog.getByLabel('Name für das Konto').fill(name);
-  await dialog.getByRole('button', { name: 'Konto anlegen' }).click();
+  await createAccount(page);
   await expect(dialog.locator('tr.mine')).toContainText(name);
   await shot('schafkopf-liste');
 

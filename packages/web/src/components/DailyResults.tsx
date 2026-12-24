@@ -7,7 +7,7 @@ import { serverBase } from '../error-report';
 import { loadOnline } from '../online-choice';
 import { formatPoints } from '../points';
 import { Dialog } from './Dialog';
-import { AccountSetup } from './LeagueView';
+import { AccountSetup } from './AccountSetup';
 import { TextShareButton } from './Share';
 import { Select } from './Field';
 

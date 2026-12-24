@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fastBots, freshStart, playUntil } from './helpers';
+import { createAccount, fastBots, freshStart, playUntil } from './helpers';
 
 const SERVER = 'http://127.0.0.1:8799';
 
@@ -38,7 +38,7 @@ test('Blatt speichern, nochmal spielen und vergleichen; Revanche mit gleichem Bl
   const list = page.getByRole('dialog', { name: 'Gespeicherte Blätter' });
   await expect(list.locator('.hands-list li')).toHaveCount(1);
   await list.getByLabel('Name für das Konto').fill(`B${info.project.name}${Date.now() % 1e6}`);
-  await list.getByRole('button', { name: 'Konto anlegen' }).click();
+  await createAccount(page);
   await expect(list.getByLabel('Name für das Konto')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('doppelkopf.blaetter.v1'))).toBeNull();
   await expect(list.locator('.hands-list li')).toHaveCount(1);
