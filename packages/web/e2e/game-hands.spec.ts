@@ -44,6 +44,12 @@ for (const g of GAMES)
   test(`${g.name}: Revanche, Blatt speichern, nochmal spielen und vergleichen`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // Beim Schwimmen kann ein Spiel schon vor dem eigenen Zug enden (31 oder Feuer). Deshalb gibt es hier immer dieselben Karten.
+    if (g.id === 'schwimmen')
+      await page.addInitScript(() => {
+        const random = crypto.getRandomValues.bind(crypto);
+        crypto.getRandomValues = (a) => (a instanceof Uint32Array && a.length === 1 ? (a.fill(5), a) : random(a));
+      });
     const storage = Object.fromEntries(Object.entries(g.storage).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
     await freshStart(page, {}, { 'doppelkopf.game.v1': g.id, 'skat.prefs.v1': JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell' }), ...storage });
     const setup = page.getByRole('dialog');

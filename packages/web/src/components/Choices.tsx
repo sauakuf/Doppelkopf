@@ -1,5 +1,6 @@
-/** Auswahl aus Knöpfen mit Erklärung; dazu, wer das Spielerprofil sehen darf (beim Anlegen des Kontos und unter „Bearbeiten“). */
-import type { Audience } from '../profile';
+/** Auswahl aus Knöpfen mit Erklärung; dazu Wappen und wer das Spielerprofil sehen darf (beim Anlegen des Kontos und unter „Bearbeiten“). */
+import { type Audience, type OwnedCard, erfolgOf } from '../profile';
+import { Emblem } from './ProfileViews';
 
 export const AUDIENCE_TEXT: Record<Audience, [name: string, text: string]> = {
   ich: ['Nur ich', 'Andere sehen nur deinen Namen.'],
@@ -20,5 +21,19 @@ export function Choices<T extends string>({ title, texts, value, onPick }: { tit
         ))}
       </div>
     </>
+  );
+}
+
+/** Wappen aus den erreichten Karten wählen. */
+export function EmblemPick({ cards, chosen, onPick }: { cards: readonly OwnedCard[]; chosen: string | null; onPick: (id: string) => void }) {
+  return (
+    <div className="pf-pick" role="group" aria-label="Wappen">
+      {cards.map((c) => (
+        <button key={c.id} aria-pressed={c.id === chosen} onClick={() => onPick(c.id)}>
+          <Emblem card={c} />
+          {erfolgOf(c.id)!.name}
+        </button>
+      ))}
+    </div>
   );
 }
