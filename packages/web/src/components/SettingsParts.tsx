@@ -342,7 +342,7 @@ export function SyncSettings() {
   return (
     <>
       <Check checked={!off} onChange={(on) => setSyncOptions({ off: !on })}>
-        Dieselben Einstellungen auf allen Geräten
+        Dieselben Einstellungen und eigenen Hausregeln auf allen Geräten
       </Check>
       <Check checked={sizes} disabled={off} onChange={(on) => setSyncOptions({ sizes: on })}>
         Auch Schrift- und Kartengröße, Tisch und Handkarten

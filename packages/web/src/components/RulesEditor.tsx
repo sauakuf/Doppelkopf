@@ -1,9 +1,9 @@
 import { type PflichtsoloMode, type Rank, type RuleSet, SCHWEIN_LEVELS, SOLO_KINDS } from '@doppelkopf/engine';
-import { useState } from 'react';
 import { SOLO_LABEL } from '../labels';
 import { Check, Select, labelled } from './Field';
 import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withRematch, withRevoke } from '../rules';
-import { OWN_NAME_MAX, addOwnRules, loadOwnRules, ownRulesOf, saveOwnRules, type OwnRules } from '../own-rules';
+import { rulesForSet } from '../own-rules';
+import { RuleSetBar } from './RuleSetBar';
 
 const RANK_LABEL: Partial<Record<Rank, string>> = { A: 'Karo Ass', '10': 'Karo 10', K: 'Karo König', '9': 'Karo 9' };
 const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
@@ -12,15 +12,9 @@ const SCHWEIN_RANKS: Rank[] = ['A', '10', 'K', '9'];
 /** Regelwahl beim Anlegen einer Runde: Vorlage plus aufklappbarer Editor. */
 export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r: RuleSet) => void }) {
   const preset = presetOf(rules);
-  // Eigene Regelsets (auf diesem Gerät gespeichert).
-  const [own, setOwn] = useState<OwnRules[]>(loadOwnRules);
-  const mine = preset ? null : ownRulesOf(rules, own);
-  const [naming, setNaming] = useState<null | { mode: 'neu' | 'umbenennen'; name: string }>(null);
-  const keep = { winChancePlayers: rules.winChancePlayers ?? [], tipsPlayers: rules.tipsPlayers ?? [] };
-  const store = (list: OwnRules[]) => {
-    setOwn(list);
-    saveOwnRules(list);
-  };
+  const errors = ruleErrors(rules);
+  /** Andere Regeln übernehmen; wer Gewinnchance und Tipps sieht, bleibt. */
+  const use = (r: RuleSet) => onChange({ ...structuredClone(r), winChancePlayers: rules.winChancePlayers ?? [], tipsPlayers: rules.tipsPlayers ?? [] });
   const set = <K extends keyof RuleSet>(key: K, value: RuleSet[K]) => onChange({ ...rules, [key]: value });
   const check = (key: keyof RuleSet, label: string, disabled = false, hint?: string) => (
     <Check checked={rules[key] as boolean} disabled={disabled} hint={hint} onChange={(on) => set(key, on as never)}>
@@ -29,7 +23,6 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
   );
   const setAllSoli = (on: boolean) => set('soli', Object.fromEntries(SOLO_KINDS.map((k) => [k, on])) as RuleSet['soli']);
   const pflicht: 'aus' | PflichtsoloMode = rules.pflichtsolo ? rules.pflichtsoloMode : 'aus';
-  const errors = ruleErrors(rules);
   const activeLevels = rules.maxSchwein ? SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1) : [];
 
   return (
@@ -37,13 +30,10 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
       <label className="field">
         Vorlage
         <select
-          value={preset ?? (mine ? `own-${mine.n}` : 'eigene')}
+          value={preset ?? 'eigene'}
           onChange={(e) => {
             const p = PRESETS.find((x) => x.id === e.target.value);
-            const o = own.find((x) => `own-${x.n}` === e.target.value);
-            const src = p?.rules ?? o?.rules;
-            if (src) onChange({ ...structuredClone(src), ...keep });
-            setNaming(null);
+            if (p) use(p.rules);
           }}
         >
           {PRESETS.map((p) => (
@@ -51,69 +41,11 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
               {p.name}
             </option>
           ))}
-          {own.length > 0 && (
-            <optgroup label="Meine Regeln">
-              {own.map((o) => (
-                <option key={o.n} value={`own-${o.n}`}>
-                  {o.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {!preset && !mine && <option value="eigene">Abgewandelt (nicht gespeichert)</option>}
+          {!preset && <option value="eigene">Eigene Regeln</option>}
         </select>
       </label>
-      <p className="small">
-        {preset
-          ? PRESETS.find((p) => p.id === preset)!.text
-          : mine
-            ? `Dein gespeichertes Regelset Nr. ${mine.n}. Andere sehen es online als „… Hausregeln ${mine.n}“.`
-            : 'Abgewandelt. Speichere es als eigenes Regelset oder wähle eine Vorlage, um zu ihr zurückzukehren.'}
-      </p>
-      {naming ? (
-        <div className="row own-rules">
-          <input
-            type="text"
-            maxLength={OWN_NAME_MAX}
-            autoFocus
-            aria-label="Name des Regelsets"
-            value={naming.name}
-            onChange={(e) => setNaming({ ...naming, name: e.target.value })}
-          />
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              if (naming.mode === 'neu') store(addOwnRules(own, naming.name, rules));
-              else if (mine) store(own.map((x) => (x.n === mine.n ? { ...x, name: naming.name.trim().slice(0, OWN_NAME_MAX) || x.name } : x)));
-              setNaming(null);
-            }}
-          >
-            Speichern
-          </button>
-          <button type="button" onClick={() => setNaming(null)}>
-            Abbrechen
-          </button>
-        </div>
-      ) : (
-        <div className="row own-rules">
-          {!mine && errors.length === 0 && (
-            <button type="button" onClick={() => setNaming({ mode: 'neu', name: `Meine Hausregeln ${Math.max(0, ...own.map((x) => x.n)) + 1}` })}>
-              Als eigene Regeln speichern
-            </button>
-          )}
-          {mine && (
-            <>
-              <button type="button" onClick={() => setNaming({ mode: 'umbenennen', name: mine.name })}>
-                Umbenennen
-              </button>
-              <button type="button" onClick={() => store(own.filter((x) => x.n !== mine.n))}>
-                Löschen
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      {preset && <p className="small">{PRESETS.find((p) => p.id === preset)!.text}</p>}
+      <RuleSetBar game="doppelkopf" rules={rules} clean={(raw) => rulesForSet(raw as RuleSet)} onApply={use} preset={!!preset} invalid={errors.length > 0} />
       <label className="field">
         Pflichtsolo
         <Select value={pflicht} options={labelled(keysOf(PFLICHT_LABEL), PFLICHT_LABEL)} onChange={(v) => onChange(v === 'aus' ? { ...rules, pflichtsolo: false } : { ...rules, pflichtsolo: true, pflichtsoloMode: v })} />
