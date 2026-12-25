@@ -1,8 +1,10 @@
+import { SEATS } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { announcementLabel, bonnLabel, partyLabel } from '../labels';
 import { contractLabel, nameOf } from '../table-info';
+import { passedReservation } from './Seats';
 
-/** Oben links: wer in diesem Spiel was an- oder abgesagt hat. */
+/** Oben links: was gespielt wird, wessen Vorbehalt überstimmt ist und wer was an- oder abgesagt hat. */
 export function AnnounceLog({ table }: { table: Table }) {
   const g = table.game;
   return (
@@ -13,6 +15,11 @@ export function AnnounceLog({ table }: { table: Table }) {
         <p className="kind">{contractLabel(g.contract, (s) => nameOf(table, s))}</p>
       )}
       {g.bonn && <p className="kind">{bonnLabel(g.bonn, (s) => nameOf(table, s))}</p>}
+      {SEATS.filter((s) => passedReservation(g, s) === 'Vorbehalt').map((s) => (
+        <p key={s} className="passed">
+          <b>{nameOf(table, s)}</b> Vorbehalt <span>(überstimmt)</span>
+        </p>
+      ))}
       {g.config.rules.armutShowTrumpBack && g.contract?.type === 'armut' && g.contract.returnedTrumps !== undefined && (
         <p className="small">Zurückgegeben: {g.contract.returnedTrumps > 0 ? 'mit Trumpf' : 'ohne Trumpf'}</p>
       )}

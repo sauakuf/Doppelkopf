@@ -1673,3 +1673,33 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .dialog .pf-pick button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 700; }
 [data-profile='kontrast'] .pf-id { border: 2px solid #000; }
 [data-profile='kontrast'] .pf-id-head { background: #000; color: #ffd60a; }
+
+/* Vorbehalte: Schild am Spieler, Zeile in der Ansagenliste und Übersicht in der Tischmitte */
+.badge.vb { background: transparent; border: 1px dashed var(--accent); }
+.replay .badge.quiet, .replay .badge.vb { color: #221d14; }
+.log .passed { margin: 0 0 4px; }
+.log .passed span { color: var(--muted); }
+button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-width: 100%; padding: 10px 14px; font: inherit; color: inherit; text-align: left; cursor: pointer; animation: pop 0.35s ease-out; }
+.noanim button.res-summary { animation: none; }
+.res-summary strong { font: 700 1.25rem/1.1 'Alegreya SC', Georgia, serif; color: var(--accent); }
+.res-summary .line { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+@media (prefers-reduced-motion: reduce) { button.res-summary { animation: none; } }
+@media (max-width: 600px) {
+  /* Die Liste nutzt die ganze Breite, damit sie den Tisch nicht nach unten schiebt. */
+  .log { max-width: none; justify-self: stretch; gap: 0 8px; }
+  .log .passed { margin: 0; }
+  .opp.left .seatinfo .badge.vb, .opp.right .seatinfo .badge.vb { padding: 1px 3px; font-size: min(0.75rem, 3.2vw); }
+}
+
+/* Schwein-Bilder: auf dem Handy kurz in der Einblendung, sonst bis zum Spielende oben links zwischen Ansagen und oberem
+ * Gegner. Höhe 0: Das Bild ragt in den freien Platz darunter und verschiebt den Tisch nicht. */
+.pig-flash { display: block; width: min(36vw, 26vh, 160px); aspect-ratio: 1; object-fit: cover; margin: 0 auto 10px; border-radius: 10px; }
+.pig-corner { display: none; }
+@media (min-width: 601px) and (min-height: 501px) {
+  .pig-flash { display: none; }
+  .pig-corner { grid-area: top; place-self: start; display: flex; flex-wrap: wrap; gap: 6px; width: min(20%, 150px); height: 0; }
+  .pig-corner img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35); animation: land 0.28s ease-out; }
+  .pig-corner.many img { width: calc(50% - 3px); }
+}
+.noanim .pig-corner img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pig-corner img { animation: none; } }

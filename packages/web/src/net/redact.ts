@@ -71,7 +71,7 @@ function publicParty(g: GameState, seat: Seat): GameState['parties'][number] {
 }
 
 /** Wer den Vertrag gemeldet hat, soweit er einen Sitz nennt. */
-function winnerOf(c: NonNullable<GameState['contract']>): Seat | null {
+export function winnerOf(c: NonNullable<GameState['contract']>): Seat | null {
   if (c.type === 'solo') return c.soloist;
   if (c.type === 'armut') return c.poor;
   if (c.type === 'hochzeit') return c.hochzeiter;
