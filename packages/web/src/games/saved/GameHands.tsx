@@ -4,6 +4,7 @@
  */
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MuteButton } from '../../components/HeaderTools';
+import { usePause } from '../../components/Pause';
 import { Dialog } from '../../components/Dialog';
 import { CompareDialog, CompareTrickCards, HandList } from '../../components/HandParts';
 import { shortDate } from '../../format';
@@ -46,6 +47,7 @@ const day = (t: number) => shortDate(new Date(t).toISOString());
 export function GameHands<T, A>({ game, onExit }: { game: HandTable<T, A>; onExit: () => void }) {
   const [view, setView] = useState<View>({ at: 'liste' });
   const [{ cardSize, deck }] = useSkatPrefs();
+  const { paused: onBreak, pauseButton } = usePause();
   const { kind } = game;
   const load = useCallback(async () => {
     const { hands, error } = await listHands<GameHand, GameHandSummary>(kind, summarizeHand);
@@ -60,12 +62,13 @@ export function GameHands<T, A>({ game, onExit }: { game: HandTable<T, A>; onExi
         <div className="tools">
           {view.at === 'spiel' && <button onClick={onList}>Zurück zur Liste</button>}
           <button onClick={onExit}>Zurück zum Tisch</button>
+          {view.at === 'spiel' && pauseButton}
           <MuteButton />
         </div>
       </header>
       {view.at === 'liste' && <HandList load={load} open={loadHand<GameHand>} onExit={onExit} onOpen={(at, hand) => setView({ at, hand })} onReplay={(hand) => setView({ at: 'ansehen', hand })} />}
       {view.at === 'ansehen' && <WatchHand hand={view.hand} deck={deck} onClose={onList} />}
-      {view.at === 'spiel' && <PlayHand game={game} hand={view.hand} deck={deck} onList={onList} onDone={(hand) => setView({ at: 'vergleich', hand })} />}
+      {view.at === 'spiel' && <PlayHand game={game} hand={view.hand} deck={deck} onBreak={onBreak} onList={onList} onDone={(hand) => setView({ at: 'vergleich', hand })} />}
       {view.at === 'vergleich' && <Compare game={game} hand={view.hand} deck={deck} onList={onList} onPlay={() => setView({ at: 'spiel', hand: view.hand })} />}
     </div>
   );
@@ -77,7 +80,7 @@ function WatchHand({ hand, deck, onClose }: { hand: Hand; deck: SkatDeck; onClos
   return <GameReplay hand={h} title={`Spiel vom ${day(hand.t)}`} onClose={onClose} />;
 }
 
-function PlayHand<T, A>({ game, hand, deck, onList, onDone }: { game: HandTable<T, A>; hand: Hand; deck: SkatDeck; onList: () => void; onDone: (h: Hand) => void }) {
+function PlayHand<T, A>({ game, hand, deck, onBreak, onList, onDone }: { game: HandTable<T, A>; hand: Hand; deck: SkatDeck; onBreak: boolean; onList: () => void; onDone: (h: Hand) => void }) {
   const h = hand.game;
   const kit = KITS[h.kind];
   const [ready, setReady] = useState(false);
@@ -90,7 +93,7 @@ function PlayHand<T, A>({ game, hand, deck, onList, onDone }: { game: HandTable<
     return { table: kit.table(h.start, h.names, h.names.map((_, i) => (game.levels.includes(h.levels[i] ?? '') ? h.levels[i]! : strong)), seedOf(hand.id)), actions: [] };
   });
   const act = (a: A) => setState((s) => ({ table: kit.act(s.table, a), actions: [...s.actions, a as unknown as Move] }));
-  const paused = !ready || (prefs.speech && prefs.speechWait && speaking);
+  const paused = !ready || onBreak || (prefs.speech && prefs.speechWait && speaking);
   const script = (s: typeof state) => scriptedMove(h, s.table, s.actions) as A | null;
   useBotLoop(
     state,
@@ -121,7 +124,7 @@ function PlayHand<T, A>({ game, hand, deck, onList, onDone }: { game: HandTable<
   return (
     <>
       {error && <p className="small error">Versuch nicht gespeichert: {error}</p>}
-      {game.board({ table: state.table, opponent: h.names[1]!, act, onNext: () => done.current && onDone(done.current), deck, paused: !ready, single: { title: `Gespeichertes Blatt vom ${day(hand.t)}`, endLabel: 'Mit damals vergleichen' } })}
+      {game.board({ table: state.table, opponent: h.names[1]!, act, onNext: () => done.current && onDone(done.current), deck, paused: !ready || onBreak, single: { title: `Gespeichertes Blatt vom ${day(hand.t)}`, endLabel: 'Mit damals vergleichen' } })}
       {!ready && (
         <Dialog title="Nochmal spielen" onClose={onList}>
           <p>Du bekommst dieselben Karten auf demselben Platz wie am {day(hand.t)}.</p>

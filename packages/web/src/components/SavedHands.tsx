@@ -13,6 +13,7 @@ import { useTable } from '../useTable';
 import { Dialog } from './Dialog';
 import { CompareDialog, CompareTrickCards, HandList } from './HandParts';
 import { GameScreen } from './GameScreen';
+import { usePause } from './Pause';
 
 const load = async () => {
   const { hands, error } = await listHands<SharedGame, HandSummary>('doppelkopf', summarize);
@@ -32,7 +33,8 @@ function PlayHand({ hand, prefs, onList, onDone }: { hand: SavedHand; prefs: Pre
   const [ready, setReady] = useState(false);
   // Für Menschen von damals spielt ein starker Computer, sobald es anders läuft.
   const [start] = useState(() => tableFromShared({ ...hand.game, levels: hand.game.levels.map((l) => l ?? 'schwer') }, 'start'));
-  const ctl = useTable(() => start, { blockMs: prefs.blockSeconds * 1000, reveal: prefs.notifyVisual, paused: !ready, persist: false, botSeed: seedOf(hand.id), script: hand.game.actions });
+  const { paused: onBreak, pauseButton } = usePause();
+  const ctl = useTable(() => start, { blockMs: prefs.blockSeconds * 1000, reveal: prefs.notifyVisual, paused: !ready || onBreak, persist: false, botSeed: seedOf(hand.id), script: hand.game.actions });
   const { game } = ctl.table;
   const done = useRef<SavedHand | null>(null);
   const [error, setError] = useState('');
@@ -48,8 +50,13 @@ function PlayHand({ hand, prefs, onList, onDone }: { hand: SavedHand; prefs: Pre
       <GameScreen
         ctl={ctl}
         prefs={prefs}
-        paused={!ready}
-        tools={<button onClick={onList}>Zurück zur Liste</button>}
+        paused={!ready || onBreak}
+        tools={
+          <>
+            <button onClick={onList}>Zurück zur Liste</button>
+            {pauseButton}
+          </>
+        }
         notes={error ? <span>Versuch nicht gespeichert: {error}</span> : undefined}
         onNewRound={onList}
         daily={{ title: `Gespeichertes Blatt vom ${shortDate(new Date(hand.t).toISOString())}`, endLabel: 'Mit damals vergleichen', onGameEnd: () => done.current && onDone(done.current), saved: true }}

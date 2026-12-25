@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react';
-import { type GameState, type Seat, cardId, cardLabel, dealerOf, knownParty, sortHand } from '@doppelkopf/engine';
+import { type ReactNode, useContext } from 'react';
+import { type GameState, type Party, type Seat, cardId, cardLabel, dealerOf, knownParty, sortHand } from '@doppelkopf/engine';
 import { LEVEL_LABEL } from './Setup';
 import { type Table, levelOf, levelTargets } from '../useTable';
 import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
 import { LevelMenu } from './LevelMenu';
 import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
 import { SeatEmoji } from './Emojis';
+import { PartyMark, partyClass } from './PartyMark';
+import { PrefsCtx } from '../prefs-context';
 import { winnerOf } from '../net/redact';
 import { isSpectator } from '../table-logic';
 import { POS, backSrc, bottomSeat, cardSrc, isOpenSeat, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
@@ -47,11 +49,16 @@ export function ReservationBadge({ g, seat }: { g: GameState; seat: Seat }) {
   return said && <span className={`badge ${said === 'gesund' ? 'quiet' : 'vb'}`}>{said}</span>;
 }
 
-export function Badges({ g, seat, viewer, spectator = false }: { g: GameState; seat: Seat; viewer: Seat; spectator?: boolean }) {
-  // Zuschauer bekommen schon genau die Parteien geschickt, die sie sehen dürfen.
-  const party = spectator ? (g.parties[seat] ?? null) : knownParty(g, viewer, seat);
-  const anns = g.announcements.filter((a) => a.seat === seat);
-  const both = new Set(g.announcements.map((a) => a.party)).size > 1;
+/** Partei, soweit der Betrachter sie kennt. Zuschauer bekommen schon genau die Parteien geschickt, die sie sehen dürfen. */
+const partyOf = (g: GameState, seat: Seat, viewer: Seat, spectator: boolean): Party | null => (spectator ? (g.parties[seat] ?? null) : knownParty(g, viewer, seat));
+
+/** Haben beide Parteien angesagt, zeigt die Nummer die Reihenfolge. */
+const orderOf = (g: GameState, a: GameState['announcements'][number]): string => (new Set(g.announcements.map((x) => x.party)).size > 1 ? `${g.announcements.indexOf(a) + 1}.` : '');
+
+/** `marked`: Partei und Ansagen stehen schon als Schild oder Siegel am Namen, hier nur noch alles Weitere. */
+export function Badges({ g, seat, viewer, marked = false }: { g: GameState; seat: Seat; viewer: Seat; marked?: boolean }) {
+  const party = marked ? null : partyOf(g, seat, viewer, false);
+  const anns = marked ? [] : g.announcements.filter((a) => a.seat === seat);
   const leadSeat = leadSeatOf(g);
   const beforeFirstCard = g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0 && g.phase !== 'finished';
   return (
@@ -60,8 +67,7 @@ export function Badges({ g, seat, viewer, spectator = false }: { g: GameState; s
       {party && g.phase !== 'reservations' && !anns.some((a) => a.level === 're-kontra') && <span className={`badge ${party}`}>{partyLabel(party)}</span>}
       {anns.map((a, i) => (
         <span key={i} className="badge said">
-          {/* Haben beide Parteien angesagt, zeigt die Nummer die Reihenfolge. */}
-          {`${announcementLabel(a.level, a.party)}!${both ? `\u00a0${g.announcements.indexOf(a) + 1}.` : ''}`}
+          {[announcementLabel(a.level, a.party), orderOf(g, a)].filter(Boolean).join('\u00a0')}
         </span>
       ))}
       {beforeFirstCard && seat === leadSeat && <span className="badge lead">kommt raus</span>}
@@ -76,25 +82,36 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
   const won = g.tricks.filter((t) => t.winner === seat);
   const showTricks = g.config.rules.showTrickCount !== false;
   const showEyes = g.config.rules.showLiveEyes === true;
+  const { partyStyle } = useContext(PrefsCtx);
+  // Während der Vorbehalte und beim Neugeben gibt es noch keine Parteien.
+  const shown = g.phase !== 'reservations' && !!g.contract && g.contract.type !== 'geschmissen';
+  const party = partyOf(g, seat, table.human, isSpectator(table));
+  // Am Namen steht nur die höchste Absage, sie schließt die früheren ein; alle stehen in der Liste „Ansagen“.
+  const last = g.announcements.filter((a) => a.seat === seat).at(-1);
+  const said = !!last;
+  const call = last && { text: last.level === 're-kontra' ? '' : announcementLabel(last.level, last.party), order: orderOf(g, last) };
   return (
-    <div className={`seatinfo ${active ? 'active' : ''}`}>
-      <strong>{nameOf(table, seat)}</strong>
-      <SeatEmoji player={table.next.seatPlayers[seat]} />
-      {canPick ? (
-        <LevelMenu name={nameOf(table, seat)} level={levelOf(table, seat)} pending={table.pendingLevels?.[player]} levels={BOT_LEVELS} labels={LEVEL_LABEL} onPick={(l) => onLevel!(player, l)} />
-      ) : (
-        seat !== table.human && table.session.players[player]?.level && <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
-      )}
-      {/* Ab 5 am Tisch gibt jemand, der aussetzt (steht in der Kopfzeile). */}
-      {table.session.players.length <= 4 && g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
-      {(showTricks || (showEyes && seat === table.human && won.length > 0)) && (
-        <span className="tricks">
-          {showTricks && `${won.length} ${won.length === 1 ? 'Stich' : 'Stiche'}`}
-          {showTricks && showEyes && seat === table.human && won.length > 0 && ' · '}
-          {showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Punkte`}
-        </span>
-      )}
-      <Badges g={g} seat={seat} viewer={table.human} spectator={isSpectator(table)} />
+    <div className={`seatinfo${active ? ' active' : ''}${shown ? ` ${partyClass(partyStyle, party, said)}` : ''}`}>
+      {shown && <PartyMark look={partyStyle} party={party} said={said} call={call} />}
+      <span className="seat-body">
+        <strong>{nameOf(table, seat)}</strong>
+        <SeatEmoji player={table.next.seatPlayers[seat]} />
+        {canPick ? (
+          <LevelMenu name={nameOf(table, seat)} level={levelOf(table, seat)} pending={table.pendingLevels?.[player]} levels={BOT_LEVELS} labels={LEVEL_LABEL} onPick={(l) => onLevel!(player, l)} />
+        ) : (
+          seat !== table.human && table.session.players[player]?.level && <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
+        )}
+        {/* Ab 5 am Tisch gibt jemand, der aussetzt (steht in der Kopfzeile). */}
+        {table.session.players.length <= 4 && g.config.dealer === seat && <span className="dealer" title="Geber">G</span>}
+        {(showTricks || (showEyes && seat === table.human && won.length > 0)) && (
+          <span className="tricks">
+            {showTricks && `${won.length} ${won.length === 1 ? 'Stich' : 'Stiche'}`}
+            {showTricks && showEyes && seat === table.human && won.length > 0 && ' · '}
+            {showEyes && seat === table.human && won.length > 0 && `${won.reduce((s, t) => s + t.eyes, 0)} Punkte`}
+          </span>
+        )}
+        <Badges g={g} seat={seat} viewer={table.human} marked />
+      </span>
     </div>
   );
 }

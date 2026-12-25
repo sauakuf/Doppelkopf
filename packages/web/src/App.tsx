@@ -7,6 +7,7 @@ import { PrefsCtx, PrefsUpdateCtx } from './prefs-context';
 import { loadArchive, loadTable } from './persist';
 import { setOnlineTable } from './pwa';
 import { GameScreen } from './components/GameScreen';
+import { usePause } from './components/Pause';
 import { Setup } from './components/Setup';
 import { ShareOrImport } from './components/Share';
 import { LearnDialog } from './components/LearnDialog';
@@ -95,10 +96,11 @@ export default function App() {
   };
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
   const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!link;
+  const { paused: onBreak, pauseButton } = usePause();
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     reveal: prefs.notifyVisual,
-    paused: dialogs || !!inTutorial || !!daily || inHands || !!online || game !== 'doppelkopf',
+    paused: dialogs || onBreak || !!inTutorial || !!daily || inHands || !!online || game !== 'doppelkopf',
   });
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
@@ -179,10 +181,11 @@ export default function App() {
       ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === true ? undefined : inTutorial} />
       ) : (
-        <GameScreen ctl={ctl} prefs={prefs} paused={dialogs} tools={
+        <GameScreen ctl={ctl} prefs={prefs} paused={dialogs || onBreak} tools={
             <>
               {switchBtn}
               {early && tutorialBtn}
+              {pauseButton}
             </>
           }
           menu={menu} shareInMenu={false} onNewRound={() => setSetupOpen(true)} />

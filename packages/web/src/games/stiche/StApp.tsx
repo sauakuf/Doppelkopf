@@ -7,6 +7,7 @@ import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { canRematch, coursePlan, matchFinished, topCards } from '@doppelkopf/stiche-engine';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { usePause } from '../../components/Pause';
 import { PlayOn } from '../../components/PlayOn';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { PrefsCtx } from '../../prefs-context';
@@ -52,6 +53,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
   };
   // Ohne laufende Partie gleich die Einstellungen zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && open === null && !practice);
+  const { paused: onBreak, pauseButton } = usePause();
   const shown = table ?? nextMatch();
   if (inHands)
     return (
@@ -67,6 +69,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Punkteblatt</button>}
+          {pauseButton}
           <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
@@ -89,8 +92,8 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
           </GearMenu>
         </div>
       </header>
-      {practice && <StPractice tempo={TEMPO_FACTOR[gamePrefs.tempo]} paused={paused || open !== null} onExit={() => setPractice(false)} />}
-      {table && !practice && <LocalTable table={table} setTable={setTable} paused={paused || setup || open !== null} tempo={TEMPO_FACTOR[gamePrefs.tempo]} tips={gamePrefs.tips} onNew={() => setOpen('setup')} onSheet={() => setOpen('sheet')} />}
+      {practice && <StPractice tempo={TEMPO_FACTOR[gamePrefs.tempo]} paused={paused || onBreak || open !== null} onExit={() => setPractice(false)} />}
+      {table && !practice && <LocalTable table={table} setTable={setTable} paused={paused || onBreak || setup || open !== null} tempo={TEMPO_FACTOR[gamePrefs.tempo]} tips={gamePrefs.tips} onNew={() => setOpen('setup')} onSheet={() => setOpen('sheet')} />}
       {open === 'rules' && (
         <StRules
           rules={shown.rules}

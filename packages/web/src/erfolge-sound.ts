@@ -2,8 +2,8 @@ import type { Rarity } from './erfolge';
 import { audio, isMuted } from './notify';
 
 /**
- * Klänge für neue Erfolge, im Gerät erzeugt: je seltener die Karte, desto größer. Alle in C-Dur; ab „selten“ kommen
- * Bläser dazu, ab „episch“ ein Anlauf und ein Schlag, bei „legendär“ die Folge As–B–C.
+ * Klänge für neue Erfolge, im Gerät erzeugt: je seltener die Karte, desto größer. Alle in C-Dur; bei „selten“ folgt
+ * auf die Glöckchen ein Glitzern, ab „episch“ kommen Bläser, ein Anlauf und ein Schlag dazu, bei „legendär“ die Folge As–B–C.
  */
 type Ctx = BaseAudioContext;
 
@@ -44,6 +44,24 @@ function brass(ctx: Ctx, out: AudioNode, notes: readonly number[], t: number, du
   f.frequency.exponentialRampToValueAtTime(500, t + dur);
   f.connect(envelope(ctx, out, t, dur, vol / Math.sqrt(notes.length), 0.035));
   for (const n of notes) for (const d of [-7, 6]) osc(ctx, f, 'sawtooth', hz(n), t, dur, d);
+}
+
+/** Feines Glitzern: hohe, reine Töne, die nach oben laufen und dabei leiser werden. */
+function shimmer(ctx: Ctx, out: AudioNode, notes: readonly number[], t: number): void {
+  notes.forEach((n, i) => osc(ctx, envelope(ctx, out, t + i * 0.06, 0.55, 0.15 - i * 0.011), 'sine', hz(n), t + i * 0.06, 0.55));
+}
+
+/** Weicher Akkord wie von leisen Streichern, der langsam an- und ausklingt. */
+function strings(ctx: Ctx, out: AudioNode, notes: readonly number[], t: number, dur: number, vol: number, attack: number): void {
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 1500;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol / Math.sqrt(notes.length), t + attack);
+  g.gain.setTargetAtTime(0, t + attack + dur * 0.25, dur * 0.22);
+  f.connect(g).connect(out);
+  for (const n of notes) for (const d of [-9, 0, 8]) osc(ctx, f, d ? 'triangle' : 'sine', hz(n), t, dur * 1.6, d);
 }
 
 const noises = new WeakMap<Ctx, AudioBuffer>();
@@ -114,7 +132,8 @@ export function scheduleErfolg(ctx: Ctx, dest: AudioNode, rarity: Rarity, t: num
   if (rarity === 'rare') {
     const out = hall(ctx, limit, 1.4, 0.35);
     run(out, [72, 76, 79, 84, 88], t, 0.07, 1, 0.16);
-    return brass(ctx, out, [48, 60, 64, 67], t + 0.28, 1.2, 0.16, 2200);
+    shimmer(ctx, out, [91, 96, 93, 100, 96, 103, 100, 108], t + 0.36);
+    return strings(ctx, out, [60, 67, 72], t + 0.3, 1, 0.07, 0.15);
   }
   if (rarity === 'epic') {
     const out = hall(ctx, limit, 1.9, 0.4);

@@ -7,6 +7,7 @@ import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { Select } from '../../components/Field';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { usePause } from '../../components/Pause';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
@@ -42,7 +43,8 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
     writeFlag(RULES_SEEN, true);
     setOpen(null);
   };
-  const waiting = paused || open !== null || inHands || practice;
+  const { paused: onBreak, pauseButton } = usePause();
+  const waiting = paused || onBreak || open !== null || inHands || practice;
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), rommeComputerMove, (a) => setTable((t) => t && rommeAct(t, a)), (t) => rommeDelay(t) * TEMPO_FACTOR[prefs.tempo]);
 
@@ -60,6 +62,7 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
+          {pauseButton}
           <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
@@ -81,7 +84,7 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
           </GearMenu>
         </div>
       </header>
-      {practice && <RommePractice tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || open !== null} onExit={() => setPractice(false)} />}
+      {practice && <RommePractice tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || onBreak || open !== null} onExit={() => setPractice(false)} />}
       {table && !practice && (
         <RommeBoard
           table={table}
