@@ -165,3 +165,47 @@ test('Der Link zum Stammtisch gilt auch, wenn niemand da ist; ohne Konto ist man
   await room.getByRole('button', { name: 'Spiel starten' }).click();
   await expect(guest.locator('.online-chip')).toContainText(code);
 });
+
+test('Eigenes Regelset: speichern und am Stammtisch mit einem Tipp vorschlagen', async ({ browser }) => {
+  const id = `${test.info().project.name.slice(0, 1)}${Date.now().toString(36).slice(-5)}`;
+  const till = await newPage(browser);
+  const anna = await newPage(browser);
+  await till.getByLabel('Menü und Einstellungen').click();
+  await till.getByRole('button', { name: 'Neue Runde' }).click();
+  const setup = till.getByRole('dialog', { name: 'Neue Runde' });
+  for (const [rule, name] of [['Bockrunden', 'Freitagsrunde'], ['Hochzeit', 'Bei Oma']] as const) {
+    if (!(await setup.getByLabel(rule).first().isVisible())) await setup.getByText('Regeln anpassen').click();
+    await setup.getByRole('checkbox', { name: new RegExp(`^${rule}`) }).click();
+    await setup.getByRole('button', { name: 'Als eigene Regeln speichern' }).click();
+    await setup.getByLabel('Name des Regelsets').fill(name);
+    await till.keyboard.press('Enter');
+    await expect(setup.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await setup.getByRole('button', { name: 'Freitagsrunde', exact: true }).click();
+  await expect(setup.getByRole('checkbox', { name: /^Hochzeit/ })).toBeChecked();
+  await setup.getByRole('button', { name: 'Freitagsrunde', exact: true }).scrollIntoViewIfNeeded();
+  expect(await setup.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  await shot(till, 'regelsets-neue-runde');
+  await setup.getByRole('button', { name: 'Abbrechen' }).last().click();
+
+  let dlg = await signUp(till, `Theo ${id}`);
+  await dlg.getByLabel('Name des Stammtischs').fill('Regelrunde');
+  await dlg.getByRole('button', { name: 'Anlegen' }).click();
+  const code = (await dlg.locator('.stammtische code').textContent())!;
+  await dlg.getByRole('button', { name: /Hineingehen/ }).click();
+  dlg = await signUp(anna, `Alma ${id}`);
+  await dlg.getByLabel('Code des Stammtischs').fill(code);
+  await dlg.getByRole('button', { name: 'Beitreten' }).click();
+  await dlg.getByRole('button', { name: /Hineingehen/ }).click();
+  const room = till.getByRole('dialog', { name: 'Regelrunde' });
+  const annaRoom = anna.getByRole('dialog', { name: 'Regelrunde' });
+  await expect(room.locator('.lobby li')).toHaveCount(2);
+  await shot(till, 'regelsets-stammtisch');
+  await room.getByRole('button', { name: 'Freitagsrunde' }).click();
+  await expect(annaRoom.getByText(/Hausregeln „Freitagsrunde“/)).toBeVisible();
+  await expect(annaRoom.getByText(/^Bockrunden/)).toBeVisible();
+  await shot(anna, 'regelsets-abstimmung');
+  await annaRoom.getByRole('button', { name: 'Dafür' }).click();
+  await expect(room.getByRole('button', { name: 'Freitagsrunde' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(annaRoom.getByText(/4 Runden .* Hausregeln „Freitagsrunde“/)).toBeVisible();
+});

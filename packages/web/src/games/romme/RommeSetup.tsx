@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { Check, Select, labelled } from '../../components/Field';
 import { RematchCheck } from '../../components/Rematch';
+import { RuleSetBar } from '../../components/RuleSetBar';
 import { readJson, writeJson } from '../../storage';
 import { RommeRulesText } from './RommeRulesHelp';
 import { type RommeLevel, ROMME_LEVELS } from './bot';
 import { FIRST_MELDS, JOKERS, ROMME_PLAYERS, type RommeRules } from './engine';
-import { type RommeOptions, ROMME_GAMES, sanitizeRommeOptions } from './romme-table';
+import { type RommeOptions, ROMME_GAMES, sanitizeRommeOptions, sanitizeRommeRules } from './romme-table';
 
 export const ROMME_LEVEL_LABEL: Record<RommeLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
 
@@ -39,6 +40,7 @@ export function RommeOptionsFields({ o, humans, onChange }: { o: RommeOptions; h
         <Select value={o.games} options={ROMME_GAMES.map((n) => [n, n === 0 ? 'ohne Ende' : String(n)])} onChange={(games) => set({ games })} />
       </label>
       <h3 className="sub">Regeln</h3>
+      <RuleSetBar game="romme" rules={r} clean={sanitizeRommeRules} onApply={(rules) => set({ rules })} />
       <label className="field">
         Punkte fürs erste Auslegen
         <Select value={r.first} options={FIRST_MELDS.map((n) => [n, n === 0 ? 'beliebig' : `mindestens ${n}`])} onChange={(first) => rule({ first })} />

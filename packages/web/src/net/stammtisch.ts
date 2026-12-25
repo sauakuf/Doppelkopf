@@ -48,6 +48,7 @@ export function cleanSetup(raw: unknown): TableSetup | null {
     ...(num(r.moveTime) ? { moveTime: num(r.moveTime)! } : {}),
     ...(text(r.variant) ? { variant: text(r.variant)! } : {}),
     ...(r.rules && typeof r.rules === 'object' ? { rules: r.rules } : {}),
+    ...(text(r.rulesName) ? { rulesName: text(r.rulesName)! } : {}),
     tips: nameList(r.tips),
     winChance: nameList(r.winChance),
   };
@@ -55,11 +56,11 @@ export function cleanSetup(raw: unknown): TableSetup | null {
 }
 
 /** Standard, solange die Gruppe für ein Spiel nichts eingestellt hat. */
-const DEFAULT_SETUP: TableSetup = { rounds: 4, level: 'mittel', tips: [], winChance: [] };
+export const defaultSetup = (game: TableGame): TableSetup => ({ rounds: game === 'bauernskat' || game === 'maumau' ? 10 : game === 'romme' ? 5 : 4, level: 'mittel', tips: [], winChance: [] });
 
 /** Startnachricht aus den Hausregeln: Namen werden zu Teilnehmer-Nummern. */
 export function startOf(setup: TableSetup | undefined, game: TableGame, names: readonly string[]): StartSetup {
-  const s = setup ?? { ...DEFAULT_SETUP, ...(game === 'bauernskat' || game === 'maumau' ? { rounds: 10 } : game === 'romme' ? { rounds: 5 } : {}) };
+  const s = setup ?? defaultSetup(game);
   const indexes = (list: readonly string[]) => names.flatMap((n, i) => (list.includes(n) ? [i] : []));
   return {
     rounds: s.rounds,

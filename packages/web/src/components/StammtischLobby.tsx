@@ -3,8 +3,9 @@ import { type ComponentType, useEffect, useState } from 'react';
 import { type Account, liga, loadAccount } from '../account';
 import { rulesSummary, sanitizeRules } from '../rules';
 import { CARD_GAMES, type StammtischProposal, type StammtischView, type TableGame, type TableSetup, type ToHost, type WatchInfo } from '../net/protocol';
-import { TABLE_GAMES, startProblem, tableGameName } from '../net/stammtisch';
+import { TABLE_GAMES, defaultSetup, startProblem, tableGameName } from '../net/stammtisch';
 import { SKAT_LEVEL_LABEL } from '../games/skat/SkatSetup';
+import { type RuleSetEntry, matchingSet, useRuleSets } from '../rule-sets';
 import { tableLink } from '../table-link';
 import { friendsServer } from '../friends';
 import { Dialog } from './Dialog';
@@ -13,6 +14,7 @@ import { FriendsDialog } from './Friends';
 import { LEVEL_LABEL } from './Setup';
 import { type LobbyMode, LobbyModeCtx } from './LobbyMode';
 import type { OnlineSession } from './Online';
+import { RuleSetChips } from './RuleSetBar';
 import { StammtischDay } from './StammtischDay';
 import { TextShareButton } from './Share';
 import { LobbyWatchers } from './Watchers';
@@ -39,8 +41,22 @@ function setupText(game: TableGame, s?: TableSetup | null): string {
     ...(level && game !== 'bauernskat' ? [`Computer: ${level}`] : []),
     ...(s.moveTime ? [`${s.moveTime} s je Zug`] : []),
     ...(game !== 'doppelkopf' && s.tips.length ? ['Tipps erlaubt'] : []),
-    'eigene Hausregeln',
+    s.rulesName ? `Hausregeln „${s.rulesName}“` : 'eigene Hausregeln',
   ].join(' · ');
+}
+
+/** Regeln für den Stammtisch: ohne die Nummer des eigenen Sets, die sonst als Set des Gastgebers gelesen würde. */
+function tableRules(rules: unknown): unknown {
+  const { customSet: _, ...rest } = (rules ?? {}) as Record<string, unknown>;
+  return rest;
+}
+
+/** Die geltenden Einstellungen mit den Regeln eines eigenen Sets. */
+export function withRuleSet(game: TableGame, setup: TableSetup | undefined, set: RuleSetEntry): TableSetup {
+  const base = setup ?? defaultSetup(game);
+  // „Stiche ansagen“ führt auch Plätze und Computerstärke in den Regeln; die bleiben.
+  const rules = game === 'stiche' ? { ...(base.rules as object | undefined), ...(set.rules as object) } : tableRules(set.rules);
+  return { ...base, rules, rulesName: set.name };
 }
 
 /** Was sich gegenüber den jetzigen Einstellungen ändert. */
@@ -72,6 +88,8 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const [inviting, setInviting] = useState(false);
   const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
   const [day, setDay] = useState(false);
+  const mySets = useRuleSets(view.game);
+  const activeSet = setup?.rules ? matchingSet(view.game, setup.rules, mySets) : null;
 
   if (edit) {
     const Editor = lobbies[edit.game];
@@ -82,7 +100,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
       const x = m as ToHost;
       if (x.t !== 'start') return;
       const byName = (list: number[] | undefined) => (list ?? []).flatMap((i) => shown[i] ?? []);
-      send({ t: 'propose', game: edit.game, setup: { rounds: x.rounds, level: x.level, seats: x.seats, style: x.style, moveTime: x.moveTime, variant: x.variant, rules: x.rules, tips: byName(x.tips), winChance: byName(x.winChance) } });
+      send({ t: 'propose', game: edit.game, setup: { rounds: x.rounds, level: x.level, seats: x.seats, style: x.style, moveTime: x.moveTime, variant: x.variant, rules: tableRules(x.rules), rulesName: matchingSet(edit.game, x.rules)?.name, tips: byName(x.tips), winChance: byName(x.winChance) } });
       setEdit(null);
     };
     return (
@@ -129,6 +147,12 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         <div className="row">
           <button onClick={() => setEdit({ game: view.game, setup, readOnly: !member || !!p })}>{member && !p ? 'Einstellungen ändern' : 'Einstellungen ansehen'}</button>
         </div>
+        {member && !p && mySets.length > 0 && (
+          <>
+            <p className="small">Meine Regeln vorschlagen:</p>
+            <RuleSetChips sets={mySets} active={activeSet} label="Meine Regeln vorschlagen" onPick={(x) => x !== activeSet && send({ t: 'propose', game: view.game, setup: withRuleSet(view.game, setup, x) })} />
+          </>
+        )}
         {member && !p && (
           <div className="row">
             <label className="field">

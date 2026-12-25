@@ -80,7 +80,7 @@ describe('Oberfläche baut sich auf', () => {
     expect(html(<Setup onStart={() => {}} onCancel={() => {}} />)).toContain('Hausregeln');
     const own = { ...PRESETS[0]!.rules, withNines: false };
     const out = html(<RulesEditor rules={own} onChange={() => {}} />);
-    expect(out).toContain('Abgewandelt (nicht gespeichert)');
+    expect(out).toContain('Eigene Regeln</option>');
     expect(out).not.toContain('Als eigene Regeln speichern'); // mit Fehlern nicht speicherbar
     expect(out).toContain('Ohne Neunen gibt es kein Schwein aus Karo 9');
     expect(html(<RulesEditor rules={{ ...PRESETS[0]!.rules, bock: true }} onChange={() => {}} />)).toContain('Als eigene Regeln speichern');
@@ -113,7 +113,7 @@ describe('Oberfläche baut sich auf', () => {
     expect(loadCompanion()).toEqual({ id: null, autoRead: true });
   });
   it('jede Dialekt-Figur hat zu jeder Lektion und jedem Übungsspiel einen Spruch', () => {
-    const keys = ['blatt', 'punkte', 'truempfe', 'fehl', 'stich', 'partner', 'abrechnung', 'sonder', 'spiel1', 'spiel2', 'fertig'] as const;
+    const keys = ['blatt', 'punkte', 'truempfe', 'fehl', 'stich', 'partner', 'abrechnung', 'sonder', 'spiel1', 'spiel2', 'vorbehalt', 'hochzeit', 'armut', 'solo', 'schweine', 'fertig'] as const;
     const dialects = COMPANIONS.filter((c) => c.dialect);
     expect(dialects.map((c) => c.dialect)).toEqual(['Kölsch', 'Plattdeutsch', 'Ruhrpott', 'Bairisch', 'Berlinerisch', 'Sächsisch', 'Schwäbisch']);
     expect(new Set(COMPANIONS.map((c) => c.id)).size).toBe(COMPANIONS.length);

@@ -5,9 +5,11 @@
  */
 import { LeagueError, type SqlLike } from './shared';
 
-/** So viele Einstellungen und Zeichen hat ein Konto höchstens; die App braucht rund 90 und 4.000. */
-const KEYS_MAX = 300;
-const SIZE_MAX = 20_000;
+/** So viele Einstellungen und Zeichen hat ein Konto höchstens; die App braucht rund 90 und 4.000, dazu je eigenem Regelset eine mit bis zu 1.500. */
+const KEYS_MAX = 400;
+const SIZE_MAX = 100_000;
+/** Eigene Regelsets: `null` löscht sie, die anderen Geräte merken es am Fehlen. */
+const REMOVABLE = 'regeln.';
 const KEY = /^[a-z]\w*(\.\w+){1,3}$/;
 
 export class Settings {
@@ -21,6 +23,7 @@ export class Settings {
     const row = this.sql.exec(`SELECT data FROM settings WHERE account = ?`, account).toArray()[0];
     const data = { ...(row ? (JSON.parse(String(row.data)) as Record<string, unknown>) : {}), ...Object.fromEntries(changes) };
     if (!changes.length) return { data };
+    for (const [k, v] of changes) if (v === null && k.startsWith(REMOVABLE)) delete data[k];
     const text = JSON.stringify(data);
     if (text.length > SIZE_MAX || Object.keys(data).length > KEYS_MAX) throw new LeagueError(413, 'Das sind zu viele Einstellungen.');
     this.sql.exec(`INSERT INTO settings (account, data, t) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET data = excluded.data, t = excluded.t`, account, text, now);

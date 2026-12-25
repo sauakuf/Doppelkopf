@@ -7,9 +7,11 @@ import { cardSrc, nameOf } from '../table-info';
 import { type ProTip, hintFor, proTip, tutorialTable } from '../tutorial';
 import { computeBotAction } from '../bot-client';
 import { GameScreen } from './GameScreen';
+import { Cards, type Lesson } from './LessonCards';
+import { LESSONS_SPECIAL_GAMES, SpecialQuiz } from './SpecialGames';
 import { SpeakerIcon } from './SpeakerIcon';
 import { SettingsButton } from './Settings';
-import { type AsideKey, COMPANIONS, type Companion, type CompanionChoice, type SpeechPart, companionById, loadCompanion, saveCompanion, speak } from '../companions';
+import { COMPANIONS, type Companion, type CompanionChoice, type SpeechPart, companionById, loadCompanion, saveCompanion, speak } from '../companions';
 import { speechSupported as canSpeak, stopSpeaking } from '../speech';
 import { Check } from './Field';
 
@@ -82,28 +84,7 @@ export function pageParts(page: HTMLElement | null): SpeechPart[] {
 
 export { TutorialOffer, tutorialOffered } from './TutorialOffer';
 
-/** Kartenreihe aus IDs wie "kreuz-D-1"; optional mit Beschriftung darunter. */
-function Cards({ ids, labels }: { ids: string[]; labels?: string[] }) {
-  return (
-    <div className="lesson-cards">
-      {ids.map((id, i) => (
-        <figure key={id + i}>
-          <img src={cardSrc(parseCardId(id))} alt={labels?.[i] ?? id} />
-          {labels && <figcaption>{labels[i]}</figcaption>}
-        </figure>
-      ))}
-    </div>
-  );
-}
-
 const TRUMPS = ['herz-10-1', 'kreuz-D-1', 'pik-D-1', 'herz-D-1', 'karo-D-1', 'kreuz-B-1', 'pik-B-1', 'herz-B-1', 'karo-B-1', 'karo-A-1', 'karo-10-1', 'karo-K-1', 'karo-9-1'];
-
-interface Lesson {
-  title: string;
-  /** Spruch der Dialekt-Figur zu dieser Seite. */
-  aside?: AsideKey;
-  body: ReactNode;
-}
 
 const LESSONS_BASICS: Lesson[] = [
   {
@@ -111,7 +92,7 @@ const LESSONS_BASICS: Lesson[] = [
     body: (
       <>
         <p>Doppelkopf spielen vier Personen, meist zwei gegen zwei. Wer zusammenspielt, ist am Anfang geheim. Das macht den Reiz aus.</p>
-        <p>Du lernst zuerst die Karten kennen, spielst dann ein Übungsspiel mit offenen Karten und Tipps, lernst die Sonderregeln und spielst zum Schluss ein zweites Übungsspiel.</p>
+        <p>Du lernst zuerst die Karten kennen, spielst dann ein Übungsspiel mit offenen Karten und Tipps, lernst die Sonderpunkte und spielst ein zweites Übungsspiel. Zum Schluss kommen die Sonderspiele: Hochzeit, Armut, Solo und Schweine.</p>
       </>
     ),
   },
@@ -424,7 +405,10 @@ function PuzzleViewer({ onDone, doneLabel }: { onDone: () => void; doneLabel: st
   );
 }
 
-type Step = { kind: 'pick' } | { kind: 'lesson'; lesson: Lesson } | { kind: 'game'; stage: 1 | 2 } | { kind: 'example' } | { kind: 'puzzles' } | { kind: 'done' };
+type Step = { kind: 'pick' } | { kind: 'lesson'; lesson: Lesson } | { kind: 'game'; stage: 1 | 2 } | { kind: 'example' } | { kind: 'quiz' } | { kind: 'puzzles' } | { kind: 'done' };
+
+/** Kapitel „Sonderspiele“, auch einzeln über „Lernen und üben“ aufrufbar. */
+const SPECIAL_STEPS: Step[] = [...LESSONS_SPECIAL_GAMES.map((lesson) => ({ kind: 'lesson', lesson }) as Step), { kind: 'quiz' }];
 
 const STEPS: Step[] = [
   { kind: 'pick' },
@@ -433,6 +417,7 @@ const STEPS: Step[] = [
   ...LESSONS_SPECIALS.map((lesson) => ({ kind: 'lesson', lesson }) as Step),
   { kind: 'example' },
   { kind: 'game', stage: 2 },
+  ...SPECIAL_STEPS,
   { kind: 'puzzles' },
   { kind: 'done' },
 ];
@@ -536,7 +521,7 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
             </>
           ) : null,
         suggest: showTips ? hint.suggest : null,
-        endLabel: stage === 1 ? 'Weiter zu den Sonderregeln' : 'Tutorial abschließen',
+        endLabel: stage === 1 ? 'Weiter zu den Sonderregeln' : 'Weiter zu den Sonderspielen',
         onGameEnd: onDone,
       }}
     />
@@ -545,12 +530,13 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
 
 const PUZZLE_STEP = STEPS.findIndex((s) => s.kind === 'puzzles');
 
-/** Das Tutorial: Lektionen, zwei Übungsspiele und ein Lehrbeispiel. */
-export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs; paused: boolean; tools: ReactNode; onExit: () => void; start?: 'puzzles' }) {
+/** Das Tutorial: Lektionen, zwei Übungsspiele, ein Lehrbeispiel und die Sonderspiele. `start` öffnet nur einen Teil davon. */
+export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs; paused: boolean; tools: ReactNode; onExit: () => void; start?: 'puzzles' | 'specials' }) {
   const [choice, setChoice] = useState<CompanionChoice | null>(loadCompanion);
   // Wer schon gewählt hat, startet direkt mit der ersten Lektion (oder gleich bei den Übungsaufgaben).
-  const [index, setIndex] = useState(() => (start === 'puzzles' ? PUZZLE_STEP : loadCompanion() ? 1 : 0));
-  const step = STEPS[index]!;
+  const [index, setIndex] = useState(() => (start === 'puzzles' ? PUZZLE_STEP : start !== 'specials' && loadCompanion() ? 1 : 0));
+  const steps = start === 'specials' ? SPECIAL_STEPS : STEPS;
+  const step = steps[index]!;
   const companion = companionById(choice?.id ?? null);
   const autoRead = !!choice?.autoRead;
   const pageRef = useRef<HTMLDivElement>(null);
@@ -560,7 +546,12 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
     if (autoRead && (step.kind === 'lesson' || step.kind === 'done')) speak(pageText(), companion, prefs.speechVoice);
     return stopSpeaking;
   }, [index, autoRead, companion, step.kind, prefs.speechVoice]);
-  const next = () => setIndex((i) => Math.min(i + 1, STEPS.length - 1));
+  // Neue Seite von oben zeigen: Auf dem Handy steht „Weiter“ oft weit unten.
+  // Mit Klammern: Neuere Browser geben hier ein Promise zurück, das React als Aufräumfunktion aufrufen würde.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [index]);
+  const next = () => setIndex((i) => Math.min(i + 1, steps.length - 1));
   const back = () => setIndex((i) => Math.max(i - 1, 0));
   const exit = <button onClick={onExit}>Tutorial beenden</button>;
 
@@ -589,7 +580,7 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
         <h1>Doppelkopf</h1>
         <div className="info">
           <span>
-            Tutorial, Schritt {index + 1} von {STEPS.length}
+            {start === 'specials' ? 'Sonderspiele' : 'Tutorial'}, Schritt {index + 1} von {steps.length}
           </span>
         </div>
         <div className="tools">
@@ -600,7 +591,7 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
       </header>
       <main className="lesson">
         <div className="progress" aria-hidden="true">
-          <i style={{ width: `${((index + 1) / STEPS.length) * 100}%` }} />
+          <i style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
         </div>
         <article className={`lesson-page ${companion && step.kind !== 'pick' ? 'with-companion' : ''}`}>
           {companion && step.kind !== 'pick' && (
@@ -625,18 +616,18 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
           {step.kind === 'lesson' && (
             <>
               <div ref={pageRef}>
-                {index === 1 && companion && <p className="hello">„{companion.hello}“</p>}
+                {step.lesson === LESSONS_BASICS[0] && companion && <p className="hello">„{companion.hello}“</p>}
                 <h2>{step.lesson.title}</h2>
                 {step.lesson.aside && companion?.asides?.[step.lesson.aside] && <p className="hello">„{companion.asides[step.lesson.aside]}“</p>}
                 {step.lesson.body}
               </div>
               <div className="row end">
                 <ReadButton text={pageText} c={companion} voice={prefs.speechVoice} />
-                <button onClick={back}>
+                <button disabled={index === 0} onClick={back}>
                   Zurück
                 </button>
                 <button className="primary" autoFocus onClick={next}>
-                  {STEPS[index + 1]?.kind === 'game' ? 'Übungsspiel starten' : 'Weiter'}
+                  {steps[index + 1]?.kind === 'game' ? 'Übungsspiel starten' : 'Weiter'}
                 </button>
               </div>
             </>
@@ -645,6 +636,12 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
             <>
               <h2>Ein typischer Fehler</h2>
               <ExampleViewer onDone={next} />
+            </>
+          )}
+          {step.kind === 'quiz' && (
+            <>
+              <h2>Aufgaben zu den Sonderspielen</h2>
+              <SpecialQuiz onDone={start === 'specials' ? onExit : next} doneLabel={start === 'specials' ? 'Zurück zum Spiel' : 'Weiter'} />
             </>
           )}
           {step.kind === 'puzzles' && (
@@ -657,19 +654,9 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
             <div ref={pageRef}>
               <h2>Geschafft!</h2>
               {companion?.asides?.fertig && <p className="hello">„{companion.asides.fertig}“</p>}
-              <p>Du kennst jetzt die Grundregeln, die Trümpfe und die wichtigsten Sonderpunkte. Im richtigen Spiel kommen noch Vorbehalte dazu:</p>
-              <ul>
-                <li>
-                  <b>Hochzeit:</b> Wer beide Kreuz Damen hat, sucht sich mit dem ersten fremden Stich einen Partner.
-                </li>
-                <li>
-                  <b>Solo:</b> Einer spielt allein gegen drei und zählt dreifach.
-                </li>
-                <li>
-                  <b>Schweine:</b> Wer beide Karo Asse hat, dem gehören die höchsten Trümpfe.
-                </li>
-              </ul>
-              <p>Tipps findest du dort keine mehr. Viel Spaß!</p>
+              <p>Du kennst jetzt die Grundregeln, die Trümpfe, die wichtigsten Sonderpunkte und die Sonderspiele Hochzeit, Armut und Solo. Auch Schweine bringen dich nicht mehr aus der Ruhe.</p>
+              <p>Zum Nachlesen: Im Zahnrad-Menü findest du unter „Lernen und üben“ die Sonderspiele und die Übungsaufgaben jederzeit einzeln.</p>
+              <p>Viel Spaß!</p>
               <div className="row end">
                 <ReadButton text={pageText} c={companion} voice={prefs.speechVoice} />
                 <button onClick={() => setIndex(0)}>Noch einmal von vorn</button>

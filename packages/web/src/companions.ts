@@ -4,7 +4,7 @@ import { type Gender, speakLong } from './speech';
 import { readJson, writeJson } from './storage';
 
 /** Stellen im Tutorial, an denen eine Dialekt-Figur einen eigenen Spruch hat. */
-export type AsideKey = 'blatt' | 'punkte' | 'truempfe' | 'fehl' | 'stich' | 'partner' | 'abrechnung' | 'sonder' | 'spiel1' | 'spiel2' | 'fertig';
+export type AsideKey = 'blatt' | 'punkte' | 'truempfe' | 'fehl' | 'stich' | 'partner' | 'abrechnung' | 'sonder' | 'spiel1' | 'spiel2' | 'vorbehalt' | 'hochzeit' | 'armut' | 'solo' | 'schweine' | 'fertig';
 
 /** Begleitfiguren für das Tutorial. Zeichnungen als SVG (viewBox 0 0 220 220). */
 export interface Companion {

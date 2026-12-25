@@ -65,7 +65,7 @@ export default function App() {
   const [link, setLink] = useState(() => parseTableLink(globalThis.location?.search ?? ''));
   // Ohne gespeicherten Spielstand und beim ersten Besuch das Tutorial anbieten.
   const [offerOpen, setOfferOpen] = useState(() => !link && !saved && !tutorialOffered() && loadGameChoice() === 'doppelkopf');
-  const [inTutorial, setInTutorial] = useState<false | true | 'puzzles'>(false);
+  const [inTutorial, setInTutorial] = useState<false | true | 'puzzles' | 'specials'>(false);
   const [learnOpen, setLearnOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   // Das Blatt des Tages liegt über dem Spiel, das man sonst spielt: Zurück geht es an dessen Tisch.
@@ -167,7 +167,7 @@ export default function App() {
       ) : inHands ? (
         <SavedHands prefs={prefs} onExit={() => setInHands(false)} />
       ) : inTutorial ? (
-        <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === 'puzzles' ? 'puzzles' : undefined} />
+        <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === true ? undefined : inTutorial} />
       ) : (
         <GameScreen ctl={ctl} prefs={prefs} paused={dialogs} tools={
             <>
@@ -244,7 +244,7 @@ export default function App() {
         <LearnDialog
           onClose={() => setLearnOpen(false)}
           onPick={(what) => {
-            setInTutorial(what === 'puzzles' ? 'puzzles' : true);
+            setInTutorial(what === 'tutorial' ? true : what);
             setLearnOpen(false);
           }}
         />

@@ -42,6 +42,8 @@ export interface TableSetup {
   moveTime?: number;
   variant?: string;
   rules?: unknown;
+  /** Name des eigenen Regelsets, aus dem die Regeln stammen. */
+  rulesName?: string;
   tips: string[];
   winChance: string[];
 }
