@@ -13,6 +13,8 @@ export interface LobbyMode {
   setup?: TableSetup;
   /** Nur ansehen, nicht vorschlagen. */
   readOnly: boolean;
+  /** Regeln eines Turniers: Sie gelten für alle gleich, und die Tischgröße steht fest. */
+  turnier?: boolean;
 }
 
 /** `null`: ein gewöhnlicher Warteraum. */
@@ -32,6 +34,9 @@ export const Du = ({ i }: { i: number }) => (i === (useContext(LobbyModeCtx)?.me
 /** Nur im gewöhnlichen Warteraum, nicht im Editor. */
 export const LobbyOnly = ({ children }: { children: ReactNode }) => (useContext(LobbyModeCtx) ? null : children);
 
+/** Was es im Turnier nicht gibt: Hilfen für Einzelne, Tischgröße und Tischform. */
+export const NotInTurnier = ({ children }: { children: ReactNode }) => (useContext(LobbyModeCtx)?.turnier ? null : children);
+
 export function LeaveLobby({ onLeave }: { onLeave: () => void }) {
   return <button onClick={onLeave}>{useContext(LobbyModeCtx) ? 'Zurück' : 'Tisch schließen'}</button>;
 }
@@ -42,7 +47,7 @@ export function StartButton({ disabled, invalid, onClick }: { disabled?: boolean
   if (mode?.readOnly) return null;
   return (
     <button className="primary" disabled={invalid || (!mode && disabled)} onClick={onClick}>
-      {mode ? 'Änderung vorschlagen' : 'Spiel starten'}
+      {mode?.turnier ? 'Übernehmen' : mode ? 'Änderung vorschlagen' : 'Spiel starten'}
     </button>
   );
 }

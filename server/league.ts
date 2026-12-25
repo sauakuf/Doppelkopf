@@ -34,6 +34,7 @@ import { Profiles } from './profiles';
 import { Settings } from './settings';
 import { CORS, LeagueError, type SqlLike, randomCode } from './shared';
 import { Tables } from './stammtisch';
+import { Turniere } from './turnier';
 import { CLOSED_TEXT } from '../packages/web/src/net/stammtisch';
 
 export { LeagueError };
@@ -134,6 +135,7 @@ export interface Leaderboard {
 export class League {
   /** Feste Tische der Gruppen (Stammtische). */
   readonly tables: Tables;
+  readonly turniere: Turniere;
   readonly friends: Friends;
   private hands: SavedHands;
   private erfolge: Erfolge;
@@ -148,6 +150,10 @@ export class League {
   ) {
     this.hands = new SavedHands(sql, (status, message) => new LeagueError(status, message));
     this.tables = new Tables(sql, this);
+    this.turniere = new Turniere(sql, {
+      find: (secret) => this.find(secret),
+      ratings: (game, ids) => new Map([...this.scores(`${prefixOf(game)}global`, ids)].map(([id, s]) => [id, s.rating])),
+    });
     this.erfolge = new Erfolge(sql, DAILY_TABLES);
     this.settings = new Settings(sql);
     for (const q of [
@@ -209,7 +215,7 @@ export class League {
 
   /**
    * Konto mit allem löschen, was daran hängt. Jede Tabelle mit einer Spalte `account` wird von selbst geleert, also auch
-   * künftige; andere Spalten mit Konto-Nummern stehen einzeln hier oder in friends.ts und stammtisch.ts.
+   * künftige; andere Spalten mit Konto-Nummern stehen einzeln hier oder in friends.ts, stammtisch.ts und turnier.ts.
    * Gruppen gehen an das Mitglied über, das am längsten dabei ist; ohne weitere Mitglieder verschwinden sie ganz.
    */
   deleteAccount(id: string): void {
@@ -217,6 +223,7 @@ export class League {
     for (const r of this.rows(`SELECT name, sql FROM sqlite_master WHERE type = 'table'`)) if (/[(,]\s*account\s/i.test(String(r.sql))) this.sql.exec(`DELETE FROM "${String(r.name)}" WHERE account = ?`, id);
     this.friends.forget(id);
     this.tables.forget(id);
+    this.turniere.forget(id);
     for (const g of groups) {
       const next = this.rows(`SELECT account FROM members WHERE gid = ? ORDER BY joined, rowid LIMIT 1`, g.id)[0];
       if (!next) this.deleteGroup(String(g.id));
@@ -512,6 +519,8 @@ export class League {
     if (social !== undefined) return social;
     const profile = this.profiles.handle(op, me, body);
     if (profile !== undefined) return profile;
+    const turnier = this.turniere.handle(op, me, body);
+    if (turnier !== undefined) return turnier;
     const saved = op.startsWith('blatt-') ? await this.hands.handle(op, me.id, body) : null;
     if (saved) return saved;
     const gid = String(body.group ?? '');

@@ -1,5 +1,5 @@
 /** Laufender Online-Tisch: Gastgeber (spielt auf diesem Gerät) und Mitspieler (aus Online.tsx ausgelagert). */
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { LeaveLobby, LobbyOnly, StartButton, useLobbyTitle } from './LobbyMode';
 import { Dialog } from './Dialog';
 import { useShowGame } from '../look';
@@ -23,6 +23,8 @@ import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
 import { StammtischLobby } from './StammtischLobby';
+import { AtTurnier, OpenTurniere } from './TurnierContext';
+import { TurnierLobby } from './TurnierLobby';
 import { type OnlineSession, joinTable } from './Online';
 import { loadOnline } from '../online-choice';
 import { Loading, lazyNamed } from '../lazy';
@@ -51,8 +53,8 @@ const StSecretLobby = lazyNamed(loadStOnline, 'StSecretLobby');
 /** Mitspieler-Ansicht und Warteraum je Spiel. */
 const CLIENT_GAME = { skat: SkatClientGame, bauernskat: BauernClientGame, schafkopf: SchafkopfClientGame, maumau: MauClientGame, stiche: StClientGame, schwimmen: SchwimmenClientGame, romme: RommeClientGame };
 const SECRET_LOBBY = { skat: SkatSecretLobby, bauernskat: BauernSecretLobby, schafkopf: SchafkopfSecretLobby, maumau: MauSecretLobby, stiche: StSecretLobby, schwimmen: SchwimmenSecretLobby, romme: RommeSecretLobby };
-/** Dieselben Warteräume als Editor für die Hausregeln am Stammtisch. */
-const EDITORS = { ...SECRET_LOBBY, doppelkopf: SecretLobby };
+/** Dieselben Warteräume als Editor für die Hausregeln am Stammtisch und die Regeln eines Turniers. */
+export const EDITORS = { ...SECRET_LOBBY, doppelkopf: SecretLobby };
 
 /** Gastgeber: Warteraum, dann das Spiel. */
 export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<OnlineSession, { kind: 'host' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void }) {
@@ -181,6 +183,13 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
     s.link.close();
     onLeave();
   };
+  // Im Turnier führt jeder Weg vom Tisch dorthin zurück.
+  const openTurniere = useContext(OpenTurniere);
+  const turnier = st.turnier?.id ?? st.atTurnier?.id;
+  const toTurnier = () => {
+    leave();
+    openTurniere?.(turnier);
+  };
   const watch = () => {
     const { name, token } = loadOnline();
     setWatchNote('Verbinde …');
@@ -211,6 +220,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
       </div>
     );
   if (st.lobbyOpen && st.stammtisch && st.player != null && (goOn || (!st.table && !st.skat))) return <StammtischLobby s={s} view={st.stammtisch} names={st.lobby} me={st.player} watch={st.watch} reconnecting={!!st.reconnecting} lobbies={EDITORS} onLeave={leave} />;
+  if (st.lobbyOpen && st.turnier && st.player != null) return <TurnierLobby s={s} view={st.turnier} names={st.lobby} me={st.player} watch={st.watch} reconnecting={!!st.reconnecting} onLeave={toTurnier} />;
   const again =
     st.player != null && (st.lobbyOpen ? st.stammtisch : st.atStammtisch?.done && st.player >= 0)
       ? () => {
@@ -218,7 +228,16 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
           if (!st.lobbyOpen) s.link.send({ t: 'again' });
         }
       : undefined;
-  const againBar = again && (
+  const againBar = st.atTurnier?.done ? (
+    <div className="again-bar" role="status">
+      <span>
+        {st.atTurnier.name}: Runde {st.atTurnier.round} von {st.atTurnier.rounds} ist an diesem Tisch zu Ende.
+      </span>
+      <button className="primary" onClick={toTurnier}>
+        Zum Turnier
+      </button>
+    </div>
+  ) : again && (
     <div className="again-bar" role="status">
       <span>{st.lobbyOpen ? `${st.stammtisch!.name}: Die anderen sind schon zurück am Stammtisch.` : 'Die Runde ist zu Ende.'}</span>
       <button className="primary" onClick={again}>
@@ -231,7 +250,9 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
     return (
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
         {againBar}
-        <Game key={`${st.round}${st.player < 0 ? ' zuschauen' : ''}`} s={s} st={{ ...st, player: st.player }} onLeave={leave} />
+        <AtTurnier.Provider value={!!turnier}>
+          <Game key={`${st.round}${st.player < 0 ? ' zuschauen' : ''}`} s={s} st={{ ...st, player: st.player }} onLeave={turnier ? toTurnier : leave} />
+        </AtTurnier.Provider>
       </Loading>
     );
   }
@@ -239,7 +260,9 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
     return (
       <>
         {againBar}
-        <ClientGame key={`${st.round}${st.player < 0 ? ' zuschauen' : ''}`} s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={leave} onAgain={again} />
+        <AtTurnier.Provider value={!!turnier}>
+          <ClientGame key={`${st.round}${st.player < 0 ? ' zuschauen' : ''}`} s={s} st={{ ...st, table: st.table, player: st.player }} prefs={prefs} paused={paused} menu={menu} onLeave={turnier ? toTurnier : leave} onAgain={again} />
+        </AtTurnier.Provider>
       </>
     );
   if ((s.secret || st.secret) && st.player === 0 && st.game) {

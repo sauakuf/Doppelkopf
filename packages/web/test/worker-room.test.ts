@@ -302,4 +302,36 @@ describe('Tisch-Objekt: Server-Tisch übersteht einen Neustart', () => {
     // Ein unbekannter Code bleibt zu.
     expect((await connect((await boot(fakeStorage(), env)).room, 'role=client')).sent[0]).toEqual({ type: 'error', text: 'Unter diesem Code ist kein Tisch offen.' });
   });
+
+  it('Turnier: Der Tisch öffnet sich von selbst, erkennt die Gesetzten am Konto und übersteht den Neustart', async () => {
+    const ratings = new RatingsStore({ storage: { sql: openSqlite() } } as unknown as DurableObjectState, {} as Env);
+    const env = { RATINGS: { idFromName: () => 'global', get: () => ({ fetch: (u: string, init?: RequestInit) => ratings.fetch(new Request(u, init)) }) } } as unknown as Env;
+    const post = async <T>(op: string, body: unknown) => (await (await ratings.fetch(new Request(`https://x/liga/${op}`, { method: 'POST', body: JSON.stringify(body) }))).json()) as T;
+    const [till, anna, ben] = await Promise.all(['Till', 'Anna', 'Ben'].map((name) => post<{ secret: string }>('konto-neu', { name })));
+    const { id } = await post<{ id: string }>('turnier-neu', { secret: till!.secret, name: 'Pokal' });
+    await post('turnier-beitreten', { secret: anna!.secret, id });
+    const { played } = await post<{ played: { tables: { code: string }[] }[] }>('turnier-start', { secret: till!.secret, id });
+    const code = played[0]!.tables[0]!.code;
+    const enter = async (room: Room, secret: string, token: string) => {
+      await room.fetch(new Request(`https://dk.test/room/${code}?role=client&konto=${secret}`));
+      const ws = last;
+      ws.emit('message', JSON.stringify({ data: { t: 'hello', name: 'x', token } }));
+      await vi.advanceTimersByTimeAsync(50);
+      return ws;
+    };
+    const data = (ws: FakeSocket, t: string) => ws.sent.map((m) => m.data as Record<string, unknown> | undefined).filter((m) => m?.t === t).at(-1);
+    const storage = fakeStorage();
+    const first = await boot(storage, env);
+    const a = await enter(first.room, till!.secret, 'a');
+    await vi.waitFor(() => expect(data(a, 'lobby')).toMatchObject({ names: ['Till'], turnier: { name: 'Pokal', missing: ['Anna'] } }));
+    const stranger = await enter(first.room, ben!.secret, 'c');
+    await vi.waitFor(() => expect(data(stranger, 'bye')).toBeDefined());
+    const b = await enter(first.room, anna!.secret, 'b');
+    await vi.waitFor(() => expect(data(b, 'state')).toMatchObject({ turnier: { id, round: 1, done: false } }));
+    await vi.advanceTimersByTimeAsync(3_000);
+    const { room } = await boot(storage, env);
+    const back = await enter(room, anna!.secret, 'neues Gerät');
+    await vi.waitFor(() => expect(data(back, 'state')).toMatchObject({ turnier: { id, done: false } }));
+    expect(data(back, 'welcome')).toMatchObject({ player: 1 });
+  });
 });

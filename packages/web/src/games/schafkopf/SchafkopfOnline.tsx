@@ -4,7 +4,7 @@ import { schafkopfHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { SchafkopfLevel } from '@doppelkopf/schafkopf-engine';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
-import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
+import { Du, LeaveLobby, LobbyOnly, NotInTurnier, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
@@ -48,20 +48,22 @@ function Lobby({ title, s, names, minPlayers, watch, onWatch, note, error, onLea
         <RoomCode s={s} game="Schafkopf">
           {note}
         </RoomCode>
-        <h3 className="sub">Am Tisch</h3>
-        <ol className="lobby">
-          {names.map((n, i) => (
-            <li key={n + i}>
-              {n}
-              <Du i={i} />
-            </li>
-          ))}
-          {Array.from({ length: SCHAFKOPF_PLAYERS - names.length }, (_, i) => (
-            <li key={'c' + i} className="small">
-              frei: Computer
-            </li>
-          ))}
-        </ol>
+        <NotInTurnier>
+          <h3 className="sub">Am Tisch</h3>
+          <ol className="lobby">
+            {names.map((n, i) => (
+              <li key={n + i}>
+                {n}
+                <Du i={i} />
+              </li>
+            ))}
+            {Array.from({ length: SCHAFKOPF_PLAYERS - names.length }, (_, i) => (
+              <li key={'c' + i} className="small">
+                frei: Computer
+              </li>
+            ))}
+          </ol>
+        </NotInTurnier>
         <RoundsField rounds={o.rounds} onChange={(rounds) => setO({ ...o, rounds })} />
         {names.length < SCHAFKOPF_PLAYERS && (
           <label className="field">

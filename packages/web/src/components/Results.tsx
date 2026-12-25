@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import {
   type Contract,
   type Seat,
@@ -16,6 +16,7 @@ import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-
 import { Dialog } from './Dialog';
 import { NeueErfolgeButton } from './NeueErfolge';
 import { PlayOn } from './PlayOn';
+import { AtTurnier } from './TurnierContext';
 import { ChoiceLine, Replay, ReviewLine } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
@@ -327,6 +328,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
 export function Final({ table, onRestart, onMore }: { table: Table; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState(false);
   const [evening, setEvening] = useState(false);
+  const atTurnier = useContext(AtTurnier);
   const s = table.session;
   const csvName = () => `doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`;
   const rows = s.players.map((p, i) => ({ name: i === myPlayer(table) ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
@@ -368,7 +370,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
       <div className="row end">
         <button onClick={() => setStats(true)}>Statistik</button>
         <button className="primary" onClick={onRestart}>
-          Neue Runde
+          {atTurnier ? 'Zum Turnier' : 'Neue Runde'}
         </button>
       </div>
     </Dialog>
