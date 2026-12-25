@@ -1690,3 +1690,16 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
   .log .passed { margin: 0; }
   .opp.left .seatinfo .badge.vb, .opp.right .seatinfo .badge.vb { padding: 1px 3px; font-size: min(0.75rem, 3.2vw); }
 }
+
+/* Schwein-Bilder: auf dem Handy kurz in der Einblendung, sonst bis zum Spielende oben links zwischen Ansagen und oberem
+ * Gegner. Höhe 0: Das Bild ragt in den freien Platz darunter und verschiebt den Tisch nicht. */
+.pig-flash { display: block; width: min(36vw, 26vh, 160px); aspect-ratio: 1; object-fit: cover; margin: 0 auto 10px; border-radius: 10px; }
+.pig-corner { display: none; }
+@media (min-width: 601px) and (min-height: 501px) {
+  .pig-flash { display: none; }
+  .pig-corner { grid-area: top; place-self: start; display: flex; flex-wrap: wrap; gap: 6px; width: min(20%, 150px); height: 0; }
+  .pig-corner img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35); animation: land 0.28s ease-out; }
+  .pig-corner.many img { width: calc(50% - 3px); }
+}
+.noanim .pig-corner img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pig-corner img { animation: none; } }

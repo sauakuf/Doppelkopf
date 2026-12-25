@@ -41,7 +41,7 @@ Schafkopf deutsch, sonst französisch).
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
 
-**Vorbehalte am Tisch** (`ReservationSummary.tsx`, `ReservationBadge` in `Seats.tsx`): Hat der Letzte gemeldet, ertönt ein Glockenschlag (mit dem Ton für
+**Vorbehalte am Tisch** (`ReservationSummary.tsx`, `ReservationBadge` in `Seats.tsx`): Hat der Letzte gemeldet, ertönt ein Harfenakkord (mit dem Ton für
 Ansagen abschaltbar), und die Meldungen stehen bis zur ersten Karte, mindestens 5 Sekunden (`REVEAL_MS`), in der Tischmitte; Computer warten so lange.
 Danach behält jeder das ganze Spiel über sein Schild. Aufgedeckt wird nur der gespielte Vorbehalt, ein überstimmter bleibt „Vorbehalt“.
 

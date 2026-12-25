@@ -41,6 +41,7 @@ import { Trick } from './TrickArea';
 import { UpdateHint } from './UpdateHint';
 import { TableRulesIntro } from './TableRules';
 import { CardMark } from './CardMark';
+import { PigCorner, PigFlash } from './PigPicture';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
@@ -368,6 +369,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       <main className={`layout${tutorial && !g.config.rules.showLiveEyes ? ' tut' : ''}`}>
         <section className={`table${tutorial?.hint && !hintInMiddle ? ' with-hint' : ''}`} aria-label="Spieltisch">
           <AnnounceLog table={table} />
+          <PigCorner table={table} />
           {banner && prefs.notifyVisual && (
             <div
               key={banner.key}
@@ -375,6 +377,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               className={`banner ${banner.party} i${banner.intensity}${actor === h && g.phase !== 'playing' && g.phase !== 'finished' || summary.open ? ' high' : ''}`}
               aria-hidden="true"
             >
+              {banner.pig && <PigFlash level={banner.pig} />}
               {banner.text}
             </div>
           )}
