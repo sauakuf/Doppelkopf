@@ -7,6 +7,7 @@ import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { Select } from '../../components/Field';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { usePause } from '../../components/Pause';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
@@ -44,7 +45,8 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
     writeFlag(RULES_SEEN, true);
     setOpen(null);
   };
-  const waiting = paused || open !== null || inHands || practice;
+  const { paused: onBreak, pauseButton } = usePause();
+  const waiting = paused || onBreak || open !== null || inHands || practice;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), (t) => computerMove('maumau', t), (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]), (t) => isSlowTable('maumau', t));
@@ -63,6 +65,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
+          {pauseButton}
           <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
@@ -84,7 +87,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           </GearMenu>
         </div>
       </header>
-      {practice && <MauPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || open !== null} onExit={() => setPractice(false)} />}
+      {practice && <MauPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || onBreak || open !== null} onExit={() => setPractice(false)} />}
       {table && !practice && (
         <MauBoard
           table={table}

@@ -6,6 +6,7 @@ import type { Prefs } from '../prefs';
 import { useTable } from '../useTable';
 import { DailyIntro, DailyResults } from './DailyResults';
 import { GameScreen } from './GameScreen';
+import { usePause } from './Pause';
 
 /** Blatt des Tages: Einführung, das eine Spiel und danach der Vergleich mit den anderen. */
 export function Daily({ prefs, paused, onExit }: { prefs: Prefs; paused: boolean; onExit: () => void }) {
@@ -13,7 +14,8 @@ export function Daily({ prefs, paused, onExit }: { prefs: Prefs; paused: boolean
   const [day] = useState(() => dailyDay());
   const [saved] = useState(() => store.load(day));
   const [view, setView] = useState<'intro' | 'spiel' | 'liste'>(() => (store.result(day) ? 'liste' : saved ? 'spiel' : 'intro'));
-  const ctl = useTable(() => saved ?? dailyTable(day), { blockMs: prefs.blockSeconds * 1000, paused: paused || view !== 'spiel', persist: false, botSeed: dailySeed(day) });
+  const { paused: onBreak, pauseButton } = usePause();
+  const ctl = useTable(() => saved ?? dailyTable(day), { blockMs: prefs.blockSeconds * 1000, paused: paused || onBreak || view !== 'spiel', persist: false, botSeed: dailySeed(day) });
   const { table } = ctl;
   useEffect(() => {
     if (view !== 'spiel') return;
@@ -27,8 +29,13 @@ export function Daily({ prefs, paused, onExit }: { prefs: Prefs; paused: boolean
       <GameScreen
         ctl={ctl}
         prefs={prefs}
-        paused={paused}
-        tools={<button onClick={onExit}>Zurück zum Tisch</button>}
+        paused={paused || onBreak}
+        tools={
+          <>
+            <button onClick={onExit}>Zurück zum Tisch</button>
+            {pauseButton}
+          </>
+        }
         onNewRound={onExit}
         daily={{ title: `Blatt des Tages, ${dailyDate(day)}`, endLabel: 'Ergebnisse vergleichen', onGameEnd: () => setView('liste') }}
       />
