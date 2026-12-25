@@ -41,6 +41,9 @@ const SchafkopfSecretLobby = lazyNamed(loadSchafkopfOnline, 'SchafkopfSecretLobb
 const loadSchwimmenOnline = () => import('../games/schwimmen/SchwimmenOnline');
 const SchwimmenClientGame = lazyNamed(loadSchwimmenOnline, 'SchwimmenClientGame');
 const SchwimmenSecretLobby = lazyNamed(loadSchwimmenOnline, 'SchwimmenSecretLobby');
+const loadRommeOnline = () => import('../games/romme/RommeOnline');
+const RommeClientGame = lazyNamed(loadRommeOnline, 'RommeClientGame');
+const RommeSecretLobby = lazyNamed(loadRommeOnline, 'RommeSecretLobby');
 const BauernClientGame = lazyNamed(loadBauernOnline, 'BauernClientGame');
 const BauernSecretLobby = lazyNamed(loadBauernOnline, 'BauernSecretLobby');
 const MauClientGame = lazyNamed(loadMauOnline, 'MauClientGame');
@@ -48,8 +51,8 @@ const MauSecretLobby = lazyNamed(loadMauOnline, 'MauSecretLobby');
 const StClientGame = lazyNamed(loadStOnline, 'StClientGame');
 const StSecretLobby = lazyNamed(loadStOnline, 'StSecretLobby');
 /** Mitspieler-Ansicht und Warteraum je Spiel. */
-const CLIENT_GAME = { skat: SkatClientGame, bauernskat: BauernClientGame, schafkopf: SchafkopfClientGame, maumau: MauClientGame, stiche: StClientGame, schwimmen: SchwimmenClientGame };
-const SECRET_LOBBY = { skat: SkatSecretLobby, bauernskat: BauernSecretLobby, schafkopf: SchafkopfSecretLobby, maumau: MauSecretLobby, stiche: StSecretLobby, schwimmen: SchwimmenSecretLobby };
+const CLIENT_GAME = { skat: SkatClientGame, bauernskat: BauernClientGame, schafkopf: SchafkopfClientGame, maumau: MauClientGame, stiche: StClientGame, schwimmen: SchwimmenClientGame, romme: RommeClientGame };
+const SECRET_LOBBY = { skat: SkatSecretLobby, bauernskat: BauernSecretLobby, schafkopf: SchafkopfSecretLobby, maumau: MauSecretLobby, stiche: StSecretLobby, schwimmen: SchwimmenSecretLobby, romme: RommeSecretLobby };
 /** Dieselben Warteräume als Editor für die Hausregeln am Stammtisch und die Regeln eines Turniers. */
 export const EDITORS = { ...SECRET_LOBBY, doppelkopf: SecretLobby };
 

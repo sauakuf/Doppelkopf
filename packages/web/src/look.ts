@@ -13,7 +13,7 @@ export type LookKey = (typeof LOOK_KEYS)[number];
 export type Look = Partial<Record<LookKey, string | boolean>>;
 export type OwnLooks = Partial<Record<GameChoice, Look>>;
 
-const LOOK_GAMES: readonly GameChoice[] = ['doppelkopf', 'skat', 'bauernskat', 'schafkopf', 'maumau', 'stiche', 'schwimmen'];
+const LOOK_GAMES: readonly GameChoice[] = ['doppelkopf', 'skat', 'bauernskat', 'schafkopf', 'maumau', 'stiche', 'schwimmen', 'romme'];
 
 function cleanLooks(raw: unknown): OwnLooks {
   const all = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Record<string, unknown> | null | undefined>;

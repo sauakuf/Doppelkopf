@@ -11,6 +11,7 @@ const GAMES = [
   { id: 'schafkopf', storage: { 'schafkopf.rules.v1': '1' }, start: 'Mischen und geben', hands: 4, mine: '.skat-hand button.card', stats: 'Schafkopf-Statistik' },
   { id: 'maumau', storage: { 'maumau.rules.v1': '1', 'maumau.setup.v1': JSON.stringify({ seats: 6, games: 5 }) }, start: 'Austeilen', hands: 6, mine: '.mau-hand button.card', stats: 'Mau-Mau-Statistik' },
   { id: 'stiche', storage: { 'stiche.rules.v1': '1', 'stiche.setup.v1': JSON.stringify({ seats: 6, course: 'runter', top: 7 }) }, start: 'Austeilen', hands: 6, mine: '.skat-hand button.card', stats: 'Statistik Stiche ansagen' },
+  { id: 'romme', storage: { 'romme.rules.v1': '1', 'romme.setup.v1': JSON.stringify({ seats: 6 }) }, start: 'Austeilen', hands: 6, mine: '.romme-hand button.card', stats: 'Rommé-Statistik' },
   { id: 'schwimmen', storage: { 'schwimmen.rules.v1': '1', 'schwimmen.setup.v1': JSON.stringify({ seats: 9, rules: { dealerChoice: false } }) }, start: /geben|Austeilen/, hands: 9, mine: '.sw-row.mine button.card', stats: 'Schwimmen-Statistik' },
 ] as const;
 
@@ -36,7 +37,7 @@ for (const g of GAMES)
     // Ben kommt aus dem Doppelkopf: Der Code führt trotzdem an den richtigen Tisch.
     const [till, anna, ben] = await Promise.all([open(browser, 'Till', g), open(browser, 'Anna', g), open(browser, 'Ben')]);
     // Am Gerät des Gastgebers und am Server-Tisch: je zwei Spiele.
-    if (g.id === 'maumau' || g.id === 'schwimmen') await till.dlg.getByRole('button', { name: /Der Server \(geheim\)/ }).click();
+    if (g.id === 'maumau' || g.id === 'romme' || g.id === 'schwimmen') await till.dlg.getByRole('button', { name: /Der Server \(geheim\)/ }).click();
     await till.dlg.getByRole('button', { name: 'Tisch eröffnen' }).click();
     await expect(till.page.locator('.room-code')).toHaveText(/^[A-Z0-9]{6}$/);
     const code = (await till.page.locator('.room-code').textContent())!.trim();

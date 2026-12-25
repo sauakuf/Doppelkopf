@@ -56,7 +56,7 @@ export function cleanSetup(raw: unknown): TableSetup | null {
 }
 
 /** Standard, solange die Gruppe für ein Spiel nichts eingestellt hat. */
-export const defaultSetup = (game: TableGame): TableSetup => ({ rounds: game === 'bauernskat' || game === 'maumau' ? 10 : 4, level: 'mittel', tips: [], winChance: [] });
+export const defaultSetup = (game: TableGame): TableSetup => ({ rounds: game === 'bauernskat' || game === 'maumau' ? 10 : game === 'romme' ? 5 : 4, level: 'mittel', tips: [], winChance: [] });
 
 /** Startnachricht aus den Hausregeln: Namen werden zu Teilnehmer-Nummern. */
 export function startOf(setup: TableSetup | undefined, game: TableGame, names: readonly string[]): StartSetup {
@@ -79,7 +79,7 @@ export function startOf(setup: TableSetup | undefined, game: TableGame, names: r
 /** Warum das Spiel mit so vielen Menschen nicht losgehen kann (null: es kann). */
 export function startProblem(game: TableGame, humans: number, setup?: TableSetup): string | null {
   if (game === 'bauernskat' && humans !== 2) return 'Bauernskat spielt man genau zu zweit.';
-  if (humans < 2 && (game === 'maumau' || game === 'stiche' || game === 'schwimmen')) return 'Dafür müssen mindestens zwei am Tisch sitzen.';
+  if (humans < 2 && (game === 'maumau' || game === 'stiche' || game === 'schwimmen' || game === 'romme')) return 'Dafür müssen mindestens zwei am Tisch sitzen.';
   const max = game === 'skat' ? ((setup?.variant ?? 'normal') === 'normal' ? 4 : 5) : game === 'doppelkopf' ? 7 : CARD_GAMES[game].maxPlayers;
   return humans > max ? `Bei diesen Einstellungen können höchstens ${max} mitspielen.` : null;
 }

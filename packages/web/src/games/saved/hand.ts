@@ -27,6 +27,9 @@ import { decimal, signed } from '../../format';
 import { type CompareRow, type SavedHand, HAND_CHARS_MAX } from '../../saved-hands';
 import { type MauAction, type MauCard, type MauDeal, type MauRules, type MauSuit, applyMau, fullDeck, mauId, startMau } from '../maumau/engine';
 import { type MauTable, gamePoints, sanitizeMauRules } from '../maumau/mau-table';
+import { type RommeAction, type RommeRules, applyRomme, gamePoints as rommePoints, startRomme } from '../romme/engine';
+import { type RCard, cardId as rommeId, fullDeck as rommeDeck, label as rommeLabel, parseCard } from '../romme/melds';
+import { type RommeTable, sanitizeRommeRules } from '../romme/romme-table';
 import { cardLabel as schafkopfCard, contractLabel, resultText as schafkopfResult } from '../schafkopf/labels';
 import { type SchafkopfTable, act as schafkopfAct, sanitizeRules as sanitizeSchafkopfRules } from '../schafkopf/table';
 import { type Action as SchwimmenAction, type Deal as SchwimmenDeal, type Match, type Rules as SchwimmenRules, applyAction as applySchwimmen, startRound } from '../schwimmen/engine';
@@ -45,6 +48,8 @@ export interface SchafkopfStart { rules: SchafkopfRules; dealer: number; hands: 
 export interface StStart { rules: StRules; dealer: number; hands: StCard[][]; trumpCard: StCard | null }
 export interface MauStart { rules: MauRules; deal: MauDeal }
 export interface SchwimmenStart { rules: SchwimmenRules; /** Leben vor diesem Spiel. */ lives: number[]; dealer: number; deal: SchwimmenDeal }
+/** Karten als Kennungen (`cardId`). */
+export interface RommeStart { rules: RommeRules; deal: { hands: string[][]; stock: string[]; first: string; dealer: number; seed: number } }
 
 export interface HandTrick {
   plays: readonly { seat: number; card: { suit: string; rank: string } }[];
@@ -305,7 +310,7 @@ const maumau: Kit<MauTable, MauAction, MauStart> = {
     const first = g.winner === 0;
     return {
       title: first ? 'Gewonnen' : 'Verloren',
-      text: first ? 'Du bist als Erster fertig.' : `${name(g.winner!)} ist als Erster fertig.`,
+      text: first ? 'Du bist zuerst fertig.' : `${name(g.winner!)} ist zuerst fertig.`,
       score: first ? 'gewonnen' : count(points[0]!, 'Minuspunkt', 'Minuspunkte'),
       value: -points[0]!,
       rows: [
@@ -364,10 +369,54 @@ const schwimmen: Kit<Match, SchwimmenAction, SchwimmenStart> = {
   },
 };
 
+const romme: Kit<RommeTable, RommeAction, RommeStart> = {
+  clean({ rules: raw, deal }, n) {
+    const rules = sanitizeRommeRules(raw);
+    if (deal.hands.length !== n || n < 2 || n > 6) fail('Die Spielerzahl passt nicht');
+    exactly([...deal.hands.flat(), ...deal.stock, deal.first], rommeDeck(rules.jokers).map(rommeId), String);
+    return { rules, deal: { hands: deal.hands.map((h) => [...h]), stock: [...deal.stock], first: deal.first, dealer: whole(deal.dealer, 0, n - 1), seed: whole(deal.seed, 0, 2 ** 53) } };
+  },
+  table({ rules, deal }, names, levels, seed) {
+    const game = startRomme(rules, { ...deal, hands: deal.hands.map((h) => h.map(parseCard)), stock: deal.stock.map(parseCard), first: parseCard(deal.first) });
+    const zero = names.map(() => 0);
+    return { players: players(names), levels: levels as RommeTable['levels'], rules, games: 1, totals: zero, wins: zero, history: [], dealer: deal.dealer, game, seed, standIns: [] };
+  },
+  act: (t, a) => ({ ...t, game: applyRomme(t.game, a) }),
+  over: (t) => t.game.winner !== null,
+  tell(a) {
+    const card = (id: string) => rommeLabel(parseCard(id));
+    switch (a.type) {
+      case 'draw': return a.from === 'stock' ? 'vom Stapel gezogen' : 'von der Ablage genommen';
+      case 'meld': return `${a.melds.map((m) => m.map(card).join(', ')).join(' und ')} ausgelegt`;
+      case 'add': return `${card(a.card)} angelegt`;
+      case 'swap': return `${card(a.card)} gegen einen Joker getauscht`;
+      case 'discard': return `${card(a.card)} abgeworfen`;
+    }
+  },
+  cardLabel: (c: RCard) => rommeLabel(c),
+  view({ game: g }, name) {
+    const points = rommePoints(g);
+    const first = g.winner === 0;
+    const hand = g.hand ? ' Alles in einem Zug ausgelegt.' : '';
+    return {
+      title: first ? 'Gewonnen' : 'Verloren',
+      text: `${first ? 'Du bist zuerst fertig.' : `${name(g.winner!)} ist zuerst fertig.`}${hand}`,
+      score: first ? 'gewonnen' : count(points[0]!, 'Minuspunkt', 'Minuspunkte'),
+      value: -points[0]!,
+      rows: [
+        ['Gewonnen hat', `${name(g.winner!)}${g.hand ? ' (alles in einem Zug)' : ''}`],
+        ['Übrig bei dir', list(g.hands[0]!.map(rommeLabel))],
+        ['Ausgelegt haben', list(g.out.flatMap((x, i) => (x ? [name(i)] : [])), 'niemand')],
+        ['Minuspunkte', all(points, name)],
+      ],
+    };
+  },
+};
+
 /** Außerhalb der einzelnen Spiele sind Tisch, Zug und Anfang nur durchgereichte Werte. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyKit = Kit<any, any, any>;
-export const KITS: Record<HandKind, AnyKit> = { skat, bauernskat, schafkopf, stiche, maumau, schwimmen };
+export const KITS: Record<HandKind, AnyKit> = { skat, bauernskat, schafkopf, stiche, maumau, schwimmen, romme };
 
 export type SavedGameHand = SavedHand<GameHand>;
 

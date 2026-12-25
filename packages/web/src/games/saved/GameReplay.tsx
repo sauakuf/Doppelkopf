@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { ReplayControls } from '../../components/ReplayControls';
 import { faceSrc } from '../../table-info';
+import { rommeSrc } from '../romme/card-src';
 import { cardSrc as schafkopfSrc } from '../schafkopf/card-src';
 import { type SkatDeck, skatCardSrc } from '../skat/cards';
 import { SkatReplay } from '../skat/SkatReplay';
@@ -11,7 +12,7 @@ import { type ReplayRow, nextStop, replayFrames } from './replay';
 import type { GameHand, HandKind } from './types';
 
 type Src = (c: never, deck: SkatDeck) => string;
-const srcOf = (kind: HandKind): Src => (kind === 'stiche' ? (c: { suit: string; rank: string }) => faceSrc(`${c.suit}-${c.rank}-1`) : kind === 'schafkopf' ? schafkopfSrc : skatCardSrc);
+const srcOf = (kind: HandKind): Src => (kind === 'romme' ? rommeSrc : kind === 'stiche' ? (c: { suit: string; rank: string }) => faceSrc(`${c.suit}-${c.rank}-1`) : kind === 'schafkopf' ? schafkopfSrc : skatCardSrc);
 
 export function GameReplay({ hand, title = 'Spiel ansehen', onClose }: { hand: GameHand; title?: string; onClose: () => void }) {
   if (hand.kind !== 'skat') return <Frames hand={hand} title={title} onClose={onClose} />;
@@ -84,7 +85,7 @@ function Frames({ hand, title, onClose }: { hand: GameHand; title: string; onClo
         </div>
       </div>
       <div className="replay-foot sticky-foot">
-        <ReplayControls at={i} last={last} go={setI} back={() => jump(-1)} forward={() => jump(1)} unit={hand.kind === 'maumau' || hand.kind === 'schwimmen' ? 'Eigener Zug' : 'Stich'} />
+        <ReplayControls at={i} last={last} go={setI} back={() => jump(-1)} forward={() => jump(1)} unit={hand.kind === 'maumau' || hand.kind === 'schwimmen' || hand.kind === 'romme' ? 'Eigener Zug' : 'Stich'} />
         {close}
       </div>
     </Dialog>

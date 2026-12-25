@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BauernSetup, SkatSetup } from '../src/games/skat/SkatSetup';
 import { MauSetup } from '../src/games/maumau/MauSetup';
+import { RommeSetup } from '../src/games/romme/RommeSetup';
 import { SchafkopfSetup } from '../src/games/schafkopf/SchafkopfDialogs';
 import { SchwimmenSetup } from '../src/games/schwimmen/SchwimmenSetup';
 import { StSetup } from '../src/games/stiche/StDialogs';
@@ -45,6 +46,7 @@ const GAMES = [
   ['skat', () => <SkatSetup onStart={none} onCancel={none} />, 'Ramsch, wenn alle passen'],
   ['bauernskat', () => <BauernSetup onStart={none} onCancel={none} />, 'Null als Ansage'],
   ['maumau', () => <MauSetup onStart={none} onCancel={none} />, '9 wechselt die Richtung'],
+  ['romme', () => <RommeSetup onStart={none} onCancel={none} />, 'Alles in einem Zug auslegen'],
   ['schafkopf', () => <SchafkopfSetup onStart={none} onCancel={none} />, 'Geier erlaubt'],
   ['schwimmen', () => <SchwimmenSetup onStart={none} onCancel={none} />, 'Feuer'],
   ['stiche', () => <StSetup onStart={none} onCancel={none} />, 'Trumpf wird aufgedeckt'],

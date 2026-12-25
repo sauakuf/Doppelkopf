@@ -6,7 +6,7 @@ import type { SharedGame } from '../../share';
 import { sha256Hex } from '../../sha256';
 import type { SkatDeck } from '../skat/card-names';
 
-export const HAND_KINDS = ['skat', 'bauernskat', 'schafkopf', 'stiche', 'maumau', 'schwimmen'] as const;
+export const HAND_KINDS = ['skat', 'bauernskat', 'schafkopf', 'stiche', 'maumau', 'schwimmen', 'romme'] as const;
 export type HandKind = (typeof HAND_KINDS)[number];
 
 /** Ein Zug, wie ihn jedes Spiel kennt; der Rest hängt vom Spiel ab. */

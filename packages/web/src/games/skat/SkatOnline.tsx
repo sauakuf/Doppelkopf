@@ -42,7 +42,7 @@ function useRecordList(t: OnlineSkatTable, me: number, code: string) {
   }, [t.session.finished]);
 }
 
-const FRAME_GAME = { Skat: 'skat', Bauernskat: 'bauernskat', 'Mau-Mau': 'maumau' } as const;
+const FRAME_GAME = { Skat: 'skat', Bauernskat: 'bauernskat', 'Mau-Mau': 'maumau', Rommé: 'romme' } as const;
 
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
 export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, onHelp, leaveLabel, onLeave, onReload, host = false, children }: { title?: keyof typeof FRAME_GAME; /** Gastgeber: Er bestimmt das Tempo der Computer. */ host?: boolean; code: string; /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; /** Weitere Punkte im Zahnrad-Menü. */ menu?: ReactNode; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {

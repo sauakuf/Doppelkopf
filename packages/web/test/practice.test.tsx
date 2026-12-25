@@ -6,6 +6,11 @@ import { MauPractice } from '../src/games/maumau/MauPractice';
 import { type MauAction, canDraw, canPass, canSayMau, legalMauPlays, mauId } from '../src/games/maumau/engine';
 import { type MauTable, mauAct } from '../src/games/maumau/mau-table';
 import { mauMustRead, mauPracticeEnd, mauPracticeHint, mauPracticeMove, mauPracticeTable } from '../src/games/maumau/practice';
+import { RommePractice } from '../src/games/romme/RommePractice';
+import { rommeBotAction } from '../src/games/romme/bot';
+import { type RommeAction } from '../src/games/romme/engine';
+import { rommePracticeEnd, rommePracticeHint, rommePracticeMove, rommePracticeTable } from '../src/games/romme/practice';
+import { type RommeTable, rommeAct } from '../src/games/romme/romme-table';
 import { SchwimmenPractice } from '../src/games/schwimmen/SchwimmenPractice';
 import { type Action, type Match, applyAction } from '../src/games/schwimmen/engine';
 import { schwimmenPracticeEnd, schwimmenPracticeHint, schwimmenPracticeMatch, schwimmenPracticeMove } from '../src/games/schwimmen/practice';
@@ -77,6 +82,48 @@ describe('Übungsspiel Mau-Mau', () => {
       );
       expect(t.game.winner).not.toBeNull();
       expect(mauPracticeEnd(t, 'franzoesisch').join(' ')).not.toMatch(BROKEN);
+    }
+  });
+});
+
+describe('Übungsspiel Rommé', () => {
+  function play(mine: (t: RommeTable, tip: RommeAction) => RommeAction, seen: (t: RommeTable, text: string) => void = () => undefined) {
+    let t = rommePracticeTable();
+    for (let i = 0; i < 3000 && t.game.winner === null; i++) {
+      const h = rommePracticeHint(t);
+      seen(t, h.text);
+      t = rommeAct(t, t.game.turn === 0 ? mine(t, h.move!) : rommePracticeMove(t)!);
+    }
+    return t;
+  }
+
+  it('baut sich auf', () => expect(text(<RommePractice {...props} />)).toContain('Du sammelst Sätze'));
+
+  it('wer den Vorschlägen folgt, legt aus, legt an, tauscht einen Joker und gewinnt', () => {
+    const texts: string[] = [];
+    const t = play(
+      (_, tip) => tip,
+      (_, x) => texts.push(x),
+    );
+    const all = texts.join('\n');
+    for (const part of ['Jeder Zug beginnt mit Ziehen', 'Tippe auf die Ablage', 'fürs erste Auslegen brauchst du 40', 'darfst du überall anlegen', 'Du bekommst den Joker', 'damit gewinnst du']) expect(all).toContain(part);
+    expect(t.game.winner).toBe(0);
+    expect(rommePracticeEnd(t).join(' ')).toContain('Du hast zuerst alle Karten abgelegt');
+  });
+
+  it('erklärt jeden anderen Spielverlauf, ohne fremde Karten zu verraten', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const rng = createRng(seed);
+      const t = play(
+        ({ game: g }) => rommeBotAction(g, 0, 'leicht', rng)!,
+        (t, x) => {
+          expect(x).toMatch(/\.$/);
+          expect(x).not.toMatch(BROKEN);
+          expect(rommePracticeHint({ ...t, game: { ...t.game, hands: swapHidden(t.game.hands), stock: [...t.game.stock].reverse() } }).text).toBe(x);
+        },
+      );
+      expect(t.game.winner).not.toBeNull();
+      expect(rommePracticeEnd(t).join(' ')).not.toMatch(BROKEN);
     }
   });
 });

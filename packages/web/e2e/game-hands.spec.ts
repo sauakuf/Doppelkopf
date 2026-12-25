@@ -13,6 +13,7 @@ const GAMES = [
   { id: 'schafkopf', name: 'Schafkopf', tricks: true, storage: { 'schafkopf.rules.v1': '1', 'schafkopf.setup.v1': { rounds: 1, levels: ['leicht', 'leicht', 'leicht'], rules: { ...rules, allPass: 'ramsch' } } } },
   { id: 'stiche', name: 'Stiche ansagen', tricks: true, storage: { 'stiche.rules.v1': '1', 'stiche.setup.v1': { seats: 3, course: 'runter', top: 5, level: 'leicht', rules } } },
   { id: 'maumau', name: 'Mau-Mau', tricks: false, storage: { 'maumau.rules.v1': '1', 'maumau.setup.v1': { seats: 3, level: 'leicht', rules } } },
+  { id: 'romme', name: 'Rommé', tricks: false, storage: { 'romme.rules.v1': '1', 'romme.setup.v1': { seats: 3, level: 'mittel', rules } } },
   { id: 'schwimmen', name: 'Schwimmen', tricks: false, storage: { 'schwimmen.rules.v1': '1', 'schwimmen.setup.v1': { seats: 3, level: 'leicht', rules } } },
 ] as const;
 
@@ -27,6 +28,8 @@ async function step(page: Page, other: boolean): Promise<boolean> {
     page.locator('.st-bids button:enabled, .bid-numbers button:enabled').first(),
     other ? cards.last() : cards.first(),
     page.locator('.mau-buttons').getByRole('button', { name: /ziehen$/ }),
+    page.locator('.mau-buttons').getByRole('button', { name: 'Abwerfen', disabled: false }),
+    other ? page.locator('.romme:has(.mau-buttons) .romme-hand button.card').last() : page.locator('.romme:has(.mau-buttons) .romme-hand button.card').first(),
     page.getByRole('button', { name: 'Weitergeben' }),
     ...['Behalten', other ? 'Schieben' : 'Klopfen', 'Schieben'].map((name) => page.getByRole('button', { name, exact: true, disabled: false })),
   ])
