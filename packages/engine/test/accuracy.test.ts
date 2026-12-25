@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, type BotLevel, type GameState, type Seat, applyAction, botAction, choiceMoves, createGame, createRng, dealHands, defaultConfig, distinctFaces, legalPlays, playsLikeMaster } from '../src/index.js';
+import { DEFAULT_RULES, type BotLevel, type GameState, type Seat, applyAction, botAction, choiceMoves, compareWithMaster, createGame, createRng, dealHands, defaultConfig, distinctFaces, legalPlays } from '../src/index.js';
+
+import { pimcPoints, pimcScores } from '../src/pimc.js';
 
 const rules = { ...DEFAULT_RULES, pflichtsolo: false };
 
@@ -17,7 +19,7 @@ function playGame(seed: number, level: BotLevel): GameState {
 const share = (level: BotLevel) => {
   const g = playGame(1, level);
   const moves = choiceMoves(g, 0);
-  return moves.filter((m) => playsLikeMaster(m, 0)).length / moves.length;
+  return moves.filter((m) => !compareWithMaster(m, 0).best).length / moves.length;
 };
 
 describe('Genauigkeit im Vergleich zum Meister', () => {
@@ -41,6 +43,29 @@ describe('Genauigkeit im Vergleich zum Meister', () => {
 
   it('ergibt für dieselbe Stelle immer dasselbe', () => {
     const m = choiceMoves(playGame(2, 'random'), 0).at(-1)!;
-    expect(playsLikeMaster(m, 0)).toBe(playsLikeMaster(m, 0));
+    expect(compareWithMaster(m, 0)).toEqual(compareWithMaster(m, 0));
+  }, 60000);
+
+  it('schätzt Spielpunkte nur für andere Karten als die des Meisters', () => {
+    const all = choiceMoves(playGame(1, 'random'), 0).map((m) => ({ m, x: compareWithMaster(m, 0) }));
+    for (const { m, x } of all) {
+      expect(x.trick).toBe(m.state.tricks.length + 1);
+      expect(x.played).toBe(m.card);
+      expect(x.best).not.toBe(x.played);
+      if (!x.best) expect(x.loss).toBe(0);
+      expect(x.loss).toBeGreaterThanOrEqual(0);
+      expect(x.loss).toBeLessThan(15);
+    }
+    expect(Math.max(...all.map(({ x }) => x.loss))).toBeGreaterThan(0.1);
+  }, 60000);
+
+  it('rechnet Spielpunkte mit, ohne den Augen-Wert zu ändern', () => {
+    const { state } = choiceMoves(playGame(1, 'random'), 0)[0]!;
+    const faces = distinctFaces(legalPlays(state));
+    const opts = { special: 10, exactTricks: 3, plan: true };
+    const both = pimcPoints(state, 0, faces, 20, createRng(5), opts)!;
+    const plain = pimcScores(state, 0, faces, 20, createRng(5), opts)!;
+    both.scores.forEach((v, i) => expect(v).toBeCloseTo(plain[i]!, 6));
+    for (const p of both.points) expect(Math.abs(p)).toBeLessThan(15);
   }, 60000);
 });

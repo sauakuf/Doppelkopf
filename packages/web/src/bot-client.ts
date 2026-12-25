@@ -1,4 +1,4 @@
-import { type BotLevel, type ChoiceMove, type GameAction, type GameState, type Seat, botAction, createRng, playsLikeMaster } from '@doppelkopf/engine';
+import { type BotLevel, type ChoiceMove, type GameAction, type GameState, type MasterCompare, type Seat, botAction, compareWithMaster, createRng } from '@doppelkopf/engine';
 import { type BidAdvice, type GameAction as SkatAction, type GameState as SkatState, bidAdvice } from '@doppelkopf/skat-engine';
 import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import type { GameAction as SchafkopfAction } from '@doppelkopf/schafkopf-engine';
@@ -84,9 +84,9 @@ export function computeReview(state: GameState, seat: Seat): Promise<GameReview 
   return viaWorker({ state, seat, review: true }, orNull(() => gameReview(state, seat)));
 }
 
-/** Genauigkeit: Hätte der Computer „Meister“ diese Karte auch gelegt? (im Worker) */
-export function computeLikeMaster(move: ChoiceMove, seat: Seat): Promise<boolean | null> {
-  return viaWorker({ likeMaster: move, seat }, orNull(() => playsLikeMaster(move, seat)));
+/** Genauigkeit: eine gelegte Karte im Vergleich zum Computer „Meister“ (im Worker). */
+export function computeCompare(move: ChoiceMove, seat: Seat): Promise<MasterCompare | null> {
+  return viaWorker({ compare: move, seat }, orNull(() => compareWithMaster(move, seat)));
 }
 
 /** Computerzug beim Skat (im Worker). */

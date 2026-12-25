@@ -470,6 +470,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `accuracy.ts` in der Engine): Anteil der eigenen Karten, die „Meister“
   (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu dreimal gefragt,
   weil er bei fast gleich guten Karten schwankt; so kommt er selbst auf 92 %, Schwer und Mittel auf 83 %, Leicht auf 54 %, Zufall auf 39 %.
+  Dazu, wie viele Spielpunkte je Karte die eigenen Karten schlechter waren (`compareWithMaster`, `pimcPoints`: beide Karten über
+  640 Verteilungen zu Ende gespielt), und die teuerste Karte mit Sprung ins Replay. Über je 16 Spiele: Zufall 0,28, Leicht 0,14,
+  Mittel 0,06, Schwer 0,11, Meister 0,00 (Mittel und Schwer sind bei so wenigen Spielen nicht zu trennen). Spielpunkte statt Augen, weil sie auch in der Abrechnung stehen; beide sind gleich
+  stabil (zwei unabhängige Rechnungen korrelieren zu 0,98).
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).

@@ -38,6 +38,8 @@ export interface PimcOptions {
   refineDelta?: number;
   /** Beim Ausspielen auch bewerten, was die Karte bringt, wenn danach der beste Plan der anderen folgt (bis zu vierfache Rechenzeit). */
   plan?: boolean;
+  /** Neben dem Augen-Wert auch die Spielpunkte mitrechnen (`pimcPoints`). */
+  points?: boolean;
 }
 
 /** So viele letzte Stiche rechnen die Probespiele beim Kartenlegen genau. */
@@ -51,6 +53,15 @@ export function pimcScores(state: GameState, seat: Seat, candidates: Card[], sam
   return used ? totals.map((t) => t / used) : null;
 }
 
+/**
+ * Durchschnittliche Spielpunkte je Kandidat (Gewinn, Absagen, Sonderpunkte ab jetzt, Solo dreifach). Gespielt wird
+ * dabei wie in `pimcScores` nach dem Augen-Wert, alle Kandidaten mit denselben Verteilungen.
+ */
+export function pimcPoints(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions = DEFAULT_PIMC): { points: number[]; scores: number[] } | null {
+  const { totals, points, used } = evaluatePlanned(state, seat, candidates, samples, rng, { ...opts, points: true });
+  return used ? { points: points.map((p) => p / used), scores: totals.map((t) => t / used) } : null;
+}
+
 /** So oft verlängert `evaluatePlanned` die Pläne höchstens. */
 const PLAN_ROUNDS = 3;
 
@@ -60,13 +71,13 @@ const PLAN_ROUNDS = 3;
  * schnelle Regel findet solche Züge nicht (etwa den König aus langer Farbe, um die Asse herauszuholen). Ohne
  * das sah „jetzt König“ besser aus als „erst das blanke Ass, dann König“ (till, Bubensolo).
  */
-function evaluatePlanned(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): { totals: number[]; used: number } {
+function evaluatePlanned(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions): { totals: number[]; points: number[]; used: number } {
   const leading = !state.currentTrick?.plays.length;
   if (!opts.plan || !leading || candidates.length < 2 || state.hands[seat]!.length <= EXACT_TRICKS + 1) return evaluate(state, seat, candidates, samples, rng, opts);
   // Alle Durchgänge mit denselben Verteilungen: Sonst entscheidet das Rauschen zwischen ihnen mit.
   const seed = Math.floor(rng() * 2 ** 31);
-  const { totals, used } = evaluate(state, seat, candidates, samples, createRng(seed), opts);
-  if (used === 0) return { totals, used };
+  const { totals, points, used } = evaluate(state, seat, candidates, samples, createRng(seed), opts);
+  if (used === 0) return { totals, points, used };
   const plans: Card[][] = candidates.map((c) => [c]);
   const seen = new Set<string>();
   for (let round = 0; round < PLAN_ROUNDS; round++) {
@@ -84,12 +95,13 @@ function evaluatePlanned(state: GameState, seat: Seat, candidates: Card[], sampl
     tried.forEach(({ i, plan }, k) => {
       if (next.totals[k]! <= totals[i]! + 1e-6 * used) return;
       totals[i] = next.totals[k]!;
+      points[i] = next.points[k]!;
       plans[i] = plan;
       better = true;
     });
     if (!better) break;
   }
-  return { totals, used };
+  return { totals, points, used };
 }
 
 /** Eine mögliche Welt: die unbekannten Karten passend zum Tischwissen verteilt. */
@@ -116,17 +128,23 @@ function* worlds(state: GameState, seat: Seat, ctx: Ctx, samples: number, rng: (
 }
 
 /** `next`: je Kandidat die Karten für die nächsten eigenen Anspiele (danach entscheidet die schnelle Regel). */
-function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions, next?: Card[][]): { totals: number[]; used: number } {
+function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: number, rng: () => number, opts: PimcOptions, next?: Card[][]): { totals: number[]; points: number[]; used: number } {
   const ctx = context(state, seat, opts);
   const totals = candidates.map(() => 0);
+  const points = candidates.map(() => 0);
   let used = 0;
   for (const w of worlds(state, seat, ctx, samples, rng)) {
     used += w.weight;
     candidates.forEach((c, ci) => {
-      totals[ci]! += w.weight * playout(w.state, ctx, w.deal, w.parties, seat, c, next?.[ci]);
+      const v = playout(w.state, ctx, w.deal, w.parties, seat, c, next?.[ci]);
+      if (opts.points) {
+        const whole = Math.floor(v);
+        totals[ci]! += w.weight * whole;
+        points[ci]! += w.weight * ((v - whole) * POINTS_SCALE - POINTS_SCALE / 2);
+      } else totals[ci]! += w.weight * v;
     });
   }
-  return { totals, used };
+  return { totals, points, used };
 }
 
 /**
@@ -577,10 +595,26 @@ function worth(state: GameState, party: Party, eyes: number, specials: number, p
 
 const isAlone = (parties: readonly Party[], party: Party) => parties.filter((p) => p === party).length === 1;
 
+/**
+ * Mit `PimcOptions.points` trägt ein Wert beides: vor dem Komma den (immer ganzen) Augen-Wert, dahinter die Spielpunkte.
+ * So entscheidet beim genauen Endspiel weiter der Augen-Wert, und die Spielpunkte gehören zum selben Spielende.
+ */
+const POINTS_SCALE = 1024;
+const withPoints = (v: number, points: number) => v + (points + POINTS_SCALE / 2) / POINTS_SCALE;
+
+/** Spielpunkte mit Sonderpunkten; allein gegen alle zählt dreifach. */
+function fullPoints(state: GameState, party: Party, eyes: number, specials: number, parties: readonly Party[]): number {
+  const solo = scoresAsSolo(state);
+  return gamePoints(state, party, eyes, parties, solo) + specials * (solo && isAlone(parties, party) ? 3 : 1);
+}
+
 /** Schnelles Ausspielen bis zum Ende mit offenen Karten; Wert aus Sicht von `seat`. */
 function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, next?: Card[], maxExact = Infinity, memo?: Memo): number {
   if (state.bonn && ctx.sp !== ctx.spSolo) ctx = soloCtx(ctx);
-  const value: Value = (eyes, specials, party, at) => worth(state, party, eyes, specials * ctx.opts.special, at);
+  const value: Value = (eyes, specials, party, at) => {
+    const v = worth(state, party, eyes, specials * ctx.opts.special, at);
+    return ctx.opts.points ? withPoints(v, fullPoints(state, party, eyes, specials, at)) : v;
+  };
   // Die letzten Stiche mit offenen Karten genau durchrechnen (bestes Spiel aller): Da entscheiden
   // sich Fuchs und Karlchen, und die schnelle Spielregel übersieht solche Feinheiten.
   const left = Math.max(...deal.map((h) => h.length));

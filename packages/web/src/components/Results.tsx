@@ -29,7 +29,7 @@ import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
 import { accusationText } from './Accuse';
 import { SaveHandButton } from './SaveHand';
-import { Accuracy } from './Accuracy';
+import { AccuracyLine, useAccuracy } from './Accuracy';
 import { ArmutLine } from './ArmutLine';
 import { TrickTable } from './TrickTable';
 import { hasEvening } from '../evening';
@@ -74,6 +74,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
   };
   // Wer ausgesetzt hat (human -1), bekommt nichts und hat nichts zu verbessern.
   const satOut = human < 0;
+  const accuracy = useAccuracy(game && !satOut && !r.aborted && r.scoring !== 'kein-spiel' ? game : null, human);
   const mine = r.scores[human] ?? 0;
   const none = r.scoring === 'kein-spiel';
   const title = none ? 'Kein Spiel' : r.aborted ? 'Falsch bedient: Spiel abgebrochen' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
@@ -101,7 +102,13 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
           <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
             {spectator ? 'Du hast zugeschaut' : satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
           </p>
-          {game && !satOut && !r.aborted && <Accuracy game={game} seat={human} />}
+          <AccuracyLine
+            score={accuracy}
+            onShow={(trick) => {
+              setStartTrick(trick);
+              setReplay(true);
+            }}
+          />
           <p className="small">{contractLabel(contract, name)}</p>
           {r.bonn && <p className="small">{bonnLabel(r.bonn, name)}</p>}
           {(r.accusations ?? []).map((a, i) => (
