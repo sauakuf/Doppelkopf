@@ -479,6 +479,11 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
   schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
   +2,1 ± 0,3 Punkte je Spiel, zwischen 10 und 20 nur +0,2 ± 0,3.
+  `reviewAnnouncements` bewertet die Ansagen, ebenfalls nur mit dem eigenen Wissen in dem Moment: Hätte „Meister“ Re oder Kontra
+  gesagt, obwohl die eigene Partei es nie tat, und welche eigenen Ansagen waren zu mutig? Gemessen mit
+  `scripts/announce-review.ts` an 390 Blättern, ausgespielt von „Mittel“: Bei Re und Kontra gingen Schätzungen unter 50 % nur in
+  29 % der Fälle auf (rund −0,4 Punkte), ab 70 % in 70 bis 91 % (+0,4 bis +0,8). Eine verfehlte Absage verliert das ganze Spiel,
+  „keine 90“ lohnte sich deshalb erst ab etwa 70 % (zwischen 60 und 70 % noch −0,8 ± 0,4). Soli sind nicht eigens gemessen.
 - Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `accuracy.ts` in der Engine): Anteil der eigenen Karten, die „Meister“
   (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu dreimal gefragt,
   weil er bei fast gleich guten Karten schwankt; so kommt er selbst auf 92 %, Schwer und Mittel auf 83 %, Leicht auf 54 %, Zufall auf 39 %.
