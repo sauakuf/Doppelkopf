@@ -1,7 +1,7 @@
 /** Bausteine der Einstellungen: kleine Vorschauen, Reihenfolge-Editor, Schalter (aus Settings.tsx ausgelagert). */
 import { useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
-import { type Prefs, type HandLayout, type TableLayout } from '../prefs';
+import { type Prefs, type HandLayout, type PartyStyle, type TableLayout } from '../prefs';
 import { ANNOUNCE_STYLES, type AnnounceStyle, type EventSounds, SOUND_EVENTS, playAnnounceSound, playReminderSound, playSound } from '../notify';
 import { type Look, type LookKey, setOwnLook, useLooks, useShownGame } from '../look';
 import { GAMES } from '../games/skat/skat-prefs';
@@ -15,6 +15,7 @@ import { setStatsEnabled, statsEnabled } from '../usage-stats';
 import { rankVoices, speak, useVoices } from '../speech';
 import { errorReportsEnabled, setErrorReportsEnabled } from '../error-report';
 import { Check, Select } from './Field';
+import { PartyMark, partyClass } from './PartyMark';
 
 const DEMO_CARDS = ['kreuz-D-1', 'herz-10-1', 'karo-A-1'];
 
@@ -147,6 +148,22 @@ export function DemoTable({ layout }: { layout: TableLayout }) {
       ))}
       {k && Array.from({ length: 6 }, (_, i) => <rect key={`g${i}`} x={30 + i * 10} y={65} width={9} height={13} rx="1" fill="#fff" stroke="#999" strokeWidth=".5" />)}
     </svg>
+  );
+}
+
+/** Zwei Namensschilder als Vorschau der Parteianzeige: Re angesagt, Kontra nur bekannt. */
+export function DemoParty({ look }: { look: PartyStyle }) {
+  return (
+    <span className="demoparty" aria-hidden="true">
+      {([['re', true, 'Anna'], ['kontra', false, 'Ben']] as const).map(([party, said, name]) => (
+        <span key={party} className={`seatinfo ${partyClass(look, party, said)}`}>
+          <PartyMark look={look} party={party} said={said} />
+          <span className="seat-body">
+            <strong>{name}</strong>
+          </span>
+        </span>
+      ))}
+    </span>
   );
 }
 

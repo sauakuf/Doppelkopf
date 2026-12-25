@@ -41,6 +41,9 @@ Schafkopf deutsch, sonst französisch).
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
 
+**Re und Kontra am Namen** (`PartyMark.tsx`, Einstellung `partyStyle`): farbiges Namensschild (Standard) oder rundes Siegel. Ausgefüllt heißt angesagt,
+umrandet nicht angesagt, „?“ noch offen. Von mehreren Absagen steht nur die höchste am Namen, alle stehen in der Liste „Ansagen“.
+
 **Einstellungen im Spielerkonto** (`src/settings-sync.ts`, Server: `server/settings.ts`, Anfrage `/liga/einstellungen`): Jedes Gerät schickt nur, was
 sich dort geändert hat, je Einstellung gilt die letzte Änderung. Meldet sich ein Gerät neu an, gilt der Stand des Kontos. Je Gerät bleiben Stimme,
 Benachrichtigungen und Datenschutz, dazu Schrift- und Kartengröße, Tisch und Handkarten, wenn man sie nicht mit abgleicht. Neue Felder in `Prefs`
