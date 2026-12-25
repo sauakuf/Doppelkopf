@@ -190,10 +190,12 @@ export function openHandsChoose(state: GameState, seat: Seat, candidates: Card[]
   if (Math.max(...deal.map((h) => h.length)) <= (bonnOpen(state) ? Math.min(opts.exactTricks, EXACT_TRICKS) : opts.exactTricks) + 1) {
     return bestCard(state, candidates, candidates.map((c) => playout(world, ctx, deal, parties, seat, c)), 1e-6);
   }
-  // „Bonn spezial“ kann die Parteien unterwegs ändern.
+  // „Bonn spezial“ kann die Parteien unterwegs ändern. Solange sie das kann, beginnt die Baumsuche schon mit
+  // wenigen Karten; ein langes genaues Endspiel in jedem Durchlauf bräuchte dann bis zu 19 Sekunden je Zug.
+  const maxExact = bonnOpen(state) ? 2 : Infinity;
   const partiesIn = (g: GameState) => (g.bonn ? (g.parties as Party[]) : parties);
   const value = (g: GameState) => {
-    if (g.phase === 'playing') return playout(g, ctx, g.hands, partiesIn(g), seat, null) / 100;
+    if (g.phase === 'playing') return playout(g, ctx, g.hands, partiesIn(g), seat, null, undefined, maxExact) / 100;
     const r = g.result!;
     return worth(state, r.parties[seat], r.eyes[r.parties[seat]], 0, r.parties) / 100;
   };
@@ -574,15 +576,16 @@ function worth(state: GameState, party: Party, eyes: number, specials: number, p
 const isAlone = (parties: readonly Party[], party: Party) => parties.filter((p) => p === party).length === 1;
 
 /** Schnelles Ausspielen bis zum Ende mit offenen Karten; Wert aus Sicht von `seat`. */
-function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, next?: Card[]): number {
+function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, next?: Card[], maxExact = Infinity): number {
   if (state.bonn && ctx.sp !== ctx.spSolo) ctx = soloCtx(ctx);
   const value: Value = (eyes, specials, party, at) => worth(state, party, eyes, specials * ctx.opts.special, at);
   // Die letzten Stiche mit offenen Karten genau durchrechnen (bestes Spiel aller): Da entscheiden
   // sich Fuchs und Karlchen, und die schnelle Spielregel übersieht solche Feinheiten.
   const left = Math.max(...deal.map((h) => h.length));
+  const exact = Math.min(ctx.opts.exactTricks ?? 0, maxExact);
   if (bonnOpen(state)) {
-    if (left <= Math.min(ctx.opts.exactTricks ?? 0, EXACT_TRICKS)) return bonnEndgame(state, ctx, deal, parties, seat, first, value);
-  } else if (left <= (ctx.opts.exactTricks ?? 0)) return exactEndgame(state, ctx, deal, parties, seat, first, value);
+    if (left <= Math.min(exact, EXACT_TRICKS)) return bonnEndgame(state, ctx, deal, parties, seat, first, value);
+  } else if (left <= exact) return exactEndgame(state, ctx, deal, parties, seat, first, value);
   const r = playoutRaw(state, ctx, deal, parties, seat, first, next);
   return value(r.eyes, r.specials, r.parties[seat]!, r.parties);
 }
