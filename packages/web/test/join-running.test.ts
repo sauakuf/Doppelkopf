@@ -195,16 +195,15 @@ describe('Am laufenden Tisch einsteigen', () => {
     for (const m of again.got) if (m.t === 'state' && m.table.session.games.length === games) expect(m.look).toBeUndefined();
   });
 
-  it('so viele Einsteiger wie Computer, danach nur noch zuschauen; wer geht, macht den Platz frei', () => {
+  it('so viele Einsteiger wie Computer, danach nur mit Zustimmung; wer geht, macht den Platz frei', () => {
     const { table, people } = open(['Till', 'Anna']);
     const ben = connect(table, 'Ben');
     connect(table, 'Cleo');
     const dora = connect(table, 'Dora');
-    expect(dora.last('bye')).toMatchObject({ mayWatch: true });
-    ben.send({ t: 'join', on: true, now: true });
+    expect(dora.last('waiting')).toMatchObject({ extra: 'gefragt' });
     ben.close();
-    expect(people[0]!.last('state')!.joins).toEqual({ next: [{ name: 'Cleo', seat: 2 }], vote: null });
-    expect(connect(table, 'Dora').last('waiting')).toBeDefined();
+    expect(people[0]!.last('state')!.joins).toEqual({ next: [{ name: 'Cleo', seat: 2 }, { name: 'Dora', seat: 3 }], vote: null });
+    expect(dora.last('waiting')!.extra).toBeUndefined();
   });
 
   it('wer kurz weg oder ohne Verbindung ist, hält die Abstimmung nicht auf; ist niemand da, wird gewartet', () => {

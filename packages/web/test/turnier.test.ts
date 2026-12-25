@@ -130,6 +130,18 @@ class Guest {
   }
 }
 
+/**
+ * Kommt an den Tisch und wartet, bis er dort sitzt. Plätze gibt es in der Reihenfolge der Ankunft, und die Kontoprüfung
+ * dauert verschieden lang: Wer gleichzeitig kommt, sitzt mal so, mal so.
+ */
+async function arrive(table: SecretTable, secret: string, token: string) {
+  const g = new Guest(table, secret, token);
+  // Nicht mit vi.waitFor: Das stellt die falsche Uhr weiter, und an ihr hängt die Wartezeit des Tisches.
+  for (let i = 0; i < 50 && !g.last('welcome'); i++) await flush();
+  expect(g.last('welcome')).toBeDefined();
+  return g;
+}
+
 async function setup(n: number, game: TurnierGame = 'doppelkopf') {
   const league = new League(openSqlite());
   const people: { id: string; name: string; secret: string }[] = [];
@@ -197,7 +209,8 @@ describe('Turnier auf dem Server', () => {
     const [one, two] = t.played[0]!.tables;
     expect(one!.players).toEqual([0, 3, 4, 7].map((i) => people[i]!.id));
     const table = await open(one!.code);
-    const at = [0, 3, 4].map((i) => new Guest(table, people[i]!.secret, `tok${i}`));
+    const at: Guest[] = [];
+    for (const i of [0, 3, 4]) at.push(await arrive(table, people[i]!.secret, `tok${i}`));
     const stranger = new Guest(table, people[1]!.secret, 'tok1');
     const nobody = new Guest(table, null, 'tokx');
     const watcher = new Guest(table, people[1]!.secret, 'tok1', true);
@@ -284,8 +297,9 @@ describe('Turnier auf dem Server', () => {
     const { code } = (await get()).played[0]!.tables[0]!;
     const info = (await league.turniere.info(code))!;
     const first = await open(code);
-    people.forEach((p, i) => void new Guest(first, p.secret, `t${i}`));
-    await flush();
+    // Nicht in der Reihenfolge der Setzliste: Platz und Punkte müssen trotzdem beim Richtigen landen.
+    for (const i of [3, 0, 1, 2]) await arrive(first, people[i]!.secret, `t${i}`);
+    expect(first.core!.table.session.players.map((p) => p.name)).toEqual(['P4', 'P1', 'P2', 'P3']);
     const saved = JSON.parse(JSON.stringify(first.snapshot())) as NonNullable<ReturnType<SecretTable['snapshot']>>;
     first.stop();
     const table = SecretTable.restore(saved, clock);
@@ -297,14 +311,14 @@ describe('Turnier auf dem Server', () => {
     };
     makeTurnierTable(table, code, info, store);
     const back = new Guest(table, people[2]!.secret, 't2');
-    expect(back.last('welcome')!.player).toBe(2);
+    expect(back.last('welcome')!.player).toBe(3);
     finish(table, (n) => ({ P1: 1, P2: 2, P3: 3, P4: -6 })[n]!);
     await flush();
     expect((await get()).state).toBe('laeuft');
     fail = false;
     await vi.advanceTimersByTimeAsync(2_000);
     await flush();
-    expect(await get()).toMatchObject({ state: 'ende', played: [{ tables: [{ points: { [people[2]!.id]: 3 } }] }] });
+    expect(await get()).toMatchObject({ state: 'ende', played: [{ tables: [{ points: Object.fromEntries(people.map((p, i) => [p.id, [1, 2, 3, -6][i]])) }] }] });
     table.stop();
   });
 

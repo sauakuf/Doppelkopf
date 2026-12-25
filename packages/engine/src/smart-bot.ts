@@ -2,7 +2,8 @@ import { createRng, pick } from '@doppelkopf/core';
 import { type Card, cardId, createDeck, distinctFaces, eyes, parseCardId, sameFace } from './cards.js';
 import { applyAction, bonnCard, bonnOpen, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, pigActivation, trumpScheme } from './game.js';
 import { EXACT_TRICKS, type PimcOptions, gameEstimate, openHandsChoose, openPlayoutEyes, partyWinChance, pimcChoose, pimcScores, sampleDeals, soloEstimate, unseenCards } from './pimc.js';
-import { type SoloKind, cardPower, isKaroAss, isKreuzDame, isTrump, trumpIndex, trumpOrder } from './rules.js';
+import { type SoloKind, cardPower, isKaroAss, isKreuzDame, isTrump, trumpIndex } from './rules.js';
+import { soloForced, soloValue } from './solo-value.js';
 import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction, takesTrick } from './simple-bot.js';
 import { type AnnouncementLevel, type Contract, type GameAction, type GameState, type Party, type Reservation, SEATS, type Seat, allPlays, allTricks } from './types.js';
 
@@ -333,11 +334,7 @@ export function soloDefenseChance(state: GameState, seat: Seat, rng: () => numbe
   const c = state.contract;
   if (c?.type !== 'solo') return null;
   const played = allPlays(state).filter((p) => p.seat === c.soloist).map((p) => p.card);
-  // Ein Pflichtsolo im letzten Viertel der Runde (oder eine Vorführung) wird oft mit mäßigem Blatt
-  // gespielt: dann gibt es keinen Grund, ein starkes Blatt anzunehmen.
-  const { dealsLeft, totalDeals } = state.config;
-  const forced = c.vorgefuehrt || (c.pflicht && dealsLeft !== undefined && totalDeals !== undefined && dealsLeft < totalDeals * BOT_TUNING.pflichtLateShare);
-  if (forced) return partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
+  if (soloForced(state)) return partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
   // Bedingung: Die Hand des Solisten gibt das Solo her. Passt kaum eine Verteilung dazu (etwa weil man
   // selbst die höchsten Trümpfe hält), wird die Bedingung schrittweise gelockert.
   const full = (deal: readonly (readonly Card[])[]) => [...deal[c.soloist]!, ...played];
@@ -477,29 +474,6 @@ function basicReservation(state: GameState, seat: Seat): Reservation {
   return bestSolo(state, seat, options)?.r ?? options[0]!;
 }
 
-/** Bewertet ein Solo für diese Hand: grob die Zahl der erwarteten Stiche. */
-export function soloValue(hand: readonly Card[], kind: SoloKind): number {
-  const order = trumpOrder(kind);
-  const trumps = hand.filter((c) => trumpIndex(c, kind) >= 0);
-  let v = 0;
-  // Trümpfe: hohe zählen voll, mittlere halb, Länge bringt zusätzlich Stiche.
-  for (const c of trumps) {
-    const i = trumpIndex(c, kind);
-    v += i < Math.max(2, order.length * 0.25) ? 1 : i < order.length * 0.6 ? 0.6 : 0.35;
-  }
-  if (order.length > 0) v += Math.max(0, trumps.length - 5) * 0.4;
-  // Fehlfarben: Asse sind Stiche, Zehn mit Ass auch; jede weitere Karte ohne Schutz ist ein Verlierer.
-  for (const suit of ['kreuz', 'pik', 'herz', 'karo'] as const) {
-    const side = hand.filter((c) => c.suit === suit && trumpIndex(c, kind) < 0);
-    const aces = side.filter((c) => c.rank === 'A').length;
-    const tens = side.filter((c) => c.rank === '10').length;
-    v += aces * 0.9 + (aces > 0 ? Math.min(tens, aces) * 0.5 : 0);
-    const losers = Math.max(0, side.length - aces - (aces > 0 ? Math.min(tens, aces) : 0));
-    v -= losers * (order.length === 0 ? 0.8 : 0.45);
-  }
-  return v;
-}
-
 function bestSolo(state: GameState, seat: Seat, options: Reservation[]): { r: Reservation; v: number } | null {
   const hand = state.hands[seat]!;
   let best: { r: Reservation; v: number } | null = null;
@@ -525,11 +499,10 @@ export const BOT_TUNING = {
   /** An- und Absagen überhaupt, Kontra gegen ein Solo. */
   announce: true,
   soloKontra: true,
-  /** Kontra gegen ein Solo: Probespiele, nötige Gewinnchance, Mindestwert der Solohand; Pflichtsolo in diesem Anteil der Runde gilt als erzwungen. */
+  /** Kontra gegen ein Solo: Probespiele, nötige Gewinnchance, Mindestwert der Solohand. */
   soloKontraSamples: 30,
   soloKontraWin: 0.75,
   soloKontraMinValue: 8,
-  pflichtLateShare: 0.25,
   /** Nötige Gewinnchance, um eine gegnerische Ansage zu erwidern. */
   replyWin: 0.6,
   /** Erlaubtes Risiko für den Fuchs bei ab 9, ab 6, ab 4 und weniger Handkarten. */

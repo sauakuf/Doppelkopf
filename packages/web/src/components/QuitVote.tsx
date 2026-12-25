@@ -1,4 +1,4 @@
-import { type QuitChoice, humanCount } from '@doppelkopf/engine';
+import { type QuitChoice, dealsToFullRound, humanCount } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { myPlayer } from '../table-info';
 import { Dialog } from './Dialog';
@@ -9,9 +9,8 @@ const fullRound = (t: Table) => (t.session.settings.rules.pflichtsolo ? 'die Run
 /** Vor dem Geben: Abstimmung, ob die Runde sofort oder nach vollen Runden endet. */
 export function QuitVote({ table, onVote, onWithdraw, waiting }: { table: Table; onVote: (c: QuitChoice) => void; onWithdraw: () => void; waiting?: string }) {
   const s = table.session;
-  const n = s.players.length;
   const who = s.players.flatMap((p, i) => (s.quitRequested?.[i] ? [i === myPlayer(table) ? 'Du' : p.name] : []));
-  const remaining = Math.ceil(s.dealsDone / n) * n - s.dealsDone;
+  const remaining = dealsToFullRound(s);
   return (
     <Dialog title="Aufhören?">
       <p>
@@ -44,9 +43,8 @@ export function QuitVote({ table, onVote, onWithdraw, waiting }: { table: Table;
  */
 export function QuitAlone({ table, onChoose, onCancel }: { table: Table; onChoose: (c: QuitChoice) => void; onCancel: () => void }) {
   const s = table.session;
-  const n = s.players.length;
   const open = table.game.phase !== 'finished';
-  const remaining = Math.ceil((s.dealsDone + 1) / n) * n - s.dealsDone - 1;
+  const remaining = dealsToFullRound(s, true);
   return (
     <Dialog title="Aufhören">
       <p>Wann soll die Runde enden?</p>

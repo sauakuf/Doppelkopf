@@ -3,6 +3,7 @@ import {
   type GameState,
   type PartialTableSettings,
   type SessionState,
+  addPlayer,
   applyAction,
   createGame,
   createRng,
@@ -10,6 +11,7 @@ import {
   extendSession,
   dealHands,
   dealerOf,
+  dealsToFullRound,
   ownShares,
   setStandIn,
   simpleBotAction,
@@ -203,5 +205,39 @@ describe('Doch weiterspielen', () => {
 
   it('geht nur nach dem Rundenende', () => {
     expect(() => extendSession(createSession(names, resolveTableSettings({ playerCount: 4 })), 4)).toThrow();
+  });
+});
+
+describe('Am laufenden Tisch kommt jemand dazu', () => {
+  const NAMES = ['A', 'B', 'C', 'D'];
+  const ohneSolo = (rounds: number) => ({ ...resolveTableSettings({ playerCount: 4, rounds }), rules: { ...resolveTableSettings({ playerCount: 4, rounds }).rules, pflichtsolo: false } });
+  /** Nur die Reihenfolge der Geber, ohne Karten. */
+  const deal = (s: SessionState): SessionState => ({ ...s, dealsDone: s.dealsDone + 1, dealer: (s.dealer + 1) % s.players.length });
+
+  it('jede Runde bleibt vollständig: Wer noch dran war, gibt in ihr, sonst erst in der nächsten', () => {
+    for (const firstDealer of [0, 1, 2, 3])
+      for (let at = 0; at < 12; at++) {
+        let s = createSession(NAMES, ohneSolo(3), { firstDealer });
+        const dealers: number[] = [];
+        while (s.dealsDone < totalDeals(s)) {
+          if (s.dealsDone === at && s.players.length === 4) s = addPlayer(s, 'E');
+          dealers.push(s.dealer);
+          s = deal(s);
+        }
+        // Die anderen geben genau dreimal, danach ist wieder der erste Geber dran (außer, der Neue käme dazwischen).
+        for (const p of [0, 1, 2, 3]) expect(dealers.filter((d) => d === p)).toHaveLength(3);
+        expect(dealers.filter((d) => d === 4)).toHaveLength(3 - s.joined![4]!.missed!);
+        expect(dealsToFullRound(s)).toBe(0);
+      }
+  });
+
+  it('beginnt bei 0 ohne Pflichtsolo; vorzeitiges Ende und Weiterspielen rechnen in vollen Runden', () => {
+    let s = deal(createSession(NAMES, resolveTableSettings({ playerCount: 4, rounds: 2 }), { firstDealer: 0 }));
+    s = addPlayer(s, 'E');
+    expect(s.totals).toEqual([0, 0, 0, 0, 0]);
+    expect(s.owesPflichtsolo).toEqual([true, true, true, true, false]);
+    expect(totalDeals(s)).toBe(10);
+    expect(endEarly(s, 'volle-runden', true).endAfterDeals).toBe(5);
+    expect(() => addPlayer(addPlayer(addPlayer(s, 'F'), 'G'), 'H')).toThrow();
   });
 });

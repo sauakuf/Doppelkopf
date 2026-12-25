@@ -6,13 +6,16 @@ import {
   type OnlineSetup,
   type Table,
   actorOf,
+  addSeat,
   advance,
   allDeclared,
   applyLevelVote,
   attentionOf,
   botAccusationOf,
   botDelay,
+  canAddSeat,
   declaredTracker,
+  extraSeats,
   gameKeyOf,
   humansOf,
   isComputerSeat,
@@ -127,6 +130,9 @@ export class HostCore {
       setLevel: (target, level) => this.set(applyLevelVote(this.table, target, level)),
       seats: () => seatInfos(this.table),
       take: (p, name) => this.set(takeOverSeat(this.table, p, name)),
+      extra: () => extraSeats(this.table),
+      mayAdd: () => canAddSeat(this.table),
+      add: (name) => this.set(addSeat(this.table, name)),
     });
     this.changed();
   }
