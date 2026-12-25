@@ -46,6 +46,12 @@ sich dort geändert hat, je Einstellung gilt die letzte Änderung. Meldet sich e
 Benachrichtigungen und Datenschutz, dazu Schrift- und Kartengröße, Tisch und Handkarten, wenn man sie nicht mit abgleicht. Neue Felder in `Prefs`
 und `SkatPrefs` gehen von selbst mit; was am Gerät hängt, gehört in `NEVER` oder `SIZES`.
 
+**Eigene Hausregel-Sets** (`src/rule-sets.ts`, `components/RuleSetBar.tsx`): In jedem Spiel lassen sich die Regeln unter einem Namen speichern
+(höchstens 20 je Spiel) und bei „Neue Runde“ und im Warteraum mit einem Tipp übernehmen, danach auch überschreiben, umbenennen und löschen. Am
+Stammtisch schlägt ein Tipp das Set zur Abstimmung vor (`withRuleSet`), sein Name steht dann beim Tisch (`rulesName` in `TableSetup`). Ein Set
+enthält nur Regeln, keine Runden, Plätze oder Computer. Mit Spielerkonto gehen die Sets einzeln mit den Einstellungen mit
+(`regeln.<Spiel>.<Kennung>`). Ein neues Spiel bindet `RuleSetBar` mit seiner Prüffunktion für die Regeln ein.
+
 **Zeitlimit, Tipps und Revanche in den Spielen neben Doppelkopf**: Online stellt der Gastgeber im Warteraum ein Zeitlimit je Zug
 ein (`games/table-extras.ts`, `moveTime`, Standard aus). Danach zieht der Computer einmal (`TableHost.onTimeout`), sagt für einen
 Menschen aber nie Kontra; allein gegen Computer läuft keine Uhr. „💡 Tipp“ gibt es auch in Bauernskat, Mau-Mau und Schwimmen

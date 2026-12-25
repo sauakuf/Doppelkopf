@@ -80,7 +80,7 @@ describe('Oberfläche baut sich auf', () => {
     expect(html(<Setup onStart={() => {}} onCancel={() => {}} />)).toContain('Hausregeln');
     const own = { ...PRESETS[0]!.rules, withNines: false };
     const out = html(<RulesEditor rules={own} onChange={() => {}} />);
-    expect(out).toContain('Abgewandelt (nicht gespeichert)');
+    expect(out).toContain('Eigene Regeln</option>');
     expect(out).not.toContain('Als eigene Regeln speichern'); // mit Fehlern nicht speicherbar
     expect(out).toContain('Ohne Neunen gibt es kein Schwein aus Karo 9');
     expect(html(<RulesEditor rules={{ ...PRESETS[0]!.rules, bock: true }} onChange={() => {}} />)).toContain('Als eigene Regeln speichern');

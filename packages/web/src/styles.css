@@ -452,6 +452,13 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .lvl-now { opacity: 0.75; }
 .lvl-menu-note { font-size: 0.75rem; line-height: 1.35; opacity: 0.85; margin-top: 2px; white-space: normal; }
 
+/* Eigene Hausregel-Sets: ein Knopf je Set */
+.rule-sets { margin: 4px 0 12px; }
+.rule-sets input { flex: 1 1 200px; min-width: 0; }
+.set-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.set-chips button { min-height: 44px; max-width: 100%; border-radius: 22px; padding: 8px 16px; overflow-wrap: anywhere; }
+.dialog .set-chips button[aria-pressed='true'] { background: #1d5537; color: #f3ead7; border-color: #1d5537; font-weight: 700; }
+
 /* Regelwahl in „Neue Runde“ */
 .rules .rule-details { margin: 8px 0; }
 .rules .rule-details > summary { cursor: pointer; font-weight: 700; }
@@ -1363,7 +1370,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .dialog code { letter-spacing: 0.06em; font-weight: 700; user-select: all; }
 .proposal { border: 2px solid #1d5537; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
 .proposal ul { margin: 4px 0; padding-left: 20px; }
-.lobby-view :is(input, select, .choice, .check) { pointer-events: none; }
+.lobby-view :is(input, select, .choice, .check):not(.rule-sets *) { pointer-events: none; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 700; }
 .toggle input { appearance: none; flex: none; position: relative; width: 52px; height: 30px; margin: 0; border-radius: 15px; background: rgba(34, 29, 20, 0.45); cursor: pointer; }
 .toggle input::before { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
