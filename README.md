@@ -465,6 +465,9 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
   schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
   +2,1 ± 0,3 Punkte je Spiel, zwischen 10 und 20 nur +0,2 ± 0,3.
+- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `accuracy.ts` in der Engine): Anteil der eigenen Karten, die „Meister“
+  (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu dreimal gefragt,
+  weil er bei fast gleich guten Karten schwankt; so kommt er selbst auf 92 %, Schwer und Mittel auf 83 %, Leicht auf 54 %, Zufall auf 39 %.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).

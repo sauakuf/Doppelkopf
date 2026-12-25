@@ -19,6 +19,8 @@ test.describe('Doppelkopf', () => {
     await playUntil(page, () => result.isVisible());
     await result.click();
     await expect(page.getByText(/Weiter|Nächstes Spiel/).first()).toBeVisible();
+    // Die Genauigkeit rechnet im Hintergrund und erscheint von selbst.
+    await expect(page.locator('.accuracy summary')).toHaveText(/^Genauigkeit: \d+ % \(\d+ von \d+ Karten? wie der Meister\)$/, { timeout: 60_000 });
   });
 
   test('nach dem Rundenende doch weiterspielen', async ({ page }) => {
