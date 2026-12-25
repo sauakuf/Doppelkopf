@@ -7,6 +7,7 @@ import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from './GamePicker';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { usePause } from '../../components/Pause';
 import { BauernScreen } from './BauernScreen';
 import { NORMAL_FORMAT, formatOf } from '@doppelkopf/skat-engine';
 import { Loading, lazyNamed } from '../../lazy';
@@ -64,7 +65,8 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
   const current = game === 'skat' ? skat : bauern;
   // Ohne laufendes Spiel gleich die Einstellungen zeigen (nach dem Tutorial).
   const needsSetup = !current && tutorial === null;
-  const dialogs = setupOpen || sheetOpen || helpOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || paused;
+  const { paused: onBreak, pauseButton } = usePause();
+  const dialogs = onBreak || setupOpen || sheetOpen || helpOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || paused;
   const deck = prefs.deck;
   if (inHands)
     return (
@@ -87,6 +89,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
               Spielliste
             </button>
           )}
+          {pauseButton}
           <MuteButton />
           <GearMenu>
             <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
