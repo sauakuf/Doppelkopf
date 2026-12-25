@@ -2,8 +2,8 @@ import type { Rarity } from './erfolge';
 import { audio, isMuted } from './notify';
 
 /**
- * Klänge für neue Erfolge, im Gerät erzeugt: je seltener die Karte, desto größer. Alle in C-Dur; bei „selten“ folgt
- * auf die Glöckchen ein Glitzern, ab „episch“ kommen Bläser, ein Anlauf und ein Schlag dazu, bei „legendär“ die Folge As–B–C.
+ * Klänge für neue Erfolge, im Gerät erzeugt: je seltener die Karte, desto größer. Alle in C-Dur; „selten“ ist
+ * ein Harfenakkord, ab „episch“ kommen Bläser, ein Anlauf und ein Schlag dazu, bei „legendär“ die Folge As–B–C.
  */
 type Ctx = BaseAudioContext;
 
@@ -46,22 +46,11 @@ function brass(ctx: Ctx, out: AudioNode, notes: readonly number[], t: number, du
   for (const n of notes) for (const d of [-7, 6]) osc(ctx, f, 'sawtooth', hz(n), t, dur, d);
 }
 
-/** Feines Glitzern: hohe, reine Töne, die nach oben laufen und dabei leiser werden. */
-function shimmer(ctx: Ctx, out: AudioNode, notes: readonly number[], t: number): void {
-  notes.forEach((n, i) => osc(ctx, envelope(ctx, out, t + i * 0.06, 0.55, 0.15 - i * 0.011), 'sine', hz(n), t + i * 0.06, 0.55));
-}
-
-/** Weicher Akkord wie von leisen Streichern, der langsam an- und ausklingt. */
-function strings(ctx: Ctx, out: AudioNode, notes: readonly number[], t: number, dur: number, vol: number, attack: number): void {
-  const f = ctx.createBiquadFilter();
-  f.type = 'lowpass';
-  f.frequency.value = 1500;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(vol / Math.sqrt(notes.length), t + attack);
-  g.gain.setTargetAtTime(0, t + attack + dur * 0.25, dur * 0.22);
-  f.connect(g).connect(out);
-  for (const n of notes) for (const d of [-9, 0, 8]) osc(ctx, f, d ? 'triangle' : 'sine', hz(n), t, dur * 1.6, d);
+/** Harfe: gezupfte Saiten nacheinander, je höher der Oberton, desto schneller verklingt er. */
+function harp(ctx: Ctx, out: AudioNode, notes: readonly number[], t: number): void {
+  notes.forEach((note, i) => {
+    for (const n of [1, 2, 3, 4]) osc(ctx, envelope(ctx, out, t + i * 0.075, 1.8 / n, 0.11 / n ** 1.4), 'sine', hz(note) * n, t + i * 0.075, 1.8 / n);
+  });
 }
 
 const noises = new WeakMap<Ctx, AudioBuffer>();
@@ -119,6 +108,8 @@ function hall(ctx: Ctx, out: AudioNode, seconds: number, amount: number): GainNo
 
 /** Klang ab Zeitpunkt `t` auf `dest` legen (auch für einen `OfflineAudioContext`). */
 export function scheduleErfolg(ctx: Ctx, dest: AudioNode, rarity: Rarity, t: number): void {
+  // Der Harfenakkord klingt für sich, ohne Hall und Kompressor.
+  if (rarity === 'rare') return harp(ctx, dest, [60, 67, 72, 76, 79], t);
   const limit = ctx.createDynamicsCompressor();
   limit.threshold.value = -14;
   limit.ratio.value = 8;
@@ -129,12 +120,6 @@ export function scheduleErfolg(ctx: Ctx, dest: AudioNode, rarity: Rarity, t: num
   const run = (out: AudioNode, notes: readonly number[], at: number, step: number, dur: number, vol: number) => notes.forEach((n, i) => bell(ctx, out, n, at + i * step, dur, vol));
   if (rarity === 'common') return run(hall(ctx, limit, 0.8, 0.25), [79, 84], t, 0.1, 0.7, 0.2);
   if (rarity === 'uncommon') return run(hall(ctx, limit, 1, 0.3), [76, 79, 84], t, 0.09, 0.9, 0.2);
-  if (rarity === 'rare') {
-    const out = hall(ctx, limit, 1.4, 0.35);
-    run(out, [72, 76, 79, 84, 88], t, 0.07, 1, 0.16);
-    shimmer(ctx, out, [91, 96, 93, 100, 96, 103, 100, 108], t + 0.36);
-    return strings(ctx, out, [60, 67, 72], t + 0.3, 1, 0.07, 0.15);
-  }
   if (rarity === 'epic') {
     const out = hall(ctx, limit, 1.9, 0.4);
     riser(ctx, out, t, 0.3, 0.12);
