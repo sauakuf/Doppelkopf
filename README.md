@@ -41,6 +41,10 @@ Schafkopf deutsch, sonst französisch).
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
 
+**Vorbehalte am Tisch** (`ReservationSummary.tsx`, `ReservationBadge` in `Seats.tsx`): Hat der Letzte gemeldet, ertönt ein Harfenakkord (mit dem Ton für
+Ansagen abschaltbar), und die Meldungen stehen bis zur ersten Karte, mindestens 5 Sekunden (`REVEAL_MS`), in der Tischmitte; Computer warten so lange.
+Danach behält jeder das ganze Spiel über sein Schild. Aufgedeckt wird nur der gespielte Vorbehalt, ein überstimmter bleibt „Vorbehalt“.
+
 **Einstellungen im Spielerkonto** (`src/settings-sync.ts`, Server: `server/settings.ts`, Anfrage `/liga/einstellungen`): Jedes Gerät schickt nur, was
 sich dort geändert hat, je Einstellung gilt die letzte Änderung. Meldet sich ein Gerät neu an, gilt der Stand des Kontos. Je Gerät bleiben Stimme,
 Benachrichtigungen und Datenschutz, dazu Schrift- und Kartengröße, Tisch und Handkarten, wenn man sie nicht mit abgleicht. Neue Felder in `Prefs`

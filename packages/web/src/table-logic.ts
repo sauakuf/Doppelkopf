@@ -364,12 +364,33 @@ export const toggleQuit = (t: Table): Table => ({
 export const gameKeyOf = (t: Table): number => t.session.games.length;
 
 /** Pause, bevor ein Computergegner zieht: nach einem Stich länger, nach einer Ansage bis die Sperre endet. */
-export function botDelay(g: GameState, speed: Speed, blockUntil: number, now: number): number {
+export function botDelay(g: GameState, speed: Speed, blockUntil: number, now: number, revealUntil = 0): number {
   const d = DELAY[speed];
   const trickJustDone = g.phase === 'playing' && g.currentTrick?.plays.length === 0 && g.tricks.length > 0;
   let wait = trickJustDone ? d.trick : g.phase === 'reservations' ? d.card / 2 : d.card;
   if (g.phase === 'playing') wait = Math.max(wait, blockUntil - now + 150);
+  // Die erste Karte legt ein Computer erst, wenn alle die Vorbehalte lesen konnten.
+  if (g.phase === 'playing' && laidCount(g) === 0) wait = Math.max(wait, revealUntil - now + 150);
   return wait;
+}
+
+/** So lange steht die Übersicht der Vorbehalte mindestens in der Tischmitte (ms). */
+export const REVEAL_MS = 5000;
+
+/** Wie viele Karten in diesem Spiel schon liegen. */
+export const laidCount = (g: Pick<GameState, 'tricks' | 'currentTrick'>): number => g.tricks.reduce((n, t) => n + t.plays.length, g.currentTrick?.plays.length ?? 0);
+
+/** Haben alle gemeldet und wird gespielt? (Bei einer Vorführung gibt es keine Abfrage.) */
+export const allDeclared = (g: GameState): boolean => g.phase !== 'reservations' && g.phase !== 'finished' && g.reservations.every((r) => r !== null);
+
+/** Meldet einmal je Spiel, dass gerade der Letzte gesund oder Vorbehalt gesagt hat (nicht nach dem Neuladen). */
+export function declaredTracker() {
+  let seen = { key: -1, done: false };
+  return (key: number, done: boolean): boolean => {
+    const fresh = key === seen.key && done && !seen.done;
+    seen = { key, done };
+    return fresh;
+  };
 }
 
 /** Zählt An- und Absagen je Spiel mit und meldet, ob seit dem letzten Aufruf eine neue dazukam. */

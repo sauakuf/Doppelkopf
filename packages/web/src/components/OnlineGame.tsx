@@ -102,7 +102,7 @@ function HostGame({
   onLeave: () => void;
   netError: string | null;
 }) {
-  const ctl = useHostGame(s.room, () => table, { blockMs: prefs.blockSeconds * 1000, paused });
+  const ctl = useHostGame(s.room, () => table, { blockMs: prefs.blockSeconds * 1000, reveal: true, paused });
   const [emojis, setEmojis] = useState<EmojiMap>({});
   useEffect(() => s.room.onEmoji((p, e) => setEmojis((m) => addEmoji(m, p, e))), [s.room]);
   const [chatLines, setChatLines] = useState<ChatMsg[]>(() => s.room.chatLines());

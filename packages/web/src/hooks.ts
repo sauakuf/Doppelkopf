@@ -1,9 +1,9 @@
 import { type RefObject, useContext, useEffect, useRef, useState } from 'react';
 import { type Contract, type GameState, type Party, type SchweinLevel, allPlays } from '@doppelkopf/engine';
-import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
+import { type Table, actorOf, allDeclared, announcementTracker, declaredTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
 import { PrefsCtx } from './prefs-context';
-import { type EventSounds, intensityOf, playAnnounceSound, playReminderSound, playSound } from './notify';
+import { type EventSounds, intensityOf, playAnnounceSound, playDeclaredSound, playReminderSound, playSound } from './notify';
 import { SOLO_LABEL, announcementLabel } from './labels';
 
 import { nameOf } from './table-info';
@@ -166,8 +166,11 @@ export function contractNews(c: Contract | null, name: (seat: number) => string)
   }
 }
 
-/** Meldet neue An- und Absagen: Einblendung (zurückgegeben) und Ton, je nach Einstellung. */
-export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
+/**
+ * Meldet neue An- und Absagen: Einblendung (zurückgegeben) und Ton, je nach Einstellung.
+ * `summary`: Was nach der Abfrage gespielt wird, zeigt die Übersicht in der Tischmitte; dazu kommt nur ein Signal.
+ */
+export function useAnnounceBanner(table: Table, prefs: Prefs, summary = false): Banner | null {
   const anns = table.game.announcements;
   const tracker = useRef(announcementTracker());
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -184,6 +187,13 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
   const name = (seat: number) => nameOf(table, seat);
   const news = contractNews(table.game.contract, name);
   const pigs = schweineNews(table.game, name);
+  // Der Letzte hat gemeldet: ein Harfenakkord, auch wenn alle gesund sind.
+  const key = gameKeyOf(table);
+  const done = allDeclared(table.game);
+  const declared = useRef(declaredTracker());
+  useEffect(() => {
+    if (declared.current(key, done) && summary && prefs.notifySound) playDeclaredSound();
+  }, [key, done, summary, prefs.notifySound]);
   const lastNews = useRef<{ key: number; text: string | null; pigs: string | null; levels: SchweinLevel[] } | null>(null);
   useEffect(() => {
     const key = gameKeyOf(table);
@@ -193,7 +203,8 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
     // Beim ersten Anzeigen eines laufenden Spiels nichts nachmelden.
     if (!prev) return;
     const same = prev.key === key;
-    const newText = news && !(same && prev.text === news) ? news : null;
+    const opening = summary && allDeclared(table.game) && !(same && prev.text);
+    const newText = news && !opening && !(same && prev.text === news) ? news : null;
     const newPigs = pigs && !(same && prev.pigs === pigs) ? pigs : null;
     if (!newText && !newPigs) return;
     setBanner({
@@ -204,7 +215,7 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
       pig: newPigs ? levels.find((l) => !(same && prev.levels.includes(l))) : undefined,
     });
     if (prefs.notifySound) playAnnounceSound(newPigs ? 2 : 1, prefs.announceSound);
-  }, [news, pigs, table, prefs.notifySound, prefs.announceSound]);
+  }, [news, pigs, table, summary, prefs.notifySound, prefs.announceSound]);
   const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
   useEffect(() => {
     if (!banner) return;
