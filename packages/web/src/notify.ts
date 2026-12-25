@@ -172,6 +172,9 @@ export function playSound(id: string, delay = 0): void {
   playNotes(s.notes, delay);
 }
 
+/** Signal, wenn der Letzte gesund oder Vorbehalt gemeldet hat: ein einzelner Glockenschlag, anders als jede Ansage. */
+export const playDeclaredSound = (): void => playSound('ding');
+
 export type AnnounceStyle = 'tonfolge' | 'fanfare' | 'glocken' | 'trommel';
 export const ANNOUNCE_STYLES: readonly { id: AnnounceStyle; name: string }[] = [
   { id: 'tonfolge', name: 'Tonfolge' },

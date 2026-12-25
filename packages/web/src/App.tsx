@@ -97,6 +97,7 @@ export default function App() {
   const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!link;
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
+    reveal: prefs.notifyVisual,
     paused: dialogs || !!inTutorial || !!daily || inHands || !!online || game !== 'doppelkopf',
   });
 

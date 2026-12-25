@@ -11,7 +11,7 @@ import type { HostRoom } from './room';
  * haben; abgestimmt wird über das Aufhören, wenn alle ihre Stimme abgegeben haben. Wer die Verbindung
  * verliert, wird bis zur Rückkehr von einem Computer vertreten.
  */
-export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockMs: number; paused: boolean }): TableControl {
+export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockMs: number; reveal?: boolean; paused: boolean }): TableControl {
   const ctl = useTable(initial, { ...opts, persist: false });
   const { table } = ctl;
   const ref = useRef(table);

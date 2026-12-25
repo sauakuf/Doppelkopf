@@ -2,14 +2,17 @@ import { type BotLevel, type GameAction, type GameState, type QuitChoice, type S
 import {
   ACCUSE_MS,
   LAST_CARD_MS,
+  REVEAL_MS,
   type OnlineSetup,
   type Table,
   actorOf,
   advance,
+  allDeclared,
   applyLevelVote,
   attentionOf,
   botAccusationOf,
   botDelay,
+  declaredTracker,
   gameKeyOf,
   humansOf,
   isComputerSeat,
@@ -60,6 +63,8 @@ export class HostCore {
   votes: Record<number, QuitChoice>;
   private timer: unknown = null;
   private blockUntil = 0;
+  private revealUntil = 0;
+  private declared = declaredTracker();
   private ann = { key: -1, count: 0 };
   /** Wird einmal aufgerufen, wenn die ganze Spielrunde endet (z. B. für die Rangliste auf dem Server). */
   onSessionFinished: ((t: Table) => void) | null = null;
@@ -175,6 +180,8 @@ export class HostCore {
     const count = t.game.announcements.length;
     if (key === this.ann.key && count > this.ann.count) this.blockUntil = this.clock.now() + 2000;
     this.ann = { key, count };
+    // Nach der Vorbehaltsabfrage steht bei allen kurz die Übersicht in der Mitte.
+    if (this.declared(key, allDeclared(t.game))) this.revealUntil = this.clock.now() + REVEAL_MS;
 
     // Wer gerade nicht verbunden ist, hält „Weiter“ und das Abstimmen über das Aufhören nicht auf.
     const humans = humansOf(t).filter((h) => this.room.isOnline(h));
@@ -196,7 +203,7 @@ export class HostCore {
     if (accusation) return this.later(ACCUSE_MS, () => accusation);
     const actor = actorOf(g);
     if (actor === null) return;
-    if (isComputerSeat(t, actor)) return this.later(botDelay(g, 'normal', this.blockUntil, this.clock.now()), () => this.bot(g, actor, levelOf(this.table, actor)));
+    if (isComputerSeat(t, actor)) return this.later(botDelay(g, 'normal', this.blockUntil, this.clock.now(), this.revealUntil), () => this.bot(g, actor, levelOf(this.table, actor)));
     // Letzte Karte: nichts mehr zu entscheiden, nach kurzer Wartezeit von selbst legen.
     const last = lastCardPlay(g);
     if (last) return this.later(LAST_CARD_MS, () => last);

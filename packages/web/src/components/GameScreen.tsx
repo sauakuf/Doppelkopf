@@ -30,6 +30,7 @@ import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat } from './Chat';
 import { Reservations } from './Reservations';
+import { ReservationSummary, useReservationSummary } from './ReservationSummary';
 import { Final, LastReport, Result } from './Results';
 import { Scores } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
@@ -145,7 +146,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
     }, 200);
     return () => window.clearInterval(id);
   }, [blockUntil]);
-  const banner = useAnnounceBanner(table, prefs);
+  const banner = useAnnounceBanner(table, prefs, !tutorial);
+  const summary = useReservationSummary(table, !tutorial && prefs.notifyVisual);
   const canSeeReport =
     !tutorial && table.session.games.length > 0 && table.game.tricks.length === 0 && (table.game.currentTrick?.plays.length ?? 0) === 0 && table.game.phase !== 'finished';
   useEffect(() => {
@@ -370,7 +372,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             <div
               key={banner.key}
               // Liegt gerade eine Entscheidung offen (Vorbehalt, Armut), rückt die Einblendung nach oben, damit sie nichts verdeckt.
-              className={`banner ${banner.party} i${banner.intensity}${actor === h && g.phase !== 'playing' && g.phase !== 'finished' ? ' high' : ''}`}
+              className={`banner ${banner.party} i${banner.intensity}${actor === h && g.phase !== 'playing' && g.phase !== 'finished' || summary.open ? ' high' : ''}`}
               aria-hidden="true"
             >
               {banner.text}
@@ -391,7 +393,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               ) : null
             }
           >
-            {ask || (hintInMiddle ? <div className="hint middle">{tutorial!.hint}</div> : null)}
+            {ask || (summary.open && <ReservationSummary table={table} onClose={summary.close} />) || (hintInMiddle ? <div className="hint middle">{tutorial!.hint}</div> : null)}
           </Trick>
           {tutorial?.hint && !hintInMiddle && <div className="hint inline">{tutorial.hint}</div>}
           {watching ? (
