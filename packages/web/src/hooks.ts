@@ -1,5 +1,5 @@
 import { type RefObject, useContext, useEffect, useRef, useState } from 'react';
-import { type Contract, type GameState, type Party, allPlays } from '@doppelkopf/engine';
+import { type Contract, type GameState, type Party, type SchweinLevel, allPlays } from '@doppelkopf/engine';
 import { type Table, actorOf, announcementTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
 import { PrefsCtx } from './prefs-context';
@@ -126,6 +126,8 @@ export interface Banner {
   text: string;
   party: Party | 'info' | 'pig';
   intensity: number;
+  /** Höchste neu gefallene Schwein-Stufe, für das Bild in der Einblendung. */
+  pig?: SchweinLevel;
 }
 
 const PIG_LABEL = { schwein: 'Schweine', superschwein: 'Superschweine', hyperschwein: 'Hyperschweine', wildsau: 'Wildsau' } as const;
@@ -182,18 +184,25 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
   const name = (seat: number) => nameOf(table, seat);
   const news = contractNews(table.game.contract, name);
   const pigs = schweineNews(table.game, name);
-  const lastNews = useRef<{ key: number; text: string | null; pigs: string | null } | null>(null);
+  const lastNews = useRef<{ key: number; text: string | null; pigs: string | null; levels: SchweinLevel[] } | null>(null);
   useEffect(() => {
     const key = gameKeyOf(table);
     const prev = lastNews.current;
-    lastNews.current = { key, text: news, pigs };
+    const levels = revealedSchweine(table.game).map((p) => p.level);
+    lastNews.current = { key, text: news, pigs, levels };
     // Beim ersten Anzeigen eines laufenden Spiels nichts nachmelden.
     if (!prev) return;
     const same = prev.key === key;
     const newText = news && !(same && prev.text === news) ? news : null;
     const newPigs = pigs && !(same && prev.pigs === pigs) ? pigs : null;
     if (!newText && !newPigs) return;
-    setBanner({ key: Date.now(), text: [newText, newPigs].filter(Boolean).join(' '), party: newPigs && !newText ? 'pig' : 'info', intensity: newPigs ? 2 : 1 });
+    setBanner({
+      key: Date.now(),
+      text: [newText, newPigs].filter(Boolean).join(' '),
+      party: newPigs && !newText ? 'pig' : 'info',
+      intensity: newPigs ? 2 : 1,
+      pig: newPigs ? levels.find((l) => !(same && prev.levels.includes(l))) : undefined,
+    });
     if (prefs.notifySound) playAnnounceSound(newPigs ? 2 : 1, prefs.announceSound);
   }, [news, pigs, table, prefs.notifySound, prefs.announceSound]);
   const hideAfter = Math.max(1600, prefs.blockSeconds * 1000);
