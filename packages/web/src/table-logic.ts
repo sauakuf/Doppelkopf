@@ -4,6 +4,7 @@ import {
   type NextGame,
   type Seat,
   type SessionState,
+  addPlayer,
   createGame,
   applyAction,
   cardId,
@@ -428,6 +429,27 @@ export const seatInfos = (t: Table): SeatInfo[] => {
   return t.session.players.map(({ name }, p) => ({ name, computer: free.includes(p), ...(free.includes(p) && rewindFor(t, p) !== null ? { again: true } : {}) }));
 };
 
+/** Regeln mit dem Neuen auf Platz `p`: Tipps und Gewinnchance bekommt er, wenn alle anderen Menschen sie auch haben. */
+function helpFor(t: Table, p: number): (r: RuleSet) => RuleSet {
+  const humans = humansOf(t);
+  const share = (list: number[]) => (humans.length && humans.every((h) => list.includes(h)) ? [...list, p].sort() : list);
+  return (r) => ({ ...r, winChancePlayers: share(r.winChancePlayers), ...(r.tipsPlayers ? { tipsPlayers: share(r.tipsPlayers) } : {}) });
+}
+
+/** So viele Menschen können noch auf zusätzlichen Plätzen dazukommen (ab 5 am Tisch setzt reihum jemand aus). */
+export const extraSeats = (t: Table): number => PLAYER_COUNT_RANGE.max - t.session.players.length;
+
+/** Kann gerade jemand dazukommen? Nur frisch gegeben, und nicht in einer Revanche: Dort stehen die Karten schon fest. */
+export const canAddSeat = (t: Table): boolean => extraSeats(t) > 0 && t.game.phase !== 'finished' && t.game.actions.length === 0 && !t.next.rematch;
+
+/** Online: Ein Mensch kommt auf einem zusätzlichen Platz dazu. Das eben gegebene Spiel wird mit ihm neu gegeben. */
+export function addSeat(t: Table, name: string, seed = randomSeed()): Table {
+  if (!canAddSeat(t)) return t;
+  const withHelp = helpFor(t, t.session.players.length);
+  const session = addPlayer(t.session, name);
+  return { ...t, ...startGame({ ...session, settings: { ...session.settings, rules: withHelp(session.settings.rules) } }, seed) };
+}
+
 /**
  * Online: Ein Mensch steigt am laufenden Tisch ein und übernimmt den Computer `p`. Hat bisher kein Mensch mehr getan
  * als anzusagen, geht das Spiel vor die erste Meldung des Computers zurück, und der Neue sagt selbst an.
@@ -437,10 +459,7 @@ export function takeOverSeat(t: Table, p: number, name: string): Table {
   const seat = t.next.seatPlayers.indexOf(p);
   const back = rewindFor(t, p);
   const byComputer = back === null && t.game.phase !== 'finished' && hasActed(t.game.actions, seat);
-  // Tipps und Gewinnchance bekommt der Neue, wenn alle anderen Menschen sie auch haben.
-  const humans = humansOf(t);
-  const share = (list: number[]) => (humans.length && humans.every((h) => list.includes(h)) ? [...list, p].sort() : list);
-  const withHelp = (r: RuleSet): RuleSet => ({ ...r, winChancePlayers: share(r.winChancePlayers), ...(r.tipsPlayers ? { tipsPlayers: share(r.tipsPlayers) } : {}) });
+  const withHelp = helpFor(t, p);
   const config = { ...t.game.config, rules: withHelp(t.game.config.rules) };
   const session = takeOverPlayer(t.session, p, name, byComputer);
   return {

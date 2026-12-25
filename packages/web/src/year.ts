@@ -1,4 +1,4 @@
-import { SEATS, type SessionGame, type SessionState, type SoloKind, isStandingIn, levelIndex, totalDeals } from '@doppelkopf/engine';
+import { SEATS, type SessionGame, type SessionState, type SoloKind, isStandingIn, levelIndex, roundsBegun } from '@doppelkopf/engine';
 import { soloKindOf } from './legacy-report';
 import { type ArchivedRound, type GameDigest, loadArchive } from './persist';
 import { readJson, writeJson } from './storage';
@@ -83,14 +83,20 @@ export function textId(text: string): string {
   return h(2166136261) + h(1540483477);
 }
 
-/** Dieselbe Partie hat auf dem Gerät immer dasselbe Kennzeichen, auch nach Neuladen und „Doch weiterspielen“. */
-export const sessionId = (s: SessionState): string => textId(JSON.stringify([s.players.length, s.games[0]?.report.initialHands]));
+/** Dieselbe Partie hat auf dem Gerät immer dasselbe Kennzeichen, auch nach Neuladen, „Doch weiterspielen“ und wenn jemand dazukommt. */
+export const sessionId = (s: SessionState): string => textId(JSON.stringify([s.players.length - (s.joined ?? []).filter((j) => j?.missed !== undefined).length, s.games[0]?.report.initialHands]));
 
-/** Runde (ab 1) jedes Spiels: Geschmissenes zählt nicht mit, angehängte Pflichtsoli gehören zur letzten Runde. */
-function roundNumbers(played: readonly boolean[], players: number, rounds: number): number[] {
+/**
+ * Runde (ab 1) jedes Spiels: Geschmissenes zählt nicht mit, angehängte Pflichtsoli gehören zur letzten Runde. `joined`:
+ * Wer auf einem zusätzlichen Platz dazukam, zählt erst ab dann, und seine verpassten Gaben gelten als erledigt.
+ */
+function roundNumbers(played: readonly boolean[], players: number, rounds: number, joined: SessionState['joined'] = []): number[] {
+  const added = joined.flatMap((j) => (j?.missed === undefined ? [] : [{ games: j.games, missed: j.missed }]));
   let done = 0;
-  return played.map((p) => {
-    const r = Math.min(rounds, Math.floor(done / players) + 1);
+  return played.map((p, i) => {
+    const later = added.filter((j) => j.games > i).length;
+    const missed = added.reduce((sum, j) => sum + (j.games > i ? 0 : j.missed), 0);
+    const r = Math.min(rounds, Math.floor((done + missed) / (players - later)) + 1);
     if (p) done++;
     return r;
   });
@@ -119,8 +125,8 @@ function yearGame({ report, seatPlayers }: SessionGame, players: number, r: numb
 export function sessionToYear(s: SessionState, me: number, old: YearRound | null, now = new Date()): YearRound {
   const n = s.players.length;
   const t = old?.t ?? now.toISOString();
-  const rounds = s.endedEarly ? Math.max(1, Math.ceil(s.dealsDone / n)) : Math.ceil(totalDeals(s) / n);
-  const numbers = roundNumbers(s.games.map((g) => g.report.contract.type !== 'geschmissen'), n, rounds);
+  const rounds = s.endedEarly ? Math.max(1, roundsBegun(s)) : s.settings.rounds;
+  const numbers = roundNumbers(s.games.map((g) => g.report.contract.type !== 'geschmissen'), n, rounds, s.joined);
   const before = old?.games.length ?? 0;
   const seconds = Math.max(0, Math.round((now.getTime() - Date.parse(t)) / 1000));
   const stood = s.players.map((_, i) => s.standInGames?.[i] ?? 0);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type BotLevel, type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, useTable } from '../useTable';
-import { applyLevelVote, attentionOf, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, seatInfos, takeOverSeat, voteMore, wishRematch, withComputer, withdrawQuit } from '../table-logic';
+import { addSeat, applyLevelVote, attentionOf, canAddSeat, extraSeats, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, seatInfos, takeOverSeat, voteMore, wishRematch, withComputer, withdrawQuit } from '../table-logic';
 import { viewFor, viewForWatcher } from './redact';
 import type { HostRoom } from './room';
 
@@ -58,6 +58,9 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       setLevel: (target, level) => ctl.update((t) => applyLevelVote(t, target, level)),
       seats: () => seatInfos(ref.current),
       take: (p, name) => ctl.update((t) => takeOverSeat(t, p, name)),
+      extra: () => extraSeats(ref.current),
+      mayAdd: () => canAddSeat(ref.current),
+      add: (name) => ctl.update((t) => addSeat(t, name)),
     });
   });
 

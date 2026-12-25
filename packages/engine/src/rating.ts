@@ -21,8 +21,12 @@ export function ownShares(s: SessionState): number[] {
   const games = s.games.filter((g) => g.report.result.scoring !== 'kein-spiel');
   return s.players.map((_, i) => {
     // Ab 5 Teilnehmern zählen nur die Spiele, in denen er nicht ausgesetzt hat.
-    const deals = games.filter((g) => g.seatPlayers.includes(i)).length;
-    return deals > 0 ? Math.max(0, deals - (s.standInGames?.[i] ?? 0)) / deals : 1;
+    const own = games.filter((g) => g.seatPlayers.includes(i)).length;
+    // Wer auf einem zusätzlichen Platz dazukam: Auch sein Teil der Spiele davor fehlt ihm.
+    const j = s.joined?.[i];
+    const before = j?.missed === undefined ? 0 : s.games.slice(0, j.games).filter((g) => g.report.result.scoring !== 'kein-spiel').length;
+    const deals = own + (before * 4) / s.players.length;
+    return deals > 0 ? Math.max(0, own - (s.standInGames?.[i] ?? 0)) / deals : 1;
   });
 }
 

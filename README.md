@@ -190,7 +190,7 @@ eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und 
 
 „Link teilen“ im Warteraum verschickt `…/?tisch=CODE` (`src/table-link.ts`), bei „direkt“ mit `&weg=direkt`. Wer ihn öffnet, gibt
 höchstens seinen Namen ein (`JoinByLink` in `Online.tsx`); ist der Gastgeber gerade kurz weg, wartet die Seite bis zu zwei
-Minuten. Läuft das Spiel schon, wartet man auf einen Computerplatz (nächster Abschnitt); ist keiner frei, bietet der Hinweis „Zuschauen“ an (`mayWatch` in `bye`). Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
+Minuten. Läuft das Spiel schon, wartet man auf einen Computerplatz oder fragt den Tisch (nächster Abschnitt); geht beides nicht, bietet der Hinweis „Zuschauen“ an (`mayWatch` in `bye`). Der Tisch bleibt in der Adresse, bis man ihn verlässt, so führt Neuladen zurück an den Platz. Das Beta-Passwort steht
 nie im Link; nach der Anmeldung geht es dort weiter (`safeNext` im Worker). In der Android-/iOS-App öffnet ein Link den Browser,
 man kann ihn aber statt des Codes einfügen. Am Server-Tisch hält der Warteraum bei einem Abbruch den Platz frei: 30 Sekunden, für
 den Eröffnenden 10 Minuten (`SEAT_HOLD_MS`, `OPENER_HOLD_MS` in `room.ts`); geht er, schließt der Tisch.
@@ -206,6 +206,13 @@ selbst an, und wer nach dem Computer schon dran war, noch einmal. Sonst bleibt a
 diesem Spiel schon zugeschaut hat, kennt Karten und kommt erst beim nächsten Geben. Der Neue übernimmt den Punktestand; für die
 Rangliste zählen die Spiele des Computers als vertreten (`takeOverPlayer`, bei Skat `standInGames`), und ein fehlendes Pflichtsolo
 kostet ihn nichts.
+
+Beim Doppelkopf geht es auch, wenn kein Computer mehr am Tisch sitzt, bis höchstens sieben: Dann stimmt der Tisch ab, ob der Neue
+zusätzlich mitspielt (`extra` in `HostRoom`, `seat` ist `EXTRA_SEAT`). Sagen alle verbundenen Menschen ja, bekommt er beim nächsten
+Geben einen Platz ganz hinten (`addSeat`, `addPlayer`), und ab fünf setzt reihum jemand aus. Ein Nein gilt bis zum nächsten Geben. Er
+beginnt bei 0 Punkten und schuldet kein Pflichtsolo. Jede restliche Runde wird um seine Gabe länger; was er verpasst hat, steht in
+`joined.missed`, damit Rundenzahl und vorzeitiges Ende stimmen. In der Rangliste zählt nur sein Anteil (`ownShares`). In einer
+Revanche stehen die Karten fest, dann kommt er ein Spiel später dazu.
 
 Bei Bauernskat gibt es keine Computerplätze. Frei wird dort der Platz von jemandem ohne Verbindung, sobald ein Computer ihn vertritt
 (`SeatInfo.vacant`, `HostRoom.openSeats`). Kommt er vor dem nächsten Geben zurück, behält er ihn (`trimJoiners`), danach kann er nur noch
