@@ -13,7 +13,7 @@ export function TutorialOffer({ onStart, onSkip }: { onStart: () => void; onSkip
   useEffect(() => writeFlag(OFFER_KEY, true), []);
   return (
     <Dialog title="Willkommen!" onClose={onSkip}>
-      <p>Neu bei Doppelkopf? Das Tutorial erklärt die Karten und führt dich durch zwei Übungsspiele. Es dauert etwa 15 Minuten.</p>
+      <p>Neu bei Doppelkopf? Das Tutorial erklärt die Karten und führt dich durch zwei Übungsspiele. Danach kommen Sonderspiele wie Hochzeit und Solo. Es dauert etwa 20 Minuten.</p>
       <div className="row end">
         <button onClick={onSkip}>Ich kenne die Regeln</button>
         <button className="primary" autoFocus onClick={onStart}>

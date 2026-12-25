@@ -72,6 +72,24 @@ test.describe('Zahnrad-Menü', () => {
     await expect(page.getByRole('heading', { name: 'Übungsaufgaben' })).toBeVisible();
   });
 
+  test('Sonderspiele einzeln: alle Seiten beginnen oben, dann Aufgaben, dann zurück zum Spiel', async ({ page }) => {
+    await freshStart(page);
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Lernen und üben' }).click();
+    await page.getByRole('dialog', { name: 'Lernen und üben' }).getByRole('button', { name: /^Sonderspiele/ }).click();
+    for (const title of ['Gesund oder Vorbehalt?', 'Hochzeit', 'Armut', 'Solo', 'Welche Soli', 'Schweine', 'Superschwein']) {
+      await expect(page.locator('.lesson h2')).toContainText(title);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+    }
+    await expect(page.getByRole('heading', { name: 'Aufgabe 1/8' })).toBeVisible();
+    await page.getByRole('button', { name: 'Hochzeit', exact: true }).click();
+    await expect(page.locator('.puzzle-verdict')).toContainText('Richtig!');
+    await page.getByRole('button', { name: 'Nächste Aufgabe' }).click();
+    await page.getByRole('button', { name: 'Überspringen' }).click();
+    await expect(page.locator('.lesson')).toHaveCount(0);
+  });
+
   test('Spiel teilen und den Code gleich wieder einfügen', async ({ page }) => {
     // Ohne Teilen-Menü und Zwischenablage steht der Text zum Kopieren da.
     await page.addInitScript(() => {
