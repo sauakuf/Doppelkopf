@@ -262,7 +262,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
               </button>
             ))}
           </div>
-          <p className="small">Ausgefüllt heißt angesagt, nur umrandet heißt nicht angesagt. „?“ heißt noch offen.</p>
+          <p className="small">Ausgefüllt heißt angesagt, nur umrandet heißt nicht angesagt. Solange die Partei offen ist, steht nur der Name da.</p>
         </>
       ),
     },
