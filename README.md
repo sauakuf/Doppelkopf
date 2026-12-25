@@ -298,6 +298,11 @@ ersten Stich holen) und sagen an, wenn ihre Probespiele zu mindestens 75 % einen
 Dabei zählen nur Verteilungen, in denen der Solist ein Blatt hat, das das Solo hergibt (`soloValue` ab 8, schrittweise
 gelockert, wenn kaum eine Verteilung passt). Wer einen Trumpf des Solisten nur unterbedient, hat nichts Höheres.
 Bei einem Pflichtsolo im letzten Viertel der Runde und bei einer Vorführung wird kein starkes Blatt unterstellt.
+Die Probeverteilungen (`dealEvenly` in `pimc.ts`) machen jede erlaubte Verteilung gleich wahrscheinlich: Bedient
+jemand Trumpf oder eine Farbe nicht, bekommt er davon nichts, und die übrigen Karten verteilen sich gleichmäßig auf die
+anderen. Bei einer Armut (`armutKnowledge`) hat der Arme höchstens den zurückgegebenen Trumpf, der Mitnehmer ein starkes
+Blatt, und beide kennen die Karten, die sie selbst weitergegeben haben. Gegen ein freiwilliges Solo gelten auch beim
+Ausspielen bevorzugt Verteilungen, in denen der Solist ein Blatt dafür hat.
 Geeicht mit `scripts/kontra-calib.ts` an echten Spielausgängen: Bei einer Schätzung ab 75 % gewinnen die Gegner in
 rund 80 % der Fälle (ohne die Bedingung lag die Schätzung fast immer über 95 %, gewonnen wurden zwei Drittel).
 `scripts/hand-ev.ts` spielt eine feste Hand viele Male gesund und als Solo (alle schwer, andere dürfen selbst
