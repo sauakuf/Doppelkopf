@@ -299,8 +299,55 @@ interface Ctx {
   opts: PimcOptions;
   /** Hinweise „a spielt wahrscheinlich mit b“ (nur Normalspiel, nur solange die Parteien offen sind). */
   signals: { a: Seat; b: Seat }[];
+  /** Was `seat` durch die Armut über die Karten der anderen weiß (nur im Spiel mit Armut). */
+  armut: ArmutKnowledge | null;
   /** Welche Sonderpunkte in diesem Spiel zählen. */
   sp: { doppelkopf: boolean; fuchs: boolean; karlchen: boolean; karlchenGefangen: boolean; fuchsAmSchwanz: boolean };
+}
+
+interface ArmutKnowledge {
+  poor: Seat;
+  partner: Seat;
+  /** So viele Trümpfe hat der Arme noch: Er hat alle abgegeben und höchstens die zurückgegebenen bekommen. */
+  poorTrumps: number;
+  /** So viele Trümpfe hat der Mitnehmer mindestens noch, wenn er mit üblicher Stärke mitgenommen hat. */
+  partnerTrumps: number;
+  /** Karten, deren Besitzer der Spieler sicher kennt, weil er sie selbst ab- oder zurückgegeben hat. */
+  placed: { seat: Seat; card: Card }[];
+}
+
+/** Mit so vielen eigenen Trümpfen nimmt man eine Armut üblicherweise mit (die Computer ebenso). */
+const ARMUT_PARTNER_TRUMPS = 7;
+/** Versuche, eine Verteilung mit starkem Mitnehmer zu ziehen, bevor auch ein schwächerer gilt. */
+const ARMUT_TRIES = 12;
+
+/**
+ * Tischwissen bei der Armut. Unbeteiligte wissen nur, ob mit Trumpf zurückgegeben wurde (falls angezeigt; bei
+ * Armut mit 4 ist es Pflicht), und rechnen dann mit einem. Arme und Mitnehmer kennen die Karten, die sie
+ * selbst weitergegeben haben.
+ */
+function armutKnowledge(state: GameState, seat: Seat, scheme: TrumpScheme): ArmutKnowledge | null {
+  const c = state.contract;
+  if (state.phase !== 'playing' || c?.type !== 'armut' || c.partner === null) return null;
+  const { poor, partner, cardCount } = c;
+  const { armutShowTrumpBack, armutFill } = state.config.rules;
+  const played = allPlays(state);
+  const trumpsPlayed = (s: Seat) => played.filter((p) => p.seat === s && isTrump(p.card, scheme)).length;
+  const back = cardCount === 4 || (armutShowTrumpBack && (c.returnedTrumps ?? 0) > 0) ? 1 : 0;
+  // Beim Auffüllen auf 3 bleibt offen, wie viele Trümpfe dabei waren.
+  const given = cardCount === 3 && armutFill ? back : cardCount;
+  const placed: ArmutKnowledge['placed'] = [];
+  let poorTrumps = Math.max(0, back - trumpsPlayed(poor));
+  if (seat === partner) {
+    // Zurückgegeben: alles, was der Arme beim Geben nicht hatte, und jeder Trumpf (die hatte er alle abgegeben).
+    const returned = state.hands[poor]!.filter((x) => isTrump(x, scheme) || !state.initialHands[poor]!.some((y) => sameCard(x, y)));
+    placed.push(...returned.map((card) => ({ seat: poor, card })));
+    poorTrumps = returned.filter((x) => isTrump(x, scheme)).length;
+  } else if (seat === poor) {
+    const gone = [...state.hands[poor]!, ...played.map((p) => p.card)];
+    placed.push(...state.initialHands[poor]!.filter((x) => !gone.some((y) => sameCard(x, y))).map((card) => ({ seat: partner, card })));
+  }
+  return { poor, partner, poorTrumps, partnerTrumps: ARMUT_PARTNER_TRUMPS + given - back - trumpsPlayed(partner), placed };
 }
 
 /** Regeln für den Stich `trickNo` (ab 1). */
@@ -355,6 +402,7 @@ function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
   return {
     signals,
     trumpCap,
+    armut: armutKnowledge(state, seat, scheme),
     scheme,
     unseen: unseenCards(state, seat),
     voids: knownVoids(tricks, scheme),
@@ -370,6 +418,20 @@ function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
 
 /** Verteilt die unbekannten Karten passend zum Tischwissen; null, wenn es nicht aufgeht. */
 function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number): Card[][] | null {
+  const a = ctx.armut;
+  if (!a) return dealUnseen(state, seat, ctx, null, rng);
+  let weak: Card[][] | null = null;
+  for (let i = 0; i < ARMUT_TRIES; i++) {
+    const hands = dealUnseen(state, seat, ctx, a, rng);
+    if (!hands) continue;
+    if (seat === a.partner || hands[a.partner]!.filter((c) => isTrump(c, ctx.scheme)).length >= a.partnerTrumps) return hands;
+    weak = hands;
+  }
+  // Geht es so nie auf (etwa weil mehr Trümpfe zurückkamen als angenommen), zählt die Armut nicht.
+  return weak ?? dealUnseen(state, seat, ctx, null, rng);
+}
+
+function dealUnseen(state: GameState, seat: Seat, ctx: Ctx, armut: ArmutKnowledge | null, rng: () => number): Card[][] | null {
   const need = state.hands.map((h, s) => (s === seat ? 0 : h.length));
   const hands: Card[][] = SEATS.map((s) => (s === seat ? state.hands[seat]!.slice() : []));
   const normal = !state.contract || state.contract.type === 'normal';
@@ -412,19 +474,72 @@ function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number):
       need[s]!--;
     }
   }
-  // Eingeschränkte Spieler zuerst bedienen.
-  const limits = (s: Seat) => ctx.voids[s]!.size + (ctx.trumpCap[s] != null ? 1 : 0);
-  const order = SEATS.filter((s) => s !== seat).sort((a, b) => limits(b) - limits(a));
-  for (const s of order) {
-    for (let i = 0; i < pool.length && need[s]! > 0; ) {
-      if (allowed(s, pool[i]!)) {
-        hands[s]!.push(pool.splice(i, 1)[0]!);
-        need[s]!--;
-      } else i++;
+  if (armut) {
+    const { poor } = armut;
+    for (const { seat: s, card } of armut.placed) {
+      const i = pool.findIndex((c) => sameCard(c, card));
+      if (i < 0) continue;
+      hands[s]!.push(pool.splice(i, 1)[0]!);
+      need[s]!--;
     }
-    if (need[s]! > 0) return null;
+    if (poor !== seat) {
+      for (let n = armut.poorTrumps - hands[poor]!.filter((c) => isTrump(c, ctx.scheme)).length; n > 0; n--) {
+        const i = pool.findIndex((c) => isTrump(c, ctx.scheme) && allowed(poor, c));
+        if (i < 0) return null;
+        hands[poor]!.push(pool.splice(i, 1)[0]!);
+        need[poor]!--;
+      }
+    }
   }
-  return hands;
+  const mayHold = (s: Seat, c: Card) => allowed(s, c) && !(armut && s === armut.poor && isTrump(c, ctx.scheme));
+  return dealEvenly(pool, need, hands, SEATS.filter((s) => s !== seat), mayHold, rng) ? hands : null;
+}
+
+/** n über k. */
+function choose(n: number, k: number): number {
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
+  return r;
+}
+
+/**
+ * Verteilt den gemischten Stapel auf die drei anderen Hände, so dass jede erlaubte Verteilung gleich
+ * wahrscheinlich ist. Einfach reihum die erste passende Karte zu nehmen, verzerrt: Wer keinen Trumpf mehr hat,
+ * lässt die Trümpfe vorn liegen, und der Nächste bekäme fast alle davon statt seines Anteils.
+ *
+ * Karten, die dieselben Spieler haben dürfen, bilden eine Gruppe. Gezogen wird zuerst, wie viele Karten jeder
+ * Gruppe an wen gehen (gewichtet mit der Zahl der Verteilungen), dann die Karten selbst.
+ */
+function dealEvenly(pool: readonly Card[], need: readonly number[], hands: Card[][], others: readonly Seat[], mayHold: (s: Seat, c: Card) => boolean, rng: () => number): boolean {
+  const [a, b, c] = others as [Seat, Seat, Seat];
+  // Index = Bitmaske der erlaubten Spieler (1 = a, 2 = b, 4 = c).
+  const groups: Card[][] = Array.from({ length: 8 }, () => []);
+  for (const card of pool) groups[(mayHold(a, card) ? 1 : 0) | (mayHold(b, card) ? 2 : 0) | (mayHold(c, card) ? 4 : 0)]!.push(card);
+  if (groups[0]!.length || others.some((s) => need[s]! < 0)) return false;
+  const [ab, ac, bc, abc] = [groups[3]!.length, groups[5]!.length, groups[6]!.length, groups[7]!.length];
+  const options: { x: number; y: number; z: number; u: number; v: number; sum: number }[] = [];
+  let sum = 0;
+  // x, y: Karten für a aus „a oder b“ und „a oder c“; z: für b aus „b oder c“; u, v: für a und b aus „alle“.
+  for (let x = 0; x <= ab; x++) {
+    for (let y = 0; y <= ac; y++) {
+      const u = need[a]! - groups[1]!.length - x - y;
+      if (u < 0 || u > abc) continue;
+      for (let z = 0; z <= bc; z++) {
+        const v = need[b]! - groups[2]!.length - (ab - x) - z;
+        if (v < 0 || u + v > abc) continue;
+        if (groups[4]!.length + (ac - y) + (bc - z) + (abc - u - v) !== need[c]!) continue;
+        sum += choose(ab, x) * choose(ac, y) * choose(bc, z) * choose(abc, u) * choose(abc - u, v);
+        options.push({ x, y, z, u, v, sum });
+      }
+    }
+  }
+  if (!options.length) return false;
+  const r = rng() * sum;
+  const { x, y, z, u, v } = options.find((o) => r < o.sum) ?? options[options.length - 1]!;
+  hands[a]!.push(...groups[1]!, ...groups[3]!.slice(0, x), ...groups[5]!.slice(0, y), ...groups[7]!.slice(0, u));
+  hands[b]!.push(...groups[2]!, ...groups[3]!.slice(x), ...groups[6]!.slice(0, z), ...groups[7]!.slice(u, u + v));
+  hands[c]!.push(...groups[4]!, ...groups[5]!.slice(y), ...groups[6]!.slice(z), ...groups[7]!.slice(u + v));
+  return true;
 }
 
 /**
