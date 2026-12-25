@@ -1,6 +1,6 @@
 import { SEATS } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
-import { announcementLabel } from '../labels';
+import { announcementLabel, bonnLabel, partyLabel } from '../labels';
 import { contractLabel, nameOf } from '../table-info';
 import { passedReservation } from './Seats';
 
@@ -14,6 +14,7 @@ export function AnnounceLog({ table }: { table: Table }) {
       {g.contract && g.contract.type !== 'normal' && g.contract.type !== 'stille-hochzeit' && (
         <p className="kind">{contractLabel(g.contract, (s) => nameOf(table, s))}</p>
       )}
+      {g.bonn && <p className="kind">{bonnLabel(g.bonn, (s) => nameOf(table, s))}</p>}
       {SEATS.filter((s) => passedReservation(g, s) === 'Vorbehalt').map((s) => (
         <p key={s} className="passed">
           <b>{nameOf(table, s)}</b> Vorbehalt <span>(überstimmt)</span>
@@ -31,6 +32,7 @@ export function AnnounceLog({ table }: { table: Table }) {
               <span className="nr">{i + 1}.</span>
               <span className={`dot ${a.party}`} />
               <b>{nameOf(table, a.seat)}</b> {announcementLabel(a.level, a.party)}
+              {a.saidAs && <span className="small"> ({a.level === 're-kontra' ? 'angesagt als' : 'angesagt für'} {partyLabel(a.saidAs)})</span>}
               <span className="small when">
                 Stich {a.trickNumber}
                 {a.cardsInTrick !== undefined && (a.cardsInTrick === 0 ? ', vor der 1. Karte' : `, nach der ${a.cardsInTrick}. Karte`)}

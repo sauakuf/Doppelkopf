@@ -8,7 +8,7 @@ const ich = (t: string, myName: string) =>
   myName !== 'Ich' ? t : t.replace(/\bIch hat\b/g, 'Ich habe').replace(/\bmit Ich\b/g, 'mit mir').replace(/\bvon Ich\b/g, 'von mir');
 
 /** Spiel in Worten, z. B. „Kreuz-Solo von mir“. */
-const gameLabel = (g: SessionState['games'][number], name: (p: number) => string, myName: string) => ich(contractLabel(g.report.contract, (seat) => name(g.seatPlayers[seat]!)), myName);
+const gameLabel = (g: SessionState['games'][number], name: (p: number) => string, myName: string) => ich(contractLabel(g.report.contract, (seat) => name(g.seatPlayers[seat]!)), myName) + (g.report.result.bonn ? ', Bonn spezial' : '');
 
 /** Abzug je Teilnehmer für nicht gespielte Pflichtsoli. */
 function penaltySums(s: SessionState): number[] {
