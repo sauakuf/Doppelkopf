@@ -99,6 +99,7 @@ export default function App() {
   const { paused: onBreak, pauseButton } = usePause();
   const ctl = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
+    reveal: prefs.notifyVisual,
     paused: dialogs || onBreak || !!inTutorial || !!daily || inHands || !!online || game !== 'doppelkopf',
   });
 

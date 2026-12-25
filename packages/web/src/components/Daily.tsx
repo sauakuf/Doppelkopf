@@ -15,7 +15,7 @@ export function Daily({ prefs, paused, onExit }: { prefs: Prefs; paused: boolean
   const [saved] = useState(() => store.load(day));
   const [view, setView] = useState<'intro' | 'spiel' | 'liste'>(() => (store.result(day) ? 'liste' : saved ? 'spiel' : 'intro'));
   const { paused: onBreak, pauseButton } = usePause();
-  const ctl = useTable(() => saved ?? dailyTable(day), { blockMs: prefs.blockSeconds * 1000, paused: paused || onBreak || view !== 'spiel', persist: false, botSeed: dailySeed(day) });
+  const ctl = useTable(() => saved ?? dailyTable(day), { blockMs: prefs.blockSeconds * 1000, reveal: prefs.notifyVisual, paused: paused || onBreak || view !== 'spiel', persist: false, botSeed: dailySeed(day) });
   const { table } = ctl;
   useEffect(() => {
     if (view !== 'spiel') return;

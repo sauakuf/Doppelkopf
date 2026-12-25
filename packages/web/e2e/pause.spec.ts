@@ -25,7 +25,8 @@ async function pauseHolds(page: Page, name: string) {
   const dialog = page.getByRole('dialog', { name: 'Pause' });
   await expect(dialog).toBeVisible();
   const before = await saved(page);
-  await page.waitForTimeout(4000);
+  // Länger als die Übersicht der Vorbehalte die Computer ohnehin warten lässt (5 Sekunden).
+  await page.waitForTimeout(6500);
   expect(await saved(page)).toBe(before);
   await shot(page, `${name}-pause`);
   await dialog.getByRole('button', { name: 'Weiterspielen' }).click();

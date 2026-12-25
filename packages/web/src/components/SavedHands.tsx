@@ -34,7 +34,7 @@ function PlayHand({ hand, prefs, onList, onDone }: { hand: SavedHand; prefs: Pre
   // Für Menschen von damals spielt ein starker Computer, sobald es anders läuft.
   const [start] = useState(() => tableFromShared({ ...hand.game, levels: hand.game.levels.map((l) => l ?? 'schwer') }, 'start'));
   const { paused: onBreak, pauseButton } = usePause();
-  const ctl = useTable(() => start, { blockMs: prefs.blockSeconds * 1000, paused: !ready || onBreak, persist: false, botSeed: seedOf(hand.id), script: hand.game.actions });
+  const ctl = useTable(() => start, { blockMs: prefs.blockSeconds * 1000, reveal: prefs.notifyVisual, paused: !ready || onBreak, persist: false, botSeed: seedOf(hand.id), script: hand.game.actions });
   const { game } = ctl.table;
   const done = useRef<SavedHand | null>(null);
   const [error, setError] = useState('');

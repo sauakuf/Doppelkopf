@@ -172,6 +172,12 @@ export function playSound(id: string, delay = 0): void {
   playNotes(s.notes, delay);
 }
 
+/** Harfe: gezupfte Saiten nacheinander, je höher der Oberton, desto schneller verklingt er. */
+const HARP: Note[] = [262, 392, 523, 659, 784].flatMap((f, i): Note[] => [1, 2, 3, 4].map((n): Note => [f * n, i * 0.075, 1.8 / n, 'sine', 0.11 / n ** 1.4]));
+
+/** Signal, wenn der Letzte gesund oder Vorbehalt gemeldet hat: ein Harfenakkord, anders als jede Ansage. */
+export const playDeclaredSound = (): void => playNotes(HARP);
+
 export type AnnounceStyle = 'tonfolge' | 'fanfare' | 'glocken' | 'trommel';
 export const ANNOUNCE_STYLES: readonly { id: AnnounceStyle; name: string }[] = [
   { id: 'tonfolge', name: 'Tonfolge' },
