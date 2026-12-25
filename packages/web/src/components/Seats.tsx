@@ -6,6 +6,7 @@ import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
 import { LevelMenu } from './LevelMenu';
 import { SOLO_LABEL, announcementLabel, partyLabel } from '../labels';
 import { SeatEmoji } from './Emojis';
+import { winnerOf } from '../net/redact';
 import { isSpectator } from '../table-logic';
 import { POS, backSrc, bottomSeat, cardSrc, isOpenSeat, leadSeatOf, myPlayer, nameOf, playerName, posOf, sittersOf } from '../table-info';
 
@@ -19,7 +20,28 @@ function roleLabel(g: GameState, seat: Seat): string | null {
   if (c.type === 'solo' && c.soloist === seat) return SOLO_LABEL[c.kind];
   if (c.type === 'armut' && c.poor === seat) return 'Armut';
   if (c.type === 'armut' && c.partner === seat) return 'nimmt Armut';
+  // Neu geben: Hier wird aufgedeckt, was gemeldet war.
+  if (c.type === 'geschmissen' && c.seat === seat) return c.reason === 'schmeissen' ? 'Schmeißen' : 'Armut';
   return null;
+}
+
+/**
+ * Was dieser Spieler nach der Abfrage gemeldet hatte, wenn es nicht gespielt wird. Welcher Vorbehalt
+ * überstimmt wurde, bleibt verdeckt, auch gegen Computer.
+ */
+export function passedReservation(g: GameState, seat: Seat): 'gesund' | 'Vorbehalt' | null {
+  const r = g.reservations[seat];
+  if (g.phase === 'reservations' || !g.contract || !r || winnerOf(g.contract) === seat) return null;
+  return r.type === 'gesund' ? 'gesund' : 'Vorbehalt';
+}
+
+/** Schild mit der Meldung eines Spielers; der gespielte Vorbehalt ist aufgedeckt („Damensolo“). */
+export function ReservationBadge({ g, seat }: { g: GameState; seat: Seat }) {
+  const role = roleLabel(g, seat);
+  if (role) return <span className="badge role">{role}</span>;
+  const r = g.reservations[seat];
+  const said = g.phase === 'reservations' ? r && (r.type === 'gesund' ? 'gesund' : 'Vorbehalt') : passedReservation(g, seat);
+  return said && <span className={`badge ${said === 'gesund' ? 'quiet' : 'vb'}`}>{said}</span>;
 }
 
 export function Badges({ g, seat, viewer, spectator = false }: { g: GameState; seat: Seat; viewer: Seat; spectator?: boolean }) {
@@ -27,13 +49,11 @@ export function Badges({ g, seat, viewer, spectator = false }: { g: GameState; s
   const party = spectator ? (g.parties[seat] ?? null) : knownParty(g, viewer, seat);
   const anns = g.announcements.filter((a) => a.seat === seat);
   const both = new Set(g.announcements.map((a) => a.party)).size > 1;
-  const res = g.phase === 'reservations' ? g.reservations[seat] : null;
   const leadSeat = leadSeatOf(g);
   const beforeFirstCard = g.tricks.length === 0 && (g.currentTrick?.plays.length ?? 0) === 0 && g.phase !== 'finished';
-  const role = roleLabel(g, seat);
   return (
     <span className="badges">
-      {role && <span className="badge role">{role}</span>}
+      <ReservationBadge g={g} seat={seat} />
       {party && g.phase !== 'reservations' && !anns.some((a) => a.level === 're-kontra') && <span className={`badge ${party}`}>{partyLabel(party)}</span>}
       {anns.map((a, i) => (
         <span key={i} className="badge said">
@@ -42,7 +62,6 @@ export function Badges({ g, seat, viewer, spectator = false }: { g: GameState; s
         </span>
       ))}
       {beforeFirstCard && seat === leadSeat && <span className="badge lead">kommt raus</span>}
-      {res && <span className="badge quiet">{res.type === 'gesund' ? 'gesund' : 'Vorbehalt'}</span>}
     </span>
   );
 }
