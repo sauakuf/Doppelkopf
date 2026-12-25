@@ -86,6 +86,12 @@ export function withRematch(r: RuleSet, on: boolean): RuleSet {
   return on ? { ...rest, rematch: true } : rest;
 }
 
+/** „Bonn spezial“ setzen. Aus steht nicht in den Regeln, siehe `withRevoke`. */
+export function withBonnSpezial(r: RuleSet, on: boolean): RuleSet {
+  const { bonnSpezial: _, ...rest } = r;
+  return on ? { ...rest, bonnSpezial: true } : rest;
+}
+
 /** Prüft die Regeln; Fehlerliste, leer wenn gültig. */
 export function ruleErrors(rules: RuleSet): string[] {
   const errors = validateTableSettings(resolveTableSettings({ playerCount: 1, rounds: 4, rules }));
@@ -140,6 +146,7 @@ export function sanitizeRules(raw: unknown): RuleSet {
     if (r.revokePenalty && r.revokePenalty !== 'verloren' && r.revokePenalty in REVOKE_PENALTY_LABEL) out.revokePenalty = r.revokePenalty;
   }
   if (r.rematch === true) out.rematch = true;
+  if (r.bonnSpezial === true) out.bonnSpezial = true;
   for (const k of SOLO_KINDS) out.soli[k] = bool(r.soli?.[k], base.soli[k]);
   for (const k of Object.keys(base.specials) as SpecialKey[]) {
     const v = r.specials?.[k];
@@ -192,6 +199,7 @@ export function rulesSummary(r: RuleSet): string[] {
     r.withNines ? 'Mit Neunen (12 Karten)' : 'Ohne Neunen (10 Karten)',
     ...(r.bock ? ['Bockrunden nach verlorenem Solo, 120:120 oder Re und Kontra'] : []),
     ...(r.revoke ? [`Falsch bedienen erlaubt. Strafe: ${REVOKE_PENALTY_LABEL[r.revokePenalty ?? 'verloren']}`] : []),
+    ...(r.bonnSpezial ? ['Bonn spezial: Macht die zweite Pik Dame einen Stich, spielt sie allein gegen alle, auch im Solo'] : []),
     ...(r.rematch ? ['Revanche erlaubt: dieselben Karten noch einmal, jeder mit dem Blatt seines rechten Nachbarn'] : []),
     ...(r.moveTimeSec ? [`Zeitlimit: ${r.moveTimeSec} s je Zug, danach zieht der Computer`] : []),
     r.secondDulleBeatsFirst ? `Zweite Dulle sticht die erste${r.dulleExceptLastTrick ? ', außer im letzten Stich' : ''}` : 'Erste Dulle sticht die zweite',

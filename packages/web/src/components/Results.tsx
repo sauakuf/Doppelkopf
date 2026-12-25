@@ -12,7 +12,7 @@ import {
 } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { isSpectator } from '../table-logic';
-import { itemLabel, partyLabel } from '../labels';
+import { bonnLabel, itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
 import { NeueErfolgeButton } from './NeueErfolge';
@@ -102,6 +102,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
             {spectator ? 'Du hast zugeschaut' : satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
           </p>
           <p className="small">{contractLabel(contract, name)}</p>
+          {r.bonn && <p className="small">{bonnLabel(r.bonn, name)}</p>}
           {(r.accusations ?? []).map((a, i) => (
             <p key={i} className="accusations">
               {accusationText(a, name)}

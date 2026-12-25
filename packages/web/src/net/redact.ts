@@ -61,6 +61,8 @@ function publicParty(g: GameState, seat: Seat): GameState['parties'][number] {
   const actual = g.parties[seat] ?? null;
   const c = g.contract;
   if (!c || actual === null) return null;
+  // „Bonn spezial“: Alle haben gesehen, wer mit der zweiten Pik Dame allein spielt.
+  if (g.bonn) return actual;
   if (c.type === 'solo' || c.type === 'armut' || c.type === 'geschmissen') return actual;
   if (c.type === 'hochzeit') return c.clarifiedAtTrick !== null || seat === c.hochzeiter ? actual : null;
   const said = g.announcements.find((a) => a.seat === seat);

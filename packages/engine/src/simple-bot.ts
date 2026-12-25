@@ -1,5 +1,5 @@
 import { type Card, cardId, eyes, sumEyes } from './cards.js';
-import { currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
+import { bonnCard, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, trumpScheme } from './game.js';
 import { cardPower, isKreuzDame, isTrump } from './rules.js';
 import { type GameAction, type GameState, type Party, type Reservation, SEATS, type Seat, allPlays } from './types.js';
 
@@ -13,6 +13,8 @@ export function knownParty(state: GameState, viewer: Seat, seat: Seat): Party | 
   if (seat === viewer || actual === null) return actual;
   const c = state.contract;
   if (!c) return null;
+  // „Bonn spezial“: Alle haben gesehen, wer mit der zweiten Pik Dame allein spielt.
+  if (state.bonn) return actual;
   if (c.type === 'solo' || c.type === 'armut' || c.type === 'geschmissen') return actual;
   // Der Hochzeiter ist offen Re; die übrigen erst nach dem Klärungsstich.
   if (c.type === 'hochzeit') return c.clarifiedAtTrick !== null || seat === c.hochzeiter ? actual : null;
@@ -70,8 +72,18 @@ export function partnerIsSafe(state: GameState, seat: Seat, partner: Seat): bool
   return card.rank === 'A' && card.suit !== 'herz' && roundsBefore === 0;
 }
 
-function chooseCard(state: GameState, seat: Seat): Card {
+/**
+ * Erlaubte Karten. Mit „Bonn spezial“ ohne die zweite Pik Dame, wenn sie den Stich machen könnte: Die einfachen
+ * Computer wollen nicht aus Versehen allein spielen. Haben sie nur sie, müssen sie.
+ */
+function playable(state: GameState, seat: Seat): Card[] {
   const legal = legalPlays(state);
+  const safe = legal.filter((c) => !(bonnCard(state, seat, c) && takesTrick(state, seat, c)));
+  return safe.length ? safe : legal;
+}
+
+function chooseCard(state: GameState, seat: Seat): Card {
+  const legal = playable(state, seat);
   const trick = state.currentTrick!;
   const sch = trumpScheme(state);
   if (legal.length === 1) return legal[0]!;
@@ -219,7 +231,7 @@ export function beginnerAction(state: GameState, seat: Seat): GameAction | null 
 }
 
 function beginnerCard(state: GameState, seat: Seat): Card {
-  const legal = legalPlays(state);
+  const legal = playable(state, seat);
   if (legal.length === 1) return legal[0]!;
   const sch = trumpScheme(state);
   const trick = state.currentTrick!;

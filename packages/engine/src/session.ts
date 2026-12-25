@@ -298,7 +298,7 @@ export function recordGame(s: SessionState, game: GameState, next: NextGame, met
   if (game.config.bock && c.type !== 'geschmissen' && bockLeft > 0) bockLeft--;
   if (s.settings.rules.bock && c.type !== 'geschmissen' && !report.result.aborted) {
     const r = report.result;
-    const soloLost = c.type === 'solo' && r.winner !== 're';
+    const soloLost = c.type === 'solo' && r.winner !== r.parties[c.soloist];
     const tie = r.eyes.re === 120;
     const both = new Set(game.announcements.map((a) => a.party)).size === 2;
     if (soloLost || tie || both) bockLeft += s.players.length;

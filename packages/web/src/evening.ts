@@ -190,7 +190,7 @@ export function eveningFacts(s: SessionState): Facts[] {
         f.partnered++;
         if (won) f.partneredWon++;
       }
-      if (won && c.type === 'solo' && c.soloist === seat) f.soloWon++;
+      if (won && c.type === 'solo' && c.soloist === seat && (!r.bonn || r.bonn.seat === seat)) f.soloWon++;
       if (c.type === 'armut' && c.partner === seat) f.armutTaken++;
       if (c.type === 'hochzeit' && c.hochzeiter === seat) f.hochzeiten++;
     });
