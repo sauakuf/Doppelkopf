@@ -467,13 +467,15 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
   schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
   +2,1 ± 0,3 Punkte je Spiel, zwischen 10 und 20 nur +0,2 ± 0,3.
-- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `accuracy.ts` in der Engine): Anteil der eigenen Karten, die „Meister“
-  (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu dreimal gefragt,
-  weil er bei fast gleich guten Karten schwankt; so kommt er selbst auf 92 %, Schwer und Mittel auf 83 %, Leicht auf 54 %, Zufall auf 39 %.
-  Dazu, wie viele Spielpunkte je Karte die eigenen Karten schlechter waren (`compareWithMaster`, `pimcPoints`: beide Karten über
-  640 Verteilungen zu Ende gespielt), und die teuerste Karte mit Sprung ins Replay. Über je 16 Spiele: Zufall 0,28, Leicht 0,14,
-  Mittel 0,06, Schwer 0,11, Meister 0,00 (Mittel und Schwer sind bei so wenigen Spielen nicht zu trennen). Spielpunkte statt Augen, weil sie auch in der Abrechnung stehen; beide sind gleich
-  stabil (zwei unabhängige Rechnungen korrelieren zu 0,98).
+- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `src/accuracy.ts`; Engine: `accuracy.ts`): Anteil der eigenen Karten, die
+  „Meister“ (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu
+  dreimal gefragt, weil er bei fast gleich guten Karten schwankt. Dazu, wie viele Spielpunkte die eigenen Karten im Schnitt
+  schlechter waren (`compareWithMaster`, `pimcPoints`: beide Karten über 640 Verteilungen zu Ende gespielt), und die teuerste
+  Karte mit Sprung ins Replay. Spielpunkte statt Augen, weil sie auch in der Abrechnung stehen; beide sind gleich stabil (zwei
+  unabhängige Rechnungen korrelieren zu 0,98). Am Rundenende steht dasselbe über alle Spiele, eingeordnet zwischen den
+  Computerstärken (`REFERENCES`). Gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je Stufe: Meister 94 % und 0,01 Punkte je
+  Karte, Schwer 82 % und 0,06, Mittel 76 % und 0,07, Leicht 56 % und 0,17. Ändert sich der Meister, neu messen. Gerechnet wird
+  in einem eigenen Worker, die Ergebnisse merkt sich das Gerät (`doppelkopf.accuracy.v1`).
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).

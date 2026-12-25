@@ -11,52 +11,58 @@ import { type Chances, type ChoiceKind, soloChances } from './win-chance';
  * Computerzug berechnen: in einem Web Worker, wenn möglich, sonst direkt (Tests, alte Browser,
  * Umgebungen ohne Worker). Fällt der Worker aus, wird ab dann direkt gerechnet.
  */
-let worker: Worker | null | undefined;
-let nextId = 1;
-const waiting = new Map<number, (a: never) => void>();
+function workerLine() {
+  let worker: Worker | null | undefined;
+  let nextId = 1;
+  const waiting = new Map<number, (a: never) => void>();
 
-function getWorker(): Worker | null {
-  if (worker !== undefined) return worker;
-  try {
-    if (typeof Worker === 'undefined') return (worker = null);
-    worker = new Worker(new URL('./bot-worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; result: unknown }>) => {
-      waiting.get(e.data.id)?.(e.data.result as never);
-      waiting.delete(e.data.id);
-    };
-    worker.onerror = () => fail();
-  } catch {
-    worker = null;
-  }
-  return worker;
-}
-
-function fail() {
-  worker?.terminate();
-  worker = null;
-  for (const [, resolve] of waiting) resolve(undefined as never);
-  waiting.clear();
-}
-
-/**
- * Auftrag an den Worker schicken; ohne Worker, wenn er ausfällt oder nichts liefert, wird `direct` gerechnet.
- * `dropWorker`: Lässt sich der Auftrag nicht verschicken, den Worker ganz aufgeben.
- */
-function viaWorker<T>(message: Record<string, unknown>, direct: () => T, dropWorker = false): Promise<T> {
-  const w = getWorker();
-  if (!w) return Promise.resolve(direct());
-  const id = nextId++;
-  return new Promise((resolve) => {
-    waiting.set(id, (r: T | undefined) => resolve(r === undefined ? direct() : r));
+  function getWorker(): Worker | null {
+    if (worker !== undefined) return worker;
     try {
-      w.postMessage({ id, ...message });
+      if (typeof Worker === 'undefined') return (worker = null);
+      worker = new Worker(new URL('./bot-worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<{ id: number; result: unknown }>) => {
+        waiting.get(e.data.id)?.(e.data.result as never);
+        waiting.delete(e.data.id);
+      };
+      worker.onerror = () => fail();
     } catch {
-      waiting.delete(id);
-      if (dropWorker) fail();
-      resolve(direct());
+      worker = null;
     }
-  });
+    return worker;
+  }
+
+  function fail() {
+    worker?.terminate();
+    worker = null;
+    for (const [, resolve] of waiting) resolve(undefined as never);
+    waiting.clear();
+  }
+
+  /**
+   * Auftrag an den Worker schicken; ohne Worker, wenn er ausfällt oder nichts liefert, wird `direct` gerechnet.
+   * `dropWorker`: Lässt sich der Auftrag nicht verschicken, den Worker ganz aufgeben.
+   */
+  return function viaWorker<T>(message: Record<string, unknown>, direct: () => T, dropWorker = false): Promise<T> {
+    const w = getWorker();
+    if (!w) return Promise.resolve(direct());
+    const id = nextId++;
+    return new Promise((resolve) => {
+      waiting.set(id, (r: T | undefined) => resolve(r === undefined ? direct() : r));
+      try {
+        w.postMessage({ id, ...message });
+      } catch {
+        waiting.delete(id);
+        if (dropWorker) fail();
+        resolve(direct());
+      }
+    });
+  };
 }
+
+const viaWorker = workerLine();
+/** Eigener Worker für die Genauigkeit: Sie rechnet neben dem nächsten Spiel weiter, ohne dass Computerzüge warten. */
+const viaQuietWorker = workerLine();
 
 /** Fehler beim Rechnen ergeben „kein Ergebnis“. */
 function orNull<T>(f: () => T): () => T | null {
@@ -84,9 +90,9 @@ export function computeReview(state: GameState, seat: Seat): Promise<GameReview 
   return viaWorker({ state, seat, review: true }, orNull(() => gameReview(state, seat)));
 }
 
-/** Genauigkeit: eine gelegte Karte im Vergleich zum Computer „Meister“ (im Worker). */
+/** Genauigkeit: eine gelegte Karte im Vergleich zum Computer „Meister“ (im eigenen Worker). */
 export function computeCompare(move: ChoiceMove, seat: Seat): Promise<MasterCompare | null> {
-  return viaWorker({ compare: move, seat }, orNull(() => compareWithMaster(move, seat)));
+  return viaQuietWorker({ compare: move, seat }, orNull(() => compareWithMaster(move, seat)));
 }
 
 /** Computerzug beim Skat (im Worker). */

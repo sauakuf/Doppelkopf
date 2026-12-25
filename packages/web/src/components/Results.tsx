@@ -29,7 +29,8 @@ import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
 import { accusationText } from './Accuse';
 import { SaveHandButton } from './SaveHand';
-import { AccuracyLine, useAccuracy } from './Accuracy';
+import { useAccuracy } from '../accuracy';
+import { AccuracyLine, FinalAccuracy } from './Accuracy';
 import { ArmutLine } from './ArmutLine';
 import { TrickTable } from './TrickTable';
 import { hasEvening } from '../evening';
@@ -354,6 +355,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
           </li>
         ))}
       </ol>
+      {!isSpectator(table) && <FinalAccuracy session={s} me={myPlayer(table)} />}
       {hasEvening(s) && (
         <button className="evening-open" onClick={() => setEvening(true)}>
           <b>Rückblick auf den Abend</b>

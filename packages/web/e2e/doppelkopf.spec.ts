@@ -34,6 +34,8 @@ test.describe('Doppelkopf', () => {
     await toEnd.click();
     const end = page.getByRole('dialog', { name: 'Rundenende' });
     await expect(end).toBeVisible();
+    // Genauigkeit über die Partie, eingeordnet zwischen den vier Computerstärken.
+    await expect(end.getByRole('region', { name: 'Genauigkeit' }).locator('tbody tr')).toHaveCount(5, { timeout: 60_000 });
     await end.getByLabel('Weitere Runden').selectOption('2');
     await end.getByRole('button', { name: 'Doch weiterspielen' }).click();
     await expect(end).toBeHidden();
