@@ -364,7 +364,8 @@ function winsCurrentTrick(state: GameState, seat: Seat): boolean {
   });
 }
 
-function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: () => number): GameAction | null {
+/** An- oder Absage, die ein Computer dieser Stufe vor seiner nächsten Karte macht (null: keine). */
+export function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: () => number): GameAction | null {
   // Persönlichkeit: Der Ansager tut so, als hätte er einen Trumpf mehr, der Vorsichtige einen weniger.
   const style = state.config.botStyles?.[seat] ?? 'normal';
   const adj = style === 'ansager' ? 1 : style === 'vorsichtig' ? -1 : 0;

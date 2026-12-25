@@ -18,7 +18,7 @@ import { Dialog } from './Dialog';
 import { NeueErfolgeButton } from './NeueErfolge';
 import { PlayOn } from './PlayOn';
 import { AtTurnier } from './TurnierContext';
-import { ChoiceLine, Replay, ReviewLine } from './Replay';
+import { ChoiceLine, Replay, ReviewLine, tipStep } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
 import { computeReview } from '../bot-client';
@@ -31,6 +31,7 @@ import { formatPoints } from '../points';
 import { accusationText } from './Accuse';
 import { SaveHandButton } from './SaveHand';
 import { Accuracy } from './Accuracy';
+import { AnnounceLine } from './AnnounceLine';
 import { ArmutLine } from './ArmutLine';
 import { TrickTable } from './TrickTable';
 import { hasEvening } from '../evening';
@@ -63,15 +64,15 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
   const [replay, setReplay] = useState(false);
   // undefined: nicht angefragt, null: wird gerechnet.
   const [review, setReview] = useState<GameReview | null | undefined>(undefined);
-  // Replay: an diesem Stich starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
-  const [startTrick, setStartTrick] = useState<number | undefined>(undefined);
+  // Replay: an dieser Stelle starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
+  const [startStep, setStartStep] = useState<number | undefined>(undefined);
   const [autoPause, setAutoPause] = useState(false);
   const askReview = () => {
     if (!game) return;
     setReview(null);
     void computeReview(game, human as Seat)
       .catch(() => null)
-      .then((r) => setReview(r ?? { plays: [], choice: null, armut: null }));
+      .then((r) => setReview(r ?? { plays: [], choice: null, armut: null, announcements: [] }));
   };
   // Wer ausgesetzt hat (human -1), bekommt nichts und hat nichts zu verbessern.
   const satOut = human < 0;
@@ -90,7 +91,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
         human={human}
         onClose={() => setReplay(false)}
         next={{ label: button, onClick: onClose }}
-        tips={satOut ? undefined : { review, ask: askReview, autoPause, setAutoPause, startTrick }}
+        tips={satOut ? undefined : { review, ask: askReview, autoPause, setAutoPause, startStep }}
       />
     );
   return (
@@ -167,7 +168,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
             <p className="row">
               <button
                 onClick={() => {
-                  setStartTrick(undefined);
+                  setStartStep(undefined);
                   setReplay(true);
                 }}
               >
@@ -191,7 +192,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
                       className="link"
                       title="Im Replay ansehen"
                       onClick={() => {
-                        setStartTrick(0);
+                        setStartStep(0);
                         setReplay(true);
                       }}
                     >
@@ -201,6 +202,25 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
                     <ArmutLine x={review.armut} />
                   )}
                 </p>
+              )}
+              {review.announcements.length > 0 && (
+                <ul>
+                  {review.announcements.map((x) => (
+                    <li key={`${x.cardsBefore}-${x.level}`}>
+                      <button
+                        className="link"
+                        title="Im Replay an diese Stelle springen"
+                        onClick={() => {
+                          setAutoPause(true);
+                          setStartStep(x.cardsBefore);
+                          setReplay(true);
+                        }}
+                      >
+                        <AnnounceLine x={x} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
               {review.plays.length === 0 ? (
                 <p className="small">Keine Stelle gefunden, an der eine andere Karte klar mehr gebracht hätte.</p>
@@ -213,7 +233,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
                         title="Im Replay an diese Stelle springen"
                         onClick={() => {
                           setAutoPause(true);
-                          setStartTrick(x.trick);
+                          setStartStep(tipStep(game!, human, x.trick));
                           setReplay(true);
                         }}
                       >
@@ -223,7 +243,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
                   ))}
                 </ul>
               )}
-              {review.plays.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
+              {review.plays.length + review.announcements.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
               <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt. Augen-Wert heißt Augen plus Zuschläge für Sieg und Sonderpunkte.{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
             </div>
           )}
