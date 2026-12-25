@@ -457,6 +457,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
   (Mau-Mau, Schwimmen und Rommé: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
   Speichern; `replayFrames` macht daraus ein Bild je Zug. Skat nutzt seine ältere `SkatReplay.tsx`, die auch in der Spielliste steckt.
+- Replay beim Doppelkopf (`src/components/Replay.tsx`): Nach einer Armut sind vor dem ersten Stich die getauschten Karten violett umrandet,
+  die abgegebenen Trümpfe beim Mitnehmer und die zurückgegebenen Karten beim Armen (`armutSwap`).
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
