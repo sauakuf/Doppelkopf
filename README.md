@@ -42,7 +42,7 @@ Schafkopf deutsch, sonst französisch).
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
 
 **Re und Kontra am Namen** (`PartyMark.tsx`, Einstellung `partyStyle`): farbiges Namensschild (Standard) oder rundes Siegel. Ausgefüllt heißt angesagt,
-umrandet nicht angesagt; solange die Partei offen ist, steht nur der Name da. Von mehreren Absagen steht nur die höchste am Namen, alle stehen in der Liste „Ansagen“.
+umrandet nicht angesagt; solange die Partei offen ist, steht nur der Name da. Wer am Zug ist, leuchtet in der Farbe der Partei, in Sonnengelb oder einer eigenen Farbe (`turnColor`). Von mehreren Absagen steht nur die höchste am Namen, alle stehen in der Liste „Ansagen“.
 
 **Vorbehalte am Tisch** (`ReservationSummary.tsx`, `ReservationBadge` in `Seats.tsx`): Hat der Letzte gemeldet, ertönt ein Harfenakkord (mit dem Ton für
 Ansagen abschaltbar), und die Meldungen stehen bis zur ersten Karte, mindestens 5 Sekunden (`REVEAL_MS`), in der Tischmitte; Computer warten so lange.

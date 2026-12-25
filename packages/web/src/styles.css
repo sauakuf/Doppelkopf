@@ -1775,12 +1775,15 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
   .opp.left .siegel .party small { margin: 0 0 0 -8px; padding: 2px 7px 2px 12px; border-radius: 0 999px 999px 0; }
 }
 
-/* Am Zug: ein Schein in der Farbe des Schilds statt eines zweiten Rands in Gold; bei offener Partei in der Akzentfarbe. */
-.seatinfo.pty.active { --turn: var(--p); border-color: var(--turn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--turn) 35%, transparent), 0 0 18px 5px color-mix(in srgb, var(--turn) 60%, transparent); }
-.seatinfo.pty.offen.active { --turn: var(--accent); border-color: var(--turn); }
+/* Am Zug: ein Schein in der Farbe des Schilds statt eines zweiten Rands in Gold; bei offener Partei in der Akzentfarbe.
+ * `--turn-set`: feste Farbe aus den Einstellungen. */
+.seatinfo.pty.active { --turn: var(--turn-set, var(--p)); border-color: var(--p); box-shadow: 0 0 0 4px color-mix(in srgb, var(--turn) 35%, transparent), 0 0 18px 5px color-mix(in srgb, var(--turn) 60%, transparent); }
+.seatinfo.pty.offen.active { --turn: var(--turn-set, var(--accent)); border-color: var(--turn); }
 :root[data-profile='kontrast'] .seatinfo.pty.active { box-shadow: 0 0 0 5px var(--turn); }
 
 /* Vorschau in den Einstellungen */
+.color-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; cursor: pointer; }
+.color-pick input { flex: none; width: 52px; height: 44px; padding: 3px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); cursor: pointer; }
 .demoparty { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; padding: 8px 4px; pointer-events: none; }
 .demoparty .seatinfo { flex-direction: row; font-size: 0.9375rem; }
 .demoparty .seatinfo.siegel { background: rgba(34, 29, 20, 0.07); }

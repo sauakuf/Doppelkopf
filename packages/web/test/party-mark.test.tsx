@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
 import { SeatInfo } from '../src/components/Seats';
-import { DEFAULT_PREFS, type PartyStyle, sanitizePrefs } from '../src/prefs';
+import { DEFAULT_PREFS, type PartyStyle, sanitizePrefs, turnColorOf } from '../src/prefs';
 import { PrefsCtx } from '../src/prefs-context';
 import { type Table, actorOf, newTable } from '../src/useTable';
 
@@ -68,5 +68,12 @@ describe('Re und Kontra am Namen', () => {
     expect(sanitizePrefs({}).partyStyle).toBe('schild');
     expect(sanitizePrefs({ partyStyle: 'x' }).partyStyle).toBe('schild');
     expect(sanitizePrefs({ partyStyle: 'siegel' }).partyStyle).toBe('siegel');
+  });
+
+  it('Farbe für „am Zug“: Partei als Standard, Gelb je nach Tisch, eigene Farbe nur als gültiger Farbwert', () => {
+    expect(turnColorOf(sanitizePrefs({}), false)).toBeNull();
+    expect(turnColorOf(sanitizePrefs({ turnColor: 'gelb' }), false)).not.toBe(turnColorOf(sanitizePrefs({ turnColor: 'gelb' }), true));
+    expect(turnColorOf(sanitizePrefs({ turnColor: 'eigen', turnCustom: '#12AB34' }), false)).toBe('#12ab34');
+    expect(sanitizePrefs({ turnColor: 'eigen', turnCustom: 'red;x' }).turnCustom).toBe(DEFAULT_PREFS.turnCustom);
   });
 });
