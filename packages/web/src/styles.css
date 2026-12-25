@@ -1673,3 +1673,16 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .dialog .pf-pick button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 700; }
 [data-profile='kontrast'] .pf-id { border: 2px solid #000; }
 [data-profile='kontrast'] .pf-id-head { background: #000; color: #ffd60a; }
+
+/* Schwein-Bilder: auf dem Handy kurz in der Einblendung, sonst bis zum Spielende oben links zwischen Ansagen und oberem
+ * Gegner. Höhe 0: Das Bild ragt in den freien Platz darunter und verschiebt den Tisch nicht. */
+.pig-flash { display: block; width: min(36vw, 26vh, 160px); aspect-ratio: 1; object-fit: cover; margin: 0 auto 10px; border-radius: 10px; }
+.pig-corner { display: none; }
+@media (min-width: 601px) and (min-height: 501px) {
+  .pig-flash { display: none; }
+  .pig-corner { grid-area: top; place-self: start; display: flex; flex-wrap: wrap; gap: 6px; width: min(20%, 150px); height: 0; }
+  .pig-corner img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35); animation: land 0.28s ease-out; }
+  .pig-corner.many img { width: calc(50% - 3px); }
+}
+.noanim .pig-corner img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pig-corner img { animation: none; } }
