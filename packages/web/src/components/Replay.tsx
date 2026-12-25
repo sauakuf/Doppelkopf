@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type GameState, type Play, type PlayReview, type ReservationReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
+import { type CardId, type GameState, type Play, type PlayReview, type ReservationReview, type Seat, applyAction, cardId, cardLabel, createGame, parseCardId, sortHand } from '@doppelkopf/engine';
 import { ArmutLine } from './ArmutLine';
 import { Badges } from './Seats';
 import { POS, cardSrc } from '../table-info';
 import { type GameReview, choiceGain, choiceMain } from '../review';
 import { Check } from './Field';
 
-/** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs. */
+/** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs (auch vor dem ersten Stich einer Armut). */
 const CARD_MS = 500;
 const TRICK_MS = 2000;
 
@@ -21,6 +21,15 @@ export function replaySteps(game: GameState): GameState[] {
   }
   if (steps.length === 0) steps.push(s);
   return steps;
+}
+
+/** Bei der Armut getauschte Karten, je nachdem, bei wem sie zum ersten Stich liegen; null ohne mitgenommene Armut. */
+export function armutSwap(game: GameState): { given: CardId[]; returned: CardId[] } | null {
+  const give = game.actions.find((a) => a.type === 'armut-give');
+  const back = game.actions.find((a) => a.type === 'armut-return');
+  if (give?.type !== 'armut-give' || back?.type !== 'armut-return') return null;
+  // Was gleich wieder zurückkam, liegt beim Armen und zählt als zurückgegeben.
+  return { given: give.cards.filter((id) => !back.cards.includes(id)), returned: back.cards.slice() };
 }
 
 /** Zwischenstand vor der Karte, um die es im Tipp geht (Index in `replaySteps`); -1, wenn es sie nicht gibt. */
@@ -107,8 +116,15 @@ export function Replay({
   const choice = k === 0 ? (tips?.review?.choice ?? null) : null;
   // Ebenso der Vorschlag zur Armut-Rückgabe: die besseren Karten hat man noch, die anderen liegen beim Armen.
   const armut = k === 0 && tips?.review?.armut?.best ? tips.review.armut : null;
+  // Vor dem ersten Stich sind die getauschten Karten der Armut umrandet (till), in beiden Händen.
+  const swapped = useMemo(() => armutSwap(game), [game]);
+  const swap = k === 0 ? swapped : null;
+  const swapNote = (id: string) => (swap?.given.includes(id) ? ' (bei der Armut abgegeben)' : swap?.returned.includes(id) ? ' (bei der Armut zurückgegeben)' : '');
   const markOf = (id: string, seat: number) => {
-    if (armut?.best) return seat === human && armut.best.includes(id) ? 'best' : armut.returned.includes(id) && !armut.best.includes(id) ? 'played' : undefined;
+    // Der Tipp zur Rückgabe geht vor.
+    if (armut?.best && seat === human && armut.best.includes(id)) return 'best';
+    if (armut?.best && armut.returned.includes(id) && !armut.best.includes(id)) return 'played';
+    if (swapNote(id)) return 'swap';
     if (!tip || !tipBefore || seat !== human) return undefined;
     return id === tip.best ? 'best' : id === tip.played ? 'played' : undefined;
   };
@@ -131,9 +147,9 @@ export function Replay({
       setPlaying(false);
       return;
     }
-    const id = window.setTimeout(() => setK((x) => Math.min(last, x + 1)), trickDone ? TRICK_MS : CARD_MS);
+    const id = window.setTimeout(() => setK((x) => Math.min(last, x + 1)), trickDone || swap ? TRICK_MS : CARD_MS);
     return () => window.clearTimeout(id);
-  }, [playing, k, last, trickDone, tips?.autoPause, tipAt]);
+  }, [playing, k, last, trickDone, swap, tips?.autoPause, tipAt]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -198,7 +214,7 @@ export function Replay({
               <div className="rp-hand" aria-label={`Karten von ${name(seat)}`}>
                 {sortHand(s.hands[seat]!, scheme, s.schweine).map((c) => {
                   const id = cardId(c);
-                  return <img key={id} className={markOf(id, seat)} src={cardSrc(c)} alt={cardLabel(c)} title={cardLabel(c)} />;
+                  return <img key={id} className={markOf(id, seat)} src={cardSrc(c)} alt={cardLabel(c) + swapNote(id)} title={cardLabel(c) + swapNote(id)} />;
                 })}
               </div>
             </div>
@@ -209,6 +225,12 @@ export function Replay({
             ))}
           </div>
         </div>
+        {/* Behält danach ihren Platz, damit die Knöpfe beim Weiterklicken nicht springen. */}
+        {swapped && (
+          <p className="small legend" style={swap ? undefined : { visibility: 'hidden' }}>
+            <span className="winbox swapbox">violetter Rahmen</span>: bei der Armut getauscht
+          </p>
+        )}
         {choice && (
           <p className="replay-tip">
             💡 <ChoiceLine x={choice} />
