@@ -35,7 +35,7 @@ export const levelIndex = (l: AnnouncementLevel): number => ANNOUNCEMENT_LEVELS.
 export type Contract =
   | { type: 'normal' }
   /** Hochzeit (TSR 4.4). `clarifiedAtTrick` ist 1–3, sobald geklärt; `partner` fehlt, wenn der Hochzeiter allein spielt. */
-  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null; finding?: HochzeitFinding }
+  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null; finding?: HochzeitFinding; /** „Bonn spezial“: Ein anderer spielt seit dem Klärungsstich allein, die Hochzeit ist damit aufgelöst. */ dissolved?: boolean }
   /** Stille Hochzeit: beide Kreuz Damen, aber kein Vorbehalt (TSR 4.4.5). Gewertet wie ein Solo. */
   | { type: 'stille-hochzeit'; soloist: Seat }
   /** Solo. `pflicht` ist true für ein Pflichtsolo, `vorgefuehrt` für eine Vorführung. */
@@ -146,6 +146,12 @@ export interface RuleSet {
    * Plätzen verlangen; das ist dann das nächste Spiel der Runde. Fehlt = aus.
    */
   rematch?: boolean;
+  /**
+   * „Bonn spezial“ (Hausregel, till): Macht die zweite gespielte Pik Dame ihren Stich, spielt ihr Spieler ab da allein
+   * als Re gegen die anderen drei, auch in einem fremden Solo. Ansagen wandern mit ihrem Spieler in die neue Partei;
+   * für jede Partei zählt die höchste. Abgerechnet wird wie ein Solo. Fehlt = aus.
+   */
+  bonnSpezial?: boolean;
   /** Online: Nummer des eigenen Regelsets des Gastgebers, aus dem diese Regeln stammen (für „Peters Hausregeln 5“). */
   customSet?: number;
 }
@@ -305,7 +311,10 @@ export interface Trick {
 
 export interface AnnouncementRecord {
   seat: Seat;
+  /** Partei, für die die Ansage zählt. */
   party: Party;
+  /** „Bonn spezial“: Partei, für die ursprünglich angesagt wurde, wenn sie sich geändert hat. */
+  saidAs?: Party;
   level: AnnouncementLevel;
   /** Kartenzahl des Ansagenden zum Zeitpunkt der Ansage. */
   handSize: number;
@@ -315,6 +324,12 @@ export interface AnnouncementRecord {
   cardsInTrick?: number;
   /** true, wenn die Erstansage nur als Erwiderung zulässig war (TSR 6.4.4). */
   reply: boolean;
+}
+
+/** „Bonn spezial“: Wer mit der zweiten Pik Dame einen Stich gemacht hat und seitdem allein spielt, und in welchem Stich (ab 1). */
+export interface BonnSpezial {
+  seat: Seat;
+  trick: number;
 }
 
 export type SpecialPointType = 'gegen-die-alten' | 'doppelkopf' | 'fuchs' | 'karlchen';
@@ -340,6 +355,8 @@ export interface GameResult {
   items: ScoreItem[];
   /** Saldo aus Sicht der Re-Partei (vor Verdreifachung beim Solo). */
   reValue: number;
+  /** „Bonn spezial“: Wer durch die zweite Pik Dame allein gespielt hat. */
+  bonn?: BonnSpezial;
   /** Spiel nach einem berechtigten Ruf „Falsch bedient!“ abgebrochen: Es zählen nur die Strafen. */
   aborted?: boolean;
   /** Rufe „Falsch bedient!“ in diesem Spiel; ihre Strafen sind in `scores` schon enthalten. */
@@ -369,6 +386,8 @@ export interface GameState {
   pendingSchweine?: Schwein[];
   /** Parteizugehörigkeit je Sitz; null, solange unklar (Hochzeit vor dem Klärungsstich). */
   parties: (Party | null)[];
+  /** „Bonn spezial“: gesetzt, sobald die zweite Pik Dame ihren Stich gemacht hat. */
+  bonn?: BonnSpezial;
   tricks: Trick[];
   currentTrick: { leader: Seat; plays: Play[] } | null;
   /** Wer als Nächstes handeln muss (Vorbehalt melden oder Karte spielen). */

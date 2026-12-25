@@ -150,6 +150,8 @@ export function contractNews(c: Contract | null, name: (seat: number) => string)
   switch (c.type) {
     case 'hochzeit':
       if (c.clarifiedAtTrick === null) return `${name(c.hochzeiter)}: Hochzeit! Partner wird, wer ${FINDING_WIN[c.finding ?? 'erster']} gewinnt.`;
+      // Die Meldung zu „Bonn spezial“ sagt schon, wer jetzt allein spielt.
+      if (c.dissolved) return null;
       return c.partner === null
         ? `Kein Partner gefunden: ${name(c.hochzeiter)} spielt allein.`
         : `${name(c.partner)} heiratet ${name(c.hochzeiter)}!`;
@@ -163,6 +165,13 @@ export function contractNews(c: Contract | null, name: (seat: number) => string)
       return null;
   }
 }
+
+/** Was gerade für die Parteien gilt: der Vertrag oder, sobald sie gestochen hat, die zweite Pik Dame („Bonn spezial“). */
+export const gameNews = (g: GameState, name: (seat: number) => string): string | null => {
+  if (!g.bonn) return contractNews(g.contract, name);
+  const who = name(g.bonn.seat);
+  return `Zweite Pik Dame: ${who} ${who === 'Du' ? 'spielst' : 'spielt'} jetzt allein!`;
+};
 
 /** Meldet neue An- und Absagen: Einblendung (zurückgegeben) und Ton, je nach Einstellung. */
 export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
@@ -180,7 +189,7 @@ export function useAnnounceBanner(table: Table, prefs: Prefs): Banner | null {
   }, [anns, table, prefs.notifySound, prefs.announceSound]);
   // Vorbehalte, Klärung der Hochzeit und Schweine
   const name = (seat: number) => nameOf(table, seat);
-  const news = contractNews(table.game.contract, name);
+  const news = gameNews(table.game, name);
   const pigs = schweineNews(table.game, name);
   const lastNews = useRef<{ key: number; text: string | null; pigs: string | null } | null>(null);
   useEffect(() => {

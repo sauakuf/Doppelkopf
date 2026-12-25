@@ -107,13 +107,15 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
     if (mine.won) {
       if (mine.schweine.length) bump(s, 'schwein');
       if (mine.eyes === 120 || mine.eyes === 121) bump(s, 'punktlandung');
-      const solo = c.type === 'solo' && c.soloist === seat;
+      // „Bonn spezial“: Hat die zweite Pik Dame eines anderen das Solo gekippt, war es kein Solosieg.
+      const kept = !result.bonn || result.bonn.seat === seat;
+      const solo = kept && c.type === 'solo' && c.soloist === seat;
       if (solo) {
         wonSolo(s, c.kind);
         m.soli = (m.soli ?? 0) + 1;
         if (mine.eyes === 121) bump(s, 'eiskalt');
       }
-      if (c.type === 'stille-hochzeit' && c.soloist === seat) bump(s, 'stille');
+      if (kept && c.type === 'stille-hochzeit' && c.soloist === seat) bump(s, 'stille');
       wonAnnounced(s, mine.announced, solo);
     } else if (mine.won === false) {
       if (mine.eyes === 120) bump(s, 'daneben');

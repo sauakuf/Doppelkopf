@@ -3,7 +3,7 @@ import { type GameState, cardLabel, legalPlays, parseCardId } from '@doppelkopf/
 import { type Table, actorOf, gameKeyOf, isWatching } from './useTable';
 import { isSpectator } from './table-logic';
 import { announcementLabel } from './labels';
-import { contractNews, schweineNews } from './hooks';
+import { gameNews, schweineNews } from './hooks';
 import { dealInfo, nameOf } from './table-info';
 import { type Prefs } from './prefs';
 import { speak, stopSpeaking } from './speech';
@@ -59,7 +59,7 @@ function snapshotOf(t: Table): NewsSnapshot {
   return {
     key: gameKeyOf(t),
     actions: t.game.actions.length,
-    contract: contractNews(t.game.contract, name),
+    contract: gameNews(t.game, name),
     pigs: schweineNews(t.game, name),
     myTurn: turnText(t),
     finished: t.game.phase === 'finished',

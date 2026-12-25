@@ -1,4 +1,4 @@
-import type { AnnouncementLevel, Contract, HochzeitFinding, Party, Reservation, ScoreItem, SoloKind } from '@doppelkopf/engine';
+import type { AnnouncementLevel, BonnSpezial, Contract, HochzeitFinding, Party, Reservation, ScoreItem, SoloKind } from '@doppelkopf/engine';
 
 export const SUIT_NAME = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' } as const;
 export const SUIT_SYMBOL = { kreuz: '♣', pik: '♠', herz: '♥', karo: '♦' } as const;
@@ -71,6 +71,7 @@ export function contractLabel(c: Contract | null, name: (seat: number) => string
       return 'Normalspiel';
     case 'hochzeit':
       if (c.clarifiedAtTrick === null) return `Hochzeit von ${name(c.hochzeiter)} (${findingLabel(c.finding)})`;
+      if (c.dissolved) return `Hochzeit von ${name(c.hochzeiter)} (aufgelöst)`;
       return c.partner === null
         ? `Hochzeit von ${name(c.hochzeiter)} (allein, ${findingLabel(c.finding)})`
         : `Hochzeit: ${name(c.hochzeiter)} mit ${name(c.partner)} (${findingLabel(c.finding)})`;
@@ -86,6 +87,12 @@ export function contractLabel(c: Contract | null, name: (seat: number) => string
       return c.reason === 'schmeissen' ? `${name(c.seat)} hat geschmissen` : 'Armut nicht mitgenommen';
   }
 }
+
+/** „Bonn spezial“: wer seit der zweiten Pik Dame allein spielt. */
+export const bonnLabel = (b: BonnSpezial, name: (seat: number) => string): string => {
+  const who = name(b.seat);
+  return `Bonn spezial: ${who} ${who === 'Du' ? 'spielst' : 'spielt'} seit Stich ${b.trick} mit der zweiten Pik Dame allein als Re.`;
+};
 
 /** Vertragsbezeichnung mit „dir“ statt „Du“, wo es grammatisch nötig ist. */
 export const contractLabelDu: typeof contractLabel = (c, name) =>

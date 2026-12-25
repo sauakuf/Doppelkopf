@@ -148,6 +148,11 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
+- Bonn spezial (aus; `bonnSpezial`): Macht die zweite gespielte Pik Dame ihren Stich, spielt ihr Spieler ab da allein als Re
+  gegen die anderen drei, auch in einem fremden Solo (`GameState.bonn`). Macht sie keinen Stich, bleiben die Parteien. Schon
+  gemachte Ansagen wandern mit ihrem Spieler in die neue Partei (`AnnouncementRecord.saidAs` merkt sich die alte), für jede
+  Partei zählt die höchste. Abgerechnet wird wie ein Solo (dreifach, Sonderpunkte „ohne Soli“ entfallen). Eine noch offene
+  Hochzeit ist damit aufgelöst; ein gekipptes Pflichtsolo gilt als gespielt.
 - Revanche (aus; `rematch`): Nach dem Spiel können alle, die mitgespielt haben, dieselben Karten noch einmal verlangen, jeder mit
   dem Blatt seines rechten Nachbarn (`rematchHands`). Die Revanche zählt als nächstes Spiel der Runde. Saßen Computer am Tisch,
   zählt die Runde nicht für die Rangliste (`ratedSession`).
