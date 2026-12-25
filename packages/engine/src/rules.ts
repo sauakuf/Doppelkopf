@@ -175,5 +175,6 @@ export function sortHand(hand: readonly Card[], scheme: TrumpScheme, promoted: r
 }
 
 export const isKreuzDame = (c: Card) => sameFace(c, { suit: 'kreuz', rank: 'D' });
+export const isPikDame = (c: Card) => sameFace(c, { suit: 'pik', rank: 'D' });
 export const isKaroAss = (c: Card) => sameFace(c, { suit: 'karo', rank: 'A' });
 export const isKreuzBube = (c: Card) => sameFace(c, { suit: 'kreuz', rank: 'B' });

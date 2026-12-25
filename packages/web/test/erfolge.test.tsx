@@ -9,6 +9,8 @@ import { League } from '../../../server/league';
 import { openSqlite } from '../../../server/sqlite-node';
 import { saveAccount } from '../src/account';
 import { Erfolge } from '../src/components/Erfolge';
+import { ErfolgDetail } from '../src/components/ErfolgDetail';
+import { ErfolgToast } from '../src/components/ErfolgToast';
 import { MOTIFS } from '../src/components/erfolg-motifs';
 import { ERFOLGE, addTo, award, cleanData, emptyData, longestStreak, merge, reached, total } from '../src/erfolge';
 import { logErfolge, logPartyErfolge, logSkatErfolge, useWatchLog } from '../src/erfolge-log';
@@ -349,4 +351,40 @@ it('die Sammlung zeigt alle Karten', () => {
   for (const e of ERFOLGE) expect(html.includes(e.name), e.name).toBe(!e.hidden);
   expect(html.match(/\?\?\?/g)).toHaveLength(ERFOLGE.filter((e) => e.hidden).length);
   expect(html).toContain(`1 von ${ERFOLGE.length} Karten`);
+});
+
+describe('Einblendung antippen', () => {
+  const mount = (el: React.ReactElement) => {
+    const div = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(div);
+    act(() => root.render(el));
+    return { div, button: (name: string) => [...div.querySelectorAll('button')].find((b) => b.textContent!.includes(name))!, close: () => act(() => root.unmount()) };
+  };
+  beforeEach(() => void vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));
+
+  it('öffnet alle eben erreichten Karten, auch die noch wartenden', () => {
+    log(table(), true);
+    const onOpen = vi.fn();
+    const { button, close } = mount(<ErfolgToast viewing={false} onOpen={onOpen} />);
+    act(() => log(add(table(), { mine: { foxes: 2, karlchen: true } })));
+    act(() => button('Erfolg freigeschaltet').click());
+    const ids = onOpen.mock.calls[0]![0] as string[];
+    expect(ids).toEqual(expect.arrayContaining(['treibjagd', 'karlchen', 'jaeger']));
+    expect(new Set(ids).size).toBe(ids.length);
+    close();
+  });
+
+  it('blättert durch mehrere Karten; nur gezeigte gelten als angesehen', () => {
+    log(add(table(), { mine: { foxes: 2, karlchen: true } }));
+    const { div, button, close } = mount(<ErfolgDetail ids={['jaeger', 'karlchen', 'treibjagd']} onAll={() => {}} onClose={() => {}} />);
+    expect(div.querySelector('h2')!.textContent).toBe('Jäger');
+    expect(button('Vorige').disabled).toBe(true);
+    act(() => button('Nächste').click());
+    expect(div.querySelector('h2')!.textContent).toBe('Karlchens Liebling');
+    expect(div.textContent).toContain('2 von 3');
+    expect(loadErfolge().unseen).toContain('treibjagd');
+    expect(loadErfolge().unseen).not.toContain('jaeger');
+    expect(loadErfolge().unseen).not.toContain('karlchen');
+    close();
+  });
 });

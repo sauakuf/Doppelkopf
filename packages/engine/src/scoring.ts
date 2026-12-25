@@ -32,16 +32,19 @@ function wins(own: PartyStats, opp: PartyStats, party: Party): boolean {
   return own.eyes >= (own.level === 0 && opp.level < 0 ? 121 : 120);
 }
 
-/** Höchste Stufe, die eine Partei angesagt hat (-1 = keine Ansage). */
-export const partyLevel = (state: GameState, party: Party): number => state.announcements.filter((a) => a.party === party).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
+/**
+ * Höchste Stufe, die eine Partei angesagt hat (-1 = keine Ansage). `parties`: mit diesen Parteien statt der
+ * jetzigen (Probespiele mit „Bonn spezial“, in denen die Parteien wechseln).
+ */
+export const partyLevel = (state: GameState, party: Party, parties?: readonly Party[]): number => state.announcements.filter((a) => (parties ? parties[a.seat] : a.party) === party).reduce((m, a) => Math.max(m, levelIndex(a.level)), -1);
 
 /**
  * Augen, die `party` zum Sieg braucht, nach den bisherigen An- und Absagen (wie `wins`; schwarz
  * näherungsweise als 240 bzw. 1 Auge). Für die Probespiele der Computergegner.
  */
-export function goalEyes(state: GameState, party: Party): number {
-  const own = partyLevel(state, party);
-  const opp = partyLevel(state, otherParty(party));
+export function goalEyes(state: GameState, party: Party, parties?: readonly Party[]): number {
+  const own = partyLevel(state, party, parties);
+  const opp = partyLevel(state, otherParty(party), parties);
   if (own >= 1) return own === 4 ? 240 : MEET_ABSAGE[own]!;
   if (opp >= 1) return opp === 4 ? 1 : BREAK_ABSAGE[opp]!;
   if (party === 're') return opp === 0 && own < 0 ? 120 : 121;
@@ -120,11 +123,13 @@ export function isSoloScoring(contract: Contract): boolean {
   );
 }
 
+/** Wie `isSoloScoring`, auch mit „Bonn spezial“: Wer mit der zweiten Pik Dame allein spielt, zählt wie ein Solist. */
+export const scoresAsSolo = (state: GameState): boolean => !!state.bonn || (!!state.contract && isSoloScoring(state.contract));
+
 /** Rechnet ein beendetes Spiel nach TSR 7 ab (Plus-Minus-Wertung). */
 export function scoreGame(state: GameState): GameResult {
-  const contract = state.contract!;
   const parties = state.parties.map((p) => p ?? 'kontra') as [Party, Party, Party, Party];
-  const solo = isSoloScoring(contract);
+  const solo = scoresAsSolo(state);
 
   const stats = (party: Party): PartyStats => {
     const won = state.tricks.filter((t) => parties[t.winner] === party);
@@ -194,6 +199,7 @@ export function scoreGame(state: GameState): GameResult {
     winner,
     items,
     reValue,
+    ...(state.bonn ? { bonn: { ...state.bonn } } : {}),
     scores,
   };
 }
@@ -218,7 +224,7 @@ export function revokeValue(state: GameState, culprit: Seat): number {
   }
   if (rules.announcementsDouble) for (const p of ['re', 'kontra'] as const) if (partyLevel(state, p) >= 0) value *= 2;
   const complete = state.tricks.length === (rules.withNines ? 12 : 10);
-  const solo = state.contract ? isSoloScoring(state.contract) : false;
+  const solo = scoresAsSolo(state);
   for (const it of specialItems(state, parties, null, solo, complete)) value += it.party === opp ? it.points : -it.points;
   value = Math.max(1, value) + 1;
   return state.config.bock ? value * 2 : value;
@@ -236,7 +242,7 @@ export function withAccusations(result: GameResult, accusations: readonly Accusa
 export function abortedResult(state: GameState): GameResult {
   const parties = state.parties.map((p) => p ?? 'kontra') as [Party, Party, Party, Party];
   const base: GameResult = {
-    scoring: state.contract && isSoloScoring(state.contract) ? 'solo' : 'normal',
+    scoring: scoresAsSolo(state) ? 'solo' : 'normal',
     parties,
     eyes: { re: 0, kontra: 0 },
     tricks: { re: 0, kontra: 0 },

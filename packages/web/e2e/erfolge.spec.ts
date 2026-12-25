@@ -16,9 +16,22 @@ test('Erfolge: Einblendung, neue Karten am Rundenende und Sammlung', async ({ pa
   await toEnd.click();
   const toast = page.locator('.ek-toast');
   await expect(toast).toContainText('Erfolg freigeschaltet');
-  // Die Einblendung nimmt keine Klicks an.
-  await expect(toast).toHaveCSS('pointer-events', 'none');
-  await page.getByRole('dialog', { name: 'Rundenende' }).getByRole('button', { name: /neue Erfolge ansehen|Neuen Erfolg ansehen/ }).click();
+  // Antippen öffnet den Erfolg groß, Schließen führt zurück zum Rundenende.
+  await toast.click();
+  const big = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Ganze Sammlung' }) });
+  await expect(big.locator('.ek-detail .ek')).toHaveCount(1);
+  await expect(toast).toBeHidden();
+  await big.getByRole('button', { name: 'Schließen' }).click();
+  await expect(big).toBeHidden();
+  const results = page.getByRole('dialog', { name: 'Rundenende' });
+  await expect(results).toBeVisible();
+  // Weiter wie jemand, der nicht getippt hat: Die Karte ist noch neu.
+  await page.evaluate(() => {
+    const key = 'doppelkopf.erfolge.v1';
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), unseen: ['hundert'] }));
+  });
+  await page.reload();
+  await results.getByRole('button', { name: /neue Erfolge ansehen|Neuen Erfolg ansehen/ }).click();
   const fresh = page.getByRole('dialog', { name: /^Neuer? Erfolge?$/ });
   await expect(fresh.getByRole('listitem').filter({ hasText: 'Hundert voll' })).toContainText('Gewöhnlich');
   await expect(toast).toBeHidden();

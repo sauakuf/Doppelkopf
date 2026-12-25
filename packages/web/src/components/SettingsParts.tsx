@@ -1,5 +1,5 @@
 /** Bausteine der Einstellungen: kleine Vorschauen, Reihenfolge-Editor, Schalter (aus Settings.tsx ausgelagert). */
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
 import { type Prefs, type HandLayout, type PartyStyle, type TableLayout } from '../prefs';
 import { ANNOUNCE_STYLES, type AnnounceStyle, type EventSounds, SOUND_EVENTS, playAnnounceSound, playReminderSound, playSound } from '../notify';
@@ -151,12 +151,15 @@ export function DemoTable({ layout }: { layout: TableLayout }) {
   );
 }
 
-/** Zwei Namensschilder als Vorschau der Parteianzeige: Re angesagt, Kontra nur bekannt. */
-export function DemoParty({ look }: { look: PartyStyle }) {
+/**
+ * Zwei Namensschilder als Vorschau der Parteianzeige: Re angesagt, Kontra nur bekannt.
+ * `turn`: beide am Zug, mit Schein in dieser Farbe (null = Farbe der Partei).
+ */
+export function DemoParty({ look, turn }: { look: PartyStyle; turn?: string | null }) {
   return (
-    <span className="demoparty" aria-hidden="true">
+    <span className="demoparty" aria-hidden="true" style={turn === undefined ? undefined : ({ '--turn-set': turn ?? 'initial' } as CSSProperties)}>
       {([['re', true, 'Anna'], ['kontra', false, 'Ben']] as const).map(([party, said, name]) => (
-        <span key={party} className={`seatinfo ${partyClass(look, party, said)}`}>
+        <span key={party} className={`seatinfo ${partyClass(look, party, said)}${turn === undefined ? '' : ' active'}`}>
           <PartyMark look={look} party={party} said={said} />
           <span className="seat-body">
             <strong>{name}</strong>

@@ -151,6 +151,15 @@ describe('Hochzeit-Findung', () => {
     expect(contractNews({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: null, partner: null, finding: 'fehl' }, name)).toContain('ersten Fehlstich');
     expect(contractNews({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 2, partner: 3, finding: 'fehl' }, name)).toBe('S3 heiratet S1!');
     expect(contractNews({ type: 'normal' }, name)).toBeNull();
+    // Der eigene Platz heißt „Du“.
+    const du = (s: number) => (s === 0 ? 'Du' : `S${s}`);
+    expect(contractNews({ type: 'geschmissen', seat: 0, reason: 'schmeissen' }, du)).toBe('Du hast geschmissen.');
+    expect(contractNews({ type: 'geschmissen', seat: 1, reason: 'schmeissen' }, du)).toBe('S1 hat geschmissen.');
+    expect(contractNews({ type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 2, partner: 0 }, du)).toBe('Du heiratest S1!');
+    expect(contractNews({ type: 'hochzeit', hochzeiter: 0, clarifiedAtTrick: 2, partner: 1 }, du)).toBe('S1 heiratet dich!');
+    expect(contractNews({ type: 'hochzeit', hochzeiter: 0, clarifiedAtTrick: 3, partner: null }, du)).toBe('Kein Partner gefunden: Du spielst allein.');
+    expect(contractNews({ type: 'armut', poor: 1, partner: 0, cardCount: 3 }, du)).toBe('Du nimmst die Armut von S1.');
+    expect(contractNews({ type: 'armut', poor: 0, partner: 1, cardCount: 3 }, du)).toBe('S1 nimmt die Armut von dir.');
     const { schweineNews } = await import('../src/hooks');
     const pig = { suit: 'karo', rank: 'A', level: 'schwein', holder: 2 };
     const pg = { ...t!.game, schweine: [pig], tricks: [] } as never;

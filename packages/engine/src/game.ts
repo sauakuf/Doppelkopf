@@ -1,6 +1,6 @@
 import { IllegalActionError, clone, createRng, shuffle } from '@doppelkopf/core';
 import { type Card, type CardId, type Rank, cardId, createDeck, parseCardId, sameCard, sumEyes, sameFace } from './cards.js';
-import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isTrump, legalCards, trickWinnerIndex, trumpIndex, isKaroAss } from './rules.js';
+import { type SoloKind, type TrumpScheme, SOLO_KINDS, isKreuzDame, isPikDame, isTrump, legalCards, trickWinnerIndex, trumpIndex, isKaroAss } from './rules.js';
 import { abortedResult, noGameResult, partyLevel, revokeValue, scoreGame, withAccusations } from './scoring.js';
 import {
   type AccuseSuit,
@@ -11,6 +11,7 @@ import {
   type GameConfig,
   type GameState,
   type Party,
+  type Play,
   type Reservation,
   type RuleSet,
   type Schwein,
@@ -435,6 +436,7 @@ function play(s: GameState, seat: Seat, card: Card): void {
   const lastTrick = s.tricks.length + 1 === tricksPerGame(s);
   const winner = trick.plays[currentWinningPlayIndex(s)!]!.seat;
   s.tricks.push({ leader: trick.leader, plays: trick.plays, winner, eyes: sumEyes(trick.plays.map((p) => p.card)) });
+  applyBonnSpezial(s, winner);
   clarifyHochzeit(s, winner);
 
   if (lastTrick) {
@@ -552,6 +554,51 @@ function updatePendingSchweine(s: GameState, seat: Seat, card: Card, hand: Card[
     // Entfallene Stufe: Was darauf aufbaut, kann nicht mehr kommen.
     const lv = SCHWEIN_LEVELS.indexOf(p.level);
     s.pendingSchweine = s.pendingSchweine.filter((x) => SCHWEIN_LEVELS.indexOf(x.level) < lv);
+  }
+}
+
+/** Wie viele Pik Damen in den fertigen Stichen liegen. */
+const pikDamenGone = (s: Pick<GameState, 'tricks'>): number => s.tricks.reduce((n, t) => n + t.plays.filter((p) => isPikDame(p.card)).length, 0);
+
+/** „Bonn spezial“: Kann die zweite Pik Dame noch die Parteien ändern? */
+export const bonnOpen = (s: GameState): boolean => !!s.config.rules.bonnSpezial && !s.bonn && pikDamenGone(s) < 2;
+
+/**
+ * Macht in diesem fertigen Stich die zweite gespielte Pik Dame den Stich? `gone`: Pik Damen in den Stichen davor.
+ * Liegen beide im selben Stich, ist die zweite die später gelegte; sie sticht die erste nie.
+ */
+export function secondPikDameWins(gone: number, plays: readonly Play[], winner: Seat): boolean {
+  const here = plays.filter((p) => isPikDame(p.card));
+  return here.length > 0 && gone + here.length === 2 && here[here.length - 1]!.seat === winner;
+}
+
+/** Parteien, wenn `seat` allein gegen die anderen drei spielt. */
+export const aloneParties = (seat: Seat): Party[] => SEATS.map((s) => (s === seat ? 're' : 'kontra'));
+
+/**
+ * „Bonn spezial“: Würde `seat` mit dieser Karte jetzt (falls sie den Stich macht) zum Alleinspieler? Nur aus Tischwissen.
+ * Die erste Pik Dame muss in einem früheren Stich gefallen sein: Liegt sie im laufenden, kann die zweite ihn nicht machen.
+ */
+export const bonnCard = (s: GameState, seat: Seat, card: Card): boolean =>
+  bonnOpen(s) && isPikDame(card) && pikDamenGone(s) === 1 && !((s.contract?.type === 'solo' || s.contract?.type === 'stille-hochzeit') && s.contract.soloist === seat);
+
+/** „Bonn spezial“: Macht die zweite Pik Dame ihren Stich, spielt ihr Spieler ab jetzt allein als Re, und die Ansagen wandern mit. */
+function applyBonnSpezial(s: GameState, winner: Seat): void {
+  if (!s.config.rules.bonnSpezial || s.bonn) return;
+  const trick = s.tricks[s.tricks.length - 1]!;
+  if (!secondPikDameWins(pikDamenGone({ tricks: s.tricks.slice(0, -1) }), trick.plays, winner)) return;
+  s.bonn = { seat: winner, trick: s.tricks.length };
+  s.parties = aloneParties(winner);
+  for (const a of s.announcements) {
+    const party = s.parties[a.seat]!;
+    if (party === a.party) continue;
+    a.saidAs = a.party;
+    a.party = party;
+  }
+  const c = s.contract;
+  if (c?.type === 'hochzeit' && c.clarifiedAtTrick === null) {
+    c.clarifiedAtTrick = s.tricks.length;
+    if (winner !== c.hochzeiter) c.dissolved = true;
   }
 }
 

@@ -1,7 +1,7 @@
 import { type PflichtsoloMode, type Rank, type RuleSet, SCHWEIN_LEVELS, SOLO_KINDS } from '@doppelkopf/engine';
 import { SOLO_LABEL } from '../labels';
 import { Check, Select, labelled } from './Field';
-import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withRematch, withRevoke } from '../rules';
+import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withBonnSpezial, withRematch, withRevoke } from '../rules';
 import { rulesForSet } from '../own-rules';
 import { RuleSetBar } from './RuleSetBar';
 
@@ -128,6 +128,17 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
           {check('schmeissenVolle', 'Schmeißen bei 7 Vollen', false, 'Asse und Zehnen')}
           {check('schmeissenNeunen', 'Schmeißen bei 5 Neunen', !rules.withNines)}
           {check('schmeissenNichtsUeberHerzBube', 'Schmeißen, wenn kein Trumpf höher als Herz Bube')}
+        </fieldset>
+
+        <fieldset>
+          <legend>Bonn spezial</legend>
+          <Check
+            checked={!!rules.bonnSpezial}
+            onChange={(on) => onChange(withBonnSpezial(rules, on))}
+            hint="wer die zweite Pik Dame legt und damit den Stich macht, spielt ab da allein als Re gegen die anderen drei, auch wenn jemand anderes ein Solo spielt. Macht sie keinen Stich, bleiben die Parteien. Ansagen wechseln mit ihrem Spieler die Partei, und für jede Partei zählt die höchste. Abgerechnet wird wie ein Solo."
+          >
+            Zweite Pik Dame spielt allein, wenn sie einen Stich macht
+          </Check>
         </fieldset>
 
         <fieldset>

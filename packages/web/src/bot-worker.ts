@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { type BotLevel, type GameState, type Seat, botAction, createRng } from '@doppelkopf/engine';
+import { type BotLevel, type ChoiceMove, type GameState, type Seat, botAction, createRng, playsLikeMaster } from '@doppelkopf/engine';
 import { type GameState as SkatState, bidAdvice } from '@doppelkopf/skat-engine';
 import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import { type SchafkopfJob, runBotJob as runSchafkopfJob } from './games/schafkopf/table';
@@ -15,6 +15,7 @@ type Msg = { id: number } & (
   | { state: GameState; seat: Seat; level: BotLevel; seed?: number }
   | { state: GameState; seat: Seat; kinds: ChoiceKind[] }
   | { state: GameState; seat: Seat; review: true }
+  | { likeMaster: ChoiceMove; seat: Seat }
 );
 
 function solve(d: Msg) {
@@ -22,6 +23,7 @@ function solve(d: Msg) {
   if ('schafkopf' in d) return runSchafkopfJob(d.schafkopf);
   if ('computer' in d) return runComputerMove(d.computer, d.table);
   if ('bidding' in d) return bidAdvice(d.bidding, d.seat);
+  if ('likeMaster' in d) return playsLikeMaster(d.likeMaster, d.seat);
   if ('review' in d) return gameReview(d.state, d.seat);
   if ('kinds' in d) return soloChances(d.state, d.seat, d.kinds);
   return botAction(d.state, d.seat, d.level, d.seed === undefined ? undefined : createRng(d.seed));

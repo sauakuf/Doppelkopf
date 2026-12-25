@@ -149,22 +149,34 @@ export function schweineNews(g: GameState, name: (seat: number) => string): stri
 /** Text für die große Einblendung, wenn ein Vorbehalt feststeht oder eine Hochzeit geklärt ist. */
 export function contractNews(c: Contract | null, name: (seat: number) => string): string | null {
   if (!c) return null;
+  // „Du“ braucht die zweite Person und im Satz den passenden Fall: „Du hast …“, „… heiratet dich“, „von dir“.
+  const does = (seat: number, du: string, other: string) => `${name(seat)} ${name(seat) === 'Du' ? du : other}`;
+  const obj = (seat: number, du: string) => (name(seat) === 'Du' ? du : name(seat));
   switch (c.type) {
     case 'hochzeit':
       if (c.clarifiedAtTrick === null) return `${name(c.hochzeiter)}: Hochzeit! Partner wird, wer ${FINDING_WIN[c.finding ?? 'erster']} gewinnt.`;
+      // Die Meldung zu „Bonn spezial“ sagt schon, wer jetzt allein spielt.
+      if (c.dissolved) return null;
       return c.partner === null
-        ? `Kein Partner gefunden: ${name(c.hochzeiter)} spielt allein.`
-        : `${name(c.partner)} heiratet ${name(c.hochzeiter)}!`;
+        ? `Kein Partner gefunden: ${does(c.hochzeiter, 'spielst', 'spielt')} allein.`
+        : `${does(c.partner, 'heiratest', 'heiratet')} ${obj(c.hochzeiter, 'dich')}!`;
     case 'solo':
       return `${name(c.soloist)}: ${SOLO_LABEL[c.kind]}${c.pflicht ? ' (Pflicht)' : ''}!`;
     case 'armut':
-      return c.partner === null ? `${name(c.poor)}: Armut!` : `${name(c.partner)} nimmt die Armut von ${name(c.poor)}.`;
+      return c.partner === null ? `${name(c.poor)}: Armut!` : `${does(c.partner, 'nimmst', 'nimmt')} die Armut von ${obj(c.poor, 'dir')}.`;
     case 'geschmissen':
-      return c.reason === 'schmeissen' ? `${name(c.seat)} hat geschmissen.` : 'Niemand nimmt die Armut: neu geben.';
+      return c.reason === 'schmeissen' ? `${does(c.seat, 'hast', 'hat')} geschmissen.` : 'Niemand nimmt die Armut: neu geben.';
     default:
       return null;
   }
 }
+
+/** Was gerade für die Parteien gilt: der Vertrag oder, sobald sie gestochen hat, die zweite Pik Dame („Bonn spezial“). */
+export const gameNews = (g: GameState, name: (seat: number) => string): string | null => {
+  if (!g.bonn) return contractNews(g.contract, name);
+  const who = name(g.bonn.seat);
+  return `Zweite Pik Dame: ${who} ${who === 'Du' ? 'spielst' : 'spielt'} jetzt allein!`;
+};
 
 /**
  * Meldet neue An- und Absagen: Einblendung (zurückgegeben) und Ton, je nach Einstellung.
@@ -185,7 +197,7 @@ export function useAnnounceBanner(table: Table, prefs: Prefs, summary = false): 
   }, [anns, table, prefs.notifySound, prefs.announceSound]);
   // Vorbehalte, Klärung der Hochzeit und Schweine
   const name = (seat: number) => nameOf(table, seat);
-  const news = contractNews(table.game.contract, name);
+  const news = gameNews(table.game, name);
   const pigs = schweineNews(table.game, name);
   // Der Letzte hat gemeldet: ein Harfenakkord, auch wenn alle gesund sind.
   const key = gameKeyOf(table);
@@ -203,7 +215,8 @@ export function useAnnounceBanner(table: Table, prefs: Prefs, summary = false): 
     // Beim ersten Anzeigen eines laufenden Spiels nichts nachmelden.
     if (!prev) return;
     const same = prev.key === key;
-    const opening = summary && allDeclared(table.game) && !(same && prev.text);
+    // Die zweite Pik Dame („Bonn spezial“) kommt erst im Spiel, die Übersicht zeigt sie nicht.
+    const opening = summary && !table.game.bonn && allDeclared(table.game) && !(same && prev.text);
     const newText = news && !opening && !(same && prev.text === news) ? news : null;
     const newPigs = pigs && !(same && prev.pigs === pigs) ? pigs : null;
     if (!newText && !newPigs) return;

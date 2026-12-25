@@ -1,6 +1,6 @@
 import { createRng, pick } from '@doppelkopf/core';
 import { type Card, cardId, createDeck, distinctFaces, eyes, parseCardId, sameFace } from './cards.js';
-import { applyAction, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, pigActivation, trumpScheme } from './game.js';
+import { applyAction, bonnCard, bonnOpen, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, pigActivation, trumpScheme } from './game.js';
 import { EXACT_TRICKS, type PimcOptions, gameEstimate, openHandsChoose, openPlayoutEyes, partyWinChance, pimcChoose, pimcScores, sampleDeals, soloEstimate, unseenCards } from './pimc.js';
 import { type SoloKind, cardPower, isKaroAss, isKreuzDame, isTrump, trumpIndex } from './rules.js';
 import { soloForced, soloValue } from './solo-value.js';
@@ -149,11 +149,13 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[], off: rea
   if (!c || state.phase !== 'playing') return faces;
   const scheme = trumpScheme(state);
   const solo = c.type === 'solo';
+  // Wer offen allein gegen alle spielt: der Solist oder mit „Bonn spezial“ die zweite Pik Dame.
+  const lone = state.bonn?.seat ?? (solo ? c.soloist : null);
   const mine = state.parties[seat] ?? null;
   const promoted = (x: Card) => state.schweine.some((p) => sameFace(p, x));
   const power = (x: Card) => cardPower(x, scheme, state.schweine);
   const trumpLike = (x: Card) => isTrump(x, scheme) || promoted(x);
-  const fuchsCounts = !solo && (state.config.rules.specials.fuchsGefangen !== 'aus' || state.config.rules.specials.fuchsAmSchwanz !== 'aus');
+  const fuchsCounts = lone === null && (state.config.rules.specials.fuchsGefangen !== 'aus' || state.config.rules.specials.fuchsAmSchwanz !== 'aus');
   const isFuchs = (x: Card) => fuchsCounts && isKaroAss(x) && isTrump(x, scheme) && !promoted(x);
   const plays = state.currentTrick?.plays ?? [];
   const gone = allPlays(state);
@@ -163,11 +165,14 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[], off: rea
   const friend = (s: Seat) => mine !== null && knownParty(state, seat, s) === mine;
   const allFriendsAfter = after.every(friend);
   let pool = faces;
+  const wild = (x: Card) => bonnCard(state, seat, x);
   const playSuitOf = (x: Card) => (trumpLike(x) ? 'trumpf' : x.suit);
   const keep = (name: string, f: (x: Card) => boolean) => {
     if (off.includes(name)) return;
-    const next = pool.filter(f);
-    if (next.length) pool = next;
+    // „Bonn spezial“: Ob es sich lohnt, mit der zweiten Pik Dame allein zu spielen, entscheiden immer die
+    // Probespiele. Die Faustregeln werfen sie nicht heraus und lassen sie auch nicht als einzige übrig.
+    const next = pool.filter((x) => !wild(x) && f(x));
+    if (next.length) pool = pool.filter((x) => wild(x) || next.includes(x));
   };
 
   // 0. Die Dulle nicht vorlegen, solange die zweite noch unterwegs ist und dahinter ein Gegner (oder
@@ -220,7 +225,7 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[], off: rea
     // 2d. Als Letzter den Stich mit der kleinsten Karte nehmen, die reicht (eine hohe bleibt für später).
     //     Ausnahme: Karten mit 10 oder mehr Augen (Fuchs, Karo 10), die so sicher heimkommen.
     if (after.length === 0) {
-      const winners = pool.filter((x) => takesTrick(state, seat, x));
+      const winners = pool.filter((x) => !wild(x) && takesTrick(state, seat, x));
       if (winners.length > 1) {
         const low = winners.reduce((a, b) => (power(b) < power(a) ? b : a));
         keep('lastLow', (x) => !winners.includes(x) || x === low || eyes(x) >= 10);
@@ -285,7 +290,7 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[], off: rea
     if (pool.some(isFuchs) && cards > 2) keep('noFuchsLead', (x) => !isFuchs(x));
     // 3d. Gegen ein Solo keinen Trumpf ausspielen (till): Das zieht den Mitspielern die Trümpfe und
     //     gibt dem Solisten das Aufspiel zurück.
-    if (solo && c.soloist !== seat) keep('soloNoTrumpLead', (x) => !trumpLike(x));
+    if (lone !== null && lone !== seat) keep('soloNoTrumpLead', (x) => !trumpLike(x));
     // 3b. Keine Trumpf-Zehn (Karo 10 im Normalspiel) ausspielen: Sie gewinnt selten und verschenkt Augen.
     if (!solo && cards > 2) keep('noTrump10Lead', (x) => !(trumpLike(x) && !isDulle(x) && !isFuchs(x) && eyes(x) >= 10));
     // 3c. Trumpf nicht von oben ziehen (till): Solange eine Dulle unterwegs ist, keine hohe Dame
@@ -365,6 +370,16 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
   const legal = legalAnnouncements(state, seat);
   if (legal.length === 0 || !BOT_TUNING.announce) return null;
   const own = state.announcements.filter((a) => a.party === party);
+  if (state.bonn) {
+    // „Bonn spezial“: Einer spielt seit der zweiten Pik Dame allein. Re oder Kontra gibt es dann nur noch mit sehr
+    // guten Aussichten, Absagen wie sonst nur, wenn sie sicher sind.
+    if (!isStrongLevel(level)) return null;
+    if (own.length === 0 && legal.includes('re-kontra') && !kontraLegalAfterNextCard(state, seat)) {
+      const chance = partyWinChance(state, seat, BOT_TUNING.soloKontraSamples, rng);
+      if (chance !== null && chance >= BOT_TUNING.soloKontraWin - adj * 0.1) return { type: 'announce', seat, level: 're-kontra' };
+    }
+    return absage(legal, seat, partyEyes(state, party));
+  }
   const soloist = state.contract?.type === 'solo' && state.contract.soloist === seat;
   const defenders = state.contract?.type === 'solo' && !soloist;
   if (defenders) {
@@ -419,7 +434,8 @@ function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel, rng: 
       if (chance !== null && chance >= BOT_TUNING.replyWin - adj * 0.1) return { type: 'announce', seat, level: 're-kontra' };
     }
   }
-  if (!isStrongLevel(level)) return null;
+  // Solange die zweite Pik Dame die Parteien noch ändern kann („Bonn spezial“), ist keine Absage sicher.
+  if (!isStrongLevel(level) || bonnOpen(state)) return null;
   // Absage nur, wenn sie schon sicher ist: die Gegner können rechnerisch nicht mehr genug bekommen.
   return absage(legal, seat, partyEyes(state, party));
 }

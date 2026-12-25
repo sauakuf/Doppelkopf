@@ -633,7 +633,7 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .hochzeit .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .hochzeit button { flex: 1 1 140px; min-height: 46px; font-weight: 700; }
 .banner.info { background: #3f5b46; --fs: 22px; max-width: min(78%, 420px); padding: 12px 20px; line-height: 1.2; }
-.badge.role { background: var(--accent); color: #221d14; white-space: normal; flex: 0 1 auto; border-radius: 10px; text-align: center; }
+.badge.role { background: var(--ink); color: var(--on-ink); white-space: normal; flex: 0 1 auto; border-radius: 10px; text-align: center; }
 .log .kind { margin: 0 0 4px; font-weight: 700; }
 .log h2 { margin-right: 6px; }
 .banner.pig { background: #c25b7a; --fs: 30px; max-width: min(86%, 480px); }
@@ -720,12 +720,16 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .server-usage { margin: 10px 0 4px; line-height: 1.45; }
 /* Replay-Tipp: gelegte Karte orange umrandet, empfohlene grün gepunktet und angehoben. */
 .rp-hand img.best { outline: 3px dotted #2f7a3a; outline-offset: 2px; transform: translateY(-10px); position: relative; z-index: 1; }
+.rp-hand img.swap { outline: 3px solid #7a3fb0; outline-offset: -1px; position: relative; }
+.replay .legend { text-align: center; }
+.winbox.swapbox { border-color: #7a3fb0; }
 .rp-hand img.played { outline: 3px solid #e08a00; outline-offset: 1px; position: relative; }
 .replay-tip { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: rgba(47, 122, 58, 0.12); text-align: center; }
 .replay-tips { justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
 .replay-tips button.on { border-color: #2f7a3a; box-shadow: 0 0 0 2px rgba(47, 122, 58, 0.35); }
 .review li button.link, .review p button.link { display: block; width: 100%; text-align: left; font: inherit; color: inherit; text-decoration: underline dotted; padding: 0; background: none; border: 0; cursor: pointer; }
 .nowrap { white-space: nowrap; display: inline-block; }
+.accuracy { margin: 6px 0; } .accuracy summary { cursor: pointer; } .accuracy p { margin: 4px 0; }
 .levels-help { margin: 4px 0 10px; }
 .levels-help summary { cursor: pointer; font-size: 0.875rem; }
 .levels-help ul { margin-top: 6px; }
@@ -1536,10 +1540,14 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .ek-reveal .r-legendary::after { animation: ek-shine 4s linear infinite; }
 .ek-open.ek-open { background: linear-gradient(135deg, #ffe9a8, #ffc94a 45%, #d98a16); border-color: #8f4a08; color: #2b1203; font-weight: 700; }
 .more > .ek-open, .dialog > .ek-open { display: block; width: 100%; margin-bottom: 10px; }
-.ek-toast { position: fixed; z-index: 60; left: 50%; translate: -50% 0; top: calc(6px + env(safe-area-inset-top)); width: max-content; max-width: min(420px, calc(100vw - 16px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 4px 18px 4px 8px; border: 2px solid var(--r); border-radius: 14px; background: linear-gradient(100deg, var(--plate), var(--deep) 70%); color: #fff; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 22px color-mix(in srgb, var(--r) 45%, transparent); pointer-events: none; line-height: 1.15; animation: ek-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.ek-toast { position: fixed; z-index: 60; left: 50%; translate: -50% 0; top: calc(6px + env(safe-area-inset-top)); width: max-content; max-width: min(420px, calc(100vw - 16px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 4px 18px 4px 8px; border: 2px solid var(--r); border-radius: 14px; background: linear-gradient(100deg, var(--plate), var(--deep) 70%); color: #fff; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 22px color-mix(in srgb, var(--r) 45%, transparent); cursor: pointer; font: inherit; text-align: left; line-height: 1.15; animation: ek-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
 .ek-toast .ek-emblem { flex: none; width: 72px; margin: 0; }
 .ek-toast-text { display: grid; gap: 1px; overflow-wrap: anywhere; color: var(--shine); }
 .ek-toast-text b { font: 700 1.25rem/1.05 'Alegreya SC', Georgia, serif; color: #fff; }
+button.ek-toast:hover { background: linear-gradient(100deg, var(--edge), var(--deep) 80%); }
+button.ek-toast:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.ek-toast-go { margin: 0 -6px 0 4px; font-size: 1.75rem; line-height: 1; color: var(--r); }
+.ek-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; text-align: center; }
 .ek-toast-head { color: var(--r); font-weight: 700; }
 @keyframes ek-in { from { opacity: 0; transform: translateY(-60px) scale(0.8); } }
 @keyframes ek-flip { from { opacity: 0; transform: perspective(700px) rotateY(-90deg) scale(0.85); } }
@@ -1675,7 +1683,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 [data-profile='kontrast'] .pf-id-head { background: #000; color: #ffd60a; }
 
 /* Vorbehalte: Schild am Spieler, Zeile in der Ansagenliste und Übersicht in der Tischmitte */
-.badge.vb { background: transparent; border: 1px dashed var(--accent); }
+.badge.vb { background: transparent; border: 1px solid currentColor; }
 .replay .badge.quiet, .replay .badge.vb { color: #221d14; }
 .log .passed { margin: 0 0 4px; }
 .log .passed span { color: var(--muted); }
@@ -1704,7 +1712,8 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .noanim .pig-corner img { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pig-corner img { animation: none; } }
 
-/* Re und Kontra am Namen (Doppelkopf): farbiges Schild oder rundes Siegel. Umrandet: nicht angesagt, ausgefüllt: angesagt, gestrichelt: noch offen. */
+/* Re und Kontra am Namen (Doppelkopf): farbiges Schild oder rundes Siegel. Umrandet: nicht angesagt, ausgefüllt: angesagt.
+ * Solange die Partei offen ist (`offen`), fehlt das Zeichen; das Schild hält den Platz dafür frei, damit es später nicht springt. */
 .seatinfo.pty { --p: var(--muted); --fill: color-mix(in srgb, var(--p) 88%, #000); --on-fill: #fff; --word: color-mix(in srgb, var(--p) 78%, var(--ink)); }
 .seatinfo.pty.re { --p: var(--re); }
 .seatinfo.pty.kontra { --p: var(--kontra); }
@@ -1720,22 +1729,21 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 /* Schild: Die Partei ist der Kopf, links am Namen oder (seitliche Gegner) darüber. */
 .pty .seat-body { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; }
 .seatinfo.pty.schild { flex-flow: row nowrap; align-items: stretch; gap: 0; padding: 0; border: 2px solid var(--p); border-radius: 12px; background: color-mix(in srgb, var(--p) 16%, var(--panel)); }
-.seatinfo.pty.schild.active { box-shadow: 0 0 0 3px var(--accent); }
-.seatinfo.pty.schild.offen { border-style: dashed; background: var(--panel); }
+.seatinfo.pty.schild.offen { border-color: color-mix(in srgb, var(--muted) 45%, transparent); background: var(--panel); }
+.seatinfo.pty.schild.offen .seat-body { padding-inline: 38px; }
 .schild .party { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 34px; padding: 4px 9px; border-right: 2px solid var(--p); }
-.schild.offen .party { border-right-style: dashed; }
 .schild.said .party { background: var(--fill); border-color: var(--fill); border-radius: 9px 0 0 9px; }
 .schild .seat-body { padding: 4px 10px; }
 :is(.opp.left, .opp.right) .seatinfo.pty.schild { flex-flow: column nowrap; }
 :is(.opp.left, .opp.right) .schild .party { border-right: 0; border-bottom: 2px solid var(--p); padding: 3px 4px; }
-:is(.opp.left, .opp.right) .schild.offen .party { border-bottom-style: dashed; }
+:is(.opp.left, .opp.right) .seatinfo.pty.schild.offen .seat-body { padding: 16px 10px 17px; }
 :is(.opp.left, .opp.right) .schild.said .party { border-radius: 9px 9px 0 0; }
 
 /* Siegel: runde Marke links am Namen, eine Absage hängt als Band daran. */
 .seatinfo.pty.siegel { position: relative; flex-flow: row nowrap; gap: 8px; padding: 3px 14px 3px 0; border-radius: 26px; }
 .siegel .party { display: flex; align-items: center; margin: -4px 0 -4px -6px; }
 .siegel .party b { position: relative; z-index: 1; flex: none; display: grid; grid-auto-flow: column; place-content: center; align-items: center; width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--p); background: var(--paper); color: color-mix(in srgb, var(--p) 78%, #2a2318); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
-.siegel.offen .party b { border-style: dashed; box-shadow: none; }
+.seatinfo.pty.siegel.offen { justify-content: center; min-height: 42px; padding: 3px 29px; }
 .siegel.said .party b { background: var(--fill); color: var(--on-fill); border-color: var(--paper); box-shadow: 0 0 0 2px var(--fill), 0 3px 8px rgba(0, 0, 0, 0.3); }
 .siegel .party small { margin-left: -8px; padding: 2px 9px 2px 13px; border-radius: 0 999px 999px 0; background: var(--fill); color: var(--on-fill); }
 :is(:root[data-tone='dark'], :root[data-profile='kontrast']) .table .siegel:not(.said) .party b { background: #1a1d1c; color: var(--word); }
@@ -1744,14 +1752,21 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
   .pty .party small { font-size: 0.75rem; }
   .siegel .party b { width: 34px; height: 34px; font-size: 0.9375rem; }
   .schild .seat-body { padding: 3px 8px; }
+  .seatinfo.pty.schild.offen .seat-body { padding-inline: 30px; }
+  .seatinfo.pty.siegel.offen { min-height: 34px; padding: 3px 25px; }
+  .opp.top .schild .party { padding: 4px 6px; }
+  .opp.top .schild .party b { font-size: 0.9375rem; }
+  .opp.top .seatinfo.pty.schild:not(.offen) .seat-body { padding: 3px 4px; }
   :is(.opp.left, .opp.right) .pty .seat-body { flex-direction: column; max-width: 100%; }
   :is(.opp.left, .opp.right) .schild .seat-body { padding: 3px 2px; }
+  :is(.opp.left, .opp.right) .seatinfo.pty.schild.offen .seat-body { padding: 15px 2px; }
   :is(.opp.left, .opp.right) .schild .party { padding: 3px 0; }
   :is(.opp.left, .opp.right) .schild .party b { font-size: min(1rem, 3.9vw); }
   :is([data-profile='farbenblind'], [data-profile='kontrast']) :is(.opp.left, .opp.right) .schild .party b { font-size: min(0.875rem, 3.5vw); }
   :is(.opp.left, .opp.right) .pty .party small { font-size: min(0.75rem, 3.3vw); }
   /* Seitliche Gegner sind schmal: Das Siegel sitzt oben auf dem Schild, die Absage darunter. */
   :is(.opp.left, .opp.right) .seatinfo.pty.siegel { flex-flow: column nowrap; gap: 2px; margin-top: 16px; padding: 0 4px 4px; border-radius: 12px; }
+  :is(.opp.left, .opp.right) .seatinfo.pty.siegel.offen { padding: 11px 4px 12px; }
   :is(.opp.left, .opp.right) .siegel .party { flex-direction: column; margin: -17px 0 0; }
   :is(.opp.left, .opp.right) .siegel .party small { margin: -5px 0 0; padding: 6px 5px 1px; border-radius: 0 0 8px 8px; }
 }
@@ -1760,14 +1775,23 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 @media (max-height: 500px) and (orientation: landscape) {
   .opp.left .seatinfo.pty:is(.schild, .siegel) { flex-direction: column-reverse; }
   .opp.left .schild .party { border-bottom: 0; border-top: 2px solid var(--p); }
-  .opp.left .schild.offen .party { border-top-style: dashed; }
   .opp.left .schild.said .party { border-radius: 0 0 9px 9px; }
-  .opp.left .seatinfo.pty.siegel { margin: 0; padding: 4px; }
+  .opp.left .seatinfo.pty:is(.schild, .siegel) { margin: 0; }
+  .opp.left .seatinfo.pty.siegel:not(.offen) { padding: 4px; }
+  .opp.left .seatinfo.pty.siegel.siegel.offen { padding: 22px 4px; }
   .opp.left .siegel .party { flex-direction: row; margin: 0; }
   .opp.left .siegel .party small { margin: 0 0 0 -8px; padding: 2px 7px 2px 12px; border-radius: 0 999px 999px 0; }
 }
 
+/* Am Zug: ein Schein in der Farbe des Schilds statt eines zweiten Rands in Gold; bei offener Partei in der Akzentfarbe.
+ * `--turn-set`: feste Farbe aus den Einstellungen. */
+.seatinfo.pty.active { --turn: var(--turn-set, var(--p)); border-color: var(--p); box-shadow: 0 0 0 4px color-mix(in srgb, var(--turn) 35%, transparent), 0 0 18px 5px color-mix(in srgb, var(--turn) 60%, transparent); }
+.seatinfo.pty.offen.active { --turn: var(--turn-set, var(--accent)); border-color: var(--turn); }
+:root[data-profile='kontrast'] .seatinfo.pty.active { box-shadow: 0 0 0 5px var(--turn); }
+
 /* Vorschau in den Einstellungen */
+.color-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; cursor: pointer; }
+.color-pick input { flex: none; width: 52px; height: 44px; padding: 3px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); cursor: pointer; }
 .demoparty { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; padding: 8px 4px; pointer-events: none; }
 .demoparty .seatinfo { flex-direction: row; font-size: 0.9375rem; }
 .demoparty .seatinfo.siegel { background: rgba(34, 29, 20, 0.07); }

@@ -42,7 +42,7 @@ Schafkopf deutsch, sonst französisch).
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
 
 **Re und Kontra am Namen** (`PartyMark.tsx`, Einstellung `partyStyle`): farbiges Namensschild (Standard) oder rundes Siegel. Ausgefüllt heißt angesagt,
-umrandet nicht angesagt, „?“ noch offen. Von mehreren Absagen steht nur die höchste am Namen, alle stehen in der Liste „Ansagen“.
+umrandet nicht angesagt; solange die Partei offen ist, steht nur der Name da. Wer am Zug ist, leuchtet in der Farbe der Partei, in Sonnengelb oder einer eigenen Farbe (`turnColor`). Von mehreren Absagen steht nur die höchste am Namen, alle stehen in der Liste „Ansagen“.
 
 **Vorbehalte am Tisch** (`ReservationSummary.tsx`, `ReservationBadge` in `Seats.tsx`): Hat der Letzte gemeldet, ertönt ein Harfenakkord (mit dem Ton für
 Ansagen abschaltbar), und die Meldungen stehen bis zur ersten Karte, mindestens 5 Sekunden (`REVEAL_MS`), in der Tischmitte; Computer warten so lange.
@@ -155,6 +155,11 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
+- Bonn spezial (aus; `bonnSpezial`): Macht die zweite gespielte Pik Dame ihren Stich, spielt ihr Spieler ab da allein als Re
+  gegen die anderen drei, auch in einem fremden Solo (`GameState.bonn`). Macht sie keinen Stich, bleiben die Parteien. Schon
+  gemachte Ansagen wandern mit ihrem Spieler in die neue Partei (`AnnouncementRecord.saidAs` merkt sich die alte), für jede
+  Partei zählt die höchste. Abgerechnet wird wie ein Solo (dreifach, Sonderpunkte „ohne Soli“ entfallen). Eine noch offene
+  Hochzeit ist damit aufgelöst; ein gekipptes Pflichtsolo gilt als gespielt.
 - Revanche (aus; `rematch`): Nach dem Spiel können alle, die mitgespielt haben, dieselben Karten noch einmal verlangen, jeder mit
   dem Blatt seines rechten Nachbarn (`rematchHands`). Die Revanche zählt als nächstes Spiel der Runde. Saßen Computer am Tisch,
   zählt die Runde nicht für die Rangliste (`ratedSession`).
@@ -457,6 +462,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
   (Mau-Mau, Schwimmen und Rommé: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
   Speichern; `replayFrames` macht daraus ein Bild je Zug. Skat nutzt seine ältere `SkatReplay.tsx`, die auch in der Spielliste steckt.
+- Replay beim Doppelkopf (`src/components/Replay.tsx`): Nach einer Armut sind vor dem ersten Stich die getauschten Karten violett umrandet,
+  die abgegebenen Trümpfe beim Mitnehmer und die zurückgegebenen Karten beim Armen (`armutSwap`).
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
   am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
@@ -465,6 +472,9 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
   schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
   +2,1 ± 0,3 Punkte je Spiel, zwischen 10 und 20 nur +0,2 ± 0,3.
+- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `accuracy.ts` in der Engine): Anteil der eigenen Karten, die „Meister“
+  (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu dreimal gefragt,
+  weil er bei fast gleich guten Karten schwankt; so kommt er selbst auf 92 %, Schwer und Mittel auf 83 %, Leicht auf 54 %, Zufall auf 39 %.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
@@ -541,7 +551,7 @@ des Tages, nachgespielte Blätter und vom Computer vertretene Spiele (nur bei Do
 gesehene Runden (`useWatchLog`). Karten mit `hidden` stehen bis zur ersten Stufe nur als „???“ in der Sammlung.
 
 Gezählt wird erst, wenn eine Runde abgerechnet ist, die Einblendung „Erfolg freigeschaltet“ (`ErfolgToast`) verrät also nichts
-Geheimes. Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
+Geheimes. Antippen öffnet die Karte groß (`ErfolgDetail`). Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
 `src/erfolge-sound.ts` im Gerät; Schalter und Probehören stehen in den Einstellungen unter „Neue Erfolge“. Rahmen und Farben der
 Karten: `components/ErfolgEmblem.tsx`, die Wappenmotive: `components/erfolg-motifs.tsx` (je `id` eins, neue Erfolge brauchen dort
 auch eins).
