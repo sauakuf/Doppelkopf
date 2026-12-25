@@ -188,7 +188,9 @@ export function openHandsChoose(state: GameState, seat: Seat, candidates: Card[]
   const parties = partiesFor(state, deal);
   const world = withSampledSchweine(state, seat, deal);
   if (Math.max(...deal.map((h) => h.length)) <= (bonnOpen(state) ? Math.min(opts.exactTricks, EXACT_TRICKS) : opts.exactTricks) + 1) {
-    return bestCard(state, candidates, candidates.map((c) => playout(world, ctx, deal, parties, seat, c)), 1e-6);
+    // Alle Kandidaten teilen sich die gemerkten Stellungen: Nach dem ersten Stich sind es oft dieselben.
+    const memo: Memo = new Map();
+    return bestCard(state, candidates, candidates.map((c) => playout(world, ctx, deal, parties, seat, c, undefined, Infinity, memo)), 1e-6);
   }
   // „Bonn spezial“ kann die Parteien unterwegs ändern. Solange sie das kann, beginnt die Baumsuche schon mit
   // wenigen Karten; ein langes genaues Endspiel in jedem Durchlauf bräuchte dann bis zu 19 Sekunden je Zug.
@@ -576,7 +578,7 @@ function worth(state: GameState, party: Party, eyes: number, specials: number, p
 const isAlone = (parties: readonly Party[], party: Party) => parties.filter((p) => p === party).length === 1;
 
 /** Schnelles Ausspielen bis zum Ende mit offenen Karten; Wert aus Sicht von `seat`. */
-function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, next?: Card[], maxExact = Infinity): number {
+function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, next?: Card[], maxExact = Infinity, memo?: Memo): number {
   if (state.bonn && ctx.sp !== ctx.spSolo) ctx = soloCtx(ctx);
   const value: Value = (eyes, specials, party, at) => worth(state, party, eyes, specials * ctx.opts.special, at);
   // Die letzten Stiche mit offenen Karten genau durchrechnen (bestes Spiel aller): Da entscheiden
@@ -585,7 +587,7 @@ function playout(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], s
   const exact = Math.min(ctx.opts.exactTricks ?? 0, maxExact);
   if (bonnOpen(state)) {
     if (left <= Math.min(exact, EXACT_TRICKS)) return bonnEndgame(state, ctx, deal, parties, seat, first, value);
-  } else if (left <= exact) return exactEndgame(state, ctx, deal, parties, seat, first, value);
+  } else if (left <= exact) return exactEndgame(state, ctx, deal, parties, seat, first, value, memo);
   const r = playoutRaw(state, ctx, deal, parties, seat, first, next);
   return value(r.eyes, r.specials, r.parties[seat]!, r.parties);
 }
@@ -632,15 +634,50 @@ function scoreTrick(plays: Play[], ctx: Ctx, parties: Party[], myParty: Party, t
   return { w, mine: parties[w] === myParty ? e : 0, specials };
 }
 
-/** Minimax über die restlichen Stiche einer Stichprobe (offene Karten); Wert aus Sicht von `seat`. */
-function exactEndgame(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, value: Value): number {
+/**
+ * Gemerkte Stellungen am Stichanfang: Schranken für den Wert, `lo` ≤ Wert ≤ `hi` (gleich = genau bekannt).
+ * Gilt nur für dieselben Hände, Parteien und denselben Spieler.
+ */
+type Memo = Map<number, { lo: number; hi: number }>;
+
+/** Erst ab so vielen Karten je Hand lohnt sich das Merken; darunter ist der Baum klein. */
+const MEMO_MIN_CARDS = 2;
+
+/**
+ * Minimax über die restlichen Stiche einer Stichprobe (offene Karten); Wert aus Sicht von `seat`.
+ * Mit `memo` werden Stellungen, die auf mehreren Wegen entstehen, nur einmal gerechnet. Das Ergebnis bleibt
+ * dasselbe. Ohne Trümpfe bedient kaum jemand, dann ist fast jede Karte erlaubt und der Baum sonst riesig.
+ */
+function exactEndgame(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, value: Value, memo?: Memo): number {
   const myParty = parties[seat]!;
   let base = 0;
   for (const t of state.tricks) if (parties[t.winner] === myParty) base += t.eyes;
   const hands = deal.map((h) => h.slice());
   const promoted = state.schweine;
-  // Alpha-Beta-Schnitt: gleiches Ergebnis wie volles Minimax, aber viel weniger Knoten.
+  // Schlüssel einer Stellung am Stichanfang: ein Bit je noch gehaltener Karte (höchstens 24), dazu wer ausspielt,
+  // Augen und Sonderpunkte bisher. Zusammen unter 2^53, also als Zahl genau.
+  const bits = new Map<Card, number>();
+  if (memo) for (const c of deal.flat()) bits.set(c, 2 ** bits.size);
+  const keyOf = (turn: Seat, mine: number, specials: number) => {
+    let held = 0;
+    for (const h of hands) for (const c of h) held += bits.get(c)!;
+    return (((specials + 64) * 256 + mine) * 4 + turn) * 2 ** 24 + held;
+  };
   const go = (plays: Play[], turn: Seat, trickNo: number, mine: number, specials: number, forced: Card | null, alpha = -Infinity, beta = Infinity): number => {
+    if (!memo || plays.length || forced || hands[turn]!.length < MEMO_MIN_CARDS) return search(plays, turn, trickNo, mine, specials, forced, alpha, beta);
+    const key = keyOf(turn, mine, specials);
+    const known = memo.get(key) ?? { lo: -Infinity, hi: Infinity };
+    if (known.lo >= beta || known.lo === known.hi) return known.lo;
+    if (known.hi <= alpha) return known.hi;
+    const a = Math.max(alpha, known.lo);
+    const b = Math.min(beta, known.hi);
+    const v = search(plays, turn, trickNo, mine, specials, forced, a, b);
+    // Außerhalb des Fensters ist der Wert nur eine Schranke.
+    memo.set(key, { lo: v > a ? v : known.lo, hi: v < b ? v : known.hi });
+    return v;
+  };
+  // Alpha-Beta-Schnitt: gleiches Ergebnis wie volles Minimax, aber viel weniger Knoten.
+  const search = (plays: Play[], turn: Seat, trickNo: number, mine: number, specials: number, forced: Card | null, alpha: number, beta: number): number => {
     const hand = hands[turn]!;
     if (hand.length === 0) return value(mine, specials, myParty, parties);
     const options = forced ? [forced] : distinctFaces(legalCards(hand, plays.map((p) => p.card), ctx.scheme));
