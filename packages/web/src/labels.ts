@@ -89,7 +89,7 @@ export function contractLabel(c: Contract | null, name: (seat: number) => string
 
 /** Vertragsbezeichnung mit „dir“ statt „Du“, wo es grammatisch nötig ist. */
 export const contractLabelDu: typeof contractLabel = (c, name) =>
-  contractLabel(c, name).replace('von Du', 'von dir').replace('Du hat', 'Du hast').replace('mit Du', 'mit dir');
+  contractLabel(c, name).replace(/von Du(?!\p{L})/u, 'von dir').replace(/^Du hat /, 'Du hast ').replace(/mit Du(?!\p{L})/u, 'mit dir');
 
 const ITEM_LABEL: Record<string, string> = {
   gewonnen: 'Gewonnen',
