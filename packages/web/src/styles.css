@@ -633,7 +633,7 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .hochzeit .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .hochzeit button { flex: 1 1 140px; min-height: 46px; font-weight: 700; }
 .banner.info { background: #3f5b46; --fs: 22px; max-width: min(78%, 420px); padding: 12px 20px; line-height: 1.2; }
-.badge.role { background: var(--accent); color: #221d14; white-space: normal; flex: 0 1 auto; border-radius: 10px; text-align: center; }
+.badge.role { background: var(--ink); color: var(--on-ink); white-space: normal; flex: 0 1 auto; border-radius: 10px; text-align: center; }
 .log .kind { margin: 0 0 4px; font-weight: 700; }
 .log h2 { margin-right: 6px; }
 .banner.pig { background: #c25b7a; --fs: 30px; max-width: min(86%, 480px); }
@@ -1675,7 +1675,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 [data-profile='kontrast'] .pf-id-head { background: #000; color: #ffd60a; }
 
 /* Vorbehalte: Schild am Spieler, Zeile in der Ansagenliste und Übersicht in der Tischmitte */
-.badge.vb { background: transparent; border: 1px dashed var(--accent); }
+.badge.vb { background: transparent; border: 1px solid currentColor; }
 .replay .badge.quiet, .replay .badge.vb { color: #221d14; }
 .log .passed { margin: 0 0 4px; }
 .log .passed span { color: var(--muted); }
