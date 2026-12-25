@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { BotVote, JoinInfo, JoinVote, LevelVote } from '../net/protocol';
+import { type BotVote, EXTRA_SEAT, type JoinInfo, type JoinVote, type LevelVote } from '../net/protocol';
 import type { HostRoom } from '../net/room';
 import type { ClientStatus } from '../net/useClientGame';
 import type { OnlineSession } from './Online';
@@ -11,6 +11,8 @@ export interface JoinProps {
   onVote: (yes: boolean) => void;
   /** Nur Zuschauer: schon fürs nächste Geben vorgemerkt? Fehlt, wenn kein Platz frei ist. */
   joining?: boolean;
+  /** Nur Zuschauer: Kein Platz ist frei, die anderen müssen zustimmen (`nein`: haben sie diesmal nicht). */
+  extra?: 'fragen' | 'nein';
   /** Welcher Platz frei ist, wenn es kein Computerplatz ist (Bauernskat). */
   free?: string;
   onJoin?: (on: boolean) => void;
@@ -20,10 +22,11 @@ export interface JoinProps {
 export const hostJoins = (room: HostRoom): JoinProps => ({ info: room.joinInfo(), onVote: (yes) => room.joinVoteFrom(0, yes) });
 
 /** Bei Mitspielern und Zuschauern. */
-export const clientJoins = (s: Extract<OnlineSession, { kind: 'client' }>, st: Pick<ClientStatus, 'joins' | 'joining'>): JoinProps => ({
+export const clientJoins = (s: Extract<OnlineSession, { kind: 'client' }>, st: Pick<ClientStatus, 'joins' | 'joining' | 'joinExtra'>): JoinProps => ({
   info: st.joins,
   onVote: (yes) => s.link.send({ t: 'joinvote', yes }),
   joining: st.joining,
+  extra: st.joinExtra,
   onJoin: (on) => s.link.send({ t: 'join', on }),
 });
 
@@ -74,8 +77,8 @@ export function AwayBar({
   const mayJoin = readOnly && joins?.joining !== undefined;
   const next = joins?.info?.next ?? [];
   // Bin ich der Einzige, steht unten schon „Du bist beim nächsten Geben dabei“.
-  const joinNext = mayJoin && joins.joining && next.length === 1 ? [] : next;
-  if (!away.length && !replaced.length && !brb.length && !selfVote && !shownLevelVote && !joinVote && !joinNext.length && !mayJoin) return null;
+  const joinNext = mayJoin && joins.joining && !joins.extra && next.length === 1 ? [] : next;
+  if (!away.length && !replaced.length && !brb.length && !selfVote && !shownLevelVote && !joinVote && !joinNext.length && !mayJoin && !(readOnly && joins?.extra)) return null;
   const list = listOf(names);
   const vote = !readOnly && botVote && !botVote.self && away.includes(botVote.target) ? botVote : null;
   const others = brb.filter((p) => p !== me);
@@ -84,16 +87,15 @@ export function AwayBar({
     <div className="net-note away-bar" role="status">
       {joinVote && <JoinVoteRow names={names} me={me} vote={joinVote} readOnly={readOnly} onVote={joins.onVote} />}
       {joinNext.map((j) => (
-        <div key={j.seat}>
-          {j.name} steigt beim nächsten Geben für {names[j.seat]} ein.
-        </div>
+        <div key={j.name}>{j.seat === EXTRA_SEAT ? `${j.name} spielt ab dem nächsten Geben mit.` : `${j.name} steigt beim nächsten Geben für ${names[j.seat]} ein.`}</div>
       ))}
       {mayJoin && (
         <div className="away-row">
-          <span>{joins.joining ? 'Du bist beim nächsten Geben dabei.' : (joins.free ?? 'Ein Computerplatz ist frei.')}</span>
-          <button onClick={() => joins.onJoin?.(!joins.joining)}>{joins.joining ? 'Doch nur zuschauen' : 'Ab dem nächsten Geben mitspielen'}</button>
+          <span>{joins.extra ? (joins.joining ? 'Du hast gefragt, ob du ab dem nächsten Geben mitspielen darfst.' : 'Mitspielen geht, wenn alle am Tisch zustimmen.') : joins.joining ? 'Du bist beim nächsten Geben dabei.' : (joins.free ?? 'Ein Computerplatz ist frei.')}</span>
+          <button onClick={() => joins.onJoin?.(!joins.joining)}>{joins.joining ? 'Doch nur zuschauen' : joins.extra ? 'Fragen, ob du mitspielen darfst' : 'Ab dem nächsten Geben mitspielen'}</button>
         </div>
       )}
+      {readOnly && joins?.extra === 'nein' && <div>Diesmal waren nicht alle einverstanden, dass du mitspielst. Nach dem nächsten Geben kannst du noch einmal fragen.</div>}
       {brb.includes(me) && (
         <div className="away-row">
           <span>Ein Computer spielt für dich, solange du weg bist.</span>
@@ -184,18 +186,28 @@ function BrbVoteRow({ names, me, vote, onVote, onWithdraw }: { names: string[]; 
   );
 }
 
-/** Jemand möchte mitten im Spiel einsteigen; alle verbundenen Menschen am Tisch stimmen ab. */
+/** So viele am Tisch, und wer dann aussetzt: „zu fünft, und reihum setzt einer aus“. */
+export const tableOf = (n: number): string => `zu ${['fünft', 'sechst', 'siebt'][n - 5] ?? n}, und reihum ${n === 5 ? 'setzt einer' : `setzen ${n === 6 ? 'zwei' : 'drei'}`} aus`;
+
+/** Jemand möchte einsteigen, mitten im Spiel oder auf einem zusätzlichen Platz; alle verbundenen Menschen am Tisch stimmen ab. */
 function JoinVoteRow({ names, me, vote, readOnly, onVote }: { names: string[]; me: number; vote: JoinVote; readOnly: boolean; onVote: (yes: boolean) => void }) {
   const bot = names[vote.seat];
+  const extra = vote.seat === EXTRA_SEAT;
   return (
     <div className="away-row">
       <span>
-        {vote.name} möchte sofort für {bot} ({vote.vacant ? 'nicht verbunden' : 'Computer'}) einsteigen.{' '}
-        {vote.again ? `Dann sagt ${vote.name} selbst an, und wer nach ${bot} schon dran war, sagt noch einmal an.` : `${vote.name} spielt dann ab dem jetzigen Stand weiter.`}
+        {extra ? (
+          `${vote.name} möchte ab dem nächsten Geben mitspielen. Dann ${readOnly ? 'sind sie' : 'seid ihr'} ${tableOf(names.length + 1)}. ${vote.name} fängt bei 0 Punkten an.`
+        ) : (
+          <>
+            {vote.name} möchte sofort für {bot} ({vote.vacant ? 'nicht verbunden' : 'Computer'}) einsteigen.{' '}
+            {vote.again ? `Dann sagt ${vote.name} selbst an, und wer nach ${bot} schon dran war, sagt noch einmal an.` : `${vote.name} spielt dann ab dem jetzigen Stand weiter.`}
+          </>
+        )}
         {vote.yes.length > 0 && ` Dafür: ${listOf(names)(vote.yes)}`}
         {vote.yes.length > 0 && stillOpen(names, vote)}
       </span>
-      {!readOnly && !vote.yes.includes(me) && <VoteButtons yes="Ja, sofort" no="Später" onVote={onVote} />}
+      {!readOnly && !vote.yes.includes(me) && <VoteButtons yes={extra ? 'Einverstanden' : 'Ja, sofort'} no={extra ? 'Nein' : 'Später'} onVote={onVote} />}
     </div>
   );
 }

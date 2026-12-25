@@ -59,8 +59,11 @@ export interface SessionState {
   standInGames?: number[];
   /** Online: wurde in dieser Runde einmal vom Computer vertreten (kein Strafpunkt für ein fehlendes Pflichtsolo). */
   excused?: boolean[];
-  /** Online: Ein Mensch hat den Platz eines Computers übernommen, nach so vielen Spielen (`stood`: davon als vertreten gezählt). */
-  joined?: ({ games: number; stood: number } | null)[];
+  /**
+   * Online: Ein Mensch ist nach so vielen Spielen dazugekommen. Er hat den Platz eines Computers übernommen (`stood`: davon
+   * als vertreten gezählt) oder einen zusätzlichen bekommen (`missed`: in so vielen Runden gibt er nicht).
+   */
+  joined?: ({ games: number; stood: number; missed?: number } | null)[];
   /** Nach dem Rundenende weitergespielt: Was bis dahin schon gewertet wurde (Archiv, Statistik, Rangliste). */
   booked?: { games: number; totals: number[]; penalties: number; standInGames?: number[] };
   /** Nach dem Rundenende: Vorschlag, noch so viele Runden zu spielen, und welche Teilnehmer dafür sind. */
@@ -100,6 +103,47 @@ export function takeOverPlayer(s: SessionState, p: number, name: string, current
     joined: put(s.joined, null, { games: s.games.length, stood }),
     ...(s.booked ? { booked: { ...s.booked, standInGames: put(s.booked.standInGames, 0, stoodIn(s.games.slice(0, s.booked.games))) } } : {}),
   };
+}
+
+/**
+ * Online: Am laufenden Tisch kommt ein Mensch auf einem zusätzlichen Platz dazu, zwischen dem letzten und dem ersten
+ * Teilnehmer. Er beginnt bei 0 Punkten, schuldet kein Pflichtsolo und gibt in jeder Runde, in der diese Stelle noch
+ * nicht an der Reihe war. Nur zwischen zwei Spielen.
+ */
+export function addPlayer(s: SessionState, name: string): SessionState {
+  const n = s.players.length;
+  if (n >= PLAYER_COUNT_RANGE.max) throw new Error('Der Tisch ist voll');
+  const inRound = roundSlots(s) % n;
+  const missed = Math.floor(roundSlots(s) / n) + (s.dealer < inRound ? 1 : 0);
+  const add = <T>(list: readonly T[] | undefined, or: T, value: T): T[] => [...s.players.map((_, i) => list?.[i] ?? or), value];
+  return {
+    ...s,
+    settings: { ...s.settings, playerCount: Math.min(PLAYER_COUNT_RANGE.max, s.settings.playerCount + 1) },
+    players: [...s.players, { name, computer: false }],
+    owesPflichtsolo: [...s.owesPflichtsolo, false],
+    totals: [...s.totals, 0],
+    joined: add(s.joined, null, { games: s.games.length, stood: 0, missed }),
+    ...(s.quitRequested ? { quitRequested: [...s.quitRequested, false] } : {}),
+    ...(s.standIn ? { standIn: add(s.standIn, false, false) } : {}),
+    ...(s.standInGames ? { standInGames: add(s.standInGames, 0, 0) } : {}),
+    ...(s.excused ? { excused: add(s.excused, false, false) } : {}),
+    ...(s.booked ? { booked: { ...s.booked, totals: [...s.booked.totals, 0], ...(s.booked.standInGames ? { standInGames: add(s.booked.standInGames, 0, 0) } : {}) } } : {}),
+  };
+}
+
+/** Gaben, die wegen später Dazugekommener ausfallen. */
+const missedDeals = (s: SessionState): number => (s.joined ?? []).reduce((sum, j) => sum + (j?.missed ?? 0), 0);
+
+/** Wie weit die Runden sind, in Gaben: Was ein später Dazugekommener verpasst hat, gilt als erledigt. */
+const roundSlots = (s: SessionState): number => s.dealsDone + missedDeals(s);
+
+/** Angefangene Runden bis jetzt. */
+export const roundsBegun = (s: SessionState): number => Math.ceil(roundSlots(s) / s.players.length);
+
+/** So viele Spiele fehlen, bis die Runde voll ist (`gameOpen`: das laufende Spiel zählt schon als gespielt). */
+export function dealsToFullRound(s: SessionState, gameOpen = false): number {
+  const slots = roundSlots(s) + (gameOpen ? 1 : 0);
+  return Math.ceil(slots / s.players.length) * s.players.length - slots;
 }
 
 /** Wie die Runde nach einem Aufhören-Wunsch enden soll. */
@@ -154,8 +198,8 @@ export function sittingOut(playerCount: number, seatPlayers: readonly number[]):
 /** Wer in diesem Spiel gibt: rechts von Spielsitz 0. Ab 5 am Tisch spielt er selbst nicht mit. */
 export const dealerOf = (playerCount: number, seatPlayers: readonly number[]): number => (seatPlayers[0]! - 1 + playerCount) % playerCount;
 
-/** Anzahl Gaben der Runde: Runden × Teilnehmer. Pflichtsoli zählen mit, Schmeißen und angehängte Pflichtsoli nicht. */
-export const totalDeals = (s: SessionState): number => s.settings.rounds * s.players.length;
+/** Anzahl Gaben der Runde: Runden × Teilnehmer, ohne verpasste Gaben später Dazugekommener. Pflichtsoli zählen mit, Schmeißen und angehängte Pflichtsoli nicht. */
+export const totalDeals = (s: SessionState): number => s.settings.rounds * s.players.length - missedDeals(s);
 
 /** Die 4 Mitspieler links vom Geber. Bei mehr als 4 Teilnehmern setzt der Geber (und ggf. seine Nachbarn rechts) aus. */
 function seatPlayersFor(s: SessionState, dealer: number): [number, number, number, number] {
@@ -307,9 +351,7 @@ export const humanCount = (s: SessionState): number => s.players.filter((p) => !
  * verbuchte) Spiel wird noch zu Ende gespielt und gezählt.
  */
 export function endEarly(s: SessionState, choice: QuitChoice, gameOpen: boolean): SessionState {
-  const n = s.players.length;
-  const pending = gameOpen ? 1 : 0;
-  const endAfterDeals = choice === 'sofort' ? s.dealsDone : Math.ceil((s.dealsDone + pending) / n) * n;
+  const endAfterDeals = choice === 'sofort' ? s.dealsDone : s.dealsDone + (gameOpen ? 1 : 0) + dealsToFullRound(s, gameOpen);
   let out: SessionState = { ...s, endAfterDeals, quitRequested: s.players.map(() => false), endedEarly: true };
   if (!gameOpen && nextGame(out) === null) out = finishSession(out);
   return out;
@@ -339,7 +381,7 @@ export function extendSession(s: SessionState, rounds: number): SessionState {
   const paid = new Set(s.penalties.filter((p) => p.reason === 'pflichtsolo-fehlt').map((p) => p.player));
   return {
     ...rest,
-    settings: { ...s.settings, rounds: Math.ceil(s.dealsDone / s.players.length) + rounds },
+    settings: { ...s.settings, rounds: roundsBegun(s) + rounds },
     owesPflichtsolo: s.owesPflichtsolo.map((owes, p) => owes && !paid.has(p)),
     finished: false,
     quitRequested: s.players.map(() => false),
@@ -362,6 +404,7 @@ export function unbookedPart(s: SessionState): SessionState {
     totals: s.totals.map((t, p) => roundPoints(t - booked.totals[p]!)),
     penalties: s.penalties.slice(booked.penalties),
     ...(s.standInGames ? { standInGames: s.standInGames.map((n, p) => n - (booked.standInGames?.[p] ?? 0)) } : {}),
+    ...(s.joined ? { joined: s.joined.map((j) => j && { ...j, games: Math.max(0, j.games - booked.games) }) } : {}),
   };
 }
 
@@ -369,9 +412,9 @@ function finishSession(s: SessionState): SessionState {
   const rules = s.settings.rules;
   const penalties: SessionState['penalties'] = [];
   if (rules.pflichtsolo && rules.pflichtsoloMode === 'strafpunkte') {
-    // Alle Teilnehmer sind die ganze Spielrunde dabei. Bei vorzeitigem Ende zählen die angefangenen Runden.
-    const rounds = s.endedEarly ? Math.ceil(s.dealsDone / s.players.length) : s.settings.rounds;
-    const roundsPlayed = s.players.map(() => rounds);
+    // Bei vorzeitigem Ende zählen die angefangenen Runden. Wer später dazukam, bekommt einen kleineren Anteil.
+    const rounds = s.endedEarly ? roundsBegun(s) : s.settings.rounds;
+    const roundsPlayed = s.players.map((_, p) => Math.max(0, rounds - (s.joined?.[p]?.missed ?? 0)));
     s.owesPflichtsolo.forEach((owes, offender) => {
       // Wer zeitweise vom Computer vertreten wurde, bekommt keine Strafpunkte.
       if (!owes || s.excused?.[offender]) return;

@@ -11,7 +11,7 @@ import { isStandingIn } from '@doppelkopf/engine';
 import { type Table, startOnlineTable } from '../table-logic';
 import { sittersOf } from '../table-info';
 import { ruleErrors } from '../rules';
-import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from './AwayBar';
+import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins, tableOf } from './AwayBar';
 import { ReloadCards, reloadAsHost } from './ReloadCards';
 import { EmojiButton, EmojiContext, type EmojiMap, addEmoji } from './Emojis';
 import { ChatContext, type OnlineChat } from './Chat';
@@ -296,26 +296,39 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
   );
 }
 
-/** Das Spiel läuft schon, ein Computerplatz ist frei: warten bis zum nächsten Geben, oder die anderen fragen, ob man sofort darf. */
+/**
+ * Das Spiel läuft schon. Ist ein Computerplatz frei: warten bis zum nächsten Geben, oder die anderen fragen, ob man sofort
+ * darf. Sonst (`extra`) stimmt der Tisch ab, ob man zusätzlich mitspielt.
+ */
 function WaitingRoom({ s, st, waiting: w, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; st: ClientStatus; waiting: WaitingView; onLeave: () => void }) {
   const ask = (now: boolean) => s.link.send({ t: 'join', on: true, now });
   return (
     <div className="app">
       <Dialog title="Das Spiel läuft schon">
         {st.reconnecting && <p role="status">Verbindung unterbrochen, verbinde neu …</p>}
+        {w.extra ? (
+          <p>
+            {w.extra === 'ja'
+              ? `Alle sind einverstanden. ${w.over ? 'Das letzte Spiel wird gerade abgerechnet, beim' : 'Beim'} nächsten Geben bist du dabei und fängst bei 0 Punkten an.`
+              : `Am Tisch ist kein Platz frei. Stimmen alle zu, spielst du ab dem nächsten Geben mit. Dann seid ihr ${tableOf(w.names.length + 1)}.`}
+          </p>
+        ) : (
         <p>
           Du übernimmst den Platz und den Punktestand von <b>{w.replaces}</b> ({w.vacant ? 'nicht verbunden, ein Computer vertritt' : 'Computer'}). {w.over ? 'Das letzte Spiel wird gerade abgerechnet, beim nächsten Geben bist du dabei.' : 'Beim nächsten Geben bist du dabei.'}
         </p>
+        )}
         {w.vacant && <p>Kommt {w.replaces} vorher zurück, bleibt der Platz besetzt.</p>}
         <p className="small">Am Tisch: {w.names.join(', ')}</p>
         <div role="status">
+          {w.extra === 'gefragt' && <p>Wir haben die anderen gefragt. Es fehlt noch: {w.open.join(', ')}.</p>}
+          {w.extra === 'wartet' && <p>Der Tisch stimmt gerade noch über jemand anderen ab, danach bist du dran.</p>}
           {w.now === 'gefragt' && <p>Du hast gefragt, ob du sofort einsteigen darfst. Es fehlt noch: {w.open.join(', ')}.</p>}
           {w.refused && <p>Die anderen möchten dieses Spiel erst zu Ende spielen.</p>}
         </div>
         <div className="row end">
           <button onClick={onLeave}>Verlassen</button>
           {w.mayWatch && (
-            <button onClick={() => s.link.send({ t: 'look', look: 'all' })} title="Wer zuschaut, sieht alle Karten und kann deshalb erst beim nächsten Geben einsteigen.">
+            <button onClick={() => s.link.send({ t: 'look', look: 'all' })} title={w.extra ? undefined : 'Wer zuschaut, sieht alle Karten und kann deshalb erst beim nächsten Geben einsteigen.'}>
               Bis dahin zuschauen
             </button>
           )}

@@ -2,7 +2,7 @@ import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, 
 import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type TurnierTag, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
+import { type BotVote, EXTRA_SEAT, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type TurnierTag, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 import type { SeatInfo } from './take-over';
 import { NOT_HERE_TEXT, type TurnierTisch } from './turnier-table';
@@ -72,6 +72,12 @@ export interface RoomHandlers {
   seats?(): SeatInfo[];
   /** Ein neuer Mensch übernimmt den Platz dieses Computers (er steht schon in `players`). */
   take?(player: number, name: string): void;
+  /** So viele Menschen können zusätzlich dazukommen, wenn kein Platz frei ist und alle zustimmen (fehlt: keiner). */
+  extra?(): number;
+  /** Ginge das jetzt? Sonst wartet er noch ein Spiel. */
+  mayAdd?(): boolean;
+  /** Ein neuer Mensch bekommt einen zusätzlichen Platz ganz hinten (er steht schon in `players`). */
+  add?(name: string): void;
   /** Nur am Server-Tisch, im Warteraum: Wer eröffnet hat, ist gegangen; der Tisch ist zu. */
   closed?(): void;
   /** Stammtisch: Beschlossen ist ein anderes Spiel. */
@@ -435,6 +441,8 @@ export class HostRoom {
     this.botVote = null;
     this.levelVote = null;
     this.joinAsk = null;
+    this.granted.clear();
+    this.denied.clear();
     this.over = undefined;
     this.chatLog = [];
     this.attention = new Map();
@@ -525,7 +533,7 @@ export class HostRoom {
       this.watchersChanged();
     } else if (m.t === 'join') {
       if (!m.on) this.dropJoiner(w.link);
-      else if (this.watcherSeats() > 0 && this.started && !this.isJoiner(w.link)) this.joiners.push({ name: w.name, token: w.token, link: w.link });
+      else if (this.watcherSeats() > 0 && this.started && !this.isJoiner(w.link) && !(this.onlyExtra() && this.denied.has(w.token))) this.joiners.push({ name: w.name, token: w.token, link: w.link });
       this.watchersChanged();
     } else if (m.t === 'sync') this.sendWatcher(w); // „Karten neu laden“
   }
@@ -539,7 +547,7 @@ export class HostRoom {
   private sendWatcher(w: RoomWatcher) {
     const s = this.watchState;
     if (!s) return w.link.send(this.lobbyMsg());
-    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), ...(this.isJoiner(w.link) ? { joining: true } : this.watcherSeats() > 0 ? { joining: false } : {}), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
+    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), ...this.joiningOf(w), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
   }
 
   private onlineList(): boolean[] {
@@ -605,8 +613,11 @@ export class HostRoom {
 
   /** Wer auf einen Computerplatz wartet, in der Reihenfolge des Kommens. Beim nächsten Geben steigen alle ein. */
   private joiners: RoomJoiner[] = [];
-  /** Wer davon gerade darum bittet, sofort mitzuspielen, und wer dafür ist. */
-  private joinAsk: { who: RoomJoiner; yes: number[] } | null = null;
+  /** Wer davon gerade darum bittet, sofort mitzuspielen (`extra`: auf einem zusätzlichen Platz), und wer dafür ist. */
+  private joinAsk: { who: RoomJoiner; yes: number[]; extra?: boolean } | null = null;
+  /** Kennzeichen derer, die zusätzlich mitspielen dürfen, und derer, die der Tisch bis zum nächsten Geben abgelehnt hat. */
+  private granted = new Set<string>();
+  private denied = new Set<string>();
   /** War das Spiel beim letzten Stand zu Ende? */
   private over: boolean | undefined;
   /** Kennzeichen aller, die in diesem Spiel schon fremde Karten gesehen haben: Sie steigen erst beim nächsten Geben ein. */
@@ -626,7 +637,31 @@ export class HostRoom {
 
   /** Wie viele davon noch niemandem versprochen sind. */
   private freeSeats(): number {
-    return Math.max(0, this.openSeats().length - this.joiners.length);
+    return Math.max(0, this.openSeats().length + this.extraSeats() - this.joiners.length);
+  }
+
+  /** Zusätzliche Plätze, wenn alle am Tisch zustimmen; am Turniertisch keine. */
+  private extraSeats(): number {
+    return this.turnier || !this.started ? 0 : (this.handlers.extra?.() ?? 0);
+  }
+
+  /** Wer jetzt kommt, bekäme nur noch einen zusätzlichen Platz. */
+  private onlyExtra(): boolean {
+    return this.joiners.length >= this.openSeats().length;
+  }
+
+  /** Dieser Wartende bekommt keinen frei gewordenen Platz, sondern einen zusätzlichen. */
+  private isExtra(j: RoomJoiner): boolean {
+    return this.joiners.indexOf(j) >= this.openSeats().length;
+  }
+
+  /** Was ein Zuschauer fürs Mitspielen tun kann. */
+  private joiningOf(w: RoomWatcher): { joining?: boolean; joinExtra?: 'fragen' | 'nein' } {
+    const j = this.joiners.find((x) => x.link === w.link);
+    if (j) return { joining: true, ...(this.isExtra(j) && !this.granted.has(j.token) ? { joinExtra: 'fragen' } : {}) };
+    if (this.watcherSeats() <= 0) return {};
+    if (!this.onlyExtra()) return { joining: false };
+    return this.denied.has(w.token) ? { joinExtra: 'nein' } : { joining: false, joinExtra: 'fragen' };
   }
 
   /** Freie Plätze für Zuschauer; am Turniertisch keine, dort sitzen nur die Gesetzten. */
@@ -636,7 +671,7 @@ export class HostRoom {
 
   /** `back` ist zurück und behält seinen Platz: Wer dafür vorgemerkt war, geht leer aus (zuschauen darf er weiter). */
   private trimJoiners(back: string) {
-    for (const j of this.joiners.slice(this.openSeats().length)) {
+    for (const j of this.joiners.slice(this.openSeats().length + this.extraSeats())) {
       const watching = this.isWatching(j.link);
       this.dropJoiner(j.link);
       if (!watching) this.refuse(j.link, `${back} ist zurück und spielt selbst weiter.${this.mayWatchToo() ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, this.mayWatchToo());
@@ -651,7 +686,10 @@ export class HostRoom {
     return this.watchers.some((w) => w.link === link);
   }
 
-  /** Neu am laufenden Tisch: für den nächsten freien Computerplatz vormerken. False, wenn keiner frei ist. */
+  /**
+   * Neu am laufenden Tisch: für den nächsten freien Computerplatz vormerken; ist keiner frei, die anderen fragen, ob er
+   * zusätzlich mitspielen darf (`askExtra`). False, wenn beides nicht geht.
+   */
   private knock(link: Link, name: string, token: string, extra: SeatExtra): boolean {
     // Dasselbe Gerät noch einmal (neu verbunden oder vom Zuschauen zurück): Die alte Verbindung fällt weg.
     const old = token ? [...this.joiners, ...this.watchers].filter((x) => x.token === token).map((x) => x.link) : [];
@@ -661,9 +699,18 @@ export class HostRoom {
       l.close();
     }
     if (this.freeSeats() <= 0) return false;
+    if (this.onlyExtra() && (!token || this.denied.has(token))) {
+      this.refuseExtra(link);
+      return true;
+    }
     this.joiners.push({ name: this.freeName(name), token, link, ...extra });
     this.sendMeta();
     return true;
+  }
+
+  private refuseExtra(link: Link) {
+    const mayWatch = this.mayWatchToo();
+    this.refuse(link, `Diesmal waren nicht alle am Tisch einverstanden, dass du mitspielst. Nach dem nächsten Geben kannst du noch einmal fragen.${mayWatch ? ' Mit „Zuschauen“ kannst du trotzdem dabei sein.' : ''}`, mayWatch);
   }
 
   private fromJoiner(j: RoomJoiner, m: ToHost) {
@@ -672,12 +719,12 @@ export class HostRoom {
     else if (m.t === 'push') Object.assign(j, { push: pushIdOf(m.push), nudge: !!m.nudge });
     else if (m.t === 'join') {
       if (!m.now) {
-        if (this.joinAsk?.who === j) this.joinAsk = null;
+        if (this.joinAsk?.who === j && !this.joinAsk.extra) this.joinAsk = null;
       } else if (this.mayAsk(j)) this.joinAsk = { who: j, yes: [] };
       this.sendMeta();
     } else if (m.t === 'look' && isLook(m.look) && this.mayWatchToo()) {
       // Bis zum nächsten Geben zuschauen. Sofort einsteigen geht dann nicht mehr.
-      if (this.joinAsk?.who === j) this.joinAsk = null;
+      if (this.joinAsk?.who === j && !this.joinAsk.extra) this.joinAsk = null;
       this.watchers.push({ name: j.name, token: j.token, link: j.link, look: m.look });
       this.seen.add(j.token);
       this.welcomeWatcher(j.link);
@@ -693,7 +740,7 @@ export class HostRoom {
 
   /** Sofort einsteigen: nur im laufenden Spiel, ohne schon Karten gesehen zu haben, und immer nur einer zugleich. */
   private mayAsk(j: RoomJoiner): boolean {
-    return this.over === false && !j.refused && !this.joinAsk && !this.seen.has(j.token) && !this.isWatching(j.link);
+    return this.over === false && !this.isExtra(j) && !j.refused && !this.joinAsk && !this.seen.has(j.token) && !this.isWatching(j.link);
   }
 
   private dropJoiner(link: Link) {
@@ -705,11 +752,20 @@ export class HostRoom {
 
   /**
    * Stimme über den sofortigen Einstieg. Stimmen alle verbundenen Menschen zu, übernimmt der Neue den Computer mitten
-   * im Spiel; bei einem Nein steigt er beim nächsten Geben ein.
+   * im Spiel; bei einem Nein steigt er beim nächsten Geben ein. Geht es um einen zusätzlichen Platz, spielt er mit
+   * Zustimmung aller ab dem nächsten Geben mit, sonst gar nicht.
    */
   joinVoteFrom(player: number, yes: boolean) {
     const ask = this.joinAsk;
     if (!this.started || !ask || !this.isVoter(player)) return;
+    if (!yes && ask.extra) {
+      const { link, token } = ask.who;
+      this.denied.add(token);
+      const watching = this.isWatching(link);
+      this.dropJoiner(link);
+      if (!watching) this.refuseExtra(link);
+      return;
+    }
     if (!yes) {
       ask.who.refused = true;
       this.joinAsk = null;
@@ -723,11 +779,24 @@ export class HostRoom {
 
   /** Auszählen; true, wenn dabei jemand eingestiegen ist (dann ist der neue Stand schon verteilt). */
   private settleJoin(): boolean {
-    const ask = this.joinAsk;
-    const needed = ask ? this.voters() : [];
-    if (!ask || !needed.length || !needed.every((i) => ask.yes.includes(i))) return false;
-    this.joinAsk = null;
-    return this.sit(ask.who);
+    for (this.askExtra(); this.joinAsk; this.askExtra()) {
+      const ask = this.joinAsk;
+      const needed = this.voters();
+      if (!needed.length || !needed.every((i) => ask.yes.includes(i))) return false;
+      this.joinAsk = null;
+      if (!ask.extra) return this.sit(ask.who);
+      this.granted.add(ask.who.token);
+    }
+    return false;
+  }
+
+  /** Läuft keine Abstimmung, den Nächsten zur Wahl stellen, der auf einen zusätzlichen Platz wartet. */
+  private askExtra() {
+    // Inzwischen ist ein anderer Platz für ihn frei geworden: Dann braucht es keine Abstimmung.
+    if (this.joinAsk?.extra && !this.isExtra(this.joinAsk.who)) this.joinAsk = null;
+    if (this.joinAsk) return;
+    const who = this.joiners.find((j) => this.isExtra(j) && !this.granted.has(j.token));
+    if (who) this.joinAsk = { who, yes: [], extra: true };
   }
 
   /**
@@ -737,7 +806,7 @@ export class HostRoom {
   dealt(over: boolean): boolean {
     const fresh = this.over === true && !over;
     this.over = over;
-    if ((over || fresh) && this.joinAsk) {
+    if ((over || fresh) && this.joinAsk && !this.joinAsk.extra) {
       this.joinAsk = null;
       this.metaSubs.forEach((f) => f());
     }
@@ -745,13 +814,20 @@ export class HostRoom {
     const waiting = this.joiners;
     this.seen = new Set(this.watchers.filter((w) => !this.isJoiner(w.link)).map((w) => w.token));
     for (const j of waiting) j.refused = false;
+    this.denied.clear();
+    for (const t of this.granted) if (!waiting.some((j) => j.token === t)) this.granted.delete(t);
     return waiting.map((j) => this.sit(j)).some(Boolean);
   }
 
-  /** Auf den ersten freien Platz setzen. */
+  /** Auf den ersten freien Platz setzen, sonst mit Zustimmung aller auf einen zusätzlichen. */
   private sit(j: RoomJoiner): boolean {
+    const open = this.openSeats()[0];
+    const extra = open === undefined && this.extraSeats() > 0;
+    // Noch nicht abgestimmt, oder in diesem Spiel geht es nicht: weiter warten.
+    if (extra && !(this.granted.has(j.token) && this.handlers.mayAdd?.())) return false;
     this.joiners = this.joiners.filter((x) => x !== j);
-    const seat = this.openSeats()[0];
+    this.granted.delete(j.token);
+    const seat = extra ? this.players.length : open;
     if (seat === undefined) {
       if (!this.isWatching(j.link)) this.refuse(j.link, 'Der Tisch ist voll.');
       return false;
@@ -761,7 +837,8 @@ export class HostRoom {
     j.link.send({ t: 'welcome', player: seat, ...this.gameTag() } satisfies ToClient);
     if (this.chatLog.length) j.link.send({ t: 'chat', lines: this.chatLog } satisfies ToClient);
     this.onSeated?.(p.name);
-    this.handlers.take?.(seat, p.name);
+    if (extra) this.handlers.add?.(p.name);
+    else this.handlers.take?.(seat, p.name);
     return true;
   }
 
@@ -784,8 +861,10 @@ export class HostRoom {
     const ask = this.joinAsk;
     const open = this.openSeats();
     const first = this.seats()[open[0]!];
-    const vote: JoinVote | null = ask && { name: ask.who.name, seat: open[0]!, yes: [...ask.yes], needed: this.voters(), ...(first?.again ? { again: true } : {}), ...(first?.vacant ? { vacant: true } : {}) };
-    return { next: this.joiners.map((j, i) => ({ name: j.name, seat: open[i]! })).filter((_, i) => this.joiners[i] !== ask?.who), vote };
+    const vote: JoinVote | null = ask && { name: ask.who.name, seat: ask.extra ? EXTRA_SEAT : open[0]!, yes: [...ask.yes], needed: this.voters(), ...(ask.extra ? {} : first?.again ? { again: true } : {}), ...(!ask.extra && first?.vacant ? { vacant: true } : {}) };
+    // Wer auf die Zustimmung für einen zusätzlichen Platz noch wartet, steigt vielleicht gar nicht ein.
+    const sure = (j: RoomJoiner, i: number) => j !== ask?.who && (i < open.length || this.granted.has(j.token));
+    return { next: this.joiners.flatMap((j, i) => (sure(j, i) ? [{ name: j.name, seat: open[i] ?? EXTRA_SEAT }] : [])), vote };
   }
 
   /** Den Wartenden ihren Stand schicken, wenn sich etwas geändert hat. */
@@ -808,6 +887,7 @@ export class HostRoom {
         open: asked ? this.voters().flatMap((p) => (this.joinAsk!.yes.includes(p) ? [] : [this.players[p]!.name])) : [],
         mayWatch: this.mayWatchToo(),
         ...(j.refused ? { refused: true } : {}),
+        ...(this.isExtra(j) ? { now: 'nein', extra: this.granted.has(j.token) ? 'ja' : asked ? 'gefragt' : 'wartet' } : {}),
       };
       const text = JSON.stringify(msg);
       if (text === j.sent) return;

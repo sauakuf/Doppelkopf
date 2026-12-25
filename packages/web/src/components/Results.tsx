@@ -8,6 +8,7 @@ import {
   type Trick as TrickData,
   SEATS,
   replayReport,
+  dealsToFullRound,
 } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { isSpectator } from '../table-logic';
@@ -352,7 +353,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
       )}
       {!onMore && !isSpectator(table) && <NeueErfolgeButton />}
       {onMore && (
-        <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={Math.ceil(s.dealsDone / s.players.length) * s.players.length - s.dealsDone} onMore={onMore} />
+        <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={dealsToFullRound(s)} onMore={onMore} />
       )}
       <ServerUsage />
       <div className="row end">
