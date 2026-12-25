@@ -64,7 +64,7 @@ export function LookPicker({ players, out, look, onLook }: { players: readonly {
   );
 }
 
-/** Alles zum Zuschauen für einen Online-Tisch (Schafkopf, Mau-Mau, Stiche ansagen, Schwimmen). */
+/** Alles zum Zuschauen für einen Online-Tisch (Schafkopf, Mau-Mau, Stiche ansagen, Schwimmen, Rommé). */
 export interface WatchProps {
   info: WatchInfo;
   /** Punkt im Zahnrad-Menü für den, der den Tisch eröffnet hat. */

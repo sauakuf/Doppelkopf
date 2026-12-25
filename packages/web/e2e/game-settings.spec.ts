@@ -25,6 +25,7 @@ const width = (page: Page, card: string) => page.locator(card).first().evaluate(
 const GAMES = [
   { id: 'schafkopf', storage: { 'schafkopf.rules.v1': '1' }, start: 'Mischen und geben', card: '.skat-hand button.card img' },
   { id: 'maumau', storage: { 'maumau.rules.v1': '1' }, start: 'Austeilen', card: '.mau-hand button.card img' },
+  { id: 'romme', storage: { 'romme.rules.v1': '1' }, start: 'Austeilen', card: '.mau-hand button.card img' },
   { id: 'stiche', storage: { 'stiche.rules.v1': '1' }, start: 'Austeilen', card: '.skat-hand button.card img' },
   { id: 'schwimmen', storage: { 'schwimmen.rules.v1': '1', 'schwimmen.setup.v1': JSON.stringify({ seats: 3, rules: { dealerChoice: false } }) }, start: 'Austeilen', card: '.sw-row.mine button.card img' },
 ] as const;

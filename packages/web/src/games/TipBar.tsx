@@ -1,4 +1,4 @@
-/** „💡 Tipp“ mit der Antwort daneben, bei Bauernskat, Mau-Mau und Schwimmen gleich. */
+/** „💡 Tipp“ mit der Antwort daneben, bei Bauernskat, Mau-Mau, Schwimmen und Rommé gleich. */
 import { useEffect, useState } from 'react';
 
 export interface Tip<A> {

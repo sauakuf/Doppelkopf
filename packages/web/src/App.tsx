@@ -50,6 +50,8 @@ const StApp = lazyNamed(() => import('./games/stiche/StApp'), 'StApp');
 const StOnlineHost = lazyNamed(() => import('./games/stiche/StOnline'), 'StOnlineHost');
 const SchwimmenApp = lazyNamed(() => import('./games/schwimmen/SchwimmenApp'), 'SchwimmenApp');
 const SchwimmenOnlineHost = lazyNamed(() => import('./games/schwimmen/SchwimmenOnline'), 'SchwimmenOnlineHost');
+const RommeApp = lazyNamed(() => import('./games/romme/RommeApp'), 'RommeApp');
+const RommeOnlineHost = lazyNamed(() => import('./games/romme/RommeOnline'), 'RommeOnlineHost');
 
 export default function App() {
   const { prefs, update } = usePrefs();
@@ -140,6 +142,8 @@ export default function App() {
         <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'schwimmen' && !online ? (
         <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+      ) : game === 'romme' && !online ? (
+        <RommeApp paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
         <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
@@ -154,6 +158,8 @@ export default function App() {
         <StOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' && online.game === 'schwimmen' ? (
         <SchwimmenOnlineHost s={online} onLeave={leaveOnline} />
+      ) : online?.kind === 'host' && online.game === 'romme' ? (
+        <RommeOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' ? (
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} />
       ) : online?.kind === 'client' ? (

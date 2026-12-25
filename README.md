@@ -54,10 +54,10 @@ enthält nur Regeln, keine Runden, Plätze oder Computer. Mit Spielerkonto gehen
 
 **Zeitlimit, Tipps und Revanche in den Spielen neben Doppelkopf**: Online stellt der Gastgeber im Warteraum ein Zeitlimit je Zug
 ein (`games/table-extras.ts`, `moveTime`, Standard aus). Danach zieht der Computer einmal (`TableHost.onTimeout`), sagt für einen
-Menschen aber nie Kontra; allein gegen Computer läuft keine Uhr. „💡 Tipp“ gibt es auch in Bauernskat, Mau-Mau und Schwimmen
+Menschen aber nie Kontra; allein gegen Computer läuft keine Uhr. „💡 Tipp“ gibt es auch in Bauernskat, Mau-Mau, Schwimmen und Rommé
 (`games/TipBar.tsx`), nur mit Tischwissen. Die Hausregel Revanche (aus; `rematch` in den Regeln jedes Spiels) gibt nach dem Spiel
 dieselben Karten noch einmal, jedem das Blatt seines rechten Nachbarn; online müssen alle Menschen zustimmen
-(`TableHost.wishRematch`). Sie zählt als nächstes Spiel, bei „Stiche ansagen“ als zusätzliches. In Mau-Mau und Schwimmen wird der
+(`TableHost.wishRematch`). Sie zählt als nächstes Spiel, bei „Stiche ansagen“ als zusätzliches. In Mau-Mau, Rommé und Schwimmen wird der
 Stapel neu gemischt, und im Schwimmen geht sie nur, solange dabei niemand ausgeschieden ist. Skat mit Computern zählt nach einer
 Revanche nicht mehr für die Rangliste (`ratedSession`).
 
@@ -86,18 +86,29 @@ mit dem niedrigsten Wert ein Leben, die Farbe zählt nicht), `bot.ts` die vier C
 5,1 ± 1,1 und zu dritt 1,0 ± 0,5 Leben weniger als Schwer), `online.ts` den Tisch beim
 Gastgeber oder am Server. Messen: `npx vite-node scripts/schwimmen-arena.ts schwer mittel 3 400`. Zählt nicht für die Rangliste.
 
+**Rommé** (zu zweit bis zu sechst, gegen Computer oder online): alles in `packages/web/src/games/romme`. Zwei Blätter mit 52 Karten und
+2, 4 oder 6 Jokern, 13 Karten für jeden. `melds.ts` kennt Sätze und Folgen (`readMeld` prüft, `arrange` verteilt eine Auswahl restlos,
+`bestPlan` sucht das Beste in einer Hand), `engine.ts` die Regeln als reine Funktionen (nach den
+[Richtlinien des Skatverbands](https://www.pagat.com/docs/2012-01-07_Richtlinien_Romme.pdf); anders als dort zählen nur die Karten auf
+der Hand, und einen eingetauschten Joker darf man behalten). Einstellbar: Punkte fürs erste Auslegen, Joker, Ablage erst nach dem
+Auslegen, doppelte Minuspunkte bei allem in einem Zug. `romme-table.ts` ist die Partie mit Minuspunkten, `romme-online.ts` der
+Online-Tisch (`rommeView`: fremde Karten und Stapel verlassen den Gastgeber nicht). Zählt nicht für die Rangliste.
+Computer (`bot.ts`, unter 1 ms je Zug): Mittel gewinnt gegen Leicht zu zweit 78,1 ± 1,3 % und zu dritt 56,1 ± 1,6 % der Spiele, Schwer zählt
+die noch möglichen Karten und wartet auf „alles in einem Zug“: gegen Mittel zu zweit 53,9 ± 0,9 %, gegen drei Mittlere 26,0 ± 0,7 % und
+2,7 ± 0,5 Minuspunkte je Spiel weniger. Messen: `PLAYERS=3 npx vite-node scripts/romme-arena.ts schwer mittel 400 0`.
+
 **Rechnen im Hintergrund:** Die stärkste Stufe von Bauernskat, Mau-Mau, Schwimmen und „Stiche ansagen“ rechnet im Web Worker
 (`games/computer-move.ts`: `isSlowTable`, `runComputerMove`; Aufruf über `computerMove` in `bot-client.ts`), damit der Tisch nicht
 stockt. Ohne Worker (Server, Tests) wird direkt gerechnet. Die Rechenmenge ist in Probespielen und Stellungen begrenzt, nicht in
 Zeit: Dieselben Karten ergeben auf jedem Gerät denselben Zug.
 
-**Einführung in die neuen Spiele:** Schafkopf, Mau-Mau, Schwimmen und Stiche ansagen haben je ein Übungsspiel (`practice.ts` im Ordner
+**Einführung in die neuen Spiele:** Schafkopf, Mau-Mau, Schwimmen, Rommé und Stiche ansagen haben je ein Übungsspiel (`practice.ts` im Ordner
 des Spiels mit festem Blatt und den Erklärungen, `…Practice.tsx` am normalen Tisch, gemeinsame Bausteine in `games/PracticeParts.tsx`),
 erreichbar über die Regeln und das Zahnrad-Menü. Außer bei Schafkopf spielen die Mitspieler dort nach einer eigenen einfachen Regel in
 `practice.ts`, damit Änderungen an den Computergegnern den Ablauf nicht verschieben. Ändert sich eine Regel oder das Mischen, zeigt
-`test/practice.test.tsx`, ob das Blatt noch zum Unterricht passt. Die Regeltexte von Mau-Mau, Schwimmen
+`test/practice.test.tsx`, ob das Blatt noch zum Unterricht passt. Die Regeltexte von Mau-Mau, Schwimmen, Rommé
 und Stiche ansagen richten sich nach den eingestellten Regeln; sie kommen beim ersten Öffnen und stehen aufklappbar bei „Neue Partie“
-und im Warteraum. Wer dort eine Regel ergänzt, ergänzt auch `MauRulesText`, `SchwimmenRulesText` oder `StRulesText`.
+und im Warteraum. Wer dort eine Regel ergänzt, ergänzt auch `MauRulesText`, `SchwimmenRulesText`, `RommeRulesText` oder `StRulesText`.
 
 ## Spiellogik (`@doppelkopf/engine`)
 
@@ -158,7 +169,7 @@ Online-Warteraum; online zählen mindestens die Menschen im Raum. Wer aussetzt, 
 was am Tisch offen liegt, und kann gegen Computer bis zum Ergebnis vorspulen. Online wartet „Nächstes Spiel“ nur auf die, die
 mitgespielt haben (`readyNeeded`).
 
-**Statistik** für Schafkopf, Mau-Mau, „Stiche ansagen“ und Schwimmen (Zahnrad → „Statistik“, gegen Computer und online): `games/party-stats.ts`
+**Statistik** für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen und Rommé (Zahnrad → „Statistik“, gegen Computer und online): `games/party-stats.ts`
 speichert je Partie einen Eintrag mit Zählern je Teilnehmer auf dem Gerät (`<spiel>.archive.v1`, höchstens 500 Partien) und erneuert ihn nach jedem
 eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und angezeigt wird, steht je Spiel in `*Stats.tsx`, der Dialog in
 `games/PartyStats.tsx`. Zuschauer sammeln nichts.
@@ -418,7 +429,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   und solche, in denen man nicht am Zug war.
 - Spiel ansehen (`src/games/saved/replay.ts`, `GameReplay.tsx`, bei allen Spielen außer Doppelkopf): Knopf nach dem Spiel, auch online,
   und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
-  (Mau-Mau und Schwimmen: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
+  (Mau-Mau, Schwimmen und Rommé: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
   Speichern; `replayFrames` macht daraus ein Bild je Zug. Skat nutzt seine ältere `SkatReplay.tsx`, die auch in der Spielliste steckt.
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),

@@ -6,6 +6,9 @@ import type { HostRoom } from '../src/net/room';
 import { MAU_RULES } from '../src/games/maumau/engine';
 import { MauHostCore } from '../src/games/maumau/mau-online';
 import { newMauTable } from '../src/games/maumau/mau-table';
+import { ROMME_RULES } from '../src/games/romme/engine';
+import { RommeHostCore } from '../src/games/romme/romme-online';
+import { newRommeTable } from '../src/games/romme/romme-table';
 import { SchafkopfHostCore, newOnlineTable } from '../src/games/schafkopf/online';
 import { DEFAULT_RULES as SCHWIMMEN_RULES } from '../src/games/schwimmen/engine';
 import { SchwimmenHostCore, newOnlineMatch } from '../src/games/schwimmen/online';
@@ -52,6 +55,10 @@ const games: [string, (names: string[], x: TableExtras, c: Clock) => { over: () 
   }],
   ['Mau-Mau', (n, x, c) => {
     const core = new MauHostCore(room(), withExtras(newMauTable(n, { rules: MAU_RULES, games: 5, level: 'leicht', seats: 3 }, 5), x), c);
+    return { over: () => core.table.game.winner !== null, moveTime: () => core.table.moveTime };
+  }],
+  ['Rommé', (n, x, c) => {
+    const core = new RommeHostCore(room(), withExtras(newRommeTable(n, { rules: ROMME_RULES, games: 5, level: 'leicht', seats: 3 }, 5), x), c);
     return { over: () => core.table.game.winner !== null, moveTime: () => core.table.moveTime };
   }],
   ['Stiche ansagen', (n, x, c) => {

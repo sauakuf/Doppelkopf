@@ -65,6 +65,7 @@ describe('Eigene Regelsets', () => {
     const doko = addRuleSet('doppelkopf', 'Freitagsrunde', rulesForSet(a));
     const setup = { rounds: 8, level: 'schwer', seats: 5, moveTime: 60, tips: ['Anna'], winChance: [], rules: haus };
     expect(withRuleSet('doppelkopf', setup, doko)).toMatchObject({ rounds: 8, level: 'schwer', seats: 5, moveTime: 60, tips: ['Anna'], rulesName: 'Freitagsrunde', rules: { bock: true } });
+    expect(withRuleSet('romme', undefined, { ...doko, rules: { first: 30 } })).toMatchObject({ rounds: 5, rules: { first: 30 } });
     expect(withRuleSet('maumau', undefined, { ...doko, rules: { handSize: 6 } })).toMatchObject({ rounds: 10, rules: { handSize: 6 } });
     const rules = { scoring: 'abzug' };
     const stiche = withRuleSet('stiche', { ...setup, rules: { seats: 6, level: 'schwer', top: 7, course: 'hoch', rules: {} } }, { ...doko, rules: { top: 5, course: 'runter', rules } });

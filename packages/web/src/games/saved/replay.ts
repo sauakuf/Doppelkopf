@@ -8,6 +8,9 @@ import { sortHand as sortStHand, suitLabel as stSuitLabel, trumpOf } from '@dopp
 import { decimal } from '../../format';
 import { type MauAction, mauId, sortMauHand, topCard } from '../maumau/engine';
 import type { MauTable } from '../maumau/mau-table';
+import type { RommeAction } from '../romme/engine';
+import { type RCard, cardId as rommeId, sortHand as sortRommeHand } from '../romme/melds';
+import type { RommeTable } from '../romme/romme-table';
 import { contractLabel } from '../schafkopf/labels';
 import type { SchafkopfTable } from '../schafkopf/table';
 import { type Action as SchwimmenAction, type Match, points } from '../schwimmen/engine';
@@ -164,6 +167,23 @@ const FRAMES: { [K in Exclude<HandKind, 'skat'>]: (s: Step<never, never>) => Fra
       stop: g.turn === 0,
     };
   },
+  romme({ t: { game: g }, last, name }: Step<RommeTable, RommeAction>) {
+    const old = last?.before.game;
+    const a = last?.a;
+    const had = new Set(old?.hands.flat().map(rommeId));
+    // Neu auf der Hand: gezogen, genommen oder getauscht.
+    const isNew = (c: RCard) => !!old && !had.has(rommeId(c));
+    const drawn = a?.type === 'draw' ? g.hands[a.seat]!.find(isNew) : null;
+    const laid = new Set(old?.melds.flatMap((m) => m.cards).map(rommeId));
+    const top = g.discard.at(-1);
+    return {
+      head: '',
+      ...(drawn ? { said: `${say(name(a!.seat), 'hast', 'hat')} ${KITS.romme.cardLabel(drawn as never, 'franzoesisch')} ${(a as { from: string }).from === 'stock' ? 'vom Stapel gezogen' : 'von der Ablage genommen'}.` } : {}),
+      seats: g.hands.map((h, seat) => ({ seat, name: name(seat), note: count(h.length, 'Karte', 'Karten') + (g.out[seat] ? ', hat ausgelegt' : ''), active: g.turn === seat, rows: [{ cards: list(sortRommeHand(h, 'farbe'), isNew) }] })),
+      mid: [{ label: `Ablage (im Stapel: ${g.stock.length})`, cards: top ? list([top]) : [] }, ...g.melds.map((m, i) => ({ ...(i ? {} : { label: 'Ausgelegt' }), cards: list(m.cards, (c: RCard) => !!old && !laid.has(rommeId(c))) }))],
+      stop: g.turn === 0 && !g.drawn,
+    };
+  },
   schwimmen({ t: m, last, name }: Step<Match, SchwimmenAction>) {
     const r = m.round;
     const a = last?.a;
@@ -187,6 +207,7 @@ const MORE_ROWS: Partial<Record<HandKind, readonly string[]>> = {
   schafkopf: ['Punkte'],
   stiche: ['Punkte'],
   maumau: ['Minuspunkte'],
+  romme: ['Minuspunkte'],
   schwimmen: ['Beendet durch', 'Ein Leben verloren'],
 };
 

@@ -209,7 +209,7 @@ function Stats({ call, id }: { call: <T>(op: string, body?: Record<string, unkno
           ))}
         </tbody>
       </table>
-      <p className="small">{g.game === 'maumau' ? 'Punkte sind hier Minuspunkte. ' : ''}Gezählt wird jede zu Ende gespielte Runde an diesem Tisch, auch mit Gästen und Computern.</p>
+      <p className="small">{g.game === 'maumau' || g.game === 'romme' ? 'Punkte sind hier Minuspunkte. ' : ''}Gezählt wird jede zu Ende gespielte Runde an diesem Tisch, auch mit Gästen und Computern.</p>
       <details>
         <summary>Letzte Runden</summary>
         <ul className="small">

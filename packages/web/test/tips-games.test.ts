@@ -5,6 +5,9 @@ import { MAU_RULES } from '../src/games/maumau/engine';
 import { mauView } from '../src/games/maumau/mau-online';
 import { mauAct, newMauTable } from '../src/games/maumau/mau-table';
 import { mauTip } from '../src/games/maumau/mau-tips';
+import { rommeView } from '../src/games/romme/romme-online';
+import { newRommeTable, rommeAct, rommeComputerMove, sanitizeRommeOptions } from '../src/games/romme/romme-table';
+import { rommeTip } from '../src/games/romme/romme-tips';
 import { DEFAULT_RULES, applyAction } from '../src/games/schwimmen/engine';
 import { newOnlineMatch, viewFor } from '../src/games/schwimmen/online';
 import { botMove } from '../src/games/schwimmen/table';
@@ -44,6 +47,23 @@ describe('Tipps kennen nur, was man selbst sieht, und sind immer erlaubt', () =>
       }
       expect(t.game.winner).not.toBeNull();
     }
+  });
+
+  it('Rommé, zu zweit und zu sechst', () => {
+    const texts = new Set<string>();
+    for (const [seats, seed] of [[2, 3], [6, 4], [3, 5]] as const) {
+      let t = newRommeTable(['A'], sanitizeRommeOptions({ seats }), seed);
+      for (let i = 0; i < 2000 && t.game.winner === null; i++) {
+        const tip = rommeTip(t.game, 0);
+        if (t.game.turn === 0) {
+          expect(rommeTip(rommeView(t, 0).game, 0)).toEqual(tip);
+          texts.add(tip!.action.type);
+        } else expect(tip).toBeNull();
+        t = rommeAct(t, tip?.action ?? rommeComputerMove(t)!);
+      }
+      expect(t.game.winner).not.toBeNull();
+    }
+    expect(texts.size).toBeGreaterThanOrEqual(4);
   });
 
   it('Schwimmen', () => {

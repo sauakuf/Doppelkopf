@@ -17,6 +17,8 @@ import { type SavedStCore, StHostCore } from '../games/stiche/st-online';
 import { newStTable, sanitizeOptions } from '../games/stiche/st-table';
 import { type SavedSchwimmenCore, SchwimmenHostCore, newOnlineMatch } from '../games/schwimmen/online';
 import { sanitizeLevel, sanitizeRules, sanitizeSeats } from '../games/schwimmen/table';
+import { RommeHostCore, type SavedRommeCore } from '../games/romme/romme-online';
+import { newRommeTable, rommeFinished, sanitizeRommeOptions } from '../games/romme/romme-table';
 import { extrasFrom, withExtras } from '../games/table-extras';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
@@ -49,7 +51,7 @@ export interface StammtischRound {
   game: TableGame;
   /** Gespielte Spiele. */
   deals: number;
-  /** Punkte: mehr ist besser (bei Mau-Mau sind es Minuspunkte, bei Schwimmen 1 für den Sieger). */
+  /** Punkte: mehr ist besser (bei Mau-Mau und Rommé sind es Minuspunkte, bei Schwimmen 1 für den Sieger). */
   players: { name: string; account: string | null; computer: boolean; points: number }[];
 }
 
@@ -66,6 +68,7 @@ export interface SavedSecret {
   mau?: SavedMauCore;
   stiche?: SavedStCore;
   schwimmen?: SavedSchwimmenCore;
+  romme?: SavedRommeCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
   /** Stammtisch: was für die Statistik schon gezählt ist (nach „Doch weiterspielen“ zählt nur das Neue). */
@@ -106,6 +109,8 @@ export class SecretTable {
   stiche: StHostCore | null = null;
   /** Schwimmen-Tisch (wenn mit `game: 'schwimmen'` eröffnet). Zählt nicht für die Rangliste. */
   schwimmen: SchwimmenHostCore | null = null;
+  /** Rommé-Tisch (wenn mit `game: 'romme'` eröffnet). Zählt nicht für die Rangliste. */
+  romme: RommeHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -135,7 +140,7 @@ export class SecretTable {
         lobby: () => this.scheduleSave(),
         closed: () => this.onClosed?.(),
         start: (setup) => {
-          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche || this.schwimmen) return;
+          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche || this.schwimmen || this.romme) return;
           const extras = extrasFrom(setup);
           if (this.game === 'schafkopf') {
             const names = this.room.names();
@@ -161,6 +166,12 @@ export class SecretTable {
             this.humans = new Set(names);
             const table = { seats: sanitizeSeats(setup.seats, names.length), level: sanitizeLevel(setup.level), rules: sanitizeRules(setup.rules), ...extras };
             this.wireSchwimmen(new SchwimmenHostCore(this.room, newOnlineMatch(names, table), this.clock));
+            return;
+          }
+          if (this.game === 'romme') {
+            const names = this.room.names();
+            this.humans = new Set(names);
+            this.wireRomme(new RommeHostCore(this.room, withExtras(newRommeTable(names, sanitizeRommeOptions({ ...setup, games: setup.rounds })), extras), this.clock));
             return;
           }
           if (this.game === 'bauernskat') {
@@ -213,6 +224,7 @@ export class SecretTable {
     if (this.schafkopf) return ofSession(this.schafkopf.table.session, this.schafkopf.table.session.games.length);
     if (this.bauern) return { finished: bauernFinished(this.bauern.table), deals: this.bauern.table.history.length, players: this.bauern.table.players, points: this.bauern.table.totals };
     if (this.mau) return { finished: mauFinished(this.mau.table), deals: this.mau.table.history.length, players: this.mau.table.players, points: this.mau.table.totals.map((x) => -x) };
+    if (this.romme) return { finished: rommeFinished(this.romme.table), deals: this.romme.table.history.length, players: this.romme.table.players, points: this.romme.table.totals.map((x) => -x) };
     if (this.stiche) return { finished: matchFinished(this.stiche.table), deals: this.stiche.table.history.length, players: this.stiche.table.players, points: this.stiche.table.totals };
     if (this.schwimmen) {
       const { winner, players } = this.schwimmen.table;
@@ -263,7 +275,7 @@ export class SecretTable {
   private renew(): boolean {
     if (!this.room.stammtisch || !this.finished) return false;
     this.stopCores();
-    this.core = this.skat = this.bauern = this.schafkopf = this.mau = this.stiche = this.schwimmen = null;
+    this.core = this.skat = this.bauern = this.schafkopf = this.mau = this.stiche = this.schwimmen = this.romme = null;
     this.humans = new Set();
     this.counted = null;
     this.room.reopen(this.lobbyHandlers);
@@ -331,6 +343,12 @@ export class SecretTable {
     this.scheduleSave();
   }
 
+  private wireRomme(romme: RommeHostCore) {
+    romme.subscribe(() => this.scheduleSave());
+    this.romme = romme;
+    this.scheduleSave();
+  }
+
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       const s = unbookedPart(t.session);
@@ -361,6 +379,7 @@ export class SecretTable {
     if (this.mau) return { ...base, game: 'maumau', mau: this.mau.snapshot() };
     if (this.stiche) return { ...base, game: 'stiche', stiche: this.stiche.snapshot() };
     if (this.schwimmen) return { ...base, game: 'schwimmen', schwimmen: this.schwimmen.snapshot() };
+    if (this.romme) return { ...base, game: 'romme', romme: this.romme.snapshot() };
     if (this.core) return { ...base, core: this.core.snapshot() };
     return this.room.players.length ? { ...base, ...(this.game ? { game: this.game } : {}) } : null;
   }
@@ -381,6 +400,7 @@ export class SecretTable {
     else if (saved.game === 'maumau') t.wireMau(MauHostCore.restore(t.room, saved.mau!, clock));
     else if (saved.game === 'stiche') t.wireStiche(StHostCore.restore(t.room, saved.stiche!, clock));
     else if (saved.game === 'schwimmen') t.wireSchwimmen(SchwimmenHostCore.restore(t.room, saved.schwimmen!, clock));
+    else if (saved.game === 'romme') t.wireRomme(RommeHostCore.restore(t.room, saved.romme!, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -436,6 +456,7 @@ export class SecretTable {
     this.mau?.stop();
     this.stiche?.stop();
     this.schwimmen?.stop();
+    this.romme?.stop();
   }
 
   stop() {

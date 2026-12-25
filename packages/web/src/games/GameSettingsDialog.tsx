@@ -22,6 +22,8 @@ export const GAME_SETTINGS: Record<OtherGame, { items: readonly string[]; /** Wa
   schafkopf: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
   maumau: { items: [...COMMON, 'confirmPlay'], deck: true, tips: true, tricks: false },
   stiche: { items: [...COMMON, 'confirmPlay', 'display', 'order'], declare: 'Stiche ansagen', deck: false, tips: true, tricks: true },
+  // Das deutsche Blatt hat keine 2 bis 6; abgeworfen wird ohnehin erst mit einem Knopf.
+  romme: { items: COMMON, deck: false, tips: true, tricks: false },
   // Getauscht wird bei Schwimmen ohnehin erst mit einem Knopf, eine Bestätigung braucht es dort nicht.
   schwimmen: { items: COMMON, deck: true, tips: true, tricks: false },
 };

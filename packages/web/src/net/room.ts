@@ -293,8 +293,8 @@ export class HostRoom {
           if (this.stammtisch) return this.startStammtisch();
           if (!this.remoteHost || player !== 0 || this.started) return;
           return this.handlers.start?.({
-            // Bei Bauernskat und Mau-Mau heißt 0 „ohne Ende“.
-            rounds: (this.game === 'bauernskat' || this.game === 'maumau') && m.rounds === 0 ? 0 : Number(m.rounds) || 4,
+            // Bei Bauernskat, Mau-Mau und Rommé heißt 0 „ohne Ende“.
+            rounds: (this.game === 'bauernskat' || this.game === 'maumau' || this.game === 'romme') && m.rounds === 0 ? 0 : Number(m.rounds) || 4,
             seats: Number(m.seats) || undefined,
             level: m.level,
             style: BOT_STYLES.includes(m.style as BotStyle) ? (m.style as BotStyle) : 'normal',

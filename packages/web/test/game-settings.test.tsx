@@ -7,6 +7,9 @@ import { settingItems } from '../src/components/Settings';
 import { GAME_SETTINGS, GameSettingsDialog } from '../src/games/GameSettingsDialog';
 import { MAU_RULES, applyMau, createMauGame, legalMauPlays } from '../src/games/maumau/engine';
 import { mauNews, newEvents } from '../src/games/maumau/mau-news';
+import { applyRomme, createRomme, ROMME_RULES } from '../src/games/romme/engine';
+import { cardId as rommeId } from '../src/games/romme/melds';
+import { rommeNews } from '../src/games/romme/romme-news';
 import { schwimmenNews } from '../src/games/schwimmen/SchwimmenBoard';
 import { DEFAULT_RULES, applyAction, createMatch } from '../src/games/schwimmen/engine';
 import { bauernNews } from '../src/games/skat/bauern-news';
@@ -152,6 +155,17 @@ describe('Vorlesen', () => {
     expect(text).toMatch(/card\|Anna legt /);
     expect(text.match(/den Stich, \d+ Augen\./g)).toHaveLength(t.game.tricks.length);
     expect(text).toMatch(/Du bist am Zug\./);
+  });
+
+  it('Rommé: Züge der anderen und die Ablage, wenn man dran ist', () => {
+    const start = createRomme(ROMME_RULES, 2, 0, 5);
+    const drawn = applyRomme(start, { type: 'draw', seat: 1, from: 'stock' });
+    // Was jemand vom Stapel zieht, wird nie genannt.
+    expect(rommeNews(start, drawn, 0, name).map((n) => n.text)).toEqual(['Anna zieht vom Stapel.']);
+    const next = applyRomme(drawn, { type: 'discard', seat: 1, card: rommeId(drawn.hands[1]![0]!) });
+    const news = rommeNews(drawn, next, 0, name).map((n) => n.text);
+    expect(news[0]).toMatch(/^Anna wirft .+ ab\.$/);
+    expect(news.at(-1)).toMatch(/^Du bist dran\./);
   });
 
   it('Schwimmen: Züge der anderen und die Mitte, wenn man dran ist', () => {

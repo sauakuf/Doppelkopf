@@ -32,7 +32,7 @@ const levelLabels = (game: TableGame): Record<string, string> =>
 /** Eckdaten einer Einstellung in einer Zeile. */
 function setupText(game: TableGame, s?: TableSetup | null): string {
   if (!s) return 'Standardregeln';
-  const games = game === 'bauernskat' || game === 'maumau';
+  const games = game === 'bauernskat' || game === 'maumau' || game === 'romme';
   const level = levelLabels(game)[s.level];
   return [
     // „Stiche ansagen“ und Schwimmen haben keine Rundenzahl.

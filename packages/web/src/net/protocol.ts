@@ -17,7 +17,7 @@ export interface WatchInfo {
 }
 
 /** Spiele am Online-Tisch neben Doppelkopf (ohne Angabe läuft Doppelkopf). */
-export type CardGame = 'skat' | 'bauernskat' | 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen';
+export type CardGame = 'skat' | 'bauernskat' | 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen' | 'romme';
 /** Name, Höchstzahl der Menschen und Text beim Eröffnen. Skat: fünf nur bei Skat zu fünft. */
 export const CARD_GAMES: Record<CardGame, { name: string; maxPlayers: number; seats: string }> = {
   skat: { name: 'Skat', maxPlayers: 5, seats: 'bis zu vier Spieler' },
@@ -26,6 +26,7 @@ export const CARD_GAMES: Record<CardGame, { name: string; maxPlayers: number; se
   maumau: { name: 'Mau-Mau', maxPlayers: 6, seats: 'bis zu sechs Spieler' },
   stiche: { name: 'Stiche ansagen', maxPlayers: 6, seats: 'bis zu sechs Spieler' },
   schwimmen: { name: 'Schwimmen', maxPlayers: 9, seats: 'bis zu neun Spieler' },
+  romme: { name: 'Rommé', maxPlayers: 6, seats: 'bis zu sechs Spieler' },
 };
 export const cardGame = (x: unknown): CardGame | undefined => (Object.keys(CARD_GAMES).includes(x as string) ? (x as CardGame) : undefined);
 

@@ -49,6 +49,18 @@ test('Mau-Mau: Übungsspiel', async ({ page }) => {
   await practice(page, 'maumau', step, 'Du hast zuerst alle Karten abgelegt', 'Neue Partie Mau-Mau');
 });
 
+test('Rommé: Übungsspiel', async ({ page }) => {
+  const step = async (hint: string) => {
+    if (hint.includes('vom Stapel')) return press(page, ['.mau-buttons button:has-text("Vom Stapel ziehen")']);
+    if (hint.includes('Tippe auf die Ablage')) return press(page, ['.mau-buttons button:text-matches("nehmen$")']);
+    if (!(await page.locator('.romme-hand button.card.tip').count())) return false;
+    // Erst alle markierten Karten auswählen, dann auslegen, anlegen oder abwerfen.
+    if (await press(page, ['.romme-hand button.card.tip:not(.picked)'])) return true;
+    return press(page, [...(hint.includes('„Auslegen“') ? ['.mau-buttons button.primary:enabled'] : hint.includes('eine Meldung') || hint.includes('Joker für') ? ['.mau-buttons button:has-text("anlegen")', '.romme-meld.can'] : ['.mau-buttons button:enabled:has-text("Abwerfen")'])]);
+  };
+  await practice(page, 'romme', step, 'Du hast zuerst alle Karten abgelegt', 'Neue Partie Rommé');
+});
+
 test('Schwimmen: Übungsspiel', async ({ page }) => {
   const step = async (hint: string) => {
     if (hint.includes('„Zweites Päckchen“')) return press(page, ['.declare-panel button:has-text("Zweites Päckchen")']);

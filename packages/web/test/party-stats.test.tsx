@@ -10,6 +10,8 @@ import { SchafkopfStats, schafkopfParty } from '../src/games/schafkopf/Schafkopf
 import { type SchafkopfTable, act, newTable, nextGame, runBotJob } from '../src/games/schafkopf/table';
 import { StStats, stParty } from '../src/games/stiche/StStats';
 import { newStTable, sanitizeOptions, stAct, stBotMove, stNextGame } from '../src/games/stiche/st-table';
+import { RommeStats, rommeParty } from '../src/games/romme/RommeStats';
+import { newRommeTable, rommeAct, rommeComputerMove, rommeFinished, rommeNextGame, sanitizeRommeOptions } from '../src/games/romme/romme-table';
 import { SchwimmenStats, schwimmenParty } from '../src/games/schwimmen/SchwimmenStats';
 import { DEFAULT_RULES, nextRound } from '../src/games/schwimmen/engine';
 import { fastForward, newMatch } from '../src/games/schwimmen/table';
@@ -89,6 +91,18 @@ describe('Statistik der neuen Spiele', () => {
     expect(sum(p, 'erster')).toBeGreaterThan(0);
     recordParty('stiche', p, true);
     expect(renderToStaticMarkup(<StStats onClose={() => {}} />)).not.toMatch(/NaN|undefined/);
+  });
+
+  it('Rommé: Siege und Minuspunkte aller Spiele', () => {
+    let t = newRommeTable(['Du'], sanitizeRommeOptions({ games: 3, seats: 3 }), 6);
+    t = { ...t, players: t.players.map((p) => ({ ...p, computer: true })) };
+    while (!rommeFinished(t)) t = t.game.winner === null ? rommeAct(t, rommeComputerMove(t)!) : rommeNextGame(t);
+    const p = rommeParty(t);
+    expect(p).toMatchObject({ games: 3, done: true });
+    expect(sum(p, 'siege')).toBe(3);
+    recordParty('romme', p, false);
+    expect(loadParties('romme')).toHaveLength(1);
+    expect(renderToStaticMarkup(<RommeStats onClose={() => {}} />)).not.toMatch(/NaN|undefined/);
   });
 
   it('Schwimmen: zählt auch vorgespulte Spiele, die Revanche ist eine eigene Partie', () => {

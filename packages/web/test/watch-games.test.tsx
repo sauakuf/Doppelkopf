@@ -13,6 +13,9 @@ import { MauBoard } from '../src/games/maumau/MauBoard';
 import { mauView } from '../src/games/maumau/mau-online';
 import { SchafkopfBoard } from '../src/games/schafkopf/SchafkopfScreen';
 import { schafkopfView } from '../src/games/schafkopf/online';
+import { rommeBotAction } from '../src/games/romme/bot';
+import { RommeBoard } from '../src/games/romme/RommeBoard';
+import { rommeView } from '../src/games/romme/romme-online';
 import { botAction as swBot } from '../src/games/schwimmen/bot';
 import { SchwimmenBoard } from '../src/games/schwimmen/SchwimmenBoard';
 import { viewFor } from '../src/games/schwimmen/online';
@@ -88,6 +91,15 @@ const GAMES = {
     over: (x: any) => x.game.phase === 'finished',
     move: (x: any, s: number) => stBot(x.game, s, 'leicht', rng),
     board: (x: any, look: Look) => <StBoard {...rest} table={x} look={look} onSheet={noop} end={null} />,
+  },
+  romme: {
+    start: { rounds: 5, seats: 4 },
+    core: (t: SecretTable) => t.romme!,
+    game: (x: any): Hands & { turn: number | null } => x.game,
+    view: rommeView,
+    over: (x: any) => x.game.winner !== null,
+    move: (x: any, s: number) => rommeBotAction(x.game, s, 'mittel', rng),
+    board: (x: any, look: Look) => <RommeBoard {...rest} table={x} look={look} end={null} />,
   },
   schwimmen: {
     start: { rounds: 1, seats: 9 },
