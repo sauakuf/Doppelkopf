@@ -81,6 +81,11 @@ for (const g of GAMES)
     const save = page.getByRole('button', { name: 'Blatt speichern' });
     await save.click();
     await expect(page.getByText(/Auf diesem Gerät gespeichert/)).toBeVisible();
+    // Versehentlich gespeichert: Noch einmal tippen nimmt es zurück.
+    await page.getByRole('button', { name: 'Blatt gespeichert ✓', pressed: true }).click();
+    await expect(page.getByText(/Blatt entfernt/)).toBeVisible();
+    await save.click();
+    await expect(page.getByText(/Auf diesem Gerät gespeichert/)).toBeVisible();
     await shot(page, `${g.id}-ende`);
     // Beim Schwimmen kann gleich im ersten Spiel niemand ausscheiden, also geht die Revanche überall.
     await page.getByRole('button', { name: 'Revanche, gleiches Blatt' }).click();

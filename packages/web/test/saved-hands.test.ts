@@ -130,8 +130,8 @@ describe('Gespeicherte Blätter: Gerät und Server', () => {
   it('ohne Konto auf dem Gerät; mit Konto wandert alles zum Server, nach einem Ausfall später', async () => {
     const { addTry, deleteHand, listHands, loadHand, saveHand } = await import('../src/saved-hands-store');
     const game = sample();
-    expect(await saveHand(game)).toEqual({ where: 'gerät', error: null });
     const id = await handId(game);
+    expect(await saveHand(game)).toEqual({ id, where: 'gerät', error: null });
     await addTry(await loadHand(id), replay(game, 2).actions, 7);
     expect((await listHands('doppelkopf', summarize)).hands[0]!.tries).toHaveLength(1);
 
@@ -158,5 +158,61 @@ describe('Gespeicherte Blätter: Gerät und Server', () => {
     await deleteHand(id);
     expect((await listHands('doppelkopf', summarize)).hands.map((h) => h.id)).toEqual([await handId(second)]);
     expect(summarize(await loadHand(await handId(second))).others).toHaveLength(3);
+  });
+
+  it('der Knopf nimmt ein Blatt wieder heraus; noch einmal speichern bringt es samt Versuchen zurück', async () => {
+    const { addTry, anySaved, deleteHand, listHands, loadHand, removeHand, saveHand, savedId } = await import('../src/saved-hands-store');
+    const game = sample();
+    const id = await handId(game);
+    const list = async () => (await listHands('doppelkopf', summarize)).hands;
+    expect(anySaved()).toBe(false);
+    await saveHand(game, 1000);
+    await addTry(await loadHand(id), replay(game, 2).actions, 7);
+    const before = await loadHand(id);
+    expect(await savedId(game)).toBe(id);
+    // Ohne Konto
+    expect(await removeHand(id)).toBe(1);
+    expect([await list(), await savedId(game), anySaved()]).toEqual([[], null, false]);
+    await saveHand(game, 2000);
+    expect(await loadHand(id)).toEqual(before);
+
+    // Mit Konto
+    const l = new League(openSqlite());
+    const acc = await l.createAccount('Till');
+    let up = true;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (!up) throw new TypeError('offline');
+      return l.respond(new Request('http://x', { method: 'POST', body: init.body as string }), /liga\/([a-z-]+)/.exec(url)![1]!);
+    });
+    store.set('doppelkopf.beta.v1', JSON.stringify({ server: 'https://dk.example', key: 'x', hashed: true }));
+    store.set('doppelkopf.account.v1', JSON.stringify({ ...acc, server: 'https://dk.example' }));
+    expect(await list()).toHaveLength(1);
+    expect(store.has('doppelkopf.blaetter.v1')).toBe(false);
+    expect(await savedId(game)).toBe(id);
+    // Liegt es auf dem Server, geht es ohne Verbindung nicht, und nichts ändert sich.
+    up = false;
+    await expect(removeHand(id)).rejects.toThrow('Keine Verbindung zum Server.');
+    expect(await savedId(game)).toBe(id);
+    up = true;
+    expect(await removeHand(id)).toBe(1);
+    expect([await list(), await savedId(game)]).toEqual([[], null]);
+    expect(await saveHand(game, 3000)).toMatchObject({ where: 'server' });
+    expect(await loadHand(id)).toEqual(before);
+    // Ohne Verbindung gespeichert: Es liegt nur auf dem Gerät und lässt sich dort auch gleich wieder entfernen.
+    up = false;
+    const other = sample(300);
+    const { id: otherId } = await saveHand(other);
+    expect(await removeHand(otherId)).toBe(0);
+    expect(await savedId(other)).toBeNull();
+    up = true;
+    // Auf einem anderen Gerät schon gelöscht: Der Knopf stellt sich zurück.
+    await l.handle('blatt-loeschen', { secret: acc.secret, id });
+    expect(await removeHand(id)).toBe(0);
+    expect(await savedId(game)).toBeNull();
+    // In der Liste gelöscht ist wirklich gelöscht.
+    await saveHand(game);
+    await deleteHand(id);
+    await saveHand(game);
+    expect((await loadHand(id)).tries).toEqual([]);
   });
 });

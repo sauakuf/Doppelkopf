@@ -1426,7 +1426,11 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* Gespeicherte Blätter: Liste und Vergleich */
 .hands-list { list-style: none; margin: 10px 0; padding: 0; }
 .hands-list li { padding: 10px 0; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
-.save-note { flex: 1 1 100%; text-align: right; }
+/* Unter den Knöpfen und mit fester Breite: Beim Umschalten rutscht nichts, der zweite Tipp trifft denselben Knopf. */
+.save-note { flex: 1 1 100%; order: 1; text-align: right; }
+.save-hand { display: inline-grid; justify-items: center; }
+.save-hand > span { grid-area: 1 / 1; }
+.save-hand > [aria-hidden] { visibility: hidden; }
 /* Mittige Abrechnung der Kartenspiele neben Doppelkopf: Hinweise unter den Knöpfen. */
 .skat-result :is(.save-note, .rematch-ask) { flex: 1 1 100%; order: 1; text-align: center; }
 .cmp { table-layout: fixed; margin: 8px 0; }
