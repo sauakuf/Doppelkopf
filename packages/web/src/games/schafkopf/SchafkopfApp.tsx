@@ -3,6 +3,7 @@ import { DailyButton } from '../../components/DailyButton';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { usePause } from '../../components/Pause';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
 import { usePartyStats } from '../PartyStats';
@@ -37,6 +38,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
   // Ohne laufendes Spiel gleich die Einstellungen der Runde zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && !rules && !practice);
   const { deck, tempo, tips } = prefs;
+  const { paused: onBreak, pauseButton } = usePause();
   if (inHands)
     return (
       <Loading>
@@ -51,6 +53,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Spielliste</button>}
+          {pauseButton}
           <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
@@ -73,8 +76,8 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
           </GearMenu>
         </div>
       </header>
-      {practice && <SchafkopfPractice deck={deck} tempo={TEMPO_FACTOR[tempo]} paused={paused || rules || open !== null} onExit={() => setPractice(false)} />}
-      {table && !practice && <SchafkopfScreen table={table} setTable={setTable} deck={deck} tips={tips} tempo={TEMPO_FACTOR[tempo]} paused={paused || rules || setup || open !== null} onSheet={() => setOpen('sheet')} onNew={() => setOpen('setup')} />}
+      {practice && <SchafkopfPractice deck={deck} tempo={TEMPO_FACTOR[tempo]} paused={paused || onBreak || rules || open !== null} onExit={() => setPractice(false)} />}
+      {table && !practice && <SchafkopfScreen table={table} setTable={setTable} deck={deck} tips={tips} tempo={TEMPO_FACTOR[tempo]} paused={paused || onBreak || rules || setup || open !== null} onSheet={() => setOpen('sheet')} onNew={() => setOpen('setup')} />}
       {rules && (
         <RulesDialog
           deck={deck}

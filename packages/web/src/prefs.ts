@@ -106,6 +106,8 @@ export interface Prefs {
   handLayout: HandLayout;
   /** Tisch: Standard oder kompakt (Gegnerkarten waagrecht, kleinerer Stich, mehr Platz für die eigene Hand). */
   tableLayout: TableLayout;
+  /** Doppelkopf: Re und Kontra als farbiges Namensschild oder als rundes Siegel am Namen. */
+  partyStyle: PartyStyle;
   /** Karte mit zwei Tipps legen: der erste hebt sie an, der zweite legt sie. */
   confirmPlay: boolean;
   /** Kurz vibrieren, wenn du am Zug bist oder einen Stich bekommst (nur Handys, die das können). */
@@ -160,6 +162,12 @@ export const TABLE_LAYOUTS: readonly { id: TableLayout; name: string; text: stri
   { id: 'kompakt', name: 'Kompakt', text: 'Gegnerkarten klein und eng, mehr Platz für deine Hand' },
 ];
 
+export type PartyStyle = 'schild' | 'siegel';
+export const PARTY_STYLES: readonly { id: PartyStyle; name: string; text: string }[] = [
+  { id: 'schild', name: 'Farbiges Schild', text: 'Das ganze Namensschild in der Farbe der Partei' },
+  { id: 'siegel', name: 'Siegel', text: 'Runde Marke am Namen, Kontra kurz als „Ko“' },
+];
+
 export type HandLayout = 'reihe' | 'gross' | 'zwei' | 'versetzt';
 export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string }[] = [
   { id: 'gross', name: 'Groß', text: 'Größere Karten, die nicht spielbaren rücken eng zusammen' },
@@ -171,7 +179,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -210,6 +218,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     reminderSound: pick(r.reminderSound, REMINDER_SOUNDS.map((x) => x.id), d.reminderSound),
     handLayout: pick(r.handLayout, HAND_LAYOUTS.map((x) => x.id), d.handLayout),
     tableLayout: pick(r.tableLayout, TABLE_LAYOUTS.map((x) => x.id), d.tableLayout),
+    partyStyle: pick(r.partyStyle, PARTY_STYLES.map((x) => x.id), d.partyStyle),
     confirmPlay: bool('confirmPlay'),
     tips: bool('tips'),
     tipsProfi: bool('tipsProfi'),

@@ -41,6 +41,9 @@ Schafkopf deutsch, sonst französisch).
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
 
+**Re und Kontra am Namen** (`PartyMark.tsx`, Einstellung `partyStyle`): farbiges Namensschild (Standard) oder rundes Siegel. Ausgefüllt heißt angesagt,
+umrandet nicht angesagt, „?“ noch offen. Von mehreren Absagen steht nur die höchste am Namen, alle stehen in der Liste „Ansagen“.
+
 **Vorbehalte am Tisch** (`ReservationSummary.tsx`, `ReservationBadge` in `Seats.tsx`): Hat der Letzte gemeldet, ertönt ein Harfenakkord (mit dem Ton für
 Ansagen abschaltbar), und die Meldungen stehen bis zur ersten Karte, mindestens 5 Sekunden (`REVEAL_MS`), in der Tischmitte; Computer warten so lange.
 Danach behält jeder das ganze Spiel über sein Schild. Aufgedeckt wird nur der gespielte Vorbehalt, ein überstimmter bleibt „Vorbehalt“.
@@ -486,6 +489,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   darunter die Themen zum Aufklappen mit einer Zeile, was gerade eingestellt ist. Die Suche klappt passende Themen auf
   und zeigt bei Tippfehlern die ähnlichste Einstellung (`search` in `src/setting-search.ts`);
   „Tutorial“ bleibt sichtbar, bis die erste Runde zu Ende gespielt ist.
+- Pause (`usePause` in `components/Pause.tsx`): Knopf neben dem Ton-Knopf in allen Spielen gegen Computer, auch Blatt des Tages,
+  gespeicherte Blätter und Übungsspiele. Computer, Erinnerungen und die letzte Karte warten bis „Weiterspielen“. Nicht im Tutorial und nicht online.
 - Einstellung „Tisch“: Standard oder Kompakt (Gegnerkarten klein und eng gestapelt, kleinerer Stich, mehr Platz für die Hand).
 - `src/speech.ts` – Sprachausgabe des Geräts: sucht die beste deutsche Stimme (oder die in den Einstellungen gewählte).
 - `src/dialect-speech.ts` – Lautschrift je Dialekt, nur fürs Vorlesen; neue Mundart-Sprüche hier mit ergänzen.

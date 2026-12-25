@@ -1703,3 +1703,71 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 }
 .noanim .pig-corner img { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pig-corner img { animation: none; } }
+
+/* Re und Kontra am Namen (Doppelkopf): farbiges Schild oder rundes Siegel. Umrandet: nicht angesagt, ausgefüllt: angesagt, gestrichelt: noch offen. */
+.seatinfo.pty { --p: var(--muted); --fill: color-mix(in srgb, var(--p) 88%, #000); --on-fill: #fff; --word: color-mix(in srgb, var(--p) 78%, var(--ink)); }
+.seatinfo.pty.re { --p: var(--re); }
+.seatinfo.pty.kontra { --p: var(--kontra); }
+:root[data-tone='dark'] .table .seatinfo.pty, :root[data-profile='kontrast'] .table .seatinfo.pty { --fill: var(--p); --on-fill: #1d150a; }
+.party { flex: none; color: var(--word); font-weight: 700; line-height: 1.1; text-align: center; white-space: nowrap; }
+.party b { font: 700 1.0625rem/1 'Alegreya SC', Georgia, serif; }
+.party small { font-size: 0.8125rem; }
+.pty.said .party { color: var(--on-fill); }
+[data-profile='farbenblind'] .pty.re .party b::before, [data-profile='kontrast'] .pty.re .party b::before { content: '▲'; font-size: 0.65em; margin-right: 1px; }
+[data-profile='farbenblind'] .pty.kontra .party b::before, [data-profile='kontrast'] .pty.kontra .party b::before { content: '●'; font-size: 0.65em; margin-right: 1px; }
+
+.seat-body { display: contents; }
+/* Schild: Die Partei ist der Kopf, links am Namen oder (seitliche Gegner) darüber. */
+.pty .seat-body { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; }
+.seatinfo.pty.schild { flex-flow: row nowrap; align-items: stretch; gap: 0; padding: 0; border: 2px solid var(--p); border-radius: 12px; background: color-mix(in srgb, var(--p) 16%, var(--panel)); }
+.seatinfo.pty.schild.active { box-shadow: 0 0 0 3px var(--accent); }
+.seatinfo.pty.schild.offen { border-style: dashed; background: var(--panel); }
+.schild .party { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 34px; padding: 4px 9px; border-right: 2px solid var(--p); }
+.schild.offen .party { border-right-style: dashed; }
+.schild.said .party { background: var(--fill); border-color: var(--fill); border-radius: 9px 0 0 9px; }
+.schild .seat-body { padding: 4px 10px; }
+:is(.opp.left, .opp.right) .seatinfo.pty.schild { flex-flow: column nowrap; }
+:is(.opp.left, .opp.right) .schild .party { border-right: 0; border-bottom: 2px solid var(--p); padding: 3px 4px; }
+:is(.opp.left, .opp.right) .schild.offen .party { border-bottom-style: dashed; }
+:is(.opp.left, .opp.right) .schild.said .party { border-radius: 9px 9px 0 0; }
+
+/* Siegel: runde Marke links am Namen, eine Absage hängt als Band daran. */
+.seatinfo.pty.siegel { position: relative; flex-flow: row nowrap; gap: 8px; padding: 3px 14px 3px 0; border-radius: 26px; }
+.siegel .party { display: flex; align-items: center; margin: -4px 0 -4px -6px; }
+.siegel .party b { position: relative; z-index: 1; flex: none; display: grid; grid-auto-flow: column; place-content: center; align-items: center; width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--p); background: var(--paper); color: color-mix(in srgb, var(--p) 78%, #2a2318); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.siegel.offen .party b { border-style: dashed; box-shadow: none; }
+.siegel.said .party b { background: var(--fill); color: var(--on-fill); border-color: var(--paper); box-shadow: 0 0 0 2px var(--fill), 0 3px 8px rgba(0, 0, 0, 0.3); }
+.siegel .party small { margin-left: -8px; padding: 2px 9px 2px 13px; border-radius: 0 999px 999px 0; background: var(--fill); color: var(--on-fill); }
+:is(:root[data-tone='dark'], :root[data-profile='kontrast']) .table .siegel:not(.said) .party b { background: #1a1d1c; color: var(--word); }
+@media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+  .pty .seat-body { gap: 2px 6px; }
+  .pty .party small { font-size: 0.75rem; }
+  .siegel .party b { width: 34px; height: 34px; font-size: 0.9375rem; }
+  .schild .seat-body { padding: 3px 8px; }
+  :is(.opp.left, .opp.right) .pty .seat-body { flex-direction: column; max-width: 100%; }
+  :is(.opp.left, .opp.right) .schild .seat-body { padding: 3px 2px; }
+  :is(.opp.left, .opp.right) .schild .party { padding: 3px 0; }
+  :is(.opp.left, .opp.right) .schild .party b { font-size: min(1rem, 3.9vw); }
+  :is([data-profile='farbenblind'], [data-profile='kontrast']) :is(.opp.left, .opp.right) .schild .party b { font-size: min(0.875rem, 3.5vw); }
+  :is(.opp.left, .opp.right) .pty .party small { font-size: min(0.75rem, 3.3vw); }
+  /* Seitliche Gegner sind schmal: Das Siegel sitzt oben auf dem Schild, die Absage darunter. */
+  :is(.opp.left, .opp.right) .seatinfo.pty.siegel { flex-flow: column nowrap; gap: 2px; margin-top: 16px; padding: 0 4px 4px; border-radius: 12px; }
+  :is(.opp.left, .opp.right) .siegel .party { flex-direction: column; margin: -17px 0 0; }
+  :is(.opp.left, .opp.right) .siegel .party small { margin: -5px 0 0; padding: 6px 5px 1px; border-radius: 0 0 8px 8px; }
+}
+
+/* Handy quer: Die Ansagenliste liegt oben über dem linken Gegner, seine Partei steht deshalb unten am Schild. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .opp.left .seatinfo.pty:is(.schild, .siegel) { flex-direction: column-reverse; }
+  .opp.left .schild .party { border-bottom: 0; border-top: 2px solid var(--p); }
+  .opp.left .schild.offen .party { border-top-style: dashed; }
+  .opp.left .schild.said .party { border-radius: 0 0 9px 9px; }
+  .opp.left .seatinfo.pty.siegel { margin: 0; padding: 4px; }
+  .opp.left .siegel .party { flex-direction: row; margin: 0; }
+  .opp.left .siegel .party small { margin: 0 0 0 -8px; padding: 2px 7px 2px 12px; border-radius: 0 999px 999px 0; }
+}
+
+/* Vorschau in den Einstellungen */
+.demoparty { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; padding: 8px 4px; pointer-events: none; }
+.demoparty .seatinfo { flex-direction: row; font-size: 0.9375rem; }
+.demoparty .seatinfo.siegel { background: rgba(34, 29, 20, 0.07); }

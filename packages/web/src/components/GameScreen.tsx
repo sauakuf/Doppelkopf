@@ -131,9 +131,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       setResultShown(false);
       return;
     }
+    // In der Pause oder unter einem Dialog geht die Abrechnung noch nicht auf.
+    if (outerPaused) return;
     const t = setTimeout(() => setResultShown(true), prefs.reportDelaySec * 1000);
     return () => clearTimeout(t);
-  }, [finished, prefs.reportDelaySec, table.session.games.length]);
+  }, [finished, outerPaused, prefs.reportDelaySec, table.session.games.length]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const updatePrefs = usePrefsUpdate();
   const paused = outerPaused || reportOpen || settingsOpen;

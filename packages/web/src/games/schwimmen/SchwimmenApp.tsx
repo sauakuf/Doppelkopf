@@ -5,6 +5,7 @@ import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { StammtischButton } from '../../components/StammtischButton';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { usePause } from '../../components/Pause';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
@@ -64,8 +65,9 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
     writeFlag(RULES_SEEN, true);
     setDialog(null);
   };
+  const { paused: onBreak, pauseButton } = usePause();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(m, paused || inHands || practice || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
+  useBotLoop(m, paused || onBreak || inHands || practice || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
   const out = !!m && m.winner === null && !isAlive(m.players[0]!);
   if (inHands)
     return (
@@ -79,6 +81,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
         <>
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
+          {pauseButton}
         </>
       }
       menu={
@@ -102,14 +105,14 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
         </>
       }
     >
-      {practice && <SchwimmenPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || dialog !== null} onExit={() => setPractice(false)} />}
+      {practice && <SchwimmenPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || onBreak || dialog !== null} onExit={() => setPractice(false)} />}
       {m && !practice && (
         <SchwimmenBoard
           m={m}
           me={0}
           deck={prefs.deck}
           tips={prefs.tips}
-          paused={paused || dialog !== null || setup}
+          paused={paused || onBreak || dialog !== null || setup}
           act={(a) => setM(applyAction(m, a))}
           onNext={() => setM(nextRound(m, randomSeed()))}
           after={<AfterGame hand={schwimmenHand(m, 0, prefs.deck)} me={0} name={(p) => m.players[p]!.name} onRematch={canRematch(m) ? () => setM(rematchRound(m, randomSeed())) : undefined} />}

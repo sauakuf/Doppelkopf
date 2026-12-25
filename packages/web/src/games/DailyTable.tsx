@@ -5,6 +5,7 @@
 import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { DailyIntro, DailyResults } from '../components/DailyResults';
 import { GearMenu, MuteButton } from '../components/HeaderTools';
+import { usePause } from '../components/Pause';
 import { dailyDate, dailyDay } from '../daily';
 import { DAILY_GAMES, type DailyGameId, type dailyStore } from '../daily-store';
 import { PrefsCtx } from '../prefs-context';
@@ -58,7 +59,8 @@ export function DailyTable<T extends { game: { actions: unknown[]; phase: string
     store.keep(day, table);
   }, [store, view, day, table]);
   const name = DAILY_GAMES.find((g) => g.id === store.game)!.name;
-  const stopped = paused || open !== null;
+  const { paused: onBreak, pauseButton } = usePause();
+  const stopped = paused || onBreak || open !== null;
   const close = () => setOpen(null);
 
   return (
@@ -68,6 +70,7 @@ export function DailyTable<T extends { game: { actions: unknown[]; phase: string
         <div className="info" />
         <div className="tools">
           <button onClick={onExit}>Zurück zum Tisch</button>
+          {view === 'spiel' && pauseButton}
           <MuteButton />
           <GearMenu>
             <button onClick={() => setOpen('settings')}>Einstellungen</button>
