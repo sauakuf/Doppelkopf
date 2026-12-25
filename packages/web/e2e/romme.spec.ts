@@ -107,21 +107,16 @@ for (const secret of [false, true])
     await expect(guest.page.getByRole('dialog', { name: `Rommé-Tisch ${code}` })).toBeVisible();
     await expect(host.page.locator('.lobby')).toContainText('Anna');
     await host.page.getByLabel('Spieler am Tisch').selectOption('3');
+    await host.page.getByRole('checkbox', { name: /Tipp/ }).check();
     await shot(host.page, `romme-lobby${secret ? '-geheim' : ''}`);
     await host.page.getByRole('button', { name: 'Spiel starten' }).click();
     for (const p of both) {
       await expect(p.getByRole('heading', { name: 'Rommé' })).toBeVisible();
       await expect(p.locator('.mau-opps .opp')).toHaveCount(2);
     }
-    // Ohne Tipps: Jeder zieht und wirft die erste Karte ab, bis der Computer fertig ist.
-    const simple = async (p: Page) => {
-      for (const sel of ['.mau-buttons button:has-text("Vom Stapel ziehen")', '.mau-buttons button:enabled:has-text("Abwerfen")', '.romme:has(.mau-buttons) .romme-hand button.card:not(.picked)']) {
-        const l = p.locator(sel).first();
-        if (await l.isVisible()) return l.dispatchEvent('click', undefined, { timeout: 2000 }).catch(() => undefined);
-      }
-    };
+    // Alle spielen nach dem Tipp. Zögen die Menschen nur und würfen ab, käme bei etwa jedem hundertsten Blatt nie jemand zum Schluss.
     for (let i = 0; i < 1500 && !((await next(host.page).isVisible()) && (await next(guest.page).isVisible())); i++) {
-      for (const p of both) await simple(p);
+      for (const p of both) await step(p);
       await host.page.waitForTimeout(30);
     }
     await shot(guest.page, 'romme-online-ergebnis');

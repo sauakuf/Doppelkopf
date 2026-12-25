@@ -102,6 +102,8 @@ describe('Bezeichnungen', () => {
     expect(contractLabel({ type: 'solo', soloist: 0, kind: 'karo', pflicht: false, vorgefuehrt: false }, name)).toBe('Karo-Solo von dir');
     expect(contractLabel({ type: 'geschmissen', seat: 0, reason: 'schmeissen' }, name)).toBe('Du hast geschmissen');
     expect(contractLabel({ type: 'armut', poor: 1, partner: 0, cardCount: 3 }, name)).toBe('Armut mit 3: Computer 1 mit dir');
+    // Namen, die mit „Du“ anfangen, bleiben heil.
+    expect(contractLabel({ type: 'solo', soloist: 0, kind: 'karo', pflicht: false, vorgefuehrt: false }, () => 'Dustin')).toBe('Karo-Solo von Dustin');
   });
 
   it('benennt alle Wertungspunkte der Spiellogik', () => {
