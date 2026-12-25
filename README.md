@@ -457,8 +457,9 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Ergebnis zeigen alle Spiele mit dem eigenen Stand von heute, nach dem Spiel steht das nächste offene als „Weiter mit …“ darüber.
   `App.tsx` legt das Blatt des Tages (`DailyApp`) über das eigentliche Spiel, zurück geht es immer an dessen Tisch.
 - Gespeicherte Blätter (`src/saved-hands.ts`, `src/saved-hands-store.ts`, `src/components/SavedHands.tsx`, Server: `server/saved-hands.ts`):
-  „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, mit Spielerkonto auf dem Server (höchstens 50 Blätter, je 10
-  Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
+  „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, noch einmal tippen nimmt es wieder heraus (`removeHand`; wer es
+  danach wieder speichert, bekommt auch die Versuche zurück, solange die App offen ist). Es liegt mit Spielerkonto auf dem Server
+  (höchstens 50 Blätter, je 10 Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
   die anderen wie damals (`scriptedMove`), danach entscheiden Computer mit festem Zufall. Am Ende steht der Vergleich mit damals
   (`compareGames`). Zählt nicht in Statistik und Rangliste.
   Die anderen sechs Spiele speichern in `src/games/saved` dasselbe in einem gemeinsamen Format (`GameHand`, immer so gedreht, dass

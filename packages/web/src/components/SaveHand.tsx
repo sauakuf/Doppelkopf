@@ -1,32 +1,64 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AnyGame } from '../games/saved/types';
-import { handsAccount, saveHand } from '../saved-hands-store';
+import { anySaved, handsAccount, removeHand, saveHand, savedId } from '../saved-hands-store';
 
-/** Knopf nach dem Spiel: das genaue Spiel merken, um es später noch einmal zu spielen. */
+/** Knopf nach dem Spiel: das genaue Spiel merken, um es später noch einmal zu spielen. Noch einmal tippen nimmt es wieder heraus. */
 export function SaveHandButton({ game }: { game: () => AnyGame | Promise<AnyGame> }) {
-  const [state, setState] = useState<'neu' | 'läuft' | 'fertig'>('neu');
+  /** Kennung des gespeicherten Blatts; null: nicht gespeichert. */
+  const [id, setId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const save = async () => {
-    setState('läuft');
+  const [failed, setFailed] = useState(false);
+  const touched = useRef(false);
+  const noteRef = useRef<HTMLSpanElement>(null);
+
+  // Schon gespeichert, etwa beim zweiten Blick auf dieselbe Abrechnung?
+  useEffect(() => {
+    if (!anySaved()) return;
+    let open = true;
+    void (async () => savedId(await game()))().then(
+      (found) => open && !touched.current && setId(found),
+      () => {}, // Lässt sich nicht speichern: Das sagt der Knopf beim Tippen.
+    );
+    return () => void (open = false);
+  }, []);
+
+  // Der Hinweis steht unter den Knöpfen, auf dem Handy vielleicht außerhalb des Bildes. Eine Fehlermeldung muss man sehen.
+  useEffect(() => {
+    if (failed) noteRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [failed, note]);
+
+  const toggle = async () => {
+    touched.current = true;
+    setBusy(true);
+    setFailed(false);
     try {
-      const { where, error } = await saveHand(await game());
-      const place = where === 'server' ? 'Auf dem Server gespeichert' : handsAccount() ? `Vorerst auf diesem Gerät gespeichert (${error ?? 'Server nicht erreichbar'})` : 'Auf diesem Gerät gespeichert';
-      setNote(`${place}. Nochmal spielen: Zahnrad → „Gespeicherte Blätter“.`);
-      setState('fertig');
+      if (id) {
+        const tries = await removeHand(id);
+        setId(null);
+        setNote(`Blatt entfernt.${tries ? ' Tippst du gleich noch einmal, ist es mit allen Versuchen wieder da.' : ''}`);
+      } else {
+        const { id: now, where, error } = await saveHand(await game());
+        const place = where === 'server' ? 'Auf dem Server gespeichert' : handsAccount() ? `Vorerst auf diesem Gerät gespeichert (${error ?? 'Server nicht erreichbar'})` : 'Auf diesem Gerät gespeichert';
+        setId(now);
+        setNote(`${place}. Nochmal spielen: Zahnrad → „Gespeicherte Blätter“. Noch einmal tippen entfernt es wieder.`);
+      }
     } catch (e) {
       setNote((e as Error).message);
-      setState('neu');
+      setFailed(true);
     }
+    setBusy(false);
   };
   return (
     <>
       {note && (
-        <span className="small save-note" role="status">
+        <span ref={noteRef} className="small save-note" role="status">
           {note}
         </span>
       )}
-      <button disabled={state !== 'neu'} onClick={() => void save()}>
-        {state === 'fertig' ? 'Blatt gespeichert ✓' : 'Blatt speichern'}
+      <button className="save-hand" aria-pressed={!!id} disabled={busy} onClick={() => void toggle()}>
+        <span aria-hidden={!id || undefined}>Blatt gespeichert ✓</span>
+        <span aria-hidden={!!id || undefined}>Blatt speichern</span>
       </button>
     </>
   );
