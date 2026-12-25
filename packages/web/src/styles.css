@@ -1728,7 +1728,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .siegel .party b { width: 34px; height: 34px; font-size: 0.9375rem; }
   .schild .seat-body { padding: 3px 8px; }
   :is(.opp.left, .opp.right) .pty .seat-body { flex-direction: column; max-width: 100%; }
-  :is(.opp.left, .opp.right) .schild .seat-body { padding: 3px 4px; }
+  :is(.opp.left, .opp.right) .schild .seat-body { padding: 3px 2px; }
   :is(.opp.left, .opp.right) .schild .party { padding: 3px 0; }
   :is(.opp.left, .opp.right) .schild .party b { font-size: min(1rem, 3.9vw); }
   :is([data-profile='farbenblind'], [data-profile='kontrast']) :is(.opp.left, .opp.right) .schild .party b { font-size: min(0.875rem, 3.5vw); }
@@ -1737,6 +1737,17 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   :is(.opp.left, .opp.right) .seatinfo.pty.siegel { flex-flow: column nowrap; gap: 2px; margin-top: 16px; padding: 0 4px 4px; border-radius: 12px; }
   :is(.opp.left, .opp.right) .siegel .party { flex-direction: column; margin: -17px 0 0; }
   :is(.opp.left, .opp.right) .siegel .party small { margin: -5px 0 0; padding: 6px 5px 1px; border-radius: 0 0 8px 8px; }
+}
+
+/* Handy quer: Die Ansagenliste liegt oben über dem linken Gegner, seine Partei steht deshalb unten am Schild. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .opp.left .seatinfo.pty:is(.schild, .siegel) { flex-direction: column-reverse; }
+  .opp.left .schild .party { border-bottom: 0; border-top: 2px solid var(--p); }
+  .opp.left .schild.offen .party { border-top-style: dashed; }
+  .opp.left .schild.said .party { border-radius: 0 0 9px 9px; }
+  .opp.left .seatinfo.pty.siegel { margin: 0; padding: 4px; }
+  .opp.left .siegel .party { flex-direction: row; margin: 0; }
+  .opp.left .siegel .party small { margin: 0 0 0 -8px; padding: 2px 7px 2px 12px; border-radius: 0 999px 999px 0; }
 }
 
 /* Vorschau in den Einstellungen */
