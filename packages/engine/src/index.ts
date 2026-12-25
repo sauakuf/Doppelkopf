@@ -9,6 +9,7 @@ export * from './session.js';
 export * from './settings.js';
 export * from './bot.js';
 export * from './simple-bot.js';
+export { soloValue } from './solo-value.js';
 export * from './smart-bot.js';
 export { soloEstimate, gameEstimate, gamePoints, partyEyesSamples, partyWinChance, openPlayoutEyes, partnerSignals, sampleDeals, soloGroup, type SoloGroup, type PimcOptions } from './pimc.js';
 export * from './stats.js';

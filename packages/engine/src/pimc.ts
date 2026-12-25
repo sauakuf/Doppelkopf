@@ -4,6 +4,7 @@ import { applyAction, createGame, legalReservations, tricksPerGame, trumpScheme 
 import { type SoloKind, type TrumpScheme, cardPower, isKaroAss, isKreuzBube, isKreuzDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex } from './rules.js';
 import { goalEyes, isSoloScoring, partyLevel } from './scoring.js';
 import { knownParty } from './simple-bot.js';
+import { soloForced, soloValue } from './solo-value.js';
 import { type GameState, type Party, type Play, SCHWEIN_LEVELS, SEATS, type Schwein, type Seat, allPlays, allTricks, nextSeat } from './types.js';
 
 /**
@@ -320,6 +321,9 @@ interface ArmutKnowledge {
 const ARMUT_PARTNER_TRUMPS = 7;
 /** Versuche, eine Verteilung mit starkem Mitnehmer zu ziehen, bevor auch ein schwächerer gilt. */
 const ARMUT_TRIES = 12;
+/** Ab diesem Wert (`soloValue`) gibt eine Hand ein Solo her, und so viele Versuche, eine solche zu ziehen. */
+const SOLO_MIN_VALUE = 8;
+const SOLO_TRIES = 12;
 
 /**
  * Tischwissen bei der Armut. Unbeteiligte wissen nur, ob mit Trumpf zurückgegeben wurde (falls angezeigt; bei
@@ -419,7 +423,7 @@ function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
 /** Verteilt die unbekannten Karten passend zum Tischwissen; null, wenn es nicht aufgeht. */
 function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number): Card[][] | null {
   const a = ctx.armut;
-  if (!a) return dealUnseen(state, seat, ctx, null, rng);
+  if (!a) return dealAgainstSolo(state, seat, ctx, rng) ?? dealUnseen(state, seat, ctx, null, rng);
   let weak: Card[][] | null = null;
   for (let i = 0; i < ARMUT_TRIES; i++) {
     const hands = dealUnseen(state, seat, ctx, a, rng);
@@ -429,6 +433,25 @@ function sampleHands(state: GameState, seat: Seat, ctx: Ctx, rng: () => number):
   }
   // Geht es so nie auf (etwa weil mehr Trümpfe zurückkamen als angenommen), zählt die Armut nicht.
   return weak ?? dealUnseen(state, seat, ctx, null, rng);
+}
+
+/**
+ * Gegen ein Solo: Wer eins ansagt, hat meist ein Blatt dafür. Aus mehreren Verteilungen gilt die erste, in der
+ * die Hand des Solisten (samt gespielter Karten) das Solo hergibt, sonst die mit der besten Solohand.
+ */
+function dealAgainstSolo(state: GameState, seat: Seat, ctx: Ctx, rng: () => number): Card[][] | null {
+  const c = state.contract;
+  if (c?.type !== 'solo' || c.soloist === seat || soloForced(state)) return null;
+  const played = allPlays(state).filter((p) => p.seat === c.soloist).map((p) => p.card);
+  let best: { hands: Card[][]; v: number } | null = null;
+  for (let i = 0; i < SOLO_TRIES; i++) {
+    const hands = dealUnseen(state, seat, ctx, null, rng);
+    if (!hands) continue;
+    const v = soloValue([...hands[c.soloist]!, ...played], c.kind);
+    if (v >= SOLO_MIN_VALUE) return hands;
+    if (!best || v > best.v) best = { hands, v };
+  }
+  return best?.hands ?? null;
 }
 
 function dealUnseen(state: GameState, seat: Seat, ctx: Ctx, armut: ArmutKnowledge | null, rng: () => number): Card[][] | null {

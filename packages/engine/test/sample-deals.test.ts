@@ -20,7 +20,9 @@ function damenSolo(): GameState {
 
 describe('Probeverteilungen im Solo', () => {
   it('wer Trumpf nicht bedient hat, bekommt keinen; die übrigen Trümpfe verteilen sich gleichmäßig', () => {
-    const s = damenSolo();
+    // Vorgeführt: Dann wird beim Solisten kein starkes Blatt angenommen und nur die Verteilung zählt.
+    const solo = damenSolo();
+    const s = { ...solo, contract: { ...solo.contract, vorgefuehrt: true } } as GameState;
     const mean = (deals: Card[][][], seat: Seat) => deals.reduce((a, d) => a + trumps(d[seat]!), 0) / deals.length;
     const deals = sampleDeals(s, 1, 3000, createRng(1));
     expect(deals).toHaveLength(3000);
@@ -40,6 +42,13 @@ describe('Probeverteilungen im Solo', () => {
     }
     expect(Math.abs(mean(deals, 0) - mean(exact, 0))).toBeLessThan(0.15);
     expect(Math.abs(mean(deals, 3) - mean(exact, 3))).toBeLessThan(0.15);
+  });
+
+  it('beim freiwilligen Solo hat der Solist meist mehr Trümpfe als ein zufälliger Mitspieler', () => {
+    const deals = sampleDeals(damenSolo(), 1, 300, createRng(4));
+    const sum = (seat: Seat) => deals.reduce((a, d) => a + trumps(d[seat]!), 0);
+    expect(deals).toHaveLength(300);
+    expect(sum(0)).toBeGreaterThan(sum(3) * 1.3);
   });
 
   it('jede Karte liegt genau einmal bei jemandem', () => {
