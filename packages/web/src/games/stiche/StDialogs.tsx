@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { type Course, type Rules, type Scoring, BOT_LEVELS, MAX_PLAYERS, MIN_PLAYERS, SCORINGS, TOP_CARDS, coursePlan, topCards } from '@doppelkopf/stiche-engine';
 import { Dialog } from '../../components/Dialog';
 import { RematchCheck } from '../../components/Rematch';
+import { RuleSetBar } from '../../components/RuleSetBar';
 import { Check, Select, labelled } from '../../components/Field';
 import { signed } from '../../format';
 import { LEVEL_LABEL, points } from './StBoard';
 import { StRulesText } from './StRules';
-import { type StOptions, type StTable, loadOptions, saveOptions } from './st-table';
+import { type StOptions, type StTable, loadOptions, sanitizeOptions, saveOptions } from './st-table';
 
 const SCORING_LABEL: Record<Scoring, string> = {
   genau: 'Nur genau zählt (10 + Stiche, sonst 0)',
@@ -18,6 +19,12 @@ const SCORING_LABEL: Record<Scoring, string> = {
 const courseLabel = (c: Course, top: number): string => {
   const n = coursePlan(c, top).length;
   return c === 'hoch' ? `1 bis ${top} (${n} Spiele)` : c === 'runter' ? `${top} bis 1 (${n} Spiele)` : `1 bis ${top} und zurück (${n} Spiele)`;
+};
+
+/** Was ein eigenes Regelset festhält: Ablauf, Karten und Regeln, aber nicht Plätze und Computer. */
+const rulesForSet = (raw: unknown): Pick<StOptions, 'course' | 'top' | 'rules'> => {
+  const { course, top, rules } = sanitizeOptions(raw);
+  return { course, top, rules };
 };
 
 /** Einstellungen einer Partie, gleich für „Neue Partie“ und den Online-Warteraum. `humans`: Menschen am Tisch. */
@@ -39,6 +46,7 @@ export function OptionsFields({ o, humans = 1, onChange }: { o: StOptions; human
           <Select value={o.level} options={labelled(BOT_LEVELS, LEVEL_LABEL)} onChange={(level) => set({ level })} />
         </label>
       )}
+      <RuleSetBar game="stiche" rules={o} clean={rulesForSet} onApply={set} />
       <label className="field">
         Meiste Karten je Spieler
         <Select value={o.top} options={TOP_CARDS.map((n) => [n, topCards(n, seats) < n ? `${topCards(n, seats)} (mehr gibt das Blatt nicht her)` : String(n)])} onChange={(n) => set({ top: n })} />

@@ -40,8 +40,8 @@ export async function playUntil(page: Page, done: () => Promise<boolean>, maxSte
     }
     const card = page.locator('button.card.playable').first();
     if (await card.isVisible().catch(() => false)) {
-      // Über die Tastatur legen: auf dem Handy überdecken sich die Karten im Fächer.
-      await card.focus().catch(() => undefined);
+      // Über die Tastatur legen: auf dem Handy überdecken sich die Karten im Fächer. Die letzte Karte kann gerade verschwinden.
+      await card.focus({ timeout: 2000 }).catch(() => undefined);
       await page.keyboard.press('Enter').catch(() => undefined);
       continue;
     }
@@ -66,7 +66,7 @@ export async function playSkat(page: Page, done: () => Promise<boolean>, maxStep
     }
     const card = page.locator('.skat-hand button.card.playable, .stacks.mine button.card.playable').first();
     if (await card.isVisible().catch(() => false)) {
-      await card.focus().catch(() => undefined);
+      await card.focus({ timeout: 2000 }).catch(() => undefined);
       await page.keyboard.press('Enter').catch(() => undefined);
       continue;
     }

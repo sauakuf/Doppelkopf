@@ -16,11 +16,13 @@ import {
 } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { RematchCheck } from '../../components/Rematch';
+import { RuleSetBar } from '../../components/RuleSetBar';
 import { Check, Select, labelled, setAt } from '../../components/Field';
 import { readJson, writeJson } from '../../storage';
 import { WinLimit, WinLimitReference } from './WinLimit';
 import { BAUERN_GAMES, BOT_NAMES, type SkatTableOptions } from './skat-table';
-import { sanitizeSkatLevel } from './skat-online';
+import { sanitizeBauernRules } from './bauern-online';
+import { sanitizeSkatLevel, sanitizeSkatRules } from './skat-online';
 
 /** Tischformen zur Auswahl. */
 const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = [
@@ -122,7 +124,7 @@ export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { varia
           </button>
         ))}
       </div>
-      {!preset && <p className="small">Eigene Regeln (Hausregeln).</p>}
+      <RuleSetBar game="skat" rules={rules} clean={sanitizeSkatRules} onApply={onChange} />
       {variant === 'fuenf-alle-spielen' && (
         <>
           <h4 className="sub">Partner</h4>
@@ -263,6 +265,7 @@ export function BauernRulesEditor({ rules, onChange }: { rules: BauernRules; onC
   const set = (p: Partial<BauernRules>) => onChange({ ...rules, ...p });
   return (
     <>
+      <RuleSetBar game="bauernskat" rules={rules} clean={sanitizeBauernRules} onApply={onChange} />
       <label className="field">
         Wertung
         <Select value={rules.scoring} options={[['spielwert', 'Spielwert wie beim Skat'], ['einfach', 'Einfach (2, 3 oder 4 Punkte)']]} onChange={(scoring) => set({ scoring })} />

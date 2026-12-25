@@ -6,6 +6,7 @@ import { saveAccount } from '../src/account';
 import { skatPrefsStore } from '../src/games/skat/skat-prefs';
 import { lookStore } from '../src/look';
 import { prefsStore } from '../src/prefs';
+import { addRuleSet, changeRuleSet, removeRuleSet, ruleSetStore } from '../src/rule-sets';
 import { setSyncOptions, syncOptions, syncSettings } from '../src/settings-sync';
 
 const SERVER = 'https://spiel.example';
@@ -163,6 +164,66 @@ describe('Einstellungen über das Spielerkonto', () => {
     expect(settings.sync(id, {}).data['prefs.theme']).toBe('marmor');
   });
 
+  const sets = (game: 'doppelkopf' | 'skat' = 'skat') => ruleSetStore(game).get().map((x) => `${x.n} ${x.name}`);
+
+  it('eigene Regelsets: beide Geräte legen eines an, umbenennen und löschen kommen überall an', async () => {
+    const till = await account('Till');
+    on('handy');
+    till();
+    addRuleSet('skat', 'Kneipe Müller', { ramsch: true });
+    addRuleSet('doppelkopf', 'Freitag', { bock: true });
+    await syncSettings();
+    on('laptop');
+    // Vor dem ersten Anmelden angelegt, mit derselben Nummer: Es geht nichts verloren.
+    const mine = addRuleSet('skat', 'Turnier', { ramsch: false });
+    till();
+    await syncSettings();
+    expect(sets().map((x) => x.slice(2)).sort()).toEqual(['Kneipe Müller', 'Turnier']);
+    expect(ruleSetStore('skat').get().map((x) => x.n)).toEqual([1, 2]);
+    expect(sets('doppelkopf')).toEqual(['1 Freitag']);
+    changeRuleSet('skat', mine.id, { name: 'Verein' });
+    removeRuleSet('doppelkopf', ruleSetStore('doppelkopf').get()[0]!.id);
+    await syncSettings();
+    const laptop = sets();
+    on('handy');
+    await syncSettings();
+    expect(sets()).toEqual(laptop);
+    expect(sets('doppelkopf')).toEqual([]);
+    // Und es bleibt dabei: nichts kommt zurück, nichts wird noch einmal geschickt.
+    await syncSettings();
+    expect(requests.at(-1)).toEqual({});
+    on('laptop');
+    await syncSettings();
+    expect(sets()).toEqual(laptop);
+    expect(sets('doppelkopf')).toEqual([]);
+  });
+
+  it('eigene Regelsets: ohne Verbindung und während der Anfrage gelöscht bleiben sie gelöscht', async () => {
+    const till = await account('Till');
+    on('handy');
+    till();
+    const a = addRuleSet('skat', 'A', { ramsch: true });
+    const b = addRuleSet('skat', 'B', { ramsch: false });
+    await syncSettings();
+    online = false;
+    removeRuleSet('skat', a.id);
+    await syncSettings();
+    online = true;
+    await syncSettings();
+    expect(sets()).toEqual(['2 B']);
+    during = () => {
+      during = null;
+      removeRuleSet('skat', b.id);
+    };
+    await syncSettings();
+    expect(sets()).toEqual([]);
+    await syncSettings();
+    on('laptop');
+    till();
+    await syncSettings();
+    expect(sets()).toEqual([]);
+  });
+
   it('ausgeschaltet bleibt das Gerät für sich', async () => {
     const till = await account('Till');
     on('handy');
@@ -186,7 +247,7 @@ describe('Einstellungen über das Spielerkonto', () => {
   it('der Server nimmt nur ordentliche Einstellungen und nicht beliebig viel', async () => {
     const { secret } = await league.createAccount('Till');
     await expect(league.handle('einstellungen', { secret, changes: { '__proto__ x': 1 } })).rejects.toMatchObject({ status: 400 });
-    await expect(league.handle('einstellungen', { secret, changes: { 'prefs.x': 'x'.repeat(30_000) } })).rejects.toMatchObject({ status: 413 });
+    await expect(league.handle('einstellungen', { secret, changes: { 'prefs.x': 'x'.repeat(120_000) } })).rejects.toMatchObject({ status: 413 });
     await expect(league.handle('einstellungen', { secret: 'FALSCH123456' })).rejects.toMatchObject({ status: 401 });
   });
 });

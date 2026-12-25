@@ -46,6 +46,12 @@ sich dort geändert hat, je Einstellung gilt die letzte Änderung. Meldet sich e
 Benachrichtigungen und Datenschutz, dazu Schrift- und Kartengröße, Tisch und Handkarten, wenn man sie nicht mit abgleicht. Neue Felder in `Prefs`
 und `SkatPrefs` gehen von selbst mit; was am Gerät hängt, gehört in `NEVER` oder `SIZES`.
 
+**Eigene Hausregel-Sets** (`src/rule-sets.ts`, `components/RuleSetBar.tsx`): In jedem Spiel lassen sich die Regeln unter einem Namen speichern
+(höchstens 20 je Spiel) und bei „Neue Runde“ und im Warteraum mit einem Tipp übernehmen, danach auch überschreiben, umbenennen und löschen. Am
+Stammtisch schlägt ein Tipp das Set zur Abstimmung vor (`withRuleSet`), sein Name steht dann beim Tisch (`rulesName` in `TableSetup`). Ein Set
+enthält nur Regeln, keine Runden, Plätze oder Computer. Mit Spielerkonto gehen die Sets einzeln mit den Einstellungen mit
+(`regeln.<Spiel>.<Kennung>`). Ein neues Spiel bindet `RuleSetBar` mit seiner Prüffunktion für die Regeln ein.
+
 **Zeitlimit, Tipps und Revanche in den Spielen neben Doppelkopf**: Online stellt der Gastgeber im Warteraum ein Zeitlimit je Zug
 ein (`games/table-extras.ts`, `moveTime`, Standard aus). Danach zieht der Computer einmal (`TableHost.onTimeout`), sagt für einen
 Menschen aber nie Kontra; allein gegen Computer läuft keine Uhr. „💡 Tipp“ gibt es auch in Bauernskat, Mau-Mau und Schwimmen
@@ -377,7 +383,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - `src/tutorial.ts`, `src/components/Tutorial.tsx` – Tutorial für Neulinge: Lektionen zu Karten, Augen,
   Trümpfen, Stich und Parteien; Übungsspiel 1 mit festem Blatt, offenen Karten und Tipps (Vorschlag
   leuchtet); Sonderregeln und ein Lehrbeispiel zu Fuchs und Karlchen; Übungsspiel 2 mit Sonderpunkten
-  und Warnungen. Wird beim ersten Besuch angeboten, später über „Tutorial“ in der Kopfleiste.
+  und Warnungen; Kapitel „Sonderspiele“ (`src/components/SpecialGames.tsx`): Vorbehalt, Hochzeit, Armut, Solo, Schweine und
+  Aufgaben „Was meldest du?“ (`src/special-quiz.ts`, geprüft mit der Spiellogik), auch einzeln über „Lernen und üben“. Wird beim ersten Besuch angeboten, später über „Tutorial“ in der Kopfleiste.
 - `src/components/StatsView.tsx` (Engine: `src/stats.ts`) – persönliche Statistik aus den Spielberichten: Spiele,
   Siege, Punkte, Spiele mit eigener Ansage bzw. Absage und wie oft sie schiefgingen, „Mitgezogen“/„Runtergezogen“
   (Punkte der Partner, wenn der Spieler für seine Partei als Erster angesagt hat). Filter nach Spielart: Normalspiel,
@@ -562,10 +569,6 @@ npm run typecheck
 npm run e2e -w @doppelkopf/web  # Browser-Tests mit Playwright (Desktop und Handy), vorher: npx playwright install chromium
 npm run coverage  # Testabdeckung (Spiellogik ~99 %, Oberfläche ~77 % der Anweisungen)
 ```
-
-## Offene Ideen
-
-- **Tutorial:** Vorbehalte (Hochzeit, Armut, Solo, Schweine) ausführlicher erklären.
 
 ## Android- und iOS-App (Capacitor)
 

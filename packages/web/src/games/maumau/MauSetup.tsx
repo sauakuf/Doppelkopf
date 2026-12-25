@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { RematchCheck } from '../../components/Rematch';
+import { RuleSetBar } from '../../components/RuleSetBar';
 import { Check, Select, labelled } from '../../components/Field';
 import { readJson, writeJson } from '../../storage';
 import { useSkatPrefs } from '../skat/skat-prefs';
 import { MauRulesText } from './MauRulesHelp';
 import { MAU_HANDS, MAU_PLAYERS, type MauRules, mauPacks } from './engine';
 import { type MauLevel, MAU_LEVELS } from './bot';
-import { type MauOptions, MAU_GAMES, sanitizeMauOptions } from './mau-table';
+import { type MauOptions, MAU_GAMES, sanitizeMauOptions, sanitizeMauRules } from './mau-table';
 
 export const MAU_LEVEL_LABEL: Record<MauLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer', profi: 'Profi' };
 
@@ -41,6 +42,7 @@ export function MauOptionsFields({ o, humans, onChange }: { o: MauOptions; human
         <Select value={o.games} options={MAU_GAMES.map((n) => [n, n === 0 ? 'ohne Ende' : String(n)])} onChange={(games) => set({ games })} />
       </label>
       <h3 className="sub">Regeln</h3>
+      <RuleSetBar game="maumau" rules={r} clean={sanitizeMauRules} onApply={(rules) => set({ rules })} />
       <p className="small">7: zwei Karten ziehen. 8: aussetzen. Bube: Farbe wünschen.</p>
       <label className="field">
         Karten je Spieler

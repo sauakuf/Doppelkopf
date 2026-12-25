@@ -2,11 +2,12 @@
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { RematchCheck } from '../../components/Rematch';
+import { RuleSetBar } from '../../components/RuleSetBar';
 import { Check, Select, labelled } from '../../components/Field';
 import { type Level, type Rules, BOT_LEVELS, LIVES, PLAYER_RANGE } from './engine';
 import { useSkatPrefs } from '../skat/skat-prefs';
 import { SchwimmenRulesText } from './SchwimmenRules';
-import { type Setup, loadSetup, saveSetup } from './table';
+import { type Setup, loadSetup, sanitizeRules, saveSetup } from './table';
 
 export const LEVEL_LABEL: Record<Level, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister', profi: 'Großmeister' };
 
@@ -28,6 +29,7 @@ export function SetupFields({ o, onChange, humans = 1 }: { o: Setup; onChange: (
         </label>
       )}
       <h3 className="sub">Regeln</h3>
+      <RuleSetBar game="schwimmen" rules={o.rules} clean={sanitizeRules} onApply={rules} />
       <label className="field">
         Leben
         <Select value={o.rules.lives} options={LIVES.map((n) => [n, `${n}, danach schwimmt man`])} onChange={(lives) => rules({ lives })} />

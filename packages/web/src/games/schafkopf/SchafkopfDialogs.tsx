@@ -4,12 +4,13 @@ import { parseCardId } from '@doppelkopf/skat-engine';
 import { type RuleSet, type SchafkopfLevel, type SessionState, PLAYERS, SCHAFKOPF_LEVELS } from '@doppelkopf/schafkopf-engine';
 import { Dialog } from '../../components/Dialog';
 import { RematchCheck } from '../../components/Rematch';
+import { RuleSetBar } from '../../components/RuleSetBar';
 import { Check, Select, labelled, setAt } from '../../components/Field';
 import { signed } from '../../format';
 import type { SkatDeck } from '../skat/cards';
 import { CardImg } from './SchafkopfScreen';
 import { LEVEL_LABEL, LEVEL_TEXT, cardLabel, contractLabel, highNames } from './labels';
-import { ROUND_CHOICES, type SchafkopfOptions, loadSetup, saveSetup } from './table';
+import { ROUND_CHOICES, type SchafkopfOptions, loadSetup, sanitizeRules, saveSetup } from './table';
 
 export const LevelSelect = ({ level, onChange }: { level: SchafkopfLevel; onChange: (l: SchafkopfLevel) => void }) => <Select value={level} options={labelled(SCHAFKOPF_LEVELS, LEVEL_LABEL)} onChange={onChange} />;
 
@@ -26,6 +27,7 @@ export function RulesFields({ rules, onChange }: { rules: RuleSet; onChange: (r:
   const set = (p: Partial<RuleSet>) => onChange({ ...rules, ...p });
   return (
     <>
+      <RuleSetBar game="schafkopf" rules={rules} clean={sanitizeRules} onApply={onChange} />
       <label className="field">
         Wenn alle passen
         <Select value={rules.allPass} options={[['neu', 'neu geben'], ['ramsch', 'Ramsch spielen']]} onChange={(allPass) => set({ allPass })} />
