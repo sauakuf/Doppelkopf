@@ -16,10 +16,10 @@ const cardOf = (u: Unlock) => {
 
 /**
  * Kurze Einblendung „Erfolg freigeschaltet“ mit Klang, sobald eine Runde einen Erfolg bringt. Bei mehreren steht der
- * seltenste vorn. Sie nimmt keine Klicks an: Was darunter liegt, bleibt bedienbar. Karten zum Ansehen gibt es danach
- * über `NeueErfolge`. Gezählt wird erst nach der Runde, also verrät sie nichts, was am Tisch noch geheim ist.
+ * seltenste vorn. Antippen öffnet die Karten groß (`ErfolgDetail`), Karten aus früheren Spielen in `NeueErfolge`.
+ * Wer nicht tippt, findet sie am Spielende über `NeueErfolge`. Gezählt wird erst nach der Runde, also verrät sie nichts, was am Tisch noch geheim ist.
  */
-export function ErfolgToast({ viewing }: { /** Die Karten sind gerade offen: nichts davor einblenden. */ viewing: boolean }) {
+export function ErfolgToast({ viewing, onOpen }: { /** Die Karten sind gerade offen: nichts davor einblenden. */ viewing: boolean; onOpen: (what: 'neu' | string[]) => void }) {
   const [queue, setQueue] = useState<{ id: number; unlocks: Unlock[]; past: boolean }[]>([]);
   const { erfolgSound } = useContext(PrefsCtx);
   const ids = useRef(0);
@@ -42,16 +42,18 @@ export function ErfolgToast({ viewing }: { /** Die Karten sind gerade offen: nic
   }, [now?.id]);
   const top = now && cardOf(now.unlocks[0]!);
   const more = now ? now.unlocks.length - 1 : 0;
+  // Was noch auf seine Einblendung wartet, kommt beim Antippen gleich mit.
+  const show = () => now && onOpen(now.past ? 'neu' : [...new Set(queue.filter((x) => !x.past).flatMap((x) => x.unlocks.map((u) => u.id)))]);
   return (
     <div role="status">
       {now && top && (
-        <div className={`ek-toast r-${top.rarity}`} key={now.id}>
+        <button className={`ek-toast r-${top.rarity}`} key={now.id} onClick={show}>
           <ErfolgEmblem e={top.e} rarity={top.rarity} />
           <span className="ek-toast-text">
             {now.past ? (
               <>
                 <b>{more ? `${more + 1} Karten` : 'Eine Karte'} für deine Sammlung</b>
-                <span>Aus deinen bisherigen Spielen. Zu finden im Menü unter „Erfolge“.</span>
+                <span>Aus deinen bisherigen Spielen. Antippen zum Ansehen, sonst im Menü unter „Erfolge“.</span>
               </>
             ) : (
               <>
@@ -64,7 +66,10 @@ export function ErfolgToast({ viewing }: { /** Die Karten sind gerade offen: nic
               </>
             )}
           </span>
-        </div>
+          <span className="ek-toast-go" aria-hidden="true">
+            ›
+          </span>
+        </button>
       )}
     </div>
   );

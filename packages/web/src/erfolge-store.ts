@@ -96,10 +96,11 @@ export function onUnseen(f: () => void): () => void {
   return () => void seen.delete(f);
 }
 
-export function markSeen(): void {
+/** Karten gelten als angesehen: eine bestimmte oder alle. */
+export function markSeen(id?: string): void {
   const s = readErfolge();
-  if (!s?.unseen.length) return;
-  writeJson(KEY, { ...s, unseen: [] });
+  if (!s?.unseen.length || (id && !s.unseen.includes(id))) return;
+  writeJson(KEY, { ...s, unseen: id ? s.unseen.filter((x) => x !== id) : [] });
   seen.forEach((f) => f());
 }
 

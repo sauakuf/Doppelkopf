@@ -541,7 +541,7 @@ des Tages, nachgespielte Blätter und vom Computer vertretene Spiele (nur bei Do
 gesehene Runden (`useWatchLog`). Karten mit `hidden` stehen bis zur ersten Stufe nur als „???“ in der Sammlung.
 
 Gezählt wird erst, wenn eine Runde abgerechnet ist, die Einblendung „Erfolg freigeschaltet“ (`ErfolgToast`) verrät also nichts
-Geheimes. Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
+Geheimes. Antippen öffnet die Karte groß (`ErfolgDetail`). Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
 `src/erfolge-sound.ts` im Gerät; Schalter und Probehören stehen in den Einstellungen unter „Neue Erfolge“. Rahmen und Farben der
 Karten: `components/ErfolgEmblem.tsx`, die Wappenmotive: `components/erfolg-motifs.tsx` (je `id` eins, neue Erfolge brauchen dort
 auch eins).
