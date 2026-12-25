@@ -108,6 +108,10 @@ export interface Prefs {
   tableLayout: TableLayout;
   /** Doppelkopf: Re und Kontra als farbiges Namensschild oder als rundes Siegel am Namen. */
   partyStyle: PartyStyle;
+  /** Doppelkopf: Farbe des Scheins am Namen von dem, der am Zug ist. */
+  turnColor: TurnColor;
+  /** Die eigene Farbe dafür (#rrggbb), wenn `turnColor` „eigen“ ist. */
+  turnCustom: string;
   /** Karte mit zwei Tipps legen: der erste hebt sie an, der zweite legt sie. */
   confirmPlay: boolean;
   /** Kurz vibrieren, wenn du am Zug bist oder einen Stich bekommst (nur Handys, die das können). */
@@ -168,6 +172,15 @@ export const PARTY_STYLES: readonly { id: PartyStyle; name: string; text: string
   { id: 'siegel', name: 'Siegel', text: 'Runde Marke am Namen, Kontra kurz als „Ko“' },
 ];
 
+export type TurnColor = 'partei' | 'gelb' | 'eigen';
+export const TURN_COLORS: readonly { id: TurnColor; name: string; text: string }[] = [
+  { id: 'partei', name: 'Farbe der Partei', text: 'Re rot, Kontra blau, sonst wie der Tisch' },
+  { id: 'gelb', name: 'Sonnengelb', text: 'Für alle gleich' },
+  { id: 'eigen', name: 'Eigene Farbe', text: 'Für alle gleich, frei gewählt' },
+];
+/** Fester Farbwert für den Schein; null = Farbe der Partei. */
+export const turnColorOf = (p: Pick<Prefs, 'turnColor' | 'turnCustom'>, dark: boolean): string | null => (p.turnColor === 'eigen' ? p.turnCustom : p.turnColor === 'gelb' ? (dark ? '#ffd84a' : '#f5b800') : null);
+
 export type HandLayout = 'reihe' | 'gross' | 'zwei' | 'versetzt';
 export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string }[] = [
   { id: 'gross', name: 'Groß', text: 'Größere Karten, die nicht spielbaren rücken eng zusammen' },
@@ -179,7 +192,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -219,6 +232,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     handLayout: pick(r.handLayout, HAND_LAYOUTS.map((x) => x.id), d.handLayout),
     tableLayout: pick(r.tableLayout, TABLE_LAYOUTS.map((x) => x.id), d.tableLayout),
     partyStyle: pick(r.partyStyle, PARTY_STYLES.map((x) => x.id), d.partyStyle),
+    turnColor: pick(r.turnColor, TURN_COLORS.map((x) => x.id), d.turnColor),
+    turnCustom: typeof r.turnCustom === 'string' && /^#[0-9a-f]{6}$/i.test(r.turnCustom) ? r.turnCustom.toLowerCase() : d.turnCustom,
     confirmPlay: bool('confirmPlay'),
     tips: bool('tips'),
     tipsProfi: bool('tipsProfi'),
@@ -277,6 +292,9 @@ export function usePrefs() {
     if (prefs.colorProfile === 'kontrast') root.dataset.tone = 'dark';
     root.style.setProperty('--page', t.bg);
     root.style.setProperty('--accent', t.accent);
+    const turn = turnColorOf(prefs, root.dataset.tone === 'dark');
+    if (turn) root.style.setProperty('--turn-set', turn);
+    else root.style.removeProperty('--turn-set');
     const pageColor = prefs.colorProfile === 'kontrast' ? '#000000' : t.swatch;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pageColor);
     setFaviconColor(pageColor);

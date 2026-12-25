@@ -85,14 +85,14 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
   const { partyStyle } = useContext(PrefsCtx);
   // Während der Vorbehalte und beim Neugeben gibt es noch keine Parteien.
   const shown = g.phase !== 'reservations' && !!g.contract && g.contract.type !== 'geschmissen';
-  const party = partyOf(g, seat, table.human, isSpectator(table));
+  const party = shown ? partyOf(g, seat, table.human, isSpectator(table)) : null;
   // Am Namen steht nur die höchste Absage, sie schließt die früheren ein; alle stehen in der Liste „Ansagen“.
   const last = g.announcements.filter((a) => a.seat === seat).at(-1);
   const said = !!last;
   const call = last && { text: last.level === 're-kontra' ? '' : announcementLabel(last.level, last.party), order: orderOf(g, last) };
   return (
-    <div className={`seatinfo${active ? ' active' : ''}${shown ? ` ${partyClass(partyStyle, party, said)}` : ''}`}>
-      {shown && <PartyMark look={partyStyle} party={party} said={said} call={call} />}
+    <div className={`seatinfo${active ? ' active' : ''} ${partyClass(partyStyle, party, said)}`}>
+      {party && <PartyMark look={partyStyle} party={party} said={said} call={call} />}
       <span className="seat-body">
         <strong>{nameOf(table, seat)}</strong>
         <SeatEmoji player={table.next.seatPlayers[seat]} />

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
 import { SeatInfo } from '../src/components/Seats';
-import { DEFAULT_PREFS, type PartyStyle, sanitizePrefs } from '../src/prefs';
+import { DEFAULT_PREFS, type PartyStyle, sanitizePrefs, turnColorOf } from '../src/prefs';
 import { PrefsCtx } from '../src/prefs-context';
 import { type Table, actorOf, newTable } from '../src/useTable';
 
@@ -36,10 +36,15 @@ describe('Re und Kontra am Namen', () => {
     expect(html(before, me)).not.toContain('class="party"');
   });
 
-  it('eigene Partei umrandet, unbekannte Mitspieler mit Fragezeichen', () => {
+  it('eigene Partei umrandet, bei offener Partei weder Feld noch Fragezeichen', () => {
     const mine = html(table, me);
     expect(mine).toContain(`pty schild ${table.game.parties[me]}"`);
-    expect(html(table, other)).toContain('aria-label="Partei noch offen"');
+    for (const look of ['schild', 'siegel'] as const) {
+      const open = html(table, other, look);
+      expect(open).toContain(`pty ${look} offen`);
+      expect(open).not.toContain('class="party"');
+      expect(open).not.toContain('?');
+    }
   });
 
   it('nach der Ansage ausgefüllt, ohne Ausrufezeichen und nur mit der höchsten Absage', () => {
@@ -63,5 +68,12 @@ describe('Re und Kontra am Namen', () => {
     expect(sanitizePrefs({}).partyStyle).toBe('schild');
     expect(sanitizePrefs({ partyStyle: 'x' }).partyStyle).toBe('schild');
     expect(sanitizePrefs({ partyStyle: 'siegel' }).partyStyle).toBe('siegel');
+  });
+
+  it('Farbe für „am Zug“: Partei als Standard, Gelb je nach Tisch, eigene Farbe nur als gültiger Farbwert', () => {
+    expect(turnColorOf(sanitizePrefs({}), false)).toBeNull();
+    expect(turnColorOf(sanitizePrefs({ turnColor: 'gelb' }), false)).not.toBe(turnColorOf(sanitizePrefs({ turnColor: 'gelb' }), true));
+    expect(turnColorOf(sanitizePrefs({ turnColor: 'eigen', turnCustom: '#12AB34' }), false)).toBe('#12ab34');
+    expect(sanitizePrefs({ turnColor: 'eigen', turnCustom: 'red;x' }).turnCustom).toBe(DEFAULT_PREFS.turnCustom);
   });
 });

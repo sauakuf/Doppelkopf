@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { type Card } from '@doppelkopf/engine';
-import { type Prefs, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, PARTY_STYLES, TABLE_LAYOUTS } from '../prefs';
+import { type Prefs, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, PARTY_STYLES, TABLE_LAYOUTS, TURN_COLORS, turnColorOf } from '../prefs';
 import { REMINDER_SOUNDS, playReminderSound } from '../notify';
 import { RARITIES, RARITY_LABEL } from '../erfolge';
 import { playErfolgSound } from '../erfolge-sound';
@@ -262,7 +262,30 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
               </button>
             ))}
           </div>
-          <p className="small">Ausgefüllt heißt angesagt, nur umrandet heißt nicht angesagt. „?“ heißt noch offen.</p>
+          <p className="small">Ausgefüllt heißt angesagt, nur umrandet heißt nicht angesagt. Solange die Partei offen ist, steht nur der Name da.</p>
+        </>
+      ),
+    },
+    {
+      id: 'turnColor',
+      group: 'aussehen',
+      title: 'Farbe für „am Zug“',
+      keys: 'am zug dran reihe schein rand leuchten gelb gold eigene benutzerdefiniert farbe auswaehlen partei spieler name',
+      body: (
+        <>
+          <div className="choices three">
+            {TURN_COLORS.map((c) => (
+              <button key={c.id} className="choice" aria-pressed={prefs.turnColor === c.id} onClick={() => update({ turnColor: c.id })}>
+                <DemoParty look={prefs.partyStyle} turn={turnColorOf({ ...prefs, turnColor: c.id }, false)} />
+                <b>{c.name}</b>
+                <span className="small">{c.text}</span>
+              </button>
+            ))}
+          </div>
+          <label className="color-pick">
+            <input type="color" value={prefs.turnCustom} onChange={(e) => update({ turnColor: 'eigen', turnCustom: e.target.value })} />
+            Eigene Farbe aussuchen
+          </label>
         </>
       ),
     },
