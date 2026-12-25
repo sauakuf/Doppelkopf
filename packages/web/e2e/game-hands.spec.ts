@@ -24,7 +24,7 @@ async function step(page: Page, other: boolean): Promise<boolean> {
     page.getByRole('button', { name: 'Mau!' }),
     page.getByRole('group', { name: 'Farbe wünschen' }).getByRole('button', { name: 'Herz' }),
     page.locator('.bid-panel').getByRole('button', { name: /^(Passe|Weiter$)/ }),
-    page.locator('.declare-panel .row button').first(),
+    page.locator('.declare-panel .row button:enabled').first(),
     page.locator('.st-bids button:enabled, .bid-numbers button:enabled').first(),
     other ? cards.last() : cards.first(),
     page.locator('.mau-buttons').getByRole('button', { name: /ziehen$/ }),
