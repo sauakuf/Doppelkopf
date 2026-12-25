@@ -22,6 +22,7 @@ import { ErfolgeButton, OpenErfolge } from './components/ErfolgeButton';
 import { OpenProfile } from './components/ProfileButton';
 import { atTable } from './profile-store';
 import { NeueErfolge } from './components/NeueErfolge';
+import { ErfolgDetail } from './components/ErfolgDetail';
 import { ErfolgToast } from './components/ErfolgToast';
 import { OpenStammtische, StammtischButton } from './components/StammtischButton';
 import { OpenTurniere } from './components/TurnierContext';
@@ -86,7 +87,7 @@ export default function App() {
   useShowGame(!online ? game : online.kind === 'host' ? (online.game ?? 'doppelkopf') : null);
   const openTables = useCallback(() => setTablesOpen(true), []);
   const openTurniere = useCallback((id?: string) => setTurniere({ id }), []);
-  const [cardsOpen, openCards] = useState<'alle' | 'neu' | null>(null);
+  const [cardsOpen, openCards] = useState<'alle' | 'neu' | string[] | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const openProfile = useCallback(() => setProfileOpen(true), []);
   useEffect(() => atTable(online?.code ?? null), [online?.code]);
@@ -223,9 +224,10 @@ export default function App() {
           onSkip={() => setOfferOpen(false)}
         />
       )}
-      <ErfolgToast viewing={!!cardsOpen} />
+      <ErfolgToast viewing={!!cardsOpen} onOpen={openCards} />
       {cardsOpen === 'alle' && <Erfolge onClose={() => openCards(null)} />}
       {cardsOpen === 'neu' && <NeueErfolge onAll={() => openCards('alle')} onClose={() => openCards(null)} />}
+      {Array.isArray(cardsOpen) && <ErfolgDetail ids={cardsOpen} onAll={() => openCards('alle')} onClose={() => openCards(null)} />}
       {profileOpen && (
         <Profile
           onClose={() => setProfileOpen(false)}

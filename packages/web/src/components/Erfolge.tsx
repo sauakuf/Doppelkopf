@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ERFOLGE, type Erfolg, type ErfolgeData, GROUPS, RARITY_LABEL, reached } from '../erfolge';
+import { ERFOLGE, type Erfolg, GROUPS, reached } from '../erfolge';
 import { initErfolge } from '../erfolge-log';
 import { erfolgeAccount, loadErfolge, markSeen, syncErfolge } from '../erfolge-store';
-import { shortDateTime } from '../format';
 import { Dialog } from './Dialog';
 import { ErfolgCard } from './ErfolgCard';
+import { ErfolgStufen } from './ErfolgDetail';
 
 /** Sammlung der Erfolge: alle Karten, erreichte in Farbe; Antippen zeigt die Stufen. */
 export function Erfolge({ onClose }: { onClose: () => void }) {
@@ -28,7 +28,17 @@ export function Erfolge({ onClose }: { onClose: () => void }) {
   const d = state.data;
   // Noch versteckte Karten stehen am Ende für sich: Schon ihre Gruppe würde etwas verraten.
   const secret = (e: Erfolg) => !!e.hidden && !reached(d, e);
-  if (open) return <Detail e={open} d={d} onBack={() => setOpen(null)} />;
+  if (open)
+    return (
+      <Dialog title={open.name} onClose={() => setOpen(null)}>
+        <ErfolgStufen e={open} d={d} />
+        <div className="row end">
+          <button className="primary" onClick={() => setOpen(null)}>
+            Zurück zur Sammlung
+          </button>
+        </div>
+      </Dialog>
+    );
   const have = ERFOLGE.filter((e) => reached(d, e) > 0).length;
   return (
     <Dialog title="Erfolge" wide onClose={onClose}>
@@ -71,34 +81,6 @@ export function Erfolge({ onClose }: { onClose: () => void }) {
       <div className="row end sticky-foot">
         <button className="primary" onClick={onClose}>
           Schließen
-        </button>
-      </div>
-    </Dialog>
-  );
-}
-
-function Detail({ e, d, onBack }: { e: Erfolg; d: ErfolgeData; onBack: () => void }) {
-  return (
-    <Dialog title={e.name} onClose={onBack}>
-      <div className="ek-detail">
-        <ErfolgCard e={e} tier={reached(d, e) - 1} value={e.value(d)} />
-        <ul>
-          {e.tiers.map(([n, rarity], i) => {
-            const at = d.got[`${e.id}:${i}`];
-            return (
-              <li key={rarity} className={at === undefined ? '' : 'got'}>
-                <b className={`ek-chip r-${rarity}`}>{RARITY_LABEL[rarity]}</b>
-                <span>{e.text(n)}</span>
-                <span className="small">{at === undefined ? 'noch offen' : `erreicht ${shortDateTime(new Date(at).toISOString())}`}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      {e.note && <p className="small">{e.note}</p>}
-      <div className="row end">
-        <button className="primary" onClick={onBack}>
-          Zurück zur Sammlung
         </button>
       </div>
     </Dialog>

@@ -26,7 +26,7 @@ export function NeueErfolgeButton() {
 /** Die neuen Karten, eine nach der anderen aufgedeckt. */
 export function NeueErfolge({ onAll, onClose }: { onAll: () => void; onClose: () => void }) {
   const [cards] = useState(unseenCards);
-  useEffect(markSeen, []);
+  useEffect(() => markSeen(), []);
   return (
     <Dialog title={cards.length === 1 ? 'Neuer Erfolg' : 'Neue Erfolge'} wide onClose={onClose}>
       <ul className="ek-reveal">
