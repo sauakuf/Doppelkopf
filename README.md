@@ -44,6 +44,10 @@ jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useT
 **Re und Kontra am Namen** (`PartyMark.tsx`, Einstellung `partyStyle`): farbiges Namensschild (Standard) oder rundes Siegel. Ausgefüllt heißt angesagt,
 umrandet nicht angesagt, „?“ noch offen. Von mehreren Absagen steht nur die höchste am Namen, alle stehen in der Liste „Ansagen“.
 
+**Vorbehalte am Tisch** (`ReservationSummary.tsx`, `ReservationBadge` in `Seats.tsx`): Hat der Letzte gemeldet, ertönt ein Harfenakkord (mit dem Ton für
+Ansagen abschaltbar), und die Meldungen stehen bis zur ersten Karte, mindestens 5 Sekunden (`REVEAL_MS`), in der Tischmitte; Computer warten so lange.
+Danach behält jeder das ganze Spiel über sein Schild. Aufgedeckt wird nur der gespielte Vorbehalt, ein überstimmter bleibt „Vorbehalt“.
+
 **Einstellungen im Spielerkonto** (`src/settings-sync.ts`, Server: `server/settings.ts`, Anfrage `/liga/einstellungen`): Jedes Gerät schickt nur, was
 sich dort geändert hat, je Einstellung gilt die letzte Änderung. Meldet sich ein Gerät neu an, gilt der Stand des Kontos. Je Gerät bleiben Stimme,
 Benachrichtigungen und Datenschutz, dazu Schrift- und Kartengröße, Tisch und Handkarten, wenn man sie nicht mit abgleicht. Neue Felder in `Prefs`

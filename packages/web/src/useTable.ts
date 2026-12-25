@@ -13,7 +13,10 @@ import {
   advance,
   botAccusationOf,
   announcementTracker,
+  REVEAL_MS,
+  allDeclared,
   botDelay,
+  declaredTracker,
   gameKeyOf,
   LAST_CARD_MS,
   isComputerSeat,
@@ -36,6 +39,8 @@ export * from './table-logic';
 export interface TableOptions {
   /** Wie lange nach einer An- oder Absage niemand eine Karte legen darf (ms). */
   blockMs: number;
+  /** Nach der Vorbehaltsabfrage warten Computer `REVEAL_MS` mit der ersten Karte, solange die Übersicht steht. */
+  reveal?: boolean;
   /** Computergegner warten, z. B. solange ein Dialog offen ist. */
   paused: boolean;
   /** Spielstand speichern und beendete Runden archivieren (aus für das Tutorial). */
@@ -48,7 +53,7 @@ export interface TableOptions {
   script?: readonly GameAction[];
 }
 
-export function useTable(initial: () => Table, { blockMs, paused, persist = true, autoLastCard = true, botSeed, script }: TableOptions) {
+export function useTable(initial: () => Table, { blockMs, reveal = false, paused, persist = true, autoLastCard = true, botSeed, script }: TableOptions) {
   const [table, setTable] = useState<Table>(initial);
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
@@ -63,6 +68,12 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
   useEffect(() => {
     if (tracker.current(key, annCount) && blockMs > 0) setBlockUntil(Date.now() + blockMs);
   }, [key, annCount, blockMs]);
+  const [revealUntil, setRevealUntil] = useState(0);
+  const declared = useRef(declaredTracker());
+  const done = allDeclared(table.game);
+  useEffect(() => {
+    if (declared.current(key, done) && reveal) setRevealUntil(Date.now() + REVEAL_MS);
+  }, [key, done, reveal]);
 
   const act = useCallback((action: GameAction) => {
     setTable((t) => {
@@ -133,7 +144,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     const scripted = script && !paused && !hold ? scriptedMove(g, script, table.human) : null;
     if (scripted) {
       // Eine Ansage von damals, während man selbst dran ist, kommt sofort, damit man ihr nicht zuvorkommt.
-      const id = window.setTimeout(() => act(scripted), actor === table.human ? 0 : botDelay(g, speed, blockUntil, Date.now()));
+      const id = window.setTimeout(() => act(scripted), actor === table.human ? 0 : botDelay(g, speed, blockUntil, Date.now(), revealUntil));
       return () => window.clearTimeout(id);
     }
     // Hat ein Computer ein Falschbedienen bemerkt, ruft er zuerst (kurz nachdem die Karte liegt).
@@ -148,7 +159,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
     let cancelled = false;
     const cleanups: (() => void)[] = [];
     const wait = new Promise<void>((resolve) => {
-      const id = window.setTimeout(resolve, skipKey === key && isWatching(table) ? 0 : botDelay(g, speed, blockUntil, Date.now()));
+      const id = window.setTimeout(resolve, skipKey === key && isWatching(table) ? 0 : botDelay(g, speed, blockUntil, Date.now(), revealUntil));
       cleanups.push(() => window.clearTimeout(id));
     });
     void Promise.all([computeBotAction(g, actor, levelOf(table, actor), botSeed === undefined ? undefined : botSeed + g.actions.length * 7919), wait]).then(([action]) => {
@@ -158,7 +169,7 @@ export function useTable(initial: () => Table, { blockMs, paused, persist = true
       cancelled = true;
       cleanups.forEach((f) => f());
     };
-  }, [table, speed, act, blockUntil, paused, hold, skipKey, key, botSeed, script]);
+  }, [table, speed, act, blockUntil, revealUntil, paused, hold, skipKey, key, botSeed, script]);
 
   // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
   useEffect(() => {
