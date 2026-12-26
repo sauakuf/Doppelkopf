@@ -781,11 +781,13 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .strength-pick .choice { text-align: left; gap: 0; padding: 8px 12px; }
 .strength-scale { position: relative; margin: 14px 0; padding-left: 28px; }
 .strength-scale::before { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: rgba(34, 29, 20, 0.2); }
-.strength-range { position: absolute; left: 6px; width: 12px; border-radius: 6px; background: rgba(29, 85, 55, 0.4); }
+.strength-range { position: absolute; left: 4px; width: 16px; border-radius: 8px; background: #8fb39f; }
 .strength-dot { position: absolute; left: 2px; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; background: #1d5537; border: 3px solid var(--paper); }
 .strength-scale ol { list-style: none; margin: 0; padding: 0; }
 .strength-scale li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; height: 3rem; align-content: center; padding: 0 10px; border-radius: 8px; line-height: 1.15; }
-.strength-scale li[aria-current] { background: rgba(29, 85, 55, 0.1); }
+.strength-scale li.in-range { background: rgba(29, 85, 55, 0.12); border-radius: 0; }
+.strength-scale :not(.in-range) + .in-range, .strength-scale .in-range:first-child { border-radius: 8px 8px 0 0; }
+.strength-scale .in-range:not(:has(+ .in-range)) { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
 .strength-tag { padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.8125rem; font-weight: 700; }
 .strength-tag.mine { background: #1d5537; border-color: #1d5537; color: #f3ead7; }
 .accuracy.total { margin: 12px 0; } .accuracy.total table { width: 100%; border-collapse: collapse; margin: 6px 0; }

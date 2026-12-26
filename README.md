@@ -163,23 +163,27 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 
 ### Spielstärke einschätzen
 
-Statistik → „Einschätzung“ (`src/strength.ts`, `components/StrengthView.tsx`): Ab 30 gewerteten Doppelkopf-Spielen (`GAMES_NEEDED`) schätzt man
+Statistik → „Einschätzung“ (`src/strength.ts`, `components/StrengthView.tsx`): Ab 10 gewerteten Doppelkopf-Spielen (`GAMES_NEEDED`) schätzt man
 sich erst selbst ein, von „Schlechter als Random“ bis „Halbgott“, danach steht daneben, auf welcher Computerstufe man spielt, mit
-Unsicherheit. Grundlage ist die Genauigkeit der letzten 200 Spiele (`accuracyLog`), höchstens bis „Meister“: Der Halbgott kennt alle Karten
-und legt deshalb nur rund 67 % so gut wie der Meister. Noch einmal geht es nach 20 neuen Spielen. Alles bleibt auf dem Gerät.
+einem Bereich, in dem man zu 90 % liegt. Er rechnet nach jedem Spiel neu und wird dabei kleiner. Grundlage sind die letzten 200 Spiele
+(`accuracyLog`): Anteil der Karten so gut wie der Meister minus 0,1 je verlorenem Spielpunkt (`skill`). Gemessen wird höchstens bis
+„Meister“: Der Halbgott kennt alle Karten und legt deshalb nur rund 67 % so gut wie der Meister. Noch einmal selbst schätzen geht nach 20
+neuen Spielen. Alles bleibt auf dem Gerät.
 
-So oft trifft die Einschätzung genau die richtige Stufe (Random / Einsteiger / Geübt / Könner / Meister; Ziehungen aus 152 bzw. rund 650
-Spielen je Stufe gegen drei „Geübt“, Dezember 2026):
+So oft trifft die Einschätzung genau die richtige Stufe (Random / Einsteiger / Geübt / Könner / Meister; Ziehungen aus 300 bzw. beim Punktestand
+rund 650 Spielen je Stufe gegen drei „Geübt“, bei den ersten drei Spalten geeicht an der einen Hälfte der Blätter und geprüft an der anderen,
+Dezember 2026; Unterschiede von ein bis zwei Punkten im Schnitt sind Zufall):
 
-| Spiele | über die Genauigkeit | über den Punktestand |
-| --- | --- | --- |
-| 10 | 93 / 83 / 57 / 59 / 100 % | 67 / 27 / 18 / 9 / 54 % |
-| 30 | 100 / 98 / 67 / 72 / 100 % | 76 / 48 / 31 / 17 / 61 % |
-| 100 | 100 / 100 / 82 / 84 / 100 % | 90 / 78 / 50 / 28 / 68 % |
-| 1000 | alle 100 % | 100 / 100 / 72 / 67 / 93 % |
+| Spiele | Anteil guter Karten | verlorene Spielpunkte | Mischung (eingebaut) | Punktestand |
+| --- | --- | --- | --- | --- |
+| 10 | 94 / 84 / 52 / 62 / 100 % | 77 / 64 / 41 / 49 / 100 % | 92 / 80 / 56 / 60 / 100 % | 67 / 27 / 18 / 9 / 54 % |
+| 30 | 99 / 97 / 68 / 74 / 100 % | 90 / 85 / 59 / 63 / 100 % | 99 / 97 / 66 / 69 / 100 % | 76 / 48 / 31 / 17 / 61 % |
+| 100 | 100 / 100 / 79 / 74 / 100 % | 99 / 97 / 61 / 78 / 100 % | 100 / 100 / 72 / 83 / 100 % | 90 / 78 / 50 / 28 / 68 % |
 
-Mit 30 Spielen liegt die Genauigkeit praktisch nie mehr als eine Stufe daneben. Punkte schwanken je Spiel um etwa ±4, zwischen Geübt und Meister
-liegen aber nur 0,56 ± 0,15 Punkte je Spiel. Ändert sich der Meister, sind die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
+Die Mischung sortiert die Stufen also so gut wie der Anteil allein. Sie steht hier, weil sie mehr über die Punkte sagt: Je Spiel hängt der Anteil mit
+0,21 am Ergebnis gegenüber dem Meister auf demselben Blatt, die Mischung mit 0,28, die verlorenen Punkte allein mit 0,34 (Korrelation, 1200
+Spiele). Mehr als eine Stufe daneben liegt sie nach 10 Spielen in höchstens 1,3 % der Fälle, nach 30 praktisch nie. Ändert sich der Meister, sind
+die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
 
 ### Einstellbare Regeln (`RuleSet`, Standard in Klammern)
 
@@ -576,8 +580,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   mehr gebracht hätte, und ob das vom tatsächlichen Endergebnis aus eine Stufe wie „keine 90“ erreicht (`gainText`), und die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
   über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98; in den letzten fünf Stichen wie beim Meister genau, mit höchstens 160 Verteilungen) und jede Abweichung mit Sprung ins
   Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
-  alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
-  Stufe: Meister 97 % und 0,1 Punkte je Spiel, Schwer 84 % und 0,6, Mittel 81 % und 0,7, Leicht 68 % und 1,5, Unsicherheit etwa ± 1
+  alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 300 Spielen je
+  Stufe: Meister 98 % und 0,04 Punkte je Spiel, Schwer 84 % und 0,6, Mittel 81 % und 0,7, Leicht 68 % und 1,6, Unsicherheit etwa ± 1
   Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
   (`doppelkopf.accuracy.v2`). In der Abrechnung ist sie ein Dropdown unter „Was hätte ich besser spielen können?“.
 - Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
