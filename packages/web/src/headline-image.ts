@@ -100,7 +100,7 @@ export async function headlineImage(s: SessionState, now = new Date()): Promise<
   g.fillStyle = GREEN;
   g.fillRect(0, 0, W, 116);
   text('Doppelkopf', PAD, 78, `700 56px ${SERIF}`, '#d8b46a');
-  text(`${dayLabel(day)} · ${s.games.length} Spiele`, RIGHT, 74, `500 34px ${SANS}`, '#f3ead7', 'right');
+  text(`${dayLabel(day)} · ${s.games.length} Runden`, RIGHT, 74, `500 34px ${SANS}`, '#f3ead7', 'right');
 
   lines.forEach((l, i) => text(fitText(l, RIGHT - PAD, width(`700 ${size}px ${SERIF}`)), PAD, headTop + (i + 0.72) * lineH, `700 ${size}px ${SERIF}`));
   details.forEach((l, i) => text(l, PAD, detailTop + i * 50, detailFont, SOFT));

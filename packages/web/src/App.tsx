@@ -123,7 +123,7 @@ export default function App() {
   const switchBtn = <SwitchGameButton to="skat" onClick={() => setPickerOpen(true)} />;
   const menu = (
     <>
-      <button onClick={() => setSetupOpen(true)}>Neue Runde</button>
+      <button onClick={() => setSetupOpen(true)}>Neues Spiel</button>
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
       <StammtischButton />
       <DailyButton game="doppelkopf" />

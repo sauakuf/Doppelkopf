@@ -56,7 +56,7 @@ test.describe('Update-Hinweis', () => {
     await expect(hint).toBeVisible({ timeout: 30_000 });
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/update-${test.info().project.name}.png` });
     await Promise.all([page.waitForEvent('load'), hint.click()]);
-    await expect(page.locator('.info')).toContainText('Spiel 1 von');
+    await expect(page.locator('.info')).toContainText('Runde 1 von');
     await expect(hint).toHaveCount(0);
   });
 

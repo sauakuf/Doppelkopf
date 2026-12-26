@@ -199,7 +199,7 @@ export function PracticeSetup({ wish, blocked, error, onChange, onStart, onExit,
         Computergegner
         <LevelSelect level={wish.level} onChange={(level) => onChange({ ...wish, level })} />
       </label>
-      <p className="small">Es gelten die Regeln deiner letzten neuen Runde, ohne Pflichtsolo. Übungsspiele zählen nicht für Statistik und Erfolge.</p>
+      <p className="small">Es gelten die Regeln deines letzten neuen Spiels, ohne Pflichtsolo. Übungsspiele zählen nicht für Statistik und Erfolge.</p>
       {(error || why) && (
         <p className="small error" role="alert">
           {error || why}

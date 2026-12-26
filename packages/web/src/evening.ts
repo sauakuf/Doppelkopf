@@ -36,7 +36,7 @@ export function eveningCurve(s: SessionState): Curve {
       lines[p]!.push({ x, y: sum[p]!, note: n === null ? 'setzt aus' : formatPoints(n) });
     });
   };
-  s.games.forEach((g, i) => add(`Spiel ${i + 1}`, scoresOf(s, g)));
+  s.games.forEach((g, i) => add(`Runde ${i + 1}`, scoresOf(s, g)));
   const rest = s.totals.map((t, p) => roundPoints(t - sum[p]!));
   if (rest.some((n) => n !== 0)) add('Pflichtsolo-Ausgleich', rest);
   return { lines, xLabels };
@@ -118,14 +118,14 @@ export function turningText(t: TurningPoint, s: SessionState, name: (p: number) 
     const [p] = t.without;
     if (t.without.length > 1) {
       const names = t.without.map(name);
-      out.push(`Ohne dieses Spiel ${names.includes('Du') ? 'lägt' : 'lägen'} ${list(names.map((n) => (n === 'Du' ? 'du' : n)))} am Ende gleichauf vorn.`);
+      out.push(`Ohne diese Runde ${names.includes('Du') ? 'lägt' : 'lägen'} ${list(names.map((n) => (n === 'Du' ? 'du' : n)))} am Ende gleichauf vorn.`);
     } else {
       const shared = leaders(s.totals).includes(p!) ? 'allein ' : '';
-      out.push(`Ohne dieses Spiel ${verb(p!, 'hättest du', `hätte ${name(p!)}`)} den Abend ${shared}gewonnen.`);
+      out.push(`Ohne diese Runde ${verb(p!, 'hättest du', `hätte ${name(p!)}`)} den Abend ${shared}gewonnen.`);
     }
   }
   if (out.length < 2 && t.biggest) out.push('Der größte Ausschlag des Abends.');
-  if (!out.length) out.push(`${decimal(t.swing)} Punkte Unterschied in einem einzigen Spiel.`);
+  if (!out.length) out.push(`${decimal(t.swing)} Punkte Unterschied in einer einzigen Runde.`);
   return out.join(' ');
 }
 
@@ -242,27 +242,27 @@ const times = (n: number, one: string, many: string) => (n === 1 ? one : `${n} $
 const furthest = (f: Facts) => Math.max(f.high, -f.low);
 
 export const TITLES: readonly TitleRule[] = [
-  { id: 'zaungast', name: 'Zaungast', weight: 20, value: (f) => (f.games === 0 ? 1 : 0), detail: () => 'Heute kein Spiel mitgemacht' },
+  { id: 'zaungast', name: 'Zaungast', weight: 20, value: (f) => (f.games === 0 ? 1 : 0), detail: () => 'Heute keine Runde mitgemacht' },
   { id: 'solo', name: 'Solokönig', weight: 10, value: (f) => f.soloWon, detail: (f) => `${times(f.soloWon, 'Ein Solo', 'Soli')} gewonnen` },
   { id: 'fuchs', name: 'Fuchsschreck', weight: 10, value: (f) => f.foxes, detail: (f) => `${times(f.foxes, 'Einen Fuchs', 'Füchse')} gefangen` },
   { soft: true, id: 'comeback', name: 'Comeback des Abends', weight: 9, value: (f) => (f.low < 0 && f.final - f.low >= 8 ? f.final - f.low : 0), detail: (f) => `Von ${formatPoints(f.low)} noch auf ${formatPoints(f.final)} gekommen` },
-  { id: 'mutig', name: 'Der Mutige', weight: 9, value: (f) => (f.announced >= 2 ? f.announced : 0), detail: (f) => `In ${f.announced} Spielen angesagt, ${['keins', 'eins'][f.announcedWon] ?? f.announcedWon} davon gewonnen` },
-  { id: 'retter', name: 'Retter', weight: 9, value: (f) => (f.partneredWon >= 2 ? Math.max(0, 2 * f.partneredWon - f.partnered) : 0), detail: (f) => `Als Partner ${f.partneredWon} von ${f.partnered} Spielen gewonnen` },
+  { id: 'mutig', name: 'Der Mutige', weight: 9, value: (f) => (f.announced >= 2 ? f.announced : 0), detail: (f) => `In ${f.announced} Runden angesagt, ${['keine', 'eine'][f.announcedWon] ?? f.announcedWon} davon gewonnen` },
+  { id: 'retter', name: 'Retter', weight: 9, value: (f) => (f.partneredWon >= 2 ? Math.max(0, 2 * f.partneredWon - f.partnered) : 0), detail: (f) => `Als Partner ${f.partneredWon} von ${f.partnered} Runden gewonnen` },
   { soft: true, id: 'karlchen', name: 'Karlchens Liebling', weight: 9, value: (f) => f.karlchen, detail: (f) => `${f.karlchen === 1 ? 'Einmal' : `${f.karlchen}-mal`} mit Karlchen den letzten Stich geholt` },
   { soft: true, id: 'doppelkopf', name: 'Doppelkopf-Sammler', weight: 8, value: (f) => f.doppelkoepfe, detail: (f) => `${times(f.doppelkoepfe, 'Einen Doppelkopf', 'Doppelköpfe')} geholt` },
-  { soft: true, id: 'serie', name: 'Serientäter', weight: 8, value: (f) => (f.streak >= 3 ? f.streak : 0), detail: (f) => `${f.streak} Spiele in Folge gewonnen` },
+  { soft: true, id: 'serie', name: 'Serientäter', weight: 8, value: (f) => (f.streak >= 3 ? f.streak : 0), detail: (f) => `${f.streak} Runden in Folge gewonnen` },
   { soft: true, id: 'armut', name: 'Samariter', weight: 8, value: (f) => f.armutTaken, detail: (f) => `${times(f.armutTaken, 'Eine Armut', 'Armuten')} mitgenommen` },
   { soft: true, id: 'hochzeit', name: 'Hochzeiter', weight: 6, value: (f) => f.hochzeiten, detail: (f) => `${times(f.hochzeiten, 'Eine Hochzeit', 'Hochzeiten')} gefeiert` },
   { soft: true, id: 'pech', name: 'Pechvogel', weight: 6, value: (f) => f.foxesLost, detail: (f) => `${times(f.foxesLost, 'Einen Fuchs', 'Füchse')} an die Gegner verloren` },
   { soft: true, id: 'achterbahn', name: 'Achterbahnfahrer', weight: 5, value: (f) => (f.low <= -3 && f.high >= 3 && f.high - f.low >= 10 ? f.high - f.low : 0), detail: (f) => `Zwischen ${formatPoints(f.low)} und ${formatPoints(f.high)} unterwegs` },
-  { soft: true, id: 'stiche', name: 'Stichesammler', weight: 5, value: (f) => (f.games ? f.tricks / f.games : 0), detail: (f) => `Im Schnitt ${decimal(f.tricks / f.games)} Stiche je Spiel` },
+  { soft: true, id: 'stiche', name: 'Stichesammler', weight: 5, value: (f) => (f.games ? f.tricks / f.games : 0), detail: (f) => `Im Schnitt ${decimal(f.tricks / f.games)} Stiche je Runde` },
   { id: 'ruhig', name: 'Stilles Wasser', weight: 5, value: (f) => (f.games >= 4 && f.announced === 0 ? 1 : 0), detail: () => 'Den ganzen Abend nichts angesagt' },
   { soft: true, id: 'fels', name: 'Fels in der Brandung', weight: 4, value: (f) => (f.games ? 1 / (1 + furthest(f)) : 0), detail: (f) => `Nie weiter als ${times(furthest(f), 'einen Punkt', 'Punkte').replace('.', ',')} von der Null entfernt` },
-  { soft: true, id: 'augen', name: 'Punktesammler', weight: 4, value: (f) => (f.games ? f.eyes / f.games : 0), detail: (f) => `Im Schnitt ${decimal(f.eyes / f.games, 0)} der 240 Punkte je Spiel` },
+  { soft: true, id: 'augen', name: 'Punktesammler', weight: 4, value: (f) => (f.games ? f.eyes / f.games : 0), detail: (f) => `Im Schnitt ${decimal(f.eyes / f.games, 0)} der 240 Punkte je Runde` },
 ];
 
 /** Falls für jemanden kein Titel übrig bleibt (nur bei sehr kurzen Abenden oder großen Tischen). */
-const COMPANY = (f: Facts): Title => ({ id: 'gesellschaft', name: 'Gute Gesellschaft', detail: `${times(f.games, 'Ein Spiel', 'Spiele')} mitgespielt` });
+const COMPANY = (f: Facts): Title => ({ id: 'gesellschaft', name: 'Gute Gesellschaft', detail: `${times(f.games, 'Eine Runde', 'Runden')} mitgespielt` });
 
 /**
  * Genau ein Titel je Teilnehmer, keiner doppelt. Einen Titel bekommt, wer darin der Beste ist (bei Gleichstand einer

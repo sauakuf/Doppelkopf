@@ -10,14 +10,14 @@ test('Blatt speichern, nochmal spielen und vergleichen; Revanche mit gleichem Bl
   await freshStart(page, {}, { 'doppelkopf.beta.v1': JSON.stringify({ server: SERVER, key: 'test', hashed: true }) });
   // Neue Runde mit der Hausregel Revanche.
   await page.getByLabel('Menü und Einstellungen').click();
-  await page.getByRole('button', { name: 'Neue Runde' }).click();
+  await page.getByRole('button', { name: 'Neues Spiel' }).click();
   await page.getByText('Regeln anpassen').click();
   await page.getByLabel(/Revanche mit gleichem Blatt erlauben/).check();
   await page.getByRole('dialog').getByRole('button', { name: 'Mischen und geben' }).click();
   await fastBots(page);
 
   const save = page.getByRole('button', { name: 'Blatt speichern' });
-  const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+  const next = page.getByRole('button', { name: 'Nächste Runde' });
   // Ein geschmissenes Spiel lässt sich nicht speichern: dann das nächste.
   await playUntil(page, async () => {
     if (await save.isVisible()) return true;

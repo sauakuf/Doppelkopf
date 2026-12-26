@@ -31,7 +31,7 @@ export const LESSONS_SPECIAL_GAMES: Lesson[] = [
           </li>
         </ol>
         <p>Melden zwei das Gleiche, darf der, der zuerst gefragt wurde. Du musst nichts melden: „Gesund“ ist immer erlaubt, außer du wirst zu deinem Pflichtsolo aufgerufen.</p>
-        <p className="small">Auf den nächsten Seiten stehen die Standardregeln der App. An jedem Tisch lassen sie sich ändern, frag in einer neuen Runde also kurz nach.</p>
+        <p className="small">Auf den nächsten Seiten stehen die Standardregeln der App. An jedem Tisch lassen sie sich ändern, frag vor einem neuen Spiel also kurz nach.</p>
       </>
     ),
   },
@@ -119,7 +119,7 @@ export const LESSONS_SPECIAL_GAMES: Lesson[] = [
         </p>
         <ul>
           <li>
-            <b>Pflichtsolo:</b> Jeder muss in einer Runde einmal Solo spielen, sonst gibt es am Ende Strafpunkte. Bei diesem Solo spielst du selbst die erste Karte aus. Das ist ein großer
+            <b>Pflichtsolo:</b> Jeder muss in einem Spiel einmal Solo spielen, sonst gibt es am Ende Strafpunkte. Bei diesem Solo spielst du selbst die erste Karte aus. Das ist ein großer
             Vorteil. Danach gibt derselbe Geber noch einmal.
           </li>
           <li>

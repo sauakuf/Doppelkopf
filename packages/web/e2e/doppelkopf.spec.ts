@@ -7,7 +7,7 @@ test.describe('Doppelkopf', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await freshStart(page);
     await expect(page.getByRole('region', { name: 'Spieltisch' })).toBeVisible();
-    await expect(page.getByText('Spiel 1 von 16')).toBeVisible();
+    await expect(page.getByText('Runde 1 von 16')).toBeVisible();
     await expect(page.locator('button.card')).toHaveCount(12);
     expect(errors).toEqual([]);
   });
@@ -18,7 +18,7 @@ test.describe('Doppelkopf', () => {
     const result = page.getByRole('button', { name: 'Abrechnung zeigen' });
     await playUntil(page, () => result.isVisible());
     await result.click();
-    await expect(page.getByText(/Weiter|Nächstes Spiel/).first()).toBeVisible();
+    await expect(page.getByText(/Weiter|Nächste Runde/).first()).toBeVisible();
     // Die Genauigkeit rechnet im Hintergrund und erscheint von selbst.
     await expect(page.locator('.accuracy summary').first()).toHaveText(/^Genauigkeit: \d+ % \(\d+ von \d+ Karten so gut wie der Meister\)$/, { timeout: 60_000 });
   });
@@ -28,11 +28,11 @@ test.describe('Doppelkopf', () => {
     await fastBots(page);
     await page.getByLabel('Menü und Einstellungen').click();
     await page.getByRole('button', { name: 'Ich möchte aufhören' }).click();
-    await page.getByRole('button', { name: /Nach diesem Spiel/ }).click();
-    const toEnd = page.getByRole('button', { name: 'Zum Rundenende' });
+    await page.getByRole('button', { name: /Nach dieser Runde/ }).click();
+    const toEnd = page.getByRole('button', { name: 'Zum Endstand' });
     await playUntil(page, () => toEnd.isVisible());
     await toEnd.click();
-    const end = page.getByRole('dialog', { name: 'Rundenende' });
+    const end = page.getByRole('dialog', { name: 'Endstand' });
     await expect(end).toBeVisible();
     // Genauigkeit über die Partie, eingeordnet zwischen den vier Computerstärken.
     await expect(end.getByRole('region', { name: 'Genauigkeit' }).locator('tbody tr')).toHaveCount(5, { timeout: 60_000 });
@@ -40,7 +40,7 @@ test.describe('Doppelkopf', () => {
     await end.getByRole('button', { name: 'Doch weiterspielen' }).click();
     await expect(end).toBeHidden();
     await expect(page.locator('button.card')).toHaveCount(12);
-    await expect(page.getByText(/Spiel [12] von (8|12)/)).toBeVisible();
+    await expect(page.getByText(/Runde [12] von (8|12)/)).toBeVisible();
   });
 
   test('Spielstand bleibt nach dem Neuladen erhalten', async ({ page }) => {
@@ -66,7 +66,7 @@ test.describe('Zahnrad-Menü', () => {
   test('kurzes Menü: Lernen und Teilen sind zusammengefasst', async ({ page }) => {
     await freshStart(page);
     await openMenu(page);
-    await expect(page.locator('.gear-pop button')).toHaveText(['Einstellungen', 'Neue Runde', 'Online spielen', 'Stammtische', 'Turniere', 'Blatt des Tages', 'Gespeicherte Blätter', 'Übungsmodus', 'Erfolge', 'Lernen und üben', 'Spiel teilen oder einfügen', 'Ich möchte aufhören', 'Mein Profil', 'Fehler oder Wunsch melden']);
+    await expect(page.locator('.gear-pop button')).toHaveText(['Einstellungen', 'Neues Spiel', 'Online spielen', 'Stammtische', 'Turniere', 'Blatt des Tages', 'Gespeicherte Blätter', 'Übungsmodus', 'Erfolge', 'Lernen und üben', 'Spiel teilen oder einfügen', 'Ich möchte aufhören', 'Mein Profil', 'Fehler oder Wunsch melden']);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menue-${test.info().project.name}.png` });
     await page.getByRole('button', { name: 'Lernen und üben' }).click();
     const learn = page.getByRole('dialog', { name: 'Lernen und üben' });

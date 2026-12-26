@@ -1,5 +1,6 @@
 import { useContext, useState } from "react";
 import { type Party, SEATS, type SessionState, knownParty, mergeStats, sessionStats, unbookedPart } from "@doppelkopf/engine";
+import { useDealWord } from './TurnierContext';
 import { Dialog } from "./Dialog";
 import { Loading, lazyNamed } from '../lazy';
 import { AccuracyAverage } from "./Accuracy";
@@ -32,6 +33,7 @@ export function Scores({
   children?: React.ReactNode;
 }) {
   const prefs = useContext(PrefsCtx);
+  const dealWord = useDealWord();
   const [stats, setStats] = useState<null | "runde" | "alle" | "verlauf">(null);
   const info = dealInfo(table);
   const g = table.game;
@@ -67,7 +69,7 @@ export function Scores({
     <aside className="scores">
       {g.config.rules.showLiveEyes === true && g.phase !== "reservations" && myParty && (
         <div className="eyes">
-          <h2>Dieses Spiel</h2>
+          <h2>{dealWord === 'Runde' ? 'Diese Runde' : 'Dieses Spiel'}</h2>
           <p>
             Du bist <b className={myParty}>{partyLabel(myParty)}</b>
             {partners.length > 1
@@ -126,23 +128,23 @@ export function Scores({
             </tbody>
           </table>
           <p className="next">
-            Dieses Spiel: {info.now}
+            {dealWord === 'Runde' ? 'Diese Runde' : 'Dieses Spiel'}: {info.now}
             {info.next && (
               <>
                 <br />
-                Nächstes Spiel: {info.next}
+                {dealWord === 'Runde' ? 'Nächste Runde' : 'Nächstes Spiel'}: {info.next}
               </>
             )}
             {s.settings.rules.bock && (s.bockLeft ?? 0) > 0 && (
               <>
                 <br />
-                Bock: noch {s.bockLeft} {s.bockLeft === 1 ? 'Spiel' : 'Spiele'} doppelt
+                Bock: noch {s.bockLeft} {s.bockLeft === 1 ? dealWord : dealWord === 'Runde' ? 'Runden' : 'Spiele'} doppelt
               </>
             )}
           </p>
           {s.games.length > 0 && (
             <details>
-              <summary>Bisherige Spiele ({s.games.length})</summary>
+              <summary>Bisherige {dealWord === 'Runde' ? 'Runden' : 'Spiele'} ({s.games.length})</summary>
               <ol className="history">
                 {s.games
                   .slice()
@@ -175,7 +177,7 @@ export function Scores({
           </button>
           {stats && <StatsDialog s={s} me={myPlayer(table)} initial={stats} onClose={() => setStats(null)} />}
           <details>
-            <summary>Regeln dieser Runde{presetName ? ` (${presetName})` : ''}</summary>
+            <summary>Regeln an diesem Tisch{presetName ? ` (${presetName})` : ''}</summary>
             <ul className="small rules-summary">
               {[
                 ...rulesSummary(s.settings.rules),

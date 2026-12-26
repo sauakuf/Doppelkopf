@@ -5,7 +5,7 @@ test('Spielbericht: am Computer quer mit allen Stichen, auf dem Handy untereinan
   await freshStart(page);
   await fastBots(page);
   const save = page.getByRole('button', { name: 'Blatt speichern' });
-  const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+  const next = page.getByRole('button', { name: 'Nächste Runde' });
   // Ein geschmissenes Spiel hat keine Stiche: dann das nächste.
   await playUntil(page, async () => {
     if (await save.isVisible()) return true;

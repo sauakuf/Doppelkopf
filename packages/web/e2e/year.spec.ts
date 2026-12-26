@@ -6,7 +6,7 @@ const REPORT = ['Punkte\tSolo\tTill\tAnna\tBen\tCleo', '2\tGesund\t2\t2\t-2\t-2'
 test('Jahresrückblick: jedes Spiel zählt, ältere Spielberichte lassen sich einlesen', async ({ page }) => {
   await freshStart(page);
   await fastBots(page);
-  const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+  const next = page.getByRole('button', { name: 'Nächste Runde' });
   await playUntil(page, () => next.isVisible());
   await next.click();
   await page.getByRole('button', { name: 'Statistik' }).click();

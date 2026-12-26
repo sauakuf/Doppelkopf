@@ -11,9 +11,9 @@ import { withOwnTag } from '../own-rules';
 import type { OnlineSetup } from '../table-logic';
 import type { OnlineSession } from './Online';
 import { Du, LobbyModeCtx, NotInTurnier, useHouseSetup } from './LobbyMode';
-import { Check, Select } from './Field';
+import { Check } from './Field';
 import { MoveTimeField } from './TableExtras';
-import { LevelHelp, LevelSelect, SeatsField, StyleSelect } from './Setup';
+import { LevelHelp, LevelSelect, RoundsField, SeatsField, StyleSelect } from './Setup';
 import { RulesEditor } from './RulesEditor';
 import { TextShareButton } from './Share';
 import { PRESETS, sanitizeRules } from '../rules';
@@ -122,10 +122,7 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
         <SeatsField seats={seats} min={names.length} onChange={(n) => set({ seats: n })} />
       </NotInTurnier>
       <MoveTimeField value={choice.moveTime} onChange={(moveTime) => set({ moveTime })} />
-      <label className="field">
-        Runden
-        <Select value={choice.rounds} options={[1, 2, 3, 4, 5, 6, 8, 10].map((r) => [r, `${r} (${r * seats} Spiele)`])} onChange={(rounds) => set({ rounds })} />
-      </label>
+      <RoundsField value={choice.rounds} seats={seats} onChange={(rounds) => set({ rounds })} />
       {names.length < seats && (
         <>
           <label className="field">

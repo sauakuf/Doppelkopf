@@ -141,7 +141,7 @@ describe('Doch weiterspielen', () => {
     const open = newTable('Du', 4, 23);
     expect(playOn(open, 4)).toBe(open);
     const done = quitAlone(finishGame(open), 'sofort');
-    expect(playOn(done, 3)).toBe(done);
+    for (const n of [0, 1.5, 17]) expect(playOn(done, n)).toBe(done);
     const replay = { ...done, session: { ...done.session, replay: true } };
     expect(playOn(replay, 4)).toBe(replay);
   });

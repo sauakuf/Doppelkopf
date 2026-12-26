@@ -35,7 +35,7 @@ import {
 } from '@doppelkopf/engine';
 import type { Look } from './net/protocol';
 import { type SeatInfo, hasActed, rewindTo } from './net/take-over';
-import { isMoreRounds, moreAgreedIn, voteMoreIn } from './more-rounds';
+import { CIRCLES, moreAgreedIn, voteMoreIn } from './more-rounds';
 import { PRESETS, sanitizeRules } from './rules';
 import { randomBotNames } from './bot-names';
 
@@ -324,14 +324,14 @@ export function quitAlone(t: Table, choice: QuitChoice): Table {
   return t.game.phase === 'finished' && nextGame(recordGame(session, t.game, t.next)) === null ? advance(out) : out;
 }
 
-/** Nach dem Rundenende doch weiterspielen: noch `rounds` Runden, gleich das nächste Spiel geben. */
+/** Nach dem Rundenende doch weiterspielen: noch `rounds` Umläufe, gleich die nächste Runde geben. */
 export function playOn(t: Table, rounds: number, seed = randomSeed()): Table {
-  if (!t.session.finished || t.session.replay || !isMoreRounds(rounds)) return t;
+  if (!t.session.finished || t.session.replay || !CIRCLES.includes(rounds)) return t;
   return startGame(extendSession(t.session, rounds), seed) ?? t;
 }
 
-/** Online: Teilnehmer `p` möchte noch `rounds` Runden weiterspielen (0 = doch nicht). */
-export const voteMore = (t: Table, p: number, rounds: number): Table => (t.session.replay ? t : { ...t, session: voteMoreIn(t.session, p, rounds) });
+/** Online: Teilnehmer `p` möchte noch `rounds` Umläufe weiterspielen (0 = doch nicht). */
+export const voteMore = (t: Table, p: number, rounds: number): Table => (t.session.replay ? t : { ...t, session: voteMoreIn(t.session, p, rounds, CIRCLES) });
 
 /** Sind alle verbundenen Menschen fürs Weiterspielen? */
 export const moreAgreed = (t: Table, humans: readonly number[]): boolean => moreAgreedIn(t.session, humans);

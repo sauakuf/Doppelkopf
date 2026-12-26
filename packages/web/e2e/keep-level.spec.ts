@@ -14,8 +14,8 @@ test('Am Tisch auf Meister gestellt: Die nächste neue Runde beginnt wieder gege
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
   await page.reload();
-  await openMenu(page, 'Neue Runde');
-  const setup = page.getByRole('dialog', { name: 'Neue Runde' });
+  await openMenu(page, 'Neues Spiel');
+  const setup = page.getByRole('dialog', { name: 'Neues Spiel' });
   for (const n of [1, 2, 3]) await expect(setup.getByRole('combobox', { name: new RegExp(`^Computer ${n}`) }).first()).toHaveValue('profi');
   await setup.getByRole('button', { name: 'Mischen und geben' }).click();
   await expect(page.getByRole('button', { name: /^Spielstärke von .*: Meister/ })).toHaveCount(3);

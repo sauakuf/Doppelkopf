@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { MORE_ROUNDS, type MoreVote } from '../more-rounds';
+import { CIRCLES, MORE_ROUNDS, type MoreVote } from '../more-rounds';
 import { Select } from './Field';
 import { NeueErfolgeButton } from './NeueErfolge';
 import { AtTurnier } from './TurnierContext';
@@ -15,6 +15,7 @@ export function PlayOn({
   rest = 0,
   compact = false,
   games,
+  deals,
   onMore,
 }: {
   players: readonly { name: string; computer: boolean }[];
@@ -26,12 +27,14 @@ export function PlayOn({
   compact?: boolean;
   /** Statt Runden einzelne Spiele zur Auswahl (Bauernskat). */
   games?: readonly number[];
+  /** Eine Runde ist einmal Geben (Doppelkopf); gezählt wird trotzdem in Umläufen. */
+  deals?: boolean;
   onMore: (rounds: number) => void;
 }) {
   const atTurnier = useContext(AtTurnier);
   const [rounds, setRounds] = useState(games ? games[1]! : 4);
   const online = players.filter((p) => !p.computer).length > 1;
-  const label = (n: number) => (games ? `${n} Spiele` : `${n} ${n === 1 ? 'Runde' : 'Runden'}`);
+  const label = (n: number) => (games ? `${n} Spiele` : deals ? `${n * players.length + rest} Runden` : `${n} ${n === 1 ? 'Runde' : 'Runden'}`);
   const yes = !!more?.yes.includes(me);
   const others = (more?.yes ?? []).filter((p) => p !== me).map((p) => players[p]!.name);
   const waiting = players.flatMap((p, i) => (p.computer || i === me || more?.yes.includes(i) ? [] : [p.name]));
@@ -65,7 +68,7 @@ export function PlayOn({
           <Select
             aria-label={games ? 'Weitere Spiele' : 'Weitere Runden'}
             value={rounds}
-            options={(games ?? MORE_ROUNDS).map((n) => [n, games ? label(n) : `${label(n)} (${n * players.length + rest} Spiele)`])}
+            options={(games ?? (deals ? CIRCLES : MORE_ROUNDS)).map((n) => [n, games || deals ? label(n) : `${label(n)} (${n * players.length + rest} Spiele)`])}
             onChange={setRounds}
           />
         </label>

@@ -17,7 +17,7 @@ const plural = (n: number, one: string, many: string) => `${decimal(n)} ${n === 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const LEVEL = { re: 'Re', kontra: 'Kontra', 1: 'keine 90', 2: 'keine 60', 3: 'keine 30', 4: 'schwarz', [-1]: 'Stufe nicht aufgezeichnet' } as Record<string | number, string>;
 
-/** Welche Spiele die Tabelle „Nach Runde“ zählt. */
+/** Welche Spiele die Tabelle „Nach Umlauf“ zählt. */
 const TOPICS = {
   soli: { label: 'Alle Soli', pick: (e: Entry) => e.solo },
   pflicht: { label: 'Pflichtsoli', pick: (e: Entry) => e.solo && !!e.game.pflicht },
@@ -177,21 +177,21 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
             </>
           )}
 
-          <h3>Nach Runde</h3>
+          <h3>Nach Umlauf</h3>
           <div className="year-filters">
             <label className="field">
               Zählt
               <Select<Topic> value={topic} options={(Object.keys(TOPICS) as Topic[]).map((t) => [t, TOPICS[t].label])} onChange={setTopic} />
             </label>
             <label className="field">
-              Runden
+              Umläufe
               <Select<RoundCount> value={count} options={[['vorn', 'von vorn gezählt'], ['hinten', 'vom Ende gezählt']]} onChange={setCount} />
             </label>
           </div>
           {perRoundTotal === 0 ? (
             <p className="small">Dazu gibt es in dieser Auswahl keine Spiele.</p>
           ) : (
-            <Table head={<><th>Runde</th><th>Verteilung</th>{HEAD}</>}>
+            <Table head={<><th>Umlauf</th><th>Verteilung</th>{HEAD}</>}>
               {perRound.map(({ round, s }) => (
                 <tr key={round}>
                   <td>{count === 'vorn' ? round : round === 1 ? 'letzte' : round === 2 ? 'vorletzte' : `${round}. von hinten`}</td>
@@ -202,7 +202,7 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
             </Table>
           )}
           <p className="small">
-            In einer Runde gibt jeder am Tisch einmal.{count === 'hinten' && ' Vom Ende gezählt fehlen Partien, die nicht zu Ende gespielt wurden.'}
+            In einem Umlauf gibt jeder am Tisch einmal.{count === 'hinten' && ' Vom Ende gezählt fehlen Partien, die nicht zu Ende gespielt wurden.'}
           </p>
 
           <h3>Ansagen</h3>
@@ -266,7 +266,7 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
               <li>Vollständig aufgezeichnet wird seit dieser Version, nach jedem Spiel, auch wenn eine Partie abgebrochen wird. Jedes Gerät zählt für sich.</li>
               <li>Online-Partien wurden vorher nicht gespeichert und fehlen, wenn du sie nicht als Spielbericht einliest.</li>
               <li>Ältere Partien gegen Computer: Ansagen gibt es nur für dich und ohne Stufe, die Stärke der Computer fehlt. Bei den ältesten fehlt auch die Art des Solos.</li>
-              <li>Ältere Partien und Spielberichte: Runde, Solospieler und Partner sind aus den Punkten erschlossen. Das erste Solo eines Spielers in einer Partie zählt als Pflichtsolo. In Spielberichten stehen keine Ansagen.</li>
+              <li>Ältere Partien und Spielberichte: Umlauf, Solospieler und Partner sind aus den Punkten erschlossen. Das erste Solo eines Spielers in einer Partie zählt als Pflichtsolo. In Spielberichten stehen keine Ansagen.</li>
               <li>Eine stille Hochzeit zählt nicht als Solo. Hat ein Computer für jemanden gespielt, zählt das Spiel für diese Person nicht.</li>
             </ul>
           </details>

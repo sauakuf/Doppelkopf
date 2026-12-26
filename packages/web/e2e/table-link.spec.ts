@@ -90,7 +90,7 @@ test('Der Tisch ist zu: klarer Hinweis statt Fehlermeldung, danach geht es norma
   await expect(guest.getByText(/Dieser Tisch ist nicht offen/)).toBeVisible();
   await shot(guest, 'link-zu');
   await guest.getByRole('button', { name: 'Schließen' }).click();
-  await expect(guest.locator('.info')).toContainText('Spiel 1 von');
+  await expect(guest.locator('.info')).toContainText('Runde 1 von');
   expect(new URL(guest.url()).search).toBe('');
 });
 
