@@ -1721,7 +1721,7 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 @media (prefers-reduced-motion: reduce) { .pig-corner img { animation: none; } }
 
 /* Re und Kontra am Namen (Doppelkopf): farbiges Schild oder rundes Siegel. Umrandet: nicht angesagt, ausgefüllt: angesagt.
- * Solange die Partei offen ist (`offen`), fehlt das Zeichen; das Schild hält den Platz dafür frei, damit es später nicht springt. */
+ * Solange die Partei offen ist (`offen`), fehlt das Zeichen; der Außenabstand hält den Platz dafür frei, damit später nichts springt. */
 .seatinfo.pty { --p: var(--muted); --fill: color-mix(in srgb, var(--p) 88%, #000); --on-fill: #fff; --word: color-mix(in srgb, var(--p) 78%, var(--ink)); }
 .seatinfo.pty.re { --p: var(--re); }
 .seatinfo.pty.kontra { --p: var(--kontra); }
@@ -1736,22 +1736,24 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .seat-body { display: contents; }
 /* Schild: Die Partei ist der Kopf, links am Namen oder (seitliche Gegner) darüber. */
 .pty .seat-body { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; }
+/* Der Knopf für die Spielstärke bleibt 44px hoch antippbar, macht das Schild aber nicht höher als eine Textzeile. */
+.pty .lvl-wrap { margin-block: -10px; }
 .seatinfo.pty.schild { flex-flow: row nowrap; align-items: stretch; gap: 0; padding: 0; border: 2px solid var(--p); border-radius: 12px; background: color-mix(in srgb, var(--p) 16%, var(--panel)); }
 .seatinfo.pty.schild.offen { border-color: color-mix(in srgb, var(--muted) 45%, transparent); background: var(--panel); }
-.seatinfo.pty.schild.offen .seat-body { padding-inline: 38px; }
+.seatinfo.pty.schild.offen { margin-inline: 28px; }
 .schild .party { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 34px; padding: 4px 9px; border-right: 2px solid var(--p); }
 .schild.said .party { background: var(--fill); border-color: var(--fill); border-radius: 9px 0 0 9px; }
-.schild .seat-body { padding: 4px 10px; }
+.schild .seat-body { padding: 6px 10px; }
 :is(.opp.left, .opp.right) .seatinfo.pty.schild { flex-flow: column nowrap; }
 :is(.opp.left, .opp.right) .schild .party { border-right: 0; border-bottom: 2px solid var(--p); padding: 3px 4px; }
-:is(.opp.left, .opp.right) .seatinfo.pty.schild.offen .seat-body { padding: 16px 10px 17px; }
+:is(.opp.left, .opp.right) .seatinfo.pty.schild.offen { margin: 25px 0 0; }
 :is(.opp.left, .opp.right) .schild.said .party { border-radius: 9px 9px 0 0; }
 
 /* Siegel: runde Marke links am Namen, eine Absage hängt als Band daran. */
-.seatinfo.pty.siegel { position: relative; flex-flow: row nowrap; gap: 8px; padding: 3px 14px 3px 0; border-radius: 26px; }
-.siegel .party { display: flex; align-items: center; margin: -4px 0 -4px -6px; }
+.seatinfo.pty.siegel { position: relative; flex-flow: row nowrap; gap: 8px; padding: 5px 14px 5px 0; border-radius: 26px; }
+.siegel .party { display: flex; align-items: center; margin: -6px 0 -6px -6px; }
 .siegel .party b { position: relative; z-index: 1; flex: none; display: grid; grid-auto-flow: column; place-content: center; align-items: center; width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--p); background: var(--paper); color: color-mix(in srgb, var(--p) 78%, #2a2318); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
-.seatinfo.pty.siegel.offen { justify-content: center; min-height: 42px; padding: 3px 29px; }
+.seatinfo.pty.siegel.offen { justify-content: center; min-height: 42px; margin-inline: 15px; padding: 5px 14px; }
 .siegel.said .party b { background: var(--fill); color: var(--on-fill); border-color: var(--paper); box-shadow: 0 0 0 2px var(--fill), 0 3px 8px rgba(0, 0, 0, 0.3); }
 .siegel .party small { margin-left: -8px; padding: 2px 9px 2px 13px; border-radius: 0 999px 999px 0; background: var(--fill); color: var(--on-fill); }
 :is(:root[data-tone='dark'], :root[data-profile='kontrast']) .table .siegel:not(.said) .party b { background: #1a1d1c; color: var(--word); }
@@ -1759,22 +1761,22 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
   .pty .seat-body { gap: 2px 6px; }
   .pty .party small { font-size: 0.75rem; }
   .siegel .party b { width: 34px; height: 34px; font-size: 0.9375rem; }
-  .schild .seat-body { padding: 3px 8px; }
-  .seatinfo.pty.schild.offen .seat-body { padding-inline: 30px; }
-  .seatinfo.pty.siegel.offen { min-height: 34px; padding: 3px 25px; }
+  .schild .seat-body { padding: 5px 8px; }
+  .seatinfo.pty.schild.offen { margin-inline: 22px; }
+  .seatinfo.pty.siegel.offen { min-height: 34px; margin-inline: 13px; padding: 5px 12px; }
   .opp.top .schild .party { padding: 4px 6px; }
   .opp.top .schild .party b { font-size: 0.9375rem; }
-  .opp.top .seatinfo.pty.schild:not(.offen) .seat-body { padding: 3px 4px; }
+  .opp.top .seatinfo.pty.schild:not(.offen) .seat-body { padding: 5px 4px; }
   :is(.opp.left, .opp.right) .pty .seat-body { flex-direction: column; max-width: 100%; }
   :is(.opp.left, .opp.right) .schild .seat-body { padding: 3px 2px; }
-  :is(.opp.left, .opp.right) .seatinfo.pty.schild.offen .seat-body { padding: 15px 2px; }
+  :is(.opp.left, .opp.right) .seatinfo.pty.schild.offen { margin: 24px 0 0; }
   :is(.opp.left, .opp.right) .schild .party { padding: 3px 0; }
   :is(.opp.left, .opp.right) .schild .party b { font-size: min(1rem, 3.9vw); }
   :is([data-profile='farbenblind'], [data-profile='kontrast']) :is(.opp.left, .opp.right) .schild .party b { font-size: min(0.875rem, 3.5vw); }
   :is(.opp.left, .opp.right) .pty .party small { font-size: min(0.75rem, 3.3vw); }
   /* Seitliche Gegner sind schmal: Das Siegel sitzt oben auf dem Schild, die Absage darunter. */
   :is(.opp.left, .opp.right) .seatinfo.pty.siegel { flex-flow: column nowrap; gap: 2px; margin-top: 16px; padding: 0 4px 4px; border-radius: 12px; }
-  :is(.opp.left, .opp.right) .seatinfo.pty.siegel.offen { padding: 11px 4px 12px; }
+  :is(.opp.left, .opp.right) .seatinfo.pty.siegel.offen { margin: 35px 0 0; padding: 4px; }
   :is(.opp.left, .opp.right) .siegel .party { flex-direction: column; margin: -17px 0 0; }
   :is(.opp.left, .opp.right) .siegel .party small { margin: -5px 0 0; padding: 6px 5px 1px; border-radius: 0 0 8px 8px; }
 }
@@ -1786,7 +1788,8 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
   .opp.left .schild.said .party { border-radius: 0 0 9px 9px; }
   .opp.left .seatinfo.pty:is(.schild, .siegel) { margin: 0; }
   .opp.left .seatinfo.pty.siegel:not(.offen) { padding: 4px; }
-  .opp.left .seatinfo.pty.siegel.siegel.offen { padding: 22px 4px; }
+  .opp.left .seatinfo.pty.siegel.siegel.offen { margin: 0 0 36px; padding: 4px; }
+  .opp.left .seatinfo.pty.schild.schild.offen { margin: 0 0 24px; }
   .opp.left .siegel .party { flex-direction: row; margin: 0; }
   .opp.left .siegel .party small { margin: 0 0 0 -8px; padding: 2px 7px 2px 12px; border-radius: 0 999px 999px 0; }
 }
