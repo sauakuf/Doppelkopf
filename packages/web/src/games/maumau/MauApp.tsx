@@ -1,6 +1,6 @@
 /** Mau-Mau gegen Computer an diesem Gerät, mit eigener Kopfzeile und eigenem Spielstand. */
 import { AfterGame } from '../../components/AfterGame';
-import { mauHand } from '../saved/from-table';
+import { mauHand, partyRound } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
@@ -101,7 +101,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
             setTable(next);
             rememberMauLevel(next);
           }}
-          after={<AfterGame hand={mauHand(table, 0, prefs.deck)} me={0} name={(p) => table.players[p]!.name} onRematch={mauCanRematch(table) ? () => setTable(mauNextGame(table, true)) : undefined} />}
+          after={<AfterGame hand={mauHand(table, 0, prefs.deck)} round={partyRound(table)} me={0} name={(p) => table.players[p]!.name} onRematch={mauCanRematch(table) ? () => setTable(mauNextGame(table, true)) : undefined} />}
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(mauPlayOn(table, n))} />}
         />
       )}

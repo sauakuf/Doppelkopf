@@ -84,7 +84,9 @@ for (const g of GAMES)
     const profile = page.getByRole('dialog', { name: 'Mein Profil' });
     const row = profile.getByRole('region', { name: 'Letzte Spiele' }).locator('.pf-game');
     await expect(row).toHaveCount(1);
+    await expect(row).toContainText('1 Runde');
     await row.click();
+    await profile.getByRole('list', { name: 'Runden' }).getByRole('button').click();
     const game = page.getByRole('dialog', { name: new RegExp(`^${g.name}.* vom`) });
     await expect(game.getByText('Die Karten sind gegeben.')).toBeVisible();
     await expect(game.getByRole('region', { name: 'Bericht' }).getByRole('row').first()).toBeVisible();

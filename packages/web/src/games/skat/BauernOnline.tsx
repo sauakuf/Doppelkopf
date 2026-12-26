@@ -1,6 +1,6 @@
 /** Bauernskat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { AfterGame } from '../../components/AfterGame';
-import { bauernHand } from '../saved/from-table';
+import { bauernHand, partyRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import { type BauernSeat, otherBauernSeat } from '@doppelkopf/skat-engine';
 import { useRoundLog, useWatchLog } from '../../erfolge-log';
@@ -105,7 +105,7 @@ function OnlineBoard({ t, me, ready, waiting, onRematch, onMore, ...board }: { t
       kontraWait={!!t.kontraWait}
       tips={!!t.tips}
       nextLabel={ready.includes(me) && waiting ? `Warte auf ${opponent}` : undefined}
-      after={<AfterGame hand={bauernHand(t, me, board.deck, t.players)} me={me} name={() => opponent} wishes={t.rematch} onRematch={bauernCanRematch(t) ? onRematch : undefined} />}
+      after={<AfterGame hand={bauernHand(t, me, board.deck, t.players)} round={partyRound(t)} me={me} name={() => opponent} wishes={t.rematch} onRematch={bauernCanRematch(t) ? onRematch : undefined} />}
       end={<PlayOn players={t.players} me={me} more={t.more} games={BAUERN_MORE_GAMES} onMore={onMore} />}
     />
   );

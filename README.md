@@ -38,6 +38,9 @@ darunter „Nur für …“ ankreuzt; dann steht der eigene Wert des Spiels in `
 gezeigten Spiel gilt (`useShowGame`), und schreiben Änderungen an die richtige Stelle. Das Blatt steht auf „Passend zum Spiel“ (`usualDeck`:
 Schafkopf deutsch, sonst französisch).
 
+**Etwas anderes spielen** (`components/AfterRound.tsx`): Abrechnung und Rundenende verdecken beim Doppelkopf die Kopfzeile. Deshalb führen auch
+dort Knöpfe zu Spielwechsel, Blatt des Tages, Online, gespeicherten Blättern, Übungsmodus, Übungen und Einstellungen (`elsewhere` in `App.tsx`).
+
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
 
@@ -143,15 +146,15 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 Statistik → „Einschätzung“ (`src/strength.ts`, `components/StrengthView.tsx`): Ab 30 gewerteten Doppelkopf-Spielen (`GAMES_NEEDED`) schätzt man
 sich erst selbst ein, von „Schlechter als Random“ bis „Halbgott“, danach steht daneben, auf welcher Computerstufe man spielt, mit
 Unsicherheit. Grundlage ist die Genauigkeit der letzten 200 Spiele (`accuracyLog`), höchstens bis „Meister“: Der Halbgott kennt alle Karten
-und legt deshalb nur rund 75 % so gut wie der Meister. Noch einmal geht es nach 20 neuen Spielen. Alles bleibt auf dem Gerät.
+und legt deshalb nur rund 67 % so gut wie der Meister. Noch einmal geht es nach 20 neuen Spielen. Alles bleibt auf dem Gerät.
 
 So oft trifft die Einschätzung genau die richtige Stufe (Random / Einsteiger / Geübt / Könner / Meister; Ziehungen aus 152 bzw. rund 650
 Spielen je Stufe gegen drei „Geübt“, Dezember 2026):
 
 | Spiele | über die Genauigkeit | über den Punktestand |
 | --- | --- | --- |
-| 10 | 94 / 81 / 54 / 64 / 100 % | 67 / 27 / 18 / 9 / 54 % |
-| 30 | 100 / 98 / 67 / 70 / 100 % | 76 / 48 / 31 / 17 / 61 % |
+| 10 | 93 / 83 / 57 / 59 / 100 % | 67 / 27 / 18 / 9 / 54 % |
+| 30 | 100 / 98 / 67 / 72 / 100 % | 76 / 48 / 31 / 17 / 61 % |
 | 100 | 100 / 100 / 82 / 84 / 100 % | 90 / 78 / 50 / 28 / 68 % |
 | 1000 | alle 100 % | 100 / 100 / 72 / 67 / 93 % |
 
@@ -359,6 +362,11 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
 - Statt der eigenen Herz 10 in die zweite hinein spielt Profi die Kreuz Dame vor, wenn seine Partei schon offen ist
   (`queenForDulle`; till, Armut, Stich 4). In 353 Lagen, in denen Profi sonst die Herz 10 gewählt hätte: +0,21 ± 0,09 Punkte
   gegen Computer, +0,27 ± 0,07 gegen Gegner, die sofort mit der zweiten Herz 10 stechen.
+- Armut (`armutPartner`, alle Stufen mit Faustregeln): Kontra übertrumpft eine hohe Dame oder die Herz 10 des Partners
+  nicht, wenn nur noch der Arme kommt (till). In Lagen, in denen Profi sonst übernahm: +0,33 ± 0,13 Punkte und
+  +5,2 ± 1,0 Augen (264 Fälle aus 4.683 Armut-Spielen). In den letzten fünf Stichen brachte es nichts, dort gilt sie nicht.
+  Gemessen und nicht eingebaut: in Stichen ab 14 Augen stechen statt abwerfen (erst +0,92, auf neuen Blättern
+  −0,17 ± 0,22) und dem Armen nur niedrige Trümpfe zutrauen (+0,00 ± 0,09).
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
 - Solo-Wahl (`solo-choice.ts`; till, Herz-Solo): `gameEstimate` überschätzt Soli stark, weil in den Probespielen alle offen spielen. An 626
@@ -456,6 +464,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und
   Aktionsliste, beim Laden mit der Spiellogik nachgespielt; Archiv beendeter Runden
 - `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
+  (`armutBack`: bei einer Armut zurückbekommene Karten mit Reiter „neu“ oder als eigene Zeile, bis zur ersten eigenen Karte)
 - `src/sort.ts`, `src/drag.ts` – eigene Sortierung im Normalspiel (Einstellungen) und Umsortieren der Hand per Ziehen (Maus und Touch)
 - `src/tutorial.ts`, `src/components/Tutorial.tsx` – Tutorial für Neulinge: Lektionen zu Karten, Augen,
   Trümpfen, Stich und Parteien; Übungsspiel 1 mit festem Blatt, offenen Karten und Tipps (Vorschlag
@@ -508,6 +517,16 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   man auf Platz 0 sitzt): `from-table.ts` macht es aus dem Tisch, `hand.ts` prüft, spielt nach und vergleicht (`KITS` je Spiel),
   `GameHands.tsx` ist die Ansicht. Jedes Spiel hat seine eigene Liste mit 50 Blättern. Nicht speichern lassen sich eingepasste Spiele
   und solche, in denen man nicht am Zug war.
+- Übungsmodus (`src/practice.ts`, `src/practice-store.ts`, `src/components/Practice.tsx`, Zahnrad → „Übungsmodus“): Man sucht sich das
+  Blatt aus (Solo, eigene Armut, angebotene Armut von einem bestimmten Platz, ein zufälliges gespeichertes oder irgendeins) und spielt
+  danach ein neues oder dieselben Karten nochmal, mit anderer Vorhand (`withLead`) oder vom Platz eines anderen (`withSeat`).
+  `searchDeal` spielt die Vorbehalte vorab mit demselben festen Zufall durch wie später der Tisch, das gewünschte Spiel kommt also
+  zustande. Gesucht wird in Stücken von 250 ms in einem eigenen Worker, das nächste Blatt schon während des Spiels. Armut-Blätter
+  werden gezielt gegeben (`dealWithTrumps`). Computer unter „Könner“ sagen eine Armut sonst nie an, hier schon (`practiceMove`).
+  Gewinnchance eines Solos: `gameEstimate`, umgerechnet auf das, was der Meister gegen drei Meister wirklich gewinnt (`masterChance`).
+  Gemessen mit `scripts/solo-chance.ts` an 515 Soli: geschätzt 44 % sind 22 %, 54 % sind 33 %, 75 % sind 50 %, 84 % sind 70 %
+  (je Stufe rund 50 Spiele, also ± 7 Punkte; die Umrechnung insgesamt ± 3). Spielt der Meister Soli anders, neu messen.
+  Zählt nicht in Statistik, Erfolge und Rangliste.
 - Spiel ansehen (`src/games/saved/replay.ts`, `GameReplay.tsx`, bei allen Spielen außer Doppelkopf): Knopf nach dem Spiel, auch online,
   und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
   (Mau-Mau, Schwimmen und Rommé: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
@@ -527,16 +546,16 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   29 % der Fälle auf (rund −0,4 Punkte), ab 70 % in 70 bis 91 % (+0,4 bis +0,8). Eine verfehlte Absage verliert das ganze Spiel,
   „keine 90“ lohnte sich deshalb erst ab etwa 70 % (zwischen 60 und 70 % noch −0,8 ± 0,4). Soli sind nicht eigens gemessen.
 - Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `src/accuracy.ts`; Engine: `accuracy.ts`): wie viele der eigenen Karten so gut
-  waren wie die von „Meister“ (`profi`) mit demselben Wissen, von allen Karten des Spiels. Als so gut zählen Karten ohne Wahl, dieselbe
+  waren wie die von „Meister“ (`profi`) mit demselben Wissen, gezählt nur über Karten mit einer Wahl (`goodChoices`). Als so gut zählen dieselbe
   Karte (je Stelle wird er bis zu dreimal gefragt, weil er bei fast gleich guten Karten schwankt) und Karten, die unter 0,05
-  Spielpunkte kosten (`asGoodAsMaster`). Dazu, wie viele Augen die andere Karte im Schnitt
-  mehr gebracht hätte, auf das tatsächliche Endergebnis gerechnet (`gainText`), und die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
+  Spielpunkte kosten (`asGoodAsMaster`). Dazu, wie viele Punkte (Augen) die andere Karte im Schnitt
+  mehr gebracht hätte, und ob das vom tatsächlichen Endergebnis aus eine Stufe wie „keine 90“ erreicht (`gainText`), und die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
   über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98; in den letzten fünf Stichen wie beim Meister genau, mit höchstens 160 Verteilungen) und jede Abweichung mit Sprung ins
   Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
   alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
-  Stufe: Meister 98 % und 0,1 Punkte je Spiel, Schwer 87 % und 0,6, Mittel 86 % und 0,7, Leicht 76 % und 1,5, Unsicherheit etwa ± 1
+  Stufe: Meister 97 % und 0,1 Punkte je Spiel, Schwer 84 % und 0,6, Mittel 81 % und 0,7, Leicht 68 % und 1,5, Unsicherheit etwa ± 1
   Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
-  (`doppelkopf.accuracy.v2`).
+  (`doppelkopf.accuracy.v2`). In der Abrechnung ist sie ein Dropdown unter „Was hätte ich besser spielen können?“.
 - Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
   `doppelkopf.accuracy-log.v1` (`accuracyLog`, höchstens 500 Spiele), ohne Tutorial, Blatt des Tages und nachgespielte Blätter.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein

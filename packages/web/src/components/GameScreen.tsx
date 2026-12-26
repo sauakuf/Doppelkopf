@@ -31,6 +31,7 @@ import { AnnounceLog } from './AnnounceLog';
 import { Chat } from './Chat';
 import { Reservations } from './Reservations';
 import { ReservationSummary, useReservationSummary } from './ReservationSummary';
+import { AfterRound } from './AfterRound';
 import { Final, LastReport, Result } from './Results';
 import { Scores } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
@@ -46,7 +47,7 @@ import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
 import { logErfolge, useWatchLog } from '../erfolge-log';
-import { logSession } from '../year';
+import { logSession, partyIdOf } from '../year';
 import { keepRecent } from '../recent-games';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
@@ -81,6 +82,8 @@ export interface DailyTableOptions {
   onGameEnd: () => void;
   /** Schon ein gespeichertes Blatt: nicht noch einmal zum Speichern anbieten. */
   saved?: boolean;
+  /** Tipps wie am eigenen Tisch erlauben (Übungsmodus). */
+  tips?: boolean;
 }
 
 interface GameScreenProps {
@@ -100,6 +103,8 @@ interface GameScreenProps {
   shareInMenu?: boolean;
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
+  /** Am eigenen Tisch: Knöpfe zu anderen Spielen und Spielarten, für die Abrechnung und das Rundenende. */
+  elsewhere?: ReactNode;
   tutorial?: TutorialTableOptions;
   /** Nur Zuschauer am Online-Tisch: Auswahl, wessen Karten offen liegen. */
   look?: ReactNode;
@@ -109,7 +114,7 @@ interface GameScreenProps {
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, tutorial, daily, statsMode, look, notes }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, elsewhere, tutorial, daily, statsMode, look, notes }: GameScreenProps) {
   const { table, error, setError, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
   const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
@@ -253,12 +258,12 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const canUndo = !tutorial && !ctl.remote && !!ctl.undo && alone && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
   // Online legt der Gastgeber fest, wer Tipps bekommt; gegen Computer gilt die eigene Einstellung.
   const online = !!ctl.remote || !alone;
-  const tipsOn = daily ? false : online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
+  const tipsOn = daily && !daily.tips ? false : online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
   // Online beim ersten Spiel: alle sehen zuerst die Regeln des Tisches.
   const [rulesSeen, setRulesSeen] = useState(false);
   const showRules = online && !spectator && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
   const tips = useTips(table, prefs, tipsOn && !tutorial && actor === h && g.phase === 'playing');
-  // Armut: die zurückgegebenen Karten eingerahmt lassen, bis der Arme seine erste Karte legt.
+  // Armut: die zurückgegebenen Karten kenntlich lassen (Einstellung `armutBack`), bis der Arme seine erste Karte legt.
   const returned = useMemo(() => {
     const c = g.contract;
     if (c?.type !== 'armut' || c.poor !== h) return new Set<string>();
@@ -409,6 +414,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             <div className="me-head">
               <SeatInfo table={table} seat={h} active={actor === h} />
               {seatTools}
+              {prefs.armutBack === 'zeile' && returned.size > 0 && (
+                // Für die Sprachausgabe steht „aus der Armut zurück“ schon an jeder Karte der Hand.
+                <div className="back-strip" aria-hidden="true">
+                  <span>Zurückbekommen:</span>
+                  {hand.filter((c) => returned.has(cardId(c))).map((c) => (
+                    <img key={cardId(c)} src={cardSrc(c)} alt="" draggable={false} />
+                  ))}
+                </div>
+              )}
             </div>
             {selecting > 0 && (
               <div className="selectbar">
@@ -480,6 +494,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                     {row.map((c) => {
                       const id = cardId(c);
                       const back = returned.has(id);
+                      const tab = back && prefs.armutBack === 'reiter';
                       const playable = legal.has(id);
                       const picked = selecting > 0 && selected.includes(id);
                       const dim = actor === h && g.phase === 'playing' && !playable;
@@ -487,7 +502,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                       return (
                         <button
                           key={id}
-                          className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${back ? 'returned' : ''}`}
+                          className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${tab ? `returned ${actor === h ? '' : 'waiting'}` : ''}`}
                           {...drag.handlers(id)}
                           tabIndex={prefs.tabEachCard || id === tabStop ? 0 : -1}
                           onFocus={() => setTabCard(id)}
@@ -497,6 +512,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                         >
                           <img src={cardSrc(c)} alt="" draggable={false} />
                           <CardMark card={c} />
+                          {tab && <span className="newtab" aria-hidden="true">neu</span>}
                         </button>
                       );
                     })}
@@ -541,6 +557,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           canSave={!tutorial && !daily?.saved && !spectator}
           counts={!tutorial && !daily && !table.session.replay && !spectator}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
+          below={elsewhere && <AfterRound folded onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>}
         />
       )}
       {quitAsk && !table.session.finished && table.session.endAfterDeals == null && (
@@ -564,7 +581,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onWithdraw={withdraw}
         />
       )}
-      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} />}
+      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog
@@ -580,7 +597,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       )}
       {settingsOpen && (
         <Loading>
-          <Settings prefs={prefs} update={updatePrefs} game={<GameSettings ctl={ctl} alone={alone} levels={!tutorial && !daily} />} tipsBlocked={(online || !!daily) && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
+          <Settings prefs={prefs} update={updatePrefs} game={<GameSettings ctl={ctl} alone={alone} levels={!tutorial && !daily} />} tipsBlocked={(online || (!!daily && !daily.tips)) && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
         </Loading>
       )}
     </div>
@@ -604,7 +621,7 @@ function useYearLog(table: TableControl['table'], on: boolean) {
   const g = table.game;
   const done = on && g.phase === 'finished' && table.human >= 0 && !s.replay && g.result?.scoring !== 'kein-spiel';
   useEffect(() => {
-    if (done) keepRecent(sharedFromTable(table));
+    if (done) keepRecent(sharedFromTable(table), { party: partyIdOf(s, g), no: s.games.length + 1 });
   }, [done, g.initialHands, g.actions.length]);
 }
 

@@ -20,7 +20,7 @@ test.describe('Doppelkopf', () => {
     await result.click();
     await expect(page.getByText(/Weiter|Nächstes Spiel/).first()).toBeVisible();
     // Die Genauigkeit rechnet im Hintergrund und erscheint von selbst.
-    await expect(page.locator('.accuracy summary').first()).toHaveText(/^Genauigkeit: \d+ % \(\d+ von 12 Karten so gut wie der Meister\)$/, { timeout: 60_000 });
+    await expect(page.locator('.accuracy summary').first()).toHaveText(/^Genauigkeit: \d+ % \(\d+ von \d+ Karten so gut wie der Meister\)$/, { timeout: 60_000 });
   });
 
   test('nach dem Rundenende doch weiterspielen', async ({ page }) => {
@@ -66,7 +66,7 @@ test.describe('Zahnrad-Menü', () => {
   test('kurzes Menü: Lernen und Teilen sind zusammengefasst', async ({ page }) => {
     await freshStart(page);
     await openMenu(page);
-    await expect(page.locator('.gear-pop button')).toHaveText(['Einstellungen', 'Neue Runde', 'Online spielen', 'Stammtische', 'Turniere', 'Blatt des Tages', 'Gespeicherte Blätter', 'Erfolge', 'Lernen und üben', 'Spiel teilen oder einfügen', 'Ich möchte aufhören', 'Mein Profil', 'Fehler oder Wunsch melden']);
+    await expect(page.locator('.gear-pop button')).toHaveText(['Einstellungen', 'Neue Runde', 'Online spielen', 'Stammtische', 'Turniere', 'Blatt des Tages', 'Gespeicherte Blätter', 'Übungsmodus', 'Erfolge', 'Lernen und üben', 'Spiel teilen oder einfügen', 'Ich möchte aufhören', 'Mein Profil', 'Fehler oder Wunsch melden']);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menue-${test.info().project.name}.png` });
     await page.getByRole('button', { name: 'Lernen und üben' }).click();
     const learn = page.getByRole('dialog', { name: 'Lernen und üben' });

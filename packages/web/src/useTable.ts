@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type BotLevel, type GameAction, type QuitChoice, applyAction, isStandingIn } from '@doppelkopf/engine';
+import { type BotLevel, type GameAction, type GameState, type QuitChoice, type Seat, applyAction, isStandingIn } from '@doppelkopf/engine';
 import { archiveRound, saveTable } from './persist';
 import { computeBotAction } from './bot-client';
+import { botMoveSeed } from './bot-seed';
 import type { LevelVote } from './net/protocol';
 import { scriptedMove } from './saved-hands';
 import {
@@ -51,9 +52,11 @@ export interface TableOptions {
   botSeed?: number;
   /** Gespeichertes Blatt: Züge von damals. Die anderen spielen sie nach, solange man selbst dieselben Karten legt. */
   script?: readonly GameAction[];
+  /** Übungsmodus: Zug, den ein Computer hier unabhängig von seiner Stärke macht; null: Er entscheidet selbst. */
+  fixedMove?: (game: GameState, seat: Seat) => GameAction | null;
 }
 
-export function useTable(initial: () => Table, { blockMs, reveal = false, paused, persist = true, autoLastCard = true, botSeed, script }: TableOptions) {
+export function useTable(initial: () => Table, { blockMs, reveal = false, paused, persist = true, autoLastCard = true, botSeed, script, fixedMove }: TableOptions) {
   const [table, setTable] = useState<Table>(initial);
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
@@ -162,14 +165,14 @@ export function useTable(initial: () => Table, { blockMs, reveal = false, paused
       const id = window.setTimeout(resolve, skipKey === key && isWatching(table) ? 0 : botDelay(g, speed, blockUntil, Date.now(), revealUntil));
       cleanups.push(() => window.clearTimeout(id));
     });
-    void Promise.all([computeBotAction(g, actor, levelOf(table, actor), botSeed === undefined ? undefined : botSeed + g.actions.length * 7919), wait]).then(([action]) => {
+    void Promise.all([fixedMove?.(g, actor) ?? computeBotAction(g, actor, levelOf(table, actor), botSeed === undefined ? undefined : botMoveSeed(botSeed, g)), wait]).then(([action]) => {
       if (!cancelled && action) act(action);
     });
     return () => {
       cancelled = true;
       cleanups.forEach((f) => f());
     };
-  }, [table, speed, act, blockUntil, revealUntil, paused, hold, skipKey, key, botSeed, script]);
+  }, [table, speed, act, blockUntil, revealUntil, paused, hold, skipKey, key, botSeed, script, fixedMove]);
 
   // Spielstand nach jeder Änderung speichern; eine beendete Runde zusätzlich ins Archiv.
   useEffect(() => {

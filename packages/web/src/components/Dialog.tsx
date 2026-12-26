@@ -7,7 +7,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * Modaler Dialog auf einem „Spielzettel“. Mit `onClose` schließt ihn auch die Escape-Taste.
  * Barrierefrei: Der Fokus springt beim Öffnen in den Dialog, bleibt mit Tab darin und kehrt danach zurück.
  */
-export function Dialog({ title, children, wide, onTable, onClose }: { title: string; children: React.ReactNode; wide?: boolean; /** Statt auf Papier auf dem Hintergrund des Spiels, in dessen Farben. */ onTable?: boolean; onClose?: () => void }) {
+export function Dialog({ title, children, wide, onTable, onClose }: { title: string; children: React.ReactNode; /** Breiter; `broad`: fast das ganze Fenster am Computer. */ wide?: boolean | 'broad'; /** Statt auf Papier auf dem Hintergrund des Spiels, in dessen Farben. */ onTable?: boolean; onClose?: () => void }) {
   // Bei hohem Kontrast bleibt alles auf Papier.
   const { colorProfile } = useContext(PrefsCtx);
   const felt = onTable && colorProfile !== 'kontrast';
@@ -43,7 +43,7 @@ export function Dialog({ title, children, wide, onTable, onClose }: { title: str
   };
   return (
     <div className="scrim">
-      <div ref={ref} tabIndex={-1} onKeyDown={trap} className={`dialog ${wide ? 'wide' : ''} ${felt ? 'on-table' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} tabIndex={-1} onKeyDown={trap} className={`dialog ${wide === 'broad' ? 'broad' : wide ? 'wide' : ''} ${felt ? 'on-table' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         {children}
       </div>

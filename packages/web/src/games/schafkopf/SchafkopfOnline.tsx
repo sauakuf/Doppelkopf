@@ -148,7 +148,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, 
         table={t}
         me={me}
         look={watch.look}
-        after={<AfterGame hand={schafkopfHand(t, me, prefs.deck)} me={me} name={(p) => t.session.players[p]!.name} wishes={t.rematch} onRematch={canRematch(t) ? onRematch : undefined} />}
+        after={<AfterGame hand={schafkopfHand(t, me, prefs.deck)} round={{ party: t.id, no: t.session.games.length + 1 }} me={me} name={(p) => t.session.players[p]!.name} wishes={t.rematch} onRematch={canRematch(t) ? onRematch : undefined} />}
         lookPicker={watch.lookPicker}
         deck={prefs.deck}
         tips={!!t.tips}

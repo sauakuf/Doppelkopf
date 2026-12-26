@@ -1,7 +1,7 @@
 /** Bausteine der Einstellungen: kleine Vorschauen, Reihenfolge-Editor, Schalter (aus Settings.tsx ausgelagert). */
 import { type CSSProperties, useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
-import { type Prefs, type HandLayout, type PartyStyle, type TableLayout } from '../prefs';
+import { type ArmutBack, type Prefs, type HandLayout, type PartyStyle, type TableLayout } from '../prefs';
 import { ANNOUNCE_STYLES, type AnnounceStyle, type EventSounds, SOUND_EVENTS, playAnnounceSound, playReminderSound, playSound } from '../notify';
 import { type Look, type LookKey, setOwnLook, useLooks, useShownGame } from '../look';
 import { GAMES } from '../games/skat/skat-prefs';
@@ -170,6 +170,21 @@ export function DemoParty({ look, turn }: { look: PartyStyle; turn?: string | nu
   );
 }
 
+/** Kleine Vorschau: drei von acht Handkarten kamen bei der Armut zurück. */
+export function DemoArmut({ look }: { look: ArmutBack }) {
+  const back = [0, 3, 4];
+  return (
+    <div className="demohand demoarmut" aria-hidden="true">
+      {look === 'zeile' && <div className="demorow">{back.map((i) => <i key={i} style={{ width: 11, height: 16, marginRight: 3 }} />)}</div>}
+      <div className="demorow">
+        {Array.from({ length: 8 }, (_, i) => (
+          <i key={i} className={look === 'reiter' && back.includes(i) ? 'back' : ''} style={{ width: 22, height: 31, marginRight: -6 }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Kleine Vorschau der Handkarten-Darstellung. */
 export function DemoHand({ layout }: { layout: HandLayout }) {
   const two = layout === 'zwei' || layout === 'versetzt';
@@ -277,7 +292,7 @@ export function VoicePicker({ prefs, update }: { prefs: Prefs; update: (p: Parti
         {voices.length === 0 ? 'Auf diesem Gerät ist keine deutsche Stimme zu finden. ' : ''}
         Gilt am Tisch und im Tutorial.{voices.some((v) => !v.localService) ? ' Bei „online“ geht der vorgelesene Text zum Sprechen an den Anbieter des Browsers.' : ''}
       </p>
-      <button onClick={() => speak('Flauschiger Fuchs legt Kreuz Dame. Du bekommst den Stich, 25 Augen. Du bist am Zug.', prefs.speechRate, true, prefs.speechVoice)}>Probe anhören</button>
+      <button onClick={() => speak('Flauschiger Fuchs legt Kreuz Dame. Du bekommst den Stich, 25 Punkte. Du bist am Zug.', prefs.speechRate, true, prefs.speechVoice)}>Probe anhören</button>
     </>
   );
 }

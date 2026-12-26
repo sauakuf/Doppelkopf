@@ -7,11 +7,14 @@ import {
   type Party,
   type Trick as TrickData,
   SEATS,
+  cardLabel,
   goalEyes,
+  parseCardId,
   replayReport,
   dealsToFullRound,
 } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
+import { useBroad } from '../hooks';
 import { isSpectator } from '../table-logic';
 import { bonnLabel, itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
@@ -36,7 +39,7 @@ import { COSTLY, gainText, useAccuracy } from '../accuracy';
 import { AccuracyLine, FinalAccuracy } from './Accuracy';
 import { AnnounceLine } from './AnnounceLine';
 import { ArmutLine } from './ArmutLine';
-import { TrickTable } from './TrickTable';
+import { TrickLegend, TrickTable, TrickTableAcross } from './TrickTable';
 import { hasEvening } from '../evening';
 import { Loading, lazyNamed } from '../lazy';
 
@@ -58,6 +61,8 @@ export interface ResultViewProps {
   escapable?: boolean;
   /** Weitere Knöpfe links neben dem Hauptknopf. */
   extra?: React.ReactNode;
+  /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */
+  below?: React.ReactNode;
   /** Das ganze Spiel, für das Replay mit offenen Karten. */
   game?: GameState | null;
   /** Das Spiel zählt für die Genauigkeit in der Statistik. */
@@ -67,7 +72,7 @@ export interface ResultViewProps {
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game, counts, replayOnTop }: ResultViewProps) {
+export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, below, game, counts, replayOnTop }: ResultViewProps) {
   // Zählt mit, damit das Replay über dem Bericht bei jedem Klick auf einen Tipp neu an dessen Stelle beginnt.
   const [replay, countReplay] = useState(0);
   const setReplay = (on: boolean) => countReplay((n) => (on ? n + 1 : 0));
@@ -76,6 +81,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   // Replay: an dieser Stelle starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
   const [startStep, setStartStep] = useState<number | undefined>(undefined);
   const [autoPause, setAutoPause] = useState(false);
+  const [details, setDetails] = useState(false);
   const askReview = () => {
     if (!game) return;
     setReview(null);
@@ -100,6 +106,9 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   const sum = (p: Party) => r.items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
   const value = Math.abs(r.reValue);
   const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
+  // Am Computer in die Breite: Abrechnung und Tipps nebeneinander, darunter alle Stiche quer. Ohne Stiche oder ohne Wertung lohnt sich das nicht.
+  const broad = useBroad() && !none && !r.aborted && !!tricks?.length;
+  const better = new Map((review?.plays ?? []).map((x) => [x.trick, cardLabel(parseCardId(x.best))]));
   const replayView = game && (
     <Replay
       key={replay}
@@ -113,6 +122,210 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
     />
   );
   if (replay && !replayOnTop && replayView) return replayView;
+  const big = (
+    <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
+      {spectator ? 'Du hast zugeschaut' : satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
+    </p>
+  );
+  const info = (
+    <>
+      <p className="small">{contractLabel(contract, name)}</p>
+      {r.bonn && <p className="small">{bonnLabel(r.bonn, name)}</p>}
+      {(r.accusations ?? []).map((a, i) => (
+        <p key={i} className="accusations">
+          {accusationText(a, name)}
+        </p>
+      ))}
+    </>
+  );
+  const sides = (
+    <div className="sides">
+      {(['re', 'kontra'] as const).map((p) => (
+        <div key={p} className={`side ${p} ${r.winner === p ? 'won' : ''}`}>
+          <b>{partyLabel(p)}</b>
+          <span>{members(p)}</span>
+          <span className="eyesbig">{r.eyes[p]} Punkte</span>
+          <span className="small">{r.tricks[p]} {r.tricks[p] === 1 ? 'Stich' : 'Stiche'}</span>
+        </div>
+      ))}
+    </div>
+  );
+  const items = (
+    <>
+      <table className="items">
+        <thead>
+          <tr>
+            <th />
+            <th className="num">Re</th>
+            <th className="num">Kontra</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.items.map((it, i) => (
+            <tr key={i}>
+              <td>{itemLabel(it)}</td>
+              <td className="num">{it.party === 're' ? it.points : ''}</td>
+              <td className="num">{it.party === 'kontra' ? it.points : ''}</td>
+            </tr>
+          ))}
+          <tr className="sub">
+            <td>Summe</td>
+            <td className="num">{sum('re')}</td>
+            <td className="num">{sum('kontra')}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="value">
+        Spielwert: {sum('re')} − {sum('kontra')} = <b>{value}</b>
+        {value > 0 && ` für ${partyLabel(ahead)}`}
+        {r.scoring === 'solo' && ' (Solist zählt dreifach)'}
+        {(r.accusations?.length ?? 0) > 0 && ', dazu die Strafe für „Falsch bedient!“'}
+      </p>
+    </>
+  );
+  const replayButton = game && game.tricks.length > 0 && !replayOnTop && (
+    <button
+      onClick={() => {
+        setStartStep(undefined);
+        setReplay(true);
+      }}
+    >
+      Replay ansehen
+    </button>
+  );
+  const askButton = game && game.tricks.length > 0 && review === undefined && !satOut && <button onClick={askReview}>Was hätte ich besser spielen können?</button>;
+  const tips = (
+    <>
+      {review === null && <p className="small">Wird gerechnet …</p>}
+      {review && (
+        <div className="review">
+          {review.choice && (
+            <p>
+              <ChoiceLine x={review.choice} />
+            </p>
+          )}
+          {review.armut && (
+            <p>
+              {review.armut.best ? (
+                <button
+                  className="link"
+                  title="Im Replay ansehen"
+                  onClick={() => {
+                    setStartStep(0);
+                    setReplay(true);
+                  }}
+                >
+                  <ArmutLine x={review.armut} />
+                </button>
+              ) : (
+                <ArmutLine x={review.armut} />
+              )}
+            </p>
+          )}
+          {review.announcements.length > 0 && (
+            <ul>
+              {review.announcements.map((x) => (
+                <li key={`${x.cardsBefore}-${x.level}`}>
+                  <button
+                    className="link"
+                    title="Im Replay an diese Stelle springen"
+                    onClick={() => {
+                      setAutoPause(true);
+                      setStartStep(x.cardsBefore);
+                      setReplay(true);
+                    }}
+                  >
+                    <AnnounceLine x={x} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {review.plays.length === 0 ? (
+            <p className="small">Keine Stelle gefunden, an der eine andere Karte klar mehr gebracht hätte.</p>
+          ) : (
+            <ul>
+              {review.plays.map((x) => (
+                <li key={x.trick}>
+                  <button
+                    className="link"
+                    title="Im Replay an diese Stelle springen"
+                    onClick={() => {
+                      setAutoPause(true);
+                      setStartStep(tipStep(game!, human, x.trick));
+                      setReplay(true);
+                    }}
+                  >
+                    <ReviewLine x={x} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {review.plays.length + review.announcements.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
+          <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt.{review.plays.length > 0 && ' Karten, die kaum etwas kosten, stehen nur unten bei der Genauigkeit.'}{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
+        </div>
+      )}
+    </>
+  );
+  const accuracyLine = (
+    <AccuracyLine
+      score={accuracy}
+      end={end}
+      open={details}
+      onOpen={setDetails}
+      onShow={(trick) => {
+        setStartStep(tipStep(game!, human, trick));
+        setReplay(true);
+      }}
+    />
+  );
+  // Mit dem Replay oben soll der Dialog dort beginnen, nicht beim Knopf.
+  const nextButton = (
+    <button className="primary" autoFocus={!replayOnTop} onClick={onClose}>
+      {button}
+    </button>
+  );
+  if (broad)
+    return (
+      <Dialog title={title} wide="broad" onClose={escapable ? onClose : undefined}>
+        {replayOnTop && replayView}
+        {big}
+        <div className="report-cols">
+          <section aria-label="Abrechnung">
+            {info}
+            {sides}
+            {!satOut && items}
+          </section>
+          {satOut ? (
+            <section aria-label="Wertung">{items}</section>
+          ) : (
+            <section aria-label="Besser spielen">
+              {review !== undefined && <h3>Was hätte ich besser spielen können?</h3>}
+              {askButton}
+              {tips}
+              {accuracyLine}
+            </section>
+          )}
+        </div>
+        <section className="report-tricks" aria-label="Alle Stiche">
+          <div className="report-tricks-head">
+            <h3>Alle Stiche</h3>
+            <p className="small legend">
+              <TrickLegend />
+            </p>
+          </div>
+          <TrickTableAcross tricks={tricks!} human={human} name={name} better={better} />
+        </section>
+        {below}
+        <div className="row end sticky-foot">
+          {note && <p className="small">{note}</p>}
+          {replayButton}
+          {extra}
+          {nextButton}
+        </div>
+      </Dialog>
+    );
   return (
     <Dialog title={title} wide onClose={escapable ? onClose : undefined}>
       {replayOnTop && replayView}
@@ -120,177 +333,47 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
         <p>{contractLabel(contract, name)}. Es wird neu gegeben.</p>
       ) : (
         <>
-          <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
-            {spectator ? 'Du hast zugeschaut' : satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
-          </p>
-          <AccuracyLine
-            score={accuracy}
-            end={end}
-            onShow={(trick) => {
-              setStartStep(tipStep(game!, human, trick));
-              setReplay(true);
-            }}
-          />
-          <p className="small">{contractLabel(contract, name)}</p>
-          {r.bonn && <p className="small">{bonnLabel(r.bonn, name)}</p>}
-          {(r.accusations ?? []).map((a, i) => (
-            <p key={i} className="accusations">
-              {accusationText(a, name)}
-            </p>
-          ))}
+          {big}
+          {info}
           {r.aborted ? (
             <p className="small">Das Spiel zählt nicht, es gilt nur die Strafe.</p>
           ) : (
-          <>
-          <div className="sides">
-            {(['re', 'kontra'] as const).map((p) => (
-              <div key={p} className={`side ${p} ${r.winner === p ? 'won' : ''}`}>
-                <b>{partyLabel(p)}</b>
-                <span>{members(p)}</span>
-                <span className="eyesbig">{r.eyes[p]} Punkte</span>
-                <span className="small">{r.tricks[p]} {r.tricks[p] === 1 ? 'Stich' : 'Stiche'}</span>
-              </div>
-            ))}
-          </div>
-          <table className="items">
-            <thead>
-              <tr>
-                <th />
-                <th className="num">Re</th>
-                <th className="num">Kontra</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.items.map((it, i) => (
-                <tr key={i}>
-                  <td>{itemLabel(it)}</td>
-                  <td className="num">{it.party === 're' ? it.points : ''}</td>
-                  <td className="num">{it.party === 'kontra' ? it.points : ''}</td>
-                </tr>
-              ))}
-              <tr className="sub">
-                <td>Summe</td>
-                <td className="num">{sum('re')}</td>
-                <td className="num">{sum('kontra')}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p className="value">
-            Spielwert: {sum('re')} − {sum('kontra')} = <b>{value}</b>
-            {value > 0 && ` für ${partyLabel(ahead)}`}
-            {r.scoring === 'solo' && ' (Solist zählt dreifach)'}
-            {(r.accusations?.length ?? 0) > 0 && ', dazu die Strafe für „Falsch bedient!“'}
-          </p>
-          </>
+            <>
+              {sides}
+              {items}
+            </>
           )}
           {tricks && tricks.length > 0 && (
             <details>
               <summary>Alle Stiche ansehen</summary>
               {/* Eine Spalte je Spieler (ab dir im Uhrzeigersinn); markiert: wer aufgespielt hat (Schild „raus“) und wer den Stich bekam (grüner Rahmen). */}
               <TrickTable tricks={tricks} human={human} name={name} />
-              <p className="small legend"><span className="raus inline">raus</span> kam raus (spielte auf) · <span className="winbox">grüner Rahmen</span>: gewinnt den Stich</p>
+              <p className="small legend">
+                <TrickLegend />
+              </p>
             </details>
           )}
-          {game && game.tricks.length > 0 && (
+          {(replayButton || askButton) && (
             <p className="row">
-              {!replayOnTop && (
-                <button
-                  onClick={() => {
-                    setStartStep(undefined);
-                    setReplay(true);
-                  }}
-                >
-                  Replay ansehen
-                </button>
-              )}
-              {review === undefined && !satOut && <button onClick={askReview}>Was hätte ich besser spielen können?</button>}
+              {replayButton}
+              {askButton}
             </p>
           )}
-          {review === null && <p className="small">Wird gerechnet …</p>}
-          {review && (
-            <div className="review">
-              {review.choice && (
-                <p>
-                  <ChoiceLine x={review.choice} />
-                </p>
-              )}
-              {review.armut && (
-                <p>
-                  {review.armut.best ? (
-                    <button
-                      className="link"
-                      title="Im Replay ansehen"
-                      onClick={() => {
-                        setStartStep(0);
-                        setReplay(true);
-                      }}
-                    >
-                      <ArmutLine x={review.armut} />
-                    </button>
-                  ) : (
-                    <ArmutLine x={review.armut} />
-                  )}
-                </p>
-              )}
-              {review.announcements.length > 0 && (
-                <ul>
-                  {review.announcements.map((x) => (
-                    <li key={`${x.cardsBefore}-${x.level}`}>
-                      <button
-                        className="link"
-                        title="Im Replay an diese Stelle springen"
-                        onClick={() => {
-                          setAutoPause(true);
-                          setStartStep(x.cardsBefore);
-                          setReplay(true);
-                        }}
-                      >
-                        <AnnounceLine x={x} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {review.plays.length === 0 ? (
-                <p className="small">Keine Stelle gefunden, an der eine andere Karte klar mehr gebracht hätte.</p>
-              ) : (
-                <ul>
-                  {review.plays.map((x) => (
-                    <li key={x.trick}>
-                      <button
-                        className="link"
-                        title="Im Replay an diese Stelle springen"
-                        onClick={() => {
-                          setAutoPause(true);
-                          setStartStep(tipStep(game!, human, x.trick));
-                          setReplay(true);
-                        }}
-                      >
-                        <ReviewLine x={x} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {review.plays.length + review.announcements.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
-              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt.{review.plays.length > 0 && ' Karten, die kaum etwas kosten, stehen nur oben bei der Genauigkeit.'}{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
-            </div>
-          )}
+          {tips}
+          {accuracyLine}
         </>
       )}
       {note && <p className="small">{note}</p>}
       <div className="row end">
         {extra}
-        {/* Mit dem Replay oben soll der Dialog dort beginnen, nicht beim Knopf. */}
-        <button className="primary" autoFocus={!replayOnTop} onClick={onClose}>
-          {button}
-        </button>
+        {nextButton}
       </div>
+      {below}
     </Dialog>
   );
 }
 
-export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts }: { table: Table; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts, below }: { table: Table; below?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
   const me = myPlayer(table);
@@ -309,6 +392,7 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
       tricks={g.tricks}
       game={g}
       counts={counts}
+      below={below}
       note={ask + (info.next ? `Nächstes Spiel: ${info.next}` : '') || null}
       button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
       onClose={onNext}
@@ -380,7 +464,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
   );
 }
 
-export function Final({ table, onRestart, onMore }: { table: Table; onRestart: () => void; onMore?: (rounds: number) => void }) {
+export function Final({ table, onRestart, onMore, below }: { table: Table; /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */ below?: React.ReactNode; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState<null | 'runde' | 'staerke'>(null);
   const [evening, setEvening] = useState(false);
   const atTurnier = useContext(AtTurnier);
@@ -435,6 +519,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
           {atTurnier ? 'Zum Turnier' : 'Neue Runde'}
         </button>
       </div>
+      {below}
     </Dialog>
     {evening && (
       <Loading>

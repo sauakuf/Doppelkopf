@@ -1,6 +1,6 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { AfterGame } from '../../components/AfterGame';
-import { skatHand } from '../saved/from-table';
+import { skatHand, skatRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type GameAction, type SkatBotLevel, SKAT_BOT_LEVELS, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
 import { Du, LeaveLobby, LobbyOnly, NotInTurnier, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
@@ -189,7 +189,7 @@ function OnlineTable({ t, me, watch, look, onLook, code, chip = code, ready, wai
         lookPicker={look !== undefined && onLook && <LookPicker players={players} out={players.flatMap((_, i) => (t.next.seatPlayers.includes(i) ? [] : [i]))} look={look} onLook={onLook} />}
         act={act}
         onNext={onNext}
-        after={<AfterGame hand={skatHand(t, me, prefs.deck)} me={me} name={(p) => players[p]!.name} wishes={t.rematch} onRematch={skatCanRematch(t) && t.next.seatPlayers.includes(me) ? onRematch : undefined} />}
+        after={<AfterGame hand={skatHand(t, me, prefs.deck)} round={skatRound(t)} me={me} name={(p) => players[p]!.name} wishes={t.rematch} onRematch={skatCanRematch(t) && t.next.seatPlayers.includes(me) ? onRematch : undefined} />}
         onMore={onMore}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => players[p]!.name).join(', ')}` : undefined}
         deck={prefs.deck}

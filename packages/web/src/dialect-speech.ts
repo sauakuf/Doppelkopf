@@ -112,7 +112,6 @@ export const PRONUNCIATION: Readonly<Record<string, Lexicon>> = {
     is: 'iss',
     sin: 'sinn',
     schbannend: 'spannend',
-    oochn: 'oochen',
     sachn: 'saachn',
     geechner: 'gehchner',
     n: 'enn',
