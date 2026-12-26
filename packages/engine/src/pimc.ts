@@ -2,6 +2,7 @@ import { createRng, pick, shuffle } from '@doppelkopf/core';
 import { type Card, cardId, createDeck, distinctFaces, eyes, sameCard, sameFace } from './cards.js';
 import { aloneParties, applyAction, bonnOpen, createGame, secondPikDameWins, legalReservations, tricksPerGame, trumpScheme } from './game.js';
 import { type Memo, solveEndgame } from './endgame.js';
+import { openSearch } from './open-search.js';
 import { type SoloKind, type TrumpScheme, cardPower, isKaroAss, isKreuzBube, isKreuzDame, isPikDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, trumpOrder } from './rules.js';
 import { goalEyes, partyLevel, scoresAsSolo } from './scoring.js';
 import { knownParty } from './simple-bot.js';
@@ -240,29 +241,51 @@ const EXPLORE = 0.7;
  * Davor eine flache Baumsuche: Die nächsten `depth` Karten werden je Kandidat in `iters` Durchläufen gewählt
  * (UCB, jede Partei für sich), danach bewertet ein Probespiel mit exaktem Endspiel.
  */
-export function openHandsChoose(state: GameState, seat: Seat, candidates: Card[], iters: number, depth: number, opts: PimcOptions & { exactTricks: number }, slips?: Slips & { rng: () => number }): Card {
-  const ctx: Ctx = { ...context(state, seat, opts), slips };
+export function openHandsChoose(state: GameState, seat: Seat, candidates: Card[], iters: number, depth: number, opts: PimcOptions & { exactTricks: number; fastIters: number }, slips?: Slips & { rng: () => number }): Card {
+  const ctx: Ctx = { ...context(state, seat, opts), slips, countFrom: state.tricks.length };
   const deal = state.hands.map((h) => h.slice());
   const parties = partiesFor(state, deal);
   const world = withSampledSchweine(state, seat, deal);
-  if (Math.max(...deal.map((h) => h.length)) <= (bonnOpen(state) ? Math.min(opts.exactTricks, EXACT_TRICKS) : opts.exactTricks) + 1) {
+  if (Math.max(...deal.map((h) => h.length)) <= (bonnOpen(state) ? Math.min(opts.exactTricks, EXACT_TRICKS) : opts.exactTricks)) {
     // Alle Kandidaten teilen sich die gemerkten Stellungen: Nach dem ersten Stich sind es oft dieselben.
     const memo: Memo = new Map();
     return bestCard(state, candidates, candidates.map((c) => playout(world, ctx, deal, parties, seat, c, undefined, Infinity, memo)), 1e-6);
   }
+  // Die schnelle Suche kann alles außer „Bonn spezial“; dafür gibt es die folgende.
+  if (slips && !state.config.rules.bonnSpezial) {
+    const won = [0, 0, 0, 0];
+    for (const t of state.tricks) won[t.winner]! += t.eyes;
+    const c = state.contract;
+    const means = openSearch(
+      {
+        scheme: ctx.scheme, promoted: world.schweine, hands: deal, re: parties.map((p) => p === 're'), plays: state.currentTrick?.plays ?? [], seat,
+        pending: c?.type === 'hochzeit' && c.clarifiedAtTrick === null ? { hochzeiter: c.hochzeiter, finding: c.finding ?? 'erster' } : undefined,
+        trickNo: state.tricks.length + 1, totalTricks: ctx.totalTricks, secondDulle: ctx.secondDulle, dulleExceptLast: ctx.dulleExceptLast, sp: ctx.sp, won,
+        value: (e, specials, re) => worth(state, re ? 're' : 'kontra', e, specials * opts.special, parties),
+        chance: slips.chance, strong: slips.strong, iters: opts.fastIters, depth: Infinity, rng: slips.rng,
+      },
+      candidates,
+    );
+    return candidates[means.indexOf(Math.max(...means))]!;
+  }
   // „Bonn spezial“ kann die Parteien unterwegs ändern. Solange sie das kann, beginnt die Baumsuche schon mit
   // wenigen Karten; ein langes genaues Endspiel in jedem Durchlauf bräuchte dann bis zu 19 Sekunden je Zug.
   const maxExact = bonnOpen(state) ? 2 : Infinity;
-  const partiesIn = (g: GameState) => (g.bonn ? (g.parties as Party[]) : parties);
+  // Auch bei der Hochzeit stehen die Parteien womöglich erst nach dem laufenden Stich fest.
+  const partiesIn = (g: GameState) => (g.bonn || (g.contract?.type === 'hochzeit' && g.contract.clarifiedAtTrick !== null) ? (g.parties as Party[]) : parties);
   const value = (g: GameState) => {
     if (g.phase === 'playing') return playout(g, ctx, g.hands, partiesIn(g), seat, null, undefined, maxExact) / 100;
-    const r = g.result!;
-    return worth(state, r.parties[seat], r.eyes[r.parties[seat]], 0, r.parties) / 100;
+    const { parties: end, eyes: sums } = g.result!;
+    const party = end[seat];
+    const specials = pastSpecials(g, ctx, [...end], party);
+    return worth(state, party, sums[party], specials * opts.special, end) / 100;
   };
-  const search = (card: Card): number => {
-    const start = applyAction(world, { type: 'play', seat, card: cardId(card) });
-    const root = newNode();
-    for (let i = 0; i < iters; i++) {
+  const starts = candidates.map((card) => applyAction(world, { type: 'play', seat, card: cardId(card) }));
+  const roots = candidates.map(newNode);
+  const search = (k: number, runs: number): void => {
+    const start = starts[k]!;
+    const root = roots[k]!;
+    for (let i = 0; i < runs; i++) {
       let g = start;
       let node = root;
       const path = [root];
@@ -302,12 +325,19 @@ export function openHandsChoose(state: GameState, seat: Seat, candidates: Card[]
         n.sum += v;
       }
     }
-    return root.sum / root.n;
   };
-  const means = candidates.map(search);
-  let best = 0;
-  for (let i = 1; i < candidates.length; i++) if (means[i]! > means[best]! + 1e-9) best = i;
-  return candidates[best]!;
+  // Erst alle Karten mit wenigen Durchläufen, dann in jeder Runde nur noch die bessere Hälfte mit doppelt so vielen:
+  // So bekommen die Karten, um die es geht, die meiste Rechenzeit. Zusammen sind es `iters` je Karte.
+  const mean = (k: number) => roots[k]!.sum / roots[k]!.n;
+  const rounds = Math.max(1, Math.ceil(Math.log2(candidates.length)));
+  let left = candidates.map((_, k) => k);
+  for (let round = 0; round < rounds; round++) {
+    const runs = Math.ceil((iters * candidates.length) / rounds / left.length);
+    for (const k of left) search(k, runs);
+    left.sort((a, b) => mean(b) - mean(a));
+    left = left.slice(0, Math.max(1, Math.ceil(left.length / 2)));
+  }
+  return candidates[left[0]!]!;
 }
 
 /**
@@ -385,6 +415,8 @@ interface Ctx {
   counter?: () => number;
   /** Probespiele mit Fehlern (`openPlayoutSamples`): So oft legt jemand irgendeine erlaubte Karte. */
   slips?: Slips & { rng: () => number };
+  /** Auch die Sonderpunkte aus schon fertigen Stichen ab diesem zählen (Baumsuche: Stiche, die in ihr zu Ende gingen). */
+  countFrom?: number;
 }
 
 interface ArmutKnowledge {
@@ -867,6 +899,7 @@ function exactEndgame(state: GameState, ctx: Ctx, deal: Card[][], parties: Party
   let base = 0;
   for (const t of state.tricks) if (parties[t.winner] === myParty) base += t.eyes;
   const goal = goalEyes(state, myParty);
+  const past = pastSpecials(state, ctx, parties, myParty);
   return solveEndgame(
     {
       scheme: ctx.scheme,
@@ -883,7 +916,7 @@ function exactEndgame(state: GameState, ctx: Ctx, deal: Card[][], parties: Party
       sp: ctx.sp,
       base,
       first,
-      value: (e, specials) => value(e, specials, myParty, parties),
+      value: (e, specials) => value(e, past + specials, myParty, parties),
       // Die Zuschläge aus `worth`; mit „Bonn spezial“ hängt der Wert auch von den Parteien ab.
       linear: state.config.rules.bonnSpezial ? null : { below: goal, from: goal + CLEAR_WIN },
       // Spielpunkte springen dazu bei „keine 90“, „keine 60“ und „keine 30“ für beide Seiten.
@@ -898,11 +931,18 @@ interface DoneTrick {
   trickNo: number;
 }
 
+/** Sonderpunkte aus den fertigen Stichen ab `Ctx.countFrom`. */
+function pastSpecials(state: GameState, ctx: Ctx, parties: Party[], party: Party): number {
+  let sum = 0;
+  for (let i = ctx.countFrom ?? Infinity; i < state.tricks.length; i++) sum += scoreTrick(state.tricks[i]!.plays, ctx, parties, party, i + 1, state.schweine).specials;
+  return sum;
+}
+
 /** Augen und Sonderpunkte (ab jetzt) von `party`, abgerechnet mit den Parteien am Ende; `done`: Stiche aus dem Probespiel. */
 function settle(state: GameState, ctx: Ctx, done: readonly DoneTrick[], parties: Party[], party: Party): { eyes: number; specials: number } {
   let mine = 0;
   for (const t of state.tricks) if (parties[t.winner] === party) mine += t.eyes;
-  let specials = 0;
+  let specials = pastSpecials(state, ctx, parties, party);
   for (const t of done) {
     const r = scoreTrick(t.plays, ctx, parties, party, t.trickNo, state.schweine);
     mine += r.mine;
@@ -1226,7 +1266,7 @@ export function soloEstimate(state: GameState, seat: Seat, kind: SoloKind, sampl
  * `realistic`: Gewinnchance wie in echten Spielen von vier Meistern. Im Solo wehren sich die Gegner dann wie gute Spieler
  * (`counterCard`), und wer beide Kreuz Damen bekommt, meldet Hochzeit. Ohne ist die Chance zu hoch.
  */
-export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund' | 'hochzeit', samples: number, rng: () => number, known?: readonly (readonly Card[])[], realistic = false): { win: number; eyes: number; pts: number } {
+export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund' | 'hochzeit', samples: number, rng: () => number, known?: readonly (readonly Card[])[], realistic = false, slips?: Slips): { win: number; eyes: number; pts: number } {
   const mine = state.hands[seat]!;
   const unseen = createDeck(state.config.rules.withNines).filter((c) => !mine.some((m) => sameCard(m, c)));
   let wins = 0;
@@ -1258,6 +1298,7 @@ export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'g
     const parties = SEATS.map((s) => g.parties[s] ?? 'kontra') as Party[];
     const ctx = context(g, seat, { special: 0 });
     if (counterRng) ctx.counter = counterRng;
+    if (slips) ctx.slips = { ...slips, rng };
     const r = playoutRaw(g, ctx, g.hands, parties, seat, null);
     // Bei der Hochzeit stehen die Parteien erst nach dem Klärungsstich fest.
     const my = r.parties[seat]!;

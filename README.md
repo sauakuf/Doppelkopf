@@ -450,14 +450,17 @@ knapp stärker. Auf 2.400 weiteren frischen Blättern lag er bei −0,003 ± 0,0
 wurde er wieder herausgenommen (alte Spielstände und Einstellungen mit `profi2` spielen als Profi).
 
 Abstand jeder Stufe zur nächstschwächeren (Duplikat, neue Blätter, Punkte je Spieler und Spiel): Leicht–Zufall
-+0,76 ± 0,03, Mittel–Leicht +0,52 ± 0,03, Schwer–Mittel +0,24 ± 0,04, Profi–Schwer +0,26 ± 0,02, Gott–Profi +0,34 ± 0,06.
++0,76 ± 0,03, Mittel–Leicht +0,52 ± 0,03, Schwer–Mittel +0,24 ± 0,04, Profi–Schwer +0,26 ± 0,02, Gott–Profi +0,66 ± 0,09.
 
 **Halbgott** (`botAction(…, 'gott')`, bis Dezember 2026 „Gott“; bei Skat heißt die Stufe weiter so, Stellschrauben in `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
-flachen Baumsuche über die echten Hände (4 Karten tief, danach Probespiel und die letzten 5 Stiche exakt), wählt Soli
-wie Profi, verwirft aber jedes, das mit den echten Karten verloren geht. In seinen Probespielen macht jeder Fehler
-(`slips`: 20 % irgendeine erlaubte Karte), denn am Tisch kennen die anderen die Karten nicht. Re/Kontra sagt er an, wenn 70 %
-von 100 solchen Probespielen aufgehen, Absagen ab 90 %. Gegen die Fassung davor (ein fehlerfreies Probespiel je Ansage):
-+0,38 ± 0,14 (212 Spiele), gegen Profi +0,29 ± 0,14 (186 Spiele). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
+Baumsuche über die echten Hände (`openSearch`: im Schnitt 5.000 Durchläufe je erlaubter Karte, die letzten 3 Stiche exakt). Die Suche rechnet
+mit Nummern statt Objekten, ein Probespiel dauert so rund 8 statt 93 µs; nur „Bonn spezial“ läuft noch über die langsame Fassung
+(300 Durchläufe, 4 Karten tief). In den Probespielen macht jeder Fehler (`slips`: 20 % irgendeine erlaubte Karte), denn am Tisch
+kennen die anderen die Karten nicht. Soli spielt er mit den echten Händen durch und meldet eines ab 70 % Gewinnchance und einem halben Punkt
+Vorsprung. Re/Kontra sagt er an, wenn 70 % von 100 Probespielen aufgehen, Absagen ab 90 %. Gegen die Fassung davor
++0,53 ± 0,09 (168 Blätter im Duplikat, je Spieler und Spiel), gegen Profi +0,66 ± 0,09 (201 Blätter).
+An 536 Lagen aus Stich 1–7: 5.000 Durchläufe ohne Tiefengrenze +0,081 ± 0,028 je Lage gegenüber der alten Suche mit 100, 1.000 nur +0,054 ± 0,028.
+Nichts brachten: nach Spielpunkten statt Augen werten (0,000 ± 0,079) und 7 statt 5 exakte Stiche (+0,037 ± 0,041, aber bis 43 s je Zug). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
 spielte in 39 % der Spiele Solo und verlor deutlich (−0,42).
 
 Legeempfehlung (Tipp-Knopf): kommt standardmäßig von Profi (Einstellung „Tipps vom Computer ‚Profi‘“, aus: Schwer).
