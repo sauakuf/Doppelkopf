@@ -87,7 +87,9 @@ test('Übungsmodus: Armut vom rechten Nachbarn angeboten', async ({ page }, info
   await expect(page.getByText('Übung: Armut angeboten')).toBeVisible({ timeout: 20_000 });
   await fastBots(page);
   const ask = page.getByRole('dialog', { name: 'Armut mitnehmen?' });
-  await playUntil(page, () => ask.isVisible(), 100);
+  // Nicht mit `playUntil`: Das lehnt ab, wenn der Dialog genau zwischen zwei Prüfungen aufgeht.
+  await page.getByRole('button', { name: 'Gesund', exact: true }).click();
+  await expect(ask).toBeVisible({ timeout: 30_000 });
   await shot(page, 'angebot', info.project.name);
   // Ablehnen: Ein anderer nimmt sie mit, oder es wird neu gegeben. Danach geht es in jedem Fall weiter.
   const more = page.getByRole('button', { name: 'Weiter üben' });
