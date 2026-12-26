@@ -131,6 +131,6 @@ describe('Rangverlauf mehrerer Spieler', () => {
     const html = renderToStaticMarkup(<RatingChart history={history} players={players} label="Rangwerte" />);
     expect(html.match(/class="line"/g)).toHaveLength(3);
     expect(html).toContain('Dein Rangwert: <b>121,0</b>');
-    expect(renderToStaticMarkup(<RatingChart history={{}} players={players} label="Rangwerte" />)).toContain('noch keine Runde');
+    expect(renderToStaticMarkup(<RatingChart history={{}} players={players} label="Rangwerte" />)).toContain('noch kein Spiel');
   });
 });

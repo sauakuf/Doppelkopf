@@ -72,11 +72,11 @@ export function AccuracyLine({ score: a, end, open, onOpen, onShow }: AccuracyLi
       <p className="small">
         Gezählt werden nur Karten, bei denen du eine Wahl hattest. Verglichen wird mit dem Computer „Meister“, nur mit deinem Wissen in dem Moment. Eine
         andere Karte zählt als so gut, wenn sie praktisch keine Spielpunkte kostet. Geschätzt wird das, indem die übrigen Karten vielfach passend verteilt
-        und beide Karten zu Ende gespielt werden. Das ist ein Schnitt, im einzelnen Spiel kann es anders kommen. Punkte sind die 240 aus den Karten,
+        und beide Karten zu Ende gespielt werden. Das ist ein Schnitt, in der einzelnen Runde kann es anders kommen. Punkte sind die 240 aus den Karten,
         Spielpunkte die aus der Wertung.
       </p>
       <p className="small">
-        Zum Vergleich über viele Spiele: {REFERENCES.map((r) => `${LEVEL_LABEL[r.level]} ${percent(r.share)}`).join(', ')}.
+        Zum Vergleich über viele Runden: {REFERENCES.map((r) => `${LEVEL_LABEL[r.level]} ${percent(r.share)}`).join(', ')}.
       </p>
     </details>
   );
@@ -93,7 +93,7 @@ export function AccuracyTable({ accuracy: a, games }: { accuracy: Accuracy; game
           <tr>
             <th>Zum Vergleich</th>
             <th className="num">so gut wie der Meister</th>
-            <th className="num">Punkte je Spiel</th>
+            <th className="num">Punkte je Runde</th>
           </tr>
         </thead>
         <tbody>
@@ -106,7 +106,7 @@ export function AccuracyTable({ accuracy: a, games }: { accuracy: Accuracy; game
           ))}
         </tbody>
       </table>
-      <p className="small">Punkte je Spiel: so viele Spielpunkte verlieren die eigenen Karten im Schnitt gegenüber denen des Meisters, geschätzt. Beim Anteil zählen nur Karten, bei denen es eine Wahl gab.</p>
+      <p className="small">Punkte je Runde: so viele Spielpunkte verlieren die eigenen Karten im Schnitt gegenüber denen des Meisters, geschätzt. Beim Anteil zählen nur Karten, bei denen es eine Wahl gab.</p>
     </>
   );
 }
@@ -116,7 +116,7 @@ export function SessionAccuracyView({ x, folded }: { x: SessionAccuracy; /** Die
   if (x.done < x.games)
     return (
       <p className="accuracy small">
-        Genauigkeit wird gerechnet … ({x.done} von {x.games} {x.games === 1 ? 'Spiel' : 'Spielen'})
+        Genauigkeit wird gerechnet … ({x.done} von {x.games} {x.games === 1 ? 'Runde' : 'Runden'})
       </p>
     );
   if (!x.accuracy.choices) return null;
@@ -152,7 +152,7 @@ export function AccuracyAverage() {
     <section className="accuracy total" aria-label="Genauigkeit">
       <h3>Deine Genauigkeit</h3>
       <p>
-        <Share a={a} />, {log.length === 1 ? 'ein Spiel' : `${log.length} Spiele`}
+        <Share a={a} />, {log.length === 1 ? 'eine Runde' : `${log.length} Runden`}
       </p>
       <AccuracyTable accuracy={a} games={log.length} />
     </section>

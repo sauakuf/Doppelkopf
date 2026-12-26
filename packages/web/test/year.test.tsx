@@ -188,7 +188,7 @@ describe('Auswertung', () => {
   });
 
   it('Seite: leer und mit Zahlen', () => {
-    expect(renderToStaticMarkup(<YearView rounds={[]} />)).toContain('Noch keine Spiele');
+    expect(renderToStaticMarkup(<YearView rounds={[]} />)).toContain('Noch keine Runden');
     const html = renderToStaticMarkup(<YearView rounds={[round([solo(1, 0, true, 'damen', true), solo(2, 0, false, 'damen'), {}])]} />);
     for (const t of ['Pflichtsolo', 'Lustsolo', 'Damensolo', 'Du und Anna', '2 (100 %)']) expect(html).toContain(t);
   });

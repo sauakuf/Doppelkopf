@@ -17,7 +17,7 @@ export function UpdateHint() {
       </button>
       {open && (
         <Dialog title="Neue Version verfügbar" onClose={() => setOpen(false)}>
-          <p>Spielt eure Runde ruhig zu Ende. Wenn du den Online-Tisch danach verlässt, tippe noch einmal auf „Update“, dann wird die neue Version geladen.</p>
+          <p>Spielt euer Spiel ruhig zu Ende. Wenn du den Online-Tisch danach verlässt, tippe noch einmal auf „Update“, dann wird die neue Version geladen.</p>
           <div className="row end">
             <button className="primary" onClick={() => setOpen(false)}>
               Verstanden

@@ -58,7 +58,7 @@ function Start({ serverUrl, suggestedName, onLogin, onCreated, intro, pickEmblem
     <div className="league-setup">
       <p className="small">
         {intro ??
-          'Für die Online-Rangliste brauchst du ein Spielerkonto. Es hat kein Passwort: Du bekommst einen Anmeldecode, mit dem du dich auch auf anderen Geräten anmeldest. Gewertet werden beendete Runden an Server-Tischen („Server spielt“).'}
+          'Für die Online-Rangliste brauchst du ein Spielerkonto. Es hat kein Passwort: Du bekommst einen Anmeldecode, mit dem du dich auch auf anderen Geräten anmeldest. Gewertet werden beendete Spiele an Server-Tischen („Server spielt“).'}
       </p>
       <h3 className="sub">Neues Konto</h3>
       <div className="row">

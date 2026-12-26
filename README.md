@@ -502,7 +502,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - `src/components/StatsView.tsx` (Engine: `src/stats.ts`) – persönliche Statistik aus den Spielberichten: Spiele,
   Siege, Punkte, Spiele mit eigener Ansage bzw. Absage und wie oft sie schiefgingen, „Mitgezogen“/„Runtergezogen“
   (Punkte der Partner, wenn der Spieler für seine Partei als Erster angesagt hat). Filter nach Spielart: Normalspiel,
-  Hochzeit, Solo selbst/als Gegner, Armut selbst/angenommen/als Gegner. „Diese Runde“ oder „Alle Runden“ (beim
+  Hochzeit, Solo selbst/als Gegner, Armut selbst/angenommen/als Gegner. „Dieses Spiel“ oder „Alle Spiele“ (beim
   Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
   Reiter „Verlauf“ (`src/components/HistoryView.tsx`): Punktekurve über alle archivierten Runden (bis 100) und je Runde
   Punkte, Platz, Siegquote, Ansagen und Soli (Kurzform je Spiel in `ArchivedRound.me`).
@@ -588,7 +588,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Stufe: Meister 98 % und 0,04 Punkte je Spiel, Schwer 84 % und 0,6, Mittel 81 % und 0,7, Leicht 68 % und 1,6, Unsicherheit etwa ± 1
   Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
   (`doppelkopf.accuracy.v2`). In der Abrechnung ist sie ein Dropdown unter „Was hätte ich besser spielen können?“.
-- Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
+- Langzeitschnitt der Genauigkeit (Statistik → „Alle Spiele“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
   `doppelkopf.accuracy-log.v1` (`accuracyLog`, höchstens 500 Spiele), ohne Tutorial, Blatt des Tages und nachgespielte Blätter.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht

@@ -496,7 +496,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
       />}
     </>
   );
-  const report = <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />;
+  const report = <TextShareButton title="Bericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />;
   const strength = !isSpectator(table) && strengthState().kind === 'bereit' && (
     <button className="evening-open" onClick={() => setStats('staerke')}>
       <b>Wie gut spielst du?</b>

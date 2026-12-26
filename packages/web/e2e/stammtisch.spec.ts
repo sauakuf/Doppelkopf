@@ -99,7 +99,7 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await annaRoom.getByRole('button', { name: 'Tagesrückblick' }).click();
   const day = anna.getByRole('dialog', { name: 'Tagesrückblick' });
   await expect(day.locator('.people li')).toHaveCount(2);
-  await expect(day.getByText('Eine Runde: Schwimmen. 2 Personen haben mitgespielt.')).toBeVisible();
+  await expect(day.getByText('Eine Partie: Schwimmen. 2 Personen haben mitgespielt.')).toBeVisible();
   // Nichts ragt seitlich heraus.
   expect(await day.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
   await shot(anna, 'tagesrueckblick');

@@ -21,8 +21,8 @@ function penaltySums(s: SessionState): number[] {
 export function roundReportText(s: SessionState, myName = 'Du', me = 0, now = new Date()): string {
   const name = (p: number) => (p === me ? myName : s.players[p]!.name);
   const lines: string[] = [];
-  lines.push(`Doppelkopf: Rundenbericht vom ${now.toLocaleDateString('de-DE')}`);
-  lines.push(`${s.games.length} ${s.games.length === 1 ? 'Spiel' : 'Spiele'}${s.endedEarly ? ', vorzeitig beendet' : ''}.`);
+  lines.push(`Doppelkopf: Bericht vom ${now.toLocaleDateString('de-DE')}`);
+  lines.push(`${s.games.length} ${s.games.length === 1 ? 'Runde' : 'Runden'}${s.endedEarly ? ', vorzeitig beendet' : ''}.`);
   lines.push('');
   lines.push('Endstand:');
   s.players
@@ -31,7 +31,7 @@ export function roundReportText(s: SessionState, myName = 'Du', me = 0, now = ne
     .forEach((p, i) => lines.push(`${i + 1}. ${name(p)}: ${formatPoints(s.totals[p]!)}`));
   const running = s.players.map(() => 0);
   lines.push('');
-  lines.push('Spiele:');
+  lines.push('Runden:');
   s.games.forEach((g, i) => {
     const r = g.report.result;
     const what = gameLabel(g, name, myName);
@@ -59,7 +59,7 @@ export function roundReportCsv(s: SessionState, myName = 'Du', me = 0): string {
     const t = typeof v === 'number' ? String(v).replace('.', ',') : v;
     return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
-  const head = ['Spiel', 'Spielart', 'Gewinner', 'Punkte Re', 'Punkte Kontra', ...s.players.map((_, p) => name(p))];
+  const head = ['Runde', 'Spielart', 'Gewinner', 'Punkte Re', 'Punkte Kontra', ...s.players.map((_, p) => name(p))];
   const rows: (string | number)[][] = [head];
   s.games.forEach((g, i) => {
     const r = g.report.result;

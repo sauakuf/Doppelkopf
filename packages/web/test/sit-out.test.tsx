@@ -63,7 +63,7 @@ describe('Mehr als vier am Tisch', () => {
     expect(dealInfo(t).now).toMatch(/^Du gibst, .* kommt raus\. Setzt aus: Du\.$/);
     expect(html(<SitOutInfo table={t} />)).toContain('Du (gibst)');
     const view = html(<Watching table={t} active={false} onSkip={() => {}} />);
-    expect(view).toContain('Du gibst und setzt dieses Spiel aus.');
+    expect(view).toContain('Du gibst und setzt diesmal aus.');
     expect(view).toContain('vorspulen');
     expect(trickSummary(t)).not.toContain('Du bist dran');
     expect(html(<Scores table={t} myParty={null} />)).toContain('setzt aus');

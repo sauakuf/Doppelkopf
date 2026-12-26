@@ -171,7 +171,7 @@ describe('Hochzeit-Findung', () => {
 
 describe('Statistik-Verlauf', () => {
   it('leer: Hinweis statt Kurve; mit Runden: Kurve und eine Zeile je Runde, neueste oben', () => {
-    expect(renderToStaticMarkup(<HistoryView archive={[]} />)).toContain('Noch keine');
+    expect(renderToStaticMarkup(<HistoryView archive={[]} />)).toContain('Noch kein abgeschlossenes Spiel');
     const round = (day: number, pts: number[], withGames: boolean) => ({
       endedAt: new Date(2026, 11, day).toISOString(),
       games: pts.length,

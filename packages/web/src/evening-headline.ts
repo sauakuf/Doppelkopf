@@ -26,7 +26,7 @@ function aheadSince(curve: Curve, winner: number): number {
   return x;
 }
 
-/** Namen für das Bild: Es geht an andere, deshalb steht dort nie „Du“. Ohne eigenen Namen heißt man „Ich“, wie im Rundenbericht. */
+/** Namen für das Bild: Es geht an andere, deshalb steht dort nie „Du“. Ohne eigenen Namen heißt man „Ich“, wie im Bericht. */
 export const imageNames = (s: SessionState): string[] => s.players.map((p) => (p.name === 'Du' ? 'Ich' : p.name));
 
 export function eveningHeadline(s: SessionState): Headline {

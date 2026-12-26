@@ -243,7 +243,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
     </div>
   ) : again && (
     <div className="again-bar" role="status">
-      <span>{st.lobbyOpen ? `${st.stammtisch!.name}: Die anderen sind schon zurück am Stammtisch.` : 'Die Runde ist zu Ende.'}</span>
+      <span>{st.lobbyOpen ? `${st.stammtisch!.name}: Die anderen sind schon zurück am Stammtisch.` : 'Das Spiel ist zu Ende.'}</span>
       <button className="primary" onClick={again}>
         Zurück an den Stammtisch
       </button>

@@ -24,11 +24,11 @@ test('Eigene Spielstärke schätzen und mit den Spielen vergleichen', async ({ p
   await shot(page, 'schaetzen');
   await dlg.getByRole('button', { name: 'Auswerten' }).click();
   await expect(dlg.getByRole('heading', { name: /^Du spielst zwischen Geübt und (Könner|Meister)$/ })).toBeVisible();
-  await expect(dlg.getByText('Mit mehr Spielen wird er kleiner')).toBeVisible();
+  await expect(dlg.getByText('Mit mehr Runden wird er kleiner')).toBeVisible();
   await fits(page);
   await shot(page, 'ergebnis');
 
   // Das Ergebnis bleibt nach dem Neuladen.
   await page.reload();
-  await expect((await open()).getByText('Nach 20 weiteren Spielen')).toBeVisible();
+  await expect((await open()).getByText('Nach 20 weiteren Runden')).toBeVisible();
 });

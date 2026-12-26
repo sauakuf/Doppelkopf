@@ -55,7 +55,7 @@ export function WatchAllowedButton({ info, onChange }: { info: WatchInfo; onChan
 export function LookPicker({ players, out, look, onLook }: { players: readonly { name: string }[]; out: readonly number[]; look: Look; onLook: (l: Look) => void }) {
   return (
     <>
-      <span>{look !== 'all' && out.includes(look) ? `Du schaust zu. ${players[look]!.name} setzt dieses Spiel aus.` : 'Du schaust zu.'}</span>
+      <span>{look !== 'all' && out.includes(look) ? `Du schaust zu. ${players[look]!.name} setzt diesmal aus.` : 'Du schaust zu.'}</span>
       <label className="look">
         Karten zeigen
         <Select value={look} options={[['all', 'von allen'], ...players.map((p, i) => [i, `nur von ${p.name}`] as const)]} onChange={onLook} />

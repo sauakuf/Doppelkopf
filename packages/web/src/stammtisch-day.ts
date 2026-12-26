@@ -37,6 +37,9 @@ export interface Day {
 }
 
 /** Fasst Runden zu Tagen zusammen, der jüngste zuerst. */
+/** Wie einmal Geben heißt: beim Doppelkopf „Runde“, sonst „Spiel“. Das Ganze heißt hier in jedem Spiel „Partie“. */
+export const dealUnit = (game: TableGame, n: number): string => (game === 'doppelkopf' ? (n === 1 ? 'Runde' : 'Runden') : n === 1 ? 'Spiel' : 'Spiele');
+
 export function groupDays(rounds: readonly DayRound[]): Day[] {
   const days: Day[] = [];
   for (const r of [...rounds].sort((a, b) => Date.parse(a.t) - Date.parse(b.t))) {
@@ -102,15 +105,15 @@ const comeback = (r: Entry) => {
 const TITLES: readonly TitleRule[] = [
   { name: 'Tagessieger', value: (r, all) => (all.every((x) => x === r || x.p.points < r.p.points) ? r.p.points : 0), detail: (r) => `${decimal(r.p.points)} ${r.p.points === 1 ? 'Tagespunkt' : 'Tagespunkte'}, mehr als alle anderen` },
   { name: 'Alleskönner', value: (r) => (wonGames(r) > 1 ? wonGames(r) : 0), detail: (r) => `In ${wonGames(r)} verschiedenen Spielen gewonnen` },
-  { name: 'Serientäter', value: (r) => (streak(r) > 1 ? streak(r) : 0), detail: (r) => `${streak(r)} Runden in Folge gewonnen` },
+  { name: 'Serientäter', value: (r) => (streak(r) > 1 ? streak(r) : 0), detail: (r) => `${streak(r)} Partien in Folge gewonnen` },
   { name: 'Comeback des Tages', value: (r) => Number(comeback(r)), detail: () => 'Nach einem letzten Platz noch gewonnen' },
   { name: 'Knapp dran', value: seconds, detail: (r) => `${times(seconds(r))} auf Platz zwei` },
-  { name: 'Nachtschwärmer', value: (r) => r.played[0]!.index, detail: (r) => `Erst ab Runde ${r.played[0]!.index + 1} dabei` },
-  { name: 'Sitzfleisch', value: (r, all, total) => (r.p.rounds === total && all.some((x) => x.p.rounds < total) ? 1 : 0), detail: (_, total) => `Alle ${total} Runden mitgespielt` },
-  { name: 'Früh im Bett', value: (r, _, total) => total - 1 - r.played.at(-1)!.index, detail: (r) => `Nach Runde ${r.played.at(-1)!.index + 1} war Schluss` },
-  { name: 'Fels in der Brandung', value: (r) => (r.played.length > 1 && r.played.every((x) => !x.last) ? r.played.length : 0), detail: () => 'In keiner Runde Letzter' },
-  { name: 'Stehaufmännchen', value: (r) => (r.p.wins === 0 && r.p.rounds > 1 ? r.p.rounds : 0), detail: (r) => `${r.p.rounds} Runden ohne Sieg und immer wieder angetreten` },
-  { name: 'Siegertyp', value: (r) => r.p.wins, detail: (r) => `${plural(r.p.wins, 'Eine Runde', 'Runden')} gewonnen`, soft: true },
+  { name: 'Nachtschwärmer', value: (r) => r.played[0]!.index, detail: (r) => `Erst ab Partie ${r.played[0]!.index + 1} dabei` },
+  { name: 'Sitzfleisch', value: (r, all, total) => (r.p.rounds === total && all.some((x) => x.p.rounds < total) ? 1 : 0), detail: (_, total) => `Alle ${total} Partien mitgespielt` },
+  { name: 'Früh im Bett', value: (r, _, total) => total - 1 - r.played.at(-1)!.index, detail: (r) => `Nach Partie ${r.played.at(-1)!.index + 1} war Schluss` },
+  { name: 'Fels in der Brandung', value: (r) => (r.played.length > 1 && r.played.every((x) => !x.last) ? r.played.length : 0), detail: () => 'In keiner Partie Letzter' },
+  { name: 'Stehaufmännchen', value: (r) => (r.p.wins === 0 && r.p.rounds > 1 ? r.p.rounds : 0), detail: (r) => `${r.p.rounds} Partien ohne Sieg und immer wieder angetreten` },
+  { name: 'Siegertyp', value: (r) => r.p.wins, detail: (r) => `${plural(r.p.wins, 'Eine Partie', 'Partien')} gewonnen`, soft: true },
   { name: 'Ehrengast', value: (r) => Number(r.p.guest), detail: () => 'Als Gast am Stammtisch', soft: true },
   { name: 'Dauerbrenner', value: (r) => r.p.deals, detail: (r) => `${plural(r.p.deals, 'Ein Spiel', 'Spiele')} gespielt`, soft: true },
 ];
@@ -128,7 +131,7 @@ function giveTitles(all: readonly Entry[], total: number): Map<Entry, DayPlayer[
       used.add(rule);
       out.set(got.r, { name: rule.name, detail: rule.detail(got.r, total) });
     }
-  for (const r of all) if (!out.has(r)) out.set(r, { name: 'Gute Gesellschaft', detail: `${plural(r.p.rounds, 'Eine Runde', 'Runden')} mitgespielt` });
+  for (const r of all) if (!out.has(r)) out.set(r, { name: 'Gute Gesellschaft', detail: `${plural(r.p.rounds, 'Eine Partie', 'Partien')} mitgespielt` });
   return out;
 }
 

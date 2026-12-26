@@ -32,7 +32,7 @@ test('gegen Computer zu siebt: aussetzen, zuschauen, vorspulen', async ({ page }
   await expect(page.locator('.scores tbody').first().locator('tr')).toHaveCount(7);
 
   const watching = page.locator('.me.watching');
-  await expect(watching).toContainText('Du gibst und setzt dieses Spiel aus');
+  await expect(watching).toContainText('Du gibst und setzt diesmal aus');
   await expect(page.locator('.opp')).toHaveCount(3);
   await expect(page.locator('button.card')).toHaveCount(0);
   await noSideScroll(page);

@@ -200,17 +200,17 @@ export function Scores({
 
 type StatsTab = "runde" | "alle" | "verlauf" | "rang" | "staerke" | "jahr";
 
-/** Statistik: diese Runde oder alle Runden (auch am Rundenende aufrufbar). */
+/** Statistik: dieses Spiel oder alle Spiele (auch am Rundenende aufrufbar). */
 export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: SessionState; /** Welcher Teilnehmer du bist (online nicht immer der erste). */ me?: number; initial?: StatsTab; onClose: () => void }) {
   const [tab, setTab] = useState<StatsTab>(initial);
   return (
     <Dialog title="Statistik" wide onClose={onClose}>
       <div className="row tabs">
         <button className={tab === "runde" ? "primary" : ""} onClick={() => setTab("runde")}>
-          Diese Runde
+          Dieses Spiel
         </button>
         <button className={tab === "alle" ? "primary" : ""} onClick={() => setTab("alle")}>
-          Alle Runden
+          Alle Spiele
         </button>
         <button className={tab === "verlauf" ? "primary" : ""} onClick={() => setTab("verlauf")}>
           Verlauf

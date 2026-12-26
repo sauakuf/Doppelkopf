@@ -17,22 +17,22 @@ const plural = (n: number, one: string, many: string) => `${decimal(n)} ${n === 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const LEVEL = { re: 'Re', kontra: 'Kontra', 1: 'keine 90', 2: 'keine 60', 3: 'keine 30', 4: 'schwarz', [-1]: 'Stufe nicht aufgezeichnet' } as Record<string | number, string>;
 
-/** Welche Spiele die Tabelle „Nach Umlauf“ zählt. */
+/** Welche Runden die Tabelle „Nach Umlauf“ zählt. */
 const TOPICS = {
   soli: { label: 'Alle Soli', pick: (e: Entry) => e.solo },
   pflicht: { label: 'Pflichtsoli', pick: (e: Entry) => e.solo && !!e.game.pflicht },
   lust: { label: 'Lustsoli', pick: (e: Entry) => e.solo && !e.game.pflicht },
-  ansagen: { label: 'Spiele mit eigener Ansage', pick: announced },
-  spiele: { label: 'Alle Spiele', pick: () => true },
+  ansagen: { label: 'Runden mit eigener Ansage', pick: announced },
+  spiele: { label: 'Alle Runden', pick: () => true },
 } as const;
 type Topic = keyof typeof TOPICS;
 
 /** Spaltenköpfe und Zellen der Kennzahlen, in jeder Tabelle gleich. */
 const HEAD = (
   <>
-    <th className="num" title="Anteil gewonnener Spiele">Siege</th>
-    <th className="num" title="Punkte im Durchschnitt je Spiel">Ø Pkt.</th>
-    <th className="num" title="Mittlerer Wert: Die Hälfte der Spiele brachte mehr, die Hälfte weniger">Median</th>
+    <th className="num" title="Anteil gewonnener Runden">Siege</th>
+    <th className="num" title="Punkte im Durchschnitt je Runde">Ø Pkt.</th>
+    <th className="num" title="Mittlerer Wert: Die Hälfte der Runden brachte mehr, die Hälfte weniger">Median</th>
   </>
 );
 function Cells({ s }: { s: Summary }) {
@@ -92,7 +92,7 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
   if (!years.length)
     return (
       <div className="stats year">
-        <p>Noch keine Spiele aufgezeichnet. Ab jetzt zählt jedes Spiel, gegen Computer und online.</p>
+        <p>Noch keine Runden aufgezeichnet. Ab jetzt zählt jede Runde, gegen Computer und online.</p>
         {importer}
       </div>
     );
@@ -117,10 +117,10 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
 
   const shareText = () =>
     [
-      `Doppelkopf ${year}${player === ME ? '' : `, ${who}`}: ${plural(total.n, 'Spiel', 'Spiele')} in ${plural(h.rounds, 'Partie', 'Partien')}, ${winRate(total)} gewonnen, ${pts(total.sum)} Punkte.`,
+      `Doppelkopf ${year}${player === ME ? '' : `, ${who}`}: ${plural(total.n, 'Runde', 'Runden')} in ${plural(h.rounds, 'Partie', 'Partien')}, ${winRate(total)} gewonnen, ${pts(total.sum)} Punkte.`,
       ...(solo.n ? [`Soli: ${solo.n} (${pflicht.n} Pflicht, ${lust.n} Lust), ${winRate(solo)} gewonnen, im Schnitt ${pts(solo.avg)}. Am häufigsten: ${kinds[0]!.kind ? SOLO_LABEL[kinds[0]!.kind] : 'unbekannt'} (${percent(kinds[0]!.s.n, solo.n)}).`] : []),
-      ...(said.length ? [`Ansagen: in ${percent(said.length, annKnown.length)} der Spiele, ${winRate(summarize(said))} davon gewonnen.`] : []),
-      ...(h.streak > 1 ? [`Längste Siegesserie: ${h.streak} Spiele.`] : []),
+      ...(said.length ? [`Ansagen: in ${percent(said.length, annKnown.length)} der Runden, ${winRate(summarize(said))} davon gewonnen.`] : []),
+      ...(h.streak > 1 ? [`Längste Siegesserie: ${h.streak} Runden.`] : []),
     ].join('\n');
 
   return (
@@ -143,7 +143,7 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
       </div>
 
       {total.n === 0 ? (
-        <p>Keine Spiele in dieser Auswahl.</p>
+        <p>Keine Runden in dieser Auswahl.</p>
       ) : (
         <>
           <p className="small">
@@ -152,7 +152,7 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
           </p>
 
           <dl className="year-tiles">
-            <Tile label="Spiele" value={decimal(total.n)} note={`in ${plural(h.rounds, 'Partie', 'Partien')}`} />
+            <Tile label="Runden" value={decimal(total.n)} note={`in ${plural(h.rounds, 'Partie', 'Partien')}`} />
             <Tile label="Gewonnen" value={winRate(total)} note={h.finished ? `${h.first} von ${plural(h.finished, 'Partie', 'Partien')} als Erster` : undefined} />
             <Tile label="Punkte" value={pts(total.sum)} note={`Ø ${pts(total.avg)}, Median ${pts(total.median)}`} />
             <Tile label="Soli" value={decimal(solo.n)} note={solo.n ? `${winRate(solo)} gewonnen` : undefined} />
@@ -189,7 +189,7 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
             </label>
           </div>
           {perRoundTotal === 0 ? (
-            <p className="small">Dazu gibt es in dieser Auswahl keine Spiele.</p>
+            <p className="small">Dazu gibt es in dieser Auswahl keine Runden.</p>
           ) : (
             <Table head={<><th>Umlauf</th><th>Verteilung</th>{HEAD}</>}>
               {perRound.map(({ round, s }) => (
@@ -207,7 +207,7 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
 
           <h3>Ansagen</h3>
           {annKnown.length === 0 ? (
-            <p className="small">Für diese Spiele sind keine Ansagen aufgezeichnet.</p>
+            <p className="small">Für diese Runden sind keine Ansagen aufgezeichnet.</p>
           ) : (
             <>
               <Table head={<><th>Höchste Ansage</th><th>Anzahl</th>{HEAD}</>}>
@@ -218,16 +218,16 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
                 <SoloRow name="Ohne Ansage" s={summarize(annKnown.filter((e) => !announced(e)))} total={annKnown.length} max={annKnown.length} strong />
               </Table>
               <p className="small">
-                Anteile an den {annKnown.length} Spielen mit aufgezeichneten Ansagen. Gewonnen heißt: Die Partei hat das Spiel samt Absage gewonnen.
+                Anteile an den {annKnown.length} Runden mit aufgezeichneten Ansagen. Gewonnen heißt: Die Partei hat die Runde samt Absage gewonnen.
               </p>
             </>
           )}
 
           <h3>Paarungen</h3>
           {pairs.length === 0 ? (
-            <p className="small">Noch keine Spiele, in denen zwei zusammen in einer Partei waren.</p>
+            <p className="small">Noch keine Runden, in denen zwei zusammen in einer Partei waren.</p>
           ) : (
-            <Table head={<><th>Paar</th><th className="num">Spiele</th>{HEAD}</>}>
+            <Table head={<><th>Paar</th><th className="num">Runden</th>{HEAD}</>}>
               {pairs.map(({ a, b, s }) => (
                 <tr key={`${a}|${b}`} className={a === player || b === player ? 'mine' : ''}>
                   <td>{computerLabel(a)} und {computerLabel(b)}</td>
@@ -238,18 +238,18 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
             </Table>
           )}
           <Check checked={defenders} onChange={setDefenders}>Auch zusammen gegen ein Solo</Check>
-          <p className="small">Spiele, in denen beide in derselben Partei waren, Punkte je Spieler. Fett: Paare mit dem gewählten Spieler.</p>
+          <p className="small">Runden, in denen beide in derselben Partei waren, Punkte je Spieler. Fett: Paare mit dem gewählten Spieler.</p>
 
           <h3>Höhepunkte</h3>
           <ul className="year-list">
-            {h.best && <li>Bestes Spiel: <b>{pts(h.best.points)}</b>, {gameName(h.best)} am {day(h.best.time)}</li>}
-            {h.worst && <li>Teuerstes Spiel: <b>{pts(h.worst.points)}</b>, {gameName(h.worst)} am {day(h.worst.time)}</li>}
-            {h.streak > 1 && <li>Längste Siegesserie: <b>{h.streak} Spiele</b> hintereinander</li>}
+            {h.best && <li>Beste Runde: <b>{pts(h.best.points)}</b>, {gameName(h.best)} am {day(h.best.time)}</li>}
+            {h.worst && <li>Teuerste Runde: <b>{pts(h.worst.points)}</b>, {gameName(h.worst)} am {day(h.worst.time)}</li>}
+            {h.streak > 1 && <li>Längste Siegesserie: <b>{h.streak} Runden</b> hintereinander</li>}
             {h.bestRound && <li>Beste Partie: <b>{pts(h.bestRound.points)}</b> am {day(h.bestRound.time)}</li>}
-            {h.busiestDay && <li>Meiste Spiele an einem Tag: <b>{h.busiestDay.games}</b> am {day(h.busiestDay.time)}</li>}
+            {h.busiestDay && <li>Meiste Runden an einem Tag: <b>{h.busiestDay.games}</b> am {day(h.busiestDay.time)}</li>}
           </ul>
           {months.length > 1 && (
-            <Table head={<><th>Monat</th><th>Spiele</th>{HEAD}</>}>
+            <Table head={<><th>Monat</th><th>Runden</th>{HEAD}</>}>
               {months.map(({ month, s }) => (
                 <SoloRow key={month} name={MONTHS[month]!} s={s} total={total.n} max={Math.max(...months.map((m) => m.s.n))} />
               ))}
@@ -262,12 +262,12 @@ export function YearView({ rounds: given, now = new Date() }: { rounds?: readonl
           <details>
             <summary>Was die Zahlen bedeuten</summary>
             <ul className="small">
-              <li>Der Median ist der mittlere Wert: Die Hälfte der Spiele brachte mehr Punkte, die Hälfte weniger. Einzelne sehr teure Spiele verschieben ihn kaum.</li>
-              <li>Vollständig aufgezeichnet wird seit dieser Version, nach jedem Spiel, auch wenn eine Partie abgebrochen wird. Jedes Gerät zählt für sich.</li>
+              <li>Der Median ist der mittlere Wert: Die Hälfte der Runden brachte mehr Punkte, die Hälfte weniger. Einzelne sehr teure Runden verschieben ihn kaum.</li>
+              <li>Vollständig aufgezeichnet wird seit dieser Version, nach jeder Runde, auch wenn eine Partie abgebrochen wird. Jedes Gerät zählt für sich.</li>
               <li>Online-Partien wurden vorher nicht gespeichert und fehlen, wenn du sie nicht als Spielbericht einliest.</li>
               <li>Ältere Partien gegen Computer: Ansagen gibt es nur für dich und ohne Stufe, die Stärke der Computer fehlt. Bei den ältesten fehlt auch die Art des Solos.</li>
               <li>Ältere Partien und Spielberichte: Umlauf, Solospieler und Partner sind aus den Punkten erschlossen. Das erste Solo eines Spielers in einer Partie zählt als Pflichtsolo. In Spielberichten stehen keine Ansagen.</li>
-              <li>Eine stille Hochzeit zählt nicht als Solo. Hat ein Computer für jemanden gespielt, zählt das Spiel für diese Person nicht.</li>
+              <li>Eine stille Hochzeit zählt nicht als Solo. Hat ein Computer für jemanden gespielt, zählt die Runde für diese Person nicht.</li>
             </ul>
           </details>
         </>

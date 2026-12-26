@@ -66,7 +66,7 @@ export function JoinByLink({ link, onClose, onReady }: { link: TableLink; onClos
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (!msg.includes('kurz nicht verbunden') || Date.now() > until) {
-          setError(msg.includes('kein Tisch offen') ? 'Dieser Tisch ist nicht offen. Vielleicht ist die Runde schon vorbei. Lass dir einen neuen Link schicken, oder eröffne selbst einen Tisch.' : msg);
+          setError(msg.includes('kein Tisch offen') ? 'Dieser Tisch ist nicht offen. Vielleicht ist das Spiel schon vorbei. Lass dir einen neuen Link schicken, oder eröffne selbst einen Tisch.' : msg);
           return setBusy(null);
         }
         setBusy('Der Gastgeber ist gerade kurz nicht verbunden. Einen Moment …');
@@ -214,10 +214,10 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
       </label>
       {game && game !== 'skat' ? null : account ? (
         <p className="small">
-          Spielerkonto <b>{account.name}</b>: Runden am Server-Tisch („Server spielt“) zählen für deine Rangliste.
+          Spielerkonto <b>{account.name}</b>: Spiele am Server-Tisch („Server spielt“) zählen für deine Rangliste.
         </p>
       ) : (
-        c.way === 'server' && <p className="small">Mit einem Spielerkonto (Statistik → Rangliste → Online) zählen Runden am Server-Tisch für die Rangliste.</p>
+        c.way === 'server' && <p className="small">Mit einem Spielerkonto (Statistik → Rangliste → Online) zählen Spiele am Server-Tisch für die Rangliste.</p>
       )}
       <h3 className="sub">Verbindung</h3>
       <div className="choices">

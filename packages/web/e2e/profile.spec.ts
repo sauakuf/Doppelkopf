@@ -27,7 +27,7 @@ test('Eigenes Profil in drei Ansichten, mit Wappen und Lieblingskarten', async (
   await freshStart(page, {}, STORAGE);
   const dlg = await openProfile(page);
   await expect(dlg.getByRole('region', { name: 'Spielerpass' })).toContainText('35');
-  await expect(dlg.getByRole('button', { name: /^Doppelkopf 20 Spiele/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(dlg.getByRole('button', { name: /^Doppelkopf 20 Runden/ })).toHaveAttribute('aria-expanded', 'true');
   await dlg.getByRole('button', { name: /^Mau-Mau 15 Spiele/ }).click();
   await expect(dlg.getByText('2 von 3')).toBeVisible();
   await fits(page);
@@ -50,7 +50,7 @@ test('Eigenes Profil in drei Ansichten, mit Wappen und Lieblingskarten', async (
   await dlg.getByRole('button', { name: 'Bearbeiten' }).click();
   await edit.getByRole('button', { name: /^Spielzettel/ }).click();
   await edit.getByRole('button', { name: 'Fertig' }).click();
-  await expect(dlg.getByRole('img', { name: /^Letzte 20 Spiele: zusammen \+19 Punkte/ })).toBeVisible();
+  await expect(dlg.getByRole('img', { name: /^Letzte 20 Runden: zusammen \+19 Punkte/ })).toBeVisible();
   await fits(page);
   await shot(page, 'zettel');
   await dlg.getByRole('button', { name: 'Mau-Mau' }).click();
