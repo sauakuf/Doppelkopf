@@ -1270,7 +1270,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   .table.with-hint > .hint.inline { display: block; grid-area: mid; justify-self: end; align-self: center; width: min(340px, 48%); max-width: none; margin: 0; z-index: 2; box-shadow: 0 2px 10px rgba(0,0,0,0.12); }
   .table.with-hint > .trickzone { padding-right: min(360px, 50%); }
 }
-/* „Weiter“ im Übungsspiel nach langer Pause: sanftes Pulsieren, damit klar ist, dass der Tisch wartet. */
+/* „Weiter“ im Übungsspiel und „Zurück zum Stich“ nach langer Pause: sanftes Pulsieren, damit klar ist, dass der Tisch wartet. */
 .nudge-weiter { animation: nudge 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .nudge-weiter { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } }
 

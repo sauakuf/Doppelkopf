@@ -16,6 +16,14 @@ export function Trick({ table, highlight, children, extra, onPeek }: { table: Ta
     onPeek?.(peek);
     return () => onPeek?.(false);
   }, [peek, onPeek]);
+  // Bleibt der letzte Stich lange offen, pulsiert „Zurück zum Stich“ wie „Weiter“ im Tutorial: Sonst wirkt es, als hinge das Spiel.
+  const [nudgeBack, setNudgeBack] = useState(false);
+  useEffect(() => {
+    setNudgeBack(false);
+    if (!peek) return;
+    const t = setTimeout(() => setNudgeBack(true), 10_000);
+    return () => clearTimeout(t);
+  }, [peek]);
   const autoLast = current.length === 0 && !!last;
   const showingLast = !!last && (autoLast || peek);
   const plays = showingLast ? last!.plays : current;
@@ -53,7 +61,7 @@ export function Trick({ table, highlight, children, extra, onPeek }: { table: Ta
         {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, tricksPerGame(g))}</span>}
       </p>
       {!children && last && !autoLast && (
-        <button className="peek" onClick={() => setPeek(!peek)} aria-pressed={peek}>
+        <button className={`peek${peek && nudgeBack ? ' nudge-weiter' : ''}`} onClick={() => setPeek(!peek)} aria-pressed={peek}>
           {peek ? 'Zurück zum Stich' : 'Letzten Stich ansehen'}
         </button>
       )}
