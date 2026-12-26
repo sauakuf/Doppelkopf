@@ -118,6 +118,21 @@ describe('Doppelkopf zählen', () => {
     expect([n('punktlandung'), n('daneben')]).toEqual([2, 1]);
   });
 
+  it('Punktlandung mit einer gerade so geschafften Absage, auch vom Partner', () => {
+    const landed = (eyes: number, announced: number, partner?: number, foe?: number) => {
+      const before = n('punktlandung');
+      const s = add(table(), { mine: { eyes, announced } });
+      const { seats } = (s.games[0]!.report as unknown as { facts: { seats: Partial<SeatFacts>[] } }).facts;
+      if (partner !== undefined) seats.push({ party: 're', announced: partner });
+      if (foe !== undefined) seats.push({ party: 'kontra', announced: foe });
+      log(s);
+      return n('punktlandung') - before;
+    };
+    expect([landed(151, 1), landed(181, 2), landed(211, 3), landed(151, -1, 1)]).toEqual([1, 1, 1, 1]);
+    // Ohne Absage, nur Re, zu viele Augen, höhere Absage des Partners, Absage der Gegner, schwarz.
+    expect([landed(151, -1), landed(151, 0), landed(152, 1), landed(181, 1), landed(211, 1, 2), landed(151, 0, -1, 1), landed(240, 4)]).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+
   it('Soli, stille Hochzeit, Ansagen, Schweine und Armut', () => {
     const lost = [-1, -1, 1, 1];
     const armut = (partner: number | null) => ({ type: 'armut', poor: 0, partner, cardCount: 3 }) as Contract;
