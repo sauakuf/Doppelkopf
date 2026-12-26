@@ -26,8 +26,10 @@ test('Letzte Spiele im Profil: Replay über dem Bericht, auf dem Hintergrund des
   const next = page.getByRole('button', { name: 'Nächstes Spiel' });
   // Ein geschmissenes Spiel zählt nicht: dann das nächste.
   await playUntil(page, async () => {
+    // Erst auf die Abrechnung warten: Erscheint sie zwischen zwei Blicken, würde sonst ein gezähltes Spiel weggeklickt.
+    if (!(await next.isVisible())) return false;
     if (await save.isVisible()) return true;
-    if (await next.isVisible()) await next.click();
+    await next.click();
     return false;
   });
   const points = await page.getByRole('dialog').locator('.big').innerText();
