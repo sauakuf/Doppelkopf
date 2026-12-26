@@ -58,10 +58,12 @@ export interface ResultViewProps {
   extra?: React.ReactNode;
   /** Das ganze Spiel, für das Replay mit offenen Karten. */
   game?: GameState | null;
+  /** Das Spiel zählt für die Genauigkeit in der Statistik. */
+  counts?: boolean;
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
+function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game, counts }: ResultViewProps) {
   const [replay, setReplay] = useState(false);
   // undefined: nicht angefragt, null: wird gerechnet.
   const [asked, setReview] = useState<Omit<GameReview, 'plays'> | null | undefined>(undefined);
@@ -77,7 +79,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
   };
   // Wer ausgesetzt hat (human -1), bekommt nichts und hat nichts zu verbessern.
   const satOut = human < 0;
-  const accuracy = useAccuracy(game && !satOut && !r.aborted && r.scoring !== 'kein-spiel' ? game : null, human);
+  const accuracy = useAccuracy(game && !satOut && !r.aborted && r.scoring !== 'kein-spiel' ? game : null, human, counts);
   // Die teuren Karten kommen aus der Genauigkeit, damit beides zusammenpasst.
   const review = useMemo<GameReview | null | undefined>(
     () => (asked && accuracy !== undefined ? { ...asked, plays: (accuracy?.moves ?? []).flatMap((m) => (m.loss !== null && m.loss >= COSTLY ? [{ ...m, loss: m.loss }] : [])) } : asked && null),
@@ -273,7 +275,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
   );
 }
 
-export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts }: { table: Table; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
   const me = myPlayer(table);
@@ -291,6 +293,7 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
       spectator={isSpectator(table)}
       tricks={g.tricks}
       game={g}
+      counts={counts}
       note={ask + (info.next ? `Nächstes Spiel: ${info.next}` : '') || null}
       button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
       onClose={onNext}

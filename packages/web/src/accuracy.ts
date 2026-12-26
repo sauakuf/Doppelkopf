@@ -90,6 +90,31 @@ function memory(): Map<string, GameAccuracy> {
   return known;
 }
 
+const LOG_KEY = 'doppelkopf.accuracy-log.v1';
+/** So viele Spiele zählen im Langzeitschnitt. */
+const LOG_MAX = 500;
+
+/** Ein gewertetes Spiel für den Langzeitschnitt, als Summen; `at`: Zeit in ms. */
+export interface AccuracyEntry extends Accuracy {
+  key: string;
+  at: number;
+}
+
+/** Gewertete Spiele, das älteste zuerst (ohne Tutorial, Blatt des Tages und nachgespielte Blätter). */
+export function accuracyLog(): AccuracyEntry[] {
+  const raw = readJson<unknown>(LOG_KEY);
+  return (Array.isArray(raw) ? raw : []).filter(
+    (e): e is AccuracyEntry => !!e && typeof e.key === 'string' && [e.at, e.cards, e.choices, e.same, e.good, e.lost].every((n) => typeof n === 'number'),
+  );
+}
+
+/** Spiel in den Langzeitschnitt aufnehmen, jedes nur einmal. */
+export function logAccuracy(key: string, { cards, choices, same, good, lost }: Accuracy, now = Date.now()): void {
+  const log = accuracyLog();
+  if (!cards || log.some((e) => e.key === key)) return;
+  writeJson(LOG_KEY, [...log, { key, at: now, cards, choices, same, good, lost: Math.round(lost * 1000) / 1000 }].slice(-LOG_MAX));
+}
+
 const running = new Map<string, Promise<GameAccuracy | null>>();
 /** Ein Spiel nach dem anderen. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -130,15 +155,18 @@ function accuracyOf(key: string, game: () => GameState, seat: number): Promise<G
   return job;
 }
 
-/** undefined: wird gerechnet, null: nichts zu zeigen. `game` null: nicht rechnen. */
-export function useAccuracy(game: GameState | null, seat: number): GameAccuracy | null | undefined {
+/** undefined: wird gerechnet, null: nichts zu zeigen. `game` null: nicht rechnen; `counts`: zählt im Langzeitschnitt. */
+export function useAccuracy(game: GameState | null, seat: number, counts = false): GameAccuracy | null | undefined {
   // Online kommt derselbe Spielstand öfter als neues Objekt an: Nur ein anderes Spiel rechnet neu.
   const key = useMemo(() => game && stateKey(game, seat), [game, seat]);
   const [result, setResult] = useState<{ key: string; accuracy: GameAccuracy | null } | null>(null);
   useEffect(() => {
     if (!game || !key) return;
     let gone = false;
-    void accuracyOf(key, () => game, seat).then((accuracy) => !gone && setResult({ key, accuracy }));
+    void accuracyOf(key, () => game, seat).then((accuracy) => {
+      if (accuracy && counts) logAccuracy(key, accuracy);
+      if (!gone) setResult({ key, accuracy });
+    });
     return () => {
       gone = true;
     };
@@ -172,7 +200,10 @@ export function useSessionAccuracy(s: SessionState, me: number): SessionAccuracy
   useEffect(() => {
     let gone = false;
     for (const g of games)
-      void accuracyOf(g.key, () => replayReport(g.report), g.seat).then((a) => !gone && setResults((r) => ({ ...r, [g.key]: a })));
+      void accuracyOf(g.key, () => replayReport(g.report), g.seat).then((a) => {
+        if (a && !s.replay) logAccuracy(g.key, a);
+        if (!gone) setResults((r) => ({ ...r, [g.key]: a }));
+      });
     return () => {
       gone = true;
     };

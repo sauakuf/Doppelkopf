@@ -1,5 +1,5 @@
 import { type SessionState, asGoodAsMaster, cardLabel, parseCardId } from '@doppelkopf/engine';
-import { type Accuracy, type Deviation, type GameAccuracy, REFERENCES, type SessionAccuracy, useSessionAccuracy } from '../accuracy';
+import { type Accuracy, type Deviation, type GameAccuracy, REFERENCES, type SessionAccuracy, accuracyLog, combine, useSessionAccuracy } from '../accuracy';
 import { LEVEL_LABEL } from './Setup';
 
 const number = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
@@ -120,4 +120,20 @@ export function SessionAccuracyView({ x }: { x: SessionAccuracy }) {
 
 export function FinalAccuracy({ session, me }: { session: SessionState; me: number }) {
   return <SessionAccuracyView x={useSessionAccuracy(session, me)} />;
+}
+
+/** Statistik: Genauigkeit über alle gewerteten Spiele auf diesem Gerät. */
+export function AccuracyAverage() {
+  const log = accuracyLog();
+  if (!log.length) return null;
+  const a = combine(log);
+  return (
+    <section className="accuracy total" aria-label="Genauigkeit">
+      <h3>Deine Genauigkeit</h3>
+      <p>
+        <Share a={a} />, {log.length === 1 ? 'ein Spiel' : `${log.length} Spiele`}
+      </p>
+      <AccuracyTable accuracy={a} games={log.length} />
+    </section>
+  );
 }
