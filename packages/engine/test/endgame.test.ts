@@ -96,4 +96,19 @@ describe('Profi in tills Armut-Spielen', () => {
     const gone = play(s, 'pik-B-1 herz-10-2 kreuz-D-1 pik-K-1');
     expect(queenForDulle({ ...gone, turn: 3 }, 3, parseCardId('herz-10-1'))).toBeNull();
   });
+
+  it('übertrumpft die Pik Dame des Partners nicht, wenn nur noch der Arme kommt (Stich 2)', () => {
+    const start = armut(
+      [
+'kreuz-A-2 karo-D-2 pik-9-2 kreuz-10-2 herz-B-2 herz-A-2 pik-D-1 karo-A-2 pik-D-2 pik-10-2 karo-10-1 herz-K-1',
+        'karo-D-1 herz-A-1 kreuz-D-1 pik-B-1 kreuz-B-2 herz-9-2 pik-A-1 pik-K-1 pik-K-2 karo-K-1 kreuz-10-1 kreuz-B-1',
+        'karo-10-2 kreuz-K-2 karo-B-2 kreuz-9-1 pik-10-1 pik-9-1 pik-A-2 herz-D-2 kreuz-K-1 kreuz-A-1 herz-K-2 karo-B-1',
+        'herz-10-1 karo-9-1 herz-D-1 herz-9-1 karo-A-1 herz-B-1 karo-K-2 kreuz-D-2 karo-9-2 kreuz-9-2 herz-10-2 pik-B-2',
+      ],
+      2, 3, 'karo-10-2 karo-B-2 herz-D-2 karo-B-1', 'kreuz-9-2 herz-9-1 herz-D-2 herz-B-1',
+    );
+    const s = play(start, 'kreuz-A-2 kreuz-10-1 kreuz-A-1 karo-A-1 karo-K-2 pik-D-1');
+    expect(s.turn).toBe(1);
+    for (let i = 0; i < 8; i++) expect((botAction(s, 1, 'profi', createRng(i)) as { card: string }).card).not.toMatch(/^kreuz-D/);
+  });
 });

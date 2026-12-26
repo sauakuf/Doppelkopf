@@ -223,6 +223,14 @@ export function tableRules(state: GameState, seat: Seat, faces: Card[], off: rea
     const partnerHas = w !== seat && friend(w);
     // 1. Sicherer Partnerstich: nicht übernehmen.
     if (partnerHas && allFriendsAfter) keep('partner', (x) => !takesTrick(state, seat, x));
+    // 1b. Armut, Trumpfstich (till: „die Meister übertrumpfen sich gegenseitig“): Liegt der Kontra-Partner mit einer
+    //     Dame ab Herz oder der Dulle vorn und kommt nur noch der Arme, nicht übernehmen. Der Arme hat höchstens
+    //     einzelne Trümpfe, und eine zweite hohe Karte fehlt später gegen den Mitnehmer. In den letzten fünf
+    //     Stichen nicht: Dort rechnet Profi genau.
+    if (c.type === 'armut' && partnerHas && mine === 'kontra' && cards > 5 && after.length === 1 && after[0] === c.poor && trumpLike(plays[0]!.card)) {
+      const top = plays[currentWinningPlayIndex(state)!]!.card;
+      if (power(top) >= power({ suit: 'herz', rank: 'D', copy: 1 })) keep('armutPartner', (x) => !takesTrick(state, seat, x));
+    }
     // 2. Fuchs nur in sichere Stiche.
     //    Sicher heißt: nur noch Freunde dahinter, oder der Partner liegt mit einer Karte vorn, die keine
     //    noch unbekannte Karte mehr schlagen kann (etwa die letzte Kreuz Dame nach beiden Dullen).
