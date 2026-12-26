@@ -35,9 +35,9 @@ const clipped = (form: string, body: string) => `<clipPath id='${CLIP}'>${form}<
 /** Nur im Sechseck des Abzeichens sichtbar. */
 const inHex = (body: string) => clipped(`<polygon points='100,-11.5 195.5,43.5 195.5,154 100,209 4.5,154 4.5,43.5'/>`, body);
 
-interface Dog { fur: string; ear: string; muzzle: string; ears?: 'flop' | 'curl'; eyes?: 'brille' | 'traurig'; sad?: true }
+interface Dog { fur: string; ear: string; muzzle: string; ears?: 'flop' | 'curl'; eyes?: 'brille' | 'traurig'; sad?: true; tongue?: true }
 /** Hundekopf von vorn wie auf den Hundekarten, Mitte auf 0/0, gut 110 breit. */
-function head({ fur, ear, muzzle, ears = 'flop', eyes, sad }: Dog): string {
+function head({ fur, ear, muzzle, ears = 'flop', eyes, sad, tongue }: Dog): string {
   const curls = both(`<path d='M-50 -10L-54 10 -48 30' stroke='${INK}' stroke-width='38' stroke-linecap='round' stroke-linejoin='round' fill='none'/><path d='M-50 -10L-54 10 -48 30' stroke='${ear}' stroke-width='30' stroke-linecap='round' stroke-linejoin='round' fill='none'/>`);
   const flop = both(shape('M-22 -42C-46 -52 -60 -28 -62 -4 -64 20 -54 34 -46 30 -36 24 -40 -8 -22 -42z', ear));
   const shades = line('M-40 -14H40', INK, 5) + both(shape('M-36 -16H-5C-5 4 -12 8 -21 8 -31 8 -36 0 -36 -16z', INK)) + line('M-30 -11L-22 -1M12 -11L20 -1', '#8fb7dd', 4);
@@ -47,7 +47,7 @@ function head({ fur, ear, muzzle, ears = 'flop', eyes, sad }: Dog): string {
     shape(FACE, fur) +
     F('M0 -42C6 -42 6 -8 12 0 26 6 30 18 26 28 20 42 8 44 0 44 -8 44 -20 42 -26 28 -30 18 -26 6 -12 0 -6 -8 -6 -42 0 -42z', muzzle) +
     (ears === 'flop' ? flop : '') +
-    (sad ? line('M0 16V24M-14 33C-8 24 8 24 14 33', INK, 3.5) : MOUTH) +
+    (sad ? line('M0 16V24M-14 33C-8 24 8 24 14 33', INK, 3.5) : (tongue ? shape('M-7 28C-8 46 8 46 7 28z', '#e8707a', 3) : '') + MOUTH) +
     NOSE +
     (eyes === 'brille' ? shades : open)
   );
@@ -117,6 +117,29 @@ const cloud = shape('M-50 20C-74 20 -74 -12 -50 -12 -50 -40 -12 -48 0 -28 18 -48
 const plaster = rect(-34, -13, 68, 26, 13, '#f0cfa6', 3.5) + rect(-12, -11, 24, 22, 3, '#dba877', 0) + [[-5, -4], [5, -4], [-5, 5], [5, 5]].map(([x, y]) => dot(x!, y!, 2, DWOOD)).join('');
 const brown = { fur: BROWN[0], ear: BROWN[1], muzzle: '#fff3dc' };
 
+/** Auto von oben, schaut nach oben. */
+const car =
+  both(rect(14, -22, 7, 14, 3, INK, 0) + rect(14, 10, 7, 14, 3, INK, 0)) + shape('M-17 -22C-16 -34 16 -34 17 -22V24C16 33 -16 33 -17 24z', RED) + shape('M-13 -10C-8 -16 8 -16 13 -10L11 -1H-11zM-11 15H11L12 23H-12z', '#bfe0f5', 3) + both(dot(-11, -27, 3.5, YELLOW, 2));
+const arrow = (d: string, c: string, w: number) => line(d, INK, w + 6) + line(d, c, w);
+/** Startfeld und Bahn mit den vier Zielfeldern. */
+const lane =
+  line('M26 134H174M137 134V30', '#cdbb9d', 8) +
+  [63, 100, 172].map((x) => dot(x, 134, 13, '#fffaf0', 3.5)).join('') +
+  dot(137, 134, 19, INK) + dot(137, 134, 17.3, RED) + dot(137, 134, 12.7, '#fffaf0') + F('M129.5 138.3L137 126.5 144.5 138.3z', RED) +
+  [104, 78, 52, 26].map((y) => dot(137, y, 11.5, '#f08a84', 3.5) + dot(137, y, 5.2, '#a5211d')).join('');
+/** Vier Sprünge zurück, von Feld zu Feld. */
+const hops = [172, 137, 102, 67].map((x) => `M${x - 3} 160Q${x - 17.5} 186 ${x - 32} 160`).join('') + 'M29 173L34 160 47 163';
+
+/** Sitzender Hund von vorn mit Rotkreuzweste, der Kopf auf 0/-48. */
+const helper =
+  arrow('M40 62C64 60 74 44 68 28', '#e0b36a', 9) +
+  shape('M-40 78C-58 60 -46 14 -30 -12H30C46 14 58 60 40 78z', '#e0b36a') +
+  F('M-16 -10C-24 20 -18 60 0 74 18 60 24 20 16 -10z', '#fff3dc') +
+  shape('M-32 -10C-40 6 -46 26 -46 44 -20 56 20 56 46 44 46 26 40 6 32 -10 14 0 -14 0 -32 -10z', RED) +
+  F('M-6 5H6V16H17V28H6V39H-6V28H-17V16H-6z', '#fff') +
+  both(shape('M-34 80C-38 66 -34 40 -26 24L-10 28C-8 48 -8 66 -8 80z', '#cc9c50')) +
+  at(0, -48, 0.92, head({ fur: '#e0b36a', ear: '#b98238', muzzle: '#fff3dc', tongue: true }));
+
 /** Zeichnung als Bild; Kennungen darin gibt es je Seite nur einmal. */
 function Art({ svg }: { svg: string }) {
   const id = useId();
@@ -144,6 +167,12 @@ export const DOG_MOTIFS: Readonly<Record<string, (level: number) => ReactNode>> 
 
   // Heiligenschein.
   stubenrein: art(`<ellipse cx='100' cy='34' rx='44' ry='13' fill='none' stroke='${INK}' stroke-width='15'/><ellipse cx='100' cy='34' rx='44' ry='13' fill='none' stroke='${GOLD}' stroke-width='8'/>` + at(100, 116, 1.28, head({ fur: '#fff6e6', ear: '#efe3d2', muzzle: '#fffdf8' })) + spark(30, 70, 14) + spark(172, 76, 12) + spark(166, 164, 9)),
+
+  // Vier Felder zurück über den Start, dann vorwärts ins Ziel.
+  einparken: art(lane + at(38, 134, 1.02, car, 90) + arrow(hops, YELLOW, 5) + arrow('M56 104C90 106 104 92 106 58M93 70L106 54 118 71', '#7ee08a', 7)),
+
+  // Weste mit Kreuz, daneben die Figur, um die er sich kümmert.
+  assistenzhund: art(at(84, 110, 0.98, helper) + pawn('blue', 152, 178, 0.95)),
 
   // Zwei Hunde vor dem Zielband.
   schnauzenlaenge: art(checkered(154, 22, 13) + at(62, 78, 0.78, profile(GREY)) + at(94, 124, 0.9, profile(BROWN)) + line('M18 60H4M22 82H6M24 150H8', '#fff', 5)),
