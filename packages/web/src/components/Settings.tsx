@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { type Card } from '@doppelkopf/engine';
-import { type Prefs, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, PARTY_STYLES, TABLE_LAYOUTS, TURN_COLORS, turnColorOf } from '../prefs';
+import { type Prefs, ARMUT_BACKS, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, PARTY_STYLES, TABLE_LAYOUTS, TURN_COLORS, turnColorOf } from '../prefs';
 import { REMINDER_SOUNDS, playReminderSound } from '../notify';
 import { RARITIES, RARITY_LABEL } from '../erfolge';
 import { playErfolgSound } from '../erfolge-sound';
@@ -13,7 +13,7 @@ import { speechSupported } from '../speech';
 import { usePrefsUpdate } from '../prefs-context';
 import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
-import { DemoAnnounce, DemoHand, DemoNotify, DemoParty, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, EventSoundRows, MARK_DEMO, OnlyHere, OrderEditor, PushSettings, StatsToggle, SyncSettings, VoicePicker } from './SettingsParts';
+import { DemoAnnounce, DemoArmut, DemoHand, DemoNotify, DemoParty, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, EventSoundRows, MARK_DEMO, OnlyHere, OrderEditor, PushSettings, StatsToggle, SyncSettings, VoicePicker } from './SettingsParts';
 import { settingsAccount, syncOptions } from '../settings-sync';
 import { GearIcon } from './icons';
 import { AccountPrivacy, PrivacyLink } from './AccountPrivacy';
@@ -304,6 +304,26 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
             </button>
           ))}
         </div>
+      ),
+    },
+    {
+      id: 'armutBack',
+      group: 'aussehen',
+      title: 'Bei einer Armut zurückbekommen',
+      keys: 'armut karten zurueck zurueckgegeben rueckgabe neu reiter zeile hochgeschoben anzeige',
+      body: (
+        <>
+          <div className="choices">
+            {ARMUT_BACKS.map((l) => (
+              <button key={l.id} className="choice" aria-pressed={prefs.armutBack === l.id} onClick={() => update({ armutBack: l.id })}>
+                <DemoArmut look={l.id} />
+                <b>{l.name}</b>
+                <span className="small">{l.text}</span>
+              </button>
+            ))}
+          </div>
+          <p className="small">Zu sehen, bis du deine erste Karte legst.</p>
+        </>
       ),
     },
     {
