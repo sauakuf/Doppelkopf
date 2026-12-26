@@ -1,4 +1,4 @@
-/** Statistik-Dialog für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen und Rommé: Übersicht je Spieler und letzte Partien. */
+/** Statistik-Dialog für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen, Rommé und Dog: Übersicht je Spieler und letzte Partien. */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { Select } from '../components/Field';
@@ -33,7 +33,7 @@ export function usePartyStats(game: StatGame, party: Party | null, online: boole
 const RECENT = 30;
 type Filter = 'alle' | 'computer' | 'online';
 
-export function PartyStats({ game, title, columns, levels, help, onClose }: { game: StatGame; title: string; columns: readonly StatColumn[]; levels: Readonly<Record<string, string>>; help: ReactNode; onClose: () => void }) {
+export function PartyStats({ game, title, columns, levels, help, mine, onClose }: { game: StatGame; title: string; columns: readonly StatColumn[]; levels: Readonly<Record<string, string>>; help: ReactNode; /** Unter der Übersicht: mehr zu den eigenen Zahlen. */ mine?: (t: Tally) => ReactNode; onClose: () => void }) {
   const [tab, setTab] = useState<'uebersicht' | 'partien'>('uebersicht');
   const [filter, setFilter] = useState<Filter>('alle');
   const all = useMemo(() => loadParties(game), [game]);
@@ -87,6 +87,7 @@ export function PartyStats({ game, title, columns, levels, help, onClose }: { ga
               </table>
             </div>
             <p className="small">{help}</p>
+            {mine && rows[0]?.key === ME && mine(rows[0].tally)}
           </>
         ) : (
           <ul className="small">

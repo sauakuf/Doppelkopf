@@ -4,7 +4,7 @@ import type { Tip } from '../TipBar';
 import type { NewsLine } from '../table-feel';
 import { isJoker, label, parseCard } from '../romme/melds';
 import { botAction } from './bot';
-import { type Action, type DogState, type Hop, type LogEntry, type PawnRef, type Rank, trackLength } from './engine';
+import { type Action, type DogState, type Hop, type LogEntry, type PawnRef, type Rank, boardAfter, trackLength } from './engine';
 
 /** So heißen die Karten bei Dog: nach dem, was sie zählen. Im Blatt sind es Ass, Bube, Dame und König. */
 export const RANK_NAME: Record<Rank, string> = { A: '1/11', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8', '9': '9', '10': '10', B: 'Tauschkarte', D: '12', K: '13' };
@@ -23,6 +23,9 @@ const inSentence = (card: string, dative = false, rank?: Rank): string => {
 };
 
 const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} und ${xs[xs.length - 1]}` : (xs[0] ?? ''));
+
+/** „Ingrid und eine eigene Figur“ */
+export const hitNames = (s: Pick<DogState, 'players'>, hits: readonly PawnRef[], me: number): string => list([...new Set(hits.map((r) => (r.seat === me ? 'eine eigene Figur' : s.players[r.seat]!.name)))]);
 
 /** „13 vor“, „4 zurück“, „3 ins Ziel“, „heraus“. */
 export const hopText = (h: Hop & { from?: number }, L: number): string => (h.by === 0 ? 'heraus' : h.by < 0 ? `${-h.by} zurück` : h.to >= L ? ((h.from ?? 0) >= L ? `${h.by} im Ziel vor` : `${h.by} ins Ziel`) : `${h.by} vor`);
@@ -93,5 +96,6 @@ export function dogTip(s: DogState, me: number): Tip<Action> | null {
     return tip(`mit ${inSentence(a.card, true, a.rank)} tauschen, und zwar mit ${s.players[other.seat]!.name}`);
   }
   const hops = a.move.hops.map((h) => ({ ...h, from: s.pawns[h.seat]![h.pawn]! }));
-  return tip(`mit ${inSentence(a.card, true, a.rank)} ${hops[0]!.by === 0 ? 'eine Figur herausbringen' : `ziehen: ${list(hops.map((h) => hopText(h, L)))}`}`);
+  const hit = hitNames(s, boardAfter(s.pawns, a.rank, a.move).hit, me);
+  return tip(`mit ${inSentence(a.card, true, a.rank)} ${hops[0]!.by === 0 ? 'eine Figur herausbringen' : `ziehen: ${list(hops.map((h) => hopText(h, L)))}`}${hit ? `, das schickt ${hit} heim` : ''}`);
 }

@@ -89,6 +89,8 @@ const stable = (x: unknown): string =>
 /** Vergleichsschlüssel für die Regeln eines Spiels. */
 export function ruleSetKey(game: TableGame, rules: unknown): string {
   if (game === 'doppelkopf') return rulesKey(sanitizeRules(rules));
+  // Bei Dog steht auch der Partner des Gastgebers in den Regeln, zum Set gehört er nicht.
+  if (game === 'dog') return stable({ ...(rules as object | undefined), mate: undefined });
   if (game !== 'stiche') return stable(rules);
   // „Stiche ansagen“ führt Plätze und Computerstärke in denselben Einstellungen; zum Set gehören nur Ablauf, Karten und Regeln.
   const { course, top, rules: own } = (rules ?? {}) as Record<string, unknown>;

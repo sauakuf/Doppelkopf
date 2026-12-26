@@ -11,6 +11,7 @@ import { RommeHostCore } from '../src/games/romme/romme-online';
 import { newRommeTable } from '../src/games/romme/romme-table';
 import { SchafkopfHostCore, newOnlineTable } from '../src/games/schafkopf/online';
 import { DEFAULT_RULES as SCHWIMMEN_RULES } from '../src/games/schwimmen/engine';
+import { DEFAULT_RULES as DOG_RULES } from '../src/games/dog/engine';
 import { DogHostCore, newOnlineDog } from '../src/games/dog/online';
 import { SchwimmenHostCore, newOnlineMatch } from '../src/games/schwimmen/online';
 import { BauernHostCore, newOnlineBauernTable } from '../src/games/skat/bauern-online';
@@ -71,7 +72,7 @@ const games: [string, (names: string[], x: TableExtras, c: Clock) => { over: () 
     return { over: () => core.table.round.phase === 'finished', moveTime: () => core.table.moveTime };
   }],
   ['Dog', (n, x, c) => {
-    const core = new DogHostCore(room(), newOnlineDog(n, { seats: 4, level: 'leicht', teams: true, mate: 1, ...x }, 5), c);
+    const core = new DogHostCore(room(), newOnlineDog(n, { seats: 4, level: 'leicht', teams: true, ...DOG_RULES, mate: 1, ...x }, 5), c);
     return { over: () => core.table.phase === 'finished', moveTime: () => core.table.moveTime };
   }],
 ];

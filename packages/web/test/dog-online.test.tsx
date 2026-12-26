@@ -5,11 +5,12 @@ import { createRng } from '@doppelkopf/skat-engine';
 import type { Look, ToClient, ToHost } from '../src/net/protocol';
 import { type SavedSecret, SecretTable, type SocketLike, type StammtischRound } from '../src/net/secret-table';
 import { Stammtisch } from '../src/net/stammtisch';
+import { matchingSet } from '../src/rule-sets';
 import { DEFAULT_PREFS } from '../src/prefs';
 import { PrefsCtx } from '../src/prefs-context';
 import { botAction } from '../src/games/dog/bot';
 import { DogBoard } from '../src/games/dog/DogBoard';
-import { type Action, HIDDEN, type LogEntry, applyAction, partnerOf } from '../src/games/dog/engine';
+import { type Action, DEFAULT_RULES, HIDDEN, type LogEntry, applyAction, partnerOf } from '../src/games/dog/engine';
 import { BOT_MATE, type OnlineDog, newOnlineDog, onlineSetup, participants, placesFor, viewFor, watchView } from '../src/games/dog/online';
 import { dogNews, dogTip } from '../src/games/dog/text';
 
@@ -83,7 +84,7 @@ function playOut(t: Open, each: () => void = () => {}, stop: () => boolean = () 
 
 describe('Dog online: Sitzordnung', () => {
   const partners = (names: string[], mate: number, seats = 4) => {
-    const t = newOnlineDog(names, { seats, level: 'mittel', teams: true, mate }, 3);
+    const t = newOnlineDog(names, { seats, level: 'mittel', teams: true, ...DEFAULT_RULES, mate }, 3);
     expect([...t.place].sort()).toEqual(t.players.map((_, i) => i));
     expect(participants(t).slice(0, names.length).map((p) => p.name)).toEqual(names);
     return names.map((_, p) => t.players[partnerOf(t, t.place[p]!)!]!).map((p) => (p.computer ? 'Computer' : p.name));
@@ -107,12 +108,12 @@ describe('Dog online: Sitzordnung', () => {
   it('ohne Partner sitzt man in der Reihenfolge des Beitritts', () => {
     expect(placesFor(5, 3, true, 2)).toEqual([0, 1, 2, 3, 4]);
     expect(placesFor(4, 3, false, 2)).toEqual([0, 1, 2, 3]);
-    expect(newOnlineDog(['A', 'B', 'C', 'D', 'E'], { seats: 4, level: 'mittel', teams: true, mate: 1 }).teams).toBe(false);
+    expect(newOnlineDog(['A', 'B', 'C', 'D', 'E'], { seats: 4, level: 'mittel', teams: true, ...DEFAULT_RULES, mate: 1 }).teams).toBe(false);
   });
 
   it('liest auch Unsinn aus der Startnachricht', () => {
-    expect(onlineSetup({})).toEqual({ seats: 4, level: 'mittel', teams: true, mate: 1 });
-    expect(onlineSetup({ seats: 99, level: 'x', rules: { teams: false, mate: -7 } })).toEqual({ seats: 6, level: 'mittel', teams: false, mate: BOT_MATE });
+    expect(onlineSetup({})).toEqual({ seats: 4, level: 'mittel', teams: true, ...DEFAULT_RULES, mate: 1 });
+    expect(onlineSetup({ seats: 99, level: 'x', rules: { teams: false, mate: -7 } })).toEqual({ seats: 6, level: 'mittel', teams: false, ...DEFAULT_RULES, mate: BOT_MATE });
   });
 });
 
@@ -228,6 +229,23 @@ describe('Dog online: am Tisch', () => {
     expect(t.dog().players).toEqual(old.players);
     expect(t.dog().id).not.toBe(old.id);
     t.table.stop();
+  });
+
+  it('spielt mit den Hausregeln des Gastgebers, auch in der nächsten Partie', () => {
+    const rules = { goals: 2, out: true, pass: false };
+    const t = open(['Till', 'Anna'], { rules: { teams: true, mate: 1, ...rules } });
+    expect(t.people[1]!.view()).toMatchObject({ rules, phase: 'play' });
+    expect(t.people[1]!.view().pawns).toEqual([[0, -1], [16, -1], [32, -1], [48, -1]]);
+    playOut(t);
+    t.people.forEach((p) => p.send({ t: 'ready', game: 1 }));
+    expect(t.dog()).toMatchObject({ no: 2, rules, phase: 'play' });
+    t.table.stop();
+  });
+
+  it('ein eigenes Regelset wird auch mit gewähltem Partner erkannt', () => {
+    const set = { id: 'a', n: 1, name: 'Kurz', rules: { teams: true, goals: 2, out: true, pass: false } };
+    expect(matchingSet('dog', { ...set.rules, mate: -1 }, [set])).toBe(set);
+    expect(matchingSet('dog', { ...set.rules, goals: 3 }, [set])).toBeNull();
   });
 
   it('übersteht einen Neustart des Servers', () => {

@@ -119,13 +119,17 @@ Mondnacht, Wiese, Strand: Farben in `dog.css` bei `data-board`, Schmuck in `boar
 Dog nicht: Aktionskarten (`action-cards.ts`, Standard) und Hunde (`hound-cards.ts`), dazu das französische Blatt.
 Auf den Karten und in allen Texten steht, was sie zählen (`RANK_NAME`): Ass 1/11, Dame 12, König 13, Bube Tauschkarte. Gemeinsames steht in
 `card-draw.ts`, die Ziffern als Umrisse in `card-glyphs.ts`. Die Zeichnungen sind eigene und keine Nachbildung des Originals von Schmidt.
+Hausregeln (`Rules` in `engine.ts`, `DogHouseRules.tsx`, mit eigenen Regelsets): mit oder ohne Partner, 4, 3 oder 2 Figuren und ebenso viele
+Zielfelder (`goalsOf`), mit Partner auf Wunsch eine Figur schon auf dem Start, Karte weitergeben oder nicht. Alles geht auch online und am
+Stammtisch. Bei älteren gespeicherten Partien fehlt `rules`, dann gilt der Standard.
 Computer (`bot.ts`, nur mit Tischwissen): Mittel gewinnt gegen Leicht alle 60 Partien zu viert, Schwer gegen Mittel zu viert in Paaren
 75,0 ± 4,8 % (gleich stark: 50 %) und zu sechst 40,0 ± 7,7 % (33 %). Messen: `npx vite-node scripts/dog-arena.ts schwer mittel 4 80 paare`.
 Online (`online.ts`, `DogOnline.tsx`) ist bei Dog als einzigem Spiel Teilnehmer nicht gleich Platz: `place` sagt je Teilnehmer, wo er sitzt,
 damit im Warteraum wählbar ist, wer mit wem spielt (`mate`, auch ein Computer; steht mit `teams` in den Regeln des Stammtischs). Für fremde
 Karten, den Stapel und noch verdeckt weitergegebene Karten schickt der Tisch nur `HIDDEN`; Computer und Tipp mischen deshalb alles, was nicht
 auf der eigenen Hand oder in der Ablage liegt (`unseen`). Weitergegeben wird gleichzeitig. Am Stammtisch zählt jede Partie einzeln wie bei
-Schwimmen, Partner gewinnen beide. Wer auf einen Computerplatz wartet, steigt schon beim nächsten Geben mitten in der Partie ein (`dealOf`).
+Schwimmen, Partner gewinnen beide. Für Statistik und Erfolge zählt `counts.ts` im Spielstand je Platz mit (nur echte Züge, keine Probespiele),
+`dogParty` in `DogStats.tsx` macht daraus am Ende einen Eintrag. Besondere Siege stehen nur bei ganzen Partien darin, verkürzte tragen `kurz`. Wer auf einen Computerplatz wartet, steigt schon beim nächsten Geben mitten in der Partie ein (`dealOf`).
 
 **Rechnen im Hintergrund:** Die stärkste Stufe von Bauernskat, Mau-Mau, Schwimmen und „Stiche ansagen“ rechnet im Web Worker
 (`games/computer-move.ts`: `isSlowTable`, `runComputerMove`; Aufruf über `computerMove` in `bot-client.ts`), damit der Tisch nicht
@@ -229,7 +233,7 @@ Online-Warteraum; online zählen mindestens die Menschen im Raum. Wer aussetzt, 
 was am Tisch offen liegt, und kann gegen Computer bis zum Ergebnis vorspulen. Online wartet „Nächstes Spiel“ nur auf die, die
 mitgespielt haben (`readyNeeded`).
 
-**Statistik** für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen und Rommé (Zahnrad → „Statistik“, gegen Computer und online): `games/party-stats.ts`
+**Statistik** für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen, Rommé und Dog (Zahnrad → „Statistik“, gegen Computer und online): `games/party-stats.ts`
 speichert je Partie einen Eintrag mit Zählern je Teilnehmer auf dem Gerät (`<spiel>.archive.v1`, höchstens 500 Partien) und erneuert ihn nach jedem
 eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und angezeigt wird, steht je Spiel in `*Stats.tsx`, der Dialog in
 `games/PartyStats.tsx`. Zuschauer sammeln nichts.
