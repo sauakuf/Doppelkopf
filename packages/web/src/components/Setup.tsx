@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, PLAYER_COUNT_RANGE, type RuleSet } from '@doppelkopf/engine';
 import { RulesEditor } from './RulesEditor';
 import { PRESETS, ruleErrors, sanitizeRules } from '../rules';
+import { CIRCLES } from '../more-rounds';
+import { LobbyModeCtx } from './LobbyMode';
 import { Dialog } from './Dialog';
 import { Check, Select, labelled, setAt } from './Field';
 import { loadArchive } from '../persist';
@@ -65,7 +67,6 @@ export function StyleSelect({ style, label, onChange }: { style: BotStyle; label
 }
 
 const SEAT_CHOICES: readonly number[] = [4, 5, 6, 7];
-const ROUND_CHOICES: readonly number[] = [4, 8, 16];
 
 /** Wer aussetzt, in einem Satz (ab 5 am Tisch). */
 export const sitOutRule = (seats: number): string =>
@@ -84,11 +85,27 @@ export function SeatsField({ seats, min = 1, onChange }: { seats: number; min?: 
   );
 }
 
+/** Rundenzahl in Schritten der Tischgröße (zu viert 4, 8, 12 …), damit jeder gleich oft gibt. `value` zählt Umläufe. */
+export function RoundsField({ value, seats, onChange }: { value: number; seats: number; onChange: (circles: number) => void }) {
+  // Im Turnier heißt Runde etwas anderes: alle Spiele an einem Tisch.
+  const turnier = useContext(LobbyModeCtx)?.turnier;
+  return (
+    <>
+      <label className="field">
+        {turnier ? 'Spiele je Runde' : 'Runden'}
+        <Select value={value} options={CIRCLES.map((n) => [n, String(n * seats)])} onChange={onChange} />
+      </label>
+      {seats > 4 && <p className="field-note">In {seats}er-Schritten, damit jeder gleich oft gibt.</p>}
+    </>
+  );
+}
+
 const SETUP_KEY = 'doppelkopf.setup.v1';
 /** Höchstens so viele Computer sitzen am Tisch. */
 const BOTS_MAX = PLAYER_COUNT_RANGE.max - 1;
+/** `rounds` zählt Umläufe. */
 type SetupChoice = { seats: number; rounds: number; levels: BotLevel[]; styles: BotStyle[]; rules: RuleSet };
-/** Zuletzt gewählte Einstellungen einer neuen Runde. */
+/** Zuletzt gewählte Einstellungen eines neuen Spiels. */
 export function loadChoice(): SetupChoice {
   const d: SetupChoice = { seats: 4, rounds: 4, levels: Array<BotLevel>(BOTS_MAX).fill('mittel'), styles: Array<BotStyle>(BOTS_MAX).fill('normal'), rules: structuredClone(PRESETS[0]!.rules) };
   const r = readJson<Partial<SetupChoice> & { pflichtsolo?: string }>(SETUP_KEY) ?? {};
@@ -101,7 +118,7 @@ export function loadChoice(): SetupChoice {
   const pad = <T,>(own: unknown, ok: readonly T[], std: T[]): T[] => (Array.isArray(own) && own.length >= 3 && own.every((x) => ok.includes(x as T)) ? std.map((x, i) => (own[i] as T | undefined) ?? x) : std);
   return {
     seats: SEAT_CHOICES.includes(r.seats ?? 0) ? r.seats! : d.seats,
-    rounds: ROUND_CHOICES.includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
+    rounds: CIRCLES.includes(r.rounds ?? 0) ? r.rounds! : d.rounds,
     levels: pad(r.levels, BOT_LEVELS, d.levels),
     styles: pad(r.styles, BOT_STYLES, d.styles),
     rules,
@@ -118,7 +135,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
   const [choice, setChoice] = useState(loadChoice);
   const [archive] = useState(loadArchive);
   return (
-    <Dialog title="Neue Runde" onClose={onCancel}>
+    <Dialog title="Neues Spiel" onClose={onCancel}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -126,12 +143,9 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
           onStart('Du', choice.rounds, { seats: choice.seats, levels: choice.levels, styles: choice.styles, rules: choice.rules });
         }}
       >
-        <p>Du spielst gegen Computergegner. Eine Runde heißt: jeder gibt einmal, also {choice.seats} Spiele je Runde.</p>
+        <p>Du spielst gegen Computergegner. In jeder Runde wird einmal gegeben.</p>
         <SeatsField seats={choice.seats} onChange={(seats) => setChoice({ ...choice, seats })} />
-        <label className="field">
-          Runden
-          <Select value={choice.rounds} options={ROUND_CHOICES.map((n) => [n, `${n} (${n * choice.seats} Spiele)`])} onChange={(rounds) => setChoice({ ...choice, rounds })} />
-        </label>
+        <RoundsField value={choice.rounds} seats={choice.seats} onChange={(rounds) => setChoice({ ...choice, rounds })} />
         <h3 className="sub">Computergegner</h3>
         {choice.levels.slice(0, choice.seats - 1).map((l, i) => (
           <label key={i} className="field">
@@ -146,15 +160,15 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
         <Check checked={(choice.rules.winChancePlayers ?? []).includes(0)} hint="geschätzt nur aus den eigenen Karten" onChange={(on) => setChoice({ ...choice, rules: { ...choice.rules, winChancePlayers: on ? [0] : [] } })}>
           Bei der Solowahl meine Gewinnchance zeigen
         </Check>
-        <p className="small">Die laufende Runde wird dabei beendet. Gespeichert wird automatisch.</p>
+        <p className="small">Das laufende Spiel wird dabei beendet. Gespeichert wird automatisch.</p>
         {archive.length > 0 && (
           <details>
-            <summary>Frühere Runden ({archive.length})</summary>
+            <summary>Frühere Spiele ({archive.length})</summary>
             <ol className="archive">
               {archive.map((a, i) => (
                 <li key={i}>
                   <span className="small">
-                    {new Date(a.endedAt).toLocaleDateString('de-DE')} · {a.games} Spiele{a.endedEarly ? ', vorzeitig' : ''}
+                    {new Date(a.endedAt).toLocaleDateString('de-DE')} · {a.games} {a.games === 1 ? 'Runde' : 'Runden'}{a.endedEarly ? ', vorzeitig' : ''}
                   </span>
                   <span>
                     {a.players.map((p) => `${p.name} ${formatPoints(p.total)}`).join(' · ')}

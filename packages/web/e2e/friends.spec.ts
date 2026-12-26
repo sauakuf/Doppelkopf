@@ -60,7 +60,7 @@ test('Freundschaft anfragen, annehmen, einladen und mit einem Tippen am Tisch si
   await expect(till.locator('.lobby')).toContainText(`Anna ${tag}`);
   // Angenommen heißt erledigt: Nach dem Neuladen steht sie nicht wieder da.
   await anna.goto(serverUrl);
-  await expect(anna.locator('.info')).toContainText('Spiel 1 von');
+  await expect(anna.locator('.info')).toContainText('Runde 1 von');
   await anna.waitForTimeout(1000);
   await expect(anna.locator('.invite-bar')).toHaveCount(0);
   for (const p of [till, anna]) await p.context().close();

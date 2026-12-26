@@ -72,7 +72,7 @@ describe('Genauigkeit am Rundenende', () => {
     expect(REFERENCES.every((r) => r.share > 0 && r.share <= 1)).toBe(true);
   });
   it('zeigt den Fortschritt, bis alle Spiele gerechnet sind', () => {
-    expect(plain(<SessionAccuracyView x={{ done: 1, games: 3, rated: 1, accuracy: all }} />)).toContain('(1 von 3 Spielen)');
+    expect(plain(<SessionAccuracyView x={{ done: 1, games: 3, rated: 1, accuracy: all }} />)).toContain('(1 von 3 Runden)');
     expect(plain(<SessionAccuracyView x={{ done: 0, games: 0, rated: 0, accuracy: combine([]) }} />).trim()).toBe('');
   });
   it('lässt ausgesetzte, abgebrochene und nicht gespielte Spiele weg', () => {

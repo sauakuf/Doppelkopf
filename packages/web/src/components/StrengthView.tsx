@@ -40,11 +40,11 @@ function TooFew({ games }: { games: number }) {
     <section className="strength">
       <h3>Wie gut spielst du?</h3>
       <p>
-        Nach {GAMES_NEEDED} Spielen kannst du dich selbst einschätzen und siehst dann, auf welcher Computerstufe du wirklich spielst, erst grob und mit jedem Spiel genauer. {left === 1 ? 'Ein Spiel fehlt' : `${left} Spiele fehlen`} noch.
+        Nach {GAMES_NEEDED} Runden kannst du dich selbst einschätzen und siehst dann, auf welcher Computerstufe du wirklich spielst, erst grob und mit jeder Runde genauer. {left === 1 ? 'Eine Runde fehlt' : `${left} Runden fehlen`} noch.
       </p>
-      <progress max={GAMES_NEEDED} value={games} aria-label="Gewertete Spiele" />
+      <progress max={GAMES_NEEDED} value={games} aria-label="Gewertete Runden" />
       <p className="small">
-        {games} von {GAMES_NEEDED} Spielen. Es zählen Doppelkopf-Spiele auf diesem Gerät, gegen Computer und online, sobald deine Genauigkeit in der Abrechnung ausgerechnet ist.
+        {games} von {GAMES_NEEDED} Runden. Es zählen Doppelkopf-Runden auf diesem Gerät, gegen Computer und online, sobald deine Genauigkeit in der Abrechnung ausgerechnet ist.
       </p>
     </section>
   );
@@ -55,7 +55,7 @@ function Ask({ onRate }: { onRate: (guess: Strength) => void }) {
   return (
     <section className="strength">
       <h3>Wie gut spielst du?</h3>
-      <p>Schätz dich zuerst selbst ein. Danach siehst du, was deine Spiele sagen.</p>
+      <p>Schätz dich zuerst selbst ein. Danach siehst du, was deine Runden sagen.</p>
       <div className="strength-pick" role="group" aria-label="Deine Einschätzung">
         {BEST_FIRST.map((s) => (
           <button key={s} className="choice" aria-pressed={guess === s} onClick={() => setGuess(s)}>
@@ -114,20 +114,20 @@ function Result({ rated, now: e, wait, onAgain }: { rated: Rated; now: Estimate;
         </ol>
       </div>
       <p>
-        Der grüne Bereich zeigt, wo du nach {e.games} Spielen zu 90&nbsp;% liegst. {e.games < GAMES_USED && 'Mit mehr Spielen wird er kleiner. '}
-        {rated.games < e.games && before !== rangeText(e) && `Bei deiner Schätzung nach ${rated.games} Spielen lag er noch ${before}.`}
+        Der grüne Bereich zeigt, wo du nach {e.games} Runden zu 90&nbsp;% liegst. {e.games < GAMES_USED && 'Mit mehr Runden wird er kleiner. '}
+        {rated.games < e.games && before !== rangeText(e) && `Bei deiner Schätzung nach ${rated.games} Runden lag er noch ${before}.`}
       </p>
       <details>
         <summary>Wie wird das gerechnet?</summary>
         <p className="small">
           Jede deiner Karten, bei der du eine Wahl hattest, wird mit der vom Meister verglichen, nur mit deinem Wissen in dem Moment. Zwei Dinge zählen: wie viele so gut waren (bei dir{' '}
-          {percent(e.share, 1)}) und wie viele Spielpunkte die anderen gekostet haben (bei dir im Schnitt {decimal(e.lost)} je Spiel). Ein teurer Fehler wiegt also schwerer als ein kleiner. Die
-          Computerstufen sind genauso gemessen, daher die Skala. Es zählen deine letzten {GAMES_USED} Spiele. Dein Punktestand zählt nicht, denn der hängt zu sehr vom Blatt ab. Ansagen und
+          {percent(e.share, 1)}) und wie viele Spielpunkte die anderen gekostet haben (bei dir im Schnitt {decimal(e.lost)} je Runde). Ein teurer Fehler wiegt also schwerer als ein kleiner. Die
+          Computerstufen sind genauso gemessen, daher die Skala. Es zählen deine letzten {GAMES_USED} Runden. Dein Punktestand zählt nicht, denn der hängt zu sehr vom Blatt ab. Ansagen und
           Spielwahl sind nicht dabei. Karten nach einem Tipp zählen mit. Der Halbgott steht nur zum Vergleich da: Er kennt alle Karten, das lässt sich so nicht messen.
         </p>
       </details>
       {wait ? (
-        <p className="small">Nach {wait === 1 ? 'einem weiteren Spiel' : `${wait} weiteren Spielen`} kannst du dich noch einmal selbst einschätzen.</p>
+        <p className="small">Nach {wait === 1 ? 'einer weiteren Runde' : `${wait} weiteren Runden`} kannst du dich noch einmal selbst einschätzen.</p>
       ) : (
         <div className="row end">
           <button onClick={onAgain}>Noch einmal einschätzen</button>

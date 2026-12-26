@@ -20,14 +20,14 @@ export function historySeries(rounds: readonly ArchivedRound[]): { series: Chart
   const generic = names.map((n) => n.size !== 1);
   const xLabels = ['Start'];
   rounds.forEach((r, ri) => {
-    const head = `Runde ${ri + 1} (${shortDate(r.endedAt)})`;
+    const head = `Spiel ${ri + 1} (${shortDate(r.endedAt)})`;
     // Je Spiel und Platz: aus `scores` (alle Plätze) oder nur für dich aus `me`.
     const perGame: (number[] | null)[] = r.scores?.length ? r.scores : r.me?.length ? r.me.map((g) => [g.points]) : [null];
     const runs = r.players.map(() => 0);
     perGame.forEach((game, gi) => {
       const x = xLabels.length;
       const end = gi === perGame.length - 1;
-      xLabels.push(perGame.length > 1 ? `${head}, Spiel ${gi + 1}` : head);
+      xLabels.push(perGame.length > 1 ? `${head}, Runde ${gi + 1}` : head);
       r.players.forEach((p, i) => {
         const has = game !== null && game[i] !== undefined;
         if (!has && !end) return;
@@ -71,14 +71,14 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
     <LegacyImport
       onImported={(ok) => {
         setArchive(loadArchive());
-        setMsg(ok ? 'Runde eingelesen.' : 'Diese Runde steht schon im Verlauf.');
+        setMsg(ok ? 'Spiel eingelesen.' : 'Dieses Spiel steht schon im Verlauf.');
       }}
     />
   );
   if (rounds.length === 0)
     return (
       <div className="stats history">
-        <p className="small">Noch keine abgeschlossene Runde gespeichert.</p>
+        <p className="small">Noch kein abgeschlossenes Spiel gespeichert.</p>
         {importer}
         {msg && <p className="small" role="status">{msg}</p>}
       </div>
@@ -87,7 +87,7 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
   return (
     <div className="stats history">
       <p className="small">
-        Punkte fortlaufend über alle gespeicherten Runden (letzte {rounds.length}), deine und die deiner Mitspieler. Antippen in der Legende blendet eine Linie aus oder ein.
+        Punkte fortlaufend über alle gespeicherten Spiele (letzte {rounds.length}), deine und die deiner Mitspieler. Antippen in der Legende blendet eine Linie aus oder ein.
       </p>
       <LineChart series={chart.series} xCount={chart.xCount} baseline={0} label="Punkteverlauf" xLabel={(x) => chart.xLabels[x]!} fmt={points} />
       <div className="stats-scroll">
@@ -95,11 +95,11 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
           <thead>
             <tr>
               <th>Datum</th>
-              <th className="num">Spiele</th>
+              <th className="num">Runden</th>
               <th className="num">Punkte</th>
               <th className="num">Platz</th>
               <th className="num">Siegquote</th>
-              <th className="num" title="gewonnene von angesagten Spielen">Ansagen</th>
+              <th className="num" title="gewonnene von angesagten Runden">Ansagen</th>
               <th className="num">Soli</th>
               <th>
                 <span className="sr-only">Legacy-Spielbericht</span>
@@ -139,7 +139,7 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
           </tbody>
         </table>
       </div>
-      <p className="small">Ansagen und Soli: gewonnen von gespielt. Siegquote, Ansagen und Soli gibt es für Runden ab dieser Version.</p>
+      <p className="small">Ansagen und Soli: gewonnen von gespielt. Siegquote, Ansagen und Soli gibt es für Spiele ab dieser Version.</p>
       {msg && <p className="small" role="status">{msg}</p>}
       {importer}
     </div>

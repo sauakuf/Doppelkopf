@@ -180,14 +180,14 @@ export const PFLICHT_LABEL: Record<'aus' | PflichtsoloMode, string> = {
   aus: 'aus',
   strafpunkte: 'an, sonst Strafpunkte am Ende',
   angehaengt: 'an, fehlende Soli werden angehängt',
-  vorfuehrung: 'an, sonst Vorführung in den letzten Spielen',
+  vorfuehrung: 'an, sonst Vorführung in den letzten Runden',
 };
 
 export const REVOKE_PENALTY_LABEL: Record<NonNullable<RuleSet['revokePenalty']>, string> = {
-  verloren: 'Spielwert wie verloren plus 1, mal 3; Spiel endet',
-  fest: '−3, die anderen je +1; Spiel endet',
-  'fest-weiter': '−3, die anderen je +1; Spiel geht weiter',
-  ddv: 'wie im Turnier: −12 und −3 je Absage; Spiel endet',
+  verloren: 'Spielwert wie verloren plus 1, mal 3; Runde endet',
+  fest: '−3, die anderen je +1; Runde endet',
+  'fest-weiter': '−3, die anderen je +1; Runde geht weiter',
+  ddv: 'wie im Turnier: −12 und −3 je Absage; Runde endet',
 };
 
 /** Kurzfassung der Regeln für die Seitenleiste. */

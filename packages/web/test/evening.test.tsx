@@ -41,7 +41,7 @@ describe('Punktekurve', () => {
       expect(l.at(-1)!.y).toBeCloseTo(evening.session.totals[p]!);
     });
     const paid = eveningCurve(session([[1, 1, -1, -1]], { totals: [-2, 2, 0, 0] }));
-    expect(paid.xLabels).toEqual(['Start', 'Spiel 1', 'Pflichtsolo-Ausgleich']);
+    expect(paid.xLabels).toEqual(['Start', 'Runde 1', 'Pflichtsolo-Ausgleich']);
     expect(paid.lines[0]!.at(-1)).toEqual({ x: 2, y: -2, note: '-3' });
   });
 });
@@ -54,7 +54,7 @@ describe('Wendepunkte', () => {
     expect(turns.map((t) => t.game)).toEqual([...turns.map((t) => t.game)].sort((a, b) => a - b));
     const solo = turns.find((t) => t.game === 3)!;
     expect(solo).toMatchObject({ without: [1], lead: { player: 0, kept: true }, biggest: true });
-    expect(turningText(solo, s, name)).toBe('Du übernimmst die Führung und wirst nicht mehr überholt. Ohne dieses Spiel hätte Anna den Abend gewonnen.');
+    expect(turningText(solo, s, name)).toBe('Du übernimmst die Führung und wirst nicht mehr überholt. Ohne diese Runde hätte Anna den Abend gewonnen.');
   });
 
   it('Gleichstand ohne das Spiel, und wer die Führung wieder verliert', () => {
@@ -62,8 +62,8 @@ describe('Wendepunkte', () => {
     expect(turningPoints(s)).toHaveLength(1);
     const t = turningPoints(s, 1)[0]!;
     expect(t).toMatchObject({ game: 1, without: [0], lead: { player: 1, kept: true } });
-    expect(turningText({ ...t, lead: null, without: [0, 2], biggest: false }, s, name)).toBe('Ohne dieses Spiel lägt du und Ben am Ende gleichauf vorn.');
-    expect(turningText({ ...t, lead: null, without: null, biggest: false }, s, name)).toBe('8 Punkte Unterschied in einem einzigen Spiel.');
+    expect(turningText({ ...t, lead: null, without: [0, 2], biggest: false }, s, name)).toBe('Ohne diese Runde lägt du und Ben am Ende gleichauf vorn.');
+    expect(turningText({ ...t, lead: null, without: null, biggest: false }, s, name)).toBe('8 Punkte Unterschied in einer einzigen Runde.');
   });
 
   it('höchstens drei und höchstens jedes zweite Spiel; Gaben ohne Spiel zählen nicht', () => {
@@ -80,8 +80,8 @@ describe('Titel', () => {
   it('passt zum Abend: meiste Füchse, meiste Ansagen, bester Partner', () => {
     const t = eveningTitles([{ ...none, foxes: 1 }, { ...none, foxes: 3 }, { ...none, announced: 5, announcedWon: 1 }, { ...none, partneredWon: 6 }]);
     expect(t[1]).toEqual({ id: 'fuchs', name: 'Fuchsschreck', detail: '3 Füchse gefangen' });
-    expect(t[2]).toEqual({ id: 'mutig', name: 'Der Mutige', detail: 'In 5 Spielen angesagt, eins davon gewonnen' });
-    expect(t[3]).toEqual({ id: 'retter', name: 'Retter', detail: 'Als Partner 6 von 8 Spielen gewonnen' });
+    expect(t[2]).toEqual({ id: 'mutig', name: 'Der Mutige', detail: 'In 5 Runden angesagt, eine davon gewonnen' });
+    expect(t[3]).toEqual({ id: 'retter', name: 'Retter', detail: 'Als Partner 6 von 8 Runden gewonnen' });
     expect(t[0]!.id).not.toBe('fuchs');
   });
 
@@ -153,7 +153,7 @@ describe('Ansicht', () => {
     }
     act(() => games()[2]!.click());
     expect(el.querySelector('[aria-label="Replay"]')).toBeTruthy();
-    act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Zurück zum Rundenende')!.click());
+    act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Zurück zum Endstand')!.click());
     expect(document.activeElement).toBe(games()[2]);
     act(() => root.unmount());
   });

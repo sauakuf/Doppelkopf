@@ -38,7 +38,7 @@ describe('Schlagzeile des Abends', () => {
     expect(say([[1, 2, -1, -2], [1, 1, -1, -1]])).toBe('Anna gewinnt hauchdünn | Am Ende nur 1 Punkt Vorsprung vor mir.');
     expect(say([[9, -3, -3, -3], [3, -1, -1, -1]])).toBe('Ich ziehe allen davon | Am Ende 16 Punkte Vorsprung vor Anna, Ben und Cleo.');
     expect(say([[1, 5, -3, -3], [0, 1, 0, -1]])).toBe('Anna führt vom ersten Spiel an | Am Ende 5 Punkte Vorsprung vor mir.');
-    expect(say([[2, 1, -1, -2], [-1, 5, -2, -2], [0, 1, 0, -1]])).toBe('Anna gewinnt den Abend | Seit Spiel 2 vorn, am Ende 6 Punkte Vorsprung vor mir.');
+    expect(say([[2, 1, -1, -2], [-1, 5, -2, -2], [0, 1, 0, -1]])).toBe('Anna gewinnt den Abend | Seit Runde 2 vorn, am Ende 6 Punkte Vorsprung vor mir.');
   });
 });
 

@@ -73,7 +73,7 @@ describe('Oberfläche baut sich auf', () => {
     expect(played.match(/<td class="lead">/g)?.length).toBe(p.game.tricks.length);
     expect(played.match(/class="win"/g)?.length).toBe(p.game.tricks.length);
     expect(html(<Final table={{ ...t, session: { ...t.session, finished: true } }} onRestart={() => {}} />)).toContain('Du');
-    expect(html(<Scores table={t} myParty="re" />)).toContain('Regeln dieser Runde (Hausregeln)');
+    expect(html(<Scores table={t} myParty="re" />)).toContain('Tischregeln (Hausregeln)');
   });
 
   it('Neue Runde mit Regelwahl, auch mit eigenen Regeln und Fehlern', () => {
@@ -171,7 +171,7 @@ describe('Hochzeit-Findung', () => {
 
 describe('Statistik-Verlauf', () => {
   it('leer: Hinweis statt Kurve; mit Runden: Kurve und eine Zeile je Runde, neueste oben', () => {
-    expect(renderToStaticMarkup(<HistoryView archive={[]} />)).toContain('Noch keine');
+    expect(renderToStaticMarkup(<HistoryView archive={[]} />)).toContain('Noch kein abgeschlossenes Spiel');
     const round = (day: number, pts: number[], withGames: boolean) => ({
       endedAt: new Date(2026, 11, day).toISOString(),
       games: pts.length,

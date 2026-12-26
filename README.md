@@ -57,7 +57,7 @@ Benachrichtigungen und Datenschutz, dazu Schrift- und Kartengröße, Tisch und H
 und `SkatPrefs` gehen von selbst mit; was am Gerät hängt, gehört in `NEVER` oder `SIZES`.
 
 **Eigene Hausregel-Sets** (`src/rule-sets.ts`, `components/RuleSetBar.tsx`): In jedem Spiel lassen sich die Regeln unter einem Namen speichern
-(höchstens 20 je Spiel) und bei „Neue Runde“ und im Warteraum mit einem Tipp übernehmen, danach auch überschreiben, umbenennen und löschen. Am
+(höchstens 20 je Spiel) und bei „Neues Spiel“ und im Warteraum mit einem Tipp übernehmen, danach auch überschreiben, umbenennen und löschen. Am
 Stammtisch schlägt ein Tipp das Set zur Abstimmung vor (`withRuleSet`), sein Name steht dann beim Tisch (`rulesName` in `TableSetup`). Ein Set
 enthält nur Regeln, keine Runden, Plätze oder Computer. Mit Spielerkonto gehen die Sets einzeln mit den Einstellungen mit
 (`regeln.<Spiel>.<Kennung>`). Ein neues Spiel bindet `RuleSetBar` mit seiner Prüffunktion für die Regeln ein.
@@ -151,7 +151,7 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - `scoring.ts` – Abrechnung nach TSR 7 (Plus-Minus-Wertung, Sonderpunkte, Solo dreifach)
 - `report.ts` – Spielbericht (JSON) mit allen Aktionen, exakt nachspielbar mit `replayReport`
 - `session.ts` – Spielrunde: Geberwechsel, Pflichtsolo, Lustsolo, Vorführung, Punktestand,
-  vorzeitiges Ende (Aufhören-Wunsch, Abstimmung „sofort“ oder „nach vollen Runden“), nach dem Rundenende
+  vorzeitiges Ende (Aufhören-Wunsch, Abstimmung „sofort“ oder „nach vollem Umlauf“), nach dem Rundenende
   „Doch weiterspielen“ (`extendSession`; gewertet werden dann nur die neuen Spiele, `unbookedPart`)
 - `settings.ts` – Tisch-Einstellungen mit Standardwerten und Prüfung
 - `rating.ts` – Rangliste: Start 120 Rangpunkte, neu berechnet einmal je beendeter Spielrunde (in Tills Worten:
@@ -198,7 +198,7 @@ die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
   Geben hatte, nicht wenn sie erst durch die Armut (hin oder zurück) zu ihm kommen.
 - Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
 - Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus)
-- Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespielter Runde, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung. Ein Pflichtsolo zählt als Spiel der Runde, danach gibt derselbe noch einmal
+- Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespieltem Umlauf, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung. Ein Pflichtsolo zählt als Spiel der Runde, danach gibt derselbe noch einmal
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
@@ -223,7 +223,7 @@ die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
 
 Vier spielen, die übrigen setzen reihum aus: zu fünft der Geber, zu sechst der Geber und der Spieler rechts von ihm, zu siebt
 der Geber und die zwei rechts von ihm (`sittingOut`, `dealerOf`). Freie Plätze füllen Computer auf (`createSession`, Option
-`seats`). Eine Runde heißt weiter: jeder gibt einmal, zu siebt also 7 Spiele. Auswahl „Spieler am Tisch“ in „Neue Runde“ und im
+`seats`). Am Bildschirm ist eine Runde einmal Geben; `rounds` zählt im Code und in Gespeichertem Umläufe (jeder gibt einmal). Die Auswahl (`RoundsField`) geht deshalb in Schritten der Tischgröße, zu viert 4, 8, 12 bis 64. Im Turnier ist eine Runde alles an einem Tisch, dort heißt einmal Geben „Spiel“ (`useDealWord`). Auswahl „Spieler am Tisch“ in „Neues Spiel“ und im
 Online-Warteraum; online zählen mindestens die Menschen im Raum. Wer aussetzt, hat `Table.human` = -1 (`isWatching`), sieht nur,
 was am Tisch offen liegt, und kann gegen Computer bis zum Ergebnis vorspulen. Online wartet „Nächstes Spiel“ nur auf die, die
 mitgespielt haben (`readyNeeded`).
@@ -502,7 +502,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - `src/components/StatsView.tsx` (Engine: `src/stats.ts`) – persönliche Statistik aus den Spielberichten: Spiele,
   Siege, Punkte, Spiele mit eigener Ansage bzw. Absage und wie oft sie schiefgingen, „Mitgezogen“/„Runtergezogen“
   (Punkte der Partner, wenn der Spieler für seine Partei als Erster angesagt hat). Filter nach Spielart: Normalspiel,
-  Hochzeit, Solo selbst/als Gegner, Armut selbst/angenommen/als Gegner. „Diese Runde“ oder „Alle Runden“ (beim
+  Hochzeit, Solo selbst/als Gegner, Armut selbst/angenommen/als Gegner. „Dieses Spiel“ oder „Alle Spiele“ (beim
   Rundenende in `doppelkopf.stats.v1` gesammelt, je Spielername). Aufruf über „Statistik“ in der Seitenleiste.
   Reiter „Verlauf“ (`src/components/HistoryView.tsx`): Punktekurve über alle archivierten Runden (bis 100) und je Runde
   Punkte, Platz, Siegquote, Ansagen und Soli (Kurzform je Spiel in `ArchivedRound.me`).
@@ -588,7 +588,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Stufe: Meister 98 % und 0,04 Punkte je Spiel, Schwer 84 % und 0,6, Mittel 81 % und 0,7, Leicht 68 % und 1,6, Unsicherheit etwa ± 1
   Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
   (`doppelkopf.accuracy.v2`). In der Abrechnung ist sie ein Dropdown unter „Was hätte ich besser spielen können?“.
-- Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
+- Langzeitschnitt der Genauigkeit (Statistik → „Alle Spiele“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
   `doppelkopf.accuracy-log.v1` (`accuracyLog`, höchstens 500 Spiele), ohne Tutorial, Blatt des Tages und nachgespielte Blätter.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
@@ -598,7 +598,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
   schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
   beendet die Abstimmung (`HostRoom.levelVoteFrom`, `applyLevelVote`). Vertretungen für Spieler ohne Verbindung bleiben „Mittel“.
-- Die Stärke der Computer bleibt für das nächste neue Spiel: Am Tisch geändert, steht sie auch in „Neue Runde“ (`rememberLevel` und
+- Die Stärke der Computer bleibt für das nächste neue Spiel: Am Tisch geändert, steht sie auch in „Neues Spiel“ (`rememberLevel` und
   Verwandte; bei Mau-Mau, Rommé und Stiche ansagen, sobald alle Computer gleich stark sind). Der Online-Warteraum beginnt mit der zuletzt gespielten (`online-level.ts`).
 - Spielweise der Computer (`botStyles`): Normal, Ansager (sagt mutiger an) oder Vorsichtig, je Computer im Setup.
 - Smartphone-App (PWA): `public/manifest.webmanifest`, Symbole in `public/icons/` (Dulle und Kreuz Dame), Schriften
@@ -609,7 +609,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Handy quer: eigene Anordnung für niedrige Bildschirme (Gegner seitlich, Hand unten, alles ohne Scrollen).
   Liegt eine neue Version bereit (Prüfung alle 10 Minuten und beim Zurückkehren zur Seite), steht neben der Rundenanzeige
   der Knopf „Update“ (`UpdateHint.tsx`). Am Online-Tisch lädt er nicht neu, weil ein Neuladen beim Gastgeber das Spiel beendet.
-- Kopfleiste im Spiel: Das Zahnrad öffnet ein Menü mit „Einstellungen“ ganz oben, darunter Neue Runde, Online spielen,
+- Kopfleiste im Spiel: Das Zahnrad öffnet ein Menü mit „Einstellungen“ ganz oben, darunter Neues Spiel, Online spielen,
   „Lernen und üben“ (Tutorial, Übungsaufgaben), „Spiel teilen oder einfügen“ und abgesetzt „Ich möchte aufhören“. Die Einstellungen stehen auf einer Seite: oben „Häufig“ (Tempo, Spielstärke, Ton, Schriftgröße),
   darunter die Themen zum Aufklappen mit einer Zeile, was gerade eingestellt ist. Die Suche klappt passende Themen auf
   und zeigt bei Tippfehlern die ähnlichste Einstellung (`search` in `src/setting-search.ts`);

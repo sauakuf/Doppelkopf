@@ -20,7 +20,7 @@ describe('Rundenbericht', () => {
     expect(text).toContain('Endstand:');
     expect(text.split('\n').filter((l) => /^\d+\. .*Stand:/.test(l))).toHaveLength(s.games.length);
     const csv = roundReportCsv(s, 'Ich', 0).split('\n');
-    expect(csv[0]).toBe(`Spiel;Spielart;Gewinner;Punkte Re;Punkte Kontra;Ich;Anna;${s.players[2]!.name};${s.players[3]!.name}`);
+    expect(csv[0]).toBe(`Runde;Spielart;Gewinner;Punkte Re;Punkte Kontra;Ich;Anna;${s.players[2]!.name};${s.players[3]!.name}`);
     expect(csv).toHaveLength(s.games.length + 2);
   });
 });

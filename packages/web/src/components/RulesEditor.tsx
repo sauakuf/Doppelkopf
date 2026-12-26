@@ -52,7 +52,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
       </label>
       {pflicht === 'strafpunkte' && (
         <label className="field">
-          Strafpunkte je gespielter Runde
+          Strafpunkte je Umlauf (jeder gibt einmal)
           <input
             type="number"
             min={0}
@@ -146,7 +146,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
           <Check
             checked={!!rules.rematch}
             onChange={(on) => onChange(withRematch(rules, on))}
-            hint="nach dem Spiel noch einmal dieselben Karten, jeder mit dem Blatt seines rechten Nachbarn. Alle Mitspieler müssen zustimmen, und die Revanche zählt als nächstes Spiel der Runde. Mit Computern am Tisch zählt eine solche Runde nicht für die Rangliste, weil ihr die Karten dann schon kennt."
+            hint="nach der Runde noch einmal dieselben Karten, jeder mit dem Blatt seines rechten Nachbarn. Alle Mitspieler müssen zustimmen, und die Revanche zählt als nächste Runde. Mit Computern am Tisch zählt ein solches Spiel nicht für die Rangliste, weil ihr die Karten dann schon kennt."
           >
             Revanche mit gleichem Blatt erlauben
           </Check>
@@ -170,7 +170,7 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
         <fieldset>
           <legend>Anzeige am Tisch</legend>
           {check('showTrickCount', 'Anzahl der gewonnenen Stiche anzeigen')}
-          {check('bock', 'Bockrunden', false, 'nach verlorenem Solo, 120:120 oder Re und Kontra im selben Spiel zählt eine Runde doppelt')}
+          {check('bock', 'Bockrunden', false, 'nach verlorenem Solo, 120:120 oder Re und Kontra in derselben Runde zählt ein Umlauf doppelt')}
           {check('undoAllowed', 'Gegen Computer die letzte eigene Karte zurücknehmen', false, 'solange der Stich nicht voll ist')}
           {check('showLiveEyes', 'Gesammelte Punkte im laufenden Spiel anzeigen', false, 'sonst erst in der Abrechnung')}
         </fieldset>

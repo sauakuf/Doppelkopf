@@ -70,6 +70,6 @@ test('Blätter des Tages verbunden: nach Doppelkopf und Skat weiter mit Schafkop
 
   // Zurück geht es an den Tisch, von dem man kam.
   await dialog.getByRole('button', { name: 'Zurück zum Tisch' }).click();
-  await expect(page.getByText('Spiel 1 von 16')).toBeVisible();
+  await expect(page.getByText('Runde 1 von 16')).toBeVisible();
   expect(errors).toEqual([]);
 });

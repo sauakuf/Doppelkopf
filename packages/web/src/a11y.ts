@@ -177,7 +177,7 @@ export function trickSummary(t: Table): string {
   const a = actorOf(g);
   if (a !== null) parts.push(a === t.human ? turnText(t) ?? 'Du bist dran.' : `${name(a)} ist dran.`);
   const mine = g.tricks.filter((x) => x.winner === t.human).length;
-  if (isWatching(t)) parts.push(isSpectator(t) ? 'Du schaust zu.' : 'Du setzt dieses Spiel aus.');
+  if (isWatching(t)) parts.push(isSpectator(t) ? 'Du schaust zu.' : 'Du setzt diesmal aus.');
   else if (g.phase === 'playing') parts.push(`Du hast ${mine} ${mine === 1 ? 'Stich' : 'Stiche'} und ${g.hands[t.human]!.length} Karten auf der Hand.`);
   return parts.join(' ');
 }

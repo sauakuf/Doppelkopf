@@ -59,9 +59,9 @@ async function playByClick(page: Page, done: () => Promise<boolean>) {
   expect(await done(), 'Spielende nicht erreicht').toBe(true);
 }
 
-/** Spiel aus: Die Abrechnung kommt gleich („Abrechnung zeigen“) oder ist schon offen („Nächstes Spiel“). */
+/** Spiel aus: Die Abrechnung kommt gleich („Abrechnung zeigen“) oder ist schon offen („Nächste Runde“). */
 async function gameOver(page: Page) {
-  const shown = page.getByRole('button', { name: 'Abrechnung zeigen' }).or(page.getByRole('button', { name: 'Nächstes Spiel' }));
+  const shown = page.getByRole('button', { name: 'Abrechnung zeigen' }).or(page.getByRole('button', { name: 'Nächste Runde' }));
   return (await shown.count()) > 0;
 }
 
@@ -120,9 +120,9 @@ test('Kurz weg: Computer spielt nach Zustimmung für den Spieler, bis er zurück
   await expect(host.page.getByRole('button', { name: 'Ich bin zurück' })).toBeVisible();
   await shot(host.page, 'vertreten-gastgeber');
   // Till wird für „Weiter“ nicht gebraucht: Anna allein startet das nächste Spiel (die Abrechnung geht von selbst auf).
-  await guest.page.getByRole('button', { name: 'Nächstes Spiel' }).first().click();
+  await guest.page.getByRole('button', { name: 'Nächste Runde' }).first().click();
   // Neues Geben (nach Schmeißen bleibt die Nummer gleich): Die Abrechnung ist zu.
-  await expect(guest.page.getByRole('button', { name: 'Nächstes Spiel' })).toHaveCount(0);
+  await expect(guest.page.getByRole('button', { name: 'Nächste Runde' })).toHaveCount(0);
   // Beide Geräte haben das Spiel für den Jahresrückblick festgehalten, für Anna als vertreten (außer es wurde geschmissen).
   for (const [i, p] of [host.page, guest.page].entries()) {
     const [year] = await p.evaluate(() => JSON.parse(localStorage.getItem('doppelkopf.year.v1') ?? '[]') as { me: number; games: { k: string; bot?: number[] }[] }[]);

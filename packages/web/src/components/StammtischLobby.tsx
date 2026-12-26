@@ -34,9 +34,11 @@ function setupText(game: TableGame, s?: TableSetup | null): string {
   if (!s) return 'Standardregeln';
   const games = game === 'bauernskat' || game === 'maumau' || game === 'romme';
   const level = levelLabels(game)[s.level];
+  // Beim Doppelkopf ist eine Runde einmal Geben, gespeichert sind Umläufe.
+  const rounds = game === 'doppelkopf' ? s.rounds * (s.seats ?? 4) : s.rounds;
   return [
     // „Stiche ansagen“, Schwimmen und Dog haben keine Rundenzahl.
-    ...(game === 'stiche' || !hasPoints(game) ? [] : [s.rounds === 0 ? 'ohne Ende' : `${s.rounds} ${games ? 'Spiele' : s.rounds === 1 ? 'Runde' : 'Runden'}`]),
+    ...(game === 'stiche' || !hasPoints(game) ? [] : [s.rounds === 0 ? 'ohne Ende' : `${rounds} ${games ? 'Spiele' : rounds === 1 ? 'Runde' : 'Runden'}`]),
     ...(s.seats ? [`${s.seats} am Tisch`] : []),
     ...(level && game !== 'bauernskat' ? [`Computer: ${level}`] : []),
     ...(s.moveTime ? [`${s.moveTime} s je Zug`] : []),

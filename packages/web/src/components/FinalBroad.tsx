@@ -51,7 +51,7 @@ export function FinalBroad({ table, extra, playOn, below, notes, share, actions 
 
   if (replay) {
     const seats = s.games[replay.index]!.seatPlayers;
-    return <Replay game={replay.game} name={(seat) => name(seats[seat]!)} human={seats.indexOf(me)} back="Zurück zum Rundenende" onClose={() => setReplay(null)} />;
+    return <Replay game={replay.game} name={(seat) => name(seats[seat]!)} human={seats.indexOf(me)} back="Zurück zum Endstand" onClose={() => setReplay(null)} />;
   }
   if (picture) return <HeadlineDialog session={s} onClose={() => setPicture(false)} />;
 
@@ -73,9 +73,9 @@ export function FinalBroad({ table, extra, playOn, below, notes, share, actions 
   const scores = s.games.map((g) => scoresOf(s, g));
 
   return (
-    <Dialog title="Rundenende" wide="broad">
+    <Dialog title="Endstand" wide="broad">
       <p className={`big ${first.length === 1 && first[0] === me ? 'plus' : ''}`}>{headline}</p>
-      {s.endedEarly && <p className="small">Vorzeitig beendet nach {s.games.length} Spielen.</p>}
+      {s.endedEarly && <p className="small">Vorzeitig beendet nach {s.games.length} Runden.</p>}
       <div className="report-cols">
         <section aria-label="Endstand">
           <h3>Endstand</h3>
@@ -97,49 +97,49 @@ export function FinalBroad({ table, extra, playOn, below, notes, share, actions 
           {extra}
         </section>
         <section className="history" aria-label="Punkteverlauf">
-          <h3>Punktestand nach jedem Spiel</h3>
+          <h3>Punktestand nach jeder Runde</h3>
           <LineChart
             width={660}
             height={250}
             series={s.players.map((_, p) => ({ id: String(p), name: name(p), points: curve.lines[p]!, mine: p === me }))}
             xCount={curve.xLabels.length}
             baseline={0}
-            label="Punktestand nach jedem Spiel"
+            label="Punktestand nach jeder Runde"
             xLabel={(x) => curve.xLabels[x]!}
             fmt={formatPoints}
             marks={turns.map((t, i) => ({ x: t.game + 1, label: String(i + 1) }))}
           />
         </section>
       </div>
-      <section className="report-tricks" aria-label="Alle Spiele">
+      <section className="report-tricks" aria-label="Alle Runden">
         <div className="report-tricks-head">
-          <h3>Alle Spiele</h3>
+          <h3>Alle Runden</h3>
           <p className="small legend">
             {turns.length > 0 && (
               <>
                 <span className="turn-no">1</span> hat den Abend mit entschieden ·{' '}
               </>
             )}
-            Klick auf ein Spiel: Replay ansehen
+            Klick auf eine Runde: Replay ansehen
           </p>
         </div>
         {failed && (
           <p className="small" role="alert">
-            Dieses Spiel lässt sich nicht mehr nachspielen.
+            Diese Runde lässt sich nicht mehr nachspielen.
           </p>
         )}
         <div className="all-games-scroll">
           <table className="all-games" style={{ minWidth: `${14.5 + 3.2 * s.games.length}rem` }}>
             <thead>
               <tr>
-                <th scope="col">Spiel</th>
+                <th scope="col">Runde</th>
                 {s.games.map((g, i) => {
                   const n = turns.findIndex((t) => t.game === i);
                   const why = n < 0 ? '' : turningText(turns[n]!, s, name);
                   const what = contractLabel(g.report.contract, (seat) => name(g.seatPlayers[seat]!));
                   return (
                     <th scope="col" key={i}>
-                      <button className="link" disabled={!isPlayed(g)} autoFocus={last === i} title={why || what} aria-label={`Spiel ${i + 1}: ${what}. ${why ? `${why} ` : ''}Replay ansehen`} onClick={() => open(i)}>
+                      <button className="link" disabled={!isPlayed(g)} autoFocus={last === i} title={why || what} aria-label={`Runde ${i + 1}: ${what}. ${why ? `${why} ` : ''}Replay ansehen`} onClick={() => open(i)}>
                         {i + 1}
                         {n >= 0 && <span className="turn-no">{n + 1}</span>}
                       </button>

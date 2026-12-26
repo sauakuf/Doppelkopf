@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { LobbyModeCtx } from '../src/components/LobbyMode';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
 import { actorOf, newTable } from '../src/useTable';
@@ -71,13 +72,23 @@ describe('DokoLobbySettings', () => {
     expect(out).not.toContain('frei: Computer');
     expect(out).not.toContain('Spielweise der Computer');
   });
+  it('Runden zu viert in Viererschritten, im Turnier heißen sie Spiele', () => {
+    const lobby = <DokoLobbySettings names={names} choice={choice} onChange={() => {}} />;
+    const out = renderToStaticMarkup(lobby);
+    const shown = out.match(/>Runden<select>(.*?)<\/select>/)![1]!.match(/(?<=>)\d+/g)!.map(Number);
+    expect(shown).toEqual(Array.from({ length: 16 }, (_, i) => 4 * (i + 1)));
+    // Vier Umläufe bleiben die 16 Runden, die sie immer waren.
+    expect(out).toContain('<option value="4" selected="">16</option>');
+    const turnier = renderToStaticMarkup(<LobbyModeCtx.Provider value={{ me: 0, title: '', readOnly: false, turnier: true }}>{lobby}</LobbyModeCtx.Provider>);
+    expect(turnier).toContain('>Spiele je Runde<select>');
+  });
   it('ab fünf am Tisch: Hinweis aufs Aussetzen, Spielzahl passt, mehr Menschen als gewählt zählen', () => {
     const six = renderToStaticMarkup(<DokoLobbySettings names={['Du', 'Anna']} choice={{ ...choice, seats: 6 }} onChange={() => {}} />);
     expect(six.match(/frei: Computer/g)!.length).toBe(4);
-    expect(six).toContain('4 (24 Spiele)');
+    expect(six).toContain('<option value="4" selected="">24</option>');
     expect(six).toContain('setzen der Geber und der Spieler rechts von ihm aus');
     const five = renderToStaticMarkup(<DokoLobbySettings names={[...names, 'Emil']} choice={choice} onChange={() => {}} />);
-    expect(five).toContain('4 (20 Spiele)');
+    expect(five).toContain('<option value="4" selected="">20</option>');
     expect(five).toContain('setzt der Geber aus');
     expect(five).not.toContain('frei: Computer');
   });

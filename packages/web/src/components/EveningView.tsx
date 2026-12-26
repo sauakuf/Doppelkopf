@@ -9,7 +9,7 @@ import { HeadlineDialog } from './HeadlineView';
 import { LineChart, SeriesKey, seriesStyle } from './LineChart';
 import { Replay } from './Replay';
 
-const COUNT = ['', 'Das Spiel, das', 'Zwei Spiele, die', 'Drei Spiele, die'];
+const COUNT = ['', 'Die Runde, die', 'Zwei Runden, die', 'Drei Runden, die'];
 const tone = (n: number) => (n > 0 ? 'plus' : n < 0 ? 'minus' : '');
 
 /** Rückblick auf den Abend: Punktekurve mit den Wendepunkten (Tipp öffnet das Replay), darunter ein Titel für jeden. */
@@ -53,13 +53,13 @@ export function EveningDialog({ table, onClose }: { table: Table; onClose: () =>
     <Dialog title="Rückblick auf den Abend" wide onClose={onClose}>
       <div className="stats history evening">
         <p>
-          {s.games.length} Spiele. {headline}
+          {s.games.length} Runden. {headline}
         </p>
         <LineChart
           series={s.players.map((_, p) => ({ id: String(p), name: name(p), points: curve.lines[p]!, mine: p === me }))}
           xCount={curve.xLabels.length}
           baseline={0}
-          label="Punktestand nach jedem Spiel"
+          label="Punktestand nach jeder Runde"
           xLabel={(x) => curve.xLabels[x]!}
           fmt={formatPoints}
           marks={turns.map((t, i) => ({ x: t.game + 1, label: String(i + 1) }))}
@@ -74,7 +74,7 @@ export function EveningDialog({ table, onClose }: { table: Table; onClose: () =>
                 </li>
               ))}
             </ol>
-            {failed && <p className="small" role="alert">Dieses Spiel lässt sich nicht mehr nachspielen.</p>}
+            {failed && <p className="small" role="alert">Diese Runde lässt sich nicht mehr nachspielen.</p>}
           </>
         )}
         <h3>Titel des Abends</h3>
@@ -121,7 +121,7 @@ function Turn({ t, no, table, name, focus, onOpen }: { t: TurningPoint; no: numb
       <span className="no">{no}</span>
       <span className="body">
         <b>
-          Spiel {t.game + 1}: {what}
+          Runde {t.game + 1}: {what}
         </b>
         <span>{turningText(t, table.session, name)}</span>
         <span className="pts">

@@ -28,9 +28,9 @@ export function RatingView({ s }: { s?: SessionState }) {
       )}
       {where === 'lokal' ? <LocalRating running={!!s && !s.finished} /> : <LeagueView serverUrl={online.serverUrl.trim()} suggestedName={online.name.trim()} />}
       <p className="small">
-        Alle starten mit {RATING_START} Rangpunkten. Neu berechnet wird einmal nach jeder beendeten Runde am Tisch (gleich wie viele Spiele sie hatte): Wer am Ende vor
+        Alle starten mit {RATING_START} Rangpunkten. Neu berechnet wird einmal nach jedem beendeten Spiel am Tisch (gleich wie viele Runden es hatte): Wer am Ende vor
         einem Mitspieler liegt, bekommt Rangpunkte, wer dahinter liegt, verliert welche. Mehr gibt es, wenn die anderen stärker sind oder man selbst weniger Rangpunkte hat,
-        weniger gegen schwächere (höchstens {RATING_TUNING.k} je Runde). Computer werden je Stärke getrennt geführt. Online gibt es mit Spielerkonto eine globale Wertung und je Gruppe eine Saison- und eine Dauerwertung.
+        weniger gegen schwächere (höchstens {RATING_TUNING.k} je Spiel). Computer werden je Stärke getrennt geführt. Online gibt es mit Spielerkonto eine globale Wertung und je Gruppe eine Saison- und eine Dauerwertung.
       </p>
     </div>
   );
@@ -41,11 +41,11 @@ function LocalRating({ running }: { running: boolean }) {
   const rows: RatingRow[] = Object.entries(book.ratings)
     .map(([id, rating]) => ({ id, name: id, rating, games: book.history[id]?.length ?? 0 }))
     .sort((a, b) => b.rating - a.rating);
-  const note = running ? <p className="small">Die laufende Runde zählt, sobald sie beendet ist.</p> : null;
+  const note = running ? <p className="small">Das laufende Spiel zählt, sobald es beendet ist.</p> : null;
   if (rows.length === 0)
     return (
       <>
-        <p className="small">Noch keine Runde gewertet. Die Rangliste füllt sich mit jeder beendeten Runde gegen die Computer.</p>
+        <p className="small">Noch kein Spiel gewertet. Die Rangliste füllt sich mit jedem beendeten Spiel gegen die Computer.</p>
         {note}
       </>
     );
@@ -68,8 +68,8 @@ export interface RatingRow {
   games: number;
 }
 
-/** Rangliste als Tabelle (lokal und online, Doppelkopf und Skat). `unit` benennt die gezählten Runden bzw. Listen. */
-export function RatingTable({ rows, mine, game = 'doppelkopf', unit = 'Runden', styleOf }: { rows: readonly RatingRow[]; mine: string; game?: 'doppelkopf' | 'skat'; unit?: string; styleOf?: Map<string, SeriesStyle> }) {
+/** Rangliste als Tabelle (lokal und online, Doppelkopf und Skat). `unit` benennt die gezählten Spiele bzw. Listen. */
+export function RatingTable({ rows, mine, game = 'doppelkopf', unit = 'Spiele', styleOf }: { rows: readonly RatingRow[]; mine: string; game?: 'doppelkopf' | 'skat'; unit?: string; styleOf?: Map<string, SeriesStyle> }) {
   return (
     <div className="stats-scroll">
       <table>
@@ -100,13 +100,13 @@ export function RatingTable({ rows, mine, game = 'doppelkopf', unit = 'Runden', 
 }
 
 /**
- * Rangverläufe mehrerer Spieler auf einer gemeinsamen Zeitachse: x = jede gewertete Runde (nach Zeit), davor
- * „Start“. Jede Linie beginnt eine Stelle vor ihrer ersten Runde beim Startwert.
+ * Rangverläufe mehrerer Spieler auf einer gemeinsamen Zeitachse: x = jedes gewertete Spiel (nach Zeit), davor
+ * „Start“. Jede Linie beginnt eine Stelle vor ihrem ersten Spiel beim Startwert.
  */
 export function ratingSeries(
   history: Readonly<Record<string, readonly RatingPoint[]>>,
   players: readonly { id: string; name: string; mine?: boolean }[],
-  unit = 'Runde',
+  unit = 'Spiel',
 ): { series: ChartSeries[]; xCount: number; xLabels: string[] } {
   const times = [...new Set(players.flatMap((p) => (history[p.id] ?? []).map((h) => h.t)))].sort();
   const at = new Map(times.map((t, i) => [t, i + 1]));
@@ -120,12 +120,12 @@ export function ratingSeries(
   return { series, xCount: times.length + 1, xLabels: ['Start', ...times.map((t, i) => `${unit} ${i + 1}${t ? ` (${shortDate(t)})` : ''}`)] };
 }
 
-/** Rangwerte nach jeder beendeten Runde am Tisch, je Spieler eine Linie, mit Startlinie bei 120. `unit`: was gewertet wird (Doppelkopf „Runde“, Skat „Liste“), Einzahl und Mehrzahl. */
-export function RatingChart({ history, players, label, unit = ['Runde', 'Runden'] }: { history: Readonly<Record<string, readonly RatingPoint[]>>; players: readonly { id: string; name: string; mine?: boolean }[]; label: string; unit?: [string, string] }) {
+/** Rangwerte nach jedem beendeten Spiel am Tisch, je Spieler eine Linie, mit Startlinie bei 120. `unit`: was gewertet wird (Doppelkopf „Spiel“, Skat „Liste“), Einzahl und Mehrzahl. */
+export function RatingChart({ history, players, label, unit = ['Spiel', 'Spiele'] }: { history: Readonly<Record<string, readonly RatingPoint[]>>; players: readonly { id: string; name: string; mine?: boolean }[]; label: string; unit?: [string, string] }) {
   const { series, xCount, xLabels } = useMemo(() => ratingSeries(history, players, unit[0]), [history, players, unit[0]]);
   const mine = players.find((p) => p.mine);
   const own = mine ? history[mine.id] ?? [] : [];
-  if (!series.some((s) => s.points.length)) return <p className="small">{label}: noch keine {unit[0]} gewertet.</p>;
+  if (!series.some((s) => s.points.length)) return <p className="small">{label}: noch {unit[0] === 'Spiel' ? 'kein' : 'keine'} {unit[0]} gewertet.</p>;
   const last = own[own.length - 1]?.r;
   return (
     <>

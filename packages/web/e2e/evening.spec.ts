@@ -21,21 +21,21 @@ test('Rückblick auf den Abend: Kurve, Wendepunkte mit Replay und ein Titel für
   await expect(turns.last()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dlg).toBeHidden();
-  await expect(page.getByRole('dialog', { name: 'Rundenende' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Endstand' })).toBeVisible();
 });
 
 test('Rundenende am Computer: alle Spiele quer, Replay und Speichern', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Auf dem Handy bleibt die schmale Übersicht.');
   await freshStart(page, {}, { 'doppelkopf.table.v1': TABLE });
-  const end = page.getByRole('dialog', { name: 'Rundenende' });
+  const end = page.getByRole('dialog', { name: 'Endstand' });
   await expect(end.getByRole('region', { name: 'Endstand' }).getByRole('listitem')).toHaveCount(4);
   await expect(end.getByRole('button', { name: /^Rückblick/ })).toHaveCount(0);
   expect(await end.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
-  const games = end.getByRole('button', { name: /^Spiel \d+: .*Replay ansehen$/ });
+  const games = end.getByRole('button', { name: /^Runde \d+: .*Replay ansehen$/ });
   await expect(games).toHaveCount(4);
   await games.last().click();
   await expect(page.getByRole('dialog', { name: 'Replay' })).toBeVisible();
-  await page.getByRole('button', { name: 'Zurück zum Rundenende' }).click();
+  await page.getByRole('button', { name: 'Zurück zum Endstand' }).click();
   await expect(games.last()).toBeFocused();
 
   await end.getByRole('button', { name: 'Speichern als …' }).click();

@@ -3,6 +3,12 @@
 /** Auswahl beim Weiterspielen (Anzahl weiterer Runden). */
 export const MORE_ROUNDS = [1, 2, 4, 8, 16] as const;
 
+/**
+ * Doppelkopf: höchstens so oft reihum geben, je Spiel und beim Weiterspielen. Am Bildschirm ist eine Runde einmal Geben; gerechnet
+ * und gespeichert wird in Umläufen (`rounds`: jeder gibt einmal), zu viert also in Viererschritten.
+ */
+export const CIRCLES: readonly number[] = Array.from({ length: 16 }, (_, i) => i + 1);
+
 export const isMoreRounds = (n: number): boolean => (MORE_ROUNDS as readonly number[]).includes(n);
 
 /** Vorschlag, noch so viele Runden zu spielen, und welche Teilnehmer dafür sind. */

@@ -26,7 +26,7 @@ async function step(page: Page): Promise<boolean> {
   const next = [
     page.getByRole('button', { name: 'Los geht’s' }),
     page.getByRole('button', { name: 'Gesund', exact: true }),
-    page.getByRole('button', { name: /^Nächstes Spiel/ }),
+    page.getByRole('button', { name: /^Nächste Runde/ }),
   ];
   for (const b of next) if (await b.first().isVisible()) return b.first().click({ timeout: 2000 }).then(() => true, () => false);
   const card = page.locator('button.card.playable').first();

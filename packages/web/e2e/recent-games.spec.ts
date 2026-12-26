@@ -23,7 +23,7 @@ test('Letzte Spiele im Profil: Replay über dem Bericht, auf dem Hintergrund des
 
   await fastBots(page);
   const save = page.getByRole('button', { name: 'Blatt speichern' });
-  const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+  const next = page.getByRole('button', { name: 'Nächste Runde' });
   // Ein geschmissenes Spiel zählt nicht: dann das nächste.
   await playUntil(page, async () => {
     // Erst auf die Abrechnung warten: Erscheint sie zwischen zwei Blicken, würde sonst ein gezähltes Spiel weggeklickt.

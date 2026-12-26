@@ -34,7 +34,8 @@ export interface ProfileData {
 const month = (t: number) => new Date(t).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
 const played = (d: ProfileData): ProfileGame[] => PROFILE_GAMES.filter((g) => d.stats[g]).sort((a, b) => d.stats[b]!.tally.spiele! - d.stats[a]!.tally.spiele!);
 const num = (n: number) => n.toLocaleString('de-DE');
-const gamesText = (n: number) => (n === 1 ? '1 Spiel' : `${num(n)} Spiele`);
+/** Ohne `g`: alle Spiele zusammen. */
+const gamesText = (n: number, g?: ProfileGame) => (g === 'doppelkopf' ? (n === 1 ? '1 Runde' : `${num(n)} Runden`) : n === 1 ? '1 Spiel' : `${num(n)} Spiele`);
 const rankOf = (d: ProfileData, g: ProfileGame) => (g === 'doppelkopf' || g === 'skat' ? d.ranks[g] : undefined);
 const total = (d: ProfileData) => d.cards.length + d.secret;
 const tierText = (c: OwnedCard) => {
@@ -111,7 +112,7 @@ function Pass({ d }: { d: ProfileData }) {
                   <img src={faceSrc(GAME_TEXT[g].card)} alt="" />
                   <span>
                     <b>{GAME_NAME[g]}</b>
-                    <span>{gamesText(d.stats[g]!.tally.spiele!)}</span>
+                    <span>{gamesText(d.stats[g]!.tally.spiele!, g)}</span>
                   </span>
                   <span className="pf-right">
                     <b>{mainNumber(g, d.stats[g]!.tally)}</b>
@@ -226,7 +227,7 @@ function Vitrine({ d }: { d: ProfileData }) {
               <span>{GAME_NAME[g]}</span>
               <b>{mainNumber(g, d.stats[g]!.tally)}</b>
               <span>{GAME_TEXT[g].short}</span>
-              <span>{gamesText(d.stats[g]!.tally.spiele!)}</span>
+              <span>{gamesText(d.stats[g]!.tally.spiele!, g)}</span>
             </div>
           ))}
         </div>
@@ -279,7 +280,7 @@ function Zettel({ d }: { d: ProfileData }) {
           <Form g={g} form={d.stats[g]!.form ?? []} />
           <table className="pf-rows">
             <tbody>
-              {[['Spiele', num(d.stats[g]!.tally.spiele!)] as const, ...gameRows(g, d.stats[g]!.tally, rankOf(d, g))].map(([label, value]) => (
+              {[[g === 'doppelkopf' ? 'Runden' : 'Spiele', num(d.stats[g]!.tally.spiele!)] as const, ...gameRows(g, d.stats[g]!.tally, rankOf(d, g))].map(([label, value]) => (
                 <tr key={label}>
                   <th scope="row">{label}</th>
                   <td>{value}</td>
@@ -316,7 +317,7 @@ function Form({ g, form }: { g: ProfileGame; form: readonly FormPoint[] }) {
   const max = Math.max(1, ...form.map(([, v]) => Math.abs(v)));
   const sum = form.reduce((a, [, v]) => a + v, 0);
   const won = form.filter(([, v]) => v > 0).length;
-  const what = `Letzte ${form.length} ${kind === 'spiele' ? 'Spiele' : 'Partien'}`;
+  const what = `Letzte ${form.length} ${kind === 'spiele' ? (g === 'doppelkopf' ? 'Runden' : 'Spiele') : 'Partien'}`;
   const result = kind === 'siege' ? `${won} gewonnen` : `zusammen ${signed(sum, num)} Punkte`;
   return (
     <div className="pf-form">

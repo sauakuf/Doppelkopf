@@ -13,7 +13,7 @@ export function pushMessage(kind: PushKind, code: string): { title: string; body
     case 'start':
       return { title: 'Doppelkopf: Es geht los', body: `${code ? `Das Spiel am Tisch ${code}` : 'Das Spiel'} hat begonnen.`, tag };
     case 'ready':
-      return { title: 'Doppelkopf: Nächstes Spiel', body: `${at} warten alle auf dein „Weiter“.`, tag };
+      return { title: 'Doppelkopf: Nächste Runde', body: `${at} warten alle auf dein „Weiter“.`, tag };
     case 'vote':
       return { title: 'Doppelkopf: Abstimmung', body: `${at} wird über das Aufhören abgestimmt.`, tag };
     default:

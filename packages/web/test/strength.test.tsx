@@ -101,7 +101,7 @@ describe('Anzeige', () => {
 
   it('sagt, wie viele Spiele fehlen', () => {
     log = games(GAMES_NEEDED - 1, GOOD);
-    expect(show().box.textContent).toContain('Ein Spiel fehlt noch');
+    expect(show().box.textContent).toContain('Eine Runde fehlt noch');
   });
   it('vergleicht Schätzung und Ergebnis', () => {
     expect(ask('Meister', 'leicht')).toMatch(/Du spielst wie Einsteiger.*3 Stufen schwächer, als du dachtest/);
@@ -121,7 +121,7 @@ describe('Anzeige', () => {
     expect(s.box.textContent).toContain('Deine Schätzung kann stimmen');
     expect(s.box.querySelectorAll('.in-range').length).toBeGreaterThan(1);
     log = games(GAMES_USED, { share: 0.68, loss: 1.5 }, 0.05);
-    expect(show().box.textContent).toMatch(/Du spielst wie Einsteiger.*nach 10 Spielen lag er noch zwischen/);
+    expect(show().box.textContent).toMatch(/Du spielst wie Einsteiger.*nach 10 Runden lag er noch zwischen/);
   });
   it('bietet die ganze Skala an', () => {
     log = games(GAMES_NEEDED, GOOD);

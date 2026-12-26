@@ -49,7 +49,7 @@ test('Übungsmodus: eigene Armut, dann dieselben Karten nochmal, andere Reihenfo
 
   // Mitten im Spiel zurück an den eigenen Tisch.
   await page.getByRole('button', { name: 'Zurück zum Tisch' }).click();
-  await expect(page.getByText(/^Spiel 1 von/)).toBeVisible();
+  await expect(page.getByText(/^Runde 1 von/)).toBeVisible();
 });
 
 test('Übungsmodus: Solo mit Gewinnchance; gespeichertes Blatt fehlt noch', async ({ page }, info) => {

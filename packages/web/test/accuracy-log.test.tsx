@@ -15,7 +15,7 @@ it('merkt jedes Spiel einmal und zeigt den Schnitt über alle', () => {
   logAccuracy('b', game(6, 3), 2);
   logAccuracy('b', game(6, 3), 3);
   expect(accuracyLog().map((e) => [e.key, e.at, e.good])).toEqual([['a', 1, 12], ['b', 2, 6]]);
-  expect(text()).toContain('67 % (12 von 18 Karten so gut wie der Meister) , 2 Spiele');
+  expect(text()).toContain('67 % (12 von 18 Karten so gut wie der Meister) , 2 Runden');
   expect(text()).toContain('Du 67 % −1,5');
 });
 

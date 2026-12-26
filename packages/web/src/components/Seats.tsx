@@ -172,7 +172,7 @@ export function Watching({ table, active, onLevel, onSkip, skipping, tools, look
       <SeatInfo table={table} seat={seat} active={active} onLevel={onLevel} />
       {isOpenSeat(table, seat) ? <OpenHand table={table} seat={seat} fan /> : <Backs n={g.hands[seat]!.length} />}
       <div className="sitout">
-        {look ?? <span>{gives ? 'Du gibst und setzt dieses Spiel aus.' : 'Du setzt dieses Spiel aus.'}</span>}
+        {look ?? <span>{gives ? 'Du gibst und setzt diesmal aus.' : 'Du setzt diesmal aus.'}</span>}
         {onSkip && g.phase !== 'finished' && (
           <button onClick={onSkip} disabled={skipping}>
             {skipping ? 'Wird vorgespult …' : '⏩ Bis zum Ergebnis vorspulen'}

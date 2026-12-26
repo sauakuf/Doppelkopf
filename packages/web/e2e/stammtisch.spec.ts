@@ -99,7 +99,7 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await annaRoom.getByRole('button', { name: 'Tagesrückblick' }).click();
   const day = anna.getByRole('dialog', { name: 'Tagesrückblick' });
   await expect(day.locator('.people li')).toHaveCount(2);
-  await expect(day.getByText('Eine Runde: Schwimmen. 2 Personen haben mitgespielt.')).toBeVisible();
+  await expect(day.getByText('Eine Partie: Schwimmen. 2 Personen haben mitgespielt.')).toBeVisible();
   // Nichts ragt seitlich heraus.
   expect(await day.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
   await shot(anna, 'tagesrueckblick');
@@ -171,8 +171,8 @@ test('Eigenes Regelset: speichern und am Stammtisch mit einem Tipp vorschlagen',
   const till = await newPage(browser);
   const anna = await newPage(browser);
   await till.getByLabel('Menü und Einstellungen').click();
-  await till.getByRole('button', { name: 'Neue Runde' }).click();
-  const setup = till.getByRole('dialog', { name: 'Neue Runde' });
+  await till.getByRole('button', { name: 'Neues Spiel' }).click();
+  const setup = till.getByRole('dialog', { name: 'Neues Spiel' });
   for (const [rule, name] of [['Bockrunden', 'Freitagsrunde'], ['Hochzeit', 'Bei Oma']] as const) {
     if (!(await setup.getByLabel(rule).first().isVisible())) await setup.getByText('Regeln anpassen').click();
     await setup.getByRole('checkbox', { name: new RegExp(`^${rule}`) }).click();
@@ -207,5 +207,5 @@ test('Eigenes Regelset: speichern und am Stammtisch mit einem Tipp vorschlagen',
   await shot(anna, 'regelsets-abstimmung');
   await annaRoom.getByRole('button', { name: 'Dafür' }).click();
   await expect(room.getByRole('button', { name: 'Freitagsrunde' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(annaRoom.getByText(/4 Runden .* Hausregeln „Freitagsrunde“/)).toBeVisible();
+  await expect(annaRoom.getByText(/16 Runden .* Hausregeln „Freitagsrunde“/)).toBeVisible();
 });

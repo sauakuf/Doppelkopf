@@ -10,8 +10,8 @@ test('Erfolge: Einblendung, neue Karten am Rundenende und Sammlung', async ({ pa
   // Das erste Spiel ist auch das letzte: Danach steht am Rundenende der Knopf zu den neuen Karten.
   await page.getByLabel('Menü und Einstellungen').click();
   await page.getByRole('button', { name: 'Ich möchte aufhören' }).click();
-  await page.getByRole('button', { name: /Nach diesem Spiel/ }).click();
-  const toEnd = page.getByRole('button', { name: 'Zum Rundenende' });
+  await page.getByRole('button', { name: /Nach dieser Runde/ }).click();
+  const toEnd = page.getByRole('button', { name: 'Zum Endstand' });
   await playUntil(page, () => toEnd.isVisible());
   await toEnd.click();
   const toast = page.locator('.ek-toast');
@@ -23,7 +23,7 @@ test('Erfolge: Einblendung, neue Karten am Rundenende und Sammlung', async ({ pa
   await expect(toast).toBeHidden();
   await big.getByRole('button', { name: 'Schließen' }).click();
   await expect(big).toBeHidden();
-  const results = page.getByRole('dialog', { name: 'Rundenende' });
+  const results = page.getByRole('dialog', { name: 'Endstand' });
   await expect(results).toBeVisible();
   // Weiter wie jemand, der nicht getippt hat: Die Karte ist noch neu.
   await page.evaluate(() => {
@@ -52,7 +52,7 @@ test('Erfolge: Einblendung, neue Karten am Rundenende und Sammlung', async ({ pa
 
   // Nach dem Neuladen zählt nichts doppelt, und angesehene Karten sind nicht mehr neu.
   await page.reload();
-  await expect(page.getByRole('dialog', { name: 'Rundenende' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Endstand' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Erfolge? ansehen/ })).toHaveCount(0);
   const rounds = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('doppelkopf.erfolge.v1')!).data.counts as Record<string, { runden: number }>).reduce((a, c) => a + c.runden, 0));
   expect(rounds).toBe(100);

@@ -31,7 +31,7 @@ export const GAME_TEXT: Record<ProfileGame, GameText> = {
     all: 'entschieden',
     part: 'siege',
     short: 'gewonnen',
-    long: 'der Spiele gewonnen',
+    long: 'der Runden gewonnen',
     rows: (t) => [
       ['Punkte', signed(count(t, 'punkte'))],
       ['Angesagt', percent(count(t, 'ansagen'), count(t, 'bekannt'))],

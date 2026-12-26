@@ -41,7 +41,7 @@ test('Blatt des Tages: spielen, neu laden, Ergebnis mit anderen vergleichen', as
 
   // Zurück am normalen Tisch; beim nächsten Öffnen kommt gleich die Liste.
   await dialog.getByRole('button', { name: 'Zurück zum Tisch' }).click();
-  await expect(page.getByText('Spiel 1 von 16')).toBeVisible();
+  await expect(page.getByText('Runde 1 von 16')).toBeVisible();
   await open();
   await expect(dialog.locator('tr.mine')).toContainText(name);
   await dialog.getByRole('button', { name: 'Spiel ansehen' }).click();

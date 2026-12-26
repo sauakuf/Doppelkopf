@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
 /**
- * „Etwas anderes spielen“ in der Abrechnung und am Rundenende: Der Dialog verdeckt die Kopfzeile, deshalb stehen die Wege zu
- * den anderen Spielen, Spielarten und Einstellungen auch hier. `folded`: zugeklappt, solange die Runde noch läuft.
+ * „Etwas anderes spielen“ in der Abrechnung und am Spielende: Der Dialog verdeckt die Kopfzeile, deshalb stehen die Wege zu
+ * den anderen Spielen, Spielarten und Einstellungen auch hier. `folded`: zugeklappt, solange das Spiel noch läuft.
  */
 export function AfterRound({ children, folded, onSettings }: { /** Knöpfe zu anderen Spielen und Spielarten (App.tsx). */ children?: ReactNode; folded?: boolean; onSettings: () => void }) {
   const title = 'Etwas anderes spielen';
@@ -17,7 +17,7 @@ export function AfterRound({ children, folded, onSettings }: { /** Knöpfe zu an
     return (
       <details className="after-round">
         <summary>{title}</summary>
-        <p className="small">Deine Runde bleibt gespeichert.</p>
+        <p className="small">Dein Spiel bleibt gespeichert.</p>
         {buttons}
       </details>
     );

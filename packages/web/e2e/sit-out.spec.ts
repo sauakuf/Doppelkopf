@@ -21,10 +21,10 @@ test('gegen Computer zu siebt: aussetzen, zuschauen, vorspulen', async ({ page }
   });
   await freshStart(page);
   await page.getByLabel('Menü und Einstellungen').click();
-  await page.getByRole('button', { name: 'Neue Runde' }).click();
-  const dlg = page.getByRole('dialog', { name: 'Neue Runde' });
+  await page.getByRole('button', { name: 'Neues Spiel' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Neues Spiel' });
   await dlg.getByLabel('Spieler am Tisch').selectOption('7');
-  await expect(dlg.getByText('4 (28 Spiele)')).toBeAttached();
+  await expect(dlg.getByRole('combobox', { name: 'Runden' }).locator('option:checked')).toHaveText('28');
   await expect(dlg.getByLabel(/^Spielweise Computer/)).toHaveCount(6);
   await shot(page, 'neue-runde');
   await dlg.getByRole('button', { name: 'Mischen und geben' }).click();
@@ -32,13 +32,13 @@ test('gegen Computer zu siebt: aussetzen, zuschauen, vorspulen', async ({ page }
   await expect(page.locator('.scores tbody').first().locator('tr')).toHaveCount(7);
 
   const watching = page.locator('.me.watching');
-  await expect(watching).toContainText('Du gibst und setzt dieses Spiel aus');
+  await expect(watching).toContainText('Du gibst und setzt diesmal aus');
   await expect(page.locator('.opp')).toHaveCount(3);
   await expect(page.locator('button.card')).toHaveCount(0);
   await noSideScroll(page);
   await shot(page, 'zuschauen');
   await watching.getByRole('button', { name: /vorspulen/ }).click();
-  const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+  const next = page.getByRole('button', { name: 'Nächste Runde' });
   await expect(next).toBeVisible({ timeout: 40_000 });
   await shot(page, 'abrechnung');
   await next.click();
@@ -104,11 +104,11 @@ for (const secret of [false, true])
     for (const p of all) await expect(p.page.locator('.sitout-info')).toContainText(p === sitter ? 'Du (gibst)' : `${sitter.name} (gibt)`);
     await expect(sitter.page.getByRole('button', { name: /vorspulen/ })).toHaveCount(0);
     await shot(sitter.page, `online-aussetzen${secret ? '-geheim' : ''}`);
-    // Ein Spiel ganz durch: Die vier Mitspieler spielen und drücken „Nächstes Spiel“, der Aussetzer muss nichts tun.
+    // Ein Spiel ganz durch: Die vier Mitspieler spielen und drücken „Nächste Runde“, der Aussetzer muss nichts tun.
     const players = all.filter((p) => p !== sitter);
     await Promise.all(
       players.map(async ({ page }) => {
-        const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+        const next = page.getByRole('button', { name: 'Nächste Runde' });
         await playOnline(page, () => next.isVisible());
         await next.click();
       }),

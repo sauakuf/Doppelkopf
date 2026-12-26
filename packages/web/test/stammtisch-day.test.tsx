@@ -68,8 +68,8 @@ describe('Auswertung', () => {
 
   it('gibt jedem einen eigenen Titel, der stimmt', () => {
     expect(of('Anna').title).toEqual({ name: 'Tagessieger', detail: '6,5 Tagespunkte, mehr als alle anderen' });
-    expect(of('Cleo').title).toEqual({ name: 'Nachtschwärmer', detail: 'Erst ab Runde 3 dabei' });
-    expect(of('Till').title).toEqual({ name: 'Früh im Bett', detail: 'Nach Runde 2 war Schluss' });
+    expect(of('Cleo').title).toEqual({ name: 'Nachtschwärmer', detail: 'Erst ab Partie 3 dabei' });
+    expect(of('Till').title).toEqual({ name: 'Früh im Bett', detail: 'Nach Partie 2 war Schluss' });
     expect(new Set(r.players.map((p) => p.title.name)).size).toBe(4);
   });
 
@@ -86,14 +86,14 @@ describe('Auswertung', () => {
 describe('Ansicht', () => {
   it('zeigt Teilnehmer, Verlauf und Runden; Computer nur in den Runden', () => {
     const html = renderToStaticMarkup(<DayView days={groupDays(evening)} me="Anna" />);
-    expect(html).toContain('4 Runden: 2× Doppelkopf, Skat, Schwimmen. 4 Personen haben mitgespielt.');
+    expect(html).toContain('4 Partien: 2× Doppelkopf, Skat, Schwimmen. 4 Personen haben mitgespielt.');
     expect(html).toContain('Du übernimmst die Führung in der Tageswertung.');
     expect(html).toContain('<b>gewinnst</b>');
     expect(html).toContain('zu Ende um 01:10 Uhr');
     expect(html.match(/class="line"/g)).toHaveLength(4);
-    expect(html.split('Die Runden')[0]).not.toContain('PC Fuchs');
+    expect(html.split('Die Partien')[0]).not.toContain('PC Fuchs');
     expect(html).toContain('PC Fuchs');
-    expect(renderToStaticMarkup(<DayView days={[]} me="Anna" />)).toContain('noch keine Runde');
+    expect(renderToStaticMarkup(<DayView days={[]} me="Anna" />)).toContain('noch keine Partie');
   });
 });
 

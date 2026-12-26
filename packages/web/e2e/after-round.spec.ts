@@ -7,7 +7,7 @@ const TABLE = readFileSync(new URL('./fixtures/evening.json', import.meta.url), 
 
 test('Rundenende: Einstellungen, Blatt des Tages, andere Spielarten und Spiel wechseln', async ({ page }) => {
   await freshStart(page, {}, { 'doppelkopf.table.v1': TABLE });
-  const end = page.getByRole('dialog', { name: 'Rundenende' });
+  const end = page.getByRole('dialog', { name: 'Endstand' });
   const other = end.getByRole('region', { name: 'Etwas anderes spielen' });
   const dialog = (name: string) => page.getByRole('dialog', { name, exact: true });
 
@@ -39,7 +39,7 @@ test('Rundenende: Einstellungen, Blatt des Tages, andere Spielarten und Spiel we
 test('Abrechnung mitten in der Runde: Blatt des Tages ansehen und zur selben Abrechnung zurück', async ({ page }) => {
   await freshStart(page);
   await fastBots(page);
-  const next = page.getByRole('button', { name: 'Nächstes Spiel' });
+  const next = page.getByRole('button', { name: 'Nächste Runde' });
   await playUntil(page, () => next.isVisible());
   const daily = page.getByRole('button', { name: 'Blatt des Tages' });
   await expect(daily).toBeHidden();
@@ -49,5 +49,5 @@ test('Abrechnung mitten in der Runde: Blatt des Tages ansehen und zur selben Abr
   await expect(next).toBeHidden();
   await page.keyboard.press('Escape');
   await next.click();
-  await expect(page.getByText(/Spiel 2 von/)).toBeVisible();
+  await expect(page.getByText(/Runde 2 von/)).toBeVisible();
 });

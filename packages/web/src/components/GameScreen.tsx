@@ -1,3 +1,4 @@
+import { useDealWord } from './TurnierContext';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Card,
@@ -303,6 +304,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const myParty = g.parties[h] ?? null;
   const announcements = !watching && !standIn && g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
   // Gezählt wird jedes Spiel, auch ein Pflichtsolo: nur nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
+  const dealWord = useDealWord();
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
@@ -344,8 +346,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             {table.session.replay
               ? 'Nachgespieltes Spiel'
               : table.session.finished
-              ? `Runde beendet nach ${table.session.games.length} ${table.session.games.length === 1 ? 'Spiel' : 'Spielen'}`
-              : `Spiel ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
+              ? `Beendet nach ${table.session.games.length} ${dealWord}${table.session.games.length === 1 ? '' : dealWord === 'Runde' ? 'n' : 'en'}`
+              : `${dealWord} ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
           </span>}
           {table.next.rematch && <span>Revanche: gleiche Karten, jeder mit dem Blatt seines rechten Nachbarn</span>}
           {!tutorial && <UpdateHint />}

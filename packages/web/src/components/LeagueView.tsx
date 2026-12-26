@@ -161,7 +161,7 @@ function GlobalBoard({ call, me }: { call: <T>(op: string, body?: Record<string,
   return (
     <>
       <RatingChart history={board.history} players={[{ id: me, name: 'Du', mine: true }]} label="Dein globaler Rangwert" />
-      {humans.length ? <StandingTable rows={board.players} me={me} /> : <p className="small">Noch keine Runde an Server-Tischen gewertet.</p>}
+      {humans.length ? <StandingTable rows={board.players} me={me} /> : <p className="small">Noch kein Spiel an Server-Tischen gewertet.</p>}
     </>
   );
 }
@@ -177,7 +177,7 @@ function GroupBoard({ call, group, season, me }: { call: <T>(op: string, body?: 
       {group.members.some((m) => board.history[m.id]?.length) ? (
         <RatingChart history={board.history} players={players} label="Rangwerte der Gruppe im Verlauf" />
       ) : (
-        <p className="small">In diesem Zeitraum noch keine gewertete Runde. Die Gruppe wertet, wenn mindestens 4 Mitglieder und sonst niemand am Server-Tisch sitzen.</p>
+        <p className="small">In diesem Zeitraum noch kein gewertetes Spiel. Die Gruppe wertet, wenn mindestens 4 Mitglieder und sonst niemand am Server-Tisch sitzen.</p>
       )}
       <StandingTable rows={board.players} me={me} styleOf={styleOf} />
     </>
@@ -186,7 +186,7 @@ function GroupBoard({ call, group, season, me }: { call: <T>(op: string, body?: 
 
 function StandingTable({ rows, me, styleOf }: { rows: Standing[]; me: string; styleOf?: Map<string, SeriesStyle> }) {
   const game = useContext(GameCtx);
-  return <RatingTable rows={rows} mine={me} game={game} unit={game === 'skat' ? 'Listen' : 'Runden'} styleOf={styleOf} />;
+  return <RatingTable rows={rows} mine={me} game={game} unit={game === 'skat' ? 'Listen' : 'Spiele'} styleOf={styleOf} />;
 }
 
 function GroupAdmin({ group, me, call, onChange, onLeft }: { group: Group; me: string; call: <T>(op: string, body?: Record<string, unknown>) => Promise<T>; onChange: (g: Group) => void; onLeft: () => void }) {
@@ -231,7 +231,7 @@ function GroupAdmin({ group, me, call, onChange, onLeft }: { group: Group; me: s
                     }}
                   />
                 ) : (
-                  <span className="small">{m.games ? `${m.games} Runden` : `Start ${fmt(m.start ?? RATING_START)}`}</span>
+                  <span className="small">{m.games ? `${m.games} ${m.games === 1 ? 'Spiel' : 'Spiele'}` : `Start ${fmt(m.start ?? RATING_START)}`}</span>
                 )}
               </td>
             </tr>

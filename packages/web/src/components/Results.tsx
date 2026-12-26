@@ -21,7 +21,7 @@ import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-
 import { Dialog } from './Dialog';
 import { NeueErfolgeButton } from './NeueErfolge';
 import { PlayOn } from './PlayOn';
-import { AtTurnier } from './TurnierContext';
+import { AtTurnier, useDealWord } from './TurnierContext';
 import { ChoiceLine, Replay, ReviewLine, tipStep } from './Replay';
 import { ServerUsage } from './ServerUsage';
 import { StatsDialog } from './Scores';
@@ -382,6 +382,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
 }
 
 export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts, below }: { table: Table; below?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+  const nextDeal = useDealWord() === 'Spiel' ? 'Nächstes Spiel' : 'Nächste Runde';
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
   const me = myPlayer(table);
@@ -401,8 +402,8 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
       game={g}
       counts={counts}
       below={below}
-      note={ask + (info.next ? `Nächstes Spiel: ${info.next}` : '') || null}
-      button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
+      note={ask + (info.next ? `${nextDeal}: ${info.next}` : '') || null}
+      button={button ?? (info.next || table.session.endAfterDeals == null ? nextDeal : 'Zum Endstand')}
       onClose={onNext}
       extra={
         <>
@@ -472,7 +473,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
   );
 }
 
-/** Rundenende. Am Computer in die Breite, sobald es mehr als ein Spiel zu zeigen gibt (`FinalBroad`). */
+/** Endstand. Am Computer in die Breite, sobald es mehr als ein Spiel zu zeigen gibt (`FinalBroad`). */
 export function Final({ table, onRestart, onMore, below }: { table: Table; /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */ below?: React.ReactNode; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState<null | 'runde' | 'staerke'>(null);
   const [evening, setEvening] = useState(false);
@@ -495,7 +496,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
       />}
     </>
   );
-  const report = <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />;
+  const report = <TextShareButton title="Bericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />;
   const strength = !isSpectator(table) && strengthState().kind === 'bereit' && (
     <button className="evening-open" onClick={() => setStats('staerke')}>
       <b>Wie gut spielst du?</b>
@@ -506,7 +507,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
     <>
       <button onClick={() => setStats('runde')}>Statistik</button>
       <button className="primary" onClick={onRestart}>
-        {atTurnier ? 'Zum Turnier' : 'Neue Runde'}
+        {atTurnier ? 'Zum Turnier' : 'Neues Spiel'}
       </button>
     </>
   );
@@ -523,7 +524,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
               {strength}
             </>
           }
-          playOn={onMore && !atTurnier && <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={dealsToFullRound(s)} onMore={onMore} />}
+          playOn={onMore && !atTurnier && <PlayOn deals players={s.players} me={myPlayer(table)} more={s.more} rest={dealsToFullRound(s)} onMore={onMore} />}
           below={below}
           notes={<ServerUsage />}
           share={
@@ -549,8 +550,8 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
     );
   return (
     <>
-    <Dialog title="Rundenende">
-      {s.endedEarly && <p className="small">Vorzeitig beendet nach {s.games.length} {s.games.length === 1 ? 'Spiel' : 'Spielen'}.</p>}
+    <Dialog title="Endstand">
+      {s.endedEarly && <p className="small">Vorzeitig beendet nach {s.games.length} {s.games.length === 1 ? 'Runde' : 'Runden'}.</p>}
       <ol className="final">
         {rows.map((r) => (
           <li key={r.name}>
@@ -569,7 +570,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
       {!onMore && !isSpectator(table) && <NeueErfolgeButton />}
       {strength}
       {onMore && (
-        <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={dealsToFullRound(s)} onMore={onMore} />
+        <PlayOn deals players={s.players} me={myPlayer(table)} more={s.more} rest={dealsToFullRound(s)} onMore={onMore} />
       )}
       <ServerUsage />
       <div className="row end">

@@ -33,19 +33,19 @@ export function StatsView({ stats }: { stats: readonly PlayerStats[] }) {
         <Select<StatMode | 'alle'> value={mode} options={[['alle', 'Alle Spielarten'], ...labelled(STAT_MODES, MODE_LABEL)]} onChange={setMode} />
       </label>
       {rows.length === 0 ? (
-        <p className="small">Noch keine Spiele in dieser Spielart.</p>
+        <p className="small">Noch keine Runden in dieser Spielart.</p>
       ) : (
         <div className="stats-scroll">
           <table>
             <thead>
               <tr>
                 <th>Spieler</th>
-                <th className="num">Spiele</th>
+                <th className="num">Runden</th>
                 <th className="num">Siege</th>
                 <th className="num">Punkte</th>
-                <th className="num" title="Spiele mit eigener Ansage (Re/Kontra oder Absage)">Ansagen</th>
+                <th className="num" title="Runden mit eigener Ansage (Re/Kontra oder Absage)">Ansagen</th>
                 <th className="num" title="Davon verloren">falsch</th>
-                <th className="num" title="Spiele mit eigener Absage (keine 90 und mehr)">Absagen</th>
+                <th className="num" title="Runden mit eigener Absage (keine 90 und mehr)">Absagen</th>
                 <th className="num" title="Davon verloren">falsch</th>
                 <th className="num" title="Punkte, die die Partner gewonnen haben, wenn dieser Spieler zuerst angesagt hat">Mitgezogen</th>
                 <th className="num" title="Punkte, die die Partner verloren haben, wenn dieser Spieler zuerst angesagt hat">Runtergezogen</th>
@@ -71,7 +71,7 @@ export function StatsView({ stats }: { stats: readonly PlayerStats[] }) {
         </div>
       )}
       <p className="small">
-        <b>Falsch:</b> Anteil der eigenen Ansagen bzw. Absagen, nach denen das Spiel verloren ging. <b>Mitgezogen</b> und <b>Runtergezogen:</b> Punkte, die die Partner gewonnen bzw. verloren
+        <b>Falsch:</b> Anteil der eigenen Ansagen bzw. Absagen, nach denen die Runde verloren ging. <b>Mitgezogen</b> und <b>Runtergezogen:</b> Punkte, die die Partner gewonnen bzw. verloren
         haben, wenn dieser Spieler für seine Partei als Erster angesagt hat. Hervorgehoben ist jeweils der Spitzenwert.
       </p>
     </div>

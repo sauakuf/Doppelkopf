@@ -14,6 +14,7 @@ import { Select } from './Field';
 import { AccountSetup } from './AccountSetup';
 import { type OnlineSession, joinTable, netConfig } from './Online';
 import { TextShareButton } from './Share';
+import { dealUnit } from '../stammtisch-day';
 import { stammtischInvite } from './StammtischLobby';
 import { StammtischDay } from './StammtischDay';
 
@@ -164,7 +165,7 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
   );
 }
 
-/** Alle Runden an diesem Tisch, je Spiel. */
+/** Alle Partien an diesem Tisch, je Spiel. */
 function Stats({ call, id }: { call: <T>(op: string, body?: Record<string, unknown>) => Promise<T>; id: string }) {
   const [games, setGames] = useState<GameStats[] | null>(null);
   const [error, setError] = useState('');
@@ -175,7 +176,7 @@ function Stats({ call, id }: { call: <T>(op: string, body?: Record<string, unkno
   if (error) return <p className="small share-error">{error}</p>;
   if (!games) return <p className="small">Lade die Statistik …</p>;
   const g = games.find((x) => x.game === picked) ?? games[0];
-  if (!g) return <p className="small">Hier wurde noch keine Runde zu Ende gespielt.</p>;
+  if (!g) return <p className="small">Hier wurde noch keine Partie zu Ende gespielt.</p>;
   const points = hasPoints(g.game);
   return (
     <div className="stammtisch-stats">
@@ -189,7 +190,7 @@ function Stats({ call, id }: { call: <T>(op: string, body?: Record<string, unkno
         <thead>
           <tr>
             <th>{tableGameName(g.game)}</th>
-            <th className="num">Runden</th>
+            <th className="num">Partien</th>
             <th className="num">Siege</th>
             {points && <th className="num">Punkte</th>}
           </tr>
@@ -208,13 +209,13 @@ function Stats({ call, id }: { call: <T>(op: string, body?: Record<string, unkno
           ))}
         </tbody>
       </table>
-      <p className="small">{g.game === 'maumau' || g.game === 'romme' ? 'Punkte sind hier Minuspunkte. ' : ''}Gezählt wird jede zu Ende gespielte Runde an diesem Tisch, auch mit Gästen und Computern.</p>
+      <p className="small">{g.game === 'maumau' || g.game === 'romme' ? 'Punkte sind hier Minuspunkte. ' : ''}Gezählt wird jede zu Ende gespielte Partie an diesem Tisch, auch mit Gästen und Computern.</p>
       <details>
-        <summary>Letzte Runden</summary>
+        <summary>Letzte Partien</summary>
         <ul className="small">
           {g.recent.map((r) => (
             <li key={r.t}>
-              {shortDate(r.t)}, {r.deals} {r.deals === 1 ? 'Spiel' : 'Spiele'}: {r.players.map((p) => (points ? `${p.name} ${formatPoints(p.points)}` : p.name)).join(', ')}
+              {shortDate(r.t)}, {r.deals} {dealUnit(g.game, r.deals)}: {r.players.map((p) => (points ? `${p.name} ${formatPoints(p.points)}` : p.name)).join(', ')}
             </li>
           ))}
         </ul>
