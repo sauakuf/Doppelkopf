@@ -497,10 +497,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   waren wie die von „Meister“ (`profi`) mit demselben Wissen, von allen Karten des Spiels. Als so gut zählen Karten ohne Wahl, dieselbe
   Karte (je Stelle wird er bis zu dreimal gefragt, weil er bei fast gleich guten Karten schwankt) und Karten, die unter 0,05
   Spielpunkte kosten (`asGoodAsMaster`). Dazu die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
-  über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98) und jede Abweichung mit Sprung ins
+  über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98; in den letzten fünf Stichen wie beim Meister genau, mit höchstens 160 Verteilungen) und jede Abweichung mit Sprung ins
   Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
   alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
-  Stufe: Meister 98 % und 0,1 Punkte je Spiel, Schwer 89 % und 0,5, Mittel 87 % und 0,7, Leicht 74 % und 1,6, Unsicherheit etwa ± 1
+  Stufe: Meister 98 % und 0,1 Punkte je Spiel, Schwer 87 % und 0,6, Mittel 86 % und 0,7, Leicht 76 % und 1,5, Unsicherheit etwa ± 1
   Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
   (`doppelkopf.accuracy.v1`).
 - Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
