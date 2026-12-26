@@ -142,12 +142,15 @@ describe('Doppelkopf zählen', () => {
       { contract: solo('koehler') }, { contract: solo('damen') }, { contract: solo('buben', 1) }, { contract: solo('asse'), scores: [-3, 1, 1, 1] },
       { contract: { type: 'stille-hochzeit', soloist: 0 } as Contract },
       { mine: { announced: 2 } }, { mine: { announced: 4 } }, { mine: { announced: 4 }, scores: lost },
-      { mine: { schweine: ['schwein'] }, schweine: ['schwein', 'superschwein', 'hyperschwein', 'wildsau'] }, { mine: { schweine: ['schwein'] }, scores: lost },
+      { mine: { schweine: ['schwein'] }, schweine: ['schwein', 'superschwein', 'hyperschwein', 'wildsau'] }, { mine: { schweine: ['schwein', 'superschwein'] }, scores: lost }, { mine: { schweine: ['hyperschwein', 'wildsau'], foxLast: true } }, { schweine: ['schwein'] },
       { contract: armut(1), scores: lost }, { contract: armut(1) }, { contract: armut(null), scores: lost },
     ] as Deal[]) s = add(s, d);
     log(s);
     expect(loadErfolge().data.sets.soli).toEqual(['damen', 'koehler']);
-    expect(['koehler', 'stille', 'schwein', 'wildsau', 'armut'].map(n)).toEqual([1, 1, 1, 1, 1]);
+    expect(['koehler', 'stille', 'schwein', 'superschwein', 'hyperschwein', 'wildsau-gehabt', 'gans', 'wildsau', 'armut'].map(n)).toEqual([1, 1, 2, 1, 1, 1, 1, 1, 1]);
+    // Das normale Schwein zählt erst ab fünf, die höheren sofort.
+    expect(got()).toEqual(expect.arrayContaining(['superschwein:0', 'hyperschwein:0', 'wildsau-gehabt:0', 'gans:0']));
+    expect(got()).not.toContain('schwein:0');
     expect(loadErfolge().data.best).toMatchObject({ klappe: 4, solist: 2 });
   });
 
@@ -363,7 +366,7 @@ it('die Sammlung zeigt alle Karten', () => {
   log(add(table(), { mine: { foxes: 1 } }));
   const html = renderToStaticMarkup(<Erfolge onClose={() => {}} />);
   // Versteckte Karten verraten weder Namen noch Bedingung.
-  for (const e of ERFOLGE) expect(html.includes(e.name), e.name).toBe(!e.hidden);
+  for (const e of ERFOLGE) expect(html.includes(`>${e.name}<`), e.name).toBe(!e.hidden);
   expect(html.match(/\?\?\?/g)).toHaveLength(ERFOLGE.filter((e) => e.hidden).length);
   expect(html).toContain(`1 von ${ERFOLGE.length} Karten`);
 });

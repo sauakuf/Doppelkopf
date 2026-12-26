@@ -1,4 +1,6 @@
+import { trumpScheme } from './game.js';
 import { type GameReport, replayReport } from './report.js';
+import { isKaroAss, isTrump } from './rules.js';
 import { type Party, type SchweinLevel, type Seat, SEATS, levelIndex } from './types.js';
 
 /** Was ein Sitz in einem Spiel geleistet hat. */
@@ -14,6 +16,8 @@ export interface SeatFacts {
   doppelkopf: number;
   /** Letzter Stich mit dem Kreuz Buben gewonnen, wie abgerechnet. */
   karlchen: boolean;
+  /** Letzter Stich mit dem eigenen Fuchs gewonnen (Karo Ass als Trumpf, kein Schwein). */
+  foxLast: boolean;
   /** Eigene Schweine, die im Spiel gegolten haben. */
   schweine: SchweinLevel[];
   /** Höchste eigene Ansage: 0 = Re/Kontra … 4 = schwarz, -1 = keine. */
@@ -41,6 +45,8 @@ export function roundFacts(report: GameReport): RoundFacts | null {
     return null;
   }
   const made = (seat: Seat, ...keys: string[]) => result.items.filter((it) => keys.includes(it.key) && it.trickNumber && state.tricks[it.trickNumber - 1]?.winner === seat).length;
+  const last = state.tricks.at(-1);
+  const fox = last?.plays.find((p) => p.seat === last.winner && isKaroAss(p.card) && isTrump(p.card, trumpScheme(state)) && !state.schweine.some((s) => s.suit === p.card.suit && s.rank === p.card.rank));
   return {
     schweine: state.schweine.map((s) => s.level),
     seats: SEATS.map((seat) => {
@@ -52,6 +58,7 @@ export function roundFacts(report: GameReport): RoundFacts | null {
         foxes: made(seat, 'fuchs', 'fuchs-am-schwanz'),
         doppelkopf: made(seat, 'doppelkopf'),
         karlchen: made(seat, 'karlchen') > 0,
+        foxLast: fox?.seat === seat,
         schweine: state.schweine.filter((s) => s.holder === seat).map((s) => s.level),
         announced: report.actions.reduce((m, a) => (a.type === 'announce' && a.seat === seat ? Math.max(m, levelIndex(a.level)) : m), -1),
       };

@@ -4,8 +4,8 @@ import { BASE, nameOf } from '../table-info';
 import { SCHWEIN_LABEL } from '../rules';
 import type { Table } from '../useTable';
 
-/** Quadratisches Bild je Schwein-Stufe. Zum Austauschen die Datei in public/schweine/ ersetzen (derzeit Platzhalter). */
-const pigSrc = (level: SchweinLevel) => `${BASE}schweine/${level}.webp`;
+/** Quadratisches Bild je Schwein-Stufe. Zum Austauschen die Datei in public/schweine/ ersetzen (derzeit Platzhalter); auch die Erfolge nutzen es. */
+export const pigSrc = (level: SchweinLevel) => `${BASE}schweine/${level}.webp`;
 
 /** Handy: Bild in der kurzen Einblendung (auf größeren Bildschirmen per CSS aus, dort steht es oben links). */
 export function PigFlash({ level }: { level: SchweinLevel }) {
