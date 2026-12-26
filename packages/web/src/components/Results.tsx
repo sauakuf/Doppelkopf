@@ -58,6 +58,8 @@ export interface ResultViewProps {
   escapable?: boolean;
   /** Weitere Knöpfe links neben dem Hauptknopf. */
   extra?: React.ReactNode;
+  /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */
+  below?: React.ReactNode;
   /** Das ganze Spiel, für das Replay mit offenen Karten. */
   game?: GameState | null;
   /** Das Spiel zählt für die Genauigkeit in der Statistik. */
@@ -67,7 +69,7 @@ export interface ResultViewProps {
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game, counts, replayOnTop }: ResultViewProps) {
+export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, below, game, counts, replayOnTop }: ResultViewProps) {
   // Zählt mit, damit das Replay über dem Bericht bei jedem Klick auf einen Tipp neu an dessen Stelle beginnt.
   const [replay, countReplay] = useState(0);
   const setReplay = (on: boolean) => countReplay((n) => (on ? n + 1 : 0));
@@ -289,11 +291,12 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
           {button}
         </button>
       </div>
+      {below}
     </Dialog>
   );
 }
 
-export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts }: { table: Table; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts, below }: { table: Table; below?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
   const me = myPlayer(table);
@@ -312,6 +315,7 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
       tricks={g.tricks}
       game={g}
       counts={counts}
+      below={below}
       note={ask + (info.next ? `Nächstes Spiel: ${info.next}` : '') || null}
       button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
       onClose={onNext}
@@ -383,7 +387,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
   );
 }
 
-export function Final({ table, onRestart, onMore }: { table: Table; onRestart: () => void; onMore?: (rounds: number) => void }) {
+export function Final({ table, onRestart, onMore, below }: { table: Table; /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */ below?: React.ReactNode; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState<null | 'runde' | 'staerke'>(null);
   const [evening, setEvening] = useState(false);
   const atTurnier = useContext(AtTurnier);
@@ -438,6 +442,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
           {atTurnier ? 'Zum Turnier' : 'Neue Runde'}
         </button>
       </div>
+      {below}
     </Dialog>
     {evening && (
       <Loading>
