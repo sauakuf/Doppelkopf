@@ -68,7 +68,7 @@ function reached({ goal }: EndEyes, from: number, to: number): string {
 
 const comma = (v: number) => v.toFixed(1).replace('.', ',');
 
-/** Was die Karte des Meisters im Schnitt gebracht hätte, z. B. „im Schnitt 15 Punkte mehr, statt 140 also etwa 155, das wäre keine 90“.
+/** Was die Karte des Meisters im Schnitt gebracht hätte, z. B. „im Schnitt 15 Punkte mehr, das wäre keine 90“.
  * „Punkte“ sind die Augen, wie bei den Parteien in der Abrechnung; die der Wertung heißen immer „Spielpunkte“. */
 export function gainText(x: MasterCompare, end: EndEyes): string {
   if (x.loss === null || x.eyes === null) return 'nicht zu schätzen';
@@ -79,7 +79,7 @@ export function gainText(x: MasterCompare, end: EndEyes): string {
   if (more < 1) return `${more ? eyes : 'kaum mehr Punkte'}, aber öfter Sonderpunkte oder eine Gewinnstufe (etwa ${comma(x.loss)} Spielpunkte)`;
   // Kostet die Karte viel mehr, als die Augen vermuten lassen, liegt es an Sonderpunkten oder daran, dass es knapp war.
   const extra = more < 4 * x.loss ? `, dazu öfter Sonderpunkte oder eine Gewinnstufe (etwa ${comma(x.loss)} Spielpunkte)` : '';
-  return `${eyes}, statt ${end.eyes} also etwa ${end.eyes + more}${reached(end, end.eyes, end.eyes + more)}${extra}`;
+  return `${eyes}${reached(end, end.eyes, end.eyes + more)}${extra}`;
 }
 
 /** `moves`: alle Karten mit einer Wahl; `cards`: alle Karten des Spielers. */
