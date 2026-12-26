@@ -125,7 +125,23 @@ function profiCard(state: GameState, seat: Seat, rng: () => number): Card {
   const { samples, search, rulesOff, deepTricks, deepSamples, deepWork } = PROFI_TUNING;
   const left = Math.max(...state.hands.map((h) => h.length));
   if (left > EXACT_TRICKS && left <= deepTricks && !bonnOpen(state)) return lookahead(state, seat, rng, deepSamples, { ...search, refine: 0, exactTricks: left, maxWork: deepWork }, rulesOff);
-  return lookahead(state, seat, rng, samples, { ...search, plan: planSolo(state, seat) }, rulesOff);
+  const card = lookahead(state, seat, rng, samples, { ...search, plan: planSolo(state, seat) }, rulesOff);
+  return PROFI_TUNING.queenForDulle ? (queenForDulle(state, seat, card) ?? card) : card;
+}
+
+/**
+ * Fiele die Wahl beim Ausspielen auf die eigene Dulle, obwohl ein Gegner die zweite noch haben kann: die Kreuz Dame
+ * statt ihrer (till, Armut, Stich 4). Sie holt die zweite genauso heraus, kostet aber 3 statt 10 Augen, und die eigene
+ * Dulle ist danach die höchste. Nur, wenn alle schon wissen, zu wem man gehört, sonst verriete die Dame das.
+ */
+export function queenForDulle(state: GameState, seat: Seat, card: Card): Card | null {
+  const scheme = trumpScheme(state);
+  const isDulle = (x: Card) => x.suit === 'herz' && x.rank === '10' && trumpIndex(x, scheme) === 0;
+  if (state.contract?.type === 'solo' || state.bonn || state.currentTrick?.plays.length || !isDulle(card)) return null;
+  if (!state.config.rules.secondDulleBeatsFirst || !unseenCards(state, seat).some(isDulle)) return null;
+  const mine = state.parties[seat] ?? null;
+  const open = mine !== null && SEATS.every((s) => s === seat || knownParty(state, s, seat) === mine);
+  return open ? (state.hands[seat]!.find(isKreuzDame) ?? null) : null;
 }
 
 /** Erlaubtes Risiko, den Fuchs zu verlieren, nach Zahl der eigenen Handkarten (till: am Ende mehr Mut). */
@@ -545,6 +561,8 @@ export const PROFI_TUNING = {
   deepSamples: 40,
   /** Höchstens so viele gemerkte Stellungen je Zug (`PimcOptions.maxWork`). */
   deepWork: 40000,
+  /** Statt der eigenen Dulle in die zweite hinein lieber die Kreuz Dame vorspielen (`queenForDulle`). */
+  queenForDulle: true,
   /** Ausgeschaltete Faustregeln (Namen wie in `tableRules`). */
   rulesOff: ['lastNoValue', 'lastLow', 'ruffLast', 'dulleHome', 'dulle', 'partner', 'noSmear', 'aceKeep', 'karo10', 'ruffHigh', 'fuchsSafe', 'fuchsSmear', 'fuchsPenult', 'noFuchsLead'] as string[],
   /** Re/Kontra ab dieser Gewinnchance, geschätzt mit so vielen Probespielen. */

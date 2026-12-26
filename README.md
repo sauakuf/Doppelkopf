@@ -336,6 +336,9 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   Armut, Stich 8). Ein Profi damit unter drei ohne, gespielt ab dem 8. Stich: +0,066 ± 0,021 Punkte je
   Spiel (520 Blätter), auf neuen Blättern +0,043 ± 0,021 (600 Blätter). Rechenzeit je Zug mit höchstens fünf Karten
   im Schnitt 35 statt 27 ms, in 95 % der Fälle unter 0,14 s, einzelne Züge bis gut 2 s (danach noch enger begrenzt).
+- Statt der eigenen Herz 10 in die zweite hinein spielt Profi die Kreuz Dame vor, wenn seine Partei schon offen ist
+  (`queenForDulle`; till, Armut, Stich 4). In 353 Lagen, in denen Profi sonst die Herz 10 gewählt hätte: +0,21 ± 0,09 Punkte
+  gegen Computer, +0,27 ± 0,07 gegen Gegner, die sofort mit der zweiten Herz 10 stechen.
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
 - Gemessen und wieder ausgebaut, weil ohne Nutzen oder schädlich: Schadensbegrenzung unter 10 % Gewinnchance (till; allein

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type Endgame, solveEndgame } from '../src/endgame.js';
+import { queenForDulle } from '../src/smart-bot.js';
 import {
-  type Card, type GameState, type Play, type Seat, DEFAULT_RULES, type TrumpScheme, applyAction, botAction, createDeck, createGame, createRng, eyes,
+  type Card, type GameState, type Play, type Seat, DEFAULT_RULES, type TrumpScheme, applyAction, botAction, cardId, createDeck, createGame, createRng, eyes,
   isKaroAss, isKreuzBube, legalCards, nextSeat, parseCardId, sameCard, shuffle, trickWinnerIndex,
 } from '../src/index.js';
 
@@ -70,5 +71,25 @@ describe('Profi in tills Armut-Spielen', () => {
     const s = play(start, 'kreuz-A-2 herz-A-1 kreuz-9-1 kreuz-K-1 pik-A-2 karo-D-1 pik-9-1 pik-10-1 pik-B-1 karo-D-2 karo-A-1 karo-K-1 pik-10-2 pik-A-1 pik-K-2 karo-K-2 herz-D-2 pik-D-1 karo-9-2 kreuz-9-2 herz-K-2 kreuz-10-2 herz-K-1 karo-B-1 herz-10-2 karo-9-1 pik-B-2 herz-A-2 herz-B-2 karo-A-2');
     expect(s.turn).toBe(3);
     for (let i = 0; i < 5; i++) expect(['herz-D-1', 'pik-D-2']).toContain((botAction(s, 3, 'profi', createRng(i)) as { card: string }).card);
+  });
+
+  it('spielt die Kreuz Dame statt der Herz 10 in die zweite Herz 10 hinein vor (Stich 4)', () => {
+    const start = armut(
+      [
+        'karo-10-1 kreuz-10-1 herz-D-1 karo-K-2 herz-B-1 herz-A-2 pik-9-2 kreuz-9-2 karo-9-1 herz-10-2 pik-K-2 karo-D-2',
+        'herz-D-2 pik-A-1 karo-A-2 herz-K-1 pik-A-2 herz-B-2 herz-K-2 karo-D-1 kreuz-D-1 pik-10-2 kreuz-B-1 herz-9-2',
+        'karo-B-2 kreuz-A-2 pik-D-1 pik-10-1 herz-A-1 herz-9-1 karo-B-1 kreuz-A-1 kreuz-10-2 pik-9-1 kreuz-K-2 kreuz-K-1',
+        'pik-K-1 karo-K-1 karo-9-2 pik-B-1 herz-10-1 karo-10-2 kreuz-B-2 kreuz-D-2 pik-B-2 kreuz-9-1 pik-D-2 karo-A-1',
+      ],
+      2, 3, 'karo-B-2 pik-D-1 karo-B-1', 'pik-K-1 kreuz-9-1 karo-9-2',
+    );
+    const s = play(start, 'herz-A-2 herz-9-2 herz-A-1 karo-B-2 karo-B-1 herz-B-1 kreuz-B-1 karo-9-2 pik-A-1 pik-9-1 karo-K-1 pik-9-2');
+    expect(s.turn).toBe(3);
+    expect(cardId(queenForDulle(s, 3, parseCardId('herz-10-1'))!)).toBe('kreuz-D-2');
+    expect(queenForDulle(s, 3, parseCardId('pik-B-1'))).toBeNull();
+    for (let i = 0; i < 12; i++) expect((botAction(s, 3, 'profi', createRng(i)) as { card: string }).card).not.toBe('herz-10-1');
+    // Ist die zweite Herz 10 schon gefallen, gibt es nichts mehr herauszuholen.
+    const gone = play(s, 'pik-B-1 herz-10-2 kreuz-D-1 pik-K-1');
+    expect(queenForDulle({ ...gone, turn: 3 }, 3, parseCardId('herz-10-1'))).toBeNull();
   });
 });
