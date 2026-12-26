@@ -327,7 +327,7 @@ zum Stechen auf, niemand schmiert in unsichere Stiche, Fuchs und Karlchen werden
 Schwer meldet ein Solo nach erwarteten Spielpunkten (`gameEstimate`: übrige Karten verteilen und mit offenen
 Karten durchspielen, Punkte mit unter 90/60/30 und gegen die Alten, im Solo dreifach). Alle erlaubten Soli
 werden grob mit 8 Verteilungen geprüft, die besten zwei und das gesunde Spiel mit 30. Lustsolo nur mit mindestens
-1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4.
+1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4 (Profi: siehe unten).
 Gegen ein Solo warten die Gegner mit Kontra bis zum letzten erlaubten Moment (früher nur als Zeichen, dass sie den
 ersten Stich holen) und sagen an, wenn ihre Probespiele zu mindestens 75 % einen Sieg ergeben (`soloDefenseChance`).
 Dabei zählen nur Verteilungen, in denen der Solist ein Blatt hat, das das Solo hergibt (`soloValue` ab 8, schrittweise
@@ -381,6 +381,16 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   −0,17 ± 0,22) und dem Armen nur niedrige Trümpfe zutrauen (+0,00 ± 0,09).
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
+- Solo-Wahl (`solo-choice.ts`; till, Herz-Solo): `gameEstimate` überschätzt Soli stark, weil in den Probespielen alle offen spielen. An 626
+  wirklich gespielten Soli geeicht (`scripts/solo-truth.ts`): geschätzte 41 % Gewinnchance waren 22 %, 73 % waren 53 %. Profi rechnet die
+  Schätzung herunter, vergleicht bei zwei Kreuz Damen mit der Hochzeit und spielt ein Lustsolo ab 0,3 wirklich erwarteten Punkten
+  Vorsprung. Ein offenes Pflichtsolo spielt er, wenn Warten mehr kostet (`pflichtCost`: übrige Spiele, Strafpunkte); in kurzen Runden
+  nimmt er mit lauter schwachen Blättern auch die Strafpunkte. Messung über ganze Runden: `scripts/solo-session.ts` (neue Wahl gegen alte, Punkte je Spieler und
+  ganzer Partie: vier Runden +1,6 ± 0,6 an 112 neuen Partien, 16 Runden +2,7 ± 1,7 an 30).
+- Re als Solist nach Gewinnchance (`soloReWin`) statt nach der Faustregel „8 Trümpfe, 3 hohe“, die nur 57 % der angesagten Soli gewann und in
+  Buben- und Damensoli kaum je ansagte: +0,8 ± 0,4 Punkte je Solo (176 Soli, vor allem Pflichtsoli).
+- Ohne messbaren Nutzen für den Solisten (je rund 220 Soli): mehr Stichproben, kein Rückschluss, Gegner oder Solist in den Probespielen ohne
+  Kartenkenntnis, andere Gewichte für Augen und Sieg, kein genaues Endspiel.
 - Hinweise auf Partner (`signals`) zählen nur noch aus fremden Karten: Wer selbst eine Zehn in einen Stich gab, hielt
   dessen Besitzer sonst für seinen Partner (gilt für alle Stufen mit Probespielen). Ein Profi mit dieser Korrektur unter
   drei ohne: +0,005 ± 0,007 Punkte je Spiel (651 Blätter), also kein messbarer Unterschied in der Spielstärke.
@@ -525,10 +535,14 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   `searchDeal` spielt die Vorbehalte vorab mit demselben festen Zufall durch wie später der Tisch, das gewünschte Spiel kommt also
   zustande. Gesucht wird in Stücken von 250 ms in einem eigenen Worker, das nächste Blatt schon während des Spiels. Armut-Blätter
   werden gezielt gegeben (`dealWithTrumps`). Computer unter „Könner“ sagen eine Armut sonst nie an, hier schon (`practiceMove`).
-  Gewinnchance eines Solos: `gameEstimate`, umgerechnet auf das, was der Meister gegen drei Meister wirklich gewinnt (`masterChance`).
-  Gemessen mit `scripts/solo-chance.ts` an 515 Soli: geschätzt 44 % sind 22 %, 54 % sind 33 %, 75 % sind 50 %, 84 % sind 70 %
-  (je Stufe rund 50 Spiele, also ± 7 Punkte; die Umrechnung insgesamt ± 3). Spielt der Meister Soli anders, neu messen.
+  Gewinnchance eines Solos: `gameEstimate` mit `realistic`, dieselbe Zahl wie bei der Spielwahl.
   Zählt nicht in Statistik, Erfolge und Rangliste.
+- Angezeigte Gewinnchance: Die Probespiele der Computer (`gameEstimate`) sind bei Soli zu optimistisch, weil die Gegner sich darin nach einer Faustregel und damit schlecht
+  wehren. Für alles, was Menschen als Gewinnchance sehen (Spielwahl, Übungsmodus, Spielbericht), rechnet `gameEstimate` deshalb mit
+  `realistic`: Gegner des Solisten spielen in 80 % ihrer Züge wie mit offenen Karten (`counterCard`), und im Normalspiel meldet Hochzeit,
+  wer beide Kreuz Damen bekommt. An 953 Soli von vier Meistern (gewonnen 30 %) sagte die alte Rechnung 40 %, die neue 32 %; je
+  Stufe alt → neu gegen echt: 49 % sind 35 → 39 %, 69 % sind 51 → 61 %, 90 % sind 76 → 78 %. Im Normalspiel kommen im Schnitt aller
+  Plätze 48 % statt 57 % heraus. Nachmessen: `scripts/solo-chance.ts`. Die Spielwahl der Computer nutzt weiter die alte Rechnung.
 - Spiel ansehen (`src/games/saved/replay.ts`, `GameReplay.tsx`, bei allen Spielen außer Doppelkopf): Knopf nach dem Spiel, auch online,
   und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
   (Mau-Mau, Schwimmen und Rommé: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim

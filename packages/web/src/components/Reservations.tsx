@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { HOCHZEIT_FINDINGS, SEATS, type SoloKind, legalReservations } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
-import { SOLO_LABEL, SUIT_NAME, SUIT_SYMBOL, reservationLabel } from '../labels';
+import { SOLO_LABEL, SUIT_NAME, SUIT_SYMBOL, reservationLabel, soloDuty } from '../labels';
 import { nameOf } from '../table-info';
 import { computeChances } from '../bot-client';
 import type { Chances, ChoiceKind } from '../win-chance';
@@ -91,9 +91,9 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
   }, [showChance]);
   const bestSolo = chances ? Math.max(...soli.map((r) => chances[r.kind] ?? 0)) : null;
 
-  const buttons: { key: string; label: string; act: () => void; open?: boolean; chance?: string | null }[] = [];
+  const buttons: { key: string; label: string; act: () => void; open?: boolean; note?: string | null; chance?: string | null }[] = [];
   if (gesund) buttons.push({ key: 'gesund', label: 'Gesund', act: () => onPick(gesund) });
-  if (soli.length) buttons.push({ key: 'solo', label: owes ? 'Solo (Pflicht)' : 'Solo', act: () => setPop(pop === 'solo' ? null : 'solo'), open: pop === 'solo', chance: showChance ? (bestSolo === null ? '…' : pct(bestSolo)) : undefined });
+  if (soli.length) buttons.push({ key: 'solo', label: 'Solo', note: soloDuty(g.config.rules, owes), act: () => setPop(pop === 'solo' ? null : 'solo'), open: pop === 'solo', chance: showChance ? (bestSolo === null ? '…' : pct(bestSolo)) : undefined });
   for (const r of others) buttons.push({ key: r.type, label: reservationLabel(r), act: () => onPick(r) });
   if (hochzeit) buttons.push({ key: 'hochzeit', label: 'Hochzeit', act: () => setPop(pop === 'hochzeit' ? null : 'hochzeit'), open: pop === 'hochzeit' });
   // Bis zu drei Knöpfe in einer Zeile; sonst oben Gesund und Solo groß, darunter die übrigen kleiner.
@@ -120,6 +120,7 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
               {row.map((b) => (
                 <button key={b.key} onClick={b.act} aria-expanded={b.open === undefined ? undefined : b.open} className={b.open ? 'on' : undefined}>
                   {b.label}
+                  {b.note && <small>{b.note}</small>}
                   {b.chance !== undefined && <span className="chance">{b.chance}</span>}
                 </button>
               ))}

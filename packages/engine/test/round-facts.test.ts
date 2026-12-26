@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, DEFAULT_TABLE_SETTINGS, type SessionState, createGame, createRng, createSession, dealHands, nextGame, randomBotAction, recordGame, applyAction, replayReport, roundFacts } from '../src/index.js';
+import { DEFAULT_RULES, DEFAULT_TABLE_SETTINGS, type SessionState, createGame, createRng, createSession, dealHands, levelIndex, nextGame, randomBotAction, recordGame, applyAction, replayReport, roundFacts } from '../src/index.js';
 
 function play(deals: number, seed = 1000): SessionState {
   const rules = { ...DEFAULT_RULES, schweineStacked: false };
@@ -58,6 +58,27 @@ describe('roundFacts', () => {
     }
     expect(found.fox).toBeGreaterThan(0);
     expect(found.other).toBeGreaterThan(0);
+  });
+
+  it('erkennt Antworten auf gegnerische Ansagen und das gefangene Karlchen', () => {
+    let replies = 0;
+    let caught = 0;
+    for (const { report: r } of play(400).games) {
+      const f = roundFacts(r);
+      if (!f) continue;
+      expect(f.seats.filter((s) => s.karlchenCaught)).toHaveLength(r.result.items.some((i) => i.key === 'karlchen-gefangen') ? 1 : 0);
+      caught += f.seats.filter((s) => s.karlchenCaught).length;
+      const calls = r.actions.flatMap((a) => (a.type === 'announce' ? [a] : []));
+      f.seats.forEach((s, seat) => {
+        const at = calls.findIndex((a) => a.seat === seat && a.level === 're-kontra');
+        const foes = calls.filter((a, i) => i < at && r.result.parties[a.seat] !== s.party);
+        expect(s.replied >= 0).toBe(foes.length > 0);
+        if (foes.length) expect(foes.some((a) => levelIndex(a.level) === s.replied)).toBe(true);
+        replies += +(foes.length > 0);
+      });
+    }
+    expect(replies).toBeGreaterThan(0);
+    expect(caught).toBeGreaterThan(0);
   });
 
   it('liefert nichts bei abgebrochenen Spielen und unstimmigen Berichten', () => {

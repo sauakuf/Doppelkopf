@@ -16,12 +16,16 @@ export interface SeatFacts {
   doppelkopf: number;
   /** Letzter Stich mit dem Kreuz Buben gewonnen, wie abgerechnet. */
   karlchen: boolean;
+  /** Den Kreuz Buben der Gegner im letzten Stich gefangen, wie abgerechnet. */
+  karlchenCaught: boolean;
   /** Letzter Stich mit dem eigenen Fuchs gewonnen (Karo Ass als Trumpf, kein Schwein). */
   foxLast: boolean;
   /** Eigene Schweine, die im Spiel gegolten haben. */
   schweine: SchweinLevel[];
   /** Höchste eigene Ansage: 0 = Re/Kontra … 4 = schwarz, -1 = keine. */
   announced: number;
+  /** Höchste gegnerische Ansage, auf die der Spieler selbst mit Re oder Kontra geantwortet hat (Stufen wie `announced`). */
+  replied: number;
 }
 
 export interface RoundFacts {
@@ -45,6 +49,11 @@ export function roundFacts(report: GameReport): RoundFacts | null {
     return null;
   }
   const made = (seat: Seat, ...keys: string[]) => result.items.filter((it) => keys.includes(it.key) && it.trickNumber && state.tricks[it.trickNumber - 1]?.winner === seat).length;
+  const calls = report.actions.flatMap((a) => (a.type === 'announce' ? [a] : []));
+  const foesBefore = (seat: Seat) => {
+    const own = calls.findIndex((a) => a.seat === seat && a.level === 're-kontra');
+    return calls.slice(0, Math.max(0, own)).reduce((m, a) => (result.parties[a.seat] !== result.parties[seat] ? Math.max(m, levelIndex(a.level)) : m), -1);
+  };
   const last = state.tricks.at(-1);
   const fox = last?.plays.find((p) => p.seat === last.winner && isKaroAss(p.card) && isTrump(p.card, trumpScheme(state)) && !state.schweine.some((s) => s.suit === p.card.suit && s.rank === p.card.rank));
   return {
@@ -58,9 +67,11 @@ export function roundFacts(report: GameReport): RoundFacts | null {
         foxes: made(seat, 'fuchs', 'fuchs-am-schwanz'),
         doppelkopf: made(seat, 'doppelkopf'),
         karlchen: made(seat, 'karlchen') > 0,
+        karlchenCaught: made(seat, 'karlchen-gefangen') > 0,
         foxLast: fox?.seat === seat,
         schweine: state.schweine.filter((s) => s.holder === seat).map((s) => s.level),
         announced: report.actions.reduce((m, a) => (a.type === 'announce' && a.seat === seat ? Math.max(m, levelIndex(a.level)) : m), -1),
+        replied: foesBefore(seat),
       };
     }),
   };

@@ -47,8 +47,9 @@ for (const g of GAMES)
   test(`${g.name}: Revanche, Blatt speichern, nochmal spielen und vergleichen`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    // Beim Schwimmen kann ein Spiel schon vor dem eigenen Zug enden (31 oder Feuer). Deshalb gibt es hier immer dieselben Karten.
-    if (g.id === 'schwimmen')
+    // Schwimmen (31 oder Feuer) und Rommé (alles auf einmal ausgelegt) können schon vor dem eigenen Zug enden, dann gibt es
+    // nichts anzusehen oder zu speichern. Deshalb gibt es hier immer dieselben Karten, beim Rommé beginnt man damit selbst.
+    if (g.id === 'schwimmen' || g.id === 'romme')
       await page.addInitScript(() => {
         const random = crypto.getRandomValues.bind(crypto);
         crypto.getRandomValues = (a) => (a instanceof Uint32Array && a.length === 1 ? (a.fill(5), a) : random(a));

@@ -86,30 +86,17 @@ const soloKinds = (rules: RuleSet): SoloKind[] => SOLO_KINDS.filter((k) => soloA
 
 // ---------- Gewinnchance ----------
 
-/**
- * So oft gewinnt der Meister gegen drei Meister ein Solo, dessen Probespiele (`gameEstimate`) die Chance `est` ergeben.
- * Die Probespiele rechnen mit offenen Karten und sind deshalb zu optimistisch. Gemessen mit scripts/solo-chance.ts;
- * spielt der Meister Soli anders, neu messen.
- */
-export function masterChance(est: number): number {
-  const e = Math.min(0.995, Math.max(0.005, est));
-  return 1 / (1 + Math.exp(CHANCE_SHIFT) * ((1 - e) / e));
-}
-const CHANCE_SHIFT = 0.86;
-
 /** Verteilungen je Solo: grob für alle, genau für die zwei besten. */
 const ROUGH = 8;
 const FINE = 100;
 
-/** Das Solo mit der größten Gewinnchance für diese Hand, geschätzt nur aus den eigenen Karten. */
-export function bestSolo(g: GameState, seat: Seat, seed: number): { kind: SoloKind; est: number; win: number } | null {
+/** Das Solo mit der größten Gewinnchance für diese Hand, geschätzt nur aus den eigenen Karten (gemessen: scripts/solo-chance.ts). */
+export function bestSolo(g: GameState, seat: Seat, seed: number): { kind: SoloKind; win: number } | null {
   const rng = createRng(seed);
-  const rough = soloKinds(g.config.rules).map((kind) => ({ kind, win: gameEstimate(g, seat, kind, ROUGH, rng).win })).sort((a, b) => b.win - a.win);
-  const fine = rough.slice(0, 2).map(({ kind }) => {
-    const est = gameEstimate(g, seat, kind, FINE, rng).win;
-    return { kind, est, win: masterChance(est) };
-  });
-  return fine.sort((a, b) => b.win - a.win)[0] ?? null;
+  const chance = (kind: SoloKind, samples: number) => ({ kind, win: gameEstimate(g, seat, kind, samples, rng, undefined, true).win });
+  const best = (xs: { kind: SoloKind; win: number }[]) => xs.sort((a, b) => b.win - a.win);
+  const rough = best(soloKinds(g.config.rules).map((kind) => chance(kind, ROUGH)));
+  return best(rough.slice(0, 2).map(({ kind }) => chance(kind, FINE)))[0] ?? null;
 }
 
 export function chanceFits(win: number, { mode, pct }: ChanceWish): boolean {
