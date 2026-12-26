@@ -13,26 +13,33 @@ const FINDING_PICK = { erster: 'irgendeinen Stich', fehl: 'einen Fehlstich', tru
 type Suit = keyof typeof SUIT_NAME;
 type SuitGroup = 'farbe' | 'rein';
 interface Tile {
-  icon: string;
+  icon: ReactNode;
   name: string;
   hint: string;
 }
 
 /** FE0E: als Schriftzeichen, nicht als Emoji. */
 const SUITS: { suit: Suit; icon: string }[] = (['kreuz', 'pik', 'herz', 'karo'] as const).map((suit) => ({ suit, icon: `${SUIT_SYMBOL[suit]}\uFE0E` }));
+const isRed = (s: Suit) => s === 'herz' || s === 'karo';
+/** Alle vier Farben nebeneinander: Die Farbe wählt man erst im zweiten Schritt. */
+const ALL_SUITS = SUITS.map(({ suit, icon }) => (
+  <b key={suit} className={isRed(suit) ? 'red' : undefined}>
+    {icon}
+  </b>
+));
 const suitKind = (g: SuitGroup, suit: Suit): SoloKind => (g === 'rein' ? `rein-${suit}` : suit);
 
 /** Farbsolo und reines Farbsolo: Die Farbe kommt im zweiten Schritt, dort steht, was Trumpf ist. */
 const SUIT_GROUPS: Record<SuitGroup, Tile & { text: string; suitHint: (s: Suit) => string }> = {
   farbe: {
-    icon: '♣︎♥︎',
+    icon: ALL_SUITS,
     name: 'Farbsolo',
     hint: 'Farbe statt Karo',
     text: 'Deine Farbe ersetzt Karo als Trumpf. Dullen, Damen und Buben bleiben Trumpf.',
     suitHint: (s) => (s === 'karo' ? 'bleibt Trumpf' : 'statt Karo'),
   },
   rein: {
-    icon: '♠︎',
+    icon: ALL_SUITS,
     name: 'Reines Farbsolo',
     hint: 'nur eine Farbe',
     text: 'Nur deine Farbe ist Trumpf. Dullen, Damen und Buben der anderen Farben sind kein Trumpf.',
@@ -206,7 +213,7 @@ function SoloPop({
   );
   const face = (t: Tile, red = false) => (
     <>
-      <i className={red ? 'red' : undefined} aria-hidden="true">
+      <i className={[red && 'red', t.icon === ALL_SUITS && 'four'].filter(Boolean).join(' ') || undefined} aria-hidden="true">
         {t.icon}
       </i>
       <span>{t.name}</span>
@@ -226,7 +233,7 @@ function SoloPop({
       {group ? (
         <div className="solo-grid suits">
           {SUITS.filter((x) => soli.includes(suitKind(group, x.suit))).map(({ suit, icon }) =>
-            kindButton(suitKind(group, suit), face({ icon, name: SUIT_NAME[suit], hint: SUIT_GROUPS[group].suitHint(suit) }, suit === 'herz' || suit === 'karo')),
+            kindButton(suitKind(group, suit), face({ icon, name: SUIT_NAME[suit], hint: SUIT_GROUPS[group].suitHint(suit) }, isRed(suit))),
           )}
         </div>
       ) : (
