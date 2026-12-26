@@ -1,9 +1,10 @@
-import { type AnnouncementReview, type ArmutReview, type CardId, type GameState, type PlayReview, type ReservationReview, type ReviewChoice, type Seat, announcementWorth, cardLabel, parseCardId, reviewAnnouncements, reviewArmutReturn, reviewPlays, reviewReservation } from '@doppelkopf/engine';
+import { type AnnouncementReview, type ArmutReview, type CardId, type GameState, type PlayReview, type ReservationReview, type ReviewChoice, type Seat, announcementWorth, cardLabel, parseCardId, reviewAnnouncements, reviewArmutReturn, reviewReservation } from '@doppelkopf/engine';
 import { SOLO_LABEL, SUIT_NAME, announcementLabel } from './labels';
 import { formatPoints } from './points';
 
 /** Ergebnis von „Was hätte ich besser spielen können?“: teure Karten, die Spielwahl (Solo oder kein Solo), die Rückgabe bei der Armut und die Ansagen. */
 export interface GameReview {
+  /** Eigene Karten, die klar Spielpunkte gekostet haben (aus der Genauigkeit). */
   plays: PlayReview[];
   choice: ReservationReview | null;
   /** null, wenn der Spieler keine Armut mitgenommen hat. */
@@ -12,8 +13,8 @@ export interface GameReview {
   announcements: AnnouncementReview[];
 }
 
-export function gameReview(state: GameState, seat: Seat): GameReview {
-  return { plays: reviewPlays(state, seat, 150), choice: reviewReservation(state, seat), armut: reviewArmutReturn(state, seat), announcements: reviewAnnouncements(state, seat) };
+export function gameReview(state: GameState, seat: Seat): Omit<GameReview, 'plays'> {
+  return { choice: reviewReservation(state, seat), armut: reviewArmutReturn(state, seat), announcements: reviewAnnouncements(state, seat) };
 }
 
 const choiceLabel = (c: ReviewChoice): string => (c === 'gesund' ? 'Gesund' : c === 'hochzeit' ? 'Hochzeit' : SOLO_LABEL[c]);

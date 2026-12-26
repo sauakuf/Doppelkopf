@@ -1,73 +1,139 @@
-import { useEffect, useMemo, useState } from 'react';
-import { type GameState, type Seat, choiceMoves } from '@doppelkopf/engine';
-import { computeLikeMaster } from '../bot-client';
+import { type SessionState, asGoodAsMaster, cardLabel, parseCardId } from '@doppelkopf/engine';
+import { type Accuracy, type Deviation, type GameAccuracy, REFERENCES, type SessionAccuracy, accuracyLog, combine, useSessionAccuracy } from '../accuracy';
+import { LEVEL_LABEL } from './Setup';
 
-export interface AccuracyScore {
-  /** Karten, die der Meister auch gelegt hätte. */
-  same: number;
-  /** Karten, bei denen es eine Wahl gab. */
-  total: number;
-}
+const number = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
+const percent = (v: number) => `${Math.round(v * 100)} %`;
+const label = (id: string) => cardLabel(parseCardId(id));
+
+const Share = ({ a }: { a: Accuracy }) => (
+  <>
+    <b>{percent(a.good / a.cards)}</b>{' '}
+    <span className="nowrap">
+      ({a.good} von {a.cards} Karten so gut wie der Meister)
+    </span>
+  </>
+);
+
+const costOf = (x: Deviation) => (x.loss === null ? 'nicht zu schätzen' : asGoodAsMaster(x) ? 'gleich gut' : `kostet etwa ${number(x.loss, 1)}`);
 
 /**
- * Anteil der eigenen Karten, die der Computer „Meister“ auch gelegt hätte. Gerechnet wird Karte für Karte im
- * Hintergrund, damit Computerzüge des nächsten Spiels nicht warten müssen; beim Schließen hört es auf.
- * undefined: wird gerechnet, null: nichts zu zeigen.
+ * Genauigkeit in der Abrechnung: Anteil, Spielpunkte schlechter und jede Karte, bei der der Meister eine andere gelegt
+ * hätte. `onShow`: diesen Stich im Replay ansehen.
  */
-function useAccuracy(game: GameState, seat: number): AccuracyScore | null | undefined {
-  const [score, setScore] = useState<AccuracyScore | null | undefined>(undefined);
-  // Online kommt derselbe Spielstand öfter als neues Objekt an: Nur ein anderes Spiel rechnet neu.
-  const key = useMemo(() => JSON.stringify([seat, game.initialHands, game.actions.length]), [game, seat]);
-  useEffect(() => {
-    let stopped = false;
-    setScore(undefined);
-    void (async () => {
-      const moves = choiceMoves(game, seat as Seat);
-      let same = 0;
-      for (const m of moves) {
-        // Ohne Web Worker rechnet der Browser selbst: Dazwischen darf die Oberfläche reagieren.
-        await new Promise((r) => setTimeout(r));
-        if (stopped) return;
-        const like = await computeLikeMaster(m, seat as Seat);
-        if (like === null) throw new Error('kein Ergebnis');
-        if (like) same++;
-      }
-      if (!stopped) setScore(moves.length ? { same, total: moves.length } : null);
-    })().catch(() => {
-      if (!stopped) setScore(null);
-    });
-    return () => {
-      stopped = true;
-    };
-  }, [key]);
-  return score;
-}
-
-/** Genauigkeit in der Abrechnung; aufgeklappt steht, was sie bedeutet. */
-export function AccuracyLine({ score }: { score: AccuracyScore | null | undefined }) {
-  if (score === null) return null;
+export function AccuracyLine({ score: a, onShow }: { score: GameAccuracy | null | undefined; onShow: (trick: number) => void }) {
+  if (a === null) return null;
+  if (!a) return <p className="accuracy small">Genauigkeit wird gerechnet …</p>;
+  const equal = a.moves.filter(asGoodAsMaster).length;
   return (
-    <details className="accuracy">
-      <summary>
-        {score ? (
-          <>
-            Genauigkeit: <b>{Math.round((score.same / score.total) * 100)} %</b>{' '}
-            <span className="nowrap">
-              ({score.same} von {score.total} {score.total === 1 ? 'Karte' : 'Karten'} wie der Meister)
-            </span>
-          </>
+    <div className="accuracy">
+      <details>
+        <summary>
+          Genauigkeit: <Share a={a} />
+        </summary>
+        <p className="small">
+          Verglichen wird mit dem Computer „Meister“, nur mit deinem Wissen in dem Moment. Hattest du keine Wahl, hätte er dasselbe gelegt. Eine andere
+          Karte zählt als so gut, wenn sie praktisch keine Spielpunkte kostet. Geschätzt wird das, indem die übrigen Karten vielfach passend
+          verteilt und beide Karten zu Ende gespielt werden.
+        </p>
+        <p className="small">
+          Zum Vergleich über viele Spiele: {REFERENCES.map((r) => `${LEVEL_LABEL[r.level]} ${percent(r.share)}`).join(', ')}.
+        </p>
+      </details>
+      <p>
+        {a.lost < 0.05 ? (
+          'Kein Spielpunkt schlechter als der Meister'
         ) : (
-          'Genauigkeit wird gerechnet …'
+          <>
+            Etwa <b>{number(a.lost, 1)} Spielpunkte</b> schlechter als der Meister, <span className="nowrap">im Schnitt {number(a.lost / a.cards, 2)} je Karte</span>
+          </>
         )}
-      </summary>
-      <p className="small">
-        So viele deiner Karten hätte der Computer „Meister“ auch gelegt, nur mit deinem Wissen in dem Moment. Es zählen nur Stellen, an denen du
-        eine Wahl hattest. Bei fast gleich guten Karten schwankt auch der Meister, er selbst kommt im Schnitt auf etwa 90 %.
       </p>
-    </details>
+      {a.moves.length > 0 && (
+        <details>
+          <summary>
+            Was der Meister anders gespielt hätte: {a.moves.length} {a.moves.length === 1 ? 'Karte' : 'Karten'}
+            {equal > 0 && `, davon ${equal} gleich gut`}
+          </summary>
+          <ul>
+            {a.moves.map((x) => (
+              <li key={x.trick}>
+                <button className="link" title="Im Replay ansehen" onClick={() => onShow(x.trick)}>
+                  <b>Stich {x.trick}:</b> {label(x.best)} statt {label(x.played)} <span className="nowrap">({costOf(x)})</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
 
-export function Accuracy({ game, seat }: { game: GameState; seat: number }) {
-  return <AccuracyLine score={useAccuracy(game, seat)} />;
+/** Tabelle: der Spieler, eingeordnet zwischen den Computerstärken. */
+export function AccuracyTable({ accuracy: a, games }: { accuracy: Accuracy; games: number }) {
+  const me = { name: 'Du', share: a.good / a.cards, loss: a.lost / games, me: true };
+  const rows = [me, ...REFERENCES.map((r) => ({ name: LEVEL_LABEL[r.level], share: r.share, loss: r.loss, me: false }))].sort((p, q) => q.share - p.share);
+  return (
+    <>
+      <table>
+        <thead>
+          <tr>
+            <th>Zum Vergleich</th>
+            <th className="num">so gut wie der Meister</th>
+            <th className="num">Punkte je Spiel</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name} className={r.me ? 'own' : undefined}>
+              <td>{r.name}</td>
+              <td className="num">{percent(r.share)}</td>
+              <td className="num">{r.loss < 0.05 ? '0' : `−${number(r.loss, 1)}`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="small">Punkte je Spiel: so viele Spielpunkte verlieren die eigenen Karten im Schnitt gegenüber denen des Meisters, geschätzt.</p>
+    </>
+  );
+}
+
+/** Genauigkeit am Rundenende, über alle Spiele der Partie. */
+export function SessionAccuracyView({ x }: { x: SessionAccuracy }) {
+  if (x.done < x.games)
+    return (
+      <p className="accuracy small">
+        Genauigkeit wird gerechnet … ({x.done} von {x.games} {x.games === 1 ? 'Spiel' : 'Spielen'})
+      </p>
+    );
+  if (!x.accuracy.cards) return null;
+  return (
+    <section className="accuracy total" aria-label="Genauigkeit">
+      <p>
+        Genauigkeit: <Share a={x.accuracy} />
+      </p>
+      <AccuracyTable accuracy={x.accuracy} games={x.rated} />
+    </section>
+  );
+}
+
+export function FinalAccuracy({ session, me }: { session: SessionState; me: number }) {
+  return <SessionAccuracyView x={useSessionAccuracy(session, me)} />;
+}
+
+/** Statistik: Genauigkeit über alle gewerteten Spiele auf diesem Gerät. */
+export function AccuracyAverage() {
+  const log = accuracyLog();
+  if (!log.length) return null;
+  const a = combine(log);
+  return (
+    <section className="accuracy total" aria-label="Genauigkeit">
+      <h3>Deine Genauigkeit</h3>
+      <p>
+        <Share a={a} />, {log.length === 1 ? 'ein Spiel' : `${log.length} Spiele`}
+      </p>
+      <AccuracyTable accuracy={a} games={log.length} />
+    </section>
+  );
 }
