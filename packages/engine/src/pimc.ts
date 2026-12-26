@@ -45,6 +45,8 @@ export interface PimcOptions {
   refineDelta?: number;
   /** Beim Ausspielen auch bewerten, was die Karte bringt, wenn danach der beste Plan der anderen folgt (bis zu vierfache Rechenzeit). */
   plan?: boolean;
+  /** Im genauen Endspiel kennt der Partner die Karten nicht und legt irgendeine erlaubte (`Endgame.random`, für `breakTies`). */
+  blindPartner?: boolean;
   /** Neben dem Augen-Wert auch Spielpunkte und reine Augen mitrechnen (`pimcPoints`). */
   points?: boolean;
 }
@@ -200,7 +202,23 @@ export function pimcChoose(state: GameState, seat: Seat, candidates: Card[], sam
       }
     }
   }
-  return bestCard(state, candidates, totals, 1e-6 * used);
+  const eps = 1e-6 * used;
+  return breakTies(state, seat, candidates, totals, eps, samples, rng, opts) ?? bestCard(state, candidates, totals, eps);
+}
+
+/**
+ * Gleichstand im genauen Endspiel: Dort kennt auch der Partner alle Karten und rettet jeden Stich, den er retten kann.
+ * Am echten Tisch weiß er das nicht. Von den gleich guten Karten gewinnt deshalb die, die am wenigsten auf ihn
+ * angewiesen ist (till: im vorletzten Stich die Herz 10 legen, wenn der Partner für den letzten das Schwein hat).
+ */
+function breakTies(state: GameState, seat: Seat, candidates: Card[], totals: number[], eps: number, samples: number, rng: () => number, opts: PimcOptions): Card | null {
+  const left = Math.max(...state.hands.map((h) => h.length));
+  if (left < 2 || left > EXACT_TRICKS || left > (opts.exactTricks ?? 0) || bonnOpen(state)) return null;
+  const top = Math.max(...totals);
+  const tied = candidates.filter((_, i) => top - totals[i]! <= eps);
+  if (tied.length < 2) return null;
+  const blind = evaluate(state, seat, tied, samples, rng, { ...opts, blindPartner: true });
+  return blind.used ? bestCard(state, tied, blind.totals, 1e-6 * blind.used) : null;
 }
 
 interface TreeNode {
@@ -843,6 +861,7 @@ function exactEndgame(state: GameState, ctx: Ctx, deal: Card[][], parties: Party
       promoted: state.schweine,
       hands: deal,
       mine: parties.map((p) => p === myParty),
+      random: ctx.opts.blindPartner ? parties.map((p, s) => p === myParty && s !== seat) : undefined,
       plays: state.currentTrick?.plays ?? [],
       turn: first ? seat : state.turn!,
       trickNo: state.tricks.length + 1,

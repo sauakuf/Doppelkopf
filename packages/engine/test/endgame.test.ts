@@ -97,3 +97,43 @@ describe('Profi in tills Armut-Spielen', () => {
     expect(queenForDulle({ ...gone, turn: 3 }, 3, parseCardId('herz-10-1'))).toBeNull();
   });
 });
+
+describe('Gleichstand im genauen Endspiel', () => {
+  // tills Normalspiel: Ziege (Sitz 2) hat noch Herz 10 und Herz Bube, ihr Partner Gecko das zweite Schwein.
+  const vorletzter = (): GameState => {
+    let s = createGame(
+      { rules: { ...DEFAULT_RULES, maxSchwein: 'wildsau' }, dealer: 3, owesPflichtsolo: [false, false, false, false], forcedSoloist: null } as Parameters<typeof createGame>[0],
+      [
+        'kreuz-A-2 pik-K-2 pik-B-2 kreuz-K-2 karo-K-1 kreuz-B-2 karo-9-1 karo-10-1 kreuz-D-1 karo-D-2 karo-10-2 kreuz-A-1',
+        'pik-9-2 herz-B-1 herz-K-1 kreuz-K-1 karo-D-1 kreuz-B-1 herz-K-2 kreuz-D-2 pik-B-1 kreuz-9-2 pik-9-1 herz-10-1',
+        'karo-K-2 herz-10-2 herz-D-2 pik-D-1 karo-B-1 herz-B-2 karo-B-2 herz-A-1 pik-K-1 kreuz-9-1 herz-A-2 pik-A-1',
+        'karo-A-1 pik-A-2 karo-9-2 pik-10-1 herz-9-2 karo-A-2 herz-9-1 pik-10-2 kreuz-10-1 kreuz-10-2 herz-D-1 pik-D-2',
+      ].map((h) => h.split(' ').map(parseCardId)),
+    );
+    for (const seat of [0, 1, 2, 3] as Seat[]) s = applyAction(s, { type: 'declare', seat, reservation: { type: 'gesund' } });
+    return play(s, 'kreuz-A-1 kreuz-K-1 kreuz-9-1 kreuz-10-1 pik-K-2 pik-9-2 pik-A-1 pik-A-2 herz-A-1 herz-9-2 karo-10-1 herz-K-1 kreuz-K-2 kreuz-9-2 pik-K-1 kreuz-10-2 pik-10-1 pik-B-2 pik-9-1 herz-D-2 karo-B-1 herz-D-1 kreuz-D-1 herz-10-1 pik-B-1 karo-K-2 pik-D-2 karo-K-1 pik-10-2 kreuz-B-2 herz-K-2 herz-A-2 kreuz-A-2 karo-D-1 pik-D-1 karo-A-1 herz-9-1 karo-D-2 kreuz-D-2 karo-B-2 kreuz-B-1');
+  };
+
+  it('nimmt den vorletzten Stich selbst, statt auf das Schwein des Partners zu hoffen', () => {
+    const s = vorletzter();
+    expect(s.turn).toBe(2);
+    expect(s.hands[2]!.map(cardId).sort()).toEqual(['herz-10-2', 'herz-B-2']);
+    for (const level of ['schwer', 'profi'] as const) {
+      for (let i = 0; i < 5; i++) expect((botAction(s, 2, level, createRng(i)) as { card: string }).card).toBe('herz-10-2');
+    }
+  });
+
+  it('rechnet mit einem Partner, der die Karten nicht kennt', () => {
+    const s = vorletzter();
+    const eyesWith = (first: string, random: boolean) =>
+      solveEndgame({
+        scheme: 'karo', promoted: s.schweine, hands: s.hands, mine: [false, false, true, true], random: random ? [false, false, false, true] : undefined,
+        plays: s.currentTrick!.plays, turn: 2, trickNo: 11, totalTricks: 12, secondDulle: true, dulleExceptLast: true,
+        sp: { doppelkopf: false, fuchs: false, karlchen: false, karlchenGefangen: false, fuchsAmSchwanz: false }, base: 0, first: parseCardId(first), value: (e) => e, linear: null,
+      });
+    // Mit offenen Karten gewinnen beide Karten beide Stiche, sonst nur die Herz 10.
+    expect(eyesWith('herz-B-2', false)).toBe(eyesWith('herz-10-2', false));
+    expect(eyesWith('herz-10-2', true)).toBe(eyesWith('herz-10-2', false));
+    expect(eyesWith('herz-B-2', true)).toBeLessThan(eyesWith('herz-10-2', true));
+  });
+});
