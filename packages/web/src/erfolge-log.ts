@@ -102,10 +102,11 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
     if (mine.foxes >= 2) bump(s, 'beideFuechse');
     m.foxes = (m.foxes ?? 0) + mine.foxes;
     bump(s, 'doppelkopf', mine.doppelkopf);
+    if (mine.foxLast) bump(s, 'gans');
+    for (const p of mine.schweine) bump(s, p === 'wildsau' ? 'wildsau-gehabt' : p);
     if (mine.karlchen) m.karlchen = (m.karlchen ?? 0) + 1;
     if (f.schweine.length === 4) bump(s, 'wildsau');
     if (mine.won) {
-      if (mine.schweine.length) bump(s, 'schwein');
       // Gerade so gewonnen, auch mit einer Absage der eigenen Partei: keine 90, 60, 30 mit 151, 181, 211 Augen.
       const level = Math.max(...f.seats.filter((x) => x.party === mine.party).map((x) => x.announced));
       if (mine.eyes === 120 || mine.eyes === 121 || (level >= 1 && level <= 3 && mine.eyes === 121 + 30 * level)) bump(s, 'punktlandung');
