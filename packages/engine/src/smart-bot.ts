@@ -65,7 +65,7 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
       if (ann) return ann;
       const card =
         level === 'profi'
-          ? lookahead(view, seat, rng, PROFI_TUNING.samples, { ...PROFI_TUNING.search, plan: planSolo(view, seat) }, PROFI_TUNING.rulesOff)
+          ? profiCard(view, seat, rng)
           : lookahead(view, seat, rng, level === 'schwer' ? BOT_TUNING.samples : BOT_TUNING.mittelSamples, { plan: level === 'schwer' && planSolo(view, seat) });
       return { type: 'play', seat, card: cardId(card) };
     }
@@ -115,6 +115,17 @@ const lookaheadOptions = (): PimcOptions => ({ special: BOT_TUNING.special, sign
 function lookahead(state: GameState, seat: Seat, rng: () => number, samples: number, extra: Partial<PimcOptions>, rulesOff?: readonly string[]): Card {
   const pool = tableRules(state, seat, distinctFaces(legalPlays(state)), rulesOff);
   return pool.length === 1 ? pool[0]! : pimcChoose(state, seat, pool, samples, rng, { ...lookaheadOptions(), ...extra });
+}
+
+/**
+ * Karte des Profis. Kurz vor Schluss rechnet er die Probespiele genau durch, dafür mit weniger Verteilungen: Die
+ * schnelle Spielregel gibt dort hohe Trümpfe falsch aus und ließ den Fuchs des Partners liegen (till, Armut, Stich 8).
+ */
+function profiCard(state: GameState, seat: Seat, rng: () => number): Card {
+  const { samples, search, rulesOff, deepTricks, deepSamples, deepWork } = PROFI_TUNING;
+  const left = Math.max(...state.hands.map((h) => h.length));
+  if (left > EXACT_TRICKS && left <= deepTricks && !bonnOpen(state)) return lookahead(state, seat, rng, deepSamples, { ...search, refine: 0, exactTricks: left, maxWork: deepWork }, rulesOff);
+  return lookahead(state, seat, rng, samples, { ...search, plan: planSolo(state, seat) }, rulesOff);
 }
 
 /** Erlaubtes Risiko, den Fuchs zu verlieren, nach Zahl der eigenen Handkarten (till: am Ende mehr Mut). */
@@ -529,6 +540,11 @@ export const PROFI_TUNING = {
   search: { inference: 0.65, refine: 120, refineDelta: 3 } as Partial<PimcOptions>,
   // Fuchs-Regeln aus (till): Ein Profi ohne sie unter drei normalen holt +0,068 ± 0,020 Punkte je Spiel
   // (scripts/fuchs-rule-arena.ts, 600 Blätter); er legt den Fuchs dann öfter, statt ihn festzuhalten.
+  /** Mit höchstens so vielen Handkarten die Probespiele genau zu Ende rechnen, dann mit so vielen Stichproben. */
+  deepTricks: 5,
+  deepSamples: 40,
+  /** Höchstens so viele gemerkte Stellungen je Zug (`PimcOptions.maxWork`). */
+  deepWork: 40000,
   /** Ausgeschaltete Faustregeln (Namen wie in `tableRules`). */
   rulesOff: ['lastNoValue', 'lastLow', 'ruffLast', 'dulleHome', 'dulle', 'partner', 'noSmear', 'aceKeep', 'karo10', 'ruffHigh', 'fuchsSafe', 'fuchsSmear', 'fuchsPenult', 'noFuchsLead'] as string[],
   /** Re/Kontra ab dieser Gewinnchance, geschätzt mit so vielen Probespielen. */

@@ -1,6 +1,7 @@
 import { createRng, shuffle } from '@doppelkopf/core';
 import { type Card, cardId, createDeck, distinctFaces, eyes, sameCard, sameFace } from './cards.js';
 import { aloneParties, applyAction, bonnOpen, createGame, secondPikDameWins, legalReservations, tricksPerGame, trumpScheme } from './game.js';
+import { type Memo, solveEndgame } from './endgame.js';
 import { type SoloKind, type TrumpScheme, cardPower, isKaroAss, isKreuzBube, isKreuzDame, isPikDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex } from './rules.js';
 import { goalEyes, partyLevel, scoresAsSolo } from './scoring.js';
 import { knownParty } from './simple-bot.js';
@@ -26,6 +27,11 @@ export interface PimcOptions {
   /** So viele letzte Stiche je Stichprobe genau durchrechnen (Minimax mit offenen Karten). */
   exactTricks?: number;
   /**
+   * Aufhören, sobald die genauen Endspiele zusammen so viele Stellungen gemerkt haben (frühestens nach `MIN_WORLDS`
+   * Verteilungen). Begrenzt die Rechenzeit in Soli mit wenig Trumpf und bleibt bei gleichem Zufall wiederholbar.
+   */
+  maxWork?: number;
+  /**
    * Profi: Rückschluss aus dem Spielverlauf (Policy-Inferenz). Jede Stichprobe wird gewichtet: Für jede bisher
    * gespielte fremde Karte, die die schnelle Spielregel in dieser Verteilung nicht gelegt hätte, mal `inference`
    * (1 = kein Einfluss).
@@ -43,6 +49,9 @@ export interface PimcOptions {
 
 /** So viele letzte Stiche rechnen die Probespiele beim Kartenlegen genau. */
 export const EXACT_TRICKS = 3;
+
+/** So viele Verteilungen rechnet `maxWork` mindestens. */
+const MIN_WORLDS = 4;
 
 const DEFAULT_PIMC: PimcOptions = { special: 10 };
 
@@ -121,11 +130,19 @@ function evaluate(state: GameState, seat: Seat, candidates: Card[], samples: num
   const ctx = context(state, seat, opts);
   const totals = candidates.map(() => 0);
   let used = 0;
+  // Längere genaue Endspiele: Die Kandidaten einer Verteilung teilen sich die gemerkten Stellungen.
+  const deep = (opts.exactTricks ?? 0) > EXACT_TRICKS;
+  let count = 0;
+  let work = 0;
   for (const w of worlds(state, seat, ctx, samples, rng)) {
     used += w.weight;
+    const memo: Memo | undefined = deep ? new Map() : undefined;
     candidates.forEach((c, ci) => {
-      totals[ci]! += w.weight * playout(w.state, ctx, w.deal, w.parties, seat, c, next?.[ci]);
+      totals[ci]! += w.weight * playout(w.state, ctx, w.deal, w.parties, seat, c, next?.[ci], Infinity, memo);
     });
+    count++;
+    work += memo?.size ?? 0;
+    if (work > (opts.maxWork ?? Infinity) && count >= MIN_WORLDS) break;
   }
   return { totals, used };
 }
@@ -704,12 +721,14 @@ function kreuzDamenParties(state: GameState, hands: Card[][]): Party[] {
  * Gemessen wird ab diesem Wert, der Mitte zwischen knapp verloren und knapp gewonnen.
  */
 const ALONE_BASE = 140;
+/** So viele Augen über dem Ziel gelten als klarer Sieg. */
+const CLEAR_WIN = 30;
 
 /** Augen am Ende, dazu Zuschläge für den Sieg und einen klaren Sieg und die Sonderpunkte (schon in Augen); `parties`: am Spielende. */
 function worth(state: GameState, party: Party, eyes: number, specials: number, parties: readonly Party[]): number {
   const bonn = !!state.config.rules.bonnSpezial;
   const goal = goalEyes(state, party, bonn ? parties : undefined);
-  const v = eyes + (eyes >= goal ? 40 : 0) + (eyes >= goal + 30 ? 10 : 0) + specials;
+  const v = eyes + (eyes >= goal ? 40 : 0) + (eyes >= goal + CLEAR_WIN ? 10 : 0) + specials;
   return bonn && isAlone(parties, party) ? ALONE_BASE + 3 * (v - ALONE_BASE) : v;
 }
 
@@ -772,78 +791,33 @@ function scoreTrick(plays: Play[], ctx: Ctx, parties: Party[], myParty: Party, t
   return { w, mine: parties[w] === myParty ? e : 0, specials };
 }
 
-/**
- * Gemerkte Stellungen am Stichanfang: Schranken für den Wert, `lo` ≤ Wert ≤ `hi` (gleich = genau bekannt).
- * Gilt nur für dieselben Hände, Parteien und denselben Spieler.
- */
-type Memo = Map<number, { lo: number; hi: number }>;
-
-/** Erst ab so vielen Karten je Hand lohnt sich das Merken; darunter ist der Baum klein. */
-const MEMO_MIN_CARDS = 2;
-
-/**
- * Minimax über die restlichen Stiche einer Stichprobe (offene Karten); Wert aus Sicht von `seat`.
- * Mit `memo` werden Stellungen, die auf mehreren Wegen entstehen, nur einmal gerechnet. Das Ergebnis bleibt
- * dasselbe. Ohne Trümpfe bedient kaum jemand, dann ist fast jede Karte erlaubt und der Baum sonst riesig.
- */
+/** Minimax über die restlichen Stiche einer Stichprobe (offene Karten); Wert aus Sicht von `seat`. */
 function exactEndgame(state: GameState, ctx: Ctx, deal: Card[][], parties: Party[], seat: Seat, first: Card | null, value: Value, memo?: Memo): number {
   const myParty = parties[seat]!;
   let base = 0;
   for (const t of state.tricks) if (parties[t.winner] === myParty) base += t.eyes;
-  const hands = deal.map((h) => h.slice());
-  const promoted = state.schweine;
-  // Schlüssel einer Stellung am Stichanfang: ein Bit je noch gehaltener Karte (höchstens 24), dazu wer ausspielt,
-  // Augen und Sonderpunkte bisher. Zusammen unter 2^53, also als Zahl genau.
-  const bits = new Map<Card, number>();
-  if (memo) for (const c of deal.flat()) bits.set(c, 2 ** bits.size);
-  const keyOf = (turn: Seat, mine: number, specials: number) => {
-    let held = 0;
-    for (const h of hands) for (const c of h) held += bits.get(c)!;
-    return (((specials + 64) * 256 + mine) * 4 + turn) * 2 ** 24 + held;
-  };
-  const go = (plays: Play[], turn: Seat, trickNo: number, mine: number, specials: number, forced: Card | null, alpha = -Infinity, beta = Infinity): number => {
-    if (!memo || plays.length || forced || hands[turn]!.length < MEMO_MIN_CARDS) return search(plays, turn, trickNo, mine, specials, forced, alpha, beta);
-    const key = keyOf(turn, mine, specials);
-    const known = memo.get(key) ?? { lo: -Infinity, hi: Infinity };
-    if (known.lo >= beta || known.lo === known.hi) return known.lo;
-    if (known.hi <= alpha) return known.hi;
-    const a = Math.max(alpha, known.lo);
-    const b = Math.min(beta, known.hi);
-    const v = search(plays, turn, trickNo, mine, specials, forced, a, b);
-    // Außerhalb des Fensters ist der Wert nur eine Schranke.
-    memo.set(key, { lo: v > a ? v : known.lo, hi: v < b ? v : known.hi });
-    return v;
-  };
-  // Alpha-Beta-Schnitt: gleiches Ergebnis wie volles Minimax, aber viel weniger Knoten.
-  const search = (plays: Play[], turn: Seat, trickNo: number, mine: number, specials: number, forced: Card | null, alpha: number, beta: number): number => {
-    const hand = hands[turn]!;
-    if (hand.length === 0) return value(mine, specials, myParty, parties);
-    const options = forced ? [forced] : distinctFaces(legalCards(hand, plays.map((p) => p.card), ctx.scheme));
-    const maximize = parties[turn] === myParty;
-    let best = maximize ? -Infinity : Infinity;
-    for (const card of options) {
-      const idx = hand.findIndex((c) => sameCard(c, card));
-      hand.splice(idx, 1);
-      const next = [...plays, { seat: turn, card }];
-      let v: number;
-      if (next.length === 4) {
-        const t = scoreTrick(next, ctx, parties, myParty, trickNo, promoted);
-        v = go([], t.w, trickNo + 1, mine + t.mine, specials + t.specials, null, alpha, beta);
-      } else v = go(next, nextSeat(turn), trickNo, mine, specials, null, alpha, beta);
-      hand.splice(idx, 0, card);
-      if (maximize) {
-        best = Math.max(best, v);
-        alpha = Math.max(alpha, best);
-      } else {
-        best = Math.min(best, v);
-        beta = Math.min(beta, best);
-      }
-      if (alpha >= beta) break;
-    }
-    return best;
-  };
-  const plays = state.currentTrick?.plays.slice() ?? [];
-  return go(plays, first ? seat : state.turn!, state.tricks.length + 1, base, 0, first);
+  const goal = goalEyes(state, myParty);
+  return solveEndgame(
+    {
+      scheme: ctx.scheme,
+      promoted: state.schweine,
+      hands: deal,
+      mine: parties.map((p) => p === myParty),
+      plays: state.currentTrick?.plays ?? [],
+      turn: first ? seat : state.turn!,
+      trickNo: state.tricks.length + 1,
+      totalTricks: ctx.totalTricks,
+      secondDulle: ctx.secondDulle,
+      dulleExceptLast: ctx.dulleExceptLast,
+      sp: ctx.sp,
+      base,
+      first,
+      value: (e, specials) => value(e, specials, myParty, parties),
+      // Die Zuschläge aus `worth`; mit „Bonn spezial“ hängt der Wert auch von den Parteien ab.
+      linear: state.config.rules.bonnSpezial ? null : { below: goal, from: goal + CLEAR_WIN },
+    },
+    memo,
+  );
 }
 
 interface DoneTrick {
