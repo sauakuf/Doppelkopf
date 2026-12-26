@@ -16,7 +16,41 @@ function playUntil(seed: number, stop: (s: GameState) => boolean, level: 'profi'
   return s;
 }
 
+/** Ein geteiltes Normalspiel von till, `played` Karten weit gespielt (ohne Ansagen). */
+function shared(hands: string[], dealer: Seat, played: string): GameState {
+  const config = { ...defaultConfig(dealer), rules: { ...DEFAULT_RULES, maxSchwein: 'wildsau' as const } };
+  let s = createGame(config, hands.map((h) => h.split(' ').map(parseCardId)));
+  while (s.phase === 'reservations') s = applyAction(s, { type: 'declare', seat: s.turn!, reservation: { type: 'gesund' } });
+  for (const card of played.split(' ').filter(Boolean)) s = applyAction(s, { type: 'play', seat: s.turn!, card });
+  return s;
+}
+
 describe('Gott', () => {
+  it('spielt nicht den Fuchs vor, wenn er dabei verloren geht (till)', () => {
+    const s = shared(
+      [
+        'pik-9-1 herz-9-2 karo-K-2 karo-B-1 herz-K-2 pik-K-2 karo-9-2 pik-9-2 herz-K-1 herz-A-2 herz-10-2 karo-A-1',
+        'karo-D-1 kreuz-9-2 karo-B-2 karo-9-1 karo-10-2 kreuz-10-2 herz-D-1 karo-10-1 pik-10-1 kreuz-10-1 kreuz-B-1 herz-B-1',
+        'pik-A-1 pik-10-2 karo-A-2 kreuz-K-2 kreuz-A-1 karo-K-1 herz-10-1 kreuz-B-2 kreuz-D-2 pik-D-2 pik-B-2 karo-D-2',
+        'herz-A-1 kreuz-9-1 kreuz-A-2 kreuz-D-1 pik-K-1 pik-B-1 pik-D-1 herz-9-1 pik-A-2 herz-D-2 herz-B-2 kreuz-K-1',
+      ], 3, '');
+    for (let i = 0; i < 6; i++) expect(botAction(s, 0, 'gott', createRng(i))).not.toMatchObject({ card: 'karo-A-1' });
+  });
+
+  it('sagt „keine 60“ nicht ohne Chance an (till: Schwein beim Gegner, Re kam auf 159 Augen)', () => {
+    let s = shared(
+      [
+        'karo-A-1 pik-K-2 kreuz-10-1 herz-9-1 kreuz-9-2 pik-D-1 herz-K-1 kreuz-10-2 kreuz-A-2 pik-A-2 pik-B-1 karo-A-2',
+        'pik-D-2 herz-10-1 kreuz-B-2 karo-10-1 herz-K-2 kreuz-9-1 pik-A-1 pik-10-1 kreuz-K-2 karo-D-1 pik-9-1 herz-D-2',
+        'kreuz-A-1 pik-9-2 pik-K-1 karo-B-2 pik-10-2 herz-10-2 kreuz-D-1 kreuz-K-1 karo-D-2 karo-9-2 herz-9-2 kreuz-B-1',
+        'herz-A-1 karo-10-2 kreuz-D-2 karo-K-1 herz-B-2 herz-A-2 karo-9-1 herz-D-1 herz-B-1 karo-K-2 karo-B-1 pik-B-2',
+      ], 3, 'karo-A-1 kreuz-B-2 karo-9-2');
+    s = applyAction(s, { type: 'announce', seat: 3, level: 'keine90' });
+    for (const card of 'karo-9-1 pik-D-1 karo-D-1 kreuz-D-1 herz-B-2 kreuz-A-1 herz-D-1 kreuz-A-2 kreuz-9-1'.split(' ')) s = applyAction(s, { type: 'play', seat: s.turn!, card });
+    expect(s.turn).toBe(3);
+    for (let i = 0; i < 6; i++) expect(botAction(s, 3, 'gott', createRng(i))!.type).toBe('play');
+  });
+
   it('spielt mit offenen Karten regelkonform zu Ende', () => {
     for (let seed = 1; seed <= 2; seed++) {
       const s = playUntil(seed, () => false, 'gott');

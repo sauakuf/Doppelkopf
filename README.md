@@ -449,8 +449,10 @@ Abstand jeder Stufe zur nächstschwächeren (Duplikat, neue Blätter, Punkte je 
 
 **Halbgott** (`botAction(…, 'gott')`, bis Dezember 2026 „Gott“; bei Skat heißt die Stufe weiter so, Stellschrauben in `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
 flachen Baumsuche über die echten Hände (4 Karten tief, danach Probespiel und die letzten 5 Stiche exakt), wählt Soli
-wie Profi, verwirft aber jedes, das mit den echten Karten verloren geht, und sagt an, wenn das offene Probespiel klar
-gewinnt. Gegen Profi: +0,34 ± 0,06 (1.200 Spiele). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
+wie Profi, verwirft aber jedes, das mit den echten Karten verloren geht. In seinen Probespielen macht jeder Fehler
+(`slips`: 20 % irgendeine erlaubte Karte), denn am Tisch kennen die anderen die Karten nicht. Re/Kontra sagt er an, wenn 70 %
+von 100 solchen Probespielen aufgehen, Absagen ab 90 %. Gegen die Fassung davor (ein fehlerfreies Probespiel je Ansage):
++0,38 ± 0,14 (212 Spiele), gegen Profi +0,29 ± 0,14 (186 Spiele). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
 spielte in 39 % der Spiele Solo und verlor deutlich (−0,42).
 
 Legeempfehlung (Tipp-Knopf): kommt standardmäßig von Profi (Einstellung „Tipps vom Computer ‚Profi‘“, aus: Schwer).

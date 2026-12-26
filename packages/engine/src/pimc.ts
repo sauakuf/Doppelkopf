@@ -1,4 +1,4 @@
-import { createRng, shuffle } from '@doppelkopf/core';
+import { createRng, pick, shuffle } from '@doppelkopf/core';
 import { type Card, cardId, createDeck, distinctFaces, eyes, sameCard, sameFace } from './cards.js';
 import { aloneParties, applyAction, bonnOpen, createGame, secondPikDameWins, legalReservations, tricksPerGame, trumpScheme } from './game.js';
 import { type Memo, solveEndgame } from './endgame.js';
@@ -240,8 +240,8 @@ const EXPLORE = 0.7;
  * Davor eine flache Baumsuche: Die nächsten `depth` Karten werden je Kandidat in `iters` Durchläufen gewählt
  * (UCB, jede Partei für sich), danach bewertet ein Probespiel mit exaktem Endspiel.
  */
-export function openHandsChoose(state: GameState, seat: Seat, candidates: Card[], iters: number, depth: number, opts: PimcOptions & { exactTricks: number }): Card {
-  const ctx = context(state, seat, opts);
+export function openHandsChoose(state: GameState, seat: Seat, candidates: Card[], iters: number, depth: number, opts: PimcOptions & { exactTricks: number }, slips?: Slips & { rng: () => number }): Card {
+  const ctx: Ctx = { ...context(state, seat, opts), slips };
   const deal = state.hands.map((h) => h.slice());
   const parties = partiesFor(state, deal);
   const world = withSampledSchweine(state, seat, deal);
@@ -348,6 +348,14 @@ function inferenceWeight(state: GameState, ctx: Ctx, deal: Card[][], parties: Pa
   return w;
 }
 
+/** Probespiele mit offenen Karten, in denen nicht jeder perfekt spielt. */
+export interface Slips {
+  /** So oft legt jemand irgendeine erlaubte Karte: Am Tisch kennt kaum einer alle Karten. */
+  chance: number;
+  /** So oft sonst `counterCard` statt der Faustregel. */
+  strong: number;
+}
+
 interface Ctx {
   scheme: TrumpScheme;
   unseen: Card[];
@@ -375,6 +383,8 @@ interface Ctx {
   spSolo: Specials;
   /** Probespiele eines Solos mit starker Gegenwehr (`counterCard`): Zufallszahlen dafür. Sonst gilt nur die Faustregel. */
   counter?: () => number;
+  /** Probespiele mit Fehlern (`openPlayoutSamples`): So oft legt jemand irgendeine erlaubte Karte. */
+  slips?: Slips & { rng: () => number };
 }
 
 interface ArmutKnowledge {
@@ -1107,6 +1117,11 @@ function policy(
   left: number,
 ): Card {
   if (legal.length === 1) return legal[0]!;
+  if (ctx.slips) {
+    const x = ctx.slips;
+    if (x.rng() < x.chance) return pick(legal, x.rng);
+    if (plays.length > 0 && x.rng() < x.strong) return counterCard(legal, plays, me, parties, ctx, opts, str, hands);
+  }
   if (ctx.counter) {
     const alone = isAlone(parties, parties[me]!);
     // Der Solist kennt seine drei Gegner als Gegner, sie sehen einander nicht in die Karten.
@@ -1263,9 +1278,10 @@ export function openPlayoutValue(state: GameState, seat: Seat, opts: PimcOptions
   return playout(state, context(state, seat, opts), state.hands, state.parties as Party[], seat, null);
 }
 
-/** Augen der Partei von `seat`, wenn das Spiel mit offenen Karten zu Ende gespielt wird. */
-export function openPlayoutEyes(state: GameState, seat: Seat): number {
-  return playoutRaw(state, context(state, seat, { special: 0 }), state.hands, state.parties as Party[], seat, null).eyes;
+/** Augen der Partei von `seat`, wenn das Spiel mit offenen Karten zu Ende gespielt wird: `samples`-mal mit Fehlern (`Slips`). */
+export function openPlayoutSamples(state: GameState, seat: Seat, samples: number, slips: Slips, rng: () => number): number[] {
+  const ctx = { ...context(state, seat, { special: 0 }), slips: { ...slips, rng } };
+  return Array.from({ length: samples }, () => playoutRaw(state, ctx, state.hands, state.parties as Party[], seat, null).eyes);
 }
 
 /** Solo-Gruppen mit ähnlicher Struktur (für die Kalibrierung der Schätzung). */
