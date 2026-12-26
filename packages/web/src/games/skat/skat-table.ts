@@ -38,6 +38,7 @@ import { isMoreRounds } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { type RematchWishes, fresh, passLeft } from '../rematch';
+import { newPartyId } from '../party-stats';
 
 const SKAT_TABLE_KEY = 'skat.table.v1';
 const BAUERN_TABLE_KEY = 'skat.bauern.v1';
@@ -194,6 +195,8 @@ export function loadSkatTable(): SkatTable | null {
 // ---------------------------------------------------------------------------
 
 export interface BauernTable extends RematchWishes {
+  /** Kennzeichen der Partie (fehlt bei Tischen aus älteren Versionen). */
+  id?: string;
   rules: BauernRules;
   level: BauernBotLevel;
   /** Vorgemerkte Stärke des Computers, gilt ab dem nächsten Geben. */
@@ -211,7 +214,7 @@ export const BAUERN_BOT_NAME = 'Herbert';
 
 export function newBauernTable(rules: BauernRules, level: BauernBotLevel, games: number, seed = randomSeed()): BauernTable {
   const dealer = (seed % 2) as BauernSeat;
-  return { rules, level, games, totals: [0, 0], history: [], seed, game: createBauernGame(defaultBauernConfig(dealer, rules), dealBauern(seed)) };
+  return { id: newPartyId(), rules, level, games, totals: [0, 0], history: [], seed, game: createBauernGame(defaultBauernConfig(dealer, rules), dealBauern(seed)) };
 }
 
 export const bauernFinished = (t: BauernTable) => t.games > 0 && t.history.length >= t.games;

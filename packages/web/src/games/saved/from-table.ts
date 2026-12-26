@@ -13,6 +13,8 @@ import type { SkatDeck } from '../skat/card-names';
 import { type BauernTable, type SkatTable, BAUERN_BOT_NAME } from '../skat/skat-table';
 import type { StTable } from '../stiche/st-table';
 import type { BauernStart, MauStart, RommeStart, SchafkopfStart, SchwimmenStart, SkatStart, StStart } from './hand';
+import type { PlayedRound } from '../../recent-games';
+import { textId } from '../../year';
 import type { GameHand, Move } from './types';
 
 /** Liste je Platz so drehen, dass `me` vorn steht. */
@@ -96,4 +98,13 @@ export function schwimmenHand(m: Match, me: number, deck: SkatDeck): GameHand<Sc
   // Leben vor diesem Spiel.
   const lives = m.players.map((p, i) => p.lives + (r.result!.losers.includes(i) ? 1 : 0));
   return hand('schwimmen', deck, me, m.players, { rules: m.rules, lives: turned(lives, me), dealer: seatOf(r.dealer, me, lives.length), deal: { ...r.deal, hands: turned(r.deal.hands, me) } }, actions);
+}
+
+/** Welche Runde welcher Partie gerade zu Ende ging, für „Letzte Spiele“ im Profil. */
+export const partyRound = (t: { id?: string; history: readonly unknown[] }): PlayedRound => ({ party: t.id, no: t.history.length + 1 });
+
+/** Skat hat kein Kennzeichen der Liste am Tisch: Das erste Blatt der Liste ist eins. */
+export function skatRound({ session: { games }, game }: SkatTable): PlayedRound {
+  const first = games[0]?.report ?? { initialHands: game.initialHands.map((h) => h.map(cardId)), initialSkat: game.initialSkat.map(cardId) };
+  return { party: textId(JSON.stringify([first.initialHands, first.initialSkat])), no: games.length + 1 };
 }

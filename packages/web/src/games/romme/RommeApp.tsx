@@ -1,6 +1,6 @@
 /** Rommé gegen Computer an diesem Gerät, mit eigener Kopfzeile und eigenem Spielstand. */
 import { AfterGame } from '../../components/AfterGame';
-import { rommeHand } from '../saved/from-table';
+import { rommeHand, partyRound } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
@@ -97,7 +97,7 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
             setTable(next);
             rememberRommeLevel(next);
           }}
-          after={<AfterGame hand={rommeHand(table, 0)} me={0} name={(p) => table.players[p]!.name} onRematch={rommeCanRematch(table) ? () => setTable(rommeNextGame(table, true)) : undefined} />}
+          after={<AfterGame hand={rommeHand(table, 0)} round={partyRound(table)} me={0} name={(p) => table.players[p]!.name} onRematch={rommeCanRematch(table) ? () => setTable(rommeNextGame(table, true)) : undefined} />}
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(rommePlayOn(table, n))} />}
         />
       )}

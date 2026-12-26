@@ -42,7 +42,21 @@ test('Letzte Spiele im Profil: Replay über dem Bericht, auf dem Hintergrund des
   await recent.scrollIntoViewIfNeeded();
   await fits(page);
   await shot(page, 'liste');
-  await recent.locator('.pf-game').click();
+  // Die nächste Runde gehört zum selben Spiel; seine Runden stehen darin zum Aufklappen.
+  await page.keyboard.press('Escape');
+  await playUntil(page, async () => (await next.isVisible()) && ((await save.isVisible()) || (await next.click(), false)));
+  await next.click();
+  await open();
+  const game = recent.getByRole('button', { name: /^Doppelkopf, 2 Runden/ });
+  await expect(game).toBeVisible();
+  await expect(recent.locator('.pf-game')).toHaveCount(1);
+  await game.click();
+  const rounds = recent.getByRole('list', { name: 'Runden' }).getByRole('button');
+  await expect(rounds).toHaveCount(2);
+  await rounds.last().scrollIntoViewIfNeeded();
+  await fits(page);
+  await shot(page, 'runden');
+  await rounds.first().click();
 
   const report = page.getByRole('dialog').last();
   await expect(report.locator('.big')).toHaveText(points);

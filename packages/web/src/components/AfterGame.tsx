@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameHand } from '../games/saved/types';
 import { Loading, lazyNamed } from '../lazy';
-import { keepRecent } from '../recent-games';
+import { type PlayedRound, keepRecent } from '../recent-games';
 import { RematchButton, type RematchProps } from './Rematch';
 import { SaveHandButton } from './SaveHand';
 
@@ -16,14 +16,14 @@ async function checked(hand: GameHand): Promise<GameHand> {
   });
 }
 
-/** `hand`: das eben beendete Spiel; null, wenn es sich nicht speichern und ansehen lässt (nicht mitgespielt, eingepasst). */
-export function AfterGame({ hand, ...rematch }: { hand: GameHand | null } & RematchProps) {
+/** `hand`: das eben beendete Spiel; null, wenn es sich nicht speichern und ansehen lässt (nicht mitgespielt, eingepasst). `round`: welche Runde der Partie es war. */
+export function AfterGame({ hand, round, ...rematch }: { hand: GameHand | null; round: PlayedRound } & RematchProps) {
   // Festgehalten beim Öffnen: Am Online-Tisch kann inzwischen schon das nächste Spiel laufen.
   const [shown, setShown] = useState<GameHand | null>(null);
   // Für „Letzte Spiele“ im Profil. Online kommt derselbe Stand öfter als neues Objekt an.
   const key = hand && JSON.stringify([hand.start, hand.actions.length]);
   useEffect(() => {
-    if (hand) keepRecent(hand);
+    if (hand) keepRecent(hand, round);
   }, [key]);
   return (
     <>

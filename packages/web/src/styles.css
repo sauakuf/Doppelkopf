@@ -1752,6 +1752,10 @@ button.ek-toast:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .pf-pick .ek-emblem { width: 64px; margin: 0; }
 .dialog .pf-pick button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 700; }
 .pf-recent { margin-top: 18px; }
+.pf-rounds { margin: 0; padding: 0 0 6px; list-style: none; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.dialog .pf-rounds button.pf-game.pf-game { min-height: 44px; }
+.pf-rounds .pf-game > .pf-no { flex: none; width: 31px; text-align: right; color: var(--muted); }
+.pf-rounds .pf-game > b:not(.pf-right) { flex: 1; font-weight: 400; }
 .pf-recent p { margin: 0; }
 .dialog.on-table .pf-recent { --well: var(--panel); }
 .pf-recent > button { margin-top: 8px; }

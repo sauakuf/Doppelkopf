@@ -1,6 +1,6 @@
 /** Mau-Mau online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { AfterGame } from '../../components/AfterGame';
-import { mauHand } from '../saved/from-table';
+import { mauHand, partyRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
@@ -115,7 +115,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematc
         lookPicker={watch.lookPicker}
         act={act}
         onNext={onNext}
-        after={<AfterGame hand={mauHand(t, me, prefs.deck)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={mauCanRematch(t) ? onRematch : undefined} />}
+        after={<AfterGame hand={mauHand(t, me, prefs.deck)} round={partyRound(t)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={mauCanRematch(t) ? onRematch : undefined} />}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         deck={prefs.deck}
         tips={!!t.tips}

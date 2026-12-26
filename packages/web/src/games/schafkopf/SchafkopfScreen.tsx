@@ -57,7 +57,7 @@ export function SchafkopfScreen({ table, setTable, paused, tempo, ...board }: { 
   };
   useBotLoop(table, waiting, moveOf, apply, (t) => kontraPause(t.game.actions, prefs.blockSeconds, botDelay(t.game) * tempo), slowTable);
   useLastCard(table, waiting, lastCard, apply);
-  return <SchafkopfBoard {...board} paused={paused} table={table} me={0} act={apply} onNext={() => setTable(nextGame(table))} after={<AfterGame hand={schafkopfHand(table, 0, board.deck)} me={0} name={(p) => table.session.players[p]!.name} onRematch={canRematch(table) ? () => setTable(nextGame(table, true)) : undefined} />} onMore={(n) => setTable(playOn(table, n))} onLevel={changeLevel} />;
+  return <SchafkopfBoard {...board} paused={paused} table={table} me={0} act={apply} onNext={() => setTable(nextGame(table))} after={<AfterGame hand={schafkopfHand(table, 0, board.deck)} round={{ party: table.id, no: table.session.games.length + 1 }} me={0} name={(p) => table.session.players[p]!.name} onRematch={canRematch(table) ? () => setTable(nextGame(table, true)) : undefined} />} onMore={(n) => setTable(playOn(table, n))} onLevel={changeLevel} />;
 }
 
 export interface BoardProps {

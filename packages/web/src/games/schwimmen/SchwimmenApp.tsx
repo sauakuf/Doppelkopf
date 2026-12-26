@@ -115,7 +115,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           paused={paused || onBreak || dialog !== null || setup}
           act={(a) => setM(applyAction(m, a))}
           onNext={() => setM(nextRound(m, randomSeed()))}
-          after={<AfterGame hand={schwimmenHand(m, 0, prefs.deck)} me={0} name={(p) => m.players[p]!.name} onRematch={canRematch(m) ? () => setM(rematchRound(m, randomSeed())) : undefined} />}
+          after={<AfterGame hand={schwimmenHand(m, 0, prefs.deck)} round={{ party: m.id, no: m.no }} me={0} name={(p) => m.players[p]!.name} onRematch={canRematch(m) ? () => setM(rematchRound(m, randomSeed())) : undefined} />}
           extra={out ? <button onClick={() => setM(fastForward(m))}>Bis zum Ende vorspulen</button> : m.winner !== null ? <button onClick={() => setDialog('setup')}>Neue Partie</button> : null}
         />
       )}

@@ -1,6 +1,6 @@
 /** „Stiche ansagen“ online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { AfterGame } from '../../components/AfterGame';
-import { stHand } from '../saved/from-table';
+import { stHand, partyRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import { type Action, MAX_PLAYERS, canRematch, matchFinished } from '@doppelkopf/stiche-engine';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
@@ -135,7 +135,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onRematc
         lookPicker={watch.lookPicker}
         act={act}
         onNext={onNext}
-        after={<AfterGame hand={stHand(t, me)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={canRematch(t) ? onRematch : undefined} />}
+        after={<AfterGame hand={stHand(t, me)} round={partyRound(t)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={canRematch(t) ? onRematch : undefined} />}
         onSheet={() => setOpen('sheet')}
         nextLabel={!matchFinished(t) && ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         end={me >= 0 && <PlayOn compact players={t.players} me={me} more={t.more} games={MORE_GAMES} onMore={onMore} />}
