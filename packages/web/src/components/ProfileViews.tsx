@@ -237,7 +237,7 @@ function Vitrine({ d }: { d: ProfileData }) {
 
 // ---------- Spielzettel ----------
 
-const GROUP_OF: Partial<Record<ProfileGame, string>> = { doppelkopf: 'Doppelkopf', skat: 'Skat' };
+const GROUP_OF: Partial<Record<ProfileGame, string>> = { doppelkopf: 'Doppelkopf', skat: 'Skat', dog: 'Dog' };
 
 function Zettel({ d }: { d: ProfileData }) {
   const games = played(d);

@@ -36,7 +36,7 @@ export function dogParty(t: DogState & { standIns?: number[]; place?: number[] }
     return c;
   });
   const results = t.players.map((_, i) => (won.includes(i) ? 'gewonnen' : `${goal[i]} im Ziel`));
-  return { id: t.counts && t.id, keys: partyKeys(t.players, me, standIns, (i) => t.players[i]!.level), games: done ? 1 : 0, results, done, tally };
+  return { id: t.counts && t.id, keys: partyKeys(t.players, me, standIns, (i) => t.players[i]!.level), games: done ? 1 : 0, results, done, tally, dog: true };
 }
 
 const COLUMNS: StatColumn[] = [
