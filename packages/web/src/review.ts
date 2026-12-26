@@ -2,10 +2,15 @@ import { type AnnouncementReview, type ArmutReview, type CardId, type GameState,
 import { SOLO_LABEL, SUIT_NAME, announcementLabel } from './labels';
 import { formatPoints } from './points';
 
+/** Teure Karte mit dem Text, was die andere gebracht hätte (`gainText`). */
+export interface CardTip extends PlayReview {
+  gain: string;
+}
+
 /** Ergebnis von „Was hätte ich besser spielen können?“: teure Karten, die Spielwahl (Solo oder kein Solo), die Rückgabe bei der Armut und die Ansagen. */
 export interface GameReview {
   /** Eigene Karten, die klar Spielpunkte gekostet haben (aus der Genauigkeit). */
-  plays: PlayReview[];
+  plays: CardTip[];
   choice: ReservationReview | null;
   /** null, wenn der Spieler keine Armut mitgenommen hat. */
   armut: ArmutReview | null;

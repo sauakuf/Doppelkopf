@@ -39,6 +39,43 @@ export const REFERENCES: { level: BotLevel; share: number; loss: number }[] = [
   { level: 'leicht', share: 0.76, loss: 1.5 },
 ];
 
+/** Tatsächliches Spielende aus Sicht der eigenen Partei: ihre Augen und wie viele sie zum Sieg brauchte. */
+export interface EndEyes {
+  eyes: number;
+  goal: number;
+}
+
+/** Welche Stufe erreicht man mit `to` statt `from` Augen? Genannt wird die höchste. */
+function reached({ goal }: EndEyes, from: number, to: number): string {
+  const steps: [number, string][] = [
+    [30, 'das wäre nicht mehr unter 30'],
+    [60, 'das wäre nicht mehr unter 60'],
+    [90, 'das wäre nicht mehr unter 90'],
+    [151, 'das wäre keine 90'],
+    [181, 'das wäre keine 60'],
+    [211, 'das wäre keine 30'],
+    [goal, 'das würde zum Sieg reichen'],
+  ];
+  const step = steps.filter(([n]) => from < n && to >= n).sort((a, b) => a[0] - b[0]).at(-1);
+  return step ? `, ${step[1]}` : '';
+}
+
+const comma = (v: number) => v.toFixed(1).replace('.', ',');
+
+/** Was die Karte des Meisters im Schnitt gebracht hätte, z. B. „im Schnitt 15 Punkte mehr, statt 140 also etwa 155, das wäre keine 90“.
+ * „Punkte“ sind die Augen, wie bei den Parteien in der Abrechnung; die der Wertung heißen immer „Spielpunkte“. */
+export function gainText(x: MasterCompare, end: EndEyes): string {
+  if (x.loss === null || x.eyes === null) return 'nicht zu schätzen';
+  const more = Math.min(Math.round(x.eyes), 240 - end.eyes);
+  const good = asGoodAsMaster(x);
+  const eyes = `im Schnitt ${Math.abs(more)} ${Math.abs(more) === 1 ? 'Punkt' : 'Punkte'} ${more < 0 ? 'weniger' : 'mehr'}`;
+  if (good) return more ? `gleich gut, ${eyes}` : 'gleich gut';
+  if (more < 1) return `${more ? eyes : 'kaum mehr Punkte'}, aber öfter Sonderpunkte oder eine Gewinnstufe (etwa ${comma(x.loss)} Spielpunkte)`;
+  // Kostet die Karte viel mehr, als die Augen vermuten lassen, liegt es an Sonderpunkten oder daran, dass es knapp war.
+  const extra = more < 4 * x.loss ? `, dazu öfter Sonderpunkte oder eine Gewinnstufe (etwa ${comma(x.loss)} Spielpunkte)` : '';
+  return `${eyes}, statt ${end.eyes} also etwa ${end.eyes + more}${reached(end, end.eyes, end.eyes + more)}${extra}`;
+}
+
 /** `moves`: alle Karten mit einer Wahl; `cards`: alle Karten des Spielers. */
 export function summarize(moves: readonly MasterCompare[], cards: number): GameAccuracy {
   return {
@@ -56,7 +93,8 @@ const NOTHING: Accuracy = { cards: 0, choices: 0, same: 0, good: 0, lost: 0 };
 export const combine = (games: readonly Accuracy[]): Accuracy =>
   games.reduce((a, g) => ({ cards: a.cards + g.cards, choices: a.choices + g.choices, same: a.same + g.same, good: a.good + g.good, lost: a.lost + g.lost }), NOTHING);
 
-const KEY = 'doppelkopf.accuracy.v1';
+/** v2: mit Augen je Karte. */
+const KEY = 'doppelkopf.accuracy.v2';
 /** So viele Spiele bleiben gemerkt, genug für eine lange Partie. */
 const KEEP = 80;
 

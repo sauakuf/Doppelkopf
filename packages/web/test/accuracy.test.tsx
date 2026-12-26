@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { type MasterCompare, type SessionState, applyAction, createReport, simpleBotAction, type Seat, replayReport, cardId } from '@doppelkopf/engine';
-import { type GameAccuracy, REFERENCES, combine, gameKey, ratedGames, summarize } from '../src/accuracy';
+import { type GameAccuracy, REFERENCES, combine, gainText, gameKey, ratedGames, summarize } from '../src/accuracy';
 import { AccuracyLine, SessionAccuracyView } from '../src/components/Accuracy';
 import { actorOf, newTable } from '../src/useTable';
 
 const plain = (el: React.ReactElement) => renderToStaticMarkup(el).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-const text = (score: GameAccuracy | null | undefined) => plain(<AccuracyLine score={score} onShow={() => {}} />);
-const same: MasterCompare = { trick: 1, played: 'pik-9-1', best: null, loss: 0 };
-const other = (trick: number, loss: number | null): MasterCompare => ({ trick, played: 'pik-A-1', best: 'herz-10-1', loss });
+const text = (score: GameAccuracy | null | undefined) => plain(<AccuracyLine score={score} end={{ eyes: 140, goal: 121 }} onShow={() => {}} />);
+const same: MasterCompare = { trick: 1, played: 'pik-9-1', best: null, loss: 0, eyes: 0 };
+const other = (trick: number, loss: number | null, eyes = loss === null ? null : loss * 20): MasterCompare => ({ trick, played: 'pik-A-1', best: 'herz-10-1', loss, eyes });
 
 describe('Genauigkeit in der Abrechnung', () => {
   it('zählt von allen Karten, Karten ohne Wahl und gleich gute zählen mit', () => {
@@ -16,15 +16,15 @@ describe('Genauigkeit in der Abrechnung', () => {
     expect(a).toMatchObject({ cards: 12, choices: 5, same: 2, good: 10 });
     const t = text(a);
     expect(t).toContain('Genauigkeit: 83 % (10 von 12 Karten so gut wie der Meister)');
-    expect(t).toContain('Etwa 1,2 Spielpunkte schlechter als der Meister, im Schnitt 0,10 je Karte');
+    expect(t).toContain('Etwa 24 Punkte und 1,2 Spielpunkte weniger als mit den Karten des Meisters');
     expect(t).toContain('Was der Meister anders gespielt hätte: 3 Karten, davon 1 gleich gut');
-    expect(t).toContain('Stich 5: Herz 10 statt Pik Ass (kostet etwa 0,9)');
-    expect(t).toContain('Stich 8: Herz 10 statt Pik Ass (gleich gut)');
+    expect(t).toContain('Stich 5: Herz 10 statt Pik Ass im Schnitt 18 Punkte mehr, statt 140 also etwa 158, das wäre keine 90');
+    expect(t).toContain('Stich 8: Herz 10 statt Pik Ass gleich gut');
   });
   it('nicht schätzbare Karten zählen nicht als gleich gut', () => {
     const a = summarize([other(2, null)], 12);
     expect(a.good).toBe(11);
-    expect(text(a)).toContain('(nicht zu schätzen)');
+    expect(text(a)).toContain('nicht zu schätzen');
   });
   it('ohne Abweichung keine Liste', () => {
     const t = text(summarize([same], 12));
@@ -35,6 +35,26 @@ describe('Genauigkeit in der Abrechnung', () => {
   it('sagt, dass gerechnet wird, und zeigt ohne Ergebnis nichts', () => {
     expect(text(undefined)).toContain('Genauigkeit wird gerechnet …');
     expect(text(null).trim()).toBe('');
+  });
+});
+
+describe('Was die andere Karte gebracht hätte', () => {
+  const gain = (eyes: number, loss: number, end: number, goal = 121) => gainText(other(3, loss, eyes), { eyes: end, goal });
+  it('rechnet auf das Endergebnis und nennt nur erreichte Stufen', () => {
+    expect(gain(15, 1, 140)).toBe('im Schnitt 15 Punkte mehr, statt 140 also etwa 155, das wäre keine 90');
+    expect(gain(10, 1, 140)).toBe('im Schnitt 10 Punkte mehr, statt 140 also etwa 150');
+    expect(gain(12, 1, 112)).toBe('im Schnitt 12 Punkte mehr, statt 112 also etwa 124, das würde zum Sieg reichen');
+    expect(gain(12, 1, 80)).toBe('im Schnitt 12 Punkte mehr, statt 80 also etwa 92, das wäre nicht mehr unter 90');
+    // Eigene Absage „keine 90“: 151 ist zugleich die Gewinngrenze.
+    expect(gain(12, 1, 145, 151)).toContain('das würde zum Sieg reichen');
+    expect(gain(20, 1, 232)).toContain('im Schnitt 8 Punkte mehr, statt 232 also etwa 240');
+  });
+  it('erklärt Karten, die Spielpunkte kosten, aber kaum Augen', () => {
+    expect(gain(-2, 0.5, 140)).toBe('im Schnitt 2 Punkte weniger, aber öfter Sonderpunkte oder eine Gewinnstufe (etwa 0,5 Spielpunkte)');
+    expect(gain(-0.3, 0.5, 140)).toBe('kaum mehr Punkte, aber öfter Sonderpunkte oder eine Gewinnstufe (etwa 0,5 Spielpunkte)');
+    expect(gain(1, 0.8, 140)).toBe('im Schnitt 1 Punkt mehr, statt 140 also etwa 141, dazu öfter Sonderpunkte oder eine Gewinnstufe (etwa 0,8 Spielpunkte)');
+    expect(gain(3, 0.01, 140)).toBe('gleich gut, im Schnitt 3 Punkte mehr');
+    expect(gain(0, 0, 140)).toBe('gleich gut');
   });
 });
 

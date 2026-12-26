@@ -62,6 +62,8 @@ export interface MasterCompare {
    * sich nicht schätzen (falsch bedient, Abstechen mit einem höheren Schwein).
    */
   loss: number | null;
+  /** So viele Augen mehr hätte die eigene Partei mit der Karte des Meisters im Schnitt am Ende (auch negativ); 0 bei gleicher Karte, null wie `loss`. */
+  eyes: number | null;
 }
 
 /** Unter so vielen Spielpunkten gilt eine andere Karte als gleich gut (oft kostet sie genau nichts, etwa mit lauter sicheren Stichen auf der Hand). */
@@ -73,7 +75,7 @@ export const asGoodAsMaster = (x: MasterCompare): boolean => !x.best || (x.loss 
 /** Hätte der Computer „Meister“ (`profi`) diese Karte auch gelegt, und was kostet sie? Nur mit dem Wissen des Spielers in dem Moment. */
 export function compareWithMaster({ state, card }: ChoiceMove, seat: Seat): MasterCompare {
   const played = parseCardId(card);
-  const same: MasterCompare = { trick: state.tricks.length + 1, played: card, best: null, loss: 0 };
+  const same: MasterCompare = { trick: state.tricks.length + 1, played: card, best: null, loss: 0, eyes: 0 };
   let best: Card | null = null;
   for (let i = 0; i < MASTER_TRIES; i++) {
     const c = masterCard(state, seat, createRng(4711 + i));
@@ -81,16 +83,17 @@ export function compareWithMaster({ state, card }: ChoiceMove, seat: Seat): Mast
     if (sameFace(c, played)) return same;
     best ??= c;
   }
-  return { ...same, best: cardId(best!), loss: pointsLost(state, seat, best!, played) };
+  return { ...same, best: cardId(best!), ...costOf(state, seat, best!, played) };
 }
 
-function pointsLost(state: GameState, seat: Seat, best: Card, played: Card): number | null {
+function costOf(state: GameState, seat: Seat, best: Card, played: Card): Pick<MasterCompare, 'loss' | 'eyes'> {
+  const unknown = { loss: null, eyes: null };
   // Abstechen mit einem höheren Schwein und falsch Bedienen kann die Vorausschau nicht bewerten.
   const legal = legalPlays(state);
-  if (!legal.some((c) => sameFace(c, played)) || legal.some((c) => pigActivation(state, seat, c) === 'activate')) return null;
+  if (!legal.some((c) => sameFace(c, played)) || legal.some((c) => pigActivation(state, seat, c) === 'activate')) return unknown;
   const view = visibleSchweine(state, seat);
   const exactTricks = profiExactTricks(view);
   const samples = exactTricks > EXACT_TRICKS ? DEEP_SAMPLES : LOSS_SAMPLES;
   const r = pimcPoints(view, seat, [best, played], samples, createRng(815), { ...lookaheadOptions(), exactTricks, maxWork: DEEP_WORK, inference: PROFI_TUNING.search.inference, plan: true });
-  return r ? Math.max(0, r.points[0]! - r.points[1]!) * (state.config.bock ? 2 : 1) : null;
+  return r ? { loss: Math.max(0, r.points[0]! - r.points[1]!) * (state.config.bock ? 2 : 1), eyes: r.eyes[0]! - r.eyes[1]! } : unknown;
 }

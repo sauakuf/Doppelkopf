@@ -4,7 +4,7 @@ import { AnnounceLine } from './AnnounceLine';
 import { ArmutLine } from './ArmutLine';
 import { Badges } from './Seats';
 import { POS, cardSrc } from '../table-info';
-import { type GameReview, announceGain, announceMain, choiceGain, choiceMain } from '../review';
+import { type CardTip, type GameReview, announceGain, announceMain, choiceGain, choiceMain } from '../review';
 import { Check } from './Field';
 
 /** Wartezeiten beim automatischen Abspielen (till): je Karte, und nach der letzten Karte eines Stichs (auch vor dem ersten Stich einer Armut). */
@@ -43,14 +43,13 @@ export function tipStep(game: GameState, seat: number, trick: number): number {
 
 /** Text eines Analyse-Tipps, wie im Spielbericht. */
 const reviewMain = (x: PlayReview) => `${cardLabel(parseCardId(x.played))} gelegt, besser ${cardLabel(parseCardId(x.best))}`;
-const reviewGain = (x: PlayReview) => `(im Schnitt etwa ${x.loss.toFixed(1).replace('.', ',')} Spielpunkte mehr)`;
-const reviewText = (x: PlayReview) => `${reviewMain(x)} ${reviewGain(x)}`;
+const reviewText = (x: CardTip) => `${reviewMain(x)}: ${x.gain}`;
 
-/** Tipptext zum Anzeigen: Passt er nicht in eine Zeile, rutscht die Klammer geschlossen in die nächste. */
-export function ReviewLine({ x }: { x: PlayReview }) {
+/** Tipptext zum Anzeigen. */
+export function ReviewLine({ x }: { x: CardTip }) {
   return (
     <>
-      <b>Stich {x.trick}:</b> {reviewMain(x)} <span className="nowrap">{reviewGain(x)}</span>
+      <b>Stich {x.trick}:</b> {reviewMain(x)}: {x.gain}
     </>
   );
 }
@@ -107,7 +106,7 @@ export function Replay({
   const [playing, setPlaying] = useState(start < 0 && !inline);
   // Tipp-Stellen: Zwischenstand vor der Karte → Tipp.
   const tipAt = useMemo(() => {
-    const m = new Map<number, PlayReview>();
+    const m = new Map<number, CardTip>();
     for (const x of tips?.review?.plays ?? []) {
       const i = tipStep(game, human, x.trick);
       if (i >= 0) m.set(i, x);
