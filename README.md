@@ -539,7 +539,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   waren wie die von „Meister“ (`profi`) mit demselben Wissen, gezählt nur über Karten mit einer Wahl (`goodChoices`). Als so gut zählen dieselbe
   Karte (je Stelle wird er bis zu dreimal gefragt, weil er bei fast gleich guten Karten schwankt) und Karten, die unter 0,05
   Spielpunkte kosten (`asGoodAsMaster`). Dazu, wie viele Punkte (Augen) die andere Karte im Schnitt
-  mehr gebracht hätte, auf das tatsächliche Endergebnis gerechnet (`gainText`), und die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
+  mehr gebracht hätte, und ob das vom tatsächlichen Endergebnis aus eine Stufe wie „keine 90“ erreicht (`gainText`), und die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
   über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98; in den letzten fünf Stichen wie beim Meister genau, mit höchstens 160 Verteilungen) und jede Abweichung mit Sprung ins
   Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
   alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
