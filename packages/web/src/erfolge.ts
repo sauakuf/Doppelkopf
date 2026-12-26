@@ -56,6 +56,15 @@ const tiers = (...ns: number[]) => ({ from: (first: Rarity) => ns.map((n, i) => 
 
 const KLAPPE = ['„Keine 90“', '„Keine 60“', '„Keine 30“', '„Schwarz“', '„Schwarz“ im Solo'];
 
+/** Eigene Schweine: ab wie vielen welche Karte erreicht ist. Zum Anpassen nur die Zahl ändern. */
+const SCHWEINE = [
+  ['schwein', 'Schwein', 'Ein eigenes', 5, 'common'],
+  ['superschwein', 'Superschwein', 'Ein eigenes', 1, 'rare'],
+  ['hyperschwein', 'Hyperschwein', 'Ein eigenes', 1, 'epic'],
+  ['wildsau-gehabt', 'Wildsau', 'Eine eigene', 1, 'legendary'],
+] as const;
+const STUFE_DARUNTER = 'Es zählt, sobald die Stufe im Spiel gilt. Bauen die Stufen aufeinander auf, musst du dafür die erste Karte der Stufe darunter im selben Stich abstechen.';
+
 export const ERFOLGE: readonly Erfolg[] = [
   { id: 'treibjagd', name: 'Treibjagd', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Fuchs in einem Spiel gefangen' : `${n} Füchse in einem Spiel gefangen`), value: best('fuechse'), tiers: tiers(1, 2, 3, 5, 7).from('common') },
   { id: 'jaeger', name: 'Jäger', group: 'Doppelkopf', text: times('Beide Füchse in einer Runde', 'gefangen'), value: count('beideFuechse'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
@@ -65,8 +74,9 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'solist', name: 'Solist', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Ein Solo gewonnen' : `${n} Soli in einem Spiel gewonnen`), value: best('solist'), tiers: tiers(1, 2, 3, 4, 5).from('common') },
   { id: 'eiskalt', name: 'Eiskalt', group: 'Doppelkopf', hidden: true, text: times('Ein Solo mit genau 121 Augen', 'gewonnen'), value: count('eiskalt'), tiers: tiers(1, 3, 10).from('rare') },
   { id: 'doppelkopf', name: 'Doppelkopf!', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Stich mit mindestens 40 Augen geholt' : `${n} Stiche mit mindestens 40 Augen geholt`), value: count('doppelkopf'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
-  { id: 'schwein', name: 'Schwein gehabt!', group: 'Doppelkopf', text: times('Mit einem eigenen Schwein', 'gewonnen'), value: count('schwein'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
+  ...SCHWEINE.map(([id, pig, own, n, rarity]): Erfolg => ({ id, name: `${pig} gehabt`, group: 'Doppelkopf', text: times(`${own} ${pig}`, 'gehabt'), value: count(id), tiers: [[n, rarity]], ...(id !== 'schwein' && { note: STUFE_DARUNTER }) })),
   { id: 'wildsau', name: 'Wildsau', group: 'Doppelkopf', hidden: true, text: times('Alle vier Schweinestufen in einer Runde', 'erlebt'), value: count('wildsau'), tiers: tiers(1, 3).from('epic') },
+  { id: 'gans', name: 'Fuchs, du hast die Gans gestohlen', group: 'Doppelkopf', hidden: true, text: times('Den letzten Stich mit dem eigenen Fuchs', 'geholt'), value: count('gans'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'solosammler', name: 'Solosammler', group: 'Doppelkopf', text: (n) => (n === 18 ? 'Jede Soloart gewonnen, auch die seltenen' : n === 12 ? '12 verschiedene Soloarten gewonnen, so viele wie in den Hausregeln' : `${n} verschiedene Soloarten gewonnen`), value: size('soli'), tiers: tiers(3, 6, 9, 12, 18).from('common') },
   { id: 'meisterkoch', name: 'Meisterkoch', group: 'Doppelkopf', text: times('Einen Köhler', 'gewonnen'), value: count('koehler'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'stille-wasser', name: 'Stille Wasser', group: 'Doppelkopf', hidden: true, text: times('Eine stille Hochzeit', 'gewonnen'), value: count('stille'), tiers: tiers(1, 5, 20).from('rare') },
