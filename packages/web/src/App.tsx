@@ -58,6 +58,7 @@ const SchwimmenApp = lazyNamed(() => import('./games/schwimmen/SchwimmenApp'), '
 const SchwimmenOnlineHost = lazyNamed(() => import('./games/schwimmen/SchwimmenOnline'), 'SchwimmenOnlineHost');
 const RommeApp = lazyNamed(() => import('./games/romme/RommeApp'), 'RommeApp');
 const DogApp = lazyNamed(() => import('./games/dog/DogApp'), 'DogApp');
+const DogOnlineHost = lazyNamed(() => import('./games/dog/DogOnline'), 'DogOnlineHost');
 const RommeOnlineHost = lazyNamed(() => import('./games/romme/RommeOnline'), 'RommeOnlineHost');
 
 export default function App() {
@@ -182,7 +183,7 @@ export default function App() {
       ) : game === 'romme' && !online ? (
         <RommeApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'dog' && !online ? (
-        <DogApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} />
+        <DogApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
         <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
@@ -199,6 +200,8 @@ export default function App() {
         <SchwimmenOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' && online.game === 'romme' ? (
         <RommeOnlineHost s={online} onLeave={leaveOnline} />
+      ) : online?.kind === 'host' && online.game === 'dog' ? (
+        <DogOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' ? (
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} />
       ) : online?.kind === 'client' ? (
@@ -290,7 +293,7 @@ export default function App() {
       )}
       {onlineOpen && (
         <OnlineStart
-          game={game === 'doppelkopf' || game === 'dog' ? undefined : game}
+          game={game === 'doppelkopf' ? undefined : game}
           onClose={() => setOnlineOpen(false)}
           onReady={(o) => {
             setOnline(o);

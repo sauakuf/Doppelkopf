@@ -64,7 +64,7 @@ enthält nur Regeln, keine Runden, Plätze oder Computer. Mit Spielerkonto gehen
 
 **Zeitlimit, Tipps und Revanche in den Spielen neben Doppelkopf**: Online stellt der Gastgeber im Warteraum ein Zeitlimit je Zug
 ein (`games/table-extras.ts`, `moveTime`, Standard aus). Danach zieht der Computer einmal (`TableHost.onTimeout`), sagt für einen
-Menschen aber nie Kontra; allein gegen Computer läuft keine Uhr. „💡 Tipp“ gibt es auch in Bauernskat, Mau-Mau, Schwimmen und Rommé
+Menschen aber nie Kontra; allein gegen Computer läuft keine Uhr. „💡 Tipp“ gibt es auch in Bauernskat, Mau-Mau, Schwimmen, Rommé und Dog
 (`games/TipBar.tsx`), nur mit Tischwissen. Die Hausregel Revanche (aus; `rematch` in den Regeln jedes Spiels) gibt nach dem Spiel
 dieselben Karten noch einmal, jedem das Blatt seines rechten Nachbarn; online müssen alle Menschen zustimmen
 (`TableHost.wishRematch`). Sie zählt als nächstes Spiel, bei „Stiche ansagen“ als zusätzliches. In Mau-Mau, Rommé und Schwimmen wird der
@@ -107,7 +107,7 @@ Computer (`bot.ts`, unter 1 ms je Zug): Mittel gewinnt gegen Leicht zu zweit 78,
 die noch möglichen Karten und wartet auf „alles in einem Zug“: gegen Mittel zu zweit 53,9 ± 0,9 %, gegen drei Mittlere 26,0 ± 0,7 % und
 2,7 ± 0,5 Minuspunkte je Spiel weniger. Messen: `PLAYERS=3 npx vite-node scripts/romme-arena.ts schwer mittel 400 0`.
 
-**Dog** (zu zweit bis zu sechst, bisher nur gegen Computer): Brettspiel wie Mensch ärgere Dich nicht mit Karten statt Würfel, alles in
+**Dog** (zu zweit bis zu sechst, gegen Computer oder online): Brettspiel wie Mensch ärgere Dich nicht mit Karten statt Würfel, alles in
 `packages/web/src/games/dog`. Zwei Blätter mit 52 Karten und sechs Joker (Karten aus `romme/melds.ts`). `engine.ts` hat die Regeln als
 reine Funktionen, nach der [Anleitung von Schmidt](https://www.schmidtspiele.de/files/Produkte/4/49201%20-%20DOG%C2%AE/49201_DOG_DE-FR-IT-GB.pdf):
 zu viert spielen die Gegenübersitzenden zusammen, zu zweit, dritt und fünft jeder für sich mit fünf Figuren. Eigene Festlegungen, weil die
@@ -116,6 +116,11 @@ abschaltbar jeder für sich. Bei der 7 zieht jede Figur höchstens einmal. `boar
 aus, `DogBoardView.tsx` zeichnet es als SVG.
 Computer (`bot.ts`, nur mit Tischwissen): Mittel gewinnt gegen Leicht alle 60 Partien zu viert, Schwer gegen Mittel zu viert in Paaren
 75,0 ± 4,8 % (gleich stark: 50 %) und zu sechst 40,0 ± 7,7 % (33 %). Messen: `npx vite-node scripts/dog-arena.ts schwer mittel 4 80 paare`.
+Online (`online.ts`, `DogOnline.tsx`) ist bei Dog als einzigem Spiel Teilnehmer nicht gleich Platz: `place` sagt je Teilnehmer, wo er sitzt,
+damit im Warteraum wählbar ist, wer mit wem spielt (`mate`, auch ein Computer; steht mit `teams` in den Regeln des Stammtischs). Für fremde
+Karten, den Stapel und noch verdeckt weitergegebene Karten schickt der Tisch nur `HIDDEN`; Computer und Tipp mischen deshalb alles, was nicht
+auf der eigenen Hand oder in der Ablage liegt (`unseen`). Weitergegeben wird gleichzeitig. Am Stammtisch zählt jede Partie einzeln wie bei
+Schwimmen, Partner gewinnen beide. Wer auf einen Computerplatz wartet, steigt schon beim nächsten Geben mitten in der Partie ein (`dealOf`).
 
 **Rechnen im Hintergrund:** Die stärkste Stufe von Bauernskat, Mau-Mau, Schwimmen und „Stiche ansagen“ rechnet im Web Worker
 (`games/computer-move.ts`: `isSlowTable`, `runComputerMove`; Aufruf über `computerMove` in `bot-client.ts`), damit der Tisch nicht

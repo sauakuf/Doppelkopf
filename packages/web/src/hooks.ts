@@ -35,7 +35,7 @@ export function useNudge(step: unknown, seconds: number, prefs: Pick<Prefs, 'rem
 }
 
 /** So viele Menschen braucht ein Tisch ohne Computer. */
-const LOBBY_MIN = { doppelkopf: 4, skat: 3, bauernskat: 2, schafkopf: 4, maumau: 2, stiche: 3, schwimmen: 2, romme: 2 } as const;
+const LOBBY_MIN = { doppelkopf: 4, skat: 3, bauernskat: 2, schafkopf: 4, maumau: 2, stiche: 3, schwimmen: 2, romme: 2, dog: 2 } as const;
 
 /**
  * Warteraum: Erinnerungssignal, sobald genug Menschen für das Spiel da sind, und bei jedem weiteren.

@@ -1,5 +1,5 @@
 /** Dog gegen den Computer, mit eigener Kopfzeile; „Spiel wechseln“ führt zur Auswahl. */
-import { useContext, useEffect, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
@@ -20,7 +20,26 @@ import './dog.css';
 
 const RULES_SEEN = 'dog.rules.v1';
 
-export function DogApp({ onSwitch, paused }: { onSwitch: () => void; paused: boolean }) {
+/** Kopfzeile und Rahmen, auch für den Online-Tisch. */
+export function Frame({ notes, tools, menu, children }: { /** Links: Stand oder Hinweise. */ notes?: ReactNode; tools: ReactNode; menu: ReactNode; children: ReactNode }) {
+  const [{ cardSize }] = useSkatPrefs();
+  return (
+    <div className="app skat-app" data-cards={cardSize}>
+      <header className="bar">
+        <h1>Dog</h1>
+        <div className="info">{notes}</div>
+        <div className="tools">
+          {tools}
+          <MuteButton />
+          <GearMenu>{menu}</GearMenu>
+        </div>
+      </header>
+      {children}
+    </div>
+  );
+}
+
+export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; paused: boolean; onOnline: () => void }) {
   const [prefs] = useSkatPrefs();
   const appPrefs = useContext(PrefsCtx);
   const speaking = useSpeaking();
@@ -33,23 +52,25 @@ export function DogApp({ onSwitch, paused }: { onSwitch: () => void; paused: boo
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(s, wait || (appPrefs.speech && appPrefs.speechWait && speaking), botMove, (a) => s && setS(applyAction(s, a)), (x) => botDelay(x) * TEMPO_FACTOR[prefs.tempo]);
   return (
-    <div className="app skat-app" data-cards={prefs.cardSize}>
-      <header className="bar">
-        <h1>Dog</h1>
-        <div className="info">{s && s.phase !== 'finished' && <span>{s.round}. Geben</span>}</div>
-        <div className="tools">
+    <Frame
+      notes={s && s.phase !== 'finished' && <span>{s.round}. Geben</span>}
+      tools={
+        <>
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {pauseButton}
-          <MuteButton />
-          <GearMenu>
-            <button onClick={() => setDialog('settings')}>Einstellungen</button>
-            <button onClick={() => setDialog('setup')}>Neue Partie</button>
-            <StammtischButton />
-            <ErfolgeButton />
-            <button onClick={() => setDialog('rules')}>Regeln lernen</button>
-          </GearMenu>
-        </div>
-      </header>
+        </>
+      }
+      menu={
+        <>
+          <button onClick={() => setDialog('settings')}>Einstellungen</button>
+          <button onClick={() => setDialog('setup')}>Neue Partie</button>
+          <button onClick={onOnline}>Online spielen</button>
+          <StammtischButton />
+          <ErfolgeButton />
+          <button onClick={() => setDialog('rules')}>Regeln lernen</button>
+        </>
+      }
+    >
       {s && (
         <DogBoard
           s={s}
@@ -86,6 +107,6 @@ export function DogApp({ onSwitch, paused }: { onSwitch: () => void; paused: boo
         />
       )}
       {dialog === 'settings' && <GameSettingsDialog game="dog" onClose={() => setDialog(null)} />}
-    </div>
+    </Frame>
   );
 }

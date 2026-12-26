@@ -46,11 +46,16 @@ export function logLine(s: DogState, e: LogEntry, me: number): Line | null {
   }
 }
 
+/** Neue Einträge: Die Liste ist hinten gewachsen und vorn vielleicht gekürzt. Online kommt sie jedes Mal als Kopie an. */
+function freshLog(now: readonly LogEntry[], old: readonly LogEntry[]): LogEntry[] {
+  const [a, b] = [old, now].map((l) => l.map((e) => JSON.stringify(e)));
+  const cut = a!.findIndex((_, i) => a!.slice(i).every((e, k) => e === b![k]));
+  return cut < 0 ? [...now] : now.slice(a!.length - cut);
+}
+
 /** Was seit dem Stand `before` passiert ist, zum Vorlesen. */
 export function dogNews(s: DogState, before: DogState | null, me: number): NewsLine[] {
-  const last = before?.log[before.log.length - 1];
-  const from = last ? s.log.lastIndexOf(last) + 1 : 0;
-  const out = s.log.slice(from).flatMap((e): NewsLine[] => {
+  const out = freshLog(s.log, before?.log ?? []).flatMap((e): NewsLine[] => {
     const l = logLine(s, e, me);
     return l ? [{ kind: 'seat' in e && e.seat === me ? 'own-card' : 'info', text: `${l.who ? `${l.who}: ` : ''}${l.text}.` }] : [];
   });

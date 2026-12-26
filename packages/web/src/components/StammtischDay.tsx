@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type Account, liga } from '../account';
 import { decimal } from '../format';
-import { tableGameName } from '../net/stammtisch';
+import { hasPoints, tableGameName } from '../net/stammtisch';
 import { formatPoints } from '../points';
 import { type Day, type DayRound, clockLabel, dayLabel, gamesText, groupDays, reviewDay } from '../stammtisch-day';
 import { Dialog } from './Dialog';
@@ -97,14 +97,14 @@ export function DayView({ days, me }: { days: readonly Day[]; me: string }) {
                 {i + 1}. {tableGameName(r.game)}
               </b>
               <span className="small">
-                {r.game === 'schwimmen' ? '' : `${r.deals} ${r.deals === 1 ? 'Spiel' : 'Spiele'}, `}zu Ende um {clockLabel(r.t)} Uhr
+                {!hasPoints(r.game) ? '' : `${r.deals} ${r.deals === 1 ? 'Spiel' : 'Spiele'}, `}zu Ende um {clockLabel(r.t)} Uhr
               </span>
               <span className="pts">
                 {[...r.players]
                   .sort((a, b) => b.points - a.points)
                   .map((p, k) => (
                     <span key={p.id + k}>
-                      {nameOf(p)} {r.game === 'schwimmen' ? p.won && <b>{p.id === me ? 'gewinnst' : 'gewinnt'}</b> : <b>{formatPoints(p.points)}</b>}
+                      {nameOf(p)} {!hasPoints(r.game) ? p.won && <b>{p.id === me ? 'gewinnst' : 'gewinnt'}</b> : <b>{formatPoints(p.points)}</b>}
                     </span>
                   ))}
               </span>

@@ -14,6 +14,8 @@ export const LEVELS = ['leicht', 'mittel', 'schwer'] as const;
 export type Level = (typeof LEVELS)[number];
 export const PLAYER_RANGE = { min: 2, max: 6 } as const;
 export const HOME = -1;
+/** Steht online für eine Karte, die man nicht sehen darf. */
+export const HIDDEN = '?';
 /** Zielfelder je Spieler. */
 export const GOALS = 4;
 export const JOKERS = 6;
