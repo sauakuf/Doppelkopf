@@ -1,7 +1,7 @@
 /** Reiter „Einschätzung“ in der Statistik: erst schätzt man sich selbst ein, dann steht daneben, wie man wirklich spielt. */
 import { useState } from 'react';
-import { decimal } from '../format';
-import { GAMES_NEEDED, type Rated, STRENGTHS, type Strength, levelsBetween, rate, strengthState } from '../strength';
+import { percent } from '../format';
+import { GAMES_NEEDED, type Rated, STRENGTHS, type Strength, TOP_MEASURED, levelsBetween, rate, strengthState } from '../strength';
 import { LEVEL_LABEL } from './Setup';
 
 const NAME: Record<Strength, string> = { ...LEVEL_LABEL, darunter: 'Schlechter als Random' };
@@ -14,6 +14,8 @@ const TEXT: Record<Strength, string> = {
   profi: 'Ich lese aus jeder Karte, was die anderen haben.',
   gott: 'Ich spiele, als lägen alle Karten offen.',
 };
+
+const BEST_FIRST = [...STRENGTHS].reverse();
 
 export function StrengthView() {
   const [state, setState] = useState(strengthState);
@@ -55,7 +57,7 @@ function Ask({ onRate }: { onRate: (guess: Strength) => void }) {
       <h3>Wie gut spielst du?</h3>
       <p>Schätz dich zuerst selbst ein. Danach siehst du, was deine Spiele sagen.</p>
       <div className="strength-pick" role="group" aria-label="Deine Einschätzung">
-        {STRENGTHS.toReversed().map((s) => (
+        {BEST_FIRST.map((s) => (
           <button key={s} className="choice" aria-pressed={guess === s} onClick={() => setGuess(s)}>
             <b>{NAME[s]}</b>
             <span className="small">{TEXT[s]}</span>
@@ -72,6 +74,7 @@ function Ask({ onRate }: { onRate: (guess: Strength) => void }) {
 }
 
 function verdict({ guess, level }: Rated): string {
+  if (guess === 'gott' && STRENGTHS.indexOf(level) === TOP_MEASURED) return 'Mehr geht nicht: Der Halbgott sieht alle Karten, höher als Meister lässt sich hier niemand messen.';
   const d = STRENGTHS.indexOf(level) - STRENGTHS.indexOf(guess);
   if (d === 0) return 'Du hast dich genau richtig eingeschätzt.';
   const steps = Math.abs(d) === 1 ? 'eine Stufe' : `${Math.abs(d)} Stufen`;
@@ -94,7 +97,7 @@ function Result({ rated: r, wait, onAgain }: { rated: Rated; wait: number; onAga
         <i className="strength-range" style={{ top: at(r.high), bottom: `calc(100% - ${at(r.low)})` }} />
         <i className="strength-dot" style={{ top: at(r.place) }} />
         <ol>
-          {STRENGTHS.toReversed().map((s) => (
+          {BEST_FIRST.map((s) => (
             <li key={s} aria-current={s === r.level ? 'true' : undefined}>
               <b>{NAME[s]}</b>
               {s === r.level && <span className="strength-tag mine">So spielst du</span>}
@@ -107,9 +110,9 @@ function Result({ rated: r, wait, onAgain }: { rated: Rated; wait: number; onAga
       <details>
         <summary>Wie wird das gerechnet?</summary>
         <p className="small">
-          Zu jeder deiner Karten wird gerechnet, wie viele Spielpunkte sie schlechter war als die Karte vom Meister, nur mit deinem Wissen in dem Moment. Bei dir sind das im Schnitt{' '}
-          {decimal(r.lost)} Punkte je Spiel. Dieselbe Rechnung haben die Computerstufen hinter sich, daher die Skala. Dein Punktestand zählt nicht, denn der hängt zu sehr vom Blatt ab. Ansagen und
-          Spielwahl sind nicht dabei. Karten, die du nach einem Tipp gelegt hast, zählen mit.
+          Zu jeder deiner Karten wird gerechnet, ob sie so gut war wie die vom Meister, nur mit deinem Wissen in dem Moment. Bei dir sind das {percent(r.share, 1)} der Karten. Die
+          Computerstufen sind genauso gemessen, daher die Skala. Dein Punktestand zählt nicht, denn der hängt zu sehr vom Blatt ab. Ansagen und Spielwahl sind nicht dabei. Karten nach einem Tipp
+          zählen mit. Der Halbgott steht nur zum Vergleich da: Er kennt alle Karten, das lässt sich so nicht messen.
         </p>
       </details>
       {wait ? (

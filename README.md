@@ -138,6 +138,26 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
   und Jahr in der Liga auf dem Server (`server/league.ts`). Anzeige mit Verlaufsdiagramm
   in der Statistik unter „Rangliste“.
 
+### Spielstärke einschätzen
+
+Statistik → „Einschätzung“ (`src/strength.ts`, `components/StrengthView.tsx`): Ab 30 gewerteten Doppelkopf-Spielen (`GAMES_NEEDED`) schätzt man
+sich erst selbst ein, von „Schlechter als Random“ bis „Halbgott“, danach steht daneben, auf welcher Computerstufe man spielt, mit
+Unsicherheit. Grundlage ist die Genauigkeit der letzten 200 Spiele (`accuracyLog`), höchstens bis „Meister“: Der Halbgott kennt alle Karten
+und legt deshalb nur 75 % so gut wie der Meister. Noch einmal geht es nach 20 neuen Spielen. Alles bleibt auf dem Gerät.
+
+So oft trifft die Einschätzung genau die richtige Stufe (Random / Einsteiger / Geübt / Könner / Meister; Ziehungen aus 76 bis 150 bzw. rund 650
+Spielen je Stufe gegen drei „Geübt“, Dezember 2026):
+
+| Spiele | über die Genauigkeit | über den Punktestand |
+| --- | --- | --- |
+| 10 | 91 / 85 / 67 / 63 / 99 % | 67 / 27 / 18 / 9 / 54 % |
+| 30 | 99 / 99 / 75 / 76 / 100 % | 76 / 48 / 31 / 17 / 61 % |
+| 100 | 100 / 100 / 89 / 90 / 100 % | 90 / 78 / 50 / 28 / 68 % |
+| 1000 | alle 100 % | 100 / 100 / 72 / 67 / 93 % |
+
+Mit 30 Spielen liegt die Genauigkeit praktisch nie mehr als eine Stufe daneben. Punkte schwanken je Spiel um etwa ±4, zwischen Geübt und Meister
+liegen aber nur 0,56 ± 0,15 Punkte je Spiel. Ändert sich der Meister, sind die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
+
 ### Einstellbare Regeln (`RuleSet`, Standard in Klammern)
 
 - mit oder ohne Neunen (mit; ohne: 40 Karten, 10 Stiche, Ansagefristen 2 Karten früher)
