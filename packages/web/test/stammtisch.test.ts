@@ -210,6 +210,8 @@ describe('Stammtisch', () => {
     expect(startProblem('skat', 5)).toMatch(/höchstens 4/);
     expect(startProblem('skat', 5, { rounds: 4, level: 'mittel', variant: 'fuenf-alle-spielen', tips: [], winChance: [] })).toBeNull();
     expect(startProblem('doppelkopf', 1)).toBeNull();
+    expect(startProblem('dog', 1)).toMatch(/mindestens zwei/);
+    expect(startProblem('dog', 7)).toMatch(/höchstens 6/);
   });
 
   it('gibt Tische und Statistik nur Mitgliedern', async () => {

@@ -6,7 +6,7 @@ import { OnlyHere } from '../components/SettingsParts';
 import { PrefsCtx, usePrefsUpdate } from '../prefs-context';
 import { CardSizeRow } from './skat/CardSizeRow';
 import { SKAT_DECKS } from './skat/cards';
-import { type DeckChoice, type GameChoice, useSkatPrefs } from './skat/skat-prefs';
+import { DOG_CARDS, type DeckChoice, type GameChoice, useSkatPrefs } from './skat/skat-prefs';
 
 const DECK_CHOICES: readonly { id: DeckChoice; name: string }[] = [{ id: 'passend', name: 'Passend zum Spiel' }, ...SKAT_DECKS];
 
@@ -36,11 +36,13 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();
   const { items, declare, deck, tips, tricks } = GAME_SETTINGS[game];
+  // Die eigens gezeichneten Dog-Karten haben keine Kartenfarben.
+  const noSuits = game === 'dog' && prefs.dogCards !== 'franzoesisch';
   return (
     <Settings
       prefs={appPrefs}
       update={updateApp}
-      only={items}
+      only={noSuits ? items.filter((i) => i !== 'fourColor' && i !== 'suitMarks') : items}
       declare={declare}
       tricks={tricks}
       gameKeys="karten kartengroesse handkarten gross groesser blatt monitor"
@@ -57,6 +59,17 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
               ))}
               <span className="small muted">Passend: Schafkopf mit dem deutschen Blatt, die anderen mit dem französischen.</span>
               <OnlyHere what="deck" value={prefs.deckChoice} />
+            </div>
+          )}
+          {game === 'dog' && (
+            <div className="gear-row" role="group" aria-label="Blatt">
+              <span className="small">Blatt:</span>
+              {DOG_CARDS.map((d) => (
+                <button key={d.id} aria-pressed={prefs.dogCards === d.id} onClick={() => update({ dogCards: d.id })}>
+                  {d.name}
+                </button>
+              ))}
+              <span className="small muted">Aktionskarten und Hunde zeigen, was man mit der Karte tun kann.</span>
             </div>
           )}
           <CardSizeRow prefs={prefs} update={update} />

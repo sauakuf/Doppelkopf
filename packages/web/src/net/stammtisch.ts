@@ -26,6 +26,8 @@ export const CLOSED_TEXT = 'Dieser Stammtisch ist geschlossen. Zurzeit kommen nu
 export const TABLE_GAMES: readonly TableGame[] = ['doppelkopf', ...(Object.keys(CARD_GAMES) as CardGame[])];
 export const tableGame = (x: unknown): TableGame | null => (TABLE_GAMES.includes(x as TableGame) ? (x as TableGame) : null);
 export const tableGameName = (g: TableGame): string => (g === 'doppelkopf' ? 'Doppelkopf' : CARD_GAMES[g].name);
+/** Bei Schwimmen und Dog gibt es keine Punkte, nur Siege: Jede Partie zählt einzeln. */
+export const hasPoints = (g: TableGame): boolean => g !== 'schwimmen' && g !== 'dog';
 /** Das Spiel, wie es Raum und Tisch führen (Doppelkopf ohne Angabe). */
 export const toCardGame = (g: TableGame): CardGame | undefined => (g === 'doppelkopf' ? undefined : g);
 
@@ -79,7 +81,7 @@ export function startOf(setup: TableSetup | undefined, game: TableGame, names: r
 /** Warum das Spiel mit so vielen Menschen nicht losgehen kann (null: es kann). */
 export function startProblem(game: TableGame, humans: number, setup?: TableSetup): string | null {
   if (game === 'bauernskat' && humans !== 2) return 'Bauernskat spielt man genau zu zweit.';
-  if (humans < 2 && (game === 'maumau' || game === 'stiche' || game === 'schwimmen' || game === 'romme')) return 'Dafür müssen mindestens zwei am Tisch sitzen.';
+  if (humans < 2 && (game === 'maumau' || game === 'stiche' || game === 'schwimmen' || game === 'romme' || game === 'dog')) return 'Dafür müssen mindestens zwei am Tisch sitzen.';
   const max = game === 'skat' ? ((setup?.variant ?? 'normal') === 'normal' ? 4 : 5) : game === 'doppelkopf' ? 7 : CARD_GAMES[game].maxPlayers;
   return humans > max ? `Bei diesen Einstellungen können höchstens ${max} mitspielen.` : null;
 }

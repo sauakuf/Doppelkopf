@@ -1,15 +1,16 @@
 /** Die Regeln von Dog, passend zu Partie mit oder ohne Partner. */
 import { Dialog } from '../../components/Dialog';
+import { DogCard } from './DogCard';
 
-const CARDS: readonly [string, string][] = [
-  ['Ass', 'eine Figur herausbringen, oder 1 oder 11 vor'],
-  ['König', 'eine Figur herausbringen oder 13 vor'],
-  ['Dame', '12 vor'],
-  ['Bube', 'eine eigene Figur mit einer fremden tauschen'],
-  ['7', '7 Felder, auch auf mehrere Figuren verteilt; wer überholt wird, muss heim'],
-  ['4', '4 vor oder 4 zurück'],
-  ['2, 3, 5, 6, 8, 9, 10', 'so viele Felder vor'],
-  ['Joker', 'jede beliebige Karte'],
+const CARDS: readonly [name: string, text: string, picture: string][] = [
+  ['Ass', 'eine Figur herausbringen, oder 1 oder 11 vor', 'herz-A'],
+  ['König', 'eine Figur herausbringen oder 13 vor', 'herz-K'],
+  ['Dame', '12 vor', 'herz-D'],
+  ['Bube', 'eine eigene Figur mit einer fremden tauschen', 'herz-B'],
+  ['7', '7 Felder, auch auf mehrere Figuren verteilt; wer überholt wird, muss heim', 'herz-7'],
+  ['4', '4 vor oder 4 zurück', 'herz-4'],
+  ['2, 3, 5, 6, 8, 9, 10', 'so viele Felder vor', 'herz-5'],
+  ['Joker', 'jede beliebige Karte', 'joker-1'],
 ];
 
 export function DogRulesText({ teams }: { teams: boolean }) {
@@ -21,8 +22,11 @@ export function DogRulesText({ teams }: { teams: boolean }) {
       <h3 className="sub">Karten</h3>
       <table className="dog-cards">
         <tbody>
-          {CARDS.map(([card, text]) => (
+          {CARDS.map(([card, text, picture]) => (
             <tr key={card}>
+              <td className="dog-cards-pic">
+                <DogCard card={picture} />
+              </td>
               <th scope="row">{card}</th>
               <td>{text}</td>
             </tr>

@@ -61,6 +61,13 @@
 .dog-hand .card.picked img, .dog-hand .card.picked .mark { transform: translateY(-10px); }
 .dog-hand .card.dim img { filter: brightness(0.6); }
 .dog-hand .card.tip img { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* Zuschauer: offene Hände, je Spieler eine Zeile. */
+.dog-open { display: grid; gap: 4px; width: 100%; }
+.dog-open > div { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.dog-open b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dog-open-cards { display: flex; flex: none; gap: 3px; margin-left: auto; }
+.dog-open-cards > span { position: relative; width: 27px; }
+.dog-open-cards img { display: block; width: 100%; border-radius: 3px; }
 [data-cards='gross'] .table.dog { grid-template-columns: minmax(0, 1fr) minmax(260px, 430px); }
 [data-cards='gross'] .dog-hand { --hw: min(100px, 11.5vh, calc((100% - 14px) / 3)); }
 [data-cards='sehrgross'] .table.dog { grid-template-columns: minmax(0, 1fr) minmax(260px, 480px); }
@@ -69,6 +76,9 @@
 .dog-cards { border-collapse: collapse; }
 .dog-cards th, .dog-cards td { padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
 .dog-cards th { min-width: 5.5em; }
+.dog-cards tr > * { vertical-align: middle; }
+.dog-cards-pic { position: relative; width: 58px; }
+.dog-cards-pic img { display: block; width: 48px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 
 /* Tutorial: Lektion, Aufgabe und „Weiter“ untereinander über der Hand. */
 .dog-lesson { display: grid; gap: 6px; margin: 0 0 8px; max-width: none; }
@@ -88,7 +98,7 @@
   .dog-last { min-height: 46px; font-size: 0.875rem; line-height: 1.25; }
   .dog-last-card { width: 32px; }
   .dog-hand { min-height: 0; padding-top: 8px; }
-  .app:has(.table.dog) .bar .info { display: none; }
+  .app:has(.table.dog) .bar .info:not(:has(.watchers, .move-time)) { display: none; }
   .dog-ranks { gap: 3px; }
   .dog-ranks button { min-width: 0; width: calc((100% - 18px) / 7); min-height: 40px; }
   /* Beim Joker brauchen die Werte den Platz, damit die Hand sichtbar bleibt. */

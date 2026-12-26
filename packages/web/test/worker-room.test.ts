@@ -199,7 +199,7 @@ describe('Tisch-Objekt: Server-Tisch übersteht einen Neustart', () => {
   const got = (ws: FakeSocket) => ws.sent.map((m) => m.data as { t: string; player?: number; names?: string[]; text?: string } | undefined);
   const names = (ws: FakeSocket) => got(ws).filter((m) => m?.t === 'lobby').at(-1)?.names;
 
-  it.each([undefined, 'skat', 'bauernskat', 'schafkopf', 'maumau', 'stiche', 'schwimmen'])('ein wartender Tisch übersteht den Neustart, Plätze und Spiel bleiben: %s', async (game) => {
+  it.each([undefined, 'skat', 'bauernskat', 'schafkopf', 'maumau', 'stiche', 'schwimmen', 'dog'])('ein wartender Tisch übersteht den Neustart, Plätze und Spiel bleiben: %s', async (game) => {
     const storage = fakeStorage();
     const first = await boot(storage);
     await hello(first.room, 'Till', `role=secret${game ? `&game=${game}` : ''}`);

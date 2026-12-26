@@ -15,7 +15,7 @@ export const GAMES: readonly { id: GameChoice; name: string; text: string }[] = 
   { id: 'stiche', name: 'Stiche ansagen', text: 'Zu dritt bis zu sechst, gegen Computer oder online: Sag vorher, wie viele Stiche du machst.' },
   { id: 'schwimmen', name: 'Schwimmen (31)', text: 'Zu zweit bis zu neunt, kurze Partien, schnell gelernt.' },
   { id: 'romme', name: 'Rommé', text: 'Zu zweit bis zu sechst, gegen Computer oder online: Sätze und Folgen auslegen, mit Jokern.' },
-  { id: 'dog', name: 'Dog', text: 'Zu zweit bis zu sechst gegen Computer: wie Mensch ärgere Dich nicht, aber mit Karten statt Würfel.' },
+  { id: 'dog', name: 'Dog', text: 'Zu zweit bis zu sechst, gegen Computer oder online: wie Mensch ärgere Dich nicht, aber mit Karten statt Würfel.' },
 ];
 
 export function loadGameChoice(): GameChoice {
@@ -31,6 +31,14 @@ export const CARD_SIZES: readonly { id: CardSize; name: string }[] = [
   { id: 'normal', name: 'Normal' },
   { id: 'gross', name: 'Groß' },
   { id: 'sehrgross', name: 'Sehr groß' },
+];
+
+/** Karten bei Dog: zwei eigens gezeichnete Sets ohne Kartenfarben oder das französische Blatt. */
+export type DogCards = 'aktion' | 'hunde' | 'franzoesisch';
+export const DOG_CARDS: readonly { id: DogCards; name: string }[] = [
+  { id: 'aktion', name: 'Aktionskarten' },
+  { id: 'hunde', name: 'Hunde' },
+  { id: 'franzoesisch', name: 'Französisch' },
 ];
 
 /** „passend“: das Blatt, mit dem das Spiel üblich ist (Schafkopf deutsch, die anderen französisch). */
@@ -51,6 +59,8 @@ export interface SkatPrefs {
   bidAdvice: boolean;
   /** Größe der Karten, für große Monitore. */
   cardSize: CardSize;
+  /** Kartenset bei Dog. */
+  dogCards: DogCards;
 }
 export const TEMPO_FACTOR: Record<SkatPrefs['tempo'], number> = { ruhig: 1.6, normal: 1, schnell: 0.35 };
 
@@ -70,6 +80,7 @@ export function readSkatPrefs(raw: unknown): SavedSkatPrefs {
     bidInput: r.bidInput === true,
     bidAdvice: r.bidAdvice === true,
     cardSize: CARD_SIZES.find((x) => x.id === r.cardSize)?.id ?? 'normal',
+    dogCards: DOG_CARDS.find((x) => x.id === r.dogCards)?.id ?? 'aktion',
   };
 }
 

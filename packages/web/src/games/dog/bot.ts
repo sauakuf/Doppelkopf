@@ -4,11 +4,13 @@
  * eigenen nächsten Zug mit gemischten fremden Karten durch.
  */
 import { shuffle } from '@doppelkopf/skat-engine';
+import { cardId, fullDeck } from '../romme/melds';
 import {
   type Action,
   type DogState,
   GOALS,
   HOME,
+  JOKERS,
   type Level,
   applyAction,
   boardAfter,
@@ -109,9 +111,15 @@ function best<T extends object>(list: readonly T[], score: (x: T) => number): T 
 const playScore = (s: DogState, seat: number, a: Action): number =>
   a.type === 'play' ? boardValue(s, boardAfter(s.pawns, a.rank, a.move).pawns, seat) - cardValue(s, seat, a.card) : a.type === 'discard' ? -cardValue(s, seat, a.card) : 0;
 
+/** Karten, die weder auf der eigenen Hand noch in der Ablage liegen. Online stehen für sie nur Platzhalter im Tisch. */
+function unseen(s: DogState, seat: number): string[] {
+  const seen = new Set([...s.hands[seat]!, ...s.discard]);
+  return fullDeck(JOKERS).map(cardId).filter((c) => !seen.has(c));
+}
+
 /** Fremde Karten neu verteilen: So weiß ein Probespiel nichts, was nicht offen liegt. */
 export function mixUnknown(s: DogState, seat: number, rng: () => number): DogState {
-  const pool = shuffle([...s.stock, ...s.hands.flatMap((h, i) => (i === seat ? [] : h))], rng);
+  const pool = shuffle(unseen(s, seat), rng);
   return { ...s, hands: s.hands.map((h, i) => (i === seat ? h : pool.splice(0, h.length))), stock: pool };
 }
 

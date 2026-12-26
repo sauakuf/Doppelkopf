@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Browser, type Page, expect, test } from '@playwright/test';
 import { freshStart } from './helpers';
 
 const storage = { 'dog.rules.v1': '1', 'doppelkopf.game.v1': 'dog', 'skat.prefs.v1': JSON.stringify({ tempo: 'schnell' }) };
@@ -85,11 +85,11 @@ for (const n of [2, 3, 4, 5, 6])
     // Der Tisch speichert beim Verlassen nicht noch einmal, deshalb gilt nach dem Neuladen das eingesetzte Brett.
     await page.reload();
     await page.locator('.dog-hand').getByRole('button', { name: 'Joker' }).click();
-    await page.getByRole('button', { name: 'Ass', exact: true }).click();
+    await page.locator('.dog-ranks').getByRole('button', { name: 'Ass', exact: true }).click();
     await shot(page, `brett-${n}`);
     expect(await wide(page)).toBeLessThanOrEqual(0);
     // Eine 4 bringt die Figur zwei Felder vor dem Start auf das zweite Zielfeld.
-    await page.getByRole('button', { name: '4', exact: true }).click();
+    await page.locator('.dog-ranks').getByRole('button', { name: '4', exact: true }).click();
     await page.locator('.dog-pawn.can').last().click();
     await shot(page, `ziel-${n}`);
     await page.locator('.dog-target[aria-label*="ins Ziel"]').click();
@@ -113,6 +113,98 @@ for (const n of [2, 3, 4, 5, 6])
     await expect(page.locator('.dog-hand .card')).toHaveCount(6);
   });
 
+async function newPage(browser: Browser, extra: Record<string, string> = {}) {
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = test.info().project.use;
+  const page = await (await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL })).newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await freshStart(page, {}, { 'skat.prefs.v1': storage['skat.prefs.v1'], ...extra });
+  return { page, errors };
+}
+
+async function openOnline(page: Page, name: string) {
+  await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Online spielen' }).click();
+  const dlg = page.getByRole('dialog', { name: /online spielen/i });
+  await dlg.getByLabel('Dein Name').fill(name);
+  await dlg.getByRole('button', { name: /Über eigenen Server/ }).click();
+  await dlg.getByLabel('Serveradresse').fill('http://127.0.0.1:8799');
+  return dlg;
+}
+
+for (const secret of [false, true])
+  test(`Dog online${secret ? ' am Server-Tisch (geheim), mit Zuschauer' : ''}: zwei Menschen als Partner und zwei Computer`, async ({ browser }) => {
+    const host = await newPage(browser, storage);
+    const guest = await newPage(browser);
+    const both = [host.page, guest.page];
+    await host.page.getByRole('button', { name: 'Austeilen' }).click();
+    const dlg = await openOnline(host.page, 'Till');
+    if (secret) await dlg.getByRole('button', { name: /Der Server \(geheim\)/ }).click();
+    await dlg.getByRole('button', { name: 'Tisch eröffnen' }).click();
+    await expect(host.page.locator('.room-code')).toHaveText(/^[A-Z0-9]{6}$/);
+    const code = (await host.page.locator('.room-code').textContent())!.trim();
+    const join = await openOnline(guest.page, 'Anna');
+    await join.getByLabel('Spielcode').fill(code);
+    await join.getByRole('button', { name: 'Beitreten' }).click();
+    await expect(guest.page.getByRole('dialog', { name: `Dog-Tisch ${code}` })).toBeVisible();
+    await expect(host.page.locator('.lobby')).toContainText('Anna');
+    const partner = host.page.getByLabel('Partner von Till');
+    await expect(partner.locator('option')).toHaveText(['Anna', 'ein Computer']);
+    await partner.scrollIntoViewIfNeeded();
+    await shot(host.page, `lobby${secret ? '-geheim' : ''}`);
+    await host.page.getByRole('button', { name: 'Spiel starten' }).click();
+    for (const [p, name] of [[host.page, 'Anna'], [guest.page, 'Till']] as const) {
+      await expect(p.getByRole('heading', { name: 'Dog' })).toBeVisible();
+      await expect(p.locator('.dog-hand .card')).toHaveCount(6);
+      await expect(p.locator('.seatinfo', { hasText: 'Partner' })).toContainText(name);
+      expect(await wide(p)).toBeLessThanOrEqual(0);
+    }
+    // Die gewählte Karte bleibt gewählt, während die anderen schon weitergeben.
+    await host.page.locator('.dog-hand .card').first().click();
+    await guest.page.locator('.dog-hand .card').first().click();
+    await guest.page.getByRole('button', { name: / weitergeben$/ }).click();
+    await expect(guest.page.getByText('Die anderen geben noch Karten weiter …')).toBeVisible();
+    await host.page.waitForTimeout(500);
+    await host.page.getByRole('button', { name: / weitergeben$/ }).click();
+    await expect(host.page.locator('.dog-hand .card')).toHaveCount(6);
+
+    if (secret) {
+      const ben = await newPage(browser);
+      const look = await openOnline(ben.page, 'Ben');
+      await look.getByLabel('Spielcode').fill(code);
+      await look.getByRole('button', { name: 'Zuschauen' }).click();
+      const open = ben.page.getByRole('group', { name: /^Karten von / });
+      await expect(open).toHaveCount(4);
+      for (const p of both) {
+        await expect(p.locator('.watchers')).toBeVisible();
+        await expect(p.locator('.watchers')).toContainText('Schaut zu: Ben (alle Karten)');
+        expect(await wide(p)).toBeLessThanOrEqual(0);
+      }
+      expect(await wide(ben.page)).toBeLessThanOrEqual(0);
+      await shot(ben.page, 'zuschauen');
+      await ben.page.getByLabel('Karten zeigen').selectOption({ label: 'nur von Anna' });
+      await expect(open).toHaveCount(1);
+      await expect(open).toContainText('Anna');
+      await expect(ben.page.locator('.dog-players .seatinfo').first()).toContainText('Anna');
+      expect(ben.errors).toEqual([]);
+    }
+
+    // Reihum ziehen, bis bei beiden dieselben Züge angekommen sind.
+    const played = new Set<string>();
+    for (let i = 0; i < 600 && played.size < 4; i++) {
+      for (const p of both) await step(p);
+      const last = await host.page.locator('.dog-last > span > b').allTextContents();
+      if (last.length) played.add(last[0]!);
+      await host.page.waitForTimeout(50);
+    }
+    expect([...played]).toEqual(expect.arrayContaining(['Du', 'Anna']));
+    await shot(guest.page, 'online');
+    await guest.page.close();
+    await host.page.getByRole('button', { name: 'Durch Computer ersetzen?' }).click();
+    await expect(host.page.getByText(/Anna ist nicht verbunden, ein Computer spielt solange/)).toBeVisible();
+    expect([...host.errors, ...guest.errors]).toEqual([]);
+  });
+
 test('Dog: Tutorial aus den Regeln, alle Lektionen bis zum Ende, die eigene Partie bleibt', async ({ page }) => {
   await freshStart(page, {}, { ...storage, 'dog.rules.v1': '' });
   await page.getByRole('button', { name: 'Tutorial starten' }).click();
@@ -131,43 +223,43 @@ test('Dog: Tutorial aus den Regeln, alle Lektionen bis zum Ende, die eigene Part
   await expect(page.locator('.dog-hand .card').last()).toBeInViewport({ ratio: 0.9 });
 
   // Erst eine unpassende Karte: erklärt und noch einmal.
-  await card('Pik 5');
-  await page.getByRole('button', { name: 'Pik 5 weitergeben' }).click();
+  await card('5');
+  await page.getByRole('button', { name: '5 weitergeben' }).click();
   await expect(lesson).toContainText('Nicht ganz.');
   await shot(page, 'lektion-1-falsch');
   await lesson.getByRole('button', { name: 'Noch einmal' }).click();
-  await card('Herz König');
-  await page.getByRole('button', { name: 'Herz König weitergeben' }).click();
+  await card('König');
+  await page.getByRole('button', { name: 'König weitergeben' }).click();
   await next(2);
-  await card('Herz König');
+  await card('König');
   await target('heraus');
   await next(3);
-  await card('Herz 8');
+  await card('8');
   await target(/Ingrid heim/);
   await next(4);
   await page.getByRole('button', { name: 'Alle Karten abgeben' }).click();
   await next(5);
-  await card('Karo 4');
+  await card('4');
   await target('4 zurück');
   await next(6);
-  await card('Herz 6');
+  await card('6');
   await target(/ins Ziel/);
   await next(7);
-  await card('Pik Bube');
+  await card('Bube');
   await page.locator('.dog-pawn.can[data-seat="1"]').click();
   await next(8);
-  await card('Herz 7');
+  await card('7');
   await page.locator('.dog-pawn.can[aria-label*="noch 3 Felder"]').click();
   await target('5 ins Ziel');
   await target(/^2 vor/);
   await shot(page, 'lektion-8-fertig');
   await next(9);
   await card('Joker');
-  await page.getByRole('button', { name: '4', exact: true }).click();
+  await page.locator('.dog-ranks').getByRole('button', { name: '4', exact: true }).click();
   await shot(page, 'lektion-9-joker');
   await target(/ins Ziel/);
   await next(10);
-  await card('Karo 4');
+  await card('4');
   await target(/ins Ziel/);
   await expect(page.getByText('Du gewinnst mit Werner!').first()).toBeVisible();
   await shot(page, 'lektion-ende');
