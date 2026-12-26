@@ -6,7 +6,7 @@ import { OnlyHere } from '../components/SettingsParts';
 import { PrefsCtx, usePrefsUpdate } from '../prefs-context';
 import { CardSizeRow } from './skat/CardSizeRow';
 import { SKAT_DECKS } from './skat/cards';
-import { DOG_CARDS, type DeckChoice, type GameChoice, useSkatPrefs } from './skat/skat-prefs';
+import { DOG_BOARDS, DOG_CARDS, DOG_PIECES, type DeckChoice, type GameChoice, useSkatPrefs } from './skat/skat-prefs';
 
 const DECK_CHOICES: readonly { id: DeckChoice; name: string }[] = [{ id: 'passend', name: 'Passend zum Spiel' }, ...SKAT_DECKS];
 
@@ -45,7 +45,7 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
       only={noSuits ? items.filter((i) => i !== 'fourColor' && i !== 'suitMarks') : items}
       declare={declare}
       tricks={tricks}
-      gameKeys="karten kartengroesse handkarten gross groesser blatt monitor"
+      gameKeys="brett holz mondnacht wiese strand murmeln figuren spielsteine karten kartengroesse handkarten gross groesser blatt monitor"
       onClose={onClose}
       game={
         <>
@@ -71,6 +71,27 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
               ))}
               <span className="small muted">{prefs.dogCards === 'franzoesisch' ? 'Das Ass zählt 1 oder 11, die Dame 12, der König 13, und der Bube ist die Tauschkarte.' : 'Aktionskarten und Hunde zeigen, was man mit der Karte tun kann.'}</span>
             </div>
+          )}
+          {game === 'dog' && (
+            <>
+              <div className="gear-row" role="group" aria-label="Brett">
+                <span className="small">Brett:</span>
+                {DOG_BOARDS.map((b) => (
+                  <button key={b.id} aria-pressed={prefs.dogBoard === b.id} onClick={() => update({ dogBoard: b.id })}>
+                    <i className="dog-swatch" data-board={b.id} aria-hidden="true" />
+                    {b.name}
+                  </button>
+                ))}
+              </div>
+              <div className="gear-row" role="group" aria-label="Spielsteine">
+                <span className="small">Spielsteine:</span>
+                {DOG_PIECES.map((x) => (
+                  <button key={x.id} aria-pressed={prefs.dogPieces === x.id} onClick={() => update({ dogPieces: x.id })}>
+                    {x.name}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
           <CardSizeRow prefs={prefs} update={update} />
           {tips && !online && (

@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { ERFOLGE, type Erfolg, RARITY_LABEL } from '../erfolge';
 import { signed } from '../format';
 import { type FormPoint, type GameStats, type OwnedCard, type ProfileGame, type ProfileLook, type Ranks, PROFILE_GAMES, bestFirst, erfolgOf, gamesTotal, rarityOf, showcase } from '../profile';
-import { GAME_NAME, GAME_TEXT, gameRows, mainNumber, mainRatio } from '../profile-rows';
-import { faceSrc } from '../table-info';
+import { GAME_NAME, GAME_TEXT, gameCardSrc, gameRows, mainNumber, mainRatio } from '../profile-rows';
 import { fmtRating } from './RatingView';
 import { ErfolgEmblem } from './ErfolgEmblem';
 
@@ -109,7 +108,7 @@ function Pass({ d }: { d: ProfileData }) {
             {games.map((g) => (
               <div key={g}>
                 <button className="pf-game" aria-expanded={open === g} onClick={() => setOpen(open === g ? null : g)}>
-                  <img src={faceSrc(GAME_TEXT[g].card)} alt="" />
+                  <img src={gameCardSrc(g)} alt="" />
                   <span>
                     <b>{GAME_NAME[g]}</b>
                     <span>{gamesText(d.stats[g]!.tally.spiele!, g)}</span>
@@ -275,7 +274,7 @@ function Zettel({ d }: { d: ProfileData }) {
               <b>{mainNumber(g, d.stats[g]!.tally)}</b>
               <span>{GAME_TEXT[g].long}</span>
             </div>
-            <img src={faceSrc(GAME_TEXT[g].card)} alt="" />
+            <img src={gameCardSrc(g)} alt="" />
           </div>
           <Form g={g} form={d.stats[g]!.form ?? []} />
           <table className="pf-rows">

@@ -210,7 +210,7 @@ export function logSkatErfolge(session: SkatSession, me: number, levels: readonl
   finish(s, id, { ...m, n: games.length, done: m.done || finished });
 }
 
-/** Stand einer Partie Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen oder Rommé. */
+/** Stand einer Partie Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen, Rommé oder Dog. */
 export function logPartyErfolge(p: Party, first: boolean, online: boolean, now = new Date()): void {
   const s = initErfolge();
   const me = p.keys.indexOf(ME);
@@ -269,7 +269,7 @@ export function initErfolge(now = Date.now()): ErfolgeState {
   const s = freshState();
   for (const r of allRounds()) fromYear(s, r);
   fromSkatArchive(s);
-  for (const game of ['schafkopf', 'maumau', 'stiche', 'schwimmen', 'romme'] as const) fromParties(s, game);
+  for (const game of ['schafkopf', 'maumau', 'stiche', 'schwimmen', 'romme', 'dog'] as const) fromParties(s, game);
   saveErfolge(s, true, now);
   return loadErfolge();
 }

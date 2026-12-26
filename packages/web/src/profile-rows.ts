@@ -2,9 +2,12 @@
 import { fmtRating } from './components/RatingView';
 import { decimal, percent, signed } from './format';
 import { count, share } from './games/PartyStats';
+import { houndCard } from './games/dog/hound-cards';
 import type { Tally } from './games/party-stats';
+import { parseCard } from './games/romme/melds';
 import { GAMES } from './games/skat/skat-prefs';
 import type { ProfileGame } from './profile';
+import { faceSrc } from './table-info';
 
 export const GAME_NAME = Object.fromEntries(GAMES.map((g) => [g.id, g.name])) as Record<ProfileGame, string>;
 
@@ -131,7 +134,25 @@ export const GAME_TEXT: Record<ProfileGame, GameText> = {
     ],
     form: 'siege',
   },
+  dog: {
+    card: 'joker-1',
+    all: 'spiele',
+    part: 'erster',
+    short: 'gewonnen',
+    long: 'der Partien gewonnen',
+    rows: (t) => [
+      ['Geschlagen', String(count(t, 'geschlagen'))],
+      ['Heimgeschickt worden', String(count(t, 'heim'))],
+      ['Meiste mit einer 7', String(count(t, 'maxSieben'))],
+      ['Mit Partner gewonnen', of(t, 'teamPlus', 'team')],
+      ['Allein gewonnen', of(t, 'alleinPlus', 'allein')],
+    ],
+    form: 'siege',
+  },
 };
+
+/** Bild der Karte, die für ein Spiel steht. Dog hat eigene Karten. */
+export const gameCardSrc = (g: ProfileGame): string => (g === 'dog' ? houndCard(parseCard(GAME_TEXT[g].card)) : faceSrc(GAME_TEXT[g].card));
 
 export const mainNumber = (g: ProfileGame, t: Tally): string => percent(count(t, GAME_TEXT[g].part), count(t, GAME_TEXT[g].all));
 /** Zum Vergleichen; ohne Grundlage null. */

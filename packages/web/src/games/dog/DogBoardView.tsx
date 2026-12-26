@@ -1,7 +1,11 @@
 /** Das Brett als Zeichnung (SVG), schräg von oben, mit stehenden Figuren, Spur des letzten Zuges und antippbaren Figuren und Feldern. */
 import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Point, PAWN_HEIGHT, TILT, geometry, isStartCell, pathCells, pointOf } from './board';
+import { useSkatPrefs } from '../skat/skat-prefs';
+import { Marble, MarbleDefs, Scenery } from './board-look';
+import { HitMarks, PreviewPaths, PreviewSpots } from './DogPreview';
 import { type Hop, type PawnRef, HOME, inGoal, spacing, toStart, trackLength } from './engine';
+import type { Preview } from './preview';
 
 /**
  * Zeichen je Platz, nur in den Farbprofilen „farbenblind“ und „kontrast“ zu sehen: So sind die Plätze auch ohne Farbsehen zu
@@ -89,6 +93,8 @@ export interface Target {
 export interface ViewProps {
   names: readonly string[];
   pawns: readonly number[][];
+  /** Zielfelder je Spieler. */
+  goals: number;
   pov: number;
   /** Wer dran ist. */
   active: number | null;
@@ -102,6 +108,8 @@ export interface ViewProps {
   trails: readonly Trail[];
   /** Vorschlag des Tipps, gestrichelt. */
   hint: readonly Trail[];
+  /** Was die gewählte Karte bewirken kann. */
+  preview?: Preview;
 }
 
 const same = (a: PawnRef | null, b: PawnRef) => !!a && a.seat === b.seat && a.pawn === b.pawn;
@@ -117,11 +125,14 @@ export function placeText(pos: number, seat: number, players: number): string {
   return isStartCell(pos, players) ? `auf einem fremden Start, noch ${left} Felder bis zum eigenen` : `noch ${left} Felder bis zum eigenen Start`;
 }
 
-export function DogBoardView({ names, pawns, pov, active, choices, picked, onPick, targets, onTarget, trails, hint }: ViewProps) {
+export function DogBoardView({ names, pawns, goals, pov, active, choices, picked, onPick, targets, onTarget, trails, hint, preview }: ViewProps) {
+  const [{ dogBoard, dogPieces }] = useSkatPrefs();
   const n = pawns.length;
   const each = pawns[0]!.length;
-  const g = useMemo(() => geometry(n, each, pov), [n, each, pov]);
+  const g = useMemo(() => geometry(n, each, pov, goals), [n, each, pov, goals]);
   const at = (seat: number, pawn: number, pos: number) => pointOf(g, seat, pawn, pos);
+  const pawnAt = (r: PawnRef) => at(r.seat, r.pawn, pawns[r.seat]![r.pawn]!);
+  const liftedAt = (r: PawnRef) => ({ x: pawnAt(r).x, y: pawnAt(r).y - 0.6 });
   const line = (t: Trail) => (t.swap ? [t.from, t.to] : pathCells(n, t.seat, t.from, t.to, t.by)).map((c) => at(t.seat, t.pawn, c)).map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
 
   const press = (run: () => void) => ({
@@ -145,6 +156,7 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
     const spots = [
       ...targets.map(({ hop }) => ({ p: at(hop.seat, hop.pawn, hop.to), run: () => onTarget(hop) })),
       ...choices.map(({ ref }) => ({ p: at(ref.seat, ref.pawn, pawns[ref.seat]![ref.pawn]!), run: () => onPick(ref) })),
+      ...(preview?.spots ?? []).map((h) => ({ p: at(h.seat, h.pawn, h.to), run: () => onPick(h) })),
     ].map((s) => ({ ...s, d: Math.hypot(s.p.x - p.x, s.p.y - p.y) }));
     const near = spots.sort((a, b) => a.d - b.d)[0];
     if (near && near.d < 1.3) near.run();
@@ -154,8 +166,11 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
   const all = pawns.flatMap((ps, seat) => ps.map((pos, pawn) => ({ seat, pawn, pos, key: `${seat}-${pawn}`, p: at(seat, pawn, pos) }))).sort((a, b) => a.p.y - b.p.y);
   const ref = useSlide(all);
   return (
-    <svg className="dog-board" viewBox={g.viewBox} style={{ aspectRatio: g.ratio }} role="group" aria-label={`Spielbrett für ${n} Spieler`} onClick={nearest}>
+    <svg className="dog-board" data-board={dogBoard} viewBox={g.viewBox} style={{ aspectRatio: g.ratio }} role="group" aria-label={`Spielbrett für ${n} Spieler`} onClick={nearest}>
+      <MarbleDefs />
+      <Scenery board={dogBoard} part="around" />
       <polygon className="dog-lane" points={g.track.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')} />
+      <Scenery board={dogBoard} part="middle" />
       {g.homes.map((h, seat) => (
         <g key={seat} className={`dog-home s${seat} ${active === seat ? 'active' : ''}`}>
           <Cell p={h.center} r={h.radius} className="dog-kennel" />
@@ -178,6 +193,7 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
       {trails.map((t, i) => (
         <polyline key={i} className={`dog-trail s${t.seat}`} points={line(t)} />
       ))}
+      {preview && <PreviewPaths paths={preview.paths} line={line} />}
       {hint.map((t, i) => (
         <polyline key={i} className="dog-trail hint" points={line(t)} />
       ))}
@@ -194,7 +210,7 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
             {...(choice ? { ...press(() => onPick(x)), 'aria-pressed': same(picked, x), 'aria-label': `${text}${choice.label}` } : { role: 'img', 'aria-label': text })}
           >
             {choice && <ellipse className="dog-ring" rx=".6" ry=".48" />}
-            <Pawn seat={x.seat} />
+            {dogPieces === 'murmeln' ? <Marble seat={x.seat} mark={SHAPES[x.seat]!} /> : <Pawn seat={x.seat} />}
           </g>
         );
       })}
@@ -207,6 +223,18 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
           </text>
         </g>
       ))}
+      {preview && <PreviewSpots spots={preview.spots} place={(h) => at(h.seat, h.pawn, h.to)} />}
+      {/* Murmeln verschwinden sonst unter dem Landefeld: getroffene liegen angehoben darüber, die Zahl bleibt zu sehen. */}
+      {preview && dogPieces === 'murmeln' && (
+        <g className="dog-lifted" aria-hidden="true">
+          {preview.hits.map((r) => (
+            <g key={`${r.seat}-${r.pawn}`} style={{ transform: move(liftedAt(r)) }}>
+              <Marble seat={r.seat} mark={SHAPES[r.seat]!} />
+            </g>
+          ))}
+        </g>
+      )}
+      {preview && <HitMarks flat={dogPieces === 'murmeln'} places={preview.hits.map(dogPieces === 'murmeln' ? liftedAt : pawnAt)} />}
     </svg>
   );
 }

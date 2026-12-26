@@ -34,6 +34,12 @@ describe('Dog: Kartensets', () => {
     for (const id of ['hunde', 'franzoesisch']) expect(readSkatPrefs({ dogCards: id }).dogCards).toBe(id);
   });
 
+  it('Brett und Spielsteine: Holz und Figuren sind der Standard, Unbekanntes fällt darauf zurück', () => {
+    expect(readSkatPrefs(null)).toMatchObject({ dogBoard: 'holz', dogPieces: 'figuren' });
+    expect(readSkatPrefs({ dogBoard: 'x', dogPieces: 1 })).toMatchObject({ dogBoard: 'holz', dogPieces: 'figuren' });
+    expect(readSkatPrefs({ dogBoard: 'mondnacht', dogPieces: 'murmeln' })).toMatchObject({ dogBoard: 'mondnacht', dogPieces: 'murmeln' });
+  });
+
   it('Texte nennen die Karten ohne Farbe, im Tipp mit Artikel', () => {
     expect(cardText('herz-7')).toBe('7');
     expect(cardText('pik-B')).toBe('Tauschkarte');

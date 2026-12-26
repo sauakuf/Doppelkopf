@@ -1,12 +1,12 @@
 /**
- * Statistik auf diesem Gerät für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen und Rommé. Je Partie steht ein Eintrag im
+ * Statistik auf diesem Gerät für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen, Rommé und Dog. Je Partie steht ein Eintrag im
  * Archiv, der nach jedem Spiel neu geschrieben wird: So zählen auch Partien ohne Ende und abgebrochene, und nach dem
  * Neuladen zählt nichts doppelt. Jedes Spiel liefert nur Zähler je Teilnehmer, die sich über Partien addieren lassen.
  * Ohne React, denn die Tische am Server brauchen `newPartyId`.
  */
 import { readJson, writeJson } from '../storage';
 
-export type StatGame = 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen' | 'romme';
+export type StatGame = 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen' | 'romme' | 'dog';
 /** Zähler eines Teilnehmers. Alles wird addiert, nur was mit `max` beginnt, behält den höchsten Wert. */
 export type Tally = Record<string, number>;
 
