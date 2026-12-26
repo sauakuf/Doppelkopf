@@ -65,6 +65,8 @@ const SCHWEINE = [
 ] as const;
 const STUFE_DARUNTER = 'Es zählt, sobald die Stufe im Spiel gilt. Bauen die Stufen aufeinander auf, musst du dafür die erste Karte der Stufe darunter im selben Stich abstechen.';
 
+const ERWIDERT = ['„Re“ oder „Kontra“', ...KLAPPE.slice(0, 4)];
+
 export const ERFOLGE: readonly Erfolg[] = [
   { id: 'treibjagd', name: 'Treibjagd', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Fuchs in einem Spiel gefangen' : `${n} Füchse in einem Spiel gefangen`), value: best('fuechse'), tiers: tiers(1, 2, 3, 5, 7).from('common') },
   { id: 'jaeger', name: 'Jäger', group: 'Doppelkopf', text: times('Beide Füchse in einer Runde', 'gefangen'), value: count('beideFuechse'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
@@ -81,6 +83,11 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'meisterkoch', name: 'Meisterkoch', group: 'Doppelkopf', text: times('Einen Köhler', 'gewonnen'), value: count('koehler'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'stille-wasser', name: 'Stille Wasser', group: 'Doppelkopf', hidden: true, text: times('Eine stille Hochzeit', 'gewonnen'), value: count('stille'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'grosse-klappe', name: 'Große Klappe', group: 'Doppelkopf', text: (n) => `${KLAPPE[n - 1]} angesagt und geschafft`, value: best('klappe'), steps: true, tiers: tiers(1, 2, 3, 4, 5).from('common') },
+  { id: 'erst-recht', name: 'Jetzt erst recht', group: 'Doppelkopf', text: (n) => `Auf ${ERWIDERT[n - 1]} der Gegner mit „Re“ oder „Kontra“ geantwortet und gewonnen`, value: best('erwidert'), steps: true, tiers: tiers(1, 2, 3, 4, 5).from('common') },
+  { id: 'zahltag', name: 'Zahltag', group: 'Doppelkopf', text: (n) => `Mindestens ${n} Punkte in einer Runde geholt, allein gegen drei ${3 * n}`, value: best('zahltag'), tiers: tiers(4, 6, 7, 8, 9).from('common'), note: 'Wer allein gegen drei spielt, etwa im Solo, bekommt die dreifachen Punkte und braucht deshalb auch dreimal so viele.' },
+  { id: 'hochzeit', name: 'Ja, ich will', group: 'Doppelkopf', text: times('Eine Hochzeit', 'gewonnen'), value: count('hochzeit'), tiers: tiers(1, 10, 50, 200, 500).from('common'), note: 'Es zählt für beide: für den, der die Hochzeit angemeldet hat, und für den Partner.' },
+  { id: 'samariter', name: 'Samariter', group: 'Doppelkopf', text: times('Die Armut eines anderen mitgenommen und', 'gewonnen'), value: count('samariter'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
+  { id: 'hausverbot', name: 'Hausverbot', group: 'Doppelkopf', text: times('Karlchen im letzten Stich', 'gefangen'), value: count('hausverbot'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: 'Zählt, wenn es dafür nach euren Regeln einen Sonderpunkt gibt.' },
   { id: 'punktlandung', name: 'Punktlandung', group: 'Doppelkopf', text: times('Mit genau 120 oder 121 Punkten oder mit einer ganz knapp geschafften Absage', 'gewonnen'), value: count('punktlandung'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: 'Knapp geschafft sind „keine 90“ mit genau 151 Punkten, „keine 60“ mit genau 181 und „keine 30“ mit genau 211. Es zählt auch, wenn dein Partner abgesagt hat.' },
   // Halbgott ist bei Doppelkopf die stärkste Stufe (intern `gott`), siehe LEVEL_LABEL.
   { id: 'gottgleich', name: 'Gottgleich', group: 'Doppelkopf', text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Halbgott“', 'gewonnen'), value: count('halbgott'), tiers: tiers(1, 5).from('epic') },
