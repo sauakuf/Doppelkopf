@@ -5,9 +5,8 @@ import { bottomOf, isOpenFor } from '../../components/Watchers';
 import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { TipBar, useTip } from '../TipBar';
-import { MarkedCard } from '../romme/card-src';
-import { parseCard } from '../romme/melds';
 import { useTableFeel, useTableNews } from '../table-feel';
+import { DogCard } from './DogCard';
 import { type Choice, DogBoardView, SeatIcon, type Trail } from './DogBoardView';
 import { type Action, type DogState, type Hop, type PawnRef, type Rank, GOALS, afterHops, boardAfter, canPlay, canPlayCard, canPlayRank, hopsFor, inGoal, moverOf, partnerOf, rankOf, ranksOf, receiverOf, swapsFor, trackLength } from './engine';
 import { RANK_NAME, cardText, dogNews, dogTip, hopText, logLine, resultText } from './text';
@@ -56,7 +55,7 @@ const OpenHands = ({ s, seats }: { s: DogState; seats: number[] }) => (
         <span className="dog-open-cards">
           {sorted(s.hands[seat]!).map((c) => (
             <span key={c} role="img" aria-label={cardText(c)}>
-              <MarkedCard card={parseCard(c)} />
+              <DogCard card={c} />
             </span>
           ))}
         </span>
@@ -186,7 +185,7 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
             {lastPlay ? (
               <>
                 <span className="dog-last-card">
-                  <MarkedCard card={parseCard(lastPlay.card)} />
+                  <DogCard card={lastPlay.card} />
                 </span>
                 <span>
                   <SeatIcon seat={lastPlay.seat} /> <b>{name(lastPlay.seat)}</b> {logLine(s, lastPlay, me)!.text}
@@ -257,7 +256,7 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
                   const usable = giving || (myTurn && (stuck ? !s.teams : canPlayCard(s, me, c)));
                   return (
                     <button key={c} className={`card ${card === c ? 'picked' : ''} ${usable ? 'playable' : ''} ${myTurn && !usable ? 'dim' : ''} ${(tip ?? practice)?.cards.includes(c) ? 'tip' : ''}`} disabled={!usable} aria-pressed={usable ? card === c : undefined} aria-label={cardText(c)} onClick={() => pickCard(c)}>
-                      <MarkedCard card={parseCard(c)} />
+                      <DogCard card={c} />
                     </button>
                   );
                 })}

@@ -76,6 +76,9 @@
 .dog-cards { border-collapse: collapse; }
 .dog-cards th, .dog-cards td { padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
 .dog-cards th { min-width: 5.5em; }
+.dog-cards tr > * { vertical-align: middle; }
+.dog-cards-pic { position: relative; width: 58px; }
+.dog-cards-pic img { display: block; width: 48px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 
 /* Tutorial: Lektion, Aufgabe und „Weiter“ untereinander über der Hand. */
 .dog-lesson { display: grid; gap: 6px; margin: 0 0 8px; max-width: none; }
