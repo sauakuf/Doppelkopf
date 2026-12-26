@@ -127,14 +127,14 @@ function current(a: Account | null): Saved {
 }
 
 /** Eigenes Profil, wie es sich ohne Anfrage zeigen lässt. */
-export function ownProfile(): { look: ProfileLook; stats: Stats[]; ranks: Ranks; since: number | null } {
+export function ownProfile(): { look: ProfileLook; stats: Stats[]; ranks: Ranks; since: number | null; /** Erst ab hier (ms) gehört Gespieltes auf diesem Gerät zu diesem Konto. */ from: number } {
   const a = profileAccount();
   const s = current(a);
   const all = deviceStats();
-  if (!a) return { look: s.look, stats: [all], ranks: localRanks(), since: null };
+  if (!a) return { look: s.look, stats: [all], ranks: localRanks(), since: null, from: 0 };
   const local = localRanks();
   const ranks = { doppelkopf: s.server?.ranks.doppelkopf ?? local.doppelkopf, skat: s.server?.ranks.skat ?? local.skat };
-  return { look: s.look, stats: [s.server?.others ?? {}, statsSince(all, s.base, s.since)], ranks, since: s.server?.since || null };
+  return { look: s.look, stats: [s.server?.others ?? {}, statsSince(all, s.base, s.since)], ranks, since: s.server?.since || null, from: s.since };
 }
 
 /** Vor dem Anmelden mit einem neuen Konto: was beim Anlegen gewählt wurde. Geht mit dem ersten Abgleich an den Server. */
