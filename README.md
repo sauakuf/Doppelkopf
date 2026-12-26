@@ -316,12 +316,6 @@ Schwer meldet ein Solo nach erwarteten Spielpunkten (`gameEstimate`: übrige Kar
 Karten durchspielen, Punkte mit unter 90/60/30 und gegen die Alten, im Solo dreifach). Alle erlaubten Soli
 werden grob mit 8 Verteilungen geprüft, die besten zwei und das gesunde Spiel mit 30. Lustsolo nur mit mindestens
 1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4.
-Diese Probespiele sind bei Soli zu optimistisch, weil die Gegner sich darin nach einer Faustregel und damit schlecht
-wehren. Für alles, was Menschen als Gewinnchance sehen (Spielwahl, Übungsmodus, Spielbericht), rechnet `gameEstimate` deshalb mit
-`realistic`: Gegner des Solisten spielen in 80 % ihrer Züge wie mit offenen Karten (`counterCard`), und im Normalspiel meldet Hochzeit,
-wer beide Kreuz Damen bekommt. An 953 Soli von vier Meistern (gewonnen 30 %) sagte die alte Rechnung 40 %, die neue 32 %; je
-Stufe alt → neu gegen echt: 49 % sind 35 → 39 %, 69 % sind 51 → 61 %, 90 % sind 76 → 78 %. Im Normalspiel kommen im Schnitt aller
-Plätze 48 % statt 57 % heraus. Nachmessen: `scripts/solo-chance.ts`. Die Spielwahl der Computer nutzt weiter die alte Rechnung.
 Gegen ein Solo warten die Gegner mit Kontra bis zum letzten erlaubten Moment (früher nur als Zeichen, dass sie den
 ersten Stich holen) und sagen an, wenn ihre Probespiele zu mindestens 75 % einen Sieg ergeben (`soloDefenseChance`).
 Dabei zählen nur Verteilungen, in denen der Solist ein Blatt hat, das das Solo hergibt (`soloValue` ab 8, schrittweise
@@ -521,6 +515,12 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   werden gezielt gegeben (`dealWithTrumps`). Computer unter „Könner“ sagen eine Armut sonst nie an, hier schon (`practiceMove`).
   Gewinnchance eines Solos: `gameEstimate` mit `realistic`, dieselbe Zahl wie bei der Spielwahl.
   Zählt nicht in Statistik, Erfolge und Rangliste.
+- Angezeigte Gewinnchance: Die Probespiele der Computer (`gameEstimate`) sind bei Soli zu optimistisch, weil die Gegner sich darin nach einer Faustregel und damit schlecht
+  wehren. Für alles, was Menschen als Gewinnchance sehen (Spielwahl, Übungsmodus, Spielbericht), rechnet `gameEstimate` deshalb mit
+  `realistic`: Gegner des Solisten spielen in 80 % ihrer Züge wie mit offenen Karten (`counterCard`), und im Normalspiel meldet Hochzeit,
+  wer beide Kreuz Damen bekommt. An 953 Soli von vier Meistern (gewonnen 30 %) sagte die alte Rechnung 40 %, die neue 32 %; je
+  Stufe alt → neu gegen echt: 49 % sind 35 → 39 %, 69 % sind 51 → 61 %, 90 % sind 76 → 78 %. Im Normalspiel kommen im Schnitt aller
+  Plätze 48 % statt 57 % heraus. Nachmessen: `scripts/solo-chance.ts`. Die Spielwahl der Computer nutzt weiter die alte Rechnung.
 - Spiel ansehen (`src/games/saved/replay.ts`, `GameReplay.tsx`, bei allen Spielen außer Doppelkopf): Knopf nach dem Spiel, auch online,
   und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
   (Mau-Mau, Schwimmen und Rommé: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim
