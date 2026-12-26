@@ -47,12 +47,13 @@ export function passedReservation(g: GameState, seat: Seat): 'gesund' | 'Vorbeha
 export function ReservationBadge({ g, seat }: { g: GameState; seat: Seat }) {
   const role = roleLabel(g, seat);
   if (role) {
-    const kept = g.contract?.type === 'armut' && passedReservation(g, seat) === 'Vorbehalt';
+    const own = <span className="badge role">{role}</span>;
+    if (g.contract?.type !== 'armut' || passedReservation(g, seat) !== 'Vorbehalt') return own;
     return (
-      <>
-        {kept && <span className="badge vb">Vorbehalt</span>}
-        <span className="badge role">{role}</span>
-      </>
+      <span className="badges">
+        <span className="badge vb">Vorbehalt</span>
+        {own}
+      </span>
     );
   }
   const r = g.reservations[seat];
