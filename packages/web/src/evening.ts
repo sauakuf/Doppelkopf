@@ -11,7 +11,7 @@ export const isPlayed = (g: SessionGame) => g.report.result.scoring !== 'kein-sp
 export const hasEvening = (s: SessionState): boolean => !s.replay && s.games.filter(isPlayed).length >= 2;
 
 /** Punkte je Spiel und Teilnehmer; null: setzt aus. */
-const scoresOf = (s: SessionState, g: SessionGame): (number | null)[] =>
+export const scoresOf = (s: SessionState, g: SessionGame): (number | null)[] =>
   s.players.map((_, p) => {
     const seat = g.seatPlayers.indexOf(p);
     return seat < 0 ? null : g.report.result.scores[seat]!;

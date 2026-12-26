@@ -44,6 +44,7 @@ import { hasEvening } from '../evening';
 import { Loading, lazyNamed } from '../lazy';
 
 const EveningDialog = lazyNamed(() => import('./EveningView'), 'EveningDialog');
+const FinalBroad = lazyNamed(() => import('./FinalBroad'), 'FinalBroad');
 
 export interface ResultViewProps {
   result: GameResult;
@@ -464,13 +465,81 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
   );
 }
 
+/** Rundenende. Am Computer in die Breite, sobald es mehr als ein Spiel zu zeigen gibt (`FinalBroad`). */
 export function Final({ table, onRestart, onMore, below }: { table: Table; /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */ below?: React.ReactNode; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState<null | 'runde' | 'staerke'>(null);
   const [evening, setEvening] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const broad = useBroad() && hasEvening(table.session);
   const atTurnier = useContext(AtTurnier);
   const s = table.session;
   const csvName = () => `doppelkopf-runde-${new Date().toISOString().slice(0, 10)}.csv`;
   const rows = s.players.map((p, i) => ({ name: i === myPlayer(table) ? 'Du' : p.name, total: s.totals[i]! })).sort((a, b) => b.total - a.total);
+  const saves = (
+    <>
+      <DownloadButton label="Tabelle (CSV) herunterladen" filename={csvName} text={() => roundReportCsv(s, 'Ich', myPlayer(table))} />
+      {canShareFiles() && <button onClick={() => void shareFile(csvName(), roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>}
+      {!isSpectator(table) && <DownloadButton
+        label="Legacy-Spielbericht herunterladen"
+        filename={() => legacyFilename(new Date(), s.players.filter((p) => !p.computer).length > 1)}
+        text={() => formatLegacy(sessionToLegacy(s, s.players[myPlayer(table)]!.name, myPlayer(table)))}
+        type="text/plain;charset=utf-8"
+        bom={false}
+      />}
+    </>
+  );
+  const report = <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />;
+  const strength = !isSpectator(table) && strengthState().kind === 'bereit' && (
+    <button className="evening-open" onClick={() => setStats('staerke')}>
+      <b>Wie gut spielst du?</b>
+      <span className="small">Du hast genug Spiele: Schätz dich ein und vergleich dich mit den Computern</span>
+    </button>
+  );
+  const actions = (
+    <>
+      <button onClick={() => setStats('runde')}>Statistik</button>
+      <button className="primary" onClick={onRestart}>
+        {atTurnier ? 'Zum Turnier' : 'Neue Runde'}
+      </button>
+    </>
+  );
+  const statsDialog = stats && <StatsDialog s={table.session} me={myPlayer(table)} initial={stats} onClose={() => setStats(null)} />;
+  if (broad)
+    return (
+      <Loading>
+        <FinalBroad
+          table={table}
+          extra={
+            <>
+              {!isSpectator(table) && <FinalAccuracy session={s} me={myPlayer(table)} folded />}
+              {(!onMore || atTurnier) && !isSpectator(table) && <NeueErfolgeButton />}
+              {strength}
+            </>
+          }
+          playOn={onMore && !atTurnier && <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={dealsToFullRound(s)} onMore={onMore} />}
+          below={below}
+          notes={<ServerUsage />}
+          share={
+            <>
+              {report}
+              <button onClick={() => setSaving(true)}>Speichern als …</button>
+            </>
+          }
+          actions={actions}
+        />
+        {saving && (
+          <Dialog title="Speichern als" onClose={() => setSaving(false)}>
+            <div className="save-as">{saves}</div>
+            <div className="row end">
+              <button className="primary" onClick={() => setSaving(false)}>
+                Schließen
+              </button>
+            </div>
+          </Dialog>
+        )}
+        {statsDialog}
+      </Loading>
+    );
   return (
     <>
     <Dialog title="Rundenende">
@@ -491,33 +560,17 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
         </button>
       )}
       {!onMore && !isSpectator(table) && <NeueErfolgeButton />}
-      {!isSpectator(table) && strengthState().kind === 'bereit' && (
-        <button className="evening-open" onClick={() => setStats('staerke')}>
-          <b>Wie gut spielst du?</b>
-          <span className="small">Du hast genug Spiele: Schätz dich ein und vergleich dich mit den Computern</span>
-        </button>
-      )}
+      {strength}
       {onMore && (
         <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={dealsToFullRound(s)} onMore={onMore} />
       )}
       <ServerUsage />
       <div className="row end">
-        <TextShareButton title="Rundenbericht" label="Bericht teilen" text={() => roundReportText(s, 'Ich', myPlayer(table))} />
-        <DownloadButton label="Tabelle (CSV) herunterladen" filename={csvName} text={() => roundReportCsv(s, 'Ich', myPlayer(table))} />
-        {canShareFiles() && <button onClick={() => void shareFile(csvName(), roundReportCsv(s, 'Ich', myPlayer(table)))}>Tabelle (CSV) teilen</button>}
-        {!isSpectator(table) && <DownloadButton
-          label="Legacy-Spielbericht herunterladen"
-          filename={() => legacyFilename(new Date(), s.players.filter((p) => !p.computer).length > 1)}
-          text={() => formatLegacy(sessionToLegacy(s, s.players[myPlayer(table)]!.name, myPlayer(table)))}
-          type="text/plain;charset=utf-8"
-          bom={false}
-        />}
+        {report}
+        {saves}
       </div>
       <div className="row end">
-        <button onClick={() => setStats('runde')}>Statistik</button>
-        <button className="primary" onClick={onRestart}>
-          {atTurnier ? 'Zum Turnier' : 'Neue Runde'}
-        </button>
+        {actions}
       </div>
       {below}
     </Dialog>
@@ -526,7 +579,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
         <EveningDialog table={table} onClose={() => setEvening(false)} />
       </Loading>
     )}
-    {stats && <StatsDialog s={table.session} me={myPlayer(table)} initial={stats} onClose={() => setStats(null)} />}
+    {statsDialog}
     </>
   );
 }

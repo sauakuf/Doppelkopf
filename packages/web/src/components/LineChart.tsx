@@ -108,6 +108,7 @@ export function LineChart({
   label,
   xLabel,
   fmt,
+  width = 360,
   height = 180,
   marks = [],
 }: {
@@ -118,6 +119,8 @@ export function LineChart({
   label: string;
   xLabel: (x: number) => string;
   fmt: (y: number) => string;
+  /** Maße der Zeichenfläche: Je breiter, desto kleiner wirken Schrift und Marker in einem gleich breiten Feld. */
+  width?: number;
   height?: number;
   marks?: readonly ChartMark[];
 }) {
@@ -125,7 +128,7 @@ export function LineChart({
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const styled = series.map((s, i) => ({ ...s, style: seriesStyle(i) }));
   const shown = styled.filter((s) => !hidden.has(s.id) && s.points.length > 0);
-  const W = 360;
+  const W = width;
   const H = height;
   const pad = { l: 34, r: 8, t: marks.length ? 24 : 10, b: 10 };
   const ys = shown.flatMap((s) => s.points.map((p) => p.y));
