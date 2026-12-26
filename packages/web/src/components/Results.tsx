@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { Fragment, useContext, useMemo, useState } from 'react';
 import {
   type Contract,
   type Seat,
@@ -103,7 +103,14 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   const mine = r.scores[human] ?? 0;
   const none = r.scoring === 'kein-spiel';
   const title = none ? 'Kein Spiel' : r.aborted ? 'Falsch bedient: Spiel abgebrochen' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
-  const members = (p: Party) => SEATS.filter((s) => r.parties[s] === p).map(name).join(', ');
+  // Das eigene „Du“ steht fett, damit man seine Partei auf einen Blick findet.
+  const members = (p: Party) =>
+    SEATS.filter((s) => r.parties[s] === p).map((s, i) => (
+      <Fragment key={s}>
+        {i > 0 && ', '}
+        {name(s) === 'Du' ? <strong>Du</strong> : name(s)}
+      </Fragment>
+    ));
   const sum = (p: Party) => r.items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
   const value = Math.abs(r.reValue);
   const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
