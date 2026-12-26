@@ -491,7 +491,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98) und jede Abweichung mit Sprung ins
   Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
   alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
-  Stufe; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
+  Stufe: Meister 98 % und 0,1 Punkte je Spiel, Schwer 89 % und 0,5, Mittel 87 % und 0,7, Leicht 74 % und 1,6, Unsicherheit etwa ± 1
+  Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
   (`doppelkopf.accuracy.v1`).
 - Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
   `doppelkopf.accuracy-log.v1` (`accuracyLog`, höchstens 500 Spiele), ohne Tutorial, Blatt des Tages und nachgespielte Blätter.

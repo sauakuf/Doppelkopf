@@ -33,10 +33,10 @@ export const COSTLY = 0.2;
  * Gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je Stufe; neu messen, wenn sich der Meister ändert.
  */
 export const REFERENCES: { level: BotLevel; share: number; loss: number }[] = [
-  { level: 'profi', share: 0, loss: 0 },
-  { level: 'schwer', share: 0, loss: 0 },
-  { level: 'mittel', share: 0, loss: 0 },
-  { level: 'leicht', share: 0, loss: 0 },
+  { level: 'profi', share: 0.98, loss: 0.1 },
+  { level: 'schwer', share: 0.89, loss: 0.5 },
+  { level: 'mittel', share: 0.87, loss: 0.7 },
+  { level: 'leicht', share: 0.74, loss: 1.6 },
 ];
 
 /** `moves`: alle Karten mit einer Wahl; `cards`: alle Karten des Spielers. */
