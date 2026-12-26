@@ -8,6 +8,9 @@ import { type DogState, type Hop, type Level, type Rank, HOME as H, applyAction,
 import { newOnlineDog, seatOf } from '../src/games/dog/online';
 import { newGame } from '../src/games/dog/table';
 import { loadParties, recordParty } from '../src/games/party-stats';
+import { total } from '../src/erfolge';
+import { logPartyErfolge } from '../src/erfolge-log';
+import { loadErfolge } from '../src/erfolge-store';
 import { cleanStats } from '../src/profile';
 import { deviceStats } from '../src/profile-store';
 
@@ -99,6 +102,27 @@ describe('Dog: Statistik', () => {
     expect(html).not.toMatch(/NaN|undefined/);
     // Vor der Statistik begonnene Partien fehlen Zähler.
     expect(dogParty({ ...end, counts: undefined }).id).toBeUndefined();
+  });
+
+  it('Erfolge: zählen am Ende einmal, Siege in verkürzten Partien nicht', () => {
+    const near = [L - 1, L + 1, L + 2, L + 3];
+    const end = play(table([near, [L + 1, L + 2, L + 3, 5], none, none], ['herz-2']), 'herz-2', '2', hop(0, L, 2));
+    const counts = end.counts!.map((c, i) => (i ? c : { ...c, geschlagen: 25, maxSieben: 2, eigene: 1, knappHeim: 1 }));
+    const n = (k: string) => total(loadErfolge().data, `dog-${k}`);
+    const log = (s: DogState, id: string) => logPartyErfolge(dogParty({ ...s, id }), false, false);
+    log({ ...end, counts, phase: 'play', winners: null }, 'a');
+    expect(n('geschlagen')).toBe(0);
+    for (let i = 0; i < 2; i++) log({ ...end, counts }, 'a');
+    expect(['geschlagen', 'allein', 'team', 'meister', 'haarscharf', 'unberuehrt'].map(n)).toEqual([25, 1, 0, 1, 1, 1]);
+    const cards = ['koerbchen:0', 'heisse-pfoten:0', 'heisse-pfoten:1', 'einsamer-wolf:0', 'alphatier:0', 'stubenrein:0', 'schnauzenlaenge:0', 'begossener-pudel:0', 'schwanz-gebissen:0'];
+    expect(Object.keys(loadErfolge().data.got).sort()).toEqual(cards.sort());
+    // Mit Partner, gegen nur einen Gegner und verkürzt.
+    log({ ...end, teams: true, winners: [0, 2] }, 'b');
+    const duel = { ...end, players: end.players.slice(0, 2), pawns: [[32, 33, 34, 35], none], counts: [{}, {}], winners: [0] };
+    log(duel, 'c');
+    log({ ...end, rules: { goals: 2, out: false, pass: true } }, 'd');
+    expect(['team', 'allein'].map(n)).toEqual([1, 1]);
+    expect(loadErfolge().data.sets['dog-zahl']).toEqual(['2', '4']);
   });
 
   it('online sitzt man nicht auf dem Platz seiner Nummer, auch Vertretene nicht', () => {

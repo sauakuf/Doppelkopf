@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { type SessionState, isStandingIn, roundFacts } from '@doppelkopf/engine';
 import type { SessionState as SkatSession, SkatBotLevel } from '@doppelkopf/skat-engine';
 import { type ErfolgeState, type PartyMark, bump, freshState, loadErfolge, mark, put, raise, readErfolge, saveErfolge, syncSoon } from './erfolge-store';
-import { ME, type Party, type StatGame, loadParties } from './games/party-stats';
+import { ME, type Party, type StatGame, type Tally, loadParties } from './games/party-stats';
 import { loadSkatArchive } from './games/skat/skat-stats';
 import { type YearRound, allRounds, sessionId, textId } from './year';
 
@@ -210,6 +210,20 @@ export function logSkatErfolge(session: SkatSession, me: number, levels: readonl
   finish(s, id, { ...m, n: games.length, done: m.done || finished });
 }
 
+/** Diese Zähler aus der Dog-Statistik gehen je Partie in die Erfolge ein, auch die für noch geplante Karten. */
+const DOG_COUNTS = ['geschlagen', 'eigene', 'knappHeim', 'meister', 'unberuehrt', 'haarscharf', 'rueckwaerts', 'geholfen', 'leer'] as const;
+
+/** Beendete Partie Dog. */
+function countDog(s: ErfolgeState, c: Tally, players: number): void {
+  for (const k of DOG_COUNTS) bump(s, `dog-${k}`, c[k] ?? 0);
+  raise(s, 'dog-sieben', c.maxSieben ?? 0);
+  // Verkürzte Partien wären zu leicht.
+  if (!c.erster || c.kurz) return;
+  if (c.team) bump(s, 'dog-team');
+  else if (players > 2) bump(s, 'dog-allein');
+  put(s, 'dog-zahl', [String(players)]);
+}
+
 /** Stand einer Partie Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen, Rommé oder Dog. */
 export function logPartyErfolge(p: Party, first: boolean, online: boolean, now = new Date()): void {
   const s = initErfolge();
@@ -221,6 +235,7 @@ export function logPartyErfolge(p: Party, first: boolean, online: boolean, now =
   if (!m) return;
   countRounds(s, played - (m.stood ?? 0), now, p.keys.filter((k, i) => i !== me && !k.startsWith('Computer (')));
   if (p.exact) raise(s, 'hellseher', p.exact);
+  if (p.dog && p.done && !m.done) countDog(s, p.tally[me]!, p.keys.length);
   if (p.standing) m.behind = Math.max(m.behind ?? 0, Math.max(...p.standing) - p.standing[me]!);
   if (p.done && !m.done) countNight(s, first, now);
   if (p.done && !m.done && p.unit && p.tally[me]?.erster) raise(s, 'phoenix', Math.floor((m.behind ?? 0) / p.unit));
@@ -318,6 +333,7 @@ function fromParties(s: ErfolgeState, game: StatGame): void {
     if (me < 0) continue;
     const played = p.tally[me]?.spiele ?? 0;
     countRounds(s, played, new Date(p.t), p.keys.filter((k, i) => i !== me && !k.startsWith('Computer (')));
+    if (game === 'dog' && p.done) countDog(s, p.tally[me]!, p.keys.length);
     mark(s, p.id, { n: p.games, stood: played, done: p.done });
   }
 }

@@ -676,7 +676,8 @@ Gezählt wird erst, wenn eine Runde abgerechnet ist, die Einblendung „Erfolg f
 Geheimes. Antippen öffnet die Karte groß (`ErfolgDetail`). Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
 `src/erfolge-sound.ts` im Gerät; Schalter und Probehören stehen in den Einstellungen unter „Neue Erfolge“. Rahmen und Farben der
 Karten: `components/ErfolgEmblem.tsx`, die Wappenmotive: `components/erfolg-motifs.tsx` (je `id` eins, neue Erfolge brauchen dort
-auch eins).
+auch eins), für Dog `components/dog-motifs.tsx`. Die Dog-Erfolge zählen am Ende der Partie aus der Dog-Statistik (`countDog`); Siege
+in verkürzten Partien zählen nicht.
 
 `src/erfolge-store.ts` speichert auf dem Gerät und gleicht mit Spielerkonto über `/liga/erfolge` ab (`server/erfolge.ts`). Zähler stehen
 je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger

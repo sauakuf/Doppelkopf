@@ -1,5 +1,6 @@
 import type { SchweinLevel } from '@doppelkopf/engine';
 import { type ReactNode, useId } from 'react';
+import { DOG_MOTIFS } from './dog-motifs';
 import { pigSrc } from './PigPicture';
 
 /**
@@ -955,4 +956,6 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       ))}
     </>
   ),
+
+  ...DOG_MOTIFS,
 };
