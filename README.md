@@ -331,13 +331,22 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   0,8 → +0,22, aus → +0,20. Mit nur 80 Stichproben schadet ein starker Rückschluss eher.
 - Re/Kontra nach Gewinnchance aus Probespielen (ab 70 %), entschieden im letzten erlaubten Moment (Kleine Dokoschule).
   Am fertigen Profi mit der alten Faustregel statt dessen: +0,12 statt rund +0,19, die Ansage bringt also etwa +0,07.
+- Mit höchstens fünf Handkarten rechnen die Probespiele genau zu Ende statt mit der schnellen Spielregel (`deepTricks`,
+  dafür 40 Verteilungen, begrenzt durch `deepWork`). Vorher ließ Profi den Fuchs des Partners liegen, obwohl er ihn sicher holen konnte (till,
+  Armut, Stich 8). Ein Profi damit unter drei ohne, gespielt ab dem 8. Stich: +0,066 ± 0,021 Punkte je
+  Spiel (520 Blätter), auf neuen Blättern +0,043 ± 0,021 (600 Blätter). Rechenzeit je Zug mit höchstens fünf Karten
+  im Schnitt 35 statt 27 ms, in 95 % der Fälle unter 0,14 s, einzelne Züge bis gut 2 s (danach noch enger begrenzt).
+- Statt der eigenen Herz 10 in die zweite hinein spielt Profi die Kreuz Dame vor, wenn seine Partei schon offen ist
+  (`queenForDulle`; till, Armut, Stich 4). In 353 Lagen, in denen Profi sonst die Herz 10 gewählt hätte: +0,21 ± 0,09 Punkte
+  gegen Computer, +0,27 ± 0,07 gegen Gegner, die sofort mit der zweiten Herz 10 stechen.
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
 - Gemessen und wieder ausgebaut, weil ohne Nutzen oder schädlich: Schadensbegrenzung unter 10 % Gewinnchance (till; allein
   +0,08, am fertigen Profi eher schlechter), Risiko nach Lage, Ansage vor dem Ausspielen eines frischen Asses, Absagen
   nach Wahrscheinlichkeit (−0,07; die Probespiele mit offenen Karten sind zu optimistisch), Bewertung nach
-  Spielpunkten, 4 Stiche exakt (+0,01 für 37 % mehr Rechenzeit), Stichproben nach Spielphase, Rückschluss aus fremden Ansagen.
-- Das exakte Endspiel rechnet jetzt mit Alpha-Beta-Schnitt (gleiches Ergebnis, viel weniger Knoten); `trumpIndex` nutzt
+  Spielpunkten, Stichproben nach Spielphase, Rückschluss aus fremden Ansagen.
+- Das exakte Endspiel (`endgame.ts`) rechnet mit Alpha-Beta-Schnitt, Bitmasken und gemerkten Stellungen (gleiches
+  Ergebnis wie einfaches Minimax, bei fünf Stichen rund 15-mal so schnell wie zuvor); `trumpIndex` nutzt
   eine Nachschlagetabelle (Probespiele rund 10 % schneller). Beides gilt für alle Stufen und ändert keinen Zug.
 
 Ergebnis (Endeinstellung, auf neuen, beim Abstimmen nicht benutzten Blättern): Profi gegen Schwer **+0,26 ± 0,02** Punkte
