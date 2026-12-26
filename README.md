@@ -130,7 +130,8 @@ erreichbar über die Regeln und das Zahnrad-Menü. Außer bei Schafkopf spielen 
 `practice.ts`, damit Änderungen an den Computergegnern den Ablauf nicht verschieben. Ändert sich eine Regel oder das Mischen, zeigt
 `test/practice.test.tsx`, ob das Blatt noch zum Unterricht passt. Die Regeltexte von Mau-Mau, Schwimmen, Rommé
 und Stiche ansagen richten sich nach den eingestellten Regeln; sie kommen beim ersten Öffnen und stehen aufklappbar bei „Neue Partie“
-und im Warteraum. Wer dort eine Regel ergänzt, ergänzt auch `MauRulesText`, `SchwimmenRulesText`, `RommeRulesText` oder `StRulesText`.
+und im Warteraum. Dog hat statt eines ganzen Spiels ein Tutorial aus zehn kurzen Lektionen (`dog/practice.ts`: feste Stellung, Aufgabe,
+Prüfung des Zuges; `DogPractice.tsx`), geprüft in `test/dog-practice.test.ts`. Wer dort eine Regel ergänzt, ergänzt auch `MauRulesText`, `SchwimmenRulesText`, `RommeRulesText` oder `StRulesText`.
 
 ## Spiellogik (`@doppelkopf/engine`)
 

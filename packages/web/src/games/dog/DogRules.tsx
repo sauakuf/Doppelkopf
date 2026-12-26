@@ -54,11 +54,12 @@ export function DogRulesText({ teams }: { teams: boolean }) {
   );
 }
 
-export function DogRules({ teams, onClose }: { teams: boolean; onClose: () => void }) {
+export function DogRules({ teams, onClose, onPractice }: { teams: boolean; onClose: () => void; onPractice?: () => void }) {
   return (
     <Dialog title="So geht Dog" onClose={onClose}>
       <DogRulesText teams={teams} />
       <div className="row end sticky-foot">
+        {onPractice && <button onClick={onPractice}>Tutorial starten</button>}
         <button className="primary" onClick={onClose}>
           Alles klar
         </button>
