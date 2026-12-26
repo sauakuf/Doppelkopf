@@ -39,7 +39,7 @@ gezeigten Spiel gilt (`useShowGame`), und schreiben Änderungen an die richtige 
 Schafkopf deutsch, sonst französisch).
 
 **Etwas anderes spielen** (`components/AfterRound.tsx`): Abrechnung und Rundenende verdecken beim Doppelkopf die Kopfzeile. Deshalb führen auch
-dort Knöpfe zu Spielwechsel, Blatt des Tages, Online, gespeicherten Blättern, Übungen und Einstellungen (`elsewhere` in `App.tsx`).
+dort Knöpfe zu Spielwechsel, Blatt des Tages, Online, gespeicherten Blättern, Übungsmodus, Übungen und Einstellungen (`elsewhere` in `App.tsx`).
 
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
@@ -507,6 +507,16 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   man auf Platz 0 sitzt): `from-table.ts` macht es aus dem Tisch, `hand.ts` prüft, spielt nach und vergleicht (`KITS` je Spiel),
   `GameHands.tsx` ist die Ansicht. Jedes Spiel hat seine eigene Liste mit 50 Blättern. Nicht speichern lassen sich eingepasste Spiele
   und solche, in denen man nicht am Zug war.
+- Übungsmodus (`src/practice.ts`, `src/practice-store.ts`, `src/components/Practice.tsx`, Zahnrad → „Übungsmodus“): Man sucht sich das
+  Blatt aus (Solo, eigene Armut, angebotene Armut von einem bestimmten Platz, ein zufälliges gespeichertes oder irgendeins) und spielt
+  danach ein neues oder dieselben Karten nochmal, mit anderer Vorhand (`withLead`) oder vom Platz eines anderen (`withSeat`).
+  `searchDeal` spielt die Vorbehalte vorab mit demselben festen Zufall durch wie später der Tisch, das gewünschte Spiel kommt also
+  zustande. Gesucht wird in Stücken von 250 ms in einem eigenen Worker, das nächste Blatt schon während des Spiels. Armut-Blätter
+  werden gezielt gegeben (`dealWithTrumps`). Computer unter „Könner“ sagen eine Armut sonst nie an, hier schon (`practiceMove`).
+  Gewinnchance eines Solos: `gameEstimate`, umgerechnet auf das, was der Meister gegen drei Meister wirklich gewinnt (`masterChance`).
+  Gemessen mit `scripts/solo-chance.ts` an 515 Soli: geschätzt 44 % sind 22 %, 54 % sind 33 %, 75 % sind 50 %, 84 % sind 70 %
+  (je Stufe rund 50 Spiele, also ± 7 Punkte; die Umrechnung insgesamt ± 3). Spielt der Meister Soli anders, neu messen.
+  Zählt nicht in Statistik, Erfolge und Rangliste.
 - Spiel ansehen (`src/games/saved/replay.ts`, `GameReplay.tsx`, bei allen Spielen außer Doppelkopf): Knopf nach dem Spiel, auch online,
   und „Ansehen“ bei den gespeicherten Blättern. Alle Karten liegen offen, man klickt Zug für Zug oder springt von Stich zu Stich
   (Mau-Mau, Schwimmen und Rommé: von einem eigenen Zug zum nächsten), auch mit den Pfeiltasten. Grundlage ist dasselbe `GameHand` wie beim

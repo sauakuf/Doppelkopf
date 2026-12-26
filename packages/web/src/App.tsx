@@ -43,6 +43,7 @@ const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
 const OnlineClient = lazyNamed(loadOnlineGame, 'OnlineClient');
 const DailyApp = lazyNamed(() => import('./components/DailyApp'), 'DailyApp');
 const SavedHands = lazyNamed(() => import('./components/SavedHands'), 'SavedHands');
+const Practice = lazyNamed(() => import('./components/Practice'), 'Practice');
 const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
 const SkatApp = lazyNamed(() => import('./games/skat/SkatApp'), 'SkatApp');
 const SchafkopfApp = lazyNamed(() => import('./games/schafkopf/SchafkopfApp'), 'SchafkopfApp');
@@ -81,6 +82,7 @@ export default function App() {
   // Das Blatt des Tages liegt über dem Spiel, das man sonst spielt: Zurück geht es an dessen Tisch.
   const [daily, setDaily] = useState<DailyGameId | null>(null);
   const [inHands, setInHands] = useState(false);
+  const [inPractice, setInPractice] = useState(false);
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [tablesOpen, setTablesOpen] = useState(false);
   const [online, setOnline] = useState<OnlineSession | null>(null);
@@ -102,7 +104,7 @@ export default function App() {
   const local = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     reveal: prefs.notifyVisual,
-    paused: dialogs || onBreak || !!inTutorial || !!daily || inHands || !!online || game !== 'doppelkopf',
+    paused: dialogs || onBreak || !!inTutorial || !!daily || inHands || inPractice || !!online || game !== 'doppelkopf',
   });
   const ctl = {
     ...local,
@@ -124,6 +126,7 @@ export default function App() {
       <StammtischButton />
       <DailyButton game="doppelkopf" />
       <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      <button onClick={() => setInPractice(true)}>Übungsmodus</button>
       <ErfolgeButton />
       <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
       <button onClick={() => setShareOpen(true)}>Spiel teilen oder einfügen</button>
@@ -137,6 +140,7 @@ export default function App() {
       <DailyButton game="doppelkopf" />
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
       <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      <button onClick={() => setInPractice(true)}>Übungsmodus</button>
       <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
     </>
   );
@@ -198,6 +202,8 @@ export default function App() {
         <OnlineClient key={online.watch ? 'zuschauen' : 'mitspielen'} s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} onWatch={setOnline} />
       ) : inHands ? (
         <SavedHands prefs={prefs} onExit={() => setInHands(false)} />
+      ) : inPractice ? (
+        <Practice prefs={prefs} paused={dialogs} onExit={() => setInPractice(false)} />
       ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === true ? undefined : inTutorial} />
       ) : (
