@@ -69,7 +69,7 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
                   {d.name}
                 </button>
               ))}
-              <span className="small muted">Aktionskarten und Hunde zeigen, was man mit der Karte tun kann.</span>
+              <span className="small muted">{prefs.dogCards === 'franzoesisch' ? 'Das Ass zählt 1 oder 11, die Dame 12, der König 13, und der Bube ist die Tauschkarte.' : 'Aktionskarten und Hunde zeigen, was man mit der Karte tun kann.'}</span>
             </div>
           )}
           <CardSizeRow prefs={prefs} update={update} />

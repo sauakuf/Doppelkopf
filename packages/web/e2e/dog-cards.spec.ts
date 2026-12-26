@@ -34,3 +34,15 @@ test('Dog: eigene Karten auf der Hand und in den Regeln, in den Einstellungen um
   await deck.getByRole('button', { name: 'Französisch' }).click();
   await expect(seven).toHaveAttribute('src', /herz-7-1\.webp$/);
 });
+
+test('Dog: Zeichen auf den Figuren nur in den Farbprofilen für Farbenblinde und Kontrast', async ({ page }) => {
+  await freshStart(page, {}, storage);
+  await page.getByRole('button', { name: 'Austeilen' }).click();
+  const mark = page.locator('.dog-pawn .dog-pawn-mark').first();
+  await expect(mark).toBeHidden();
+  for (const profile of ['farbenblind', 'kontrast']) {
+    await page.evaluate((p) => (document.documentElement.dataset.profile = p), profile);
+    await expect(mark).toBeVisible();
+  }
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-dog-zeichen.png` });
+});

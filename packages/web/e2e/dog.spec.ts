@@ -85,7 +85,7 @@ for (const n of [2, 3, 4, 5, 6])
     // Der Tisch speichert beim Verlassen nicht noch einmal, deshalb gilt nach dem Neuladen das eingesetzte Brett.
     await page.reload();
     await page.locator('.dog-hand').getByRole('button', { name: 'Joker' }).click();
-    await page.locator('.dog-ranks').getByRole('button', { name: 'Ass', exact: true }).click();
+    await page.locator('.dog-ranks').getByRole('button', { name: '1/11', exact: true }).click();
     await shot(page, `brett-${n}`);
     expect(await wide(page)).toBeLessThanOrEqual(0);
     // Eine 4 bringt die Figur zwei Felder vor dem Start auf das zweite Zielfeld.
@@ -189,12 +189,12 @@ for (const secret of [false, true])
       expect(ben.errors).toEqual([]);
     }
 
-    // Reihum ziehen, bis bei beiden dieselben Züge angekommen sind.
+    // Reihum ziehen, bis beide Menschen dran waren. Die Liste hält die letzten Züge fest, auch wenn die Computer gleich danach
+    // ziehen, und nennt auch, wer nicht ziehen konnte.
     const played = new Set<string>();
-    for (let i = 0; i < 600 && played.size < 4; i++) {
+    for (let i = 0; i < 600 && !(played.has('Du') && played.has('Anna')); i++) {
       for (const p of both) await step(p);
-      const last = await host.page.locator('.dog-last > span > b').allTextContents();
-      if (last.length) played.add(last[0]!);
+      for (const name of await host.page.locator('.dog-log li b').allTextContents()) played.add(name.trim());
       await host.page.waitForTimeout(50);
     }
     expect([...played]).toEqual(expect.arrayContaining(['Du', 'Anna']));
@@ -228,10 +228,10 @@ test('Dog: Tutorial aus den Regeln, alle Lektionen bis zum Ende, die eigene Part
   await expect(lesson).toContainText('Nicht ganz.');
   await shot(page, 'lektion-1-falsch');
   await lesson.getByRole('button', { name: 'Noch einmal' }).click();
-  await card('König');
-  await page.getByRole('button', { name: 'König weitergeben' }).click();
+  await card('13');
+  await page.getByRole('button', { name: '13 weitergeben' }).click();
   await next(2);
-  await card('König');
+  await card('13');
   await target('heraus');
   await next(3);
   await card('8');
@@ -245,7 +245,7 @@ test('Dog: Tutorial aus den Regeln, alle Lektionen bis zum Ende, die eigene Part
   await card('6');
   await target(/ins Ziel/);
   await next(7);
-  await card('Bube');
+  await card('Tauschkarte');
   await page.locator('.dog-pawn.can[data-seat="1"]').click();
   await next(8);
   await card('7');

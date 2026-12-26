@@ -2,7 +2,7 @@
  * Das Hundeset für Dog: Karten ohne Sonderregel zeigen so viele Pfoten, wie sie Felder ziehen, die anderen einen Hund und unten
  * einen farbigen Streifen mit ihrer Wirkung. Die 4 trägt ein ±, die 7 brennt.
  */
-import { CREAM, type Face, H, INK, W, at, cardSet, dot, fire, frame, line, plusMinus, shape, text, textWidth } from './card-draw';
+import { CREAM, type Face, H, INK, W, at, cardSet, dot, fire, frame, line, plusMinus, shape, startField, text, textWidth } from './card-draw';
 
 /** Farbe des Wertes, des Streifens und, stark aufgehellt, des Hintergrunds. */
 const TONE: Record<string, readonly [strong: string, soft: string]> = {
@@ -99,19 +99,18 @@ function paws(rank: string): string {
 const BAND = 238;
 const right = 'M0 0H26M15 -11L27 0 15 11';
 const ICON: Record<string, readonly [width: number, body: string]> = {
-  /** Aus der Hütte aufs Startfeld. */
-  out: [66, `<path d='M2 0V16H30V0L16 -14z' fill='#fff'/>` + line('M-3 1L16 -17 35 1', '#fff', 5) + at(37, 5, 1, line(right, '#fff', 6))],
+  /** Aus der Hütte aufs Startfeld mit dem Dreieck. */
+  out: [118, `<path d='M2 0V16H30V0L16 -14z' fill='#fff'/>` + line('M-3 1L16 -17 35 1M46 2H70M61 -8L72 2 61 12', '#fff', 5) + startField(98, 0, 19, '#fff', 'none', '#fff')],
   left: [28, line('M28 0H2M13 -11L1 0 13 11', '#fff', 6)],
   right: [28, line(right, '#fff', 6)],
   swap: [112, dot(13, 0, 13, '#fff') + line('M38 -9H72M62 -18L73 -9 62 0M74 10H40M50 1L39 10 50 19', '#fff', 5.5) + `<circle cx='99' cy='0' r='10.5' fill='none' stroke='#fff' stroke-width='5'/>`],
   split: [92, dot(8, 0, 8, '#fff') + line('M8 0H34C48 0 48 -14 62 -14H86M77 -23L87 -14 77 -5M34 0C48 0 48 14 62 14H86M77 5L87 14 77 23', '#fff', 5.5)],
   to: [16, line('M1 0H15', '#fff', 6)],
-  or: [4, line('M2 -17V17', 'rgba(255,255,255,.55)', 3)],
 };
-const EFFECT: Record<string, readonly string[]> = { A: ['out', 'or', '1', 'or', '11'], K: ['out', 'or', '13'], D: ['12', 'right'], B: ['swap'], '4': ['left', '4', 'right'], '7': ['split'], joker: ['A', 'to', 'K'] };
+const EFFECT: Record<string, readonly string[]> = { A: ['out'], K: ['out'], D: ['12', 'right'], B: ['swap'], '4': ['left', '4', 'right'], '7': ['split'], joker: ['1', 'to', '13'] };
 function band(key: string, color: string): string {
   const parts = EFFECT[key]!.map((p) => ({ p, w: ICON[p]?.[0] ?? textWidth(p, 34) }));
-  const gap = parts.length > 4 ? 10 : 13;
+  const gap = 13;
   let x = (W - parts.reduce((s, q) => s + q.w, (parts.length - 1) * gap)) / 2;
   const y = (BAND + H) / 2;
   const body = parts
@@ -124,10 +123,20 @@ function band(key: string, color: string): string {
   return `<path d='M0 ${BAND}H${W}V${H}H0z' fill='${color}'/>${body}`;
 }
 
+/** Was oben links steht, wenn es nicht einfach die Zahl ist. */
+const VALUE: Partial<Record<Face, (color: string) => string>> = {
+  A: (c) => text('1', 10, 66, 52, c) + line('M42 74L58 10', c, 5) + text('11', 62, 66, 52, c),
+  '4': (c) => plusMinus(34, 50, 36, c, 9) + text('4', 60, 80, 68, c),
+  D: (c) => text('12', 12, 80, 68, c),
+  K: (c) => text('13', 12, 80, 68, c),
+  B: () => '',
+  joker: () => '',
+};
+
 function draw(face: Face): string {
   const [strong, soft] = TONE[face] ?? PLAIN;
   const special = face in ART;
-  const value = face === 'joker' ? '' : face === '4' ? plusMinus(34, 50, 36, strong, 9) + text('4', 60, 80, 68, strong) : text(face, 12, 80, 68, strong);
+  const value = VALUE[face]?.(strong) ?? text(face, 12, 80, 68, strong);
   return frame(soft, special ? strong : '#8a6a3a', (special ? (face === '7' ? fire(0.72) : '') + ART[face]!() + band(face, strong) : paws(face)) + value);
 }
 export const houndCard = cardSet(draw);

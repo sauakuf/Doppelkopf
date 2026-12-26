@@ -35,11 +35,16 @@ const FLAMES = 'M-4 300V168C6 184 18 180 22 164 28 142 14 124 34 92 38 120 58 12
 export const fire = (lift: number) =>
   ([['#e2470f', 1, 0], ['#ff8f1f', 0.8, 1], ['#ffd24a', 0.56, 0]] as const).map(([fill, k, flip]) => `<path transform='translate(${flip ? W : 0} ${H}) scale(${flip ? -1 : 1} ${(k * lift).toFixed(2)}) translate(0 ${-H})' d='${FLAMES}' fill='${fill}'/>`).join('');
 
+/** Startfeld mit dem Dreieck zum Herauskommen, wie auf dem Brett. */
+export const startField = (x: number, y: number, r: number, ring: string, fill: string, triangle: string) =>
+  at(x, y, r / 44, `<circle r='44' fill='${fill}' stroke='${ring}' stroke-width='9'/><path d='M-15 -25L28 0 -15 25z' fill='${triangle}' stroke='${triangle}' stroke-width='6' stroke-linejoin='round'/>`);
+
 /** Karte mit runden Ecken und Rand. */
 export const frame = (background: string, border: string, body: string) =>
   `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${W} ${H}' width='${W}' height='${H}'><clipPath id='k'><rect width='${W}' height='${H}' rx='14'/></clipPath><g clip-path='url(#k)'><path d='M0 0H${W}V${H}H0z' fill='${background}'/>${body}</g><rect x='1.5' y='1.5' width='${W - 3}' height='${H - 3}' rx='13' fill='none' stroke='${border}' stroke-width='3'/></svg>`;
 
-/** Was eine Karte zeigt: ihr Wert oder der Joker. Kreuz, Pik, Herz und Karo zählen bei Dog nicht. */
+/** Was eine Karte zeigt: ihr Wert oder der Joker. Kreuz, Pik, Herz und Karo zählen bei Dog nicht, und statt A, B, D und K
+ * stehen 1/11, das Tauschzeichen, 12 und 13 darauf. */
 export type Face = Rank | 'joker';
 
 /** Macht aus einer Zeichnung je Wert ein `src`; jede entsteht nur einmal. */

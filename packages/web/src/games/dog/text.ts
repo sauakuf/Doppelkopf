@@ -6,20 +6,19 @@ import { isJoker, label, parseCard } from '../romme/melds';
 import { botAction } from './bot';
 import { type Action, type DogState, type Hop, type LogEntry, type PawnRef, type Rank, trackLength } from './engine';
 
-export const RANK_NAME: Record<Rank, string> = { A: 'Ass', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8', '9': '9', '10': '10', B: 'Bube', D: 'Dame', K: 'König' };
-/** „König“, beim Joker mit dem gewählten Wert. Die Kartenfarbe zählt bei Dog nicht und steht auch nicht auf den Karten. */
+/** So heißen die Karten bei Dog: nach dem, was sie zählen. Im Blatt sind es Ass, Bube, Dame und König. */
+export const RANK_NAME: Record<Rank, string> = { A: '1/11', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8', '9': '9', '10': '10', B: 'Tauschkarte', D: '12', K: '13' };
+/** Kurz für die Auswahl beim Joker. */
+export const rankSign = (r: Rank): string => (r === 'B' ? '⇄' : RANK_NAME[r]);
+/** „13“, beim Joker mit dem gewählten Wert. Die Kartenfarbe zählt bei Dog nicht und steht auch nicht auf den Karten. */
 export const cardText = (card: string, rank?: Rank): string => {
   const c = parseCard(card);
   return !isJoker(c) ? RANK_NAME[c.rank] : rank ? `Joker als ${RANK_NAME[rank]}` : label(c);
 };
-/** „die 8“, „den König“; mit „mit“ davor „der 8“, „dem König“. */
+/** „die 8“, „den Joker“; hinter „mit“ „der 8“, „dem Joker“. */
 const inSentence = (card: string, dative = false, rank?: Rank): string => {
   const text = cardText(card, rank);
-  const c = parseCard(card);
-  if (isJoker(c)) return `${dative ? 'dem' : 'den'} ${text}`;
-  if (c.rank === 'A') return `${dative ? 'dem' : 'das'} ${text}`;
-  if (c.rank === 'B') return `${dative ? 'dem' : 'den'} Buben`;
-  if (c.rank === 'K') return `${dative ? 'dem' : 'den'} ${text}`;
+  if (isJoker(parseCard(card))) return `${dative ? 'dem' : 'den'} ${text}`;
   return `${dative ? 'der' : 'die'} ${text}`;
 };
 

@@ -113,8 +113,10 @@ reine Funktionen, nach der [Anleitung von Schmidt](https://www.schmidtspiele.de/
 zu viert spielen die Gegenübersitzenden zusammen, zu zweit, dritt und fünft jeder für sich mit fünf Figuren. Eigene Festlegungen, weil die
 Anleitung nichts dazu sagt: zu sechst drei Paare, 16 Felder von Start zu Start (zu zweit 32 auf dem Brett für vier), zu viert und sechst
 abschaltbar jeder für sich. Bei der 7 zieht jede Figur höchstens einmal. `board.ts` rechnet das Brett als Stern mit einem Arm je Spieler
-aus, `DogBoardView.tsx` zeichnet es als SVG. Es gibt zwei eigens gezeichnete Kartensets ohne Kartenfarben, denn die zählen bei
-Dog nicht: Aktionskarten (`action-cards.ts`, Standard) und Hunde (`hound-cards.ts`), dazu das französische Blatt. Gemeinsames steht in
+aus; die Bahn knickt alle vier Felder, damit man in Viererschritten zählen kann. `DogBoardView.tsx` zeichnet es als SVG schräg von oben mit
+stehenden Figuren, nach Tiefe sortiert. Es gibt zwei eigens gezeichnete Kartensets ohne Kartenfarben, denn die zählen bei
+Dog nicht: Aktionskarten (`action-cards.ts`, Standard) und Hunde (`hound-cards.ts`), dazu das französische Blatt.
+Auf den Karten und in allen Texten steht, was sie zählen (`RANK_NAME`): Ass 1/11, Dame 12, König 13, Bube Tauschkarte. Gemeinsames steht in
 `card-draw.ts`, die Ziffern als Umrisse in `card-glyphs.ts`. Die Zeichnungen sind eigene und keine Nachbildung des Originals von Schmidt.
 Computer (`bot.ts`, nur mit Tischwissen): Mittel gewinnt gegen Leicht alle 60 Partien zu viert, Schwer gegen Mittel zu viert in Paaren
 75,0 ± 4,8 % (gleich stark: 50 %) und zu sechst 40,0 ± 7,7 % (33 %). Messen: `npx vite-node scripts/dog-arena.ts schwer mittel 4 80 paare`.

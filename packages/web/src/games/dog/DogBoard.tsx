@@ -9,7 +9,7 @@ import { useTableFeel, useTableNews } from '../table-feel';
 import { DogCard } from './DogCard';
 import { type Choice, DogBoardView, SeatIcon, type Trail } from './DogBoardView';
 import { type Action, type DogState, type Hop, type PawnRef, type Rank, GOALS, afterHops, boardAfter, canPlay, canPlayCard, canPlayRank, hopsFor, inGoal, moverOf, partnerOf, rankOf, ranksOf, receiverOf, swapsFor, trackLength } from './engine';
-import { RANK_NAME, cardText, dogNews, dogTip, hopText, logLine, resultText } from './text';
+import { RANK_NAME, cardText, dogNews, dogTip, hopText, logLine, rankSign, resultText } from './text';
 
 /** Was man gerade zusammenstellt; gilt nur für den Schritt, in dem es begonnen wurde. */
 interface Draft {
@@ -23,8 +23,8 @@ interface Draft {
 
 const sorted = (cards: readonly string[]) => [...cards].sort((a, b) => ORDER.indexOf(rankOf(a)) - ORDER.indexOf(rankOf(b)) || a.localeCompare(b));
 const same = (a: PawnRef, b: PawnRef) => a.seat === b.seat && a.pawn === b.pawn;
-/** Reihenfolge auf der Hand: von der 2 bis zum Ass, Joker am Ende. */
-const ORDER: readonly (Rank | null)[] = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K', 'A', null];
+/** Reihenfolge auf der Hand: von 1/11 bis 13, dann Tauschkarte und Joker. */
+const ORDER: readonly (Rank | null)[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'D', 'K', 'B', null];
 
 export interface BoardProps {
   s: DogState;
@@ -241,9 +241,9 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
                 )}
                 {myTurn && !stuck && card && !rankOf(card) && !done.length && (
                   <div className="dog-ranks" role="group" aria-label="Joker als">
-                    {ranksOf(card).map((r) => (
+                    {[...ranksOf(card)].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).map((r) => (
                       <button key={r} aria-label={RANK_NAME[r]} aria-pressed={rank === r} disabled={!canPlayRank(s, me, r)} onClick={() => change({ rank: r, pawn: undefined })}>
-                        {r}
+                        {rankSign(r)}
                       </button>
                     ))}
                   </div>
