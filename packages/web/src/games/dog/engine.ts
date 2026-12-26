@@ -8,6 +8,7 @@
  */
 import { createRng, shuffle } from '@doppelkopf/skat-engine';
 import { type Rank, RANKS, cardId, fullDeck, isJoker, parseCard } from '../romme/melds';
+import { type Counts, countMove } from './counts';
 
 export type { Rank };
 export const LEVELS = ['leicht', 'mittel', 'schwer'] as const;
@@ -100,6 +101,8 @@ export interface DogState {
   /** Die letzten Einträge, der jüngste zuletzt; höchstens `LOG_MAX`. */
   log: LogEntry[];
   winners: number[] | null;
+  /** Für die Statistik, je Platz (fehlt bei Partien, die vor ihr begonnen wurden). */
+  counts?: Counts[];
 }
 const LOG_MAX = 40;
 
@@ -372,6 +375,7 @@ export function createGame(players: readonly Player[], o: { teams: boolean } & P
     step: 0,
     log: [],
     winners: null,
+    counts: players.map(() => ({})),
   });
 }
 
@@ -459,6 +463,8 @@ export function applyAction(before: DogState, a: Action, trusted = false): DogSt
   if (!hand) throw new DogError('Diesen Platz gibt es nicht.');
   if (a.type !== 'fold' && !hand.includes(a.card)) throw new DogError('Diese Karte hast du nicht.');
   const s: DogState = { ...before, hands: before.hands.map((h) => [...h]), stock: [...before.stock], discard: [...before.discard], gives: [...before.gives], step: before.step + 1 };
+  // Probespiele zählen nicht mit.
+  const count = () => trusted || (s.counts = countMove(before, s.log.at(-1)!));
   const drop = (card: string) => s.hands[seat]!.splice(s.hands[seat]!.indexOf(card), 1);
 
   if (a.type === 'give') {
@@ -486,6 +492,7 @@ export function applyAction(before: DogState, a: Action, trusted = false): DogSt
     drop(a.card);
     s.discard.push(a.card);
     note(s, { type: 'play', seat, card: a.card, rank: a.rank, hops, ...(a.move.swap ? { swap: a.move.swap } : {}), hit });
+    count();
     s.winners = winnersOf(s);
     if (s.winners) {
       s.phase = 'finished';
@@ -498,6 +505,7 @@ export function applyAction(before: DogState, a: Action, trusted = false): DogSt
   if (a.type === 'fold') {
     if (!s.teams) throw new DogError('Ohne Partner wirft man eine Karte ab.');
     note(s, { type: 'fold', seat, cards: s.hands[seat]! });
+    count();
     s.discard.push(...s.hands[seat]!);
     s.hands[seat] = [];
     return advance(s);
@@ -508,6 +516,7 @@ export function applyAction(before: DogState, a: Action, trusted = false): DogSt
   // Einmal darf man die abgeworfene Karte ersetzen. Geht danach immer noch nichts, kostet es eine Karte.
   const fresh = s.drew ? [] : draw(s, 1);
   note(s, { type: 'discard', seat, card: a.card, drew: fresh.length > 0 });
+  count();
   if (!fresh.length) return advance(s);
   s.hands[seat]!.push(...fresh);
   s.drew = true;

@@ -1,6 +1,7 @@
 /** Dog gegen den Computer, mit eigener Kopfzeile; „Spiel wechseln“ führt zur Auswahl. */
 import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
+import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { StammtischButton } from '../../components/StammtischButton';
@@ -8,6 +9,7 @@ import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { seenBefore, writeFlag } from '../../storage';
 import { GameSettingsDialog } from '../GameSettingsDialog';
+import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop } from '../skat/useBotLoop';
@@ -15,6 +17,7 @@ import { DogBoard } from './DogBoard';
 import { DogPractice } from './DogPractice';
 import { DogRules } from './DogRules';
 import { DogSetup } from './DogSetup';
+import { DogStats, dogParty } from './DogStats';
 import { type DogState, applyAction } from './engine';
 import { again, botDelay, botMove, loadGame, loadSetup, newGame, saveGame } from './table';
 import './dog.css';
@@ -46,7 +49,8 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   const speaking = useSpeaking();
   const [s, setS] = useState<DogState | null>(loadGame);
   useEffect(() => saveGame(s), [s]);
-  const [dialog, setDialog] = useState<null | 'setup' | 'settings' | 'rules'>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
+  usePartyStats('dog', s && dogParty(s), false);
+  const [dialog, setDialog] = useState<null | 'setup' | 'settings' | 'rules' | 'stats'>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const [practice, setPractice] = useState(false);
   const closeRules = () => {
     writeFlag(RULES_SEEN, true);
@@ -80,6 +84,7 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           <button onClick={onOnline}>Online spielen</button>
           <StammtischButton />
           <ErfolgeButton />
+          <button onClick={() => setDialog('stats')}>Statistik</button>
           <button onClick={() => setDialog('rules')}>Regeln lernen</button>
           {!practice && <button onClick={() => setPractice(true)}>Tutorial</button>}
         </>
@@ -95,6 +100,7 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           act={(a) => setS(applyAction(s, a))}
           end={
             <>
+              <NeueErfolgeButton />
               <button className="primary" autoFocus onClick={() => setS(again(s))}>
                 Revanche
               </button>
@@ -127,6 +133,7 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           }
         />
       )}
+      {dialog === 'stats' && <DogStats onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <GameSettingsDialog game="dog" onClose={() => setDialog(null)} />}
     </Frame>
   );
