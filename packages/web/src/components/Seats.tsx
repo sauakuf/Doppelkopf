@@ -40,10 +40,22 @@ export function passedReservation(g: GameState, seat: Seat): 'gesund' | 'Vorbeha
   return r.type === 'gesund' ? 'gesund' : 'Vorbehalt';
 }
 
-/** Schild mit der Meldung eines Spielers; der gespielte Vorbehalt ist aufgedeckt („Damensolo“). */
+/**
+ * Schild mit der Meldung eines Spielers; der gespielte Vorbehalt ist aufgedeckt („Damensolo“).
+ * Wer selbst einen Vorbehalt hatte (etwa eine Hochzeit) und die Armut nimmt, behält beide Schilder.
+ */
 export function ReservationBadge({ g, seat }: { g: GameState; seat: Seat }) {
   const role = roleLabel(g, seat);
-  if (role) return <span className="badge role">{role}</span>;
+  if (role) {
+    const own = <span className="badge role">{role}</span>;
+    if (g.contract?.type !== 'armut' || passedReservation(g, seat) !== 'Vorbehalt') return own;
+    return (
+      <span className="badges">
+        <span className="badge vb">Vorbehalt</span>
+        {own}
+      </span>
+    );
+  }
   const r = g.reservations[seat];
   const said = g.phase === 'reservations' ? r && (r.type === 'gesund' ? 'gesund' : 'Vorbehalt') : passedReservation(g, seat);
   return said && <span className={`badge ${said === 'gesund' ? 'quiet' : 'vb'}`}>{said}</span>;
