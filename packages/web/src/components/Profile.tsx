@@ -19,7 +19,7 @@ const RecentGames = lazyNamed(loadRecent, 'RecentGames');
 const RecentGameView = lazyNamed(loadRecent, 'RecentGameView');
 
 const VIEW_TEXT: Record<ProfileViewKind, [name: string, text: string]> = {
-  pass: ['Spielerpass', 'Ausweis mit Wappen, Lieblingskarten und allen Spielen'],
+  pass: ['Spielerpass', 'Ausweis mit Wappen, Top-Erfolgen und allen Spielen'],
   vitrine: ['Vitrine', 'Die Erfolge groß im Regal, die Statistik in Kürze'],
   zettel: ['Spielzettel', 'Die Statistik vorn, je Spiel mit Verlauf und Tabelle'],
 };
@@ -185,15 +185,15 @@ function Edit({ data, account, onAccount, onChange, onDone }: { data: ProfileDat
     <Dialog onTable title="Profil bearbeiten" wide onClose={onDone}>
       <Choices title="Ansicht" texts={VIEW_TEXT} value={look.view} onPick={(view) => onChange({ view })} />
       <h3 className="sub">Wappen</h3>
-      {!cards.length && <p className="small">Wappen und Lieblingskarten wählst du aus deinen Erfolgen. Noch ist keiner dabei.</p>}
+      {!cards.length && <p className="small">Wappen und Top-Erfolge wählst du aus deinen Erfolgen. Noch ist keiner dabei.</p>}
       <EmblemPick cards={cards} chosen={emblem?.id ?? null} onPick={(id) => onChange({ emblem: id })} />
       {cards.length > 0 && (
         <>
-          <h3 className="sub">Lieblingskarten</h3>
+          <h3 className="sub">Top-Erfolge</h3>
           <p className="small">
-            Bis zu {CARDS_MAX}, in der Reihenfolge, in der du sie antippst. {chosen.length >= CARDS_MAX && 'Für eine andere nimm zuerst eine weg.'}
+            Bis zu {CARDS_MAX}, in der Reihenfolge, in der du sie antippst. {chosen.length >= CARDS_MAX && 'Für einen anderen nimm zuerst einen weg.'}
           </p>
-          <div className="pf-pick" role="group" aria-label="Lieblingskarten">
+          <div className="pf-pick" role="group" aria-label="Top-Erfolge">
             {cards.map((c) => (
               <button key={c.id} aria-pressed={chosen.includes(c.id)} disabled={!chosen.includes(c.id) && chosen.length >= CARDS_MAX} onClick={() => toggle(c.id)}>
                 <Emblem card={c} />

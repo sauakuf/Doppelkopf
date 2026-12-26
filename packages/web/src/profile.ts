@@ -28,7 +28,7 @@ export interface ProfileLook {
   view: ProfileViewKind;
   /** Erfolg als Wappen; null: der wertvollste. */
   emblem: string | null;
-  /** Lieblingskarten; leer: die wertvollsten. */
+  /** Top-Erfolge; leer: die wertvollsten. */
   cards: string[];
   audience: Audience;
 }
@@ -132,7 +132,7 @@ export const rarityOf = (c: OwnedCard) => erfolgOf(c.id)!.tiers[c.tier]![1];
 export const bestFirst = (cards: readonly OwnedCard[]): OwnedCard[] =>
   cards.filter((c) => erfolgOf(c.id)?.tiers[c.tier]).sort((a, b) => RARITIES.indexOf(rarityOf(b)) - RARITIES.indexOf(rarityOf(a)) || byId.get(a.id)!.i - byId.get(b.id)!.i);
 
-/** Wappen und Lieblingskarten; fehlt eine gewählte Karte (noch geheim für mich), rückt die wertvollste nach. */
+/** Wappen und Top-Erfolge; fehlt eine gewählte Karte (noch geheim für mich), rückt die wertvollste nach. */
 export function showcase(all: readonly OwnedCard[], look: Pick<ProfileLook, 'emblem' | 'cards'>): { emblem: OwnedCard | null; cards: OwnedCard[] } {
   const sorted = bestFirst(all);
   const emblem = sorted.find((c) => c.id === look.emblem) ?? sorted[0] ?? null;

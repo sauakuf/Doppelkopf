@@ -23,7 +23,7 @@ const openProfile = async (p: Page) => {
 };
 const fits = async (p: Page) => expect(await p.locator('.dialog').evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
 
-test('Eigenes Profil in drei Ansichten, mit Wappen und Lieblingskarten', async ({ page }) => {
+test('Eigenes Profil in drei Ansichten, mit Wappen und Top-Erfolgen', async ({ page }) => {
   await freshStart(page, {}, STORAGE);
   const dlg = await openProfile(page);
   await expect(dlg.getByRole('region', { name: 'Spielerpass' })).toContainText('35');

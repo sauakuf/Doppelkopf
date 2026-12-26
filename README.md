@@ -687,8 +687,8 @@ bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn k
 
 ## Spielerprofil
 
-Zahnrad → „Mein Profil“ in jedem Spiel: Wappen, Lieblingskarten und Zahlen aller Spiele in einer von drei Ansichten (`ProfileViews.tsx`:
-Spielerpass, Vitrine, Spielzettel). „Bearbeiten“ (`Profile.tsx`) wählt Ansicht, Wappen, bis zu drei Lieblingskarten und wer das Profil sieht.
+Zahnrad → „Mein Profil“ in jedem Spiel: Wappen, Top-Erfolge und Zahlen aller Spiele in einer von drei Ansichten (`ProfileViews.tsx`:
+Spielerpass, Vitrine, Spielzettel). „Bearbeiten“ (`Profile.tsx`) wählt Ansicht, Wappen, bis zu drei Top-Erfolge und wer das Profil sieht.
 Fremde Profile erscheinen in der Ansicht, die ihr Besitzer gewählt hat, dazu ein Vergleich mit den eigenen Zahlen.
 
 - `src/profile.ts`: Datenform, Prüfung und Addition, auch für den Server. `src/profile-rows.ts`: Hauptzahl und Zeilen je Spiel; ein neues
