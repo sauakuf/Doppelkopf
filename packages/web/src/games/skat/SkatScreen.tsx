@@ -48,7 +48,7 @@ import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, roleOf } from './labels';
 import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, skatCanRematch, isSlowJob, runSkatBotJob, skatBotJob, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
 import { computeSkatMove } from '../../bot-client';
-import { SKAT_LEVEL_LABEL } from './SkatSetup';
+import { SKAT_LEVEL_LABEL, rememberSkatLevel } from './SkatSetup';
 import { PlayOn } from '../../components/PlayOn';
 import { LevelMenu } from '../../components/LevelMenu';
 import type { SingleGame } from '../single';
@@ -107,8 +107,12 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
   useLastCard(table, waiting, skatLastCard, (a) => setTable(skatAct(table, a)));
   const board = { table, act: (a: GameAction) => setTable(skatAct(table, a)), deck, onHelp, paused };
   if (daily) return <SkatBoard {...board} single={daily} onNext={daily.onGameEnd} />;
-  // Neue Stärke eines Computers gilt erst ab dem nächsten Geben.
-  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} after={<AfterGame hand={skatHand(table, 0, deck)} me={0} name={(p) => table.session.players[p]!.name} onRematch={skatCanRematch(table) ? () => setTable(skatNextGame(table, true)) : undefined} />} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={(p, l) => setTable(queueSkatLevel(table, p, l))} />;
+  // Neue Stärke eines Computers gilt erst ab dem nächsten Geben und bleibt für die nächste Liste.
+  const changeLevel = (p: number, l: SkatBotLevel) => {
+    setTable(queueSkatLevel(table, p, l));
+    rememberSkatLevel(p, l);
+  };
+  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} after={<AfterGame hand={skatHand(table, 0, deck)} me={0} name={(p) => table.session.players[p]!.name} onRematch={skatCanRematch(table) ? () => setTable(skatNextGame(table, true)) : undefined} />} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={changeLevel} />;
 }
 
 export interface SkatBoardProps {

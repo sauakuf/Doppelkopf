@@ -8,7 +8,8 @@ import { loadArchive, loadTable } from './persist';
 import { setOnlineTable } from './pwa';
 import { GameScreen } from './components/GameScreen';
 import { usePause } from './components/Pause';
-import { Setup } from './components/Setup';
+import type { BotLevel } from '@doppelkopf/engine';
+import { Setup, rememberLevel } from './components/Setup';
 import { ShareOrImport } from './components/Share';
 import { LearnDialog } from './components/LearnDialog';
 import type { OnlineSession } from './components/Online';
@@ -98,11 +99,18 @@ export default function App() {
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
   const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!link;
   const { paused: onBreak, pauseButton } = usePause();
-  const ctl = useTable(() => saved ?? newTable('Du', 4), {
+  const local = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     reveal: prefs.notifyVisual,
     paused: dialogs || onBreak || !!inTutorial || !!daily || inHands || !!online || game !== 'doppelkopf',
   });
+  const ctl = {
+    ...local,
+    changeLevel: (player: number, level: BotLevel) => {
+      local.changeLevel(player, level);
+      rememberLevel(player, level);
+    },
+  };
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
   // danach steht es nur noch im Zahnrad-Menü unter „Lernen und üben“.

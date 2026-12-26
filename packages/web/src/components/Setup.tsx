@@ -107,6 +107,12 @@ function loadChoice(): SetupChoice {
   };
 }
 
+/** Am Tisch geänderte Stärke (`player` ab 1, -1 = alle Computer) auch für die nächste neue Runde merken. */
+export function rememberLevel(player: number, level: BotLevel): void {
+  const c = loadChoice();
+  writeJson(SETUP_KEY, { ...c, levels: player === -1 ? c.levels.map(() => level) : setAt(c.levels, player - 1, level) });
+}
+
 export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: number, opts: RoundOptions) => void; onCancel: () => void }) {
   const [choice, setChoice] = useState(loadChoice);
   const [archive] = useState(loadArchive);

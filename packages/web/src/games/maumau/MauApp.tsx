@@ -23,7 +23,7 @@ import { MauBoard } from './MauBoard';
 import { MauPractice } from './MauPractice';
 import { MauRulesHelp } from './MauRulesHelp';
 import { MauStats, mauParty } from './MauStats';
-import { MauSetup, loadMauSetup } from './MauSetup';
+import { MauSetup, loadMauSetup, rememberMauLevel } from './MauSetup';
 import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauCanRematch, mauDelay, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
 
 const MauHands = lazyNamed(() => import('./MauHands'), 'MauHands');
@@ -96,7 +96,11 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           deck={prefs.deck}
           tips={prefs.tips}
           paused={waiting}
-          onLevel={(p, l) => setTable(queueMauLevel(table, p, l))}
+          onLevel={(p, l) => {
+            const next = queueMauLevel(table, p, l);
+            setTable(next);
+            rememberMauLevel(next);
+          }}
           after={<AfterGame hand={mauHand(table, 0, prefs.deck)} me={0} name={(p) => table.players[p]!.name} onRematch={mauCanRematch(table) ? () => setTable(mauNextGame(table, true)) : undefined} />}
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(mauPlayOn(table, n))} />}
         />

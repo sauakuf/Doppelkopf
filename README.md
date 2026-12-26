@@ -499,6 +499,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
   schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
   beendet die Abstimmung (`HostRoom.levelVoteFrom`, `applyLevelVote`). Vertretungen für Spieler ohne Verbindung bleiben „Mittel“.
+- Die Stärke der Computer bleibt für das nächste neue Spiel: Am Tisch geändert, steht sie auch in „Neue Runde“ (`rememberLevel` und
+  Verwandte; bei Mau-Mau, Rommé und Stiche ansagen, sobald alle Computer gleich stark sind). Der Online-Warteraum beginnt mit der zuletzt gespielten (`online-level.ts`).
 - Spielweise der Computer (`botStyles`): Normal, Ansager (sagt mutiger an) oder Vorsichtig, je Computer im Setup.
 - Smartphone-App (PWA): `public/manifest.webmanifest`, Symbole in `public/icons/` (Dulle und Kreuz Dame), Schriften
   selbst gehostet in `public/fonts/` (Alegreya, SIL Open Font License), `src/pwa.ts` meldet den Service Worker an,
