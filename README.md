@@ -386,6 +386,10 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
 - Statt der eigenen Herz 10 in die zweite hinein spielt Profi die Kreuz Dame vor, wenn seine Partei schon offen ist
   (`queenForDulle`; till, Armut, Stich 4). In 353 Lagen, in denen Profi sonst die Herz 10 gewählt hätte: +0,21 ± 0,09 Punkte
   gegen Computer, +0,27 ± 0,07 gegen Gegner, die sofort mit der zweiten Herz 10 stechen.
+- Armut-Rückgabe (`armutReturnVoids`): in möglichst vielen Farben frei werden, Asse bleiben lieber. Wer selbst zum ersten
+  Stich ausspielt, behält ein Fehl-Ass auch dann, wenn er dafür eine Farbe mehr auf der Hand hat, und spielt es auf (till):
+  +0,42 ± 0,16 Punkte und +4,3 ± 1,1 Augen je Spiel (404 Fälle). Ohne eigenes Aufspiel kostet dasselbe etwa 0,5 Punkte.
+  Statt des Asses einen Trumpf mehr abzugeben, lohnt sich nicht (−0,36 ± 0,15).
 - Armut (`armutPartner`, alle Stufen mit Faustregeln): Kontra übertrumpft eine hohe Dame oder die Herz 10 des Partners
   nicht, wenn nur noch der Arme kommt (till). In Lagen, in denen Profi sonst übernahm: +0,33 ± 0,13 Punkte und
   +5,2 ± 1,0 Augen (264 Fälle aus 4.683 Armut-Spielen). In den letzten fünf Stichen brachte es nichts, dort gilt sie nicht.
