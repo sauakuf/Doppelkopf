@@ -103,6 +103,10 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
     m.foxes = (m.foxes ?? 0) + mine.foxes;
     bump(s, 'doppelkopf', mine.doppelkopf);
     if (mine.foxLast) bump(s, 'gans');
+    if (mine.karlchenCaught) bump(s, 'hausverbot');
+    // Wer allein gegen drei spielt, bekommt den dreifachen Spielwert.
+    const alone = f.seats.filter((x) => x.party === mine.party).length === 1;
+    raise(s, 'zahltag', Math.floor(result.scores[seat]! / (alone ? 3 : 1)));
     for (const p of mine.schweine) bump(s, p === 'wildsau' ? 'wildsau-gehabt' : p);
     if (mine.karlchen) m.karlchen = (m.karlchen ?? 0) + 1;
     if (f.schweine.length === 4) bump(s, 'wildsau');
@@ -119,6 +123,9 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
         if (mine.eyes === 121) bump(s, 'eiskalt');
       }
       if (kept && c.type === 'stille-hochzeit' && c.soloist === seat) bump(s, 'stille');
+      if (c.type === 'hochzeit' && mine.party === 're') bump(s, 'hochzeit');
+      if (c.type === 'armut' && c.partner === seat) bump(s, 'samariter');
+      raise(s, 'erwidert', mine.replied + 1);
       wonAnnounced(s, mine.announced, solo);
     } else if (mine.won === false) {
       if (mine.eyes === 120) bump(s, 'daneben');
