@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Seat, allPlays } from '@doppelkopf/engine';
 import { REVEAL_MS, type Table, allDeclared, declaredTracker, gameKeyOf, laidCount } from '../useTable';
 import { revealedSchweine } from '../hooks';
+import { soloDuty } from '../labels';
 import { leadSeatOf, nameOf } from '../table-info';
 import { ReservationBadge } from './Seats';
 
@@ -36,8 +37,7 @@ export function useReservationSummary(table: Table, on: boolean): { open: boolea
 export function ReservationSummary({ table, onClose }: { table: Table; onClose: () => void }) {
   const first = leadSeatOf({ ...table.game, contract: null });
   const c = table.game.contract;
-  // Ohne die Regel „Pflichtsolo“ gibt es nichts zu unterscheiden.
-  const soloKind = c?.type === 'solo' && table.game.config.rules.pflichtsolo ? (c.pflicht ? 'Pflichtsolo' : 'Lustsolo') : null;
+  const soloKind = c?.type === 'solo' ? soloDuty(table.game.config.rules, c.pflicht) : null;
   return (
     <button className="panel res-summary" onClick={onClose} title="Schließen">
       <strong>Vorbehalte</strong>
