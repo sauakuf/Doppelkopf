@@ -133,7 +133,6 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
           soli={soli.map((r) => r.kind)}
           showChance={showChance}
           onPick={(kind) => onPick({ type: 'solo', kind })}
-          onGesund={gesund ? () => onPick(gesund) : undefined}
           onClose={forced ? undefined : () => setPop(null)}
         />
       )}
@@ -173,14 +172,12 @@ function SoloPop({
   soli,
   showChance,
   onPick,
-  onGesund,
   onClose,
 }: {
   chances: Chances | null;
   soli: SoloKind[];
   showChance: boolean;
   onPick: (k: SoloKind) => void;
-  onGesund?: () => void;
   onClose?: () => void;
 }) {
   const more = soli.filter((k) => !TILE_KINDS.includes(k));
@@ -227,7 +224,7 @@ function SoloPop({
       <h2>{group ? SUIT_GROUPS[group].name : 'Solo'}</h2>
       {showChance && (
         <p className="small">
-          Geschätzte Gewinnchance, nur aus deinen Karten{onGesund && chances?.gesund !== undefined ? ` · gesund: ${pct(chances.gesund)}` : ''}
+          Geschätzte Gewinnchance, nur aus deinen Karten{chances?.gesund !== undefined ? ` · gesund: ${pct(chances.gesund)}` : ''}
         </p>
       )}
       {group ? (
@@ -264,9 +261,9 @@ function SoloPop({
           ← Zur Solo-Übersicht
         </button>
       ) : (
-        onGesund && (
-          <button className="solo-back" onClick={onGesund}>
-            ← Doch gesund
+        onClose && (
+          <button className="solo-back" onClick={onClose}>
+            ← Zurück
           </button>
         )
       )}
