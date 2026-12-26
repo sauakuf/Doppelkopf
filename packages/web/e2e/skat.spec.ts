@@ -92,7 +92,8 @@ test.describe('Skat', () => {
     await page.getByRole('button', { name: 'Austeilen' }).click();
     // Partie auf ein Spiel kürzen, damit der Test nicht sechs Spiele braucht.
     await expect(page.locator('.stacks.mine')).toBeVisible();
-    await page.evaluate(() => {
+    // Erst beim Neuladen ändern: Zieht vorher noch ein Computer, speichert die App ihren eigenen Stand darüber.
+    await page.addInitScript(() => {
       const t = JSON.parse(localStorage.getItem('skat.bauern.v1')!);
       localStorage.setItem('skat.bauern.v1', JSON.stringify({ ...t, games: 1 }));
     });
@@ -110,7 +111,8 @@ test.describe('Skat', () => {
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
     // Vorspulen: Das laufende Spiel ist das letzte der Liste.
     await expect(page.locator('.skat-hand button.card')).toHaveCount(10);
-    await page.evaluate(() => {
+    // Erst beim Neuladen ändern: Zieht vorher noch ein Computer, speichert die App ihren eigenen Stand darüber.
+    await page.addInitScript(() => {
       const t = JSON.parse(localStorage.getItem('skat.table.v1')!);
       t.session.dealsDone = 5;
       localStorage.setItem('skat.table.v1', JSON.stringify(t));
