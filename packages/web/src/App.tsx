@@ -140,6 +140,7 @@ export default function App() {
       <DailyButton game="doppelkopf" />
       <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
       <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      <button onClick={() => setInPractice(true)}>Übungsmodus</button>
       <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
     </>
   );

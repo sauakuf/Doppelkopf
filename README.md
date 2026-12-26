@@ -39,7 +39,7 @@ gezeigten Spiel gilt (`useShowGame`), und schreiben Änderungen an die richtige 
 Schafkopf deutsch, sonst französisch).
 
 **Etwas anderes spielen** (`components/AfterRound.tsx`): Abrechnung und Rundenende verdecken beim Doppelkopf die Kopfzeile. Deshalb führen auch
-dort Knöpfe zu Spielwechsel, Blatt des Tages, Online, gespeicherten Blättern, Übungen und Einstellungen (`elsewhere` in `App.tsx`).
+dort Knöpfe zu Spielwechsel, Blatt des Tages, Online, gespeicherten Blättern, Übungsmodus, Übungen und Einstellungen (`elsewhere` in `App.tsx`).
 
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
