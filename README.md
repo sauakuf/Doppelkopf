@@ -107,6 +107,16 @@ Computer (`bot.ts`, unter 1 ms je Zug): Mittel gewinnt gegen Leicht zu zweit 78,
 die noch möglichen Karten und wartet auf „alles in einem Zug“: gegen Mittel zu zweit 53,9 ± 0,9 %, gegen drei Mittlere 26,0 ± 0,7 % und
 2,7 ± 0,5 Minuspunkte je Spiel weniger. Messen: `PLAYERS=3 npx vite-node scripts/romme-arena.ts schwer mittel 400 0`.
 
+**Dog** (zu zweit bis zu sechst, bisher nur gegen Computer): Brettspiel wie Mensch ärgere Dich nicht mit Karten statt Würfel, alles in
+`packages/web/src/games/dog`. Zwei Blätter mit 52 Karten und sechs Joker (Karten aus `romme/melds.ts`). `engine.ts` hat die Regeln als
+reine Funktionen, nach der [Anleitung von Schmidt](https://www.schmidtspiele.de/files/Produkte/4/49201%20-%20DOG%C2%AE/49201_DOG_DE-FR-IT-GB.pdf):
+zu viert spielen die Gegenübersitzenden zusammen, zu zweit, dritt und fünft jeder für sich mit fünf Figuren. Eigene Festlegungen, weil die
+Anleitung nichts dazu sagt: zu sechst drei Paare, 16 Felder von Start zu Start (zu zweit 32 auf dem Brett für vier), zu viert und sechst
+abschaltbar jeder für sich. Bei der 7 zieht jede Figur höchstens einmal. `board.ts` rechnet das Brett als Stern mit einem Arm je Spieler
+aus, `DogBoardView.tsx` zeichnet es als SVG.
+Computer (`bot.ts`, nur mit Tischwissen): Mittel gewinnt gegen Leicht alle 60 Partien zu viert, Schwer gegen Mittel zu viert in Paaren
+75,0 ± 4,8 % (gleich stark: 50 %) und zu sechst 40,0 ± 7,7 % (33 %). Messen: `npx vite-node scripts/dog-arena.ts schwer mittel 4 80 paare`.
+
 **Rechnen im Hintergrund:** Die stärkste Stufe von Bauernskat, Mau-Mau, Schwimmen und „Stiche ansagen“ rechnet im Web Worker
 (`games/computer-move.ts`: `isSlowTable`, `runComputerMove`; Aufruf über `computerMove` in `bot-client.ts`), damit der Tisch nicht
 stockt. Ohne Worker (Server, Tests) wird direkt gerechnet. Die Rechenmenge ist in Probespielen und Stellungen begrenzt, nicht in

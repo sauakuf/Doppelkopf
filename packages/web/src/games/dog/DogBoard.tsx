@@ -1,0 +1,236 @@
+/** Der Dog-Tisch: Brett, Mitspieler, die letzten Züge und die eigene Hand mit allem, was man damit tun kann. */
+import { type ReactNode, useContext, useState } from 'react';
+import { UpdateHint } from '../../components/UpdateHint';
+import { PrefsCtx } from '../../prefs-context';
+import { TipBar, useTip } from '../TipBar';
+import { MarkedCard } from '../romme/card-src';
+import { parseCard } from '../romme/melds';
+import { useTableFeel, useTableNews } from '../table-feel';
+import { type Choice, DogBoardView, SeatIcon, type Trail } from './DogBoardView';
+import { type Action, type DogState, type Hop, type PawnRef, type Rank, GOALS, afterHops, boardAfter, canPlay, canPlayCard, canPlayRank, hopsFor, inGoal, moverOf, partnerOf, rankOf, ranksOf, receiverOf, swapsFor, trackLength } from './engine';
+import { RANK_NAME, cardText, dogNews, dogTip, hopText, logLine, resultText } from './text';
+
+/** Was man gerade zusammenstellt; gilt nur für den Schritt, in dem es begonnen wurde. */
+interface Draft {
+  step: number;
+  card?: string;
+  rank?: Rank;
+  /** Teilzüge der 7. */
+  done: Hop[];
+  pawn?: PawnRef;
+}
+
+const same = (a: PawnRef, b: PawnRef) => a.seat === b.seat && a.pawn === b.pawn;
+/** Reihenfolge auf der Hand: von der 2 bis zum Ass, Joker am Ende. */
+const ORDER: readonly (Rank | null)[] = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K', 'A', null];
+
+export interface BoardProps {
+  s: DogState;
+  me: number;
+  tips: boolean;
+  /** Ein Dialog ist offen: nicht erinnern. */
+  paused: boolean;
+  act: (a: Action) => void;
+  /** Knöpfe nach der Partie. */
+  end: ReactNode;
+}
+
+export function DogBoard({ s, me, tips, paused, act, end }: BoardProps) {
+  const n = s.players.length;
+  const L = trackLength(n);
+  const prefs = useContext(PrefsCtx);
+  const hand = [...s.hands[me]!].sort((a, b) => ORDER.indexOf(rankOf(a)) - ORDER.indexOf(rankOf(b)) || a.localeCompare(b));
+  const giving = s.phase === 'give' && s.gives[me] === null;
+  const myTurn = s.phase === 'play' && s.turn === me;
+  const mine = giving || myTurn;
+  const stuck = myTurn && !canPlay(s, me);
+  const partner = partnerOf(s, me);
+  const name = (seat: number) => (seat === me ? 'Du' : s.players[seat]!.name);
+  const game = s.id ?? String(s.seed);
+
+  const nudge = useTableFeel({ mine, declaring: giving, step: `${game}:${s.step}`, events: { game, laid: s.discard.length, over: s.phase === 'finished' }, paused });
+  const news = useTableNews(s, s.seed, s.step, (before) => dogNews(s, before, me), prefs);
+  const [tip, setTip] = useTip<Action>(`${game}:${s.step}`);
+
+  const [saved, setDraft] = useState<Draft>({ step: s.step, done: [] });
+  const draft: Draft = saved.step === s.step ? saved : { step: s.step, done: [] };
+  const change = (d: Partial<Draft>) => setDraft({ ...draft, ...d });
+  const { card, rank, done } = draft;
+  const playing = myTurn && !stuck && !!card && !!rank;
+
+  // Bei der 7 zeigt das Brett schon die gezogenen Teilstücke.
+  const pawns = playing && done.length ? afterHops(s.pawns, done, true).pawns : s.pawns;
+  const hops = playing ? hopsFor(s, me, rank!, done) : [];
+  const swaps = playing && rank === 'B' ? swapsFor(s, me) : [];
+  const movable: PawnRef[] = [];
+  for (const r of [...hops, ...swaps.map((x) => x.own)]) if (!movable.some((m) => same(m, r))) movable.push({ seat: r.seat, pawn: r.pawn });
+  // Geht nur eine Figur, ist sie gleich gewählt.
+  const pawn = draft.pawn ?? (movable.length === 1 ? movable[0]! : null);
+  const targets = pawn ? hops.filter((h) => same(h, pawn)) : [];
+  const partners = pawn ? swaps.filter((x) => same(x.own, pawn)).map((x) => x.other) : [];
+  const left = 7 - done.reduce((x, h) => x + h.by, 0);
+
+  const pickCard = (c: string) => {
+    if (c === card) return setDraft({ step: s.step, done: [] });
+    setDraft({ step: s.step, done: [], card: c, rank: rankOf(c) ?? undefined });
+  };
+  const goHop = (h: Hop) => {
+    const next = [...done, { seat: h.seat, pawn: h.pawn, to: h.to, by: h.by }];
+    if (rank === '7' && next.reduce((x, y) => x + y.by, 0) < 7) change({ done: next, pawn: undefined });
+    else act({ type: 'play', seat: me, card: card!, rank: rank!, move: { hops: next } });
+  };
+  const pickPawn = (r: PawnRef) => {
+    if (pawn && partners.some((o) => same(o, r))) act({ type: 'play', seat: me, card: card!, rank: 'B', move: { swap: { own: { seat: pawn.seat, pawn: pawn.pawn }, other: { seat: r.seat, pawn: r.pawn } } } });
+    else change({ pawn: { seat: r.seat, pawn: r.pawn } });
+  };
+
+  const hitBy = (h: Hop) => afterHopHits(pawns, h, rank === '7');
+  const choices: Choice[] = [...movable.map((ref) => ({ ref, label: ', ziehen' })), ...partners.map((ref) => ({ ref, label: ', mit dieser tauschen' }))];
+  const lastPlay = [...s.log].reverse().find((e) => e.type === 'play');
+  const trails: Trail[] = done.length
+    ? done.map((h) => ({ ...h, from: s.pawns[h.seat]![h.pawn]! }))
+    : !lastPlay || (playing && pawn)
+      ? []
+      : lastPlay.swap
+        ? [{ ...lastPlay.swap.own, from: s.pawns[lastPlay.swap.other.seat]![lastPlay.swap.other.pawn]!, to: s.pawns[lastPlay.swap.own.seat]![lastPlay.swap.own.pawn]!, by: 1, swap: true }]
+        : lastPlay.hops;
+  const hint: Trail[] =
+    tip?.action.type !== 'play' || done.length
+      ? []
+      : tip.action.move.swap
+        ? [{ ...tip.action.move.swap.own, from: s.pawns[tip.action.move.swap.own.seat]![tip.action.move.swap.own.pawn]!, to: s.pawns[tip.action.move.swap.other.seat]![tip.action.move.swap.other.pawn]!, by: 1, swap: true }]
+        : tip.action.move.hops.map((h) => ({ ...h, from: s.pawns[h.seat]![h.pawn]! }));
+
+  let status = '';
+  if (giving) status = `Gib ${partner !== null ? `deinem Partner ${name(partner)}` : `${name(receiverOf(s, me))} links von dir`} eine Karte.`;
+  else if (s.phase === 'give') status = 'Die anderen geben noch Karten weiter …';
+  else if (stuck) status = s.teams ? 'Du kannst mit keiner Karte ziehen.' : s.drew ? 'Es geht immer noch nichts. Wirf eine Karte ab.' : 'Du kannst nicht ziehen. Tausche eine Karte gegen eine neue.';
+  else if (myTurn) {
+    if (!card) status = moverOf(s, s.pawns, me) === me ? 'Du bist dran. Wähle eine Karte.' : `Du bist dran und ziehst jetzt für ${name(partner!)}. Wähle eine Karte.`;
+    else if (!rank) status = 'Welche Karte soll der Joker sein?';
+    else if (rank === '7') status = `${done.length ? 'Noch' : 'Verteile'} ${left} ${left === 1 ? 'Feld' : 'Felder'}: ${pawn ? 'Wohin?' : 'Welche Figur?'}`;
+    else if (rank === 'B') status = pawn ? 'Mit welcher Figur tauschen?' : 'Welche deiner Figuren tauschst du?';
+    else status = pawn ? 'Wohin?' : 'Welche Figur?';
+  } else if (s.phase === 'play') status = `${name(s.turn)} überlegt …${partner !== null && !hand.length ? ' Du bist erst beim nächsten Geben wieder dabei.' : ''}`;
+
+  const others = s.players.map((_, i) => (me + i) % n);
+  const log = s.log.flatMap((e) => logLine(s, e, me) ?? []).slice(-8).reverse();
+  return (
+    <main className="layout skat-layout">
+      <section className={`table dog n${n}`} aria-label="Spieltisch">
+        <div className="dog-players">
+          {others.map((seat) => (
+            <div key={seat} className={`seatinfo ${s.phase === 'play' && s.turn === seat ? 'active' : ''}`}>
+              <SeatIcon seat={seat} />
+              <b>{name(seat)}</b>
+              {seat === partner && <span className="badge quiet">Partner</span>}
+              <span className="tricks" role="img" aria-label={`${s.hands[seat]!.length} Karten, ${goals(s, seat)} von ${GOALS} im Ziel`}>
+                🂠 {s.hands[seat]!.length} · ⚑ {goals(s, seat)}/{GOALS}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="dog-mid">
+          <DogBoardView
+            names={s.players.map((p) => p.name)}
+            pawns={pawns}
+            pov={me}
+            active={s.phase === 'play' ? s.turn : null}
+            choices={choices}
+            picked={pawn}
+            onPick={pickPawn}
+            targets={targets.map((hop) => ({ hop, label: `${hopText({ ...hop, from: pawns[hop.seat]![hop.pawn]! }, L)}${hitBy(hop).length ? `, schickt ${[...new Set(hitBy(hop).map((r) => (r.seat === me ? 'eine eigene Figur' : name(r.seat))))].join(' und ')} heim` : ''}` }))}
+            onTarget={goHop}
+            trails={trails}
+            hint={hint}
+          />
+        </div>
+        <div className="dog-side">
+          <UpdateHint />
+          <p className="dog-last">
+            {lastPlay ? (
+              <>
+                <span className="dog-last-card">
+                  <MarkedCard card={parseCard(lastPlay.card)} />
+                </span>
+                <span>
+                  <SeatIcon seat={lastPlay.seat} /> <b>{name(lastPlay.seat)}</b> {logLine(s, lastPlay, me)!.text}
+                </span>
+              </>
+            ) : (
+              <span className="small">Noch keine Karte gespielt.</span>
+            )}
+          </p>
+          <ol className="dog-log" aria-label="Letzte Züge">
+            {log.map((l, i) => (
+              <li key={i}>
+                {l.who && <b>{l.who} </b>}
+                {l.text}
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className={`me ${nudge ? 'nudge' : ''}`}>
+          {s.phase === 'finished' ? (
+            <div className="panel skat-result" role="status">
+              <h2>{resultText(s, me)}</h2>
+              <div className="row">{end}</div>
+            </div>
+          ) : (
+            <>
+              <p className="status" aria-live="polite">
+                {status}
+              </p>
+              <div className="dog-actions" role="group" aria-label="Dein Zug">
+                {giving && (
+                  <button className="primary" disabled={!card} onClick={() => act({ type: 'give', seat: me, card: card! })}>
+                    {card ? `${cardText(card)} weitergeben` : 'Karte wählen'}
+                  </button>
+                )}
+                {stuck && s.teams && (
+                  <button className="primary" onClick={() => act({ type: 'fold', seat: me })}>
+                    Alle Karten abgeben
+                  </button>
+                )}
+                {stuck && !s.teams && (
+                  <button className="primary" disabled={!card} onClick={() => act({ type: 'discard', seat: me, card: card! })}>
+                    {!card ? 'Karte wählen' : s.drew ? `${cardText(card)} abwerfen` : `${cardText(card)} tauschen`}
+                  </button>
+                )}
+                {myTurn && !stuck && card && !rankOf(card) && !done.length && (
+                  <div className="dog-ranks" role="group" aria-label="Joker als">
+                    {ranksOf(card).map((r) => (
+                      <button key={r} aria-label={RANK_NAME[r]} aria-pressed={rank === r} disabled={!canPlayRank(s, me, r)} onClick={() => change({ rank: r, pawn: undefined })}>
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {done.length > 0 && <button onClick={() => change({ done: done.slice(0, -1), pawn: undefined })}>Teilzug zurück</button>}
+                {tips && mine && !(stuck && s.teams) && <TipBar tip={tip} onAsk={() => setTip(dogTip(s, me))} />}
+              </div>
+              <div className="dog-hand" role="group" aria-label="Deine Karten">
+                {hand.map((c) => {
+                  const usable = giving || (myTurn && (stuck ? !s.teams : canPlayCard(s, me, c)));
+                  return (
+                    <button key={c} className={`card ${card === c ? 'picked' : ''} ${usable ? 'playable' : ''} ${myTurn && !usable ? 'dim' : ''} ${tip?.cards.includes(c) ? 'tip' : ''}`} disabled={!usable} aria-pressed={usable ? card === c : undefined} aria-label={cardText(c)} onClick={() => pickCard(c)}>
+                      <MarkedCard card={parseCard(c)} />
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+      <div className="sr-only" aria-live="polite" aria-relevant="additions">
+        {news.map((l) => (
+          <p key={l.id}>{l.text}</p>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+const goals = (s: DogState, seat: number): number => s.pawns[seat]!.filter((p) => inGoal(p, s.players.length)).length;
+const afterHopHits = (pawns: readonly number[][], h: Hop, seven: boolean): PawnRef[] => boardAfter(pawns, seven ? '7' : '2', { hops: [h] }).hit;
