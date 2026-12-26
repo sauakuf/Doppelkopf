@@ -36,13 +36,13 @@ export const COSTLY = 0.2;
 
 /**
  * So schneiden die Computer selbst ab: Anteil der Karten mit Wahl so gut wie der Meister und Spielpunkte je Spiel schlechter.
- * Gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je Stufe; neu messen, wenn sich der Meister ändert.
+ * Gemessen mit `scripts/accuracy-refs.ts` an 300 Spielen je Stufe; neu messen, wenn sich der Meister ändert.
  */
 export const REFERENCES: { level: BotLevel; share: number; loss: number }[] = [
-  { level: 'profi', share: 0.97, loss: 0.1 },
-  { level: 'schwer', share: 0.84, loss: 0.6 },
-  { level: 'mittel', share: 0.81, loss: 0.7 },
-  { level: 'leicht', share: 0.68, loss: 1.5 },
+  { level: 'profi', share: 0.976, loss: 0.04 },
+  { level: 'schwer', share: 0.844, loss: 0.61 },
+  { level: 'mittel', share: 0.815, loss: 0.74 },
+  { level: 'leicht', share: 0.676, loss: 1.57 },
 ];
 
 /** Tatsächliches Spielende aus Sicht der eigenen Partei: ihre Augen und wie viele sie zum Sieg brauchte. */
