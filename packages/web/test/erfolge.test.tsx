@@ -156,6 +156,19 @@ describe('Doppelkopf zählen', () => {
     expect(best()).toBe(8);
   });
 
+  it('Spielverderber nur mit Sieg gegen eine Absage der Gegner', () => {
+    const against = (party: 're' | 'kontra', announced: number, scores = [1, 1, -1, -1]) => {
+      const before = n('spielverderber');
+      const s = add(table(), { scores });
+      (s.games[0]!.report as unknown as { facts: { seats: Partial<SeatFacts>[] } }).facts.seats.push({ party, announced });
+      log(s);
+      return n('spielverderber') - before;
+    };
+    expect([against('kontra', 1), against('kontra', 4)]).toEqual([1, 1]);
+    // Nur Kontra, Absage des Partners, verloren.
+    expect([against('kontra', 0), against('re', 1), against('kontra', 1, [-1, -1, 1, 1])]).toEqual([0, 0, 0]);
+  });
+
   it('Soli, stille Hochzeit, Ansagen, Schweine und Armut', () => {
     const lost = [-1, -1, 1, 1];
     const armut = (partner: number | null) => ({ type: 'armut', poor: 0, partner, cardCount: 3 }) as Contract;
