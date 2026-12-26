@@ -1,6 +1,6 @@
 /** Rommé online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { AfterGame } from '../../components/AfterGame';
-import { rommeHand } from '../saved/from-table';
+import { rommeHand, partyRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
@@ -114,7 +114,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematc
         lookPicker={watch.lookPicker}
         act={act}
         onNext={onNext}
-        after={<AfterGame hand={rommeHand(t, me)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={rommeCanRematch(t) ? onRematch : undefined} />}
+        after={<AfterGame hand={rommeHand(t, me)} round={partyRound(t)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={rommeCanRematch(t) ? onRematch : undefined} />}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         tips={!!t.tips}
         end={me >= 0 && <PlayOn players={t.players} me={me} more={t.more} games={ROMME_MORE_GAMES} onMore={onMore} />}

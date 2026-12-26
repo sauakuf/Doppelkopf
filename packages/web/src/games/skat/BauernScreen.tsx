@@ -1,5 +1,5 @@
 import { AfterGame } from '../../components/AfterGame';
-import { bauernHand } from '../saved/from-table';
+import { bauernHand, partyRound } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { useRoundLog } from '../../erfolge-log';
@@ -92,7 +92,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, tips, o
       deck={deck}
       tips={tips}
       opponentTools={<LevelMenu name={BAUERN_BOT_NAME} level={table.level} pending={table.pendingLevel} levels={BAUERN_BOT_LEVELS} labels={BAUERN_LEVEL_LABEL} onPick={changeLevel} />}
-      after={<AfterGame hand={bauernHand(table, 0, deck)} me={0} name={() => BAUERN_BOT_NAME} onRematch={bauernCanRematch(table) ? () => setTable(bauernNextGame(table, true)) : undefined} />}
+      after={<AfterGame hand={bauernHand(table, 0, deck)} round={partyRound(table)} me={0} name={() => BAUERN_BOT_NAME} onRematch={bauernCanRematch(table) ? () => setTable(bauernNextGame(table, true)) : undefined} />}
       end={<PlayOnAlone onNew={onNew} onMore={(n) => setTable(bauernPlayOn(table, n))} />}
     />
   );

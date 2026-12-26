@@ -7,7 +7,7 @@ import { serverBase } from '../error-report';
 import { loadOnline } from '../online-choice';
 import { type OwnedCard, type ProfileList, type ProfileLook, type ProfileViewKind, type PublicProfile, CARDS_MAX, addStats, bestFirst, erfolgOf, showcase } from '../profile';
 import { loadProfile, loadProfiles, ownProfile, ownedCards, profileAccount, setLook, syncProfile } from '../profile-store';
-import type { RecentGame } from '../recent-games';
+import type { RecentRound } from '../recent-games';
 import { AUDIENCE_TEXT, Choices, EmblemPick } from './Choices';
 import { Loading, lazyNamed } from '../lazy';
 import { Dialog } from './Dialog';
@@ -51,7 +51,7 @@ export function Profile({ onClose, onCards }: { onClose: () => void; onCards: ()
   const [list, setList] = useState<ProfileList | null>(null);
   const [other, setOther] = useState<{ id: string; name: string } | null>(null);
   const [editing, setEditing] = useState(false);
-  const [game, setGame] = useState<RecentGame | null>(null);
+  const [game, setGame] = useState<RecentRound | null>(null);
   useEffect(() => {
     let live = true;
     if (account)

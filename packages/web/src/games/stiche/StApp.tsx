@@ -1,6 +1,6 @@
 /** „Stiche ansagen“ gegen den Computer an diesem Gerät, mit eigener Kopfzeile. */
 import { AfterGame } from '../../components/AfterGame';
-import { stHand } from '../saved/from-table';
+import { stHand, partyRound } from '../saved/from-table';
 import { useContext, useEffect, useState } from 'react';
 import { DailyButton } from '../../components/DailyButton';
 import { ErfolgeButton } from '../../components/ErfolgeButton';
@@ -139,7 +139,7 @@ function LocalTable({ table, setTable, paused, tempo, tips, onNew, onSheet }: { 
       onNext={() => setTable(stNextGame(table))}
       onSheet={onSheet}
       tips={tips}
-      after={<AfterGame hand={stHand(table, 0)} me={0} name={(p) => table.players[p]!.name} onRematch={canRematch(table) ? () => setTable(stNextGame(table, true)) : undefined} />}
+      after={<AfterGame hand={stHand(table, 0)} round={partyRound(table)} me={0} name={(p) => table.players[p]!.name} onRematch={canRematch(table) ? () => setTable(stNextGame(table, true)) : undefined} />}
       paused={paused}
       onLevel={matchFinished(table) ? undefined : (p, l) => {
         const next = queueLevel(table, p, l);

@@ -47,7 +47,7 @@ import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
 import { logErfolge, useWatchLog } from '../erfolge-log';
-import { logSession } from '../year';
+import { logSession, partyIdOf } from '../year';
 import { keepRecent } from '../recent-games';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
@@ -619,7 +619,7 @@ function useYearLog(table: TableControl['table'], on: boolean) {
   const g = table.game;
   const done = on && g.phase === 'finished' && table.human >= 0 && !s.replay && g.result?.scoring !== 'kein-spiel';
   useEffect(() => {
-    if (done) keepRecent(sharedFromTable(table));
+    if (done) keepRecent(sharedFromTable(table), { party: partyIdOf(s, g), no: s.games.length + 1 });
   }, [done, g.initialHands, g.actions.length]);
 }
 

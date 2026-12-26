@@ -1,4 +1,4 @@
-import { SEATS, type SessionGame, type SessionState, type SoloKind, isStandingIn, levelIndex, roundsBegun } from '@doppelkopf/engine';
+import { type GameState, SEATS, type SessionGame, type SessionState, type SoloKind, isStandingIn, cardId, levelIndex, roundsBegun } from '@doppelkopf/engine';
 import { soloKindOf } from './legacy-report';
 import { type ArchivedRound, type GameDigest, loadArchive } from './persist';
 import { readJson, writeJson } from './storage';
@@ -84,7 +84,11 @@ export function textId(text: string): string {
 }
 
 /** Dieselbe Partie hat auf dem Gerät immer dasselbe Kennzeichen, auch nach Neuladen, „Doch weiterspielen“ und wenn jemand dazukommt. */
-export const sessionId = (s: SessionState): string => textId(JSON.stringify([s.players.length - (s.joined ?? []).filter((j) => j?.missed !== undefined).length, s.games[0]?.report.initialHands]));
+export const sessionId = (s: SessionState): string => idFrom(s, s.games[0]?.report.initialHands);
+const idFrom = (s: SessionState, first: string[][] | undefined) => textId(JSON.stringify([s.players.length - (s.joined ?? []).filter((j) => j?.missed !== undefined).length, first]));
+
+/** `sessionId`, die auch schon gilt, wenn das erste Spiel `g` zu Ende, aber noch nicht eingetragen ist. */
+export const partyIdOf = (s: SessionState, g: GameState): string => (s.games.length ? sessionId(s) : idFrom(s, g.initialHands.map((h) => h.map(cardId))));
 
 /**
  * Runde (ab 1) jedes Spiels: Geschmissenes zählt nicht mit, angehängte Pflichtsoli gehören zur letzten Runde. `joined`:

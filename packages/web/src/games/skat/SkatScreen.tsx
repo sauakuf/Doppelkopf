@@ -1,5 +1,5 @@
 import { AfterGame } from '../../components/AfterGame';
-import { skatHand } from '../saved/from-table';
+import { skatHand, skatRound } from '../saved/from-table';
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
@@ -112,7 +112,7 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
     setTable(queueSkatLevel(table, p, l));
     rememberSkatLevel(p, l);
   };
-  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} after={<AfterGame hand={skatHand(table, 0, deck)} me={0} name={(p) => table.session.players[p]!.name} onRematch={skatCanRematch(table) ? () => setTable(skatNextGame(table, true)) : undefined} />} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={changeLevel} />;
+  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} after={<AfterGame hand={skatHand(table, 0, deck)} round={skatRound(table)} me={0} name={(p) => table.session.players[p]!.name} onRematch={skatCanRematch(table) ? () => setTable(skatNextGame(table, true)) : undefined} />} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={changeLevel} />;
 }
 
 export interface SkatBoardProps {

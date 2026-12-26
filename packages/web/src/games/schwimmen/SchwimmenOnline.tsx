@@ -136,7 +136,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, onRematc
         tips={!!m.tips}
         act={act}
         onNext={onNext}
-        after={<AfterGame hand={schwimmenHand(m, me, prefs.deck)} me={me} name={(p) => m.players[p]!.name} wishes={m.rematch} onRematch={canRematch(m) && me >= 0 && isAlive(m.players[me]!) ? onRematch : undefined} />}
+        after={<AfterGame hand={schwimmenHand(m, me, prefs.deck)} round={{ party: m.id, no: m.no }} me={me} name={(p) => m.players[p]!.name} wishes={m.rematch} onRematch={canRematch(m) && me >= 0 && isAlive(m.players[me]!) ? onRematch : undefined} />}
         canNext={me >= 0 && (m.winner !== null || isAlive(m.players[me]!) || !humanLeft)}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => m.players[p]!.name).join(', ')}` : undefined}
       />
