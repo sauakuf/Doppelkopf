@@ -1,19 +1,22 @@
 /** Das Brett als Zeichnung (SVG), schräg von oben, mit stehenden Figuren, Spur des letzten Zuges und antippbaren Figuren und Feldern. */
 import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useMemo, useRef } from 'react';
-import { type Point, LEG, PAWN_HEIGHT, TILT, geometry, isStartCell, pathCells, pointOf } from './board';
+import { type Point, PAWN_HEIGHT, TILT, geometry, isStartCell, pathCells, pointOf } from './board';
 import { type Hop, type PawnRef, HOME, inGoal, spacing, toStart, trackLength } from './engine';
 
-/** Zeichen je Platz: So sind die Farben auch ohne Farbsehen zu unterscheiden. */
+/**
+ * Zeichen je Platz, nur in den Farbprofilen „farbenblind“ und „kontrast“ zu sehen: So sind die Plätze auch ohne Farbsehen zu
+ * unterscheiden. Ein Dreieck ist nicht dabei, das steht für das Herauskommen.
+ */
 const SHAPES = [
   'M0 -.19A.19 .19 0 1 1 0 .19A.19 .19 0 1 1 0 -.19Z',
-  'M0 -.24L.23 .17H-.23Z',
+  'M-.2 -.18H.2V-.05H-.2ZM-.2 .05H.2V.18H-.2Z',
   'M-.18 -.18H.18V.18H-.18Z',
   'M0 -.27L.23 0L0 .27L-.23 0Z',
   'M-.08 -.25H.08V-.08H.25V.08H.08V.25H-.08V.08H-.25V-.08H-.08Z',
   'M0 -.27L.07 -.09L.26 -.08L.11 .04L.16 .22L0 .12L-.16 .22L-.11 .04L-.26 -.08L-.07 -.09Z',
 ];
 
-/** Zeichen des Platzes auf seiner Farbe, neben dem Namen und als Kopf der Figur. */
+/** Farbe des Platzes, je nach Farbprofil mit seinem Zeichen, neben dem Namen und als Kopf der Figur. */
 const Disc = ({ seat, r = 0.43 }: { seat: number; r?: number }) => (
   <>
     <circle r={r} className={`dog-pawn-body s${seat}`} />
@@ -27,7 +30,7 @@ export const SeatIcon = ({ seat }: { seat: number }) => (
 );
 
 const HEAD = 0.37;
-/** Stehende Figur, mit dem Fuß auf (0, 0). Der Kopf zeigt das Zeichen des Platzes. */
+/** Stehende Figur, mit dem Fuß auf (0, 0). Auf dem Kopf steht je nach Farbprofil das Zeichen des Platzes. */
 const Pawn = ({ seat }: { seat: number }) => (
   <>
     <ellipse className="dog-shadow" cx=".1" cy=".06" rx=".5" ry=".34" />
@@ -162,7 +165,7 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
         </g>
       ))}
       {g.track.map((p, i) => {
-        if (!isStartCell(i, n)) return <Cell key={i} p={p} r={0.4} className={`dog-cell ${i % LEG ? '' : 'corner'}`} />;
+        if (!isStartCell(i, n)) return <Cell key={i} p={p} r={0.4} className="dog-cell" />;
         const seat = i / spacing(n);
         return (
           <g key={i}>
