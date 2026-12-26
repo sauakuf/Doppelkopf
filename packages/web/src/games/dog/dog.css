@@ -10,15 +10,23 @@
 }
 .dog .s0 { --c: var(--d0); } .dog .s1 { --c: var(--d1); } .dog .s2 { --c: var(--d2); } .dog .s3 { --c: var(--d3); } .dog .s4 { --c: var(--d4); } .dog .s5 { --c: var(--d5); }
 .dog-mid { grid-area: mid; display: flex; align-items: flex-start; justify-content: center; }
-.dog-board { display: block; width: 100%; max-height: calc(100dvh - 100px); padding: 6px; border-radius: 24px; background: #ecd9b0; box-shadow: inset 0 0 0 3px #b98f52, 0 7px 0 #94703b, 0 12px 18px rgba(0, 0, 0, 0.35); touch-action: manipulation; user-select: none; }
-.dog-lane { fill: #f7ecd2; stroke: #c9a66b; stroke-width: 0.12; stroke-linejoin: round; }
-.dog-cell { fill: #fffaf0; stroke: #8a6a3a; stroke-width: 0.06; }
-.dog-start-mark { fill: var(--c); stroke: #fffaf0; stroke-width: 0.05; stroke-linejoin: round; }
-.dog-cell.start { fill: color-mix(in srgb, var(--c) 18%, #fffaf0); stroke: var(--c); stroke-width: 0.14; }
-.dog-cell.goal { fill: color-mix(in srgb, var(--c) 28%, #fffaf0); stroke: var(--c); stroke-width: 0.1; }
-.dog-kennel { fill: color-mix(in srgb, var(--c) 22%, #f7ecd2); stroke: var(--c); stroke-width: 0.1; }
+/* Bretter zum Aussuchen. Die Felder sind überall hell, damit alle sechs Farben darauf zu erkennen sind. */
+[data-board] { --board: #ecd9b0; --edge: #b98f52; --side: #94703b; --lane: #f7ecd2; --lane-line: #c9a66b; --cell: #fffaf0; --cell-line: #8a6a3a; --pad: #f7ecd2; --sign: #1d150a; }
+[data-board='mondnacht'] { --board: #16203f; --edge: #5a6ba6; --side: #0a1024; --lane: #2a3868; --lane-line: #6f80bd; --cell: #eef2ff; --cell-line: #7f8fc6; --pad: #dfe5f7; --sign: #ffd60a; }
+[data-board='wiese'] { --board: #a9cf7c; --edge: #6d9a48; --side: #55402a; --lane: #cfe6a8; --lane-line: #8fb865; --cell: #fffef4; --cell-line: #5f8340; --pad: #eef6da; }
+[data-board='strand'] { --board: #f0d7a4; --edge: #3f9fb5; --side: #2b7588; --lane: #bfe4e6; --lane-line: #ffffff; --cell: #fffdf5; --cell-line: #4a8e9c; --pad: #f8edd2; }
+.dog-swatch { display: inline-block; width: 1.1em; height: 1.1em; margin-right: 0.4em; vertical-align: -0.2em; border: 3px solid var(--board); border-radius: 50%; background: var(--lane); box-shadow: 0 0 0 1.5px var(--edge); }
+.dog-scenery { pointer-events: none; }
+.dog-marble-light { fill: #fff; opacity: 0.9; }
+.dog-board { display: block; width: 100%; max-height: calc(100dvh - 100px); padding: 6px; border-radius: 24px; background: var(--board); box-shadow: inset 0 0 0 3px var(--edge), 0 7px 0 var(--side), 0 12px 18px rgba(0, 0, 0, 0.35); touch-action: manipulation; user-select: none; }
+.dog-lane { fill: var(--lane); stroke: var(--lane-line); stroke-width: 0.12; stroke-linejoin: round; }
+.dog-cell { fill: var(--cell); stroke: var(--cell-line); stroke-width: 0.06; }
+.dog-start-mark { fill: var(--c); stroke: var(--cell); stroke-width: 0.05; stroke-linejoin: round; }
+.dog-cell.start { fill: color-mix(in srgb, var(--c) 18%, var(--cell)); stroke: var(--c); stroke-width: 0.14; }
+.dog-cell.goal { fill: color-mix(in srgb, var(--c) 28%, var(--cell)); stroke: var(--c); stroke-width: 0.1; }
+.dog-kennel { fill: color-mix(in srgb, var(--c) 22%, var(--pad)); stroke: var(--c); stroke-width: 0.1; }
 .dog-home.active > .dog-kennel { stroke-width: 0.28; }
-.dog-slot { fill: #fffaf0; stroke: var(--c); stroke-width: 0.05; }
+.dog-slot { fill: var(--cell); stroke: var(--c); stroke-width: 0.05; }
 .dog-pawn-body { fill: var(--c); stroke: #fff; stroke-width: 0.07; }
 .dog-pawn-mark { display: none; fill: #fff; }
 :is([data-profile='farbenblind'], [data-profile='kontrast']) .dog-pawn-mark { display: inline; }
@@ -27,7 +35,7 @@
 .dog-pawn-shade { fill: rgba(0, 0, 0, 0.22); }
 .dog-pawn-light { fill: none; stroke: rgba(255, 255, 255, 0.6); stroke-width: 0.05; stroke-linecap: round; }
 .dog-pawn.can, .dog-target { cursor: pointer; outline: none; }
-.dog-ring { fill: none; stroke: #1d150a; stroke-width: 0.1; stroke-dasharray: 0.2 0.12; }
+.dog-ring { fill: none; stroke: var(--sign); stroke-width: 0.1; stroke-dasharray: 0.2 0.12; }
 .dog-pawn.picked .dog-ring { stroke-dasharray: none; stroke-width: 0.16; }
 .dog-hitbox { fill: transparent; }
 .dog-target-dot { fill: #1d150a; stroke: #ffd60a; stroke-width: 0.12; }
@@ -35,7 +43,7 @@
 .dog-target:hover .dog-target-dot { fill: #000; stroke-width: 0.18; }
 :is(.dog-pawn.can, .dog-target):focus-visible :is(.dog-ring, .dog-target-dot) { stroke: #d6006c; stroke-width: 0.2; stroke-dasharray: none; }
 .dog-trail { fill: none; stroke: var(--c); stroke-width: 0.26; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
-.dog-trail.hint { stroke: #1d150a; stroke-width: 0.14; stroke-dasharray: 0.25 0.25; opacity: 0.9; }
+.dog-trail.hint { stroke: var(--sign); stroke-width: 0.14; stroke-dasharray: 0.25 0.25; opacity: 0.9; }
 
 .dog-icon { flex: none; width: 1.35em; height: 1.35em; vertical-align: -0.3em; }
 .dog-players { grid-area: players; display: flex; flex-direction: column; gap: 6px; }

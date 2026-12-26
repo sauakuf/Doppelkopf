@@ -1,6 +1,8 @@
 /** Das Brett als Zeichnung (SVG), schräg von oben, mit stehenden Figuren, Spur des letzten Zuges und antippbaren Figuren und Feldern. */
 import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Point, PAWN_HEIGHT, TILT, geometry, isStartCell, pathCells, pointOf } from './board';
+import { useSkatPrefs } from '../skat/skat-prefs';
+import { Marble, MarbleDefs, Scenery } from './board-look';
 import { type Hop, type PawnRef, HOME, inGoal, spacing, toStart, trackLength } from './engine';
 
 /**
@@ -118,6 +120,7 @@ export function placeText(pos: number, seat: number, players: number): string {
 }
 
 export function DogBoardView({ names, pawns, pov, active, choices, picked, onPick, targets, onTarget, trails, hint }: ViewProps) {
+  const [{ dogBoard, dogPieces }] = useSkatPrefs();
   const n = pawns.length;
   const each = pawns[0]!.length;
   const g = useMemo(() => geometry(n, each, pov), [n, each, pov]);
@@ -154,8 +157,11 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
   const all = pawns.flatMap((ps, seat) => ps.map((pos, pawn) => ({ seat, pawn, pos, key: `${seat}-${pawn}`, p: at(seat, pawn, pos) }))).sort((a, b) => a.p.y - b.p.y);
   const ref = useSlide(all);
   return (
-    <svg className="dog-board" viewBox={g.viewBox} style={{ aspectRatio: g.ratio }} role="group" aria-label={`Spielbrett für ${n} Spieler`} onClick={nearest}>
+    <svg className="dog-board" data-board={dogBoard} viewBox={g.viewBox} style={{ aspectRatio: g.ratio }} role="group" aria-label={`Spielbrett für ${n} Spieler`} onClick={nearest}>
+      <MarbleDefs />
+      <Scenery board={dogBoard} part="around" />
       <polygon className="dog-lane" points={g.track.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')} />
+      <Scenery board={dogBoard} part="middle" />
       {g.homes.map((h, seat) => (
         <g key={seat} className={`dog-home s${seat} ${active === seat ? 'active' : ''}`}>
           <Cell p={h.center} r={h.radius} className="dog-kennel" />
@@ -194,7 +200,7 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
             {...(choice ? { ...press(() => onPick(x)), 'aria-pressed': same(picked, x), 'aria-label': `${text}${choice.label}` } : { role: 'img', 'aria-label': text })}
           >
             {choice && <ellipse className="dog-ring" rx=".6" ry=".48" />}
-            <Pawn seat={x.seat} />
+            {dogPieces === 'murmeln' ? <Marble seat={x.seat} mark={SHAPES[x.seat]!} /> : <Pawn seat={x.seat} />}
           </g>
         );
       })}

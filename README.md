@@ -114,7 +114,8 @@ zu viert spielen die Gegenübersitzenden zusammen, zu zweit, dritt und fünft je
 Anleitung nichts dazu sagt: zu sechst drei Paare, 16 Felder von Start zu Start (zu zweit 32 auf dem Brett für vier), zu viert und sechst
 abschaltbar jeder für sich. Bei der 7 zieht jede Figur höchstens einmal. `board.ts` rechnet das Brett als Stern mit einem Arm je Spieler
 aus; die Bahn knickt alle vier Felder, damit man in Viererschritten zählen kann. `DogBoardView.tsx` zeichnet es als SVG schräg von oben mit
-stehenden Figuren, nach Tiefe sortiert. Es gibt zwei eigens gezeichnete Kartensets ohne Kartenfarben, denn die zählen bei
+stehenden Figuren, nach Tiefe sortiert. In den Einstellungen wählt man das Brett (Holz,
+Mondnacht, Wiese, Strand: Farben in `dog.css` bei `data-board`, Schmuck in `board-look.tsx`) und Figuren oder Murmeln. Es gibt zwei eigens gezeichnete Kartensets ohne Kartenfarben, denn die zählen bei
 Dog nicht: Aktionskarten (`action-cards.ts`, Standard) und Hunde (`hound-cards.ts`), dazu das französische Blatt.
 Auf den Karten und in allen Texten steht, was sie zählen (`RANK_NAME`): Ass 1/11, Dame 12, König 13, Bube Tauschkarte. Gemeinsames steht in
 `card-draw.ts`, die Ziffern als Umrisse in `card-glyphs.ts`. Die Zeichnungen sind eigene und keine Nachbildung des Originals von Schmidt.
