@@ -81,6 +81,8 @@ export interface DailyTableOptions {
   onGameEnd: () => void;
   /** Schon ein gespeichertes Blatt: nicht noch einmal zum Speichern anbieten. */
   saved?: boolean;
+  /** Tipps wie am eigenen Tisch erlauben (Übungsmodus). */
+  tips?: boolean;
 }
 
 interface GameScreenProps {
@@ -253,7 +255,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const canUndo = !tutorial && !ctl.remote && !!ctl.undo && alone && g.config.rules.undoAllowed && g.phase === 'playing' && !!g.currentTrick?.plays.some((p) => p.seat === h);
   // Online legt der Gastgeber fest, wer Tipps bekommt; gegen Computer gilt die eigene Einstellung.
   const online = !!ctl.remote || !alone;
-  const tipsOn = daily ? false : online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
+  const tipsOn = daily && !daily.tips ? false : online ? (g.config.rules.tipsPlayers ?? []).includes(myPlayer(table)) : !!prefs.tips;
   // Online beim ersten Spiel: alle sehen zuerst die Regeln des Tisches.
   const [rulesSeen, setRulesSeen] = useState(false);
   const showRules = online && !spectator && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
@@ -580,7 +582,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       )}
       {settingsOpen && (
         <Loading>
-          <Settings prefs={prefs} update={updatePrefs} game={<GameSettings ctl={ctl} alone={alone} levels={!tutorial && !daily} />} tipsBlocked={(online || !!daily) && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
+          <Settings prefs={prefs} update={updatePrefs} game={<GameSettings ctl={ctl} alone={alone} levels={!tutorial && !daily} />} tipsBlocked={(online || (!!daily && !daily.tips)) && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />
         </Loading>
       )}
     </div>

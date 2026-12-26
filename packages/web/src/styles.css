@@ -1849,3 +1849,10 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .demoparty { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; padding: 8px 4px; pointer-events: none; }
 .demoparty .seatinfo { flex-direction: row; font-size: 0.9375rem; }
 .demoparty .seatinfo.siegel { background: rgba(34, 29, 20, 0.07); }
+
+/* Übungsmodus: Auswahl des Blatts und danach dieselben Karten noch einmal */
+.dialog .practice-next { width: 100%; }
+.practice-again { list-style: none; margin: 0 0 12px; padding: 0; }
+.practice-again li { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
+.practice-again li > div { flex: 1 1 240px; min-width: 0; }
+.practice-again select { width: 100%; margin-top: 6px; }

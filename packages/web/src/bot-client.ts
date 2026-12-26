@@ -1,10 +1,11 @@
-import { type BotLevel, type ChoiceMove, type GameAction, type GameState, type MasterCompare, type Seat, botAction, compareWithMaster, createRng } from '@doppelkopf/engine';
+import { type BotLevel, type ChoiceMove, type GameAction, type GameState, type MasterCompare, type RuleSet, type Seat, botAction, compareWithMaster, createRng } from '@doppelkopf/engine';
 import { type BidAdvice, type GameAction as SkatAction, type GameState as SkatState, bidAdvice } from '@doppelkopf/skat-engine';
 import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import type { GameAction as SchafkopfAction } from '@doppelkopf/schafkopf-engine';
 import { type SchafkopfJob, runBotJob as runSchafkopfJob } from './games/schafkopf/table';
 import { type ComputerGame, type ComputerGames, isSlowTable, runComputerMove } from './games/computer-move';
 import { type GameReview, gameReview } from './review';
+import { type PracticeDeal, type PracticeWish, searchDeal } from './practice';
 import { type Chances, type ChoiceKind, soloChances } from './win-chance';
 
 /**
@@ -63,6 +64,8 @@ function workerLine() {
 const viaWorker = workerLine();
 /** Eigener Worker für die Genauigkeit: Sie rechnet neben dem nächsten Spiel weiter, ohne dass Computerzüge warten. */
 const viaQuietWorker = workerLine();
+/** Eigener Worker für den Übungsmodus: Er sucht das nächste Blatt, während noch gespielt wird. */
+const viaDealWorker = workerLine();
 
 /** Fehler beim Rechnen ergeben „kein Ergebnis“. */
 function orNull<T>(f: () => T): () => T | null {
@@ -93,6 +96,11 @@ export function computeReview(state: GameState, seat: Seat): Promise<Omit<GameRe
 /** Genauigkeit: eine gelegte Karte im Vergleich zum Computer „Meister“ (im eigenen Worker). */
 export function computeCompare(move: ChoiceMove, seat: Seat): Promise<MasterCompare | null> {
   return viaQuietWorker({ compare: move, seat }, orNull(() => compareWithMaster(move, seat)));
+}
+
+/** Übungsmodus: kurz nach einem Blatt nach Wunsch suchen; null, wenn noch keins gefunden ist. */
+export function computeDeal(wish: PracticeWish, rules: RuleSet, seed: number): Promise<PracticeDeal | null> {
+  return viaDealWorker({ wish, rules, seed }, orNull(() => searchDeal(wish, rules, seed)));
 }
 
 /** Computerzug beim Skat (im Worker). */

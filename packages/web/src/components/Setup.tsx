@@ -88,7 +88,8 @@ const SETUP_KEY = 'doppelkopf.setup.v1';
 /** Höchstens so viele Computer sitzen am Tisch. */
 const BOTS_MAX = PLAYER_COUNT_RANGE.max - 1;
 type SetupChoice = { seats: number; rounds: number; levels: BotLevel[]; styles: BotStyle[]; rules: RuleSet };
-function loadChoice(): SetupChoice {
+/** Zuletzt gewählte Einstellungen einer neuen Runde. */
+export function loadChoice(): SetupChoice {
   const d: SetupChoice = { seats: 4, rounds: 4, levels: Array<BotLevel>(BOTS_MAX).fill('mittel'), styles: Array<BotStyle>(BOTS_MAX).fill('normal'), rules: structuredClone(PRESETS[0]!.rules) };
   const r = readJson<Partial<SetupChoice> & { pflichtsolo?: string }>(SETUP_KEY) ?? {};
   // „profi2“ gibt es nicht mehr: alte Auswahl wird zu Profi.
