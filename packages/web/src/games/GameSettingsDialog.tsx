@@ -26,6 +26,8 @@ export const GAME_SETTINGS: Record<OtherGame, { items: readonly string[]; /** Wa
   romme: { items: COMMON, deck: false, tips: true, tricks: false },
   // Getauscht wird bei Schwimmen ohnehin erst mit einem Knopf, eine Bestätigung braucht es dort nicht.
   schwimmen: { items: COMMON, deck: true, tips: true, tricks: false },
+  // Gezogen wird erst mit dem zweiten Tipp aufs Brett; das deutsche Blatt hat keine 2 bis 6.
+  dog: { items: COMMON, deck: false, tips: true, tricks: false },
 };
 
 /** `online`: Tipps regelt dann der Tisch, das Tempo der Computer nur der Gastgeber (`host`). */

@@ -1,0 +1,103 @@
+/* Dog: Holzbrett in der Mitte, Mitspieler darüber, eigene Hand darunter; am Computer rechts daneben die letzten Züge. */
+.table.dog {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  grid-template-areas: 'mid players' 'mid side' 'mid me';
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px 20px;
+  height: max(480px, calc(100dvh - 92px));
+  /* Farben der Plätze, auf hellem Holz und mit weißem Zeichen lesbar. */
+  --d0: #1f5fae; --d1: #c8312b; --d2: #2b7d3a; --d3: #e2a400; --d4: #7a2a8a; --d5: #2d2a26;
+}
+.dog .s0 { --c: var(--d0); } .dog .s1 { --c: var(--d1); } .dog .s2 { --c: var(--d2); } .dog .s3 { --c: var(--d3); } .dog .s4 { --c: var(--d4); } .dog .s5 { --c: var(--d5); }
+.dog-mid { grid-area: mid; display: flex; align-items: flex-start; justify-content: center; }
+.dog-board { display: block; width: 100%; max-height: calc(100dvh - 100px); padding: 6px; border-radius: 24px; background: #ecd9b0; box-shadow: inset 0 0 0 3px #b98f52, 0 4px 16px rgba(0, 0, 0, 0.35); touch-action: manipulation; user-select: none; }
+.dog-lane { fill: #f7ecd2; stroke: #c9a66b; stroke-width: 0.12; stroke-linejoin: round; }
+.dog-cell { fill: #fffaf0; stroke: #8a6a3a; stroke-width: 0.06; }
+.dog-cell.start { fill: color-mix(in srgb, var(--c) 45%, #fffaf0); stroke: var(--c); stroke-width: 0.14; }
+.dog-cell.goal { fill: color-mix(in srgb, var(--c) 28%, #fffaf0); stroke: var(--c); stroke-width: 0.1; }
+.dog-home > circle:first-child { fill: color-mix(in srgb, var(--c) 22%, #f7ecd2); stroke: var(--c); stroke-width: 0.1; }
+.dog-home.active > circle:first-child { stroke-width: 0.28; }
+.dog-slot { fill: #fffaf0; stroke: var(--c); stroke-width: 0.05; }
+.dog-pawn-body { fill: var(--c); stroke: #fff; stroke-width: 0.07; }
+.dog-pawn-mark { fill: #fff; }
+.dog-pawn-mark.s3 { fill: #1d150a; }
+.dog-pawn { transition: transform 0.45s ease-in-out; filter: drop-shadow(0 0.05px 0.06px rgba(0, 0, 0, 0.6)); }
+.dog-pawn.can, .dog-target { cursor: pointer; outline: none; }
+.dog-ring { fill: none; stroke: #1d150a; stroke-width: 0.1; stroke-dasharray: 0.2 0.12; }
+.dog-pawn.picked .dog-ring { stroke-dasharray: none; stroke-width: 0.16; }
+.dog-hitbox { fill: transparent; }
+.dog-target-dot { fill: #1d150a; stroke: #ffd60a; stroke-width: 0.12; }
+.dog-target text { fill: #ffd60a; font: 700 0.52px 'Alegreya Sans', system-ui, sans-serif; pointer-events: none; }
+.dog-target:hover .dog-target-dot { fill: #000; stroke-width: 0.18; }
+:is(.dog-pawn.can, .dog-target):focus-visible :is(.dog-ring, .dog-target-dot) { stroke: #d6006c; stroke-width: 0.2; stroke-dasharray: none; }
+.dog-trail { fill: none; stroke: var(--c); stroke-width: 0.26; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
+.dog-trail.hint { stroke: #1d150a; stroke-width: 0.14; stroke-dasharray: 0.25 0.25; opacity: 0.9; }
+.noanim .dog-pawn { transition: none; }
+@media (prefers-reduced-motion: reduce) { .dog-pawn { transition: none; } }
+
+.dog-icon { flex: none; width: 1.35em; height: 1.35em; vertical-align: -0.3em; }
+.dog-players { grid-area: players; display: flex; flex-direction: column; gap: 6px; }
+.dog-players .seatinfo { flex-flow: row nowrap; justify-content: flex-start; border-radius: 12px; text-align: left; }
+.dog-players .seatinfo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dog-players .tricks { flex: none; margin-left: auto; }
+.dog-side { grid-area: side; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
+.dog-last { display: flex; align-items: center; gap: 10px; margin: 0; }
+.dog-last-card { position: relative; flex: none; width: 46px; }
+.dog-last-card img { display: block; width: 100%; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.dog-log { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.875rem; line-height: 1.35; overflow: hidden; }
+.dog-log li + li { margin-top: 4px; }
+.table.dog .me { position: static; }
+.dog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; min-height: 44px; }
+.dog-actions .tipbar { margin: 0; }
+.dog-ranks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.dog-ranks button { min-width: 40px; padding: 6px 4px; }
+.dog-ranks button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.dog-hand { --hw: min(74px, calc((100% - 30px) / 6)); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; min-height: 108px; padding-top: 10px; }
+.dog-hand .card, .dog-hand .card:last-child { flex: none; width: var(--hw); margin: 0; }
+.dog-hand .card img { width: 100%; }
+.dog-hand .card:disabled { opacity: 1; cursor: default; }
+.dog-hand .card.playable { cursor: pointer; }
+.dog-hand .card.playable:hover img, .dog-hand .card.playable:hover .mark { transform: translateY(-4px); }
+.dog-hand .card.picked img, .dog-hand .card.picked .mark { transform: translateY(-10px); }
+.dog-hand .card.dim img { filter: brightness(0.6); }
+.dog-hand .card.tip img { outline: 3px solid var(--accent); outline-offset: -3px; }
+[data-cards='gross'] .table.dog { grid-template-columns: minmax(0, 1fr) minmax(260px, 430px); }
+[data-cards='gross'] .dog-hand { --hw: min(100px, 11.5vh, calc((100% - 14px) / 3)); }
+[data-cards='sehrgross'] .table.dog { grid-template-columns: minmax(0, 1fr) minmax(260px, 480px); }
+[data-cards='sehrgross'] .dog-hand { --hw: min(126px, 13.5vh, calc((100% - 14px) / 3)); }
+
+.dog-cards { border-collapse: collapse; }
+.dog-cards th, .dog-cards td { padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+.dog-cards th { min-width: 5.5em; }
+
+/* Handy hochkant */
+@media (max-width: 760px) {
+  .table.dog, [data-cards] .table.dog { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'players' 'mid' 'side' 'me'; grid-template-rows: auto auto auto 1fr; gap: 8px; height: auto; min-height: 0; }
+  .dog-players { flex-flow: row wrap; gap: 4px; }
+  .dog-players .seatinfo { flex: 1 1 calc(50% - 4px); max-width: calc(50% - 2px); padding: 2px 7px; gap: 3px; font-size: 0.8125rem; }
+  .dog-players .seatinfo .badge { padding: 0 3px; font-size: 0.625rem; }
+  .dog-players .tricks { font-size: 0.6875rem; }
+  .dog-board { padding: 2px; border-radius: 14px; max-height: none; }
+  .dog-log { display: none; }
+  .dog-last { min-height: 46px; font-size: 0.875rem; line-height: 1.25; }
+  .dog-last-card { width: 32px; }
+  .dog-hand { min-height: 0; padding-top: 8px; }
+  .app:has(.table.dog) .bar .info { display: none; }
+  .dog-ranks { gap: 3px; }
+  .dog-ranks button { min-width: 0; width: calc((100% - 18px) / 7); min-height: 40px; }
+  /* Beim Joker brauchen die Werte den Platz, damit die Hand sichtbar bleibt. */
+  .dog:has(.dog-ranks) :is(.dog-side, .tipbar) { display: none; }
+}
+/* Handy quer */
+@media (max-height: 500px) and (orientation: landscape) {
+  .table.dog, [data-cards] .table.dog { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'mid players' 'mid side' 'mid me'; height: auto; min-height: 0; gap: 4px 10px; }
+  .dog-board { max-height: calc(100dvh - 70px); }
+  .dog-players { flex-flow: row wrap; gap: 3px; }
+  .dog-players .seatinfo { flex: 1 1 calc(50% - 4px); max-width: calc(50% - 2px); padding: 1px 6px; gap: 4px; font-size: 0.75rem; }
+  .dog-players .tricks { font-size: 0.75rem; }
+  .dog-log, .dog:has(.dog-ranks) .tipbar { display: none; }
+  .dog-players .seatinfo .badge { padding: 0 3px; font-size: 0.625rem; }
+  .dog-last { font-size: 0.8125rem; line-height: 1.2; }
+  .dog-last-card { width: 24px; }
+  .dog-hand { --hw: min(48px, calc((100% - 30px) / 6)); min-height: 0; padding-top: 6px; }
+}

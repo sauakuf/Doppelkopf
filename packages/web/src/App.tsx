@@ -57,6 +57,7 @@ const StOnlineHost = lazyNamed(() => import('./games/stiche/StOnline'), 'StOnlin
 const SchwimmenApp = lazyNamed(() => import('./games/schwimmen/SchwimmenApp'), 'SchwimmenApp');
 const SchwimmenOnlineHost = lazyNamed(() => import('./games/schwimmen/SchwimmenOnline'), 'SchwimmenOnlineHost');
 const RommeApp = lazyNamed(() => import('./games/romme/RommeApp'), 'RommeApp');
+const DogApp = lazyNamed(() => import('./games/dog/DogApp'), 'DogApp');
 const RommeOnlineHost = lazyNamed(() => import('./games/romme/RommeOnline'), 'RommeOnlineHost');
 
 export default function App() {
@@ -180,6 +181,8 @@ export default function App() {
         <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'romme' && !online ? (
         <RommeApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+      ) : game === 'dog' && !online ? (
+        <DogApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
         <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
@@ -287,7 +290,7 @@ export default function App() {
       )}
       {onlineOpen && (
         <OnlineStart
-          game={game === 'doppelkopf' ? undefined : game}
+          game={game === 'doppelkopf' || game === 'dog' ? undefined : game}
           onClose={() => setOnlineOpen(false)}
           onReady={(o) => {
             setOnline(o);

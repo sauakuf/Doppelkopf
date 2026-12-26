@@ -1,0 +1,64 @@
+/** Die Regeln von Dog, passend zu Partie mit oder ohne Partner. */
+import { Dialog } from '../../components/Dialog';
+
+const CARDS: readonly [string, string][] = [
+  ['Ass', 'eine Figur herausbringen, oder 1 oder 11 vor'],
+  ['König', 'eine Figur herausbringen oder 13 vor'],
+  ['Dame', '12 vor'],
+  ['Bube', 'eine eigene Figur mit einer fremden tauschen'],
+  ['7', '7 Felder, auch auf mehrere Figuren verteilt; wer überholt wird, muss heim'],
+  ['4', '4 vor oder 4 zurück'],
+  ['2, 3, 5, 6, 8, 9, 10', 'so viele Felder vor'],
+  ['Joker', 'jede beliebige Karte'],
+];
+
+export function DogRulesText({ teams }: { teams: boolean }) {
+  return (
+    <>
+      <p>
+        Wie Mensch ärgere Dich nicht, aber mit <b>Karten statt Würfel</b>: Bring {teams ? 'deine vier Figuren und die deines Partners' : 'vier deiner fünf Figuren'} im Uhrzeigersinn einmal ums Brett in die Zielfelder.
+      </p>
+      <h3 className="sub">Karten</h3>
+      <table className="dog-cards">
+        <tbody>
+          {CARDS.map(([card, text]) => (
+            <tr key={card}>
+              <th scope="row">{card}</th>
+              <td>{text}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h3 className="sub">Ablauf</h3>
+      <ul>
+        <li>Es gibt reihum 6, 5, 4, 3 und 2 Karten, dann wieder 6. Nachgezogen wird nicht.</li>
+        <li>Vor dem ersten Zug gibt jeder eine Karte verdeckt {teams ? 'seinem Partner' : 'nach links weiter'}.</li>
+        <li>Wer ziehen kann, muss, auch wenn es ihm schadet.</li>
+        <li>{teams ? 'Wer mit keiner Karte ziehen kann, gibt alle ab und wartet bis zum nächsten Geben.' : 'Wer mit keiner Karte ziehen kann, tauscht eine gegen eine neue. Geht es dann immer noch nicht, wirft er eine ab.'}</li>
+      </ul>
+      <h3 className="sub">Auf dem Brett</h3>
+      <ul>
+        <li>Wer genau auf eine andere Figur trifft, schickt sie heim, auch eigene{teams ? ' und die des Partners' : ''}.</li>
+        <li>Auf dem <b>eigenen Startfeld</b> ist eine Figur geschützt. Niemand kommt an ihr vorbei, auch die eigenen nicht.</li>
+        <li>Ins Ziel geht es vorwärts über den eigenen Start und nur mit genau passender Zahl. Direkt vom Startfeld aus geht es nicht hinein, aber zum Beispiel nach einer 4 zurück.</li>
+        <li>Im Ziel wird niemand übersprungen, geschlagen oder getauscht.</li>
+        <li>Die 7 muss ganz aufgehen. Sie schickt alle heim, die sie überholt, auch eigene Figuren.</li>
+        <li>Der Bube tauscht nicht mit Figuren im Zwinger, im Ziel oder auf ihrem eigenen Start.</li>
+      </ul>
+      {teams && <p>Sind deine vier Figuren im Ziel, ziehst du für deinen Partner weiter. Das Paar gewinnt, wenn alle acht im Ziel sind.</p>}
+    </>
+  );
+}
+
+export function DogRules({ teams, onClose }: { teams: boolean; onClose: () => void }) {
+  return (
+    <Dialog title="So geht Dog" onClose={onClose}>
+      <DogRulesText teams={teams} />
+      <div className="row end sticky-foot">
+        <button className="primary" onClick={onClose}>
+          Alles klar
+        </button>
+      </div>
+    </Dialog>
+  );
+}
