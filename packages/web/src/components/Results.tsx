@@ -28,6 +28,7 @@ import { roundReportCsv, roundReportText } from '../round-report';
 import { formatLegacy, legacyFilename, sessionToLegacy } from '../legacy-report';
 import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
+import { strengthState } from '../strength';
 import { accusationText } from './Accuse';
 import { SaveHandButton } from './SaveHand';
 import { COSTLY, useAccuracy } from '../accuracy';
@@ -376,7 +377,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
 }
 
 export function Final({ table, onRestart, onMore }: { table: Table; onRestart: () => void; onMore?: (rounds: number) => void }) {
-  const [stats, setStats] = useState(false);
+  const [stats, setStats] = useState<null | 'runde' | 'staerke'>(null);
   const [evening, setEvening] = useState(false);
   const atTurnier = useContext(AtTurnier);
   const s = table.session;
@@ -402,6 +403,12 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
         </button>
       )}
       {!onMore && !isSpectator(table) && <NeueErfolgeButton />}
+      {!isSpectator(table) && strengthState().kind === 'bereit' && (
+        <button className="evening-open" onClick={() => setStats('staerke')}>
+          <b>Wie gut spielst du?</b>
+          <span className="small">Du hast genug Spiele: Schätz dich ein und vergleich dich mit den Computern</span>
+        </button>
+      )}
       {onMore && (
         <PlayOn players={s.players} me={myPlayer(table)} more={s.more} rest={dealsToFullRound(s)} onMore={onMore} />
       )}
@@ -419,7 +426,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
         />}
       </div>
       <div className="row end">
-        <button onClick={() => setStats(true)}>Statistik</button>
+        <button onClick={() => setStats('runde')}>Statistik</button>
         <button className="primary" onClick={onRestart}>
           {atTurnier ? 'Zum Turnier' : 'Neue Runde'}
         </button>
@@ -430,7 +437,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
         <EveningDialog table={table} onClose={() => setEvening(false)} />
       </Loading>
     )}
-    {stats && <StatsDialog s={table.session} me={myPlayer(table)} onClose={() => setStats(false)} />}
+    {stats && <StatsDialog s={table.session} me={myPlayer(table)} initial={stats} onClose={() => setStats(null)} />}
     </>
   );
 }
