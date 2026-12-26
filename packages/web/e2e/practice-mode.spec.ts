@@ -77,3 +77,21 @@ test('Übungsmodus: Solo mit Gewinnchance; gespeichertes Blatt fehlt noch', asyn
   await page.getByRole('button', { name: 'Andere Übung wählen' }).click();
   await expect(pick).toBeVisible();
 });
+
+test('Übungsmodus: Armut vom rechten Nachbarn angeboten', async ({ page }, info) => {
+  await freshStart(page);
+  const pick = await open(page);
+  await pick.getByRole('button', { name: /^Armut angeboten/ }).click();
+  await pick.getByLabel('Wer hat die Armut?').selectOption('3');
+  await pick.getByRole('button', { name: 'Karten geben' }).click();
+  await expect(page.getByText('Übung: Armut angeboten')).toBeVisible({ timeout: 20_000 });
+  await fastBots(page);
+  const ask = page.getByRole('dialog', { name: 'Armut mitnehmen?' });
+  await playUntil(page, () => ask.isVisible(), 100);
+  await shot(page, 'angebot', info.project.name);
+  // Ablehnen: Ein anderer nimmt sie mit, oder es wird neu gegeben. Danach geht es in jedem Fall weiter.
+  const more = page.getByRole('button', { name: 'Weiter üben' });
+  await playUntil(page, () => more.isVisible());
+  await more.click();
+  await expect(page.getByRole('dialog', { name: 'Weiter üben' })).toBeVisible();
+});

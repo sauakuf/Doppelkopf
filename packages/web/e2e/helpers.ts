@@ -28,7 +28,7 @@ export async function fastBots(page: Page) {
   await expect(dlg).toBeHidden();
 }
 
-/** Spielt als Mensch weiter (gesund melden, erste spielbare Karte), bis die Bedingung erfüllt ist. */
+/** Spielt als Mensch weiter (gesund melden, keine Armut mitnehmen, erste spielbare Karte), bis die Bedingung erfüllt ist. */
 export async function playUntil(page: Page, done: () => Promise<boolean>, maxSteps = 400) {
   for (let i = 0; i < maxSteps; i++) {
     if (await done()) return;
@@ -36,6 +36,11 @@ export async function playUntil(page: Page, done: () => Promise<boolean>, maxSte
     if (await gesund.isVisible().catch(() => false)) {
       // Online kommt die Antwort des Servers etwas später: Der Knopf vom ersten Klick kann gerade verschwinden.
       await gesund.click({ timeout: 2000 }).catch(() => undefined);
+      continue;
+    }
+    const decline = page.getByRole('dialog', { name: 'Armut mitnehmen?' }).getByRole('button', { name: 'Ablehnen' });
+    if (await decline.isVisible().catch(() => false)) {
+      await decline.click({ timeout: 2000 }).catch(() => undefined);
       continue;
     }
     const card = page.locator('button.card.playable').first();
