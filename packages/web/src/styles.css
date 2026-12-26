@@ -730,6 +730,19 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .review li button.link, .review p button.link { display: block; width: 100%; text-align: left; font: inherit; color: inherit; text-decoration: underline dotted; padding: 0; background: none; border: 0; cursor: pointer; }
 .nowrap { white-space: nowrap; display: inline-block; }
 .accuracy { margin: 6px 0; } .accuracy summary { cursor: pointer; } .accuracy p { margin: 4px 0; }
+.strength h3 { margin: 12px 0 4px; }
+.strength progress { width: 100%; height: 12px; accent-color: #1d5537; }
+.strength-pick { display: grid; gap: 8px; margin: 8px 0 12px; }
+.strength-pick .choice { text-align: left; gap: 0; padding: 8px 12px; }
+.strength-scale { position: relative; margin: 14px 0; padding-left: 28px; }
+.strength-scale::before { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: rgba(34, 29, 20, 0.2); }
+.strength-range { position: absolute; left: 6px; width: 12px; border-radius: 6px; background: rgba(29, 85, 55, 0.4); }
+.strength-dot { position: absolute; left: 2px; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; background: #1d5537; border: 3px solid var(--paper); }
+.strength-scale ol { list-style: none; margin: 0; padding: 0; }
+.strength-scale li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; height: 3rem; align-content: center; padding: 0 10px; border-radius: 8px; line-height: 1.15; }
+.strength-scale li[aria-current] { background: rgba(29, 85, 55, 0.1); }
+.strength-tag { padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.8125rem; font-weight: 700; }
+.strength-tag.mine { background: #1d5537; border-color: #1d5537; color: #f3ead7; }
 .levels-help { margin: 4px 0 10px; }
 .levels-help summary { cursor: pointer; font-size: 0.875rem; }
 .levels-help ul { margin-top: 6px; }

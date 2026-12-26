@@ -15,6 +15,7 @@ import { formatPoints } from "../points";
 
 const HistoryView = lazyNamed(() => import("./HistoryView"), "HistoryView");
 const YearView = lazyNamed(() => import("./YearView"), "YearView");
+const StrengthView = lazyNamed(() => import("./StrengthView"), "StrengthView");
 const RatingView = lazyNamed(() => import("./RatingView"), "RatingView");
 
 /** Seitenleiste: dieses Spiel, Punktestand, Geber. Im Tutorial (`tutorial`) nur „Dieses Spiel“ und darunter `children` (die Tipps). */
@@ -194,7 +195,7 @@ export function Scores({
   );
 }
 
-type StatsTab = "runde" | "alle" | "verlauf" | "rang" | "jahr";
+type StatsTab = "runde" | "alle" | "verlauf" | "rang" | "staerke" | "jahr";
 
 /** Statistik: diese Runde oder alle Runden (auch am Rundenende aufrufbar). */
 export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: SessionState; /** Welcher Teilnehmer du bist (online nicht immer der erste). */ me?: number; initial?: StatsTab; onClose: () => void }) {
@@ -214,6 +215,9 @@ export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: Sess
         <button className={tab === "rang" ? "primary" : ""} onClick={() => setTab("rang")}>
           Rangliste
         </button>
+        <button className={tab === "staerke" ? "primary" : ""} onClick={() => setTab("staerke")}>
+          Einschätzung
+        </button>
         <button className={tab === "jahr" ? "primary" : ""} onClick={() => setTab("jahr")}>
           Jahresrückblick
         </button>
@@ -225,6 +229,10 @@ export function StatsDialog({ s, me = 0, initial = "runde", onClose }: { s: Sess
       ) : tab === "jahr" ? (
         <Loading fallback={<p className="small">Lädt …</p>}>
           <YearView />
+        </Loading>
+      ) : tab === "staerke" ? (
+        <Loading fallback={<p className="small">Lädt …</p>}>
+          <StrengthView />
         </Loading>
       ) : tab === "rang" ? (
         <Loading fallback={<p className="small">Lädt …</p>}>
