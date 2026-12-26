@@ -126,7 +126,7 @@ export function describeShared(g: SharedGame): string {
     lines.push(
       r.scoring === 'kein-spiel'
         ? 'Kein Spiel, es wurde neu gegeben.'
-        : `${r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keiner gewinnt'}: Re (${who('re')}) ${re} Augen, Kontra (${who('kontra')}) ${240 - re} Augen.`,
+        : `${r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keiner gewinnt'}: Re (${who('re')}) ${re} Punkte, Kontra (${who('kontra')}) ${240 - re} Punkte.`,
     );
   } else {
     lines.push(`Doppelkopf: ${contract}, Stand nach ${s.tricks.length} ${s.tricks.length === 1 ? 'Stich' : 'Stichen'}.`);

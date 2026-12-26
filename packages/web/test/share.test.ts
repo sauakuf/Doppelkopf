@@ -54,9 +54,12 @@ describe('Teilen: Text für Menschen', () => {
     const g = sharedFromTable(t);
     const text = describeShared(g);
     expect(text).toMatch(/^Doppelkopf: /);
-    expect(text).toMatch(/Augen/);
+    expect(text).toMatch(/Punkte/);
     expect(text).toContain(`${t.session.players[1]!.name} (schwer)`);
     const back = await decodeShared(`${text}\n\n${await encodeShared(g)}`);
     expect(back.actions).toEqual(g.actions);
+    // Ältere Nachrichten sprechen noch von Augen, gelesen wird nur der Code.
+    const old = await decodeShared(`${text.replaceAll('Punkte', 'Augen')}\n\n${await encodeShared(g)}`);
+    expect(old.actions).toEqual(g.actions);
   });
 });

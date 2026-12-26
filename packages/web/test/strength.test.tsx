@@ -14,7 +14,7 @@ vi.mock('../src/accuracy', async (load) => ({ ...(await load<object>()), accurac
 
 /** Spiele mit diesem Anteil guter Karten im Schnitt, abwechselnd etwas darüber und darunter. */
 const games = (n: number, share: number, spread = 0.1, from = 0): AccuracyEntry[] =>
-  Array.from({ length: n }, (_, i) => ({ key: String(from + i), at: from + i, cards: 12, choices: 9, same: 6, good: 12 * (share + (i % 2 ? spread : -spread)), lost: 1 }));
+  Array.from({ length: n }, (_, i) => ({ key: String(from + i), at: from + i, cards: 12, choices: 9, same: 6, good: 3 + 9 * (share + (i % 2 ? spread : -spread)), lost: 1 }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -33,7 +33,7 @@ describe('Einschätzung aus den Spielen', () => {
       expect(p).toBeLessThanOrEqual(TOP_MEASURED);
       if (i) expect(p).toBeGreaterThanOrEqual(places[i - 1]!);
     }
-    expect(placeOf(0.4)).toBe(0);
+    expect(placeOf(0.3)).toBe(0);
     expect(placeOf(1)).toBe(TOP_MEASURED);
   });
 
@@ -48,7 +48,7 @@ describe('Einschätzung aus den Spielen', () => {
   });
 
   it('nimmt nur die jüngsten Spiele', () => {
-    const e = estimate([...games(300, 0.63), ...games(GAMES_USED, SHARE.schwer)])!;
+    const e = estimate([...games(300, 0.5), ...games(GAMES_USED, SHARE.schwer)])!;
     expect(e).toMatchObject({ level: 'schwer', games: GAMES_USED });
   });
 });

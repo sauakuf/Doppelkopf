@@ -17,7 +17,7 @@ import { usePause } from './Pause';
 
 const load = async () => {
   const { hands, error } = await listHands<SharedGame, HandSummary>('doppelkopf', summarize);
-  return { error, hands: hands.map((h) => ({ id: h.id, t: h.t, title: h.kind, score: formatPoints(h.points), text: `${partyLabel(h.party)} mit ${h.eyes} Augen, am Tisch: ${h.others.join(', ')}`, tries: h.tries.map(formatPoints) })) };
+  return { error, hands: hands.map((h) => ({ id: h.id, t: h.t, title: h.kind, score: formatPoints(h.points), text: `${partyLabel(h.party)} mit ${h.eyes} Punkten, am Tisch: ${h.others.join(', ')}`, tries: h.tries.map(formatPoints) })) };
 };
 
 type View = { at: 'liste' } | { at: 'spiel' | 'vergleich'; hand: SavedHand };
@@ -90,6 +90,6 @@ export function HandCompare({ hand, onList, onPlay }: { hand: SavedHand; onList:
   }, [hand, n]);
   const name = nameIn(hand.game);
   const trick = (t: CompareTrick | null) =>
-    t ? <CompareTrickCards cards={t.plays.map((p) => ({ key: p.seat, who: name(p.seat), label: cardLabel(p.card), src: cardSrc(p.card), mine: p.seat === hand.game.human, win: p.seat === t.winner }))} note={`${name(t.winner)}, ${t.eyes} Augen`} /> : '–';
+    t ? <CompareTrickCards cards={t.plays.map((p) => ({ key: p.seat, who: name(p.seat), label: cardLabel(p.card), src: cardSrc(p.card), mine: p.seat === hand.game.human, win: p.seat === t.winner }))} note={`${name(t.winner)}, ${t.eyes} Punkte`} /> : '–';
   return <CompareDialog x={x} tries={hand.tries} n={n} setN={setN} trick={trick} onList={onList} onPlay={onPlay} />;
 }
