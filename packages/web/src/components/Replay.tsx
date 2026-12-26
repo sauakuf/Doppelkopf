@@ -49,7 +49,7 @@ const reviewText = (x: CardTip) => `${reviewMain(x)}: ${x.gain}`;
 export function ReviewLine({ x }: { x: CardTip }) {
   return (
     <>
-      <b>Stich {x.trick}:</b> {reviewMain(x)}: {x.gain}
+      <b>Stich {x.trick}:</b> {reviewMain(x)}: <span className="gain">{x.gain}</span>
     </>
   );
 }
