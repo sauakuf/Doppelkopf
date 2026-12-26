@@ -31,6 +31,7 @@ import { AnnounceLog } from './AnnounceLog';
 import { Chat } from './Chat';
 import { Reservations } from './Reservations';
 import { ReservationSummary, useReservationSummary } from './ReservationSummary';
+import { AfterRound } from './AfterRound';
 import { Final, LastReport, Result } from './Results';
 import { Scores } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
@@ -102,6 +103,8 @@ interface GameScreenProps {
   shareInMenu?: boolean;
   /** Neue Runde einrichten (nach dem Rundenende). */
   onNewRound: () => void;
+  /** Am eigenen Tisch: Knöpfe zu anderen Spielen und Spielarten, für die Abrechnung und das Rundenende. */
+  elsewhere?: ReactNode;
   tutorial?: TutorialTableOptions;
   /** Nur Zuschauer am Online-Tisch: Auswahl, wessen Karten offen liegen. */
   look?: ReactNode;
@@ -111,7 +114,7 @@ interface GameScreenProps {
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, tutorial, daily, statsMode, look, notes }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, elsewhere, tutorial, daily, statsMode, look, notes }: GameScreenProps) {
   const { table, error, setError, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
   const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
@@ -543,6 +546,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           canSave={!tutorial && !daily?.saved && !spectator}
           counts={!tutorial && !daily && !table.session.replay && !spectator}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
+          below={elsewhere && <AfterRound folded onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>}
         />
       )}
       {quitAsk && !table.session.finished && table.session.endAfterDeals == null && (
@@ -566,7 +570,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onWithdraw={withdraw}
         />
       )}
-      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} />}
+      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog

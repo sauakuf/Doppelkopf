@@ -189,7 +189,7 @@ export function compareGames(g: SharedGame, actions: GameAction[]): Comparison {
         const mates = SEATS.filter((s) => s !== me && x.r.parties[s] === party).map(name);
         return `${partyLabel(party)} ${mates.length ? `mit ${mates.join(' und ')}` : 'allein'}`;
       }),
-      row('Augen deiner Partei', (x) => String(x.r.eyes[x.r.parties[me]])),
+      row('Punkte deiner Partei', (x) => String(x.r.eyes[x.r.parties[me]])),
       row('Stiche deiner Partei', (x) => String(x.r.tricks[x.r.parties[me]])),
       row('Deine Stiche', (x) => String(x.s.tricks.filter((t) => t.winner === me).length)),
       row('Ansagen', said),

@@ -108,7 +108,7 @@ export function tableNews(prev: NewsSnapshot | null, t: Table): { news: News[]; 
           playsBefore++;
           if (playsBefore % 4 === 0) {
             const trick = g.tricks[playsBefore / 4 - 1];
-            if (trick) out.push({ kind: 'trick', text: `${winnerText(name(trick.winner))}, ${trick.eyes} Augen.` });
+            if (trick) out.push({ kind: 'trick', text: `${winnerText(name(trick.winner))}, ${trick.eyes} Punkte.` });
           }
           break;
         }

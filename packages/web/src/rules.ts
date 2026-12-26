@@ -167,7 +167,7 @@ export const SCHWEIN_LABEL: Record<SchweinLevel, string> = {
 };
 
 export const SPECIAL_LABEL: Record<SpecialKey, string> = {
-  doppelkopf: 'Doppelkopf (Stich mit mindestens 40 Augen)',
+  doppelkopf: 'Doppelkopf (Stich mit mindestens 40 Punkten)',
   fuchsGefangen: 'Fuchs gefangen',
   karlchen: 'Karlchen (Kreuz Bube macht den letzten Stich)',
   karlchenGefangen: 'Karlchen gefangen',

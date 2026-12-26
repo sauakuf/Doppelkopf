@@ -14,7 +14,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     voice: { pitch: 1.15, rate: 1.05, gender: 'w' },
     asides: {
       blatt: 'Zwölf Kaate kriss do, un jede Kaat jitt et zweimol. Dröm heiß dat Spill jo och Doppelkopp.',
-      punkte: 'Zälle muss mer künne: 240 Auge sin em Spill, un Re bruch 121 dovun.',
+      punkte: 'Zälle muss mer künne: 240 Punkte sin em Spill, un Re bruch 121 dovun.',
       truempfe: 'De Dulle, de Herz Zehn, es dä jrößte Trumpf. Ävver passop: De zweite Dulle stich de eetste!',
       fehl: 'Wenn de en Farv nit mieh häs, darfste stäche. Dat es de janze Kunst, jläuv et mer.',
       stich: 'Wer de höchste Kaat lääsch, kritt dä Stich. Su einfach es dat.',
@@ -56,7 +56,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     voice: { pitch: 0.95, rate: 0.9, gender: 'w' },
     asides: {
       blatt: 'Twalf Korten kriggst du, un jede Kort gifft dat twee Mol. Doröm heet dat ja Doppelkopp.',
-      punkte: 'Tellen muttst du könen: 240 Oogen sünd in’t Spill, un Re bruukt 121 dorvun.',
+      punkte: 'Tellen muttst du könen: 240 Punkten sünd in’t Spill, un Re bruukt 121 dorvun.',
       truempfe: 'De Dulle, de Herz Teihn, is de gröttste Trumpf. Man pass op: De tweete Dulle stickt de eerste!',
       fehl: 'Hest du een Farv nich mehr, denn dröffst du steken. Dat is de ganze Kunst.',
       stich: 'Well de hööchste Kort leggt, kriggt den Stich. So eenfach is dat.',
@@ -98,7 +98,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     voice: { pitch: 0.75, rate: 1.0, gender: 'm' },
     asides: {
       blatt: 'Zwölf Kaatn krisse, un jede gibbet zweima. Deswegn heißt dat ja Doppelkopp, woll?',
-      punkte: 'Zählen musse können: 240 Augen sind im Spiel, un Re braucht 121 davon.',
+      punkte: 'Zählen musse können: 240 Punkte sind im Spiel, un Re braucht 121 davon.',
       truempfe: 'Die Dulle, die Herz Zehn, is der dickste Trumpf. Aber pass auf: Die zweite Dulle sticht die erste!',
       fehl: 'Wenne ne Farbe nich mehr has, darfsse stechen. Dat is die ganze Kunst.',
       stich: 'Wer die höchste Kaate legt, kricht den Stich. So einfach is dat.',
@@ -138,7 +138,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     voice: { pitch: 1.1, rate: 1.0, gender: 'w', region: 'AT' },
     asides: {
       blatt: 'Zwölf Kartn kriagst, und a jede gibt’s zwoamoi. Drum hoaßt’s Doppelkopf, gell.',
-      punkte: 'Zähln muasst scho kenna: 240 Augn san im Spui, und Re braucht 121 davo.',
+      punkte: 'Zähln muasst scho kenna: 240 Punkte san im Spui, und Re braucht 121 davo.',
       truempfe: 'De Dulle, de Herz Zehn, is da gräßte Trumpf. Aber obacht: De zwoate Dulle sticht de erste!',
       fehl: 'Wennst a Farb nimmer hast, derfst stecha. Des is de ganze Kunst.',
       stich: 'Wer de höchste Kartn legt, kriagt an Stich. So einfach is des.',
@@ -179,7 +179,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     voice: { pitch: 0.9, rate: 1.12, gender: 'm' },
     asides: {
       blatt: 'Zwölf Karten kriegste, und jede jibt’s zweimal. Deswejen heeßt dit ja Doppelkopp.',
-      punkte: 'Zählen musste könn: 240 Oogen sind im Spiel, und Re braucht 121 davon.',
+      punkte: 'Zählen musste könn: 240 Punkte sind im Spiel, und Re braucht 121 davon.',
       truempfe: 'Die Dulle, die Herz Zehn, is der jrößte Trumpf. Aber uffjepasst: Die zweete Dulle sticht die erste!',
       fehl: 'Wenn de ’ne Farbe nich mehr hast, darfste stechen. Dit is die janze Kunst.',
       stich: 'Wer die höchste Karte lecht, kriegt den Stich. So einfach is dit.',
@@ -222,7 +222,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     voice: { pitch: 1.2, rate: 0.95, gender: 'w' },
     asides: {
       blatt: 'Zwölf Kaartn griechste, un jede gibbts zweimal. Drum heeßt das ja Doppelkopp, nu.',
-      punkte: 'Zähln musste gönn: 240 Oochn sin im Spiel, un Re brauch 121 dorvon.',
+      punkte: 'Zähln musste gönn: 240 Bunkte sin im Spiel, un Re brauch 121 dorvon.',
       truempfe: 'De Dulle, de Herz Zehn, is dor greeßte Trumpf. Aber obachd: De zweete Dulle sticht de erschte!',
       fehl: 'Wennde ne Farbe ni mehr hast, darfste stechn. Das is de ganze Gunst.',
       stich: 'Wer de heegste Kaarte legt, griecht den Stich. So eefach is das.',
@@ -264,7 +264,7 @@ export const DIALECT_COMPANIONS: readonly Companion[] = [
     voice: { pitch: 0.85, rate: 0.95, gender: 'm' },
     asides: {
       blatt: 'Zwölf Karta kriagsch, ond jede gibt’s zwoimol. Drom hoißt des Schpiel jo Doppelkopf.',
-      punkte: 'Zähla muasch kenna: 240 Auga send em Schpiel, ond Re brauchd 121 drvo.',
+      punkte: 'Zähla muasch kenna: 240 Punkte send em Schpiel, ond Re brauchd 121 drvo.',
       truempfe: 'D’Dulle, d’Herz Zehn, isch dr gröschte Trumpf. Aber Obacht: D’zwoite Dulle sticht d’erschte!',
       fehl: 'Wenn de a Farb nemme hosch, derfsch stecha. Des isch dia ganze Kunscht.',
       stich: 'Wer d’hechschte Kart legt, kriagt da Stich. So oifach isch des.',

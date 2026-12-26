@@ -133,6 +133,17 @@ export default function App() {
     </>
   );
 
+  // Dieselben Wege in der Abrechnung und am Rundenende, wo der Dialog Kopfzeile und Zahnrad verdeckt.
+  const elsewhere = (
+    <>
+      <button onClick={() => setPickerOpen(true)}>Spiel wechseln</button>
+      <DailyButton game="doppelkopf" />
+      <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
+      <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
+    </>
+  );
+
   return (
     <PrefsCtx.Provider value={prefs}>
       <PrefsUpdateCtx.Provider value={update}>
@@ -202,7 +213,7 @@ export default function App() {
               {pauseButton}
             </>
           }
-          menu={menu} shareInMenu={false} onNewRound={() => setSetupOpen(true)} />
+          menu={menu} shareInMenu={false} onNewRound={() => setSetupOpen(true)} elsewhere={elsewhere} />
       )}
       <Loading>
         {!link && (

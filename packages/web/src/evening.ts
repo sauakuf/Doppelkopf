@@ -258,7 +258,7 @@ export const TITLES: readonly TitleRule[] = [
   { soft: true, id: 'stiche', name: 'Stichesammler', weight: 5, value: (f) => (f.games ? f.tricks / f.games : 0), detail: (f) => `Im Schnitt ${decimal(f.tricks / f.games)} Stiche je Spiel` },
   { id: 'ruhig', name: 'Stilles Wasser', weight: 5, value: (f) => (f.games >= 4 && f.announced === 0 ? 1 : 0), detail: () => 'Den ganzen Abend nichts angesagt' },
   { soft: true, id: 'fels', name: 'Fels in der Brandung', weight: 4, value: (f) => (f.games ? 1 / (1 + furthest(f)) : 0), detail: (f) => `Nie weiter als ${times(furthest(f), 'einen Punkt', 'Punkte').replace('.', ',')} von der Null entfernt` },
-  { soft: true, id: 'augen', name: 'Augensammler', weight: 4, value: (f) => (f.games ? f.eyes / f.games : 0), detail: (f) => `Im Schnitt ${decimal(f.eyes / f.games, 0)} Augen je Spiel` },
+  { soft: true, id: 'augen', name: 'Punktesammler', weight: 4, value: (f) => (f.games ? f.eyes / f.games : 0), detail: (f) => `Im Schnitt ${decimal(f.eyes / f.games, 0)} der 240 Punkte je Spiel` },
 ];
 
 /** Falls für jemanden kein Titel übrig bleibt (nur bei sehr kurzen Abenden oder großen Tischen). */

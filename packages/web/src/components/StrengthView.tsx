@@ -110,7 +110,7 @@ function Result({ rated: r, wait, onAgain }: { rated: Rated; wait: number; onAga
       <details>
         <summary>Wie wird das gerechnet?</summary>
         <p className="small">
-          Zu jeder deiner Karten wird gerechnet, ob sie so gut war wie die vom Meister, nur mit deinem Wissen in dem Moment. Bei dir sind das {percent(r.share, 1)} der Karten. Die
+          Zu jeder deiner Karten, bei der du eine Wahl hattest, wird gerechnet, ob sie so gut war wie die vom Meister, nur mit deinem Wissen in dem Moment. Bei dir sind das {percent(r.share, 1)} dieser Karten. Die
           Computerstufen sind genauso gemessen, daher die Skala. Dein Punktestand zählt nicht, denn der hängt zu sehr vom Blatt ab. Ansagen und Spielwahl sind nicht dabei. Karten nach einem Tipp
           zählen mit. Der Halbgott steht nur zum Vergleich da: Er kennt alle Karten, das lässt sich so nicht messen.
         </p>

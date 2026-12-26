@@ -53,4 +53,4 @@ export function Daily({ prefs, paused, onExit }: { prefs: Prefs; paused: boolean
   );
 }
 
-const scoreText = (s: DailyScore) => `${s.kind}, ${partyLabel(s.party)} mit ${s.eyes} Augen`;
+const scoreText = (s: DailyScore) => `${s.kind}, ${partyLabel(s.party)} mit ${s.eyes} Punkten`;

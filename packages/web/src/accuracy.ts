@@ -17,6 +17,12 @@ export interface Accuracy {
   lost: number;
 }
 
+/**
+ * Karten mit einer Wahl, die so gut wie die des Meisters waren. Gezeigt wird immer ihr Anteil an `choices`; gemerkt sind
+ * die Karten ohne Wahl in `good` mitgezählt, damit ältere Einträge weiter gelten.
+ */
+export const goodChoices = (a: Pick<Accuracy, 'cards' | 'choices' | 'good'>): number => a.good - (a.cards - a.choices);
+
 /** Ein einzelnes Spiel, dazu alle Karten, bei denen der Meister eine andere gelegt hätte. */
 export interface GameAccuracy extends Accuracy {
   moves: Deviation[];
@@ -29,14 +35,14 @@ export interface Deviation extends MasterCompare {
 export const COSTLY = 0.2;
 
 /**
- * So schneiden die Computer selbst ab: Anteil der Karten so gut wie der Meister und Spielpunkte je Spiel schlechter.
+ * So schneiden die Computer selbst ab: Anteil der Karten mit Wahl so gut wie der Meister und Spielpunkte je Spiel schlechter.
  * Gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je Stufe; neu messen, wenn sich der Meister ändert.
  */
 export const REFERENCES: { level: BotLevel; share: number; loss: number }[] = [
-  { level: 'profi', share: 0.98, loss: 0.1 },
-  { level: 'schwer', share: 0.87, loss: 0.6 },
-  { level: 'mittel', share: 0.86, loss: 0.7 },
-  { level: 'leicht', share: 0.76, loss: 1.5 },
+  { level: 'profi', share: 0.97, loss: 0.1 },
+  { level: 'schwer', share: 0.84, loss: 0.6 },
+  { level: 'mittel', share: 0.81, loss: 0.7 },
+  { level: 'leicht', share: 0.68, loss: 1.5 },
 ];
 
 /** Tatsächliches Spielende aus Sicht der eigenen Partei: ihre Augen und wie viele sie zum Sieg brauchte. */
@@ -211,7 +217,7 @@ export function useAccuracy(game: GameState | null, seat: number, counts = false
   }, [key]);
   if (!key) return null;
   const now = memory().get(key) ?? (result?.key === key ? result.accuracy : undefined);
-  return now?.cards === 0 ? null : now;
+  return now?.choices === 0 ? null : now;
 }
 
 /** Spiele der Partie, in denen `me` mitgespielt hat und die gewertet wurden. */
