@@ -449,6 +449,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und
   Aktionsliste, beim Laden mit der Spiellogik nachgespielt; Archiv beendeter Runden
 - `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
+  (`armutBack`: bei einer Armut zurückbekommene Karten mit Reiter „neu“ oder als eigene Zeile, bis zur ersten eigenen Karte)
 - `src/sort.ts`, `src/drag.ts` – eigene Sortierung im Normalspiel (Einstellungen) und Umsortieren der Hand per Ziehen (Maus und Touch)
 - `src/tutorial.ts`, `src/components/Tutorial.tsx` – Tutorial für Neulinge: Lektionen zu Karten, Augen,
   Trümpfen, Stich und Parteien; Übungsspiel 1 mit festem Blatt, offenen Karten und Tipps (Vorschlag

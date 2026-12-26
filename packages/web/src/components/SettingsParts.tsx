@@ -1,7 +1,7 @@
 /** Bausteine der Einstellungen: kleine Vorschauen, Reihenfolge-Editor, Schalter (aus Settings.tsx ausgelagert). */
 import { type CSSProperties, useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
-import { type Prefs, type HandLayout, type PartyStyle, type TableLayout } from '../prefs';
+import { type ArmutBack, type Prefs, type HandLayout, type PartyStyle, type TableLayout } from '../prefs';
 import { ANNOUNCE_STYLES, type AnnounceStyle, type EventSounds, SOUND_EVENTS, playAnnounceSound, playReminderSound, playSound } from '../notify';
 import { type Look, type LookKey, setOwnLook, useLooks, useShownGame } from '../look';
 import { GAMES } from '../games/skat/skat-prefs';
@@ -167,6 +167,21 @@ export function DemoParty({ look, turn }: { look: PartyStyle; turn?: string | nu
         </span>
       ))}
     </span>
+  );
+}
+
+/** Kleine Vorschau: drei von acht Handkarten kamen bei der Armut zurück. */
+export function DemoArmut({ look }: { look: ArmutBack }) {
+  const back = [0, 3, 4];
+  return (
+    <div className="demohand demoarmut" aria-hidden="true">
+      {look === 'zeile' && <div className="demorow">{back.map((i) => <i key={i} style={{ width: 11, height: 16, marginRight: 3 }} />)}</div>}
+      <div className="demorow">
+        {Array.from({ length: 8 }, (_, i) => (
+          <i key={i} className={look === 'reiter' && back.includes(i) ? 'back' : ''} style={{ width: 22, height: 31, marginRight: -6 }} />
+        ))}
+      </div>
+    </div>
   );
 }
 
