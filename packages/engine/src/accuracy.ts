@@ -1,7 +1,8 @@
 import { createRng } from '@doppelkopf/core';
-import { type Card, distinctFaces, parseCardId, sameFace } from './cards.js';
-import { applyAction, createGame, legalPlays } from './game.js';
-import { botAction } from './smart-bot.js';
+import { type Card, cardId, distinctFaces, parseCardId, sameFace } from './cards.js';
+import { applyAction, createGame, legalPlays, pigActivation } from './game.js';
+import { pimcPoints } from './pimc.js';
+import { PROFI_TUNING, botAction, lookaheadOptions, visibleSchweine } from './smart-bot.js';
 import type { GameState, Seat } from './types.js';
 
 /** Eine Stelle, an der der Spieler eine Wahl hatte: der Stand davor und die gelegte Karte. */
@@ -10,7 +11,7 @@ export interface ChoiceMove {
   card: string;
 }
 
-/** Alle Karten von `seat`, bei denen es mehr als eine Möglichkeit gab (falsch bedient zählt mit). */
+/** Alle Karten von `seat`, bei denen es mehr als eine Möglichkeit gab (falsch bedient zählt mit). Die übrigen legt jeder gleich. */
 export function choiceMoves(game: GameState, seat: Seat): ChoiceMove[] {
   let s = createGame(game.config, game.initialHands);
   const out: ChoiceMove[] = [];
@@ -42,12 +43,47 @@ function masterCard(state: GameState, seat: Seat, rng: () => number): Card | nul
  */
 const MASTER_TRIES = 3;
 
-/** Hätte der Computer „Meister“ (`profi`) diese Karte auch gelegt? Nur mit dem Wissen des Spielers in dem Moment. */
-export function playsLikeMaster({ state, card }: ChoiceMove, seat: Seat): boolean {
+/** Verteilungen für den Vergleich in Spielpunkten: Zwei Rechnungen weichen je Karte nur um etwa 0,1 Punkte voneinander ab. */
+const LOSS_SAMPLES = 640;
+
+/** Eine Karte im Vergleich zum Meister. */
+export interface MasterCompare {
+  /** Stichnummer (ab 1). */
+  trick: number;
+  played: string;
+  /** Karte des Meisters; null, wenn er dieselbe gelegt hätte. */
+  best: string | null;
+  /**
+   * Wie viele Spielpunkte die eigene Karte im Schnitt weniger bringt (0 bei gleicher Karte, im Bockspiel doppelt); null: lässt
+   * sich nicht schätzen (falsch bedient, Abstechen mit einem höheren Schwein).
+   */
+  loss: number | null;
+}
+
+/** Unter so vielen Spielpunkten gilt eine andere Karte als gleich gut (oft kostet sie genau nichts, etwa mit lauter sicheren Stichen auf der Hand). */
+const EQUAL_LOSS = 0.05;
+
+/** So gut wie der Meister: dieselbe Karte oder eine, die nichts kostet. */
+export const asGoodAsMaster = (x: MasterCompare): boolean => !x.best || (x.loss !== null && x.loss < EQUAL_LOSS);
+
+/** Hätte der Computer „Meister“ (`profi`) diese Karte auch gelegt, und was kostet sie? Nur mit dem Wissen des Spielers in dem Moment. */
+export function compareWithMaster({ state, card }: ChoiceMove, seat: Seat): MasterCompare {
   const played = parseCardId(card);
+  const same: MasterCompare = { trick: state.tricks.length + 1, played: card, best: null, loss: 0 };
+  let best: Card | null = null;
   for (let i = 0; i < MASTER_TRIES; i++) {
     const c = masterCard(state, seat, createRng(4711 + i));
-    if (c && sameFace(c, played)) return true;
+    if (!c) throw new Error('Der Meister hat hier keine Karte');
+    if (sameFace(c, played)) return same;
+    best ??= c;
   }
-  return false;
+  return { ...same, best: cardId(best!), loss: pointsLost(state, seat, best!, played) };
+}
+
+function pointsLost(state: GameState, seat: Seat, best: Card, played: Card): number | null {
+  // Abstechen mit einem höheren Schwein und falsch Bedienen kann die Vorausschau nicht bewerten.
+  const legal = legalPlays(state);
+  if (!legal.some((c) => sameFace(c, played)) || legal.some((c) => pigActivation(state, seat, c) === 'activate')) return null;
+  const r = pimcPoints(visibleSchweine(state, seat), seat, [best, played], LOSS_SAMPLES, createRng(815), { ...lookaheadOptions(), inference: PROFI_TUNING.search.inference, plan: true });
+  return r ? Math.max(0, r.points[0]! - r.points[1]!) * (state.config.bock ? 2 : 1) : null;
 }

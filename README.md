@@ -474,8 +474,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   die abgegebenen Trümpfe beim Mitnehmer und die zurückgegebenen Karten beim Armen (`armutSwap`).
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
-  am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
-  teure Karten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
+  am Spielende „Was hätte ich besser spielen können?“ (teure Karten aus der Genauigkeit, siehe unten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
   geschätzt nur mit dem eigenen Blatt; `reviewArmutReturn`: ob bei einer mitgenommenen Armut die Rückgabe der starken
   Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
   schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
@@ -485,9 +484,18 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   `scripts/announce-review.ts` an 390 Blättern, ausgespielt von „Mittel“: Bei Re und Kontra gingen Schätzungen unter 50 % nur in
   29 % der Fälle auf (rund −0,4 Punkte), ab 70 % in 70 bis 91 % (+0,4 bis +0,8). Eine verfehlte Absage verliert das ganze Spiel,
   „keine 90“ lohnte sich deshalb erst ab etwa 70 % (zwischen 60 und 70 % noch −0,8 ± 0,4). Soli sind nicht eigens gemessen.
-- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `accuracy.ts` in der Engine): Anteil der eigenen Karten, die „Meister“
-  (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu dreimal gefragt,
-  weil er bei fast gleich guten Karten schwankt; so kommt er selbst auf 92 %, Schwer und Mittel auf 83 %, Leicht auf 54 %, Zufall auf 39 %.
+- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `src/accuracy.ts`; Engine: `accuracy.ts`): wie viele der eigenen Karten so gut
+  waren wie die von „Meister“ (`profi`) mit demselben Wissen, von allen Karten des Spiels. Als so gut zählen Karten ohne Wahl, dieselbe
+  Karte (je Stelle wird er bis zu dreimal gefragt, weil er bei fast gleich guten Karten schwankt) und Karten, die unter 0,05
+  Spielpunkte kosten (`asGoodAsMaster`). Dazu die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
+  über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98) und jede Abweichung mit Sprung ins
+  Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
+  alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
+  Stufe: Meister 98 % und 0,1 Punkte je Spiel, Schwer 89 % und 0,5, Mittel 87 % und 0,7, Leicht 74 % und 1,6, Unsicherheit etwa ± 1
+  Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
+  (`doppelkopf.accuracy.v1`).
+- Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
+  `doppelkopf.accuracy-log.v1` (`accuracyLog`, höchstens 500 Spiele), ohne Tutorial, Blatt des Tages und nachgespielte Blätter.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).

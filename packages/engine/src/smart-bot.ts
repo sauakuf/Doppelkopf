@@ -109,7 +109,7 @@ function randomAction(state: GameState, seat: Seat, anyCard: boolean, rng: () =>
 const planSolo = (state: GameState, seat: Seat) => BOT_TUNING.soloPlan && state.contract?.type === 'solo' && state.contract.soloist === seat;
 
 /** Gemeinsame Einstellungen der Vorausschau beim Kartenlegen (auch für den Spielbericht). */
-const lookaheadOptions = (): PimcOptions => ({ special: BOT_TUNING.special, signals: BOT_TUNING.signals, exactTricks: EXACT_TRICKS });
+export const lookaheadOptions = (): PimcOptions => ({ special: BOT_TUNING.special, signals: BOT_TUNING.signals, exactTricks: EXACT_TRICKS });
 
 /** Jede eigene Karte in vielen möglichen Verteilungen der unbekannten Karten durchspielen (PIMC); `rulesOff`: siehe `tableRules`. */
 function lookahead(state: GameState, seat: Seat, rng: () => number, samples: number, extra: Partial<PimcOptions>, rulesOff?: readonly string[]): Card {

@@ -538,6 +538,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onToggleQuit={tutorial || daily || spectator ? undefined : onQuit}
           onRematch={tutorial || daily || spectator || !rematchPossible(table) ? undefined : ctl.rematch}
           canSave={!tutorial && !daily?.saved && !spectator}
+          counts={!tutorial && !daily && !table.session.replay && !spectator}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
         />
       )}

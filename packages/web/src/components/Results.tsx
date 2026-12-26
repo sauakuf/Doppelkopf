@@ -31,7 +31,8 @@ import { formatPoints } from '../points';
 import { strengthState } from '../strength';
 import { accusationText } from './Accuse';
 import { SaveHandButton } from './SaveHand';
-import { Accuracy } from './Accuracy';
+import { COSTLY, useAccuracy } from '../accuracy';
+import { AccuracyLine, FinalAccuracy } from './Accuracy';
 import { AnnounceLine } from './AnnounceLine';
 import { ArmutLine } from './ArmutLine';
 import { TrickTable } from './TrickTable';
@@ -58,13 +59,15 @@ export interface ResultViewProps {
   extra?: React.ReactNode;
   /** Das ganze Spiel, für das Replay mit offenen Karten. */
   game?: GameState | null;
+  /** Das Spiel zählt für die Genauigkeit in der Statistik. */
+  counts?: boolean;
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game }: ResultViewProps) {
+function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game, counts }: ResultViewProps) {
   const [replay, setReplay] = useState(false);
   // undefined: nicht angefragt, null: wird gerechnet.
-  const [review, setReview] = useState<GameReview | null | undefined>(undefined);
+  const [asked, setReview] = useState<Omit<GameReview, 'plays'> | null | undefined>(undefined);
   // Replay: an dieser Stelle starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
   const [startStep, setStartStep] = useState<number | undefined>(undefined);
   const [autoPause, setAutoPause] = useState(false);
@@ -73,10 +76,16 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
     setReview(null);
     void computeReview(game, human as Seat)
       .catch(() => null)
-      .then((r) => setReview(r ?? { plays: [], choice: null, armut: null, announcements: [] }));
+      .then((r) => setReview(r ?? { choice: null, armut: null, announcements: [] }));
   };
   // Wer ausgesetzt hat (human -1), bekommt nichts und hat nichts zu verbessern.
   const satOut = human < 0;
+  const accuracy = useAccuracy(game && !satOut && !r.aborted && r.scoring !== 'kein-spiel' ? game : null, human, counts);
+  // Die teuren Karten kommen aus der Genauigkeit, damit beides zusammenpasst.
+  const review = useMemo<GameReview | null | undefined>(
+    () => (asked && accuracy !== undefined ? { ...asked, plays: (accuracy?.moves ?? []).flatMap((m) => (m.loss !== null && m.loss >= COSTLY ? [{ ...m, loss: m.loss }] : [])) } : asked && null),
+    [asked, accuracy],
+  );
   const mine = r.scores[human] ?? 0;
   const none = r.scoring === 'kein-spiel';
   const title = none ? 'Kein Spiel' : r.aborted ? 'Falsch bedient: Spiel abgebrochen' : r.winner ? `${partyLabel(r.winner)} gewinnt` : 'Keine Partei gewinnt';
@@ -104,7 +113,13 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
           <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
             {spectator ? 'Du hast zugeschaut' : satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
           </p>
-          {game && !satOut && !r.aborted && <Accuracy game={game} seat={human} />}
+          <AccuracyLine
+            score={accuracy}
+            onShow={(trick) => {
+              setStartStep(tipStep(game!, human, trick));
+              setReplay(true);
+            }}
+          />
           <p className="small">{contractLabel(contract, name)}</p>
           {r.bonn && <p className="small">{bonnLabel(r.bonn, name)}</p>}
           {(r.accusations ?? []).map((a, i) => (
@@ -245,7 +260,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
                 </ul>
               )}
               {review.plays.length + review.announcements.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
-              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt. Augen-Wert heißt Augen plus Zuschläge für Sieg und Sonderpunkte.{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
+              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt.{review.plays.length > 0 && ` Karten, die weniger als ${formatPoints(COSTLY).slice(1)} Spielpunkte kosten, stehen nur oben bei der Genauigkeit.`}{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
             </div>
           )}
         </>
@@ -261,7 +276,7 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
   );
 }
 
-export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave }: { table: Table; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts }: { table: Table; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
   const me = myPlayer(table);
@@ -279,6 +294,7 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
       spectator={isSpectator(table)}
       tricks={g.tricks}
       game={g}
+      counts={counts}
       note={ask + (info.next ? `Nächstes Spiel: ${info.next}` : '') || null}
       button={button ?? (info.next || table.session.endAfterDeals == null ? 'Nächstes Spiel' : 'Zum Rundenende')}
       onClose={onNext}
@@ -369,6 +385,7 @@ export function Final({ table, onRestart, onMore }: { table: Table; onRestart: (
           </li>
         ))}
       </ol>
+      {!isSpectator(table) && <FinalAccuracy session={s} me={myPlayer(table)} />}
       {hasEvening(s) && (
         <button className="evening-open" onClick={() => setEvening(true)}>
           <b>Rückblick auf den Abend</b>
