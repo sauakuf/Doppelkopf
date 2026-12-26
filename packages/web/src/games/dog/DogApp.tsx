@@ -12,6 +12,7 @@ import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { useBotLoop } from '../skat/useBotLoop';
 import { DogBoard } from './DogBoard';
+import { DogPractice } from './DogPractice';
 import { DogRules } from './DogRules';
 import { DogSetup } from './DogSetup';
 import { type DogState, applyAction } from './engine';
@@ -46,32 +47,46 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   const [s, setS] = useState<DogState | null>(loadGame);
   useEffect(() => saveGame(s), [s]);
   const [dialog, setDialog] = useState<null | 'setup' | 'settings' | 'rules'>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
-  const setup = dialog === 'setup' || (!s && dialog === null);
+  const [practice, setPractice] = useState(false);
+  const closeRules = () => {
+    writeFlag(RULES_SEEN, true);
+    setDialog(null);
+  };
+  const setup = dialog === 'setup' || (!s && dialog === null && !practice);
   const { paused: onBreak, pauseButton } = usePause();
-  const wait = paused || onBreak || dialog !== null;
+  const wait = paused || onBreak || dialog !== null || practice;
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(s, wait || (appPrefs.speech && appPrefs.speechWait && speaking), botMove, (a) => s && setS(applyAction(s, a)), (x) => botDelay(x) * TEMPO_FACTOR[prefs.tempo]);
   return (
     <Frame
-      notes={s && s.phase !== 'finished' && <span>{s.round}. Geben</span>}
+      notes={s && !practice && s.phase !== 'finished' && <span>{s.round}. Geben</span>}
       tools={
         <>
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
-          {pauseButton}
+          {practice ? <button onClick={() => setPractice(false)}>Tutorial beenden</button> : pauseButton}
         </>
       }
       menu={
         <>
           <button onClick={() => setDialog('settings')}>Einstellungen</button>
-          <button onClick={() => setDialog('setup')}>Neue Partie</button>
+          <button
+            onClick={() => {
+              setPractice(false);
+              setDialog('setup');
+            }}
+          >
+            Neue Partie
+          </button>
           <button onClick={onOnline}>Online spielen</button>
           <StammtischButton />
           <ErfolgeButton />
           <button onClick={() => setDialog('rules')}>Regeln lernen</button>
+          {!practice && <button onClick={() => setPractice(true)}>Tutorial</button>}
         </>
       }
     >
-      {s && (
+      {practice && <DogPractice onExit={() => setPractice(false)} />}
+      {s && !practice && (
         <DogBoard
           s={s}
           me={0}
@@ -100,10 +115,15 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
       {dialog === 'rules' && (
         <DogRules
           teams={s?.teams ?? loadSetup().teams}
-          onClose={() => {
-            writeFlag(RULES_SEEN, true);
-            setDialog(null);
-          }}
+          onClose={closeRules}
+          onPractice={
+            practice
+              ? undefined
+              : () => {
+                  closeRules();
+                  setPractice(true);
+                }
+          }
         />
       )}
       {dialog === 'settings' && <GameSettingsDialog game="dog" onClose={() => setDialog(null)} />}

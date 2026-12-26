@@ -204,3 +204,67 @@ for (const secret of [false, true])
     await expect(host.page.getByText(/Anna ist nicht verbunden, ein Computer spielt solange/)).toBeVisible();
     expect([...host.errors, ...guest.errors]).toEqual([]);
   });
+
+test('Dog: Tutorial aus den Regeln, alle Lektionen bis zum Ende, die eigene Partie bleibt', async ({ page }) => {
+  await freshStart(page, {}, { ...storage, 'dog.rules.v1': '' });
+  await page.getByRole('button', { name: 'Tutorial starten' }).click();
+  const lesson = page.locator('.dog-lesson');
+  const card = (name: string) => page.locator('.dog-hand').getByRole('button', { name, exact: true }).click();
+  const target = (label: string | RegExp) => page.locator('.dog-target').and(page.getByRole('button', { name: label })).click();
+  const next = async (n: number) => {
+    await expect(lesson).toContainText('Richtig!');
+    expect(await wide(page)).toBeLessThanOrEqual(0);
+    await lesson.getByRole('button', { name: 'Weiter' }).click();
+    await expect(lesson.getByRole('combobox', { name: 'Lektion' })).toHaveValue(String(n - 1));
+    await shot(page, `lektion-${n}`);
+  };
+  await shot(page, 'lektion-1');
+  // Aufgabe, Brett und Hand passen ohne Scrollen auf den Bildschirm.
+  await expect(page.locator('.dog-hand .card').last()).toBeInViewport({ ratio: 0.9 });
+
+  // Erst eine unpassende Karte: erklärt und noch einmal.
+  await card('Pik 5');
+  await page.getByRole('button', { name: 'Pik 5 weitergeben' }).click();
+  await expect(lesson).toContainText('Nicht ganz.');
+  await shot(page, 'lektion-1-falsch');
+  await lesson.getByRole('button', { name: 'Noch einmal' }).click();
+  await card('Herz König');
+  await page.getByRole('button', { name: 'Herz König weitergeben' }).click();
+  await next(2);
+  await card('Herz König');
+  await target('heraus');
+  await next(3);
+  await card('Herz 8');
+  await target(/Ingrid heim/);
+  await next(4);
+  await page.getByRole('button', { name: 'Alle Karten abgeben' }).click();
+  await next(5);
+  await card('Karo 4');
+  await target('4 zurück');
+  await next(6);
+  await card('Herz 6');
+  await target(/ins Ziel/);
+  await next(7);
+  await card('Pik Bube');
+  await page.locator('.dog-pawn.can[data-seat="1"]').click();
+  await next(8);
+  await card('Herz 7');
+  await page.locator('.dog-pawn.can[aria-label*="noch 3 Felder"]').click();
+  await target('5 ins Ziel');
+  await target(/^2 vor/);
+  await shot(page, 'lektion-8-fertig');
+  await next(9);
+  await card('Joker');
+  await page.getByRole('button', { name: '4', exact: true }).click();
+  await shot(page, 'lektion-9-joker');
+  await target(/ins Ziel/);
+  await next(10);
+  await card('Karo 4');
+  await target(/ins Ziel/);
+  await expect(page.getByText('Du gewinnst mit Werner!').first()).toBeVisible();
+  await shot(page, 'lektion-ende');
+  expect(await wide(page)).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Zum richtigen Spiel' }).click();
+  await expect(page.getByRole('dialog', { name: 'Neue Partie Dog' })).toBeVisible();
+  expect(await table(page)).toBeNull();
+});

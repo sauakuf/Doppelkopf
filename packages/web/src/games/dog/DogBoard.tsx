@@ -42,6 +42,8 @@ export interface BoardProps {
   act: (a: Action) => void;
   /** Knöpfe nach der Partie. */
   end: ReactNode;
+  /** Tutorial: Erklärung über der Hand, hervorgehobene Karten; `done`: Der Zug ist gemacht. */
+  practice?: { hint: ReactNode; cards: string[]; done: boolean };
 }
 
 /** Für Zuschauer: offene Hände, je Spieler eine Zeile. */
@@ -63,7 +65,7 @@ const OpenHands = ({ s, seats }: { s: DogState; seats: number[] }) => (
   </div>
 );
 
-export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end }: BoardProps) {
+export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, practice }: BoardProps) {
   const n = s.players.length;
   const watching = me < 0;
   // Wer unten sitzt.
@@ -150,7 +152,7 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end }
   const log = s.log.flatMap((e) => logLine(s, e, me) ?? []).slice(-8).reverse();
   return (
     <main className="layout skat-layout">
-      <section className={`table dog n${n}`} aria-label="Spieltisch">
+      <section className={`table dog n${n} ${practice ? 'practice' : ''}`} aria-label="Spieltisch">
         <div className="dog-players">
           {others.map((seat) => (
             <div key={seat} className={`seatinfo ${s.phase === 'play' && s.turn === seat ? 'active' : ''}`}>
@@ -216,9 +218,12 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end }
             </>
           ) : (
             <>
-              <p className="status" aria-live="polite">
-                {status}
-              </p>
+              {practice?.hint}
+              {!practice?.done && (
+                <p className="status" aria-live="polite">
+                  {status}
+                </p>
+              )}
               <div className="dog-actions" role="group" aria-label="Dein Zug">
                 {giving && (
                   <button className="primary" disabled={!card} onClick={() => act({ type: 'give', seat: me, card: card! })}>
@@ -251,7 +256,7 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end }
                 {hand.map((c) => {
                   const usable = giving || (myTurn && (stuck ? !s.teams : canPlayCard(s, me, c)));
                   return (
-                    <button key={c} className={`card ${card === c ? 'picked' : ''} ${usable ? 'playable' : ''} ${myTurn && !usable ? 'dim' : ''} ${tip?.cards.includes(c) ? 'tip' : ''}`} disabled={!usable} aria-pressed={usable ? card === c : undefined} aria-label={cardText(c)} onClick={() => pickCard(c)}>
+                    <button key={c} className={`card ${card === c ? 'picked' : ''} ${usable ? 'playable' : ''} ${myTurn && !usable ? 'dim' : ''} ${(tip ?? practice)?.cards.includes(c) ? 'tip' : ''}`} disabled={!usable} aria-pressed={usable ? card === c : undefined} aria-label={cardText(c)} onClick={() => pickCard(c)}>
                       <MarkedCard card={parseCard(c)} />
                     </button>
                   );
