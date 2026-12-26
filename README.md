@@ -315,7 +315,7 @@ zum Stechen auf, niemand schmiert in unsichere Stiche, Fuchs und Karlchen werden
 Schwer meldet ein Solo nach erwarteten Spielpunkten (`gameEstimate`: übrige Karten verteilen und mit offenen
 Karten durchspielen, Punkte mit unter 90/60/30 und gegen die Alten, im Solo dreifach). Alle erlaubten Soli
 werden grob mit 8 Verteilungen geprüft, die besten zwei und das gesunde Spiel mit 30. Lustsolo nur mit mindestens
-1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4.
+1 Punkt Vorsprung vor gesund, offenes Pflichtsolo bis 1,5 Punkte schlechter, in den letzten 8 Spielen bis 4 (Profi: siehe unten).
 Gegen ein Solo warten die Gegner mit Kontra bis zum letzten erlaubten Moment (früher nur als Zeichen, dass sie den
 ersten Stich holen) und sagen an, wenn ihre Probespiele zu mindestens 75 % einen Sieg ergeben (`soloDefenseChance`).
 Dabei zählen nur Verteilungen, in denen der Solist ein Blatt hat, das das Solo hergibt (`soloValue` ab 8, schrittweise
@@ -369,6 +369,16 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   −0,17 ± 0,22) und dem Armen nur niedrige Trümpfe zutrauen (+0,00 ± 0,09).
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
+- Solo-Wahl (`solo-choice.ts`; till, Herz-Solo): `gameEstimate` überschätzt Soli stark, weil in den Probespielen alle offen spielen. An 626
+  wirklich gespielten Soli geeicht (`scripts/solo-truth.ts`): geschätzte 41 % Gewinnchance waren 22 %, 73 % waren 53 %. Profi rechnet die
+  Schätzung herunter, vergleicht bei zwei Kreuz Damen mit der Hochzeit und spielt ein Lustsolo ab 0,3 wirklich erwarteten Punkten
+  Vorsprung. Ein offenes Pflichtsolo spielt er, wenn Warten mehr kostet (`pflichtCost`: übrige Spiele, Strafpunkte); in kurzen Runden
+  nimmt er mit lauter schwachen Blättern auch die Strafpunkte. Messung über ganze Runden: `scripts/solo-session.ts` (neue Wahl gegen alte, Punkte je Spieler und
+  ganzer Partie: vier Runden +1,6 ± 0,6 an 112 neuen Partien, 16 Runden +2,7 ± 1,7 an 30).
+- Re als Solist nach Gewinnchance (`soloReWin`) statt nach der Faustregel „8 Trümpfe, 3 hohe“, die nur 57 % der angesagten Soli gewann und in
+  Buben- und Damensoli kaum je ansagte: +0,8 ± 0,4 Punkte je Solo (176 Soli, vor allem Pflichtsoli).
+- Ohne messbaren Nutzen für den Solisten (je rund 220 Soli): mehr Stichproben, kein Rückschluss, Gegner oder Solist in den Probespielen ohne
+  Kartenkenntnis, andere Gewichte für Augen und Sieg, kein genaues Endspiel.
 - Hinweise auf Partner (`signals`) zählen nur noch aus fremden Karten: Wer selbst eine Zehn in einen Stich gab, hielt
   dessen Besitzer sonst für seinen Partner (gilt für alle Stufen mit Probespielen). Ein Profi mit dieser Korrektur unter
   drei ohne: +0,005 ± 0,007 Punkte je Spiel (651 Blätter), also kein messbarer Unterschied in der Spielstärke.
