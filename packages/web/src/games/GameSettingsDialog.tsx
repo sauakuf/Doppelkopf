@@ -36,11 +36,13 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
   const appPrefs = useContext(PrefsCtx);
   const updateApp = usePrefsUpdate();
   const { items, declare, deck, tips, tricks } = GAME_SETTINGS[game];
+  // Auf den eigenen Dog-Karten spielt die Kartenfarbe keine Rolle.
+  const noSuits = game === 'dog' && prefs.dogCards === 'eigene';
   return (
     <Settings
       prefs={appPrefs}
       update={updateApp}
-      only={items}
+      only={noSuits ? items.filter((i) => i !== 'fourColor' && i !== 'suitMarks') : items}
       declare={declare}
       tricks={tricks}
       gameKeys="karten kartengroesse handkarten gross groesser blatt monitor"
@@ -57,6 +59,18 @@ export function GameSettingsDialog({ game, online, onClose }: { game: OtherGame;
               ))}
               <span className="small muted">Passend: Schafkopf mit dem deutschen Blatt, die anderen mit dem französischen.</span>
               <OnlyHere what="deck" value={prefs.deckChoice} />
+            </div>
+          )}
+          {game === 'dog' && (
+            <div className="gear-row" role="group" aria-label="Blatt">
+              <span className="small">Blatt:</span>
+              <button aria-pressed={prefs.dogCards === 'eigene'} onClick={() => update({ dogCards: 'eigene' })}>
+                Dog-Karten
+              </button>
+              <button aria-pressed={prefs.dogCards === 'franzoesisch'} onClick={() => update({ dogCards: 'franzoesisch' })}>
+                Französisch
+              </button>
+              <span className="small muted">Die Dog-Karten zeigen, was man mit ihnen tun kann.</span>
             </div>
           )}
           <CardSizeRow prefs={prefs} update={update} />

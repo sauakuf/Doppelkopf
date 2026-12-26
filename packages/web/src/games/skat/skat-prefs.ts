@@ -51,6 +51,8 @@ export interface SkatPrefs {
   bidAdvice: boolean;
   /** Größe der Karten, für große Monitore. */
   cardSize: CardSize;
+  /** Karten bei Dog: eigens dafür gezeichnet oder das französische Blatt. */
+  dogCards: 'eigene' | 'franzoesisch';
 }
 export const TEMPO_FACTOR: Record<SkatPrefs['tempo'], number> = { ruhig: 1.6, normal: 1, schnell: 0.35 };
 
@@ -70,6 +72,7 @@ export function readSkatPrefs(raw: unknown): SavedSkatPrefs {
     bidInput: r.bidInput === true,
     bidAdvice: r.bidAdvice === true,
     cardSize: CARD_SIZES.find((x) => x.id === r.cardSize)?.id ?? 'normal',
+    dogCards: r.dogCards === 'franzoesisch' ? r.dogCards : 'eigene',
   };
 }
 

@@ -3,9 +3,8 @@ import { type ReactNode, useContext, useState } from 'react';
 import { UpdateHint } from '../../components/UpdateHint';
 import { PrefsCtx } from '../../prefs-context';
 import { TipBar, useTip } from '../TipBar';
-import { MarkedCard } from '../romme/card-src';
-import { parseCard } from '../romme/melds';
 import { useTableFeel, useTableNews } from '../table-feel';
+import { DogCard } from './DogCard';
 import { type Choice, DogBoardView, SeatIcon, type Trail } from './DogBoardView';
 import { type Action, type DogState, type Hop, type PawnRef, type Rank, GOALS, afterHops, boardAfter, canPlay, canPlayCard, canPlayRank, hopsFor, inGoal, moverOf, partnerOf, rankOf, ranksOf, receiverOf, swapsFor, trackLength } from './engine';
 import { RANK_NAME, cardText, dogNews, dogTip, hopText, logLine, resultText } from './text';
@@ -151,7 +150,7 @@ export function DogBoard({ s, me, tips, paused, act, end }: BoardProps) {
             {lastPlay ? (
               <>
                 <span className="dog-last-card">
-                  <MarkedCard card={parseCard(lastPlay.card)} />
+                  <DogCard card={lastPlay.card} />
                 </span>
                 <span>
                   <SeatIcon seat={lastPlay.seat} /> <b>{name(lastPlay.seat)}</b> {logLine(s, lastPlay, me)!.text}
@@ -214,7 +213,7 @@ export function DogBoard({ s, me, tips, paused, act, end }: BoardProps) {
                   const usable = giving || (myTurn && (stuck ? !s.teams : canPlayCard(s, me, c)));
                   return (
                     <button key={c} className={`card ${card === c ? 'picked' : ''} ${usable ? 'playable' : ''} ${myTurn && !usable ? 'dim' : ''} ${tip?.cards.includes(c) ? 'tip' : ''}`} disabled={!usable} aria-pressed={usable ? card === c : undefined} aria-label={cardText(c)} onClick={() => pickCard(c)}>
-                      <MarkedCard card={parseCard(c)} />
+                      <DogCard card={c} />
                     </button>
                   );
                 })}
