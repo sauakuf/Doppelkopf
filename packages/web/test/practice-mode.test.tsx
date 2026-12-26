@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DDV_RULES, DEFAULT_RULES, SEATS, type Seat, armutCardCount, cardId, createGame, createRng, handSizeFor, isTrump, parseCardId, soloAllowed } from '@doppelkopf/engine';
 import { PracticeAfter, PracticeSetup } from '../src/components/Practice';
-import { type Offset, type PracticeDeal, type PracticeWish, chanceFits, dealFromSaved, dealWithTrumps, impossible, leadOf, masterChance, playOpening, searchDeal, withLead, withSeat } from '../src/practice';
+import { type Offset, type PracticeDeal, type PracticeWish, chanceFits, dealFromSaved, dealWithTrumps, impossible, leadOf, playOpening, searchDeal, withLead, withSeat } from '../src/practice';
 import { findDeal, loadWish, saveWish } from '../src/practice-store';
 import { dailyTable } from '../src/daily';
 import { sharedFromTable, tableFromShared } from '../src/share';
@@ -51,14 +51,6 @@ describe('Übungsblatt suchen', () => {
   it('Bereiche: untere Grenze gehört dazu, die obere nicht', () => {
     expect([0.6, 0.699, 0.7].map((x) => chanceFits(x, { mode: 'bereich', pct: 60 }))).toEqual([true, true, false]);
     expect(chanceFits(1, { mode: 'mindestens', pct: 60 })).toBe(true);
-  });
-
-  it('die Chance mit dem Meister steigt mit der Schätzung und bleibt zwischen 0 und 1', () => {
-    const xs = Array.from({ length: 21 }, (_, i) => masterChance(i / 20));
-    xs.forEach((x, i) => expect(x).toBeGreaterThan(i ? xs[i - 1]! : 0));
-    expect(xs[20]).toBeLessThan(1);
-    // Offene Probespiele sind zu optimistisch.
-    expect(masterChance(0.7)).toBeLessThan(0.6);
   });
 
   it('gezieltes Geben: ganzes Kartenspiel und höchstens so viele Trümpfe wie erlaubt', () => {

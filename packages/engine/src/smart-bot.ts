@@ -768,7 +768,7 @@ function contractWith(game: GameState, seat: Seat, own: Reservation): Contract |
 
 /**
  * Spielbericht: Wäre ein Solo (oder ein anderes, oder keins) im Schnitt klar besser gewesen? Blind geschätzt
- * wie bei den Computern (`gameEstimate`): nur mit der eigenen Hand vor dem ersten Stich. null: kein klarer
+ * (`gameEstimate`, `realistic` wie die angezeigte Gewinnchance): nur mit der eigenen Hand vor dem ersten Stich. null: kein klarer
  * Unterschied, oder der Spieler hatte keine Wahl (Vorführung eines anderen, höheres Solo eines Mitspielers).
  * Armut und Schmeißen lassen sich so nicht schätzen und werden nicht bewertet.
  */
@@ -793,7 +793,7 @@ export function reviewReservation(game: GameState, seat: Seat, samples = 200): R
   const legal = legalReservations(s, seat);
   const soli = legal.filter((r): r is Extract<Reservation, { type: 'solo' }> => r.type === 'solo');
   // Gleicher Startwert für jede Wahl: dieselben Verteilungen, der Vergleich schwankt dadurch weniger.
-  const estimate = (c: ReviewChoice, n: number, seed: number) => gameEstimate(s, seat, c, n, createRng(seed));
+  const estimate = (c: ReviewChoice, n: number, seed: number) => gameEstimate(s, seat, c, n, createRng(seed), undefined, true);
   const candidates: ReviewChoice[] = [];
   // Alle Soli haben denselben Rang: Setzt sich eines gegen die Meldungen der anderen durch, dann jedes.
   if (soli.length && mySolo(contractWith(game, seat, soli[0]!))) {

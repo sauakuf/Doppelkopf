@@ -2,7 +2,7 @@ import { createRng, shuffle } from '@doppelkopf/core';
 import { type Card, cardId, createDeck, distinctFaces, eyes, sameCard, sameFace } from './cards.js';
 import { aloneParties, applyAction, bonnOpen, createGame, secondPikDameWins, legalReservations, tricksPerGame, trumpScheme } from './game.js';
 import { type Memo, solveEndgame } from './endgame.js';
-import { type SoloKind, type TrumpScheme, cardPower, isKaroAss, isKreuzBube, isKreuzDame, isPikDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex } from './rules.js';
+import { type SoloKind, type TrumpScheme, cardPower, isKaroAss, isKreuzBube, isKreuzDame, isPikDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, trumpOrder } from './rules.js';
 import { goalEyes, partyLevel, scoresAsSolo } from './scoring.js';
 import { knownParty } from './simple-bot.js';
 import { soloForced, soloValue } from './solo-value.js';
@@ -373,6 +373,8 @@ interface Ctx {
   sp: Specials;
   /** Dasselbe, wenn einer mit „Bonn spezial“ zum Alleinspieler wird und das Spiel als Solo zählt. */
   spSolo: Specials;
+  /** Probespiele eines Solos mit starker Gegenwehr (`counterCard`): Zufallszahlen dafür. Sonst gilt nur die Faustregel. */
+  counter?: () => number;
 }
 
 interface ArmutKnowledge {
@@ -1032,6 +1034,66 @@ function hochzeitLead(legal: Card[], finding: string, ctx: Ctx, str: (c: Card) =
   return pool.reduce((a, b) => (str(b) < str(a) || (str(b) === str(a) && eyes(b) < eyes(a)) ? b : a));
 }
 
+/**
+ * So oft spielt ein Gegner des Solisten im Probespiel wie mit offenen Karten (`counterCard`), sonst nach der Faustregel.
+ * Immer wäre zu stark, denn am Tisch sieht er die Karten nicht. Geeicht an 953 Soli von vier Meistern (scripts/solo-chance.ts).
+ */
+const COUNTER_SHARE = 0.8;
+const COUNTER_SEED = 4711;
+
+/**
+ * Gegenspiel im Solo mit offenen Karten: Für jede Karte legen die übrigen Spieler des Stichs der Reihe nach das Höchste,
+ * was noch übernimmt. Gewählt wird, was danach die meisten Augen bringt; hohe Trümpfe werden nicht an billige Stiche verschwendet.
+ */
+function counterCard(
+  legal: Card[],
+  plays: Play[],
+  me: Seat,
+  parties: Party[],
+  ctx: Ctx,
+  opts: { secondDulleBeatsFirst: boolean; promoted: GameState['schweine'] },
+  str: (c: Card) => number,
+  hands: Card[][],
+): Card {
+  const LATER_EYES = 4; // Augen, die ein späterer Spieler im Schnitt dazulegt
+  const PARTNER_EYES = 6; // was ein Partner zusätzlich hineinlegt, wenn der Stich der eigenen Partei gehört
+  const LEAD = 3; // Wert, selbst wieder auszuspielen
+  const order = Math.max(1, trumpOrder(ctx.scheme).length);
+  const waste = (c: Card) => {
+    const i = trumpIndex(c, ctx.scheme);
+    return i < 0 ? 0 : i < order * 0.3 ? 10 : i < order * 0.6 ? 4 : 0;
+  };
+  const cards = plays.map((p) => p.card);
+  const before = cards.reduce((a, c) => a + eyes(c), 0) + (3 - plays.length) * LATER_EYES + LEAD;
+  let best = legal[0]!;
+  let bestValue = -Infinity;
+  for (const c of legal) {
+    const all = [...cards, c];
+    const led = all[0]!;
+    const i = trickWinnerIndex(all, ctx.scheme, opts);
+    let winCard = all[i]!;
+    let winner = plays[i]?.seat ?? me;
+    let partners = 0;
+    let s = me;
+    for (let n = all.length; n < 4; n++) {
+      s = nextSeat(s);
+      if (parties[s] === parties[me]) partners++;
+      for (const d of legalCards(hands[s]!, [led], ctx.scheme)) {
+        if (trickWinnerIndex([led, winCard, d], ctx.scheme, opts) !== 2) continue;
+        winCard = d;
+        winner = s;
+      }
+    }
+    const pot = before + eyes(c);
+    const value = (parties[winner] === parties[me] ? pot + partners * PARTNER_EYES : -pot) - waste(c) - str(c) / 1e5;
+    if (value > bestValue) {
+      bestValue = value;
+      best = c;
+    }
+  }
+  return best;
+}
+
 /** Die schnelle Spielregel der Probespiele: eine Karte mit Blick auf alle Hände. */
 function policy(
   legal: Card[],
@@ -1045,6 +1107,11 @@ function policy(
   left: number,
 ): Card {
   if (legal.length === 1) return legal[0]!;
+  if (ctx.counter) {
+    const alone = isAlone(parties, parties[me]!);
+    // Der Solist kennt seine drei Gegner als Gegner, sie sehen einander nicht in die Karten.
+    if (alone ? plays.length > 0 : ctx.counter() < COUNTER_SHARE) return counterCard(legal, plays, me, parties, ctx, opts, str, hands);
+  }
   // Was eine Karte beim Abgeben kostet: Augen, dazu Fuchs und Karlchen (soll bis zum Schluss bleiben).
   const cost = (c: Card) => {
     let v = eyes(c);
@@ -1092,6 +1159,11 @@ function policy(
     const side = legal.filter((c) => !isT(c));
     if (!oppHasTrump && side.length) return cheapest(side);
     if (sure.length) return fattest(sure);
+    // Ohne sicheren Stich zieht der Solist kleine Trümpfe, statt eine blanke Fehlkarte zu verschenken.
+    if (ctx.counter && isAlone(parties, parties[me]!)) {
+      const trumps = legal.filter(isT);
+      if (trumps.length) return cheapest(trumps);
+    }
     const ace = legal.find((c) => !isTrump(c, ctx.scheme) && c.rank === 'A');
     if (ace) return ace;
     return cheapest(legal);
@@ -1136,14 +1208,18 @@ export function soloEstimate(state: GameState, seat: Seat, kind: SoloKind, sampl
 /**
  * Wie `soloEstimate`, aber auch für ein gesundes Spiel (`'gesund'`) oder eine Hochzeit, und mit geschätzten Spielpunkten
  * für `seat` (ohne Ansagen und Sonderpunkte): Grundpunkt, unter 90/60/30, gegen die Alten; im Solo dreifach.
+ * `realistic`: Gewinnchance wie in echten Spielen von vier Meistern. Im Solo wehren sich die Gegner dann wie gute Spieler
+ * (`counterCard`), und wer beide Kreuz Damen bekommt, meldet Hochzeit. Ohne ist die Chance zu hoch.
  */
-export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund' | 'hochzeit', samples: number, rng: () => number, known?: readonly (readonly Card[])[]): { win: number; eyes: number; pts: number } {
+export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'gesund' | 'hochzeit', samples: number, rng: () => number, known?: readonly (readonly Card[])[], realistic = false): { win: number; eyes: number; pts: number } {
   const mine = state.hands[seat]!;
   const unseen = createDeck(state.config.rules.withNines).filter((c) => !mine.some((m) => sameCard(m, c)));
   let wins = 0;
   let eyesSum = 0;
   let ptsSum = 0;
   let used = 0;
+  // Eigene Zufallszahlen, damit jede Spielwahl bei gleichem `rng` dieselben Verteilungen bekommt.
+  const counterRng = realistic && choice !== 'gesund' && choice !== 'hochzeit' ? createRng(COUNTER_SEED) : undefined;
   for (let i = 0; i < samples; i++) {
     const pool = shuffle(unseen, rng);
     // Gott: mit den echten Händen (dann genügt ein Durchlauf).
@@ -1153,7 +1229,9 @@ export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'g
       while (g.phase === 'reservations') {
         const t = g.turn!;
         const own = choice === 'hochzeit' ? ({ type: 'hochzeit' } as const) : choice !== 'gesund' ? ({ type: 'solo', kind: choice } as const) : null;
-        const r = t === seat && own ? own : (legalReservations(g, t).find((x) => x.type === 'gesund') ?? null);
+        const legal = legalReservations(g, t);
+        const wedding = realistic && choice === 'gesund' && t !== seat ? legal.find((x) => x.type === 'hochzeit') : undefined;
+        const r = t === seat && own ? own : (wedding ?? legal.find((x) => x.type === 'gesund') ?? null);
         if (!r) throw new Error('kein gesund');
         g = applyAction(g, { type: 'declare', seat: t, reservation: r });
       }
@@ -1164,6 +1242,7 @@ export function gameEstimate(state: GameState, seat: Seat, choice: SoloKind | 'g
     if (choice !== 'gesund' && choice !== 'hochzeit' && (g.contract.type !== 'solo' || g.contract.soloist !== seat)) continue;
     const parties = SEATS.map((s) => g.parties[s] ?? 'kontra') as Party[];
     const ctx = context(g, seat, { special: 0 });
+    if (counterRng) ctx.counter = counterRng;
     const r = playoutRaw(g, ctx, g.hands, parties, seat, null);
     // Bei der Hochzeit stehen die Parteien erst nach dem Klärungsstich fest.
     const my = r.parties[seat]!;
