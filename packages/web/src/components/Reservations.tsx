@@ -44,7 +44,7 @@ const SUIT_GROUPS: Record<SuitGroup, Tile & { text: string; suitHint: (s: Suit) 
 const TILES: ({ group: SuitGroup } | (Tile & { kind: SoloKind }))[] = [
   { group: 'farbe' },
   { group: 'rein' },
-  { kind: 'normal', icon: '♦︎', name: 'Normales Trumpf\u00ADsolo', hint: 'wie im Normalspiel' },
+  { kind: 'normal', icon: '♦︎', name: 'Normales Solo', hint: 'wie im Normalspiel' },
   { kind: 'buben', icon: 'B', name: 'Buben\u00ADsolo', hint: 'nur Buben' },
   { kind: 'damen', icon: 'D', name: 'Damen\u00ADsolo', hint: 'nur Damen' },
   { kind: 'fleischlos', icon: 'Ø', name: 'Fleisch\u00ADloser', hint: 'kein Trumpf' },

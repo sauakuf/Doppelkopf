@@ -161,7 +161,7 @@ export const LESSONS_SPECIAL_GAMES: Lesson[] = [
           gewöhnliche Farbe. Was kein Trumpf ist, ordnet sich so: Ass, 10, König, Dame, Bube, 9.
         </p>
         <p>
-          Außerdem gibt es das <b>reine Farbsolo</b>, bei dem nur die zwölf Karten einer Farbe Trumpf sind, und das <b>normale Trumpfsolo</b> mit denselben Trümpfen wie im Normalspiel.
+          Außerdem gibt es das <b>reine Farbsolo</b>, bei dem nur die zwölf Karten einer Farbe Trumpf sind, und das <b>normale Solo</b> mit denselben Trümpfen wie im Normalspiel.
         </p>
       </>
     ),
