@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { type GameState, SEATS, type SessionState, applyAction, botAction, simpleBotAction, type Seat } from '@doppelkopf/engine';
 import { EveningDialog } from '../src/components/EveningView';
+import { FinalBroad } from '../src/components/FinalBroad';
 import { Final } from '../src/components/Results';
 import { type Facts, eveningCurve, eveningFacts, eveningTitles, hasEvening, leaders, turningPoints, turningText } from '../src/evening';
 import { actorOf, advance, newTable, type Table } from '../src/useTable';
@@ -134,5 +135,32 @@ describe('Ansicht', () => {
     const out = renderToStaticMarkup(<EveningDialog table={t} onClose={() => {}} />);
     expect(out).toContain('Till');
     expect(out).not.toMatch(/\bDu\b/);
+  });
+
+  it('breites Rundenende: jedes Spiel mit den Punkten aller Spieler, ein Klick öffnet das Replay', () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(el);
+    act(() => root.render(<FinalBroad table={evening} actions={null} />));
+    const s = evening.session;
+    const games = () => [...el.querySelectorAll<HTMLButtonElement>('.all-games thead button')];
+    expect(games()).toHaveLength(s.games.length);
+    expect(el.querySelectorAll('.all-games thead .turn-no')).toHaveLength(3);
+    // Jede Zeile ergibt mit dem Ausgleich den Endstand.
+    const num = (x: Element) => Number(x.textContent!.replace(',', '.').replace('–', '0'));
+    for (const row of el.querySelectorAll('.all-games tbody tr:not(.kind)')) {
+      const cells = [...row.querySelectorAll('td')].map(num);
+      expect(cells.slice(0, -1).reduce((a, n) => a + n, 0)).toBeCloseTo(cells.at(-1)!, 1);
+    }
+    act(() => games()[2]!.click());
+    expect(el.querySelector('[aria-label="Replay"]')).toBeTruthy();
+    act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Zurück zum Rundenende')!.click());
+    expect(document.activeElement).toBe(games()[2]);
+    act(() => root.unmount());
+  });
+
+  it('breites Rundenende zu fünft: Wer aussetzt, hat einen Strich', () => {
+    const t = playAll(newTable('Du', 1, 3, { seats: 5 }));
+    const out = renderToStaticMarkup(<FinalBroad table={t} actions={null} />);
+    expect(out.match(/title="setzt aus"/g)).toHaveLength(t.session.games.length);
   });
 });

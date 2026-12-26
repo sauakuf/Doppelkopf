@@ -199,6 +199,32 @@ const Back = ({ x, y, r, s = 1 }: { x: number; y: number; r: number; s?: number 
   </g>
 );
 
+/** Einzelne Karte, offen. */
+const FaceCard = ({ x, y, r, s = 1, d, c, t }: { x: number; y: number; r: number; s?: number; d: string; c: string; t: string }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
+    <rect x="-36" y="-52" width="72" height="104" rx="8" fill={PAPER} stroke={INK} strokeWidth="3" />
+    <text x="-23" y="-28" textAnchor="middle" fontSize="24" fontWeight="700" fill={c}>{t}</text>
+    <At x={2} y={6} s={0.62}><F d={d} c={c} /></At>
+  </g>
+);
+const Txt = ({ x, y, s, c = INK, children }: { x: number; y: number; s: number; c?: string; children: ReactNode }) => <text x={x} y={y} textAnchor="middle" fontSize={s} fontWeight="700" fill={c}>{children}</text>;
+const Coin = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c={DARK_GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.88} c={GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.62} line={DARK_GOLD} w={r * 0.12} /><Star x={x - r * 0.06} y={y - r * 0.06} r={r * 0.45} c="#ffe9a0" /></>);
+/** Karlchen, der gefangene Kreuz Bube. */
+const Karl = () => (
+  <>
+    <F d="M138 62C150 28 172 14 186 16C186 40 170 62 144 74Z" c="#e4573d" />
+    <Both>
+      <F d="M58 82C44 104 44 140 56 160L76 150V84Z" c="#c98127" /><F d="M64 82H100V170C80 168 66 148 64 124Z" c="#f3c9a0" />
+      <F d="M36 78C40 48 70 34 100 34V84C76 80 54 80 36 78Z" c="#2f5fa8" /><F d="M30 76C52 82 78 84 100 84V94C74 94 44 92 30 76Z" c={GOLD} />
+      <L d="M74 108L90 102" c="#6b3d16" w={4} /><O x={82} y={116} r={4.5} c={INK} /><F d="M60 160L100 172V190C80 190 62 180 60 160Z" c="#a5321f" />
+    </Both>
+    <L d="M100 112L95 130H102" c="#c98f63" w={3.5} /><L d="M84 152C94 142 106 142 116 152" c="#8a4f1a" w={5} /><At x={100} y={60} s={0.38}><F d={CLUB} c={PAPER} /></At>
+  </>
+);
+const Bubble = ({ x, y, w, h, c, tail }: { x: number; y: number; w: number; h: number; c: string; tail: string }) => (<><rect x={x} y={y} width={w} height={h} rx={20} fill={c} stroke={INK} strokeWidth="4" /><path d={tail} fill={c} stroke={INK} strokeWidth="4" strokeLinejoin="round" /><rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} rx={17} fill={c} /></>);
+const SAY = ['Kontra', 'Keine 90', 'Keine 60', 'Keine 30', 'Schwarz'];
+const PUNKTE = [4, 6, 7, 8, 9];
+
 const ABSAGEN = ['Keine 90', 'Keine 60', 'Keine 30', 'Schwarz!', 'Schwarz-Solo'];
 
 const Mug = () => (
@@ -585,6 +611,23 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       </At>
     );
   },
+
+  // Ringe, der vordere mit Edelstein.
+  hochzeit: () => (<><At x={100} y={108} s={1}><Ring x={70} y={112} r={44} /><Ring x={130} y={112} r={44} c="#ffe08a" /><path d="M88.5 72.5A44 44 0 0 1 114 112" fill="none" stroke={DARK_GOLD} strokeWidth="18.5" /><path d="M87.5 71.5A44 44 0 0 1 113 114" fill="none" stroke={GOLD} strokeWidth="11.5" /></At>
+    <F d="M50 38H92L104 54 71 84 38 54Z" c="#8fe0fa" /><F d="M50 38L60 54H38ZM92 38L104 54H82ZM60 54H82L71 84Z" c="#d4f6ff" /><F d="M82 54H104L71 84Z" c="#3aa7d8" /></>),
+
+  // Eine offene Hand für die Karten des Armen.
+  samariter: () => (<><FaceCard x={70} y={62} r={-20} s={0.72} d={DIAMOND} c="#d0312d" t="9" /><FaceCard x={130} y={62} r={20} s={0.72} d={DIAMOND} c="#d0312d" t="K" /><FaceCard x={100} y={54} r={0} s={0.76} d={HEART} c="#d0312d" t="B" />
+    <F d="M12 124C30 112 50 116 68 124H112C128 124 128 142 112 144H84L128 146 168 116C182 108 194 120 184 132L142 174C132 182 120 184 106 184H12Z" c="#f3c9a0" /><F d="M12 160C60 172 110 172 142 146L184 132 142 174C132 182 120 184 106 184H12Z" c="#d9a477" /><F d="M-6 112H20V190H-6Z" c="#2f8a52" /></>),
+
+  // Karlchen hinter Gittern.
+  hausverbot: () => (<><At x={100} y={108} s={0.9}><Karl /></At>{[24, 62, 100, 138, 176].map((x) => <g key={x}><L d={`M${x} 22V190`} c={INK} w={14} /><L d={`M${x} 22V190`} c="#8b97a3" w={9} /><L d={`M${x - 2} 22V190`} c="#e6ecf1" w={2.5} /></g>)}<L d="M12 26H188M12 184H188" c={INK} w={18} /><L d="M12 26H188M12 184H188" c="#6d7783" w={12} /></>),
+
+  // Kasse mit den Punkten der Stufe.
+  zahltag: (level) => (<><F d="M62 24H138V62H62Z" c="#39424f" /><rect x="50" y="14" width="100" height="42" rx="6" fill="#16222e" stroke="#8b97a3" strokeWidth="5" /><Txt x={100} y={46} s={30} c="#7dffa0">{`+${PUNKTE[level]}`}</Txt><F d="M42 64H158L178 134H22Z" c="#c0392b" /><F d="M100 64H158L178 134H100Z" c="#972a20" />{[78, 96, 114].flatMap((y, j) => [0, 1, 2, 3].map((i) => <rect key={`${y}${i}`} x={56 - j * 4 + i * (24 + j * 2.5)} y={y - 6} width="16" height="11" rx="3" fill={i === 3 ? GOLD : PAPER} />))}<F d="M14 134H186V186H14Z" c="#7d8893" /><F d="M100 134H186V186H100Z" c="#59636e" /><F d="M28 146H172V176H28Z" c={INK} />{range(level + 1).map((i) => <Coin key={i} x={100 + (i - level / 2) * 28} y={160} r={13} />)}</>),
+
+  // Die Ansage der Gegner und die Antwort darauf.
+  'erst-recht': (level) => (<><Bubble x={6} y={26} w={138} h={62} c={level === 4 ? '#2b3038' : '#cfe0f2'} tail="M34 84L22 112 62 86" /><Txt x={75} y={66} s={27} c={level === 4 ? '#fff' : '#1d4a86'}>{SAY[level]}</Txt><Bubble x={64} y={104} w={130} h={64} c="#ffd84a" tail="M140 164L176 190 166 162" /><Txt x={129} y={149} s={42} c="#d0312d">Re!</Txt></>),
 
   // Pfeile genau in der Mitte, je Stufe einer mehr.
   punktlandung: (level) => (

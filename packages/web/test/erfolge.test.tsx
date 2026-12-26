@@ -42,7 +42,7 @@ function table(level = 'gott', names = ['Du']): SessionState {
 /** Hängt ein Spiel an, in dem Teilnehmer 0 auf Sitz 0 sitzt. */
 function add(s: SessionState, d: Deal = {}): SessionState {
   const scores = d.scores ?? [1, 1, -1, -1];
-  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, schweine: [], announced: -1, ...d.mine }] };
+  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, schweine: [], announced: -1, replied: -1, ...d.mine }] };
   const report = { initialHands: [[`k${deck++}`]], contract: d.contract ?? { type: 'normal' }, actions: [], result: { scoring: 'normal', scores, items: [], winner: 're', parties: ['re', 're', 'kontra', 'kontra'] }, facts };
   return { ...s, games: [...s.games, { report: report as never, seatPlayers: [0, 1, 2, 3] }], totals: s.totals.map((t, i) => t + scores[i]!) };
 }
@@ -131,6 +131,29 @@ describe('Doppelkopf zählen', () => {
     expect([landed(151, 1), landed(181, 2), landed(211, 3), landed(151, -1, 1)]).toEqual([1, 1, 1, 1]);
     // Ohne Absage, nur Re, zu viele Augen, höhere Absage des Partners, Absage der Gegner, schwarz.
     expect([landed(151, -1), landed(151, 0), landed(152, 1), landed(181, 1), landed(211, 1, 2), landed(151, 0, -1, 1), landed(240, 4)]).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('Hochzeit, mitgenommene Armut, Karlchen, Erwidern und Zahltag', () => {
+    const lost = [-1, -1, 1, 1];
+    const wedding = { type: 'hochzeit', hochzeiter: 1, clarifiedAtTrick: 1, partner: 0 } as Contract;
+    const armut = { type: 'armut', poor: 1, partner: 0, cardCount: 3 } as Contract;
+    let s = table();
+    for (const d of [
+      ({ contract: wedding }), ({ contract: wedding, mine: { party: 'kontra' } }), ({ contract: wedding, scores: lost }),
+      ({ contract: armut }), ({ contract: armut, scores: lost }), ({ mine: { karlchenCaught: true }, scores: lost }),
+      ({ mine: { replied: 1 } }), ({ mine: { replied: 4 }, scores: lost }),
+    ] as Deal[]) s = add(s, d);
+    log(s);
+    expect(['hochzeit', 'samariter', 'hausverbot'].map(n)).toEqual([1, 1, 1]);
+    expect(loadErfolge().data.best.erwidert).toBe(2);
+    // Allein gegen drei zählt ein Drittel: 18 im Solo sind so viel wie 6 zu zweit.
+    const best = () => loadErfolge().data.best.zahltag;
+    log(add(table(), { scores: [18, -6, -6, -6] }));
+    expect(best()).toBe(6);
+    const s2 = add(table(), { scores: [8, 8, -8, -8] });
+    (s2.games[0]!.report as unknown as { facts: { seats: Partial<SeatFacts>[] } }).facts.seats.push({ party: 're', announced: -1 });
+    log(s2);
+    expect(best()).toBe(8);
   });
 
   it('Soli, stille Hochzeit, Ansagen, Schweine und Armut', () => {

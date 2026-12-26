@@ -1,4 +1,4 @@
-import type { AnnouncementLevel, BonnSpezial, Contract, HochzeitFinding, Party, Reservation, ScoreItem, SoloKind } from '@doppelkopf/engine';
+import type { AnnouncementLevel, BonnSpezial, Contract, HochzeitFinding, Party, Reservation, RuleSet, ScoreItem, SoloKind } from '@doppelkopf/engine';
 
 export const SUIT_NAME = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' } as const;
 export const SUIT_SYMBOL = { kreuz: '♣', pik: '♠', herz: '♥', karo: '♦' } as const;
@@ -127,3 +127,6 @@ export function itemLabel(it: ScoreItem): string {
   if (it.trickNumber) label += ` (Stich ${it.trickNumber})`;
   return label;
 }
+
+/** Pflicht- oder Lustsolo; ohne die Regel „Pflichtsolo“ gibt es nichts zu unterscheiden. */
+export const soloDuty = (rules: RuleSet, pflicht: boolean): string | null => (rules.pflichtsolo ? (pflicht ? 'Pflichtsolo' : 'Lustsolo') : null);
