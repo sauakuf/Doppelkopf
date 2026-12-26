@@ -679,9 +679,13 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .res-pop { position: absolute; z-index: 30; left: -6px; right: -6px; top: -6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(var(--panel), var(--panel)), var(--page); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); max-height: calc(100dvh - 24px); overflow: auto; }
 .res-pop h2 { padding-right: 40px; }
 .res-close { position: absolute; top: 8px; right: 8px; min-height: 36px; min-width: 36px; padding: 0; font-size: 1rem; }
-.solo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.solo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .solo-grid button { min-height: 64px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700; line-height: 1.1; hyphens: manual; }
 .solo-grid i { font-style: normal; font-size: 1.375rem; line-height: 1; height: 22px; font-family: 'DejaVu Sans', 'Segoe UI Symbol', 'Arial Unicode MS', sans-serif; font-variant-emoji: text; }
+.solo-grid.suits { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.solo-grid small { font-weight: 400; font-size: 0.75rem; color: var(--muted); }
+@media (max-width: 600px) { .solo-grid button { font-size: 0.8125rem; } .solo-grid small { font-size: 0.6875rem; } }
+.solo-text { margin: 6px 0 0; }
 .solo-grid i.red { color: var(--bad); }
 .solo-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
 .solo-more button { min-height: 44px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700; font-size: 0.875rem; line-height: 1.1; }

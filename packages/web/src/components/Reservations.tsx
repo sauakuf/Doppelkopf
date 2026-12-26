@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { HOCHZEIT_FINDINGS, SEATS, type SoloKind, legalReservations } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
-import { SOLO_LABEL, reservationLabel } from '../labels';
+import { SOLO_LABEL, SUIT_NAME, SUIT_SYMBOL, reservationLabel } from '../labels';
 import { nameOf } from '../table-info';
 import { computeChances } from '../bot-client';
 import type { Chances, ChoiceKind } from '../win-chance';
@@ -10,20 +10,46 @@ type Res = ReturnType<typeof legalReservations>[number];
 
 const FINDING_PICK = { erster: 'irgendeinen Stich', fehl: 'einen Fehlstich', trumpf: 'einen Trumpfstich' } as const;
 
-/** Die häufigen Soli als Kacheln; alles andere steht unter „Mehr“. FE0E: als Schriftzeichen, nicht als Emoji. */
-const TILES: { kind: SoloKind; icon: string; name: string; red?: boolean }[] = [
-  { kind: 'kreuz', icon: '♣︎', name: 'Kreuz' },
-  { kind: 'pik', icon: '♠︎', name: 'Pik' },
-  { kind: 'herz', icon: '♥︎', name: 'Herz', red: true },
-  { kind: 'karo', icon: '♦︎', name: 'Karo', red: true },
-  { kind: 'damen', icon: 'D', name: 'Damen' },
-  { kind: 'buben', icon: 'B', name: 'Buben' },
-  { kind: 'fleischlos', icon: 'Ø', name: 'Fleisch­los' },
-];
+type Suit = keyof typeof SUIT_NAME;
+type SuitGroup = 'farbe' | 'rein';
+interface Tile {
+  icon: string;
+  name: string;
+  hint: string;
+}
 
-/** Kurznamen für „Mehr“, damit das Fenster die Hand nicht verdeckt. */
-const shortName = (k: SoloKind) =>
-  k === 'normal' ? 'Normale Trümpfe' : k.startsWith('rein-') ? `Rein ${k[5]!.toUpperCase()}${k.slice(6)}` : SOLO_LABEL[k].replace(/-?[Ss]olo$/, '');
+/** FE0E: als Schriftzeichen, nicht als Emoji. */
+const SUITS: { suit: Suit; icon: string }[] = (['kreuz', 'pik', 'herz', 'karo'] as const).map((suit) => ({ suit, icon: `${SUIT_SYMBOL[suit]}\uFE0E` }));
+const suitKind = (g: SuitGroup, suit: Suit): SoloKind => (g === 'rein' ? `rein-${suit}` : suit);
+
+/** Farbsolo und reines Farbsolo: Die Farbe kommt im zweiten Schritt, dort steht, was Trumpf ist. */
+const SUIT_GROUPS: Record<SuitGroup, Tile & { text: string; suitHint: (s: Suit) => string }> = {
+  farbe: {
+    icon: '♣︎♥︎',
+    name: 'Farbsolo',
+    hint: 'Farbe statt Karo',
+    text: 'Deine Farbe ersetzt Karo als Trumpf. Dullen, Damen und Buben bleiben Trumpf.',
+    suitHint: (s) => (s === 'karo' ? 'bleibt Trumpf' : 'statt Karo'),
+  },
+  rein: {
+    icon: '♠︎',
+    name: 'Reines Farbsolo',
+    hint: 'nur eine Farbe',
+    text: 'Nur deine Farbe ist Trumpf. Dullen, Damen und Buben der anderen Farben sind kein Trumpf.',
+    suitHint: () => 'nur diese Farbe',
+  },
+};
+
+/** Der erste Schritt: immer dieselben sechs Knöpfe. Seltene Soli aus den Hausregeln stehen klein darunter. */
+const TILES: ({ group: SuitGroup } | (Tile & { kind: SoloKind }))[] = [
+  { group: 'farbe' },
+  { group: 'rein' },
+  { kind: 'normal', icon: '♦︎', name: 'Normales Trumpf\u00ADsolo', hint: 'wie im Normalspiel' },
+  { kind: 'buben', icon: 'B', name: 'Buben\u00ADsolo', hint: 'nur Buben' },
+  { kind: 'damen', icon: 'D', name: 'Damen\u00ADsolo', hint: 'nur Damen' },
+  { kind: 'fleischlos', icon: 'Ø', name: 'Fleisch\u00ADloser', hint: 'kein Trumpf' },
+];
+const TILE_KINDS: SoloKind[] = TILES.flatMap((t) => ('kind' in t ? [t.kind] : SUITS.map((x) => suitKind(t.group, x.suit))));
 
 const pct = (x: number | undefined) => (x === undefined ? null : `${Math.round(x * 100)} %`);
 
@@ -150,62 +176,92 @@ function SoloPop({
   onGesund?: () => void;
   onClose?: () => void;
 }) {
-  const tiles = TILES.filter((t) => soli.includes(t.kind));
-  const more = soli.filter((k) => !TILES.some((t) => t.kind === k));
-  const [showMore, setShowMore] = useState(false);
+  const more = soli.filter((k) => !TILE_KINDS.includes(k));
+  const [group, setGroup] = useState<SuitGroup | null>(null);
+  // Wohin der Tastaturfokus nach „Zurück“ gehört.
+  const [cameFrom, setCameFrom] = useState<SuitGroup | null>(null);
   const [picked, setPicked] = useState<SoloKind | null>(null);
-  const best = chances ? soli.reduce<SoloKind | null>((b, k) => (b === null || (chances[k] ?? 0) > (chances[b] ?? 0) ? k : b), null) : null;
-  const chip = (k: SoloKind) =>
-    showChance && <span className="chance">{chances ? pct(chances[k]) : '…'}</span>;
+  const kindsOf = (g: SuitGroup) => SUITS.map((x) => suitKind(g, x.suit)).filter((k) => soli.includes(k));
+  const bestOf = (kinds: SoloKind[]) => Math.max(...kinds.map((k) => chances?.[k] ?? 0));
+  const best = chances ? bestOf(soli) : null;
+  const chip = (kinds: SoloKind[]) => showChance && <span className="chance">{chances ? pct(bestOf(kinds)) : '…'}</span>;
   // Mit Gewinnchance erst wählen, dann ansagen; sonst sagt eine Kachel direkt an.
   const choose = (k: SoloKind) => (showChance ? setPicked(k) : onPick(k));
-  const tileClass = (k: SoloKind) => [k === picked && 'on', showChance && k === best && 'best'].filter(Boolean).join(' ') || undefined;
+  const tileClass = (kinds: SoloKind[]) =>
+    [picked && kinds.includes(picked) && 'on', showChance && best !== null && bestOf(kinds) === best && 'best'].filter(Boolean).join(' ') || undefined;
+  const open = (g: SuitGroup) => {
+    setPicked(null);
+    setGroup(g);
+  };
+  const back = () => {
+    setPicked(null);
+    setCameFrom(group);
+    setGroup(null);
+  };
+  const kindButton = (k: SoloKind, content: ReactNode) => (
+    <button key={k} className={tileClass([k])} aria-pressed={showChance ? k === picked : undefined} onClick={() => choose(k)} aria-label={SOLO_LABEL[k]}>
+      {content}
+      {chip([k])}
+    </button>
+  );
+  const face = (t: Tile, red = false) => (
+    <>
+      <i className={red ? 'red' : undefined} aria-hidden="true">
+        {t.icon}
+      </i>
+      <span>{t.name}</span>
+      <small>{t.hint}</small>
+    </>
+  );
 
   return (
-    <div className="res-pop" role="dialog" aria-label="Solo wählen">
+    <div className="res-pop" role="dialog" aria-label={group ? `${SUIT_GROUPS[group].name}: Farbe wählen` : 'Solo wählen'}>
       {onClose && <Close onClose={onClose} />}
-      <h2>Solo</h2>
+      <h2>{group ? SUIT_GROUPS[group].name : 'Solo'}</h2>
+      {group && <p className="solo-text">{SUIT_GROUPS[group].text}</p>}
       {showChance && (
         <p className="small">
           Geschätzte Gewinnchance, nur aus deinen Karten{onGesund && chances?.gesund !== undefined ? ` · gesund: ${pct(chances.gesund)}` : ''}
         </p>
       )}
-      <div className="solo-grid">
-        {tiles.map((t) => (
-          <button key={t.kind} className={tileClass(t.kind)} aria-pressed={showChance ? t.kind === picked : undefined} onClick={() => choose(t.kind)} aria-label={SOLO_LABEL[t.kind]}>
-            <i className={t.red ? 'red' : undefined} aria-hidden="true">
-              {t.icon}
-            </i>
-            <span>{t.name}</span>
-            {chip(t.kind)}
-          </button>
-        ))}
-        {more.length > 0 && (
-          <button onClick={() => setShowMore(!showMore)} aria-expanded={showMore} className={showMore ? 'on' : undefined}>
-            <i aria-hidden="true">…</i>
-            <span>Mehr</span>
-          </button>
-        )}
-      </div>
-      {showMore && (
-        <div className="solo-more">
-          {more.map((k) => (
-            <button key={k} className={tileClass(k)} aria-pressed={showChance ? k === picked : undefined} onClick={() => choose(k)} aria-label={SOLO_LABEL[k]}>
-              <span>{shortName(k)}</span>
-              {chip(k)}
-            </button>
-          ))}
+      {group ? (
+        <div className="solo-grid suits">
+          {SUITS.filter((x) => soli.includes(suitKind(group, x.suit))).map(({ suit, icon }) =>
+            kindButton(suitKind(group, suit), face({ icon, name: SUIT_NAME[suit], hint: SUIT_GROUPS[group].suitHint(suit) }, suit === 'herz' || suit === 'karo')),
+          )}
+        </div>
+      ) : (
+        <div className="solo-grid">
+          {TILES.map((t) => {
+            if ('kind' in t) return soli.includes(t.kind) && kindButton(t.kind, face(t, t.kind === 'normal'));
+            const kinds = kindsOf(t.group);
+            return (
+              kinds.length > 0 && (
+                <button key={t.group} className={tileClass(kinds)} onClick={() => open(t.group)} autoFocus={t.group === cameFrom}>
+                  {face(SUIT_GROUPS[t.group])}
+                  {chip(kinds)}
+                </button>
+              )
+            );
+          })}
         </div>
       )}
+      {!group && more.length > 0 && <div className="solo-more">{more.map((k) => kindButton(k, <span>{SOLO_LABEL[k]}</span>))}</div>}
       {showChance && (
         <button className="primary solo-go" disabled={!picked} onClick={() => picked && onPick(picked)}>
-          {picked ? `${SOLO_LABEL[picked]} ansagen` : 'Solo wählen'}
+          {picked ? `${SOLO_LABEL[picked]} ansagen` : group ? 'Farbe wählen' : 'Solo wählen'}
         </button>
       )}
-      {onGesund && (
-        <button className="solo-back" onClick={onGesund}>
-          ← Doch gesund
+      {group ? (
+        <button className="solo-back" onClick={back} autoFocus>
+          ← Anderes Solo
         </button>
+      ) : (
+        onGesund && (
+          <button className="solo-back" onClick={onGesund}>
+            ← Doch gesund
+          </button>
+        )
       )}
     </div>
   );
