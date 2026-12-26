@@ -685,7 +685,7 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .solo-grid.suits { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .solo-grid small { font-weight: 400; font-size: 0.75rem; color: var(--muted); }
 @media (max-width: 600px) { .solo-grid button { font-size: 0.8125rem; } .solo-grid small { font-size: 0.6875rem; } }
-.solo-text { margin: 6px 0 0; }
+.solo-text { margin: 10px 0 0; }
 .solo-grid i.red { color: var(--bad); }
 .solo-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
 .solo-more button { min-height: 44px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700; font-size: 0.875rem; line-height: 1.1; }

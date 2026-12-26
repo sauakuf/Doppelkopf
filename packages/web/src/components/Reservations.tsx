@@ -218,7 +218,6 @@ function SoloPop({
     <div className="res-pop" role="dialog" aria-label={group ? `${SUIT_GROUPS[group].name}: Farbe wählen` : 'Solo wählen'}>
       {onClose && <Close onClose={onClose} />}
       <h2>{group ? SUIT_GROUPS[group].name : 'Solo'}</h2>
-      {group && <p className="solo-text">{SUIT_GROUPS[group].text}</p>}
       {showChance && (
         <p className="small">
           Geschätzte Gewinnchance, nur aus deinen Karten{onGesund && chances?.gesund !== undefined ? ` · gesund: ${pct(chances.gesund)}` : ''}
@@ -246,6 +245,7 @@ function SoloPop({
           })}
         </div>
       )}
+      {group && <p className="solo-text">{SUIT_GROUPS[group].text}</p>}
       {!group && more.length > 0 && <div className="solo-more">{more.map((k) => kindButton(k, <span>{SOLO_LABEL[k]}</span>))}</div>}
       {showChance && (
         <button className="primary solo-go" disabled={!picked} onClick={() => picked && onPick(picked)}>
@@ -254,7 +254,7 @@ function SoloPop({
       )}
       {group ? (
         <button className="solo-back" onClick={back} autoFocus>
-          ← Anderes Solo
+          ← Zur Solo-Übersicht
         </button>
       ) : (
         onGesund && (
