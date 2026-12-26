@@ -1,6 +1,8 @@
 /** Der Dog-Tisch: Brett, Mitspieler, die letzten Züge und die eigene Hand mit allem, was man damit tun kann. */
 import { type ReactNode, useContext, useState } from 'react';
 import { UpdateHint } from '../../components/UpdateHint';
+import { bottomOf, isOpenFor } from '../../components/Watchers';
+import type { Look } from '../../net/protocol';
 import { PrefsCtx } from '../../prefs-context';
 import { TipBar, useTip } from '../TipBar';
 import { useTableFeel, useTableNews } from '../table-feel';
@@ -11,7 +13,7 @@ import { RANK_NAME, cardText, dogNews, dogTip, hopText, logLine, resultText } fr
 
 /** Was man gerade zusammenstellt; gilt nur für den Schritt, in dem es begonnen wurde. */
 interface Draft {
-  step: number;
+  step: string;
   card?: string;
   rank?: Rank;
   /** Teilzüge der 7. */
@@ -19,13 +21,20 @@ interface Draft {
   pawn?: PawnRef;
 }
 
+const sorted = (cards: readonly string[]) => [...cards].sort((a, b) => ORDER.indexOf(rankOf(a)) - ORDER.indexOf(rankOf(b)) || a.localeCompare(b));
 const same = (a: PawnRef, b: PawnRef) => a.seat === b.seat && a.pawn === b.pawn;
 /** Reihenfolge auf der Hand: von der 2 bis zum Ass, Joker am Ende. */
 const ORDER: readonly (Rank | null)[] = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K', 'A', null];
 
 export interface BoardProps {
   s: DogState;
+  /** Eigener Platz, -1: Zuschauer. */
   me: number;
+  /** Zuschauer: wessen Karten offen liegen (Platz), und die Auswahl dazu. */
+  look?: Look;
+  lookPicker?: ReactNode;
+  /** Online: Nummer der Partie (der Zufall bleibt am Server). */
+  no?: number;
   tips: boolean;
   /** Ein Dialog ist offen: nicht erinnern. */
   paused: boolean;
@@ -36,25 +45,49 @@ export interface BoardProps {
   practice?: { hint: ReactNode; cards: string[]; done: boolean };
 }
 
-export function DogBoard({ s, me, tips, paused, act, end, practice }: BoardProps) {
+/** Für Zuschauer: offene Hände, je Spieler eine Zeile. */
+const OpenHands = ({ s, seats }: { s: DogState; seats: number[] }) => (
+  <div className="dog-open">
+    {seats.map((seat) => (
+      <div key={seat} role="group" aria-label={`Karten von ${s.players[seat]!.name}`}>
+        <SeatIcon seat={seat} />
+        <b>{s.players[seat]!.name}</b>
+        <span className="dog-open-cards">
+          {sorted(s.hands[seat]!).map((c) => (
+            <span key={c} role="img" aria-label={cardText(c)}>
+              <DogCard card={c} />
+            </span>
+          ))}
+        </span>
+      </div>
+    ))}
+  </div>
+);
+
+export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, practice }: BoardProps) {
   const n = s.players.length;
+  const watching = me < 0;
+  // Wer unten sitzt.
+  const pov = bottomOf(me, look, n);
   const L = trackLength(n);
   const prefs = useContext(PrefsCtx);
-  const hand = [...s.hands[me]!].sort((a, b) => ORDER.indexOf(rankOf(a)) - ORDER.indexOf(rankOf(b)) || a.localeCompare(b));
-  const giving = s.phase === 'give' && s.gives[me] === null;
+  const hand = watching ? [] : sorted(s.hands[me]!);
+  const giving = s.phase === 'give' && !watching && s.gives[me] === null;
   const myTurn = s.phase === 'play' && s.turn === me;
   const mine = giving || myTurn;
   const stuck = myTurn && !canPlay(s, me);
-  const partner = partnerOf(s, me);
+  const partner = watching ? null : partnerOf(s, me);
   const name = (seat: number) => (seat === me ? 'Du' : s.players[seat]!.name);
   const game = s.id ?? String(s.seed);
+  // Weitergegeben wird gleichzeitig: Was die anderen dabei tun, ändert an der eigenen Wahl nichts.
+  const now = `${game}:${s.phase === 'give' ? `geben ${s.round}` : s.step}`;
 
-  const nudge = useTableFeel({ mine, declaring: giving, step: `${game}:${s.step}`, events: { game, laid: s.discard.length, over: s.phase === 'finished' }, paused });
-  const news = useTableNews(s, s.seed, s.step, (before) => dogNews(s, before, me), prefs);
-  const [tip, setTip] = useTip<Action>(`${game}:${s.step}`);
+  const nudge = useTableFeel({ mine, declaring: giving, step: now, events: { game, laid: s.discard.length, over: s.phase === 'finished' }, paused });
+  const news = useTableNews(s, no ?? s.seed, s.step, (before) => dogNews(s, before, me), prefs);
+  const [tip, setTip] = useTip<Action>(now);
 
-  const [saved, setDraft] = useState<Draft>({ step: s.step, done: [] });
-  const draft: Draft = saved.step === s.step ? saved : { step: s.step, done: [] };
+  const [saved, setDraft] = useState<Draft>({ step: now, done: [] });
+  const draft: Draft = saved.step === now ? saved : { step: now, done: [] };
   const change = (d: Partial<Draft>) => setDraft({ ...draft, ...d });
   const { card, rank, done } = draft;
   const playing = myTurn && !stuck && !!card && !!rank;
@@ -72,8 +105,8 @@ export function DogBoard({ s, me, tips, paused, act, end, practice }: BoardProps
   const left = 7 - done.reduce((x, h) => x + h.by, 0);
 
   const pickCard = (c: string) => {
-    if (c === card) return setDraft({ step: s.step, done: [] });
-    setDraft({ step: s.step, done: [], card: c, rank: rankOf(c) ?? undefined });
+    if (c === card) return setDraft({ step: now, done: [] });
+    setDraft({ step: now, done: [], card: c, rank: rankOf(c) ?? undefined });
   };
   const goHop = (h: Hop) => {
     const next = [...done, { seat: h.seat, pawn: h.pawn, to: h.to, by: h.by }];
@@ -104,7 +137,7 @@ export function DogBoard({ s, me, tips, paused, act, end, practice }: BoardProps
 
   let status = '';
   if (giving) status = `Gib ${partner !== null ? `deinem Partner ${name(partner)}` : `${name(receiverOf(s, me))} links von dir`} eine Karte.`;
-  else if (s.phase === 'give') status = 'Die anderen geben noch Karten weiter …';
+  else if (s.phase === 'give') status = `${watching ? 'Alle' : 'Die anderen'} geben noch Karten weiter …`;
   else if (stuck) status = s.teams ? 'Du kannst mit keiner Karte ziehen.' : s.drew ? 'Es geht immer noch nichts. Wirf eine Karte ab.' : 'Du kannst nicht ziehen. Tausche eine Karte gegen eine neue.';
   else if (myTurn) {
     if (!card) status = moverOf(s, s.pawns, me) === me ? 'Du bist dran. Wähle eine Karte.' : `Du bist dran und ziehst jetzt für ${name(partner!)}. Wähle eine Karte.`;
@@ -114,7 +147,7 @@ export function DogBoard({ s, me, tips, paused, act, end, practice }: BoardProps
     else status = pawn ? 'Wohin?' : 'Welche Figur?';
   } else if (s.phase === 'play') status = `${name(s.turn)} überlegt …${partner !== null && !hand.length ? ' Du bist erst beim nächsten Geben wieder dabei.' : ''}`;
 
-  const others = s.players.map((_, i) => (me + i) % n);
+  const others = s.players.map((_, i) => (pov + i) % n);
   const log = s.log.flatMap((e) => logLine(s, e, me) ?? []).slice(-8).reverse();
   return (
     <main className="layout skat-layout">
@@ -135,7 +168,7 @@ export function DogBoard({ s, me, tips, paused, act, end, practice }: BoardProps
           <DogBoardView
             names={s.players.map((p) => p.name)}
             pawns={pawns}
-            pov={me}
+            pov={pov}
             active={s.phase === 'play' ? s.turn : null}
             choices={choices}
             picked={pawn}
@@ -171,12 +204,17 @@ export function DogBoard({ s, me, tips, paused, act, end, practice }: BoardProps
             ))}
           </ol>
         </div>
-        <div className={`me ${nudge ? 'nudge' : ''}`}>
+        <div className={`me ${watching ? 'watching' : ''} ${nudge ? 'nudge' : ''}`}>
           {s.phase === 'finished' ? (
             <div className="panel skat-result" role="status">
               <h2>{resultText(s, me)}</h2>
               <div className="row">{end}</div>
             </div>
+          ) : watching ? (
+            <>
+              <p className="status">{status}</p>
+              <OpenHands s={s} seats={others.filter((seat) => isOpenFor(look, seat))} />
+            </>
           ) : (
             <>
               {practice?.hint}
@@ -225,6 +263,7 @@ export function DogBoard({ s, me, tips, paused, act, end, practice }: BoardProps
               </div>
             </>
           )}
+          {watching && <div className="sitout">{lookPicker}</div>}
         </div>
       </section>
       <div className="sr-only" aria-live="polite" aria-relevant="additions">

@@ -3,7 +3,7 @@ import { type ComponentType, useEffect, useState } from 'react';
 import { type Account, liga, loadAccount } from '../account';
 import { rulesSummary, sanitizeRules } from '../rules';
 import { CARD_GAMES, type StammtischProposal, type StammtischView, type TableGame, type TableSetup, type ToHost, type WatchInfo } from '../net/protocol';
-import { TABLE_GAMES, defaultSetup, startProblem, tableGameName } from '../net/stammtisch';
+import { TABLE_GAMES, defaultSetup, hasPoints, startProblem, tableGameName } from '../net/stammtisch';
 import { SKAT_LEVEL_LABEL } from '../games/skat/SkatSetup';
 import { type RuleSetEntry, matchingSet, useRuleSets } from '../rule-sets';
 import { tableLink } from '../table-link';
@@ -27,7 +27,7 @@ const ruleLines = (game: TableGame, s?: TableSetup | null): string[] => (game ==
 
 /** Namen der Computerstufen, wie das jeweilige Spiel sie zeigt. */
 const levelLabels = (game: TableGame): Record<string, string> =>
-  game === 'doppelkopf' ? LEVEL_LABEL : game === 'skat' ? SKAT_LEVEL_LABEL : game === 'schafkopf' || game === 'schwimmen' ? { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' } : { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
+  game === 'doppelkopf' ? LEVEL_LABEL : game === 'skat' ? SKAT_LEVEL_LABEL : game === 'schafkopf' || game === 'schwimmen' || game === 'dog' ? { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' } : { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
 
 /** Eckdaten einer Einstellung in einer Zeile. */
 function setupText(game: TableGame, s?: TableSetup | null): string {
@@ -35,8 +35,8 @@ function setupText(game: TableGame, s?: TableSetup | null): string {
   const games = game === 'bauernskat' || game === 'maumau' || game === 'romme';
   const level = levelLabels(game)[s.level];
   return [
-    // „Stiche ansagen“ und Schwimmen haben keine Rundenzahl.
-    ...(game === 'stiche' || game === 'schwimmen' ? [] : [s.rounds === 0 ? 'ohne Ende' : `${s.rounds} ${games ? 'Spiele' : s.rounds === 1 ? 'Runde' : 'Runden'}`]),
+    // „Stiche ansagen“, Schwimmen und Dog haben keine Rundenzahl.
+    ...(game === 'stiche' || !hasPoints(game) ? [] : [s.rounds === 0 ? 'ohne Ende' : `${s.rounds} ${games ? 'Spiele' : s.rounds === 1 ? 'Runde' : 'Runden'}`]),
     ...(s.seats ? [`${s.seats} am Tisch`] : []),
     ...(level && game !== 'bauernskat' ? [`Computer: ${level}`] : []),
     ...(s.moveTime ? [`${s.moveTime} s je Zug`] : []),

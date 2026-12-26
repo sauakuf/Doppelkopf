@@ -23,7 +23,7 @@ const inviteText = (game: string, code: string, cfg: NetConfig, link: string | n
   link ? `Komm an meinen ${game}-Tisch! ${link}\nOder unter „Online spielen“ den Code ${code} eingeben.` : `Komm an meinen ${game}-Tisch! Zahnrad → „Online spielen“ → ${cfg.way === 'server' ? `„Über eigenen Server“ mit der Adresse ${cfg.serverUrl.trim()} → ` : ''}Code ${code}`;
 
 /** Kopf des Warteraums: Code zum Weitergeben und Knopf „Link teilen“. */
-export function RoomCode({ s, game, children }: { s: Pick<OnlineSession, 'code' | 'cfg'>; game: 'Doppelkopf' | 'Skat' | 'Bauernskat' | 'Schafkopf' | 'Mau-Mau' | 'Stiche ansagen' | 'Schwimmen' | 'Rommé'; children?: ReactNode }) {
+export function RoomCode({ s, game, children }: { s: Pick<OnlineSession, 'code' | 'cfg'>; game: 'Doppelkopf' | 'Skat' | 'Bauernskat' | 'Schafkopf' | 'Mau-Mau' | 'Stiche ansagen' | 'Schwimmen' | 'Rommé' | 'Dog'; children?: ReactNode }) {
   const link = tableLink(s.code, s.cfg);
   const friendsAt = friendsServer(s.cfg);
   const [inviting, setInviting] = useState(false);

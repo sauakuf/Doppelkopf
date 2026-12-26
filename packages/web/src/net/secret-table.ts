@@ -20,6 +20,7 @@ import { type SavedSchwimmenCore, SchwimmenHostCore, newOnlineMatch } from '../g
 import { sanitizeLevel, sanitizeRules, sanitizeSeats } from '../games/schwimmen/table';
 import { RommeHostCore, type SavedRommeCore } from '../games/romme/romme-online';
 import { newRommeTable, rommeFinished, sanitizeRommeOptions } from '../games/romme/romme-table';
+import { DogHostCore, type SavedDogCore, newOnlineDog, onlineSetup, participants } from '../games/dog/online';
 import { extrasFrom, withExtras } from '../games/table-extras';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
@@ -52,7 +53,7 @@ export interface StammtischRound {
   game: TableGame;
   /** Gespielte Spiele. */
   deals: number;
-  /** Punkte: mehr ist besser (bei Mau-Mau und Rommé sind es Minuspunkte, bei Schwimmen 1 für den Sieger). */
+  /** Punkte: mehr ist besser (bei Mau-Mau und Rommé sind es Minuspunkte, bei Schwimmen und Dog 1 für die Sieger). */
   players: { name: string; account: string | null; computer: boolean; points: number }[];
 }
 
@@ -70,6 +71,7 @@ export interface SavedSecret {
   stiche?: SavedStCore;
   schwimmen?: SavedSchwimmenCore;
   romme?: SavedRommeCore;
+  dog?: SavedDogCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
   /** Stammtisch: was für die Statistik schon gezählt ist (nach „Doch weiterspielen“ zählt nur das Neue). */
@@ -112,6 +114,8 @@ export class SecretTable {
   schwimmen: SchwimmenHostCore | null = null;
   /** Rommé-Tisch (wenn mit `game: 'romme'` eröffnet). Zählt nicht für die Rangliste. */
   romme: RommeHostCore | null = null;
+  /** Dog-Tisch (wenn mit `game: 'dog'` eröffnet). Zählt nicht für die Rangliste. */
+  dog: DogHostCore | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -143,7 +147,7 @@ export class SecretTable {
         lobby: () => this.scheduleSave(),
         closed: () => this.onClosed?.(),
         start: (setup) => {
-          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche || this.schwimmen || this.romme) return;
+          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche || this.schwimmen || this.romme || this.dog) return;
           const extras = extrasFrom(setup);
           if (this.game === 'schafkopf') {
             const names = this.room.names();
@@ -175,6 +179,13 @@ export class SecretTable {
             const names = this.room.names();
             this.humans = new Set(names);
             this.wireRomme(new RommeHostCore(this.room, withExtras(newRommeTable(names, sanitizeRommeOptions({ ...setup, games: setup.rounds })), extras), this.clock));
+            return;
+          }
+          if (this.game === 'dog') {
+            const names = this.room.names();
+            if (names.length < 2) return;
+            this.humans = new Set(names);
+            this.wireDog(new DogHostCore(this.room, newOnlineDog(names, { ...onlineSetup(setup), ...extras }), this.clock));
             return;
           }
           if (this.game === 'bauernskat') {
@@ -239,6 +250,10 @@ export class SecretTable {
       const { winner, players } = this.schwimmen.table;
       return { finished: winner !== null, deals: 1, players, points: players.map((_, i) => (i === winner ? 1 : 0)) };
     }
+    if (this.dog) {
+      const { winners, place } = this.dog.table;
+      return { finished: winners !== null, deals: 1, players: participants(this.dog.table), points: place.map((seat) => (winners?.includes(seat) ? 1 : 0)) };
+    }
     return null;
   }
 
@@ -252,8 +267,8 @@ export class SecretTable {
     const table = this.room.stammtisch;
     if (!s || (!table && !this.room.turnier)) return;
     if (!s.finished) {
-      // Schwimmen zählt jede Partie einzeln, bei den anderen läuft der Punktestand weiter.
-      if (this.counted?.done) this.counted = this.schwimmen ? null : { ...this.counted, done: false };
+      // Schwimmen und Dog zählen jede Partie einzeln, bei den anderen läuft der Punktestand weiter.
+      if (this.counted?.done) this.counted = this.schwimmen || this.dog ? null : { ...this.counted, done: false };
       return;
     }
     if (this.counted?.done) return;
@@ -285,7 +300,7 @@ export class SecretTable {
   private renew(): boolean {
     if (!this.room.stammtisch || !this.finished) return false;
     this.stopCores();
-    this.core = this.skat = this.bauern = this.schafkopf = this.mau = this.stiche = this.schwimmen = this.romme = null;
+    this.core = this.skat = this.bauern = this.schafkopf = this.mau = this.stiche = this.schwimmen = this.romme = this.dog = null;
     this.humans = new Set();
     this.counted = null;
     this.room.reopen(this.lobbyHandlers);
@@ -359,6 +374,12 @@ export class SecretTable {
     this.scheduleSave();
   }
 
+  private wireDog(dog: DogHostCore) {
+    dog.subscribe(() => this.scheduleSave());
+    this.dog = dog;
+    this.scheduleSave();
+  }
+
   private wire(core: HostCore) {
     core.onSessionFinished = (t) => {
       const s = unbookedPart(t.session);
@@ -390,6 +411,7 @@ export class SecretTable {
     if (this.stiche) return { ...base, game: 'stiche', stiche: this.stiche.snapshot() };
     if (this.schwimmen) return { ...base, game: 'schwimmen', schwimmen: this.schwimmen.snapshot() };
     if (this.romme) return { ...base, game: 'romme', romme: this.romme.snapshot() };
+    if (this.dog) return { ...base, game: 'dog', dog: this.dog.snapshot() };
     if (this.core) return { ...base, core: this.core.snapshot() };
     return this.room.players.length ? { ...base, ...(this.game ? { game: this.game } : {}) } : null;
   }
@@ -411,6 +433,7 @@ export class SecretTable {
     else if (saved.game === 'stiche') t.wireStiche(StHostCore.restore(t.room, saved.stiche!, clock));
     else if (saved.game === 'schwimmen') t.wireSchwimmen(SchwimmenHostCore.restore(t.room, saved.schwimmen!, clock));
     else if (saved.game === 'romme') t.wireRomme(RommeHostCore.restore(t.room, saved.romme!, clock));
+    else if (saved.game === 'dog') t.wireDog(DogHostCore.restore(t.room, saved.dog!, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -467,6 +490,7 @@ export class SecretTable {
     this.stiche?.stop();
     this.schwimmen?.stop();
     this.romme?.stop();
+    this.dog?.stop();
   }
 
   stop() {

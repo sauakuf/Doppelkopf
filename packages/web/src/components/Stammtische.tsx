@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { type Account, liga, loadAccount } from '../account';
 import { isNativeApp, loadBeta } from '../beta';
 import { shortDate } from '../format';
-import { tableGameName } from '../net/stammtisch';
+import { hasPoints, tableGameName } from '../net/stammtisch';
 import { unlockSound } from '../notify';
 import { loadOnline, savedServerUrl } from '../online-choice';
 import { formatPoints } from '../points';
@@ -176,8 +176,7 @@ function Stats({ call, id }: { call: <T>(op: string, body?: Record<string, unkno
   if (!games) return <p className="small">Lade die Statistik …</p>;
   const g = games.find((x) => x.game === picked) ?? games[0];
   if (!g) return <p className="small">Hier wurde noch keine Runde zu Ende gespielt.</p>;
-  // Bei Schwimmen gibt es keine Punkte, nur Siege.
-  const points = g.game !== 'schwimmen';
+  const points = hasPoints(g.game);
   return (
     <div className="stammtisch-stats">
       {games.length > 1 && (
