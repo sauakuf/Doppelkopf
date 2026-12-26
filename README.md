@@ -362,6 +362,11 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
 - Statt der eigenen Herz 10 in die zweite hinein spielt Profi die Kreuz Dame vor, wenn seine Partei schon offen ist
   (`queenForDulle`; till, Armut, Stich 4). In 353 Lagen, in denen Profi sonst die Herz 10 gewählt hätte: +0,21 ± 0,09 Punkte
   gegen Computer, +0,27 ± 0,07 gegen Gegner, die sofort mit der zweiten Herz 10 stechen.
+- Armut (`armutPartner`, alle Stufen mit Faustregeln): Kontra übertrumpft eine hohe Dame oder die Herz 10 des Partners
+  nicht, wenn nur noch der Arme kommt (till). In Lagen, in denen Profi sonst übernahm: +0,33 ± 0,13 Punkte und
+  +5,2 ± 1,0 Augen (264 Fälle aus 4.683 Armut-Spielen). In den letzten fünf Stichen brachte es nichts, dort gilt sie nicht.
+  Gemessen und nicht eingebaut: in Stichen ab 14 Augen stechen statt abwerfen (erst +0,92, auf neuen Blättern
+  −0,17 ± 0,22) und dem Armen nur niedrige Trümpfe zutrauen (+0,00 ± 0,09).
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
 - Hinweise auf Partner (`signals`) zählen nur noch aus fremden Karten: Wer selbst eine Zehn in einen Stich gab, hielt
@@ -449,6 +454,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und
   Aktionsliste, beim Laden mit der Spiellogik nachgespielt; Archiv beendeter Runden
 - `src/prefs.ts` – Einstellungen im Browser gemerkt: 10 Hintergründe (Standard „Leinen“, hell), Stiche/Augen/Punktestand ein- und ausblenden
+  (`armutBack`: bei einer Armut zurückbekommene Karten mit Reiter „neu“ oder als eigene Zeile, bis zur ersten eigenen Karte)
 - `src/sort.ts`, `src/drag.ts` – eigene Sortierung im Normalspiel (Einstellungen) und Umsortieren der Hand per Ziehen (Maus und Touch)
 - `src/tutorial.ts`, `src/components/Tutorial.tsx` – Tutorial für Neulinge: Lektionen zu Karten, Augen,
   Trümpfen, Stich und Parteien; Übungsspiel 1 mit festem Blatt, offenen Karten und Tipps (Vorschlag

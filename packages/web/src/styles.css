@@ -427,6 +427,8 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .demorow { display: flex; }
 .demohand i { display: block; flex: none; border-radius: 2px; background: #fff; border: 1px solid #b9ad94; box-shadow: -1px 1px 2px rgba(0, 0, 0, 0.2); }
 .demohand i.dim { background: #c9c0ad; }
+.demoarmut { gap: 4px; }
+.demoarmut i.back { transform: translateY(-6px); border-top: 5px solid #2f7d43; }
 .demohand i:last-child { margin-right: 0 !important; }
 @media (max-width: 520px) { .choices.three { grid-template-columns: 1fr; } }
 /* Tipps: breite Ansicht in der Seitenleiste, schmale unter dem Stich */
@@ -705,7 +707,31 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .lobby-player { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .lobby-player .check { min-height: 32px; gap: 6px; }
 .dialog input[type='checkbox'], .dialog input[type='radio'] { color-scheme: light; }
-.card.returned img { outline: 4px solid #2f9e44; outline-offset: -4px; transform: translateY(-10px); }
+/* Armut, zurückbekommene Karten: hochgeschoben, solange man wartet, mit Reiter „neu“ bis zur ersten eigenen Karte. */
+.hand:has(.card.returned) { padding-top: calc(var(--back-lift) + 16px); }
+.card.returned { --back-tab: #2f7d43; }
+.hand { --back-lift: 22px; }
+/* Überlappende zweite Reihe: nur wenig hoch, sonst verdeckt der Reiter die Ecken der oberen Karten. */
+.hand.zwei.versetzt + .hand.zwei.versetzt { --back-lift: 6px; }
+@media (max-height: 500px) and (orientation: landscape) { .hand { --back-lift: 10px; } }
+.card.returned.waiting :is(img, .mark, .newtab) { transform: translateY(calc(var(--back-lift) * -1)); }
+.newtab {
+  position: absolute; left: 0; bottom: calc(100% - 3px); padding: 0 5px 3px; border-radius: 5px 5px 0 0; background: var(--back-tab); color: #fff;
+  font: 700 12px/15px 'Alegreya Sans', system-ui, sans-serif; pointer-events: none; transition: transform 0.15s;
+}
+.back-strip { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.back-strip img { width: 34px; border-radius: 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+/* Der Platz dafür kommt vom Stich, sonst schiebt sich die Hand über „Du bist am Zug“. */
+@media (min-height: 501px) { .table:has(.card.returned) .trick { height: calc(var(--ch) * 2.05 - 22px); } }
+@media (min-width: 1150px) {
+  .back-strip { position: absolute; left: calc(100% + 16px); top: 50%; transform: translateY(-50%); white-space: nowrap; }
+}
+@media (max-width: 1149px) and (min-height: 501px) {
+  .me-head:has(.back-strip) { flex-wrap: wrap; row-gap: 4px; }
+  .back-strip { flex-basis: 100%; }
+  .table:has(.back-strip) .trick { height: calc(var(--ch) * 2.05 - 46px); }
+}
+@media (max-width: 400px) { .back-strip { gap: 3px; font-size: 0.8125rem; } .back-strip img { width: 26px; } }
 .res-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding-left: 4px; padding-right: 4px; overflow-wrap: anywhere; hyphens: auto; }
 /* Zwei Reihen, überlappend: die untere Reihe deckt die obere etwa zur Hälfte, die Ecken bleiben lesbar. */
 .hand.zwei.versetzt + .hand.zwei.versetzt { padding-top: 0; margin-top: calc(var(--cw) * -0.72); }
@@ -797,11 +823,10 @@ input[type='checkbox'] { color-scheme: light; }
 .suitmarks .mark b { font-size: calc(var(--cw) * 0.3); line-height: 0.95; }
 .mark.kreuz { color: var(--s-kreuz); } .mark.pik { color: var(--s-pik); } .mark.herz { color: var(--s-herz); } .mark.karo { color: var(--s-karo); }
 /* Die Ecke wandert mit der Karte, wenn diese angehoben ist. */
-.card.playable .mark { transform: translateY(-8px); }
-.card.playable:hover .mark, .card.playable:focus-visible .mark, .card.picked .mark { transform: translateY(-16px); }
-.card.playable.lifted .mark { transform: translateY(-30px); }
-.card.returned .mark { transform: translateY(-10px); }
-.card.suggest .mark { animation: suggest 1.4s ease-in-out infinite; }
+.card.playable :is(.mark, .newtab) { transform: translateY(-8px); }
+.card.playable:is(:hover, :focus-visible) :is(.mark, .newtab), .card.picked .mark { transform: translateY(-16px); }
+.card.playable.lifted :is(.mark, .newtab) { transform: translateY(-30px); }
+.card.suggest :is(.mark, .newtab) { animation: suggest 1.4s ease-in-out infinite; }
 .card.dim .mark { opacity: 0.55; }
 .tc > img { display: block; width: 100%; border-radius: 6px; }
 .mark-demo { position: relative; display: inline-block; }
@@ -835,7 +860,7 @@ input[type='checkbox'] { color-scheme: light; }
 [data-profile='farbenblind'] .side.re b { color: #a85400; }
 [data-profile='farbenblind'] .side.kontra b { color: #0062a8; }
 [data-profile='farbenblind'] .pill.re { background: #a85400; border-color: #a85400; }
-[data-profile='farbenblind'] .card.returned img { outline-color: #0062a8; outline-style: dashed; }
+[data-profile='farbenblind'] .card.returned { --back-tab: #0062a8; }
 [data-profile='farbenblind'] .tc.best { outline-style: double; outline-width: 5px; }
 
 /* Kontraststark: schwarzer Tisch, weiße Schrift, gelbe Markierungen, kräftige Rahmen. */
@@ -859,6 +884,7 @@ input[type='checkbox'] { color-scheme: light; }
 [data-profile='kontrast'] .card.dim img { filter: grayscale(1) brightness(0.45); }
 [data-profile='kontrast'] .tc { box-shadow: 0 0 0 2px #fff; }
 [data-profile='kontrast'] .tc.best { outline: 5px solid #ffd60a; outline-offset: 2px; }
+[data-profile='kontrast'] .newtab { background: #ffd60a; color: #000; }
 [data-profile='kontrast'] .card.suggest img { outline: 5px dashed #66ccff; }
 [data-profile='kontrast'] .card.picked img, [data-profile='kontrast'] .card.playable.lifted img { outline: 5px solid #ffd60a; }
 [data-profile='kontrast'] .hint { border-left-width: 6px; background: #111; }
@@ -869,7 +895,7 @@ input[type='checkbox'] { color-scheme: light; }
 /* Weniger Bewegung, wenn das Gerät es wünscht. */
 @media (prefers-reduced-motion: reduce) {
   .banner { animation: none !important; }
-  .card.suggest .mark { animation: none; }
+  .card.suggest :is(.mark, .newtab) { animation: none; }
 }
 [data-profile='kontrast'] .dialog button { border: 2px solid #000; background: #fff; color: #000; }
 [data-profile='kontrast'] .dialog button.primary, [data-profile='kontrast'] .dialog button[aria-pressed='true'] { background: #000; color: #ffd60a; border-color: #000; }
@@ -1860,3 +1886,34 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .practice-again li { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
 .practice-again li > div { flex: 1 1 240px; min-width: 0; }
 .practice-again select { width: 100%; margin-top: 6px; }
+
+/* Spielbericht am Computer: Abrechnung und Tipps nebeneinander, darunter die Stiche quer. */
+.dialog.broad { width: min(77.5rem, 100%); }
+.broad > h2, .broad > .big { display: inline-block; margin: 0 22px 8px 0; }
+.broad h3 { margin: 0 0 6px; font: 700 1.25rem/1.2 'Alegreya SC', Georgia, serif; }
+.broad .replay { margin-inline: auto; }
+.report-cols { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 22px; }
+.report-cols > section + section { border-left: 1px solid rgba(34, 29, 20, 0.2); padding-left: 22px; }
+.report-cols > section > p:first-child { margin-top: 0; }
+.broad .side { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 6px 12px; }
+.broad .side > :nth-child(2) { grid-column: 1 / -1; }
+.broad .side > .small { align-self: center; }
+.broad .items .num { width: 4rem; }
+.broad .items td { padding-block: 3px; }
+.broad .review ul { columns: 2; column-gap: 20px; }
+.broad .review li { break-inside: avoid; margin: 0 0 6px; }
+.broad .review li button.link { text-decoration: none; }
+.broad .review li button.link b { text-decoration: underline dotted; }
+.broad .review li .gain { display: block; color: var(--muted); font-size: 0.9375rem; }
+.broad .review + .accuracy { border-top: 1px solid rgba(34, 29, 20, 0.2); margin-top: 8px; padding-top: 8px; }
+.report-tricks { border-top: 1px solid rgba(34, 29, 20, 0.2); margin-top: 12px; padding-top: 10px; }
+.report-tricks-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; }
+.alltricks.across { width: 100%; table-layout: fixed; border-spacing: 0 2px; margin: 0; }
+.across th { max-width: none; }
+.across th:first-child { width: 8rem; text-align: left; }
+.across th.own { color: var(--paper-ink); }
+.alltricks.across tbody tr td { padding: 3px 2px; }
+.across img { width: 33px; }
+.across .raus { bottom: 6px; }
+.across .got td { font-size: 0.75rem; line-height: 1.25; color: #6a5f48; vertical-align: top; overflow-wrap: anywhere; }
+.across .better td { font-size: 0.8125rem; font-weight: 700; line-height: 1.2; }

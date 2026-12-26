@@ -1,4 +1,4 @@
-import { type RefObject, useContext, useEffect, useRef, useState } from 'react';
+import { type RefObject, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { type Contract, type GameState, type Party, type SchweinLevel, allPlays } from '@doppelkopf/engine';
 import { type Table, actorOf, allDeclared, announcementTracker, declaredTracker, gameKeyOf } from './useTable';
 import { type Prefs } from './prefs';
@@ -273,4 +273,19 @@ export function useTick(ms: number): number {
     return () => window.clearInterval(id);
   }, [ms]);
   return n;
+}
+
+/** Platz für breite Dialoge am Computer; größere Schrift braucht entsprechend mehr. */
+export function useBroad(): boolean {
+  const { textScale } = useContext(PrefsCtx);
+  const query = `(min-width: ${11 * textScale}px)`;
+  return useSyncExternalStore(
+    (changed) => {
+      const m = window.matchMedia?.(query);
+      m?.addEventListener('change', changed);
+      return () => m?.removeEventListener('change', changed);
+    },
+    () => window.matchMedia?.(query).matches ?? false,
+    () => false,
+  );
 }

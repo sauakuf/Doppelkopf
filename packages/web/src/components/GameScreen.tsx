@@ -263,7 +263,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const [rulesSeen, setRulesSeen] = useState(false);
   const showRules = online && !spectator && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
   const tips = useTips(table, prefs, tipsOn && !tutorial && actor === h && g.phase === 'playing');
-  // Armut: die zurückgegebenen Karten eingerahmt lassen, bis der Arme seine erste Karte legt.
+  // Armut: die zurückgegebenen Karten kenntlich lassen (Einstellung `armutBack`), bis der Arme seine erste Karte legt.
   const returned = useMemo(() => {
     const c = g.contract;
     if (c?.type !== 'armut' || c.poor !== h) return new Set<string>();
@@ -414,6 +414,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             <div className="me-head">
               <SeatInfo table={table} seat={h} active={actor === h} />
               {seatTools}
+              {prefs.armutBack === 'zeile' && returned.size > 0 && (
+                // Für die Sprachausgabe steht „aus der Armut zurück“ schon an jeder Karte der Hand.
+                <div className="back-strip" aria-hidden="true">
+                  <span>Zurückbekommen:</span>
+                  {hand.filter((c) => returned.has(cardId(c))).map((c) => (
+                    <img key={cardId(c)} src={cardSrc(c)} alt="" draggable={false} />
+                  ))}
+                </div>
+              )}
             </div>
             {selecting > 0 && (
               <div className="selectbar">
@@ -485,6 +494,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                     {row.map((c) => {
                       const id = cardId(c);
                       const back = returned.has(id);
+                      const tab = back && prefs.armutBack === 'reiter';
                       const playable = legal.has(id);
                       const picked = selecting > 0 && selected.includes(id);
                       const dim = actor === h && g.phase === 'playing' && !playable;
@@ -492,7 +502,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                       return (
                         <button
                           key={id}
-                          className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${back ? 'returned' : ''}`}
+                          className={`card ${playable && !blocked ? 'playable' : ''} ${picked ? 'picked' : ''} ${dim ? 'dim' : ''} ${suggested ? 'suggest' : ''} ${lifted === id ? 'lifted' : ''} ${tab ? `returned ${actor === h ? '' : 'waiting'}` : ''}`}
                           {...drag.handlers(id)}
                           tabIndex={prefs.tabEachCard || id === tabStop ? 0 : -1}
                           onFocus={() => setTabCard(id)}
@@ -502,6 +512,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                         >
                           <img src={cardSrc(c)} alt="" draggable={false} />
                           <CardMark card={c} />
+                          {tab && <span className="newtab" aria-hidden="true">neu</span>}
                         </button>
                       );
                     })}

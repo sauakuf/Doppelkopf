@@ -108,6 +108,8 @@ export interface Prefs {
   tableLayout: TableLayout;
   /** Doppelkopf: Re und Kontra als farbiges Namensschild oder als rundes Siegel am Namen. */
   partyStyle: PartyStyle;
+  /** Doppelkopf: wie die bei einer Armut zurückbekommenen Karten bis zur ersten eigenen Karte zu erkennen sind. */
+  armutBack: ArmutBack;
   /** Doppelkopf: Farbe des Scheins am Namen von dem, der am Zug ist. */
   turnColor: TurnColor;
   /** Die eigene Farbe dafür (#rrggbb), wenn `turnColor` „eigen“ ist. */
@@ -172,6 +174,12 @@ export const PARTY_STYLES: readonly { id: PartyStyle; name: string; text: string
   { id: 'siegel', name: 'Siegel', text: 'Runde Marke am Namen, Kontra kurz als „Ko“' },
 ];
 
+export type ArmutBack = 'reiter' | 'zeile';
+export const ARMUT_BACKS: readonly { id: ArmutBack; name: string; text: string }[] = [
+  { id: 'reiter', name: 'Reiter „neu“', text: 'Hochgeschoben, bis du dran bist, mit kleinem Reiter an der Karte' },
+  { id: 'zeile', name: 'Eigene Zeile', text: 'Klein über der Hand, deine Karten bleiben ruhig liegen' },
+];
+
 export type TurnColor = 'partei' | 'gelb' | 'eigen';
 export const TURN_COLORS: readonly { id: TurnColor; name: string; text: string }[] = [
   { id: 'partei', name: 'Farbe der Partei', text: 'Re rot, Kontra blau, sonst wie der Tisch' },
@@ -192,7 +200,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -232,6 +240,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     handLayout: pick(r.handLayout, HAND_LAYOUTS.map((x) => x.id), d.handLayout),
     tableLayout: pick(r.tableLayout, TABLE_LAYOUTS.map((x) => x.id), d.tableLayout),
     partyStyle: pick(r.partyStyle, PARTY_STYLES.map((x) => x.id), d.partyStyle),
+    armutBack: pick(r.armutBack, ARMUT_BACKS.map((x) => x.id), d.armutBack),
     turnColor: pick(r.turnColor, TURN_COLORS.map((x) => x.id), d.turnColor),
     turnCustom: typeof r.turnCustom === 'string' && /^#[0-9a-f]{6}$/i.test(r.turnCustom) ? r.turnCustom.toLowerCase() : d.turnCustom,
     confirmPlay: bool('confirmPlay'),

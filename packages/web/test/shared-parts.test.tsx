@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { type Seat, applyAction, simpleBotAction } from '@doppelkopf/engine';
 import { actorOf, newTable } from '../src/useTable';
-import { TrickTable } from '../src/components/TrickTable';
+import { TrickTable, TrickTableAcross } from '../src/components/TrickTable';
 import { DokoLobbySettings, onlineSetup } from '../src/components/Lobby';
 import { RatingTable } from '../src/components/RatingView';
 import { PRESETS } from '../src/rules';
@@ -44,6 +44,17 @@ describe('TrickTable', () => {
     // Spalten ab dem eigenen Platz im Uhrzeigersinn
     expect(out.indexOf('>Ben<')).toBeLessThan(out.indexOf('>Cleo<'));
     expect(out.indexOf('>Cleo<')).toBeLessThan(out.indexOf('>Du<'));
+  });
+
+  it('quer: eine Zeile je Spieler, eine Spalte je Stich, die bessere Karte steht unter ihrem Stich', () => {
+    const across = (better: Map<number, string>) => renderToStaticMarkup(<TrickTableAcross tricks={g.tricks} human={0} name={name} better={better} />);
+    const out = across(new Map([[3, 'Kreuz Ass']]));
+    expect(out.match(/scope="col"/g)!.length).toBe(g.tricks.length + 1);
+    expect(out.match(/<img/g)!.length).toBe(4 * g.tricks.length);
+    expect(out.match(/class="win"/g)!.length).toBe(g.tricks.length);
+    expect(out.match(/class="lead"/g)!.length).toBe(g.tricks.length);
+    expect(out).toContain('<th scope="row">Besser</th><td></td><td></td><td>Kreuz Ass</td><td></td>');
+    expect(across(new Map())).not.toContain('Besser');
   });
 });
 

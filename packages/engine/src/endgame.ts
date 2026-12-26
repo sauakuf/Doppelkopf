@@ -12,6 +12,11 @@ export interface Endgame {
   hands: readonly (readonly Card[])[];
   /** Gehört der Sitz zur eigenen Partei? */
   mine: readonly boolean[];
+  /**
+   * Diese Sitze spielen nicht das Beste, sondern jede erlaubte Karte gleich oft (gezählt wird der Durchschnitt). Nur
+   * einen Stich, den die eigene Partei schon hat, übernehmen sie nicht, wenn es anders geht.
+   */
+  random?: readonly boolean[];
   /** Bisherige Karten des laufenden Stichs. */
   plays: readonly Play[];
   turn: Seat;
@@ -182,6 +187,23 @@ export function solveEndgame(g: Endgame, memo: Memo = new Map()): number {
       }
       rank[from + i] = r;
       moves[from + i] = c;
+    }
+    if (g.random?.[turn]) {
+      const takes = (i: number) => partnerWins && beats(moves[from + i]!, table[best]!, led, trickNo);
+      let mustTake = true;
+      for (let i = 0; i < k; i++) if (!takes(i)) mustTake = false;
+      let sum = 0;
+      let used = 0;
+      for (let i = 0; i < k; i++) {
+        if (!mustTake && takes(i)) continue;
+        used++;
+        const c = moves[from + i]!;
+        hands[turn] = hand & ~(1 << c);
+        // Für den Durchschnitt zählt jeder Wert genau, Schranken genügen nicht.
+        sum += lay(c, count, turn, best, trickNo, mine, specials, rest, -Infinity, Infinity, depth);
+      }
+      hands[turn] = hand;
+      return sum / used;
     }
     const maximize = g.mine[turn]!;
     let bestV = maximize ? -Infinity : Infinity;
