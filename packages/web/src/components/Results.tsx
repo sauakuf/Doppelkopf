@@ -60,11 +60,15 @@ export interface ResultViewProps {
   game?: GameState | null;
   /** Das Spiel zählt für die Genauigkeit in der Statistik. */
   counts?: boolean;
+  /** Das Replay gleich über dem Bericht zeigen statt hinter einem Knopf (im Profil). */
+  replayOnTop?: boolean;
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game, counts }: ResultViewProps) {
-  const [replay, setReplay] = useState(false);
+export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, game, counts, replayOnTop }: ResultViewProps) {
+  // Zählt mit, damit das Replay über dem Bericht bei jedem Klick auf einen Tipp neu an dessen Stelle beginnt.
+  const [replay, countReplay] = useState(0);
+  const setReplay = (on: boolean) => countReplay((n) => (on ? n + 1 : 0));
   // undefined: nicht angefragt, null: wird gerechnet.
   const [asked, setReview] = useState<Omit<GameReview, 'plays'> | null | undefined>(undefined);
   // Replay: an dieser Stelle starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
@@ -92,19 +96,22 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
   const sum = (p: Party) => r.items.filter((it) => it.party === p).reduce((a, it) => a + it.points, 0);
   const value = Math.abs(r.reValue);
   const ahead: Party = r.reValue >= 0 ? 're' : 'kontra';
-  if (replay && game)
-    return (
-      <Replay
-        game={game}
-        name={name}
-        human={human}
-        onClose={() => setReplay(false)}
-        next={{ label: button, onClick: onClose }}
-        tips={satOut ? undefined : { review, ask: askReview, autoPause, setAutoPause, startStep }}
-      />
-    );
+  const replayView = game && (
+    <Replay
+      key={replay}
+      game={game}
+      name={name}
+      human={human}
+      onClose={() => setReplay(false)}
+      next={{ label: button, onClick: onClose }}
+      tips={satOut ? undefined : { review, ask: askReview, autoPause, setAutoPause, startStep }}
+      inline={replayOnTop}
+    />
+  );
+  if (replay && !replayOnTop && replayView) return replayView;
   return (
     <Dialog title={title} wide onClose={escapable ? onClose : undefined}>
+      {replayOnTop && replayView}
       {none ? (
         <p>{contractLabel(contract, name)}. Es wird neu gegeben.</p>
       ) : (
@@ -181,14 +188,16 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
           )}
           {game && game.tricks.length > 0 && (
             <p className="row">
-              <button
-                onClick={() => {
-                  setStartStep(undefined);
-                  setReplay(true);
-                }}
-              >
-                Replay ansehen
-              </button>
+              {!replayOnTop && (
+                <button
+                  onClick={() => {
+                    setStartStep(undefined);
+                    setReplay(true);
+                  }}
+                >
+                  Replay ansehen
+                </button>
+              )}
               {review === undefined && !satOut && <button onClick={askReview}>Was hätte ich besser spielen können?</button>}
             </p>
           )}
@@ -267,7 +276,8 @@ function ResultView({ result: r, contract, name, human, spectator, tricks, note,
       {note && <p className="small">{note}</p>}
       <div className="row end">
         {extra}
-        <button className="primary" autoFocus onClick={onClose}>
+        {/* Mit dem Replay oben soll der Dialog dort beginnen, nicht beim Knopf. */}
+        <button className="primary" autoFocus={!replayOnTop} onClick={onClose}>
           {button}
         </button>
       </div>

@@ -1,8 +1,9 @@
 /** Knöpfe nach einem Spiel, für alle Spiele außer Doppelkopf: Blatt speichern, Spiel ansehen und Revanche. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameHand } from '../games/saved/types';
 import { Loading, lazyNamed } from '../lazy';
+import { keepRecent } from '../recent-games';
 import { RematchButton, type RematchProps } from './Rematch';
 import { SaveHandButton } from './SaveHand';
 
@@ -19,6 +20,11 @@ async function checked(hand: GameHand): Promise<GameHand> {
 export function AfterGame({ hand, ...rematch }: { hand: GameHand | null } & RematchProps) {
   // Festgehalten beim Öffnen: Am Online-Tisch kann inzwischen schon das nächste Spiel laufen.
   const [shown, setShown] = useState<GameHand | null>(null);
+  // Für „Letzte Spiele“ im Profil. Online kommt derselbe Stand öfter als neues Objekt an.
+  const key = hand && JSON.stringify([hand.start, hand.actions.length]);
+  useEffect(() => {
+    if (hand) keepRecent(hand);
+  }, [key]);
   return (
     <>
       <RematchButton {...rematch} />

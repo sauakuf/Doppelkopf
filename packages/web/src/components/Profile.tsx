@@ -7,10 +7,16 @@ import { serverBase } from '../error-report';
 import { loadOnline } from '../online-choice';
 import { type OwnedCard, type ProfileList, type ProfileLook, type ProfileViewKind, type PublicProfile, CARDS_MAX, addStats, bestFirst, erfolgOf, showcase } from '../profile';
 import { loadProfile, loadProfiles, ownProfile, ownedCards, profileAccount, setLook, syncProfile } from '../profile-store';
+import type { RecentGame } from '../recent-games';
 import { AUDIENCE_TEXT, Choices, EmblemPick } from './Choices';
+import { Loading, lazyNamed } from '../lazy';
 import { Dialog } from './Dialog';
 import { AccountSetup } from './AccountSetup';
 import { Compare, Emblem, type Near, type ProfileData, ProfileBody } from './ProfileViews';
+
+const loadRecent = () => import('./RecentGames');
+const RecentGames = lazyNamed(loadRecent, 'RecentGames');
+const RecentGameView = lazyNamed(loadRecent, 'RecentGameView');
 
 const VIEW_TEXT: Record<ProfileViewKind, [name: string, text: string]> = {
   pass: ['Spielerpass', 'Ausweis mit Wappen, Lieblingskarten und allen Spielen'],
@@ -45,6 +51,7 @@ export function Profile({ onClose, onCards }: { onClose: () => void; onCards: ()
   const [list, setList] = useState<ProfileList | null>(null);
   const [other, setOther] = useState<{ id: string; name: string } | null>(null);
   const [editing, setEditing] = useState(false);
+  const [game, setGame] = useState<RecentGame | null>(null);
   useEffect(() => {
     let live = true;
     if (account)
@@ -81,8 +88,13 @@ export function Profile({ onClose, onCards }: { onClose: () => void; onCards: ()
     );
   const others = [...(list?.table.map((p) => ({ ...p, here: true })) ?? []), ...(list?.friends.map((p) => ({ ...p, here: false })) ?? [])];
   return (
-    <Dialog title="Mein Profil" wide onClose={onClose}>
+    <>
+    {/* Das geöffnete Spiel liegt darüber, damit man danach an derselben Stelle der Liste weiterliest. */}
+    <Dialog onTable title="Mein Profil" wide onClose={game ? undefined : onClose}>
       <ProfileBody key={data.look.view} data={data} />
+      <Loading>
+        <RecentGames since={ownProfile().from} onOpen={setGame} />
+      </Loading>
       {others.length > 0 && (
         <section className="pf-others" aria-label="Andere Profile">
           <h3>Andere Profile</h3>
@@ -112,6 +124,12 @@ export function Profile({ onClose, onCards }: { onClose: () => void; onCards: ()
         </button>
       </div>
     </Dialog>
+    {game && (
+      <Loading>
+        <RecentGameView recent={game} onClose={() => setGame(null)} />
+      </Loading>
+    )}
+    </>
   );
 }
 
@@ -133,7 +151,7 @@ export function OtherProfile({ id, name, onBack }: { id: string; name: string; o
     };
   }, [id]);
   return (
-    <Dialog title={`Profil von ${name}`} wide onClose={onBack}>
+    <Dialog onTable title={`Profil von ${name}`} wide onClose={onBack}>
       {error && <p role="alert">{error}</p>}
       {!error && !profile && <p role="status">Wird geladen …</p>}
       {profile && (
@@ -164,7 +182,7 @@ function Edit({ data, account, onAccount, onChange, onDone }: { data: ProfileDat
   const server = serverBase();
   const toggle = (id: string) => onChange({ cards: chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id] });
   return (
-    <Dialog title="Profil bearbeiten" wide onClose={onDone}>
+    <Dialog onTable title="Profil bearbeiten" wide onClose={onDone}>
       <Choices title="Ansicht" texts={VIEW_TEXT} value={look.view} onPick={(view) => onChange({ view })} />
       <h3 className="sub">Wappen</h3>
       {!cards.length && <p className="small">Wappen und Lieblingskarten wählst du aus deinen Erfolgen. Noch ist keiner dabei.</p>}
