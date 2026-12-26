@@ -1,7 +1,9 @@
 /** Das Brett als Zeichnung (SVG), schräg von oben, mit stehenden Figuren, Spur des letzten Zuges und antippbaren Figuren und Feldern. */
 import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Point, PAWN_HEIGHT, TILT, geometry, isStartCell, pathCells, pointOf } from './board';
+import { HitMarks, PreviewPaths, PreviewSpots } from './DogPreview';
 import { type Hop, type PawnRef, HOME, inGoal, spacing, toStart, trackLength } from './engine';
+import type { Preview } from './preview';
 
 /**
  * Zeichen je Platz, nur in den Farbprofilen „farbenblind“ und „kontrast“ zu sehen: So sind die Plätze auch ohne Farbsehen zu
@@ -102,6 +104,8 @@ export interface ViewProps {
   trails: readonly Trail[];
   /** Vorschlag des Tipps, gestrichelt. */
   hint: readonly Trail[];
+  /** Was die gewählte Karte bewirken kann. */
+  preview?: Preview;
 }
 
 const same = (a: PawnRef | null, b: PawnRef) => !!a && a.seat === b.seat && a.pawn === b.pawn;
@@ -117,7 +121,7 @@ export function placeText(pos: number, seat: number, players: number): string {
   return isStartCell(pos, players) ? `auf einem fremden Start, noch ${left} Felder bis zum eigenen` : `noch ${left} Felder bis zum eigenen Start`;
 }
 
-export function DogBoardView({ names, pawns, pov, active, choices, picked, onPick, targets, onTarget, trails, hint }: ViewProps) {
+export function DogBoardView({ names, pawns, pov, active, choices, picked, onPick, targets, onTarget, trails, hint, preview }: ViewProps) {
   const n = pawns.length;
   const each = pawns[0]!.length;
   const g = useMemo(() => geometry(n, each, pov), [n, each, pov]);
@@ -145,6 +149,7 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
     const spots = [
       ...targets.map(({ hop }) => ({ p: at(hop.seat, hop.pawn, hop.to), run: () => onTarget(hop) })),
       ...choices.map(({ ref }) => ({ p: at(ref.seat, ref.pawn, pawns[ref.seat]![ref.pawn]!), run: () => onPick(ref) })),
+      ...(preview?.spots ?? []).map((h) => ({ p: at(h.seat, h.pawn, h.to), run: () => onPick(h) })),
     ].map((s) => ({ ...s, d: Math.hypot(s.p.x - p.x, s.p.y - p.y) }));
     const near = spots.sort((a, b) => a.d - b.d)[0];
     if (near && near.d < 1.3) near.run();
@@ -178,6 +183,7 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
       {trails.map((t, i) => (
         <polyline key={i} className={`dog-trail s${t.seat}`} points={line(t)} />
       ))}
+      {preview && <PreviewPaths paths={preview.paths} line={line} />}
       {hint.map((t, i) => (
         <polyline key={i} className="dog-trail hint" points={line(t)} />
       ))}
@@ -207,6 +213,8 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
           </text>
         </g>
       ))}
+      {preview && <PreviewSpots spots={preview.spots} place={(h) => at(h.seat, h.pawn, h.to)} />}
+      {preview && <HitMarks places={preview.hits.map((r) => at(r.seat, r.pawn, pawns[r.seat]![r.pawn]!))} />}
     </svg>
   );
 }

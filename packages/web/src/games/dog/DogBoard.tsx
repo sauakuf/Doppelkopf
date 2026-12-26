@@ -9,7 +9,8 @@ import { useTableFeel, useTableNews } from '../table-feel';
 import { DogCard } from './DogCard';
 import { type Choice, DogBoardView, SeatIcon, type Trail } from './DogBoardView';
 import { type Action, type DogState, type Hop, type PawnRef, type Rank, GOALS, afterHops, boardAfter, canPlay, canPlayCard, canPlayRank, hopsFor, inGoal, moverOf, partnerOf, rankOf, ranksOf, receiverOf, swapsFor, trackLength } from './engine';
-import { RANK_NAME, cardText, dogNews, dogTip, hopText, logLine, rankSign, resultText } from './text';
+import { hitHint, hitsOf, previewOf } from './preview';
+import { RANK_NAME, cardText, dogNews, dogTip, hitNames, hopText, logLine, rankSign, resultText } from './text';
 
 /** Was man gerade zusammenstellt; gilt nur für den Schritt, in dem es begonnen wurde. */
 interface Draft {
@@ -118,22 +119,33 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
     else change({ pawn: { seat: r.seat, pawn: r.pawn } });
   };
 
-  const hitBy = (h: Hop) => afterHopHits(pawns, h, rank === '7');
-  const choices: Choice[] = [...movable.map((ref) => ({ ref, label: ', ziehen' })), ...partners.map((ref) => ({ ref, label: ', mit dieser tauschen' }))];
+  const hopLabel = (h: Hop) => {
+    const hit = hitNames(s, hitsOf(pawns, h, rank!), me);
+    return `${hopText({ ...h, from: pawns[h.seat]![h.pawn]! }, L)}${hit ? `, schickt ${hit} heim` : ''}`;
+  };
+  // Zugvorschau: erst für alle Figuren, dann für die gewählte.
+  const shown = pawn ? targets : hops;
+  const preview = playing && shown.length ? previewOf(pawns, shown, rank!, !!pawn) : undefined;
+  // Bei der 7 wären es zu viele Züge zum Vorlesen, sie stehen an den Zielfeldern der gewählten Figur.
+  const movesOf = (r: PawnRef) => (pawn || rank === '7' ? '' : hops.filter((h) => same(h, r)).map(hopLabel).join(' oder '));
+  const choices: Choice[] = [...movable.map((ref) => ({ ref, label: `, ziehen${movesOf(ref) && `: ${movesOf(ref)}`}` })), ...partners.map((ref) => ({ ref, label: ', mit dieser tauschen' }))];
   const lastPlay = [...s.log].reverse().find((e) => e.type === 'play');
   const trails: Trail[] = done.length
     ? done.map((h) => ({ ...h, from: s.pawns[h.seat]![h.pawn]! }))
-    : !lastPlay || (playing && pawn)
+    : !lastPlay || preview || (playing && pawn)
       ? []
       : lastPlay.swap
         ? [{ ...lastPlay.swap.own, from: s.pawns[lastPlay.swap.other.seat]![lastPlay.swap.other.pawn]!, to: s.pawns[lastPlay.swap.own.seat]![lastPlay.swap.own.pawn]!, by: 1, swap: true }]
         : lastPlay.hops;
   const hint: Trail[] =
-    tip?.action.type !== 'play' || done.length
+    tip?.action.type !== 'play' || done.length || (card && card !== tip.action.card)
       ? []
       : tip.action.move.swap
         ? [{ ...tip.action.move.swap.own, from: s.pawns[tip.action.move.swap.own.seat]![tip.action.move.swap.own.pawn]!, to: s.pawns[tip.action.move.swap.other.seat]![tip.action.move.swap.other.pawn]!, by: 1, swap: true }]
         : tip.action.move.hops.map((h) => ({ ...h, from: s.pawns[h.seat]![h.pawn]! }));
+
+  // Ohne gewählte Karte zeigt der Tipp, wen er heimschickt.
+  const tipHits = hint.length && !card && tip?.action.type === 'play' ? boardAfter(s.pawns, tip.action.rank, tip.action.move).hit : [];
 
   let status = '';
   if (giving) status = `Gib ${partner !== null ? `deinem Partner ${name(partner)}` : `${name(receiverOf(s, me))} links von dir`} eine Karte.`;
@@ -145,6 +157,7 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
     else if (rank === '7') status = `${done.length ? 'Noch' : 'Verteile'} ${left} ${left === 1 ? 'Feld' : 'Felder'}: ${pawn ? 'Wohin?' : 'Welche Figur?'}`;
     else if (rank === 'B') status = pawn ? 'Mit welcher Figur tauschen?' : 'Welche deiner Figuren tauschst du?';
     else status = pawn ? 'Wohin?' : 'Welche Figur?';
+    if (preview) status += hitHint(s, preview, me, shown.length);
   } else if (s.phase === 'play') status = `${name(s.turn)} überlegt …${partner !== null && !hand.length ? ' Du bist erst beim nächsten Geben wieder dabei.' : ''}`;
 
   const others = s.players.map((_, i) => (pov + i) % n);
@@ -173,10 +186,11 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
             choices={choices}
             picked={pawn}
             onPick={pickPawn}
-            targets={targets.map((hop) => ({ hop, label: `${hopText({ ...hop, from: pawns[hop.seat]![hop.pawn]! }, L)}${hitBy(hop).length ? `, schickt ${[...new Set(hitBy(hop).map((r) => (r.seat === me ? 'eine eigene Figur' : name(r.seat))))].join(' und ')} heim` : ''}` }))}
+            targets={targets.map((hop) => ({ hop, label: hopLabel(hop) }))}
             onTarget={goHop}
             trails={trails}
             hint={hint}
+            preview={preview ?? { paths: [], spots: [], hits: tipHits }}
           />
         </div>
         <div className="dog-side">
@@ -276,4 +290,3 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
 }
 
 const goals = (s: DogState, seat: number): number => s.pawns[seat]!.filter((p) => inGoal(p, s.players.length)).length;
-const afterHopHits = (pawns: readonly number[][], h: Hop, seven: boolean): PawnRef[] => boardAfter(pawns, seven ? '7' : '2', { hops: [h] }).hit;

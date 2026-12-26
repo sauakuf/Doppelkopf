@@ -1,0 +1,11 @@
+/* Dog, Zugvorschau: Wege und Landefelder in der Farbe des Platzes, ✕ an Figuren, die heim müssten. */
+.dog-preview-paths { pointer-events: none; }
+.dog-preview-paths polyline { fill: none; stroke: var(--c); stroke-width: 0.14; stroke-linecap: round; stroke-linejoin: round; }
+/* Heller Rand, damit die Linie auf jedem Brett zu sehen ist. */
+.dog-preview-paths .edge { stroke: #fffaf0; stroke-width: 0.26; }
+.dog-spot { pointer-events: none; }
+.dog-spot ellipse { fill: #fffaf0; stroke: var(--c); stroke-width: 0.12; }
+.dog-spot text { fill: #1d150a; font: 700 0.52px 'Alegreya Sans', system-ui, sans-serif; }
+.dog-hits { pointer-events: none; }
+.dog-hits circle { fill: #b3151b; stroke: #fff; stroke-width: 0.06; }
+.dog-hits path { fill: none; stroke: #fff; stroke-width: 0.1; stroke-linecap: round; }
