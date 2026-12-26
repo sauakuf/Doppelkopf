@@ -3,6 +3,7 @@ import { type Card, cardId, createDeck, distinctFaces, eyes, parseCardId, sameFa
 import { applyAction, bonnCard, bonnOpen, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, pigActivation, trumpScheme } from './game.js';
 import { EXACT_TRICKS, type PimcOptions, gameEstimate, openHandsChoose, openPlayoutEyes, partyWinChance, pimcChoose, pimcScores, sampleDeals, soloEstimate, unseenCards } from './pimc.js';
 import { type SoloKind, cardPower, isKaroAss, isKreuzDame, isTrump, trumpIndex } from './rules.js';
+import { pflichtCost, realNormalPoints, realSoloPoints } from './solo-choice.js';
 import { soloForced, soloValue } from './solo-value.js';
 import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction, takesTrick } from './simple-bot.js';
 import { type AnnouncementLevel, type Contract, type GameAction, type GameState, type Party, type Reservation, SEATS, type Seat, allPlays, allTricks } from './types.js';
@@ -454,10 +455,13 @@ export function chooseAnnouncement(state: GameState, seat: Seat, level: BotLevel
     const extraHigh = has('herz', '10') > 0 || has('pik', 'D') > 0 || has('kreuz', 'D') >= (party === 're' ? 2 : 1) || state.schweine.some((x) => x.holder === seat);
     const aceSuits = new Set(hand.filter((c) => c.rank === 'A' && !isTrump(c, scheme)).map((c) => c.suit)).size;
     const strong = soloist ? trumps >= 8 && high >= 3 : extraHigh && ((trumps >= 7 && aceSuits >= 2) || trumps >= 8);
-    // Profi nimmt statt der Faustregel die Gewinnchance aus Probespielen.
-    const chance = level === 'profi' && !soloist ? partyWinChance(state, seat, PROFI_TUNING.annSamples, rng, undefined, PROFI_TUNING.annSamples * 3, PROFI_TUNING.search.inference) : null;
-    const go = level === 'profi' && !soloist ? chance !== null && chance >= PROFI_TUNING.annWin - adj * 0.1 : strong;
+    // Profi nimmt statt der Faustregel die Gewinnchance aus Probespielen, als Solist mit eigener Schwelle.
+    const win = soloist ? PROFI_TUNING.soloReWin : PROFI_TUNING.annWin;
+    const chance = level === 'profi' ? partyWinChance(state, seat, PROFI_TUNING.annSamples, rng, undefined, PROFI_TUNING.annSamples * 3, PROFI_TUNING.search.inference) : null;
+    const go = level === 'profi' ? chance !== null && chance >= win - adj * 0.1 : strong;
     if (go) return { type: 'announce', seat, level: 're-kontra' };
+    // Als Solist ist damit auch über eine Erwiderung entschieden (gleiche Schwelle).
+    if (soloist && level === 'profi') return null;
     // Erwiderung auf eine Ansage der Gegner: verdoppelt den Einsatz, lohnt also nur mit guten Aussichten.
     // „Schwer“ rechnet die Gewinnchance aus Probespielen aus (till: 6 Trümpfe mit Dulle und Kreuz Dame,
     // aber ohne Aufspiel und ohne Fehl-Lücke waren zu wenig; Simulation: −0,9 Punkte durch die Erwiderung).
@@ -574,6 +578,17 @@ export const PROFI_TUNING = {
   /** Re/Kontra ab dieser Gewinnchance, geschätzt mit so vielen Probespielen. */
   annWin: 0.7,
   annSamples: 60,
+  /**
+   * Re als Solist ab dieser geschätzten Gewinnchance. Die Schätzung ist zu optimistisch: Ab 0,75 gewannen in 760
+   * Soli rund 75 %. Die Faustregel („schwer“) sagte in 179 davon an und gewann nur 57 %.
+   */
+  soloReWin: 0.75,
+  /** Solo: Verteilungen für den ersten Blick auf alle Soli, so viele davon genauer, und mit wie vielen Verteilungen. */
+  soloRough: 12,
+  soloFine: 4,
+  soloSamples: 100,
+  /** Nötiger Vorsprung eines Lustsolos in wirklich erwarteten Spielpunkten. */
+  soloMargin: 0.3,
 };
 
 // ---------------------------------------------------------------------------
@@ -625,6 +640,7 @@ function chooseReservation(state: GameState, seat: Seat, rng: () => number, leve
   const hand = state.hands[seat]!;
   const soli = options.filter((r): r is Extract<Reservation, { type: 'solo' }> => r.type === 'solo');
   const owes = state.config.rules.pflichtsolo && state.config.owesPflichtsolo[seat];
+  if (level === 'profi') return profiReservation(state, seat, rng, options);
   if (!has('gesund')) return bestSolo(state, seat, options)?.r ?? options[0]!; // Vorführung: ein Solo muss her.
   // Alle erlaubten Soli grob schätzen (wenige Verteilungen), die besten zwei genauer. Ein Faustwert
   // allein übersieht zu viel (z. B. Kreuz-Solo mit zehn Trümpfen, starke Bubensoli).
@@ -650,6 +666,34 @@ function chooseReservation(state: GameState, seat: Seat, rng: () => number, leve
   if (has('hochzeit')) return has('hochzeit')!;
   if (has('armut')) return has('armut')!;
   return has('gesund')!;
+}
+
+/** Liegt das beste Solo beim ersten Blick so viele Punkte unter dem Nötigen, wird nicht weiter gerechnet. */
+const SOLO_HOPELESS = 6;
+
+/**
+ * Profi: wie `chooseReservation`, aber mit Schätzungen, die an wirklich gespielten Soli geeicht sind
+ * (solo-choice.ts). Ein offenes Pflichtsolo spielt er mit schwachem Blatt nur, wenn Warten noch mehr kostet
+ * (till: Herz-Solo mit 25 % Gewinnchance, obwohl noch vier Spiele kamen).
+ */
+function profiReservation(state: GameState, seat: Seat, rng: () => number, options: Reservation[]): Reservation {
+  const { soloRough, soloFine, soloSamples, soloMargin } = PROFI_TUNING;
+  const without = options.find((r) => r.type === 'hochzeit') ?? options.find((r) => r.type === 'armut') ?? options.find((r) => r.type === 'gesund');
+  const owes = state.config.rules.pflichtsolo && state.config.owesPflichtsolo[seat];
+  // Bei der Vorführung gibt es nichts anderes als ein Solo.
+  const need = !without ? -Infinity : owes ? pflichtCost(state.config) : soloMargin;
+  type Solo = Extract<Reservation, { type: 'solo' }>;
+  const rate = (soli: Solo[], samples: number) =>
+    soli.map((r) => ({ r, pts: realSoloPoints(r.kind, gameEstimate(state, seat, r.kind, samples, rng).pts) })).sort((x, y) => y.pts - x.pts);
+  const rough = rate(options.filter((r): r is Solo => r.type === 'solo'), soloRough);
+  // Weit unter dem Nötigen: Das genaue Nachrechnen ändert daran nichts mehr.
+  if (without && (!rough.length || rough[0]!.pts < need - SOLO_HOPELESS)) return without;
+  const solo = rate(rough.slice(0, soloFine).map(({ r }) => r), soloSamples)[0]!;
+  if (!without) return solo.r;
+  // Mit beiden Kreuz Damen hieße „gesund“ still allein zu spielen: Verglichen wird mit der Hochzeit.
+  const normal = realNormalPoints(gameEstimate(state, seat, without.type === 'hochzeit' ? 'hochzeit' : 'gesund', soloSamples, rng).pts, without.type === 'armut');
+  const edge = (solo.pts - normal) * (state.config.bock ? 2 : 1);
+  return edge >= need ? solo.r : without;
 }
 
 export interface PlayReview {
