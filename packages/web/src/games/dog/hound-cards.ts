@@ -1,15 +1,9 @@
 /**
- * Eigene Karten für Dog, gezeichnet als SVG. Die Farbe einer Karte hat bei Dog keine Bedeutung, deshalb steht sie nur klein in
- * der Ecke; groß sind der Wert und was man damit tun kann. Karten ohne Sonderregel zeigen so viele Pfoten, wie sie Felder ziehen,
- * die anderen einen Hund und unten einen farbigen Streifen mit ihrer Wirkung.
+ * Das Hundeset für Dog: Karten ohne Sonderregel zeigen so viele Pfoten, wie sie Felder ziehen, die anderen einen Hund und unten
+ * einen farbigen Streifen mit ihrer Wirkung. Die 4 trägt ein ±, die 7 brennt.
  */
-import { type RCard, isJoker } from '../romme/melds';
-import { GLYPHS } from './card-glyphs';
+import { CREAM, type Face, H, INK, W, at, cardSet, dot, fire, frame, line, plusMinus, shape, text, textWidth } from './card-draw';
 
-const W = 208;
-const H = 296;
-const INK = '#2a1c10';
-const CREAM = '#fffaf0';
 /** Farbe des Wertes, des Streifens und, stark aufgehellt, des Hintergrunds. */
 const TONE: Record<string, readonly [strong: string, soft: string]> = {
   A: ['#0b6b5d', '#d5ebe2'],
@@ -22,34 +16,8 @@ const TONE: Record<string, readonly [strong: string, soft: string]> = {
 };
 const PLAIN: readonly [string, string] = ['#5a3d1e', CREAM];
 
-const at = (x: number, y: number, s: number, body: string, turn = 0) => `<g transform='translate(${x} ${y})${turn ? ` rotate(${turn})` : ''} scale(${s})'>${body}</g>`;
-const line = (d: string, color = INK, w = 4) => `<path d='${d}' fill='none' stroke='${color}' stroke-width='${w}' stroke-linecap='round' stroke-linejoin='round'/>`;
-const shape = (d: string, fill: string, w = 4) => `<path d='${d}' fill='${fill}' stroke='${INK}' stroke-width='${w}' stroke-linejoin='round'/>`;
-const dot = (x: number, y: number, r: number, fill: string, w = 0) => `<circle cx='${x}' cy='${y}' r='${r}' fill='${fill}'${w ? ` stroke='${INK}' stroke-width='${w}'` : ''}/>`;
-
-const textWidth = (t: string, size: number) => [...t].reduce((w, c) => w + GLYPHS[c]![0], 0) * (size / 100);
-/** Schrift mit der Grundlinie auf `y`; `size` ist die Höhe der Großbuchstaben. */
-function text(t: string, x: number, y: number, size: number, fill: string): string {
-  let left = x;
-  return [...t]
-    .map((c) => {
-      const [w, d] = GLYPHS[c]!;
-      const out = `<path transform='translate(${left.toFixed(1)} ${y}) scale(${size / 100})' d='${d}' fill='${fill}'/>`;
-      left += (w * size) / 100;
-      return out;
-    })
-    .join('');
-}
-
 const PAW = (fill: string) =>
   `<g fill='${fill}'><path d='M0 -1C8 -1 15 8 15 15 15 22 8 22 0 19 -8 22 -15 22 -15 15 -15 8 -8 -1 0 -1z'/><ellipse cx='-15' cy='-3' rx='5' ry='7.5' transform='rotate(-28 -15 -3)'/><ellipse cx='15' cy='-3' rx='5' ry='7.5' transform='rotate(28 15 -3)'/><ellipse cx='-6' cy='-14' rx='5.2' ry='8' transform='rotate(-8 -6 -14)'/><ellipse cx='6' cy='-14' rx='5.2' ry='8' transform='rotate(8 6 -14)'/></g>`;
-
-const SUIT: Record<string, string> = {
-  herz: "<path d='M0 12C-16 0 -13 -12 -6 -12 -2 -12 0 -9 0 -6 0 -9 2 -12 6 -12 13 -12 16 0 0 12z' fill='#b3261e'/>",
-  karo: "<path d='M0 -13L10 0 0 13 -10 0z' fill='#b3261e'/>",
-  pik: `<path d='M0 -13C16 0 12 9 6 9 3 9 1.5 7 1 5L4 13H-4L-1 5C-1.5 7 -3 9 -6 9 -12 9 -16 0 0 -13z' fill='${INK}'/>`,
-  kreuz: `<g fill='${INK}'><circle cy='-6.5' r='6'/><circle cx='-6.5' cy='3' r='6'/><circle cx='6.5' cy='3' r='6'/><path d='M-1.5 -2H1.500L4 13H-4z'/></g>`,
-};
 
 // --- Hunde -------------------------------------------------------------------
 
@@ -101,7 +69,7 @@ const ART: Record<string, () => string> = {
   // Sieben Pfoten auf zwei Wegen.
   '7': () => {
     const paws = (list: readonly number[][], fill: string) => list.map(([x, y, t]) => at(x!, y!, 0.88, PAW(fill), t)).join('');
-    return paws([[104, 212, -8], [70, 192, -46], [48, 159, -26], [32, 121, -18]], '#b0440f') + paws([[138, 180, 40], [156, 142, 18], [176, 104, 30]], '#6b4a26');
+    return paws([[104, 212, -8], [70, 192, -46], [48, 159, -26], [32, 121, -18]], '#8a2a10') + paws([[138, 180, 40], [156, 142, 18], [176, 104, 30]], '#2a1c10');
   },
   joker: () =>
     at(104, 158, 1.08, shape('M-40 44L-54 66 -28 60 -14 74 0 60 14 74 28 60 54 66 40 44z', '#f2bd2c') + at(0, 8, 1, head({ ...WHITE, ears: 'flop', tongue: true })) + shape('M-38 -20C-44 -52 -62 -62 -78 -44 -76 -84 -34 -90 -14 -54z', '#c8312b') + shape('M38 -20C44 -52 62 -62 78 -44 76 -84 34 -90 14 -54z', '#2f6db5') + shape('M-22 -28C-20 -62 -12 -84 0 -98 12 -84 20 -62 22 -28z', '#f2bd2c') + shape('M-42 -14C-28 -32 28 -32 42 -14L40 -30C24 -46 -24 -46 -40 -30z', '#5b3a92') + dot(-78, -40, 7, '#fff3c4', 3.5) + dot(78, -40, 7, '#fff3c4', 3.5) + dot(0, -100, 7, '#fff3c4', 3.5)),
@@ -156,27 +124,10 @@ function band(key: string, color: string): string {
   return `<path d='M0 ${BAND}H${W}V${H}H0z' fill='${color}'/>${body}`;
 }
 
-function draw(suit: string, rank: string): string {
-  const key = suit === 'joker' ? suit : rank;
-  const [strong, soft] = TONE[key] ?? PLAIN;
-  const special = key in ART;
-  return (
-    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${W} ${H}' width='${W}' height='${H}'><clipPath id='k'><rect width='${W}' height='${H}' rx='14'/></clipPath><g clip-path='url(#k)'>` +
-    `<path d='M0 0H${W}V${H}H0z' fill='${soft}'/>` +
-    (special ? ART[key]!() + band(key, strong) : paws(rank)) +
-    (suit === 'joker' ? '' : text(rank, 12, 80, 68, strong) + at(186, 24, 1, SUIT[suit]!)) +
-    `</g><rect x='1.5' y='1.5' width='${W - 3}' height='${H - 3}' rx='13' fill='none' stroke='${special ? strong : '#8a6a3a'}' stroke-width='3'/></svg>`
-  );
+function draw(face: Face): string {
+  const [strong, soft] = TONE[face] ?? PLAIN;
+  const special = face in ART;
+  const value = face === 'joker' ? '' : face === '4' ? plusMinus(34, 50, 36, strong, 9) + text('4', 60, 80, 68, strong) : text(face, 12, 80, 68, strong);
+  return frame(soft, special ? strong : '#8a6a3a', (special ? (face === '7' ? fire(0.72) : '') + ART[face]!() + band(face, strong) : paws(face)) + value);
 }
-
-const cache = new Map<string, string>();
-/** Bild einer Karte als `src`; jede wird nur einmal gezeichnet. */
-export function dogCardSrc(card: RCard): string {
-  const key = isJoker(card) ? 'joker-1' : `${card.suit}-${card.rank}`;
-  let src = cache.get(key);
-  if (!src) {
-    const [suit, rank] = key.split('-') as [string, string];
-    cache.set(key, (src = `data:image/svg+xml,${encodeURIComponent(draw(suit, rank))}`));
-  }
-  return src;
-}
+export const houndCard = cardSet(draw);

@@ -7,10 +7,20 @@ import { botAction } from './bot';
 import { type Action, type DogState, type Hop, type LogEntry, type PawnRef, type Rank, trackLength } from './engine';
 
 export const RANK_NAME: Record<Rank, string> = { A: 'Ass', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8', '9': '9', '10': '10', B: 'Bube', D: 'Dame', K: 'König' };
-/** „Herz König“, beim Joker mit dem gewählten Wert. */
+/** „König“, beim Joker mit dem gewählten Wert. Die Kartenfarbe zählt bei Dog nicht und steht auch nicht auf den Karten. */
 export const cardText = (card: string, rank?: Rank): string => {
   const c = parseCard(card);
-  return isJoker(c) && rank ? `Joker als ${RANK_NAME[rank]}` : label(c);
+  return !isJoker(c) ? RANK_NAME[c.rank] : rank ? `Joker als ${RANK_NAME[rank]}` : label(c);
+};
+/** „die 8“, „den König“; mit „mit“ davor „der 8“, „dem König“. */
+const inSentence = (card: string, dative = false, rank?: Rank): string => {
+  const text = cardText(card, rank);
+  const c = parseCard(card);
+  if (isJoker(c)) return `${dative ? 'dem' : 'den'} ${text}`;
+  if (c.rank === 'A') return `${dative ? 'dem' : 'das'} ${text}`;
+  if (c.rank === 'B') return `${dative ? 'dem' : 'den'} Buben`;
+  if (c.rank === 'K') return `${dative ? 'dem' : 'den'} ${text}`;
+  return `${dative ? 'der' : 'die'} ${text}`;
 };
 
 const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} und ${xs[xs.length - 1]}` : (xs[0] ?? ''));
@@ -76,13 +86,13 @@ export function dogTip(s: DogState, me: number): Tip<Action> | null {
   const a = botAction(s, me, 'schwer', createRng(1000 + s.step));
   if (!a || a.type === 'fold') return null;
   const tip = (text: string) => ({ action: a, cards: [a.card], text });
-  if (a.type === 'give') return tip(`${cardText(a.card)} weitergeben`);
-  if (a.type === 'discard') return tip(`${cardText(a.card)} abwerfen`);
+  if (a.type === 'give') return tip(`${inSentence(a.card)} weitergeben`);
+  if (a.type === 'discard') return tip(`${inSentence(a.card)} abwerfen`);
   const L = trackLength(s.players.length);
   if (a.move.swap) {
     const { other } = a.move.swap;
-    return tip(`mit ${cardText(a.card, a.rank)} tauschen, und zwar mit ${s.players[other.seat]!.name}`);
+    return tip(`mit ${inSentence(a.card, true, a.rank)} tauschen, und zwar mit ${s.players[other.seat]!.name}`);
   }
   const hops = a.move.hops.map((h) => ({ ...h, from: s.pawns[h.seat]![h.pawn]! }));
-  return tip(`mit ${cardText(a.card, a.rank)} ${hops[0]!.by === 0 ? 'eine Figur herausbringen' : `${list(hops.map((h) => hopText(h, L)))} ziehen`}`);
+  return tip(`mit ${inSentence(a.card, true, a.rank)} ${hops[0]!.by === 0 ? 'eine Figur herausbringen' : `ziehen: ${list(hops.map((h) => hopText(h, L)))}`}`);
 }

@@ -39,7 +39,7 @@ export const LESSONS: readonly Lesson[] = [
     hand: ['herz-K', 'kreuz-A', 'karo-7', 'pik-5', 'herz-9', 'kreuz-10'],
     gives: ['pik-3', 'karo-4', 'herz-6'],
     solved: (_, a) => a.type === 'give' && (rankOf(a.card) === null || isStarter(rankOf(a.card)!)),
-    right: 'Damit kann Werner eine Figur herausbringen, falls er selbst nichts dafür hat. Von ihm hast du eine Karo 4 bekommen.',
+    right: 'Damit kann Werner eine Figur herausbringen, falls er selbst nichts dafür hat. Von ihm hast du eine 4 bekommen.',
     wrong: 'Das ist erlaubt, aber damit kommt Werner nicht heraus. Gib ihm das Ass oder den König, eine der beiden Karten behältst du ja.',
   },
   {

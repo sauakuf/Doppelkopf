@@ -33,6 +33,14 @@ export const CARD_SIZES: readonly { id: CardSize; name: string }[] = [
   { id: 'sehrgross', name: 'Sehr groß' },
 ];
 
+/** Karten bei Dog: zwei eigens gezeichnete Sets ohne Kartenfarben oder das französische Blatt. */
+export type DogCards = 'aktion' | 'hunde' | 'franzoesisch';
+export const DOG_CARDS: readonly { id: DogCards; name: string }[] = [
+  { id: 'aktion', name: 'Aktionskarten' },
+  { id: 'hunde', name: 'Hunde' },
+  { id: 'franzoesisch', name: 'Französisch' },
+];
+
 /** „passend“: das Blatt, mit dem das Spiel üblich ist (Schafkopf deutsch, die anderen französisch). */
 export type DeckChoice = 'passend' | SkatDeck;
 
@@ -51,8 +59,8 @@ export interface SkatPrefs {
   bidAdvice: boolean;
   /** Größe der Karten, für große Monitore. */
   cardSize: CardSize;
-  /** Karten bei Dog: eigens dafür gezeichnet oder das französische Blatt. */
-  dogCards: 'eigene' | 'franzoesisch';
+  /** Kartenset bei Dog. */
+  dogCards: DogCards;
 }
 export const TEMPO_FACTOR: Record<SkatPrefs['tempo'], number> = { ruhig: 1.6, normal: 1, schnell: 0.35 };
 
@@ -72,7 +80,7 @@ export function readSkatPrefs(raw: unknown): SavedSkatPrefs {
     bidInput: r.bidInput === true,
     bidAdvice: r.bidAdvice === true,
     cardSize: CARD_SIZES.find((x) => x.id === r.cardSize)?.id ?? 'normal',
-    dogCards: r.dogCards === 'franzoesisch' ? r.dogCards : 'eigene',
+    dogCards: DOG_CARDS.find((x) => x.id === r.dogCards)?.id ?? 'aktion',
   };
 }
 

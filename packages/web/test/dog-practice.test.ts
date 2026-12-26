@@ -46,7 +46,7 @@ describe('Tutorial Dog', () => {
     // Giselas Figur auf ihrem Start lässt sich nicht tauschen.
     expect(outcomes(lesson('Mit dem Buben tauschen')).every((x) => x.s.pawns[3]![0] === 48)).toBe(true);
     expect(outcomes(lesson('Für den Partner ziehen')).find((x) => x.result === 'right')!.s.winners).toEqual([0, 2]);
-    // Von Werner kommt die Karo 4.
+    // Von Werner kommt die 4.
     expect(outcomes(lesson('Karte weitergeben'))[0]!.s.hands[0]).toContain('karo-4');
   });
 });

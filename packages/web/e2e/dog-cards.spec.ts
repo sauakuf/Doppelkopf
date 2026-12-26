@@ -3,7 +3,7 @@ import { freshStart } from './helpers';
 
 const storage = { 'dog.rules.v1': '1', 'doppelkopf.game.v1': 'dog', 'skat.prefs.v1': JSON.stringify({ tempo: 'schnell' }) };
 
-test('Dog: eigene Karten auf der Hand und in den Regeln, in den Einstellungen umschaltbar aufs französische Blatt', async ({ page }) => {
+test('Dog: eigene Karten auf der Hand und in den Regeln, in den Einstellungen umschaltbar auf Hunde und französisches Blatt', async ({ page }) => {
   await freshStart(page, {}, storage);
   await page.getByRole('button', { name: 'Austeilen' }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -14,7 +14,7 @@ test('Dog: eigene Karten auf der Hand und in den Regeln, in den Einstellungen um
     localStorage.setItem('dog.table.v1', JSON.stringify(s));
   });
   await page.reload();
-  const seven = page.locator('.dog-hand').getByRole('button', { name: 'Herz 7' }).locator('img');
+  const seven = page.locator('.dog-hand').getByRole('button', { name: '7', exact: true }).locator('img');
   await expect(seven).toHaveAttribute('src', /^data:image\/svg/);
   await expect.poll(() => seven.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   const menu = async (name: string) => {
@@ -26,7 +26,11 @@ test('Dog: eigene Karten auf der Hand und in den Regeln, in den Einstellungen um
   await page.getByRole('button', { name: 'Alles klar' }).click();
   await menu('Einstellungen');
   const deck = page.getByRole('group', { name: 'Blatt', exact: true });
-  await expect(deck.getByRole('button', { name: 'Dog-Karten' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(deck.getByRole('button', { name: 'Aktionskarten' })).toHaveAttribute('aria-pressed', 'true');
+  const action = await seven.getAttribute('src');
+  await deck.getByRole('button', { name: 'Hunde' }).click();
+  await expect(seven).not.toHaveAttribute('src', action!);
+  await expect(seven).toHaveAttribute('src', /^data:image\/svg/);
   await deck.getByRole('button', { name: 'Französisch' }).click();
   await expect(seven).toHaveAttribute('src', /herz-7-1\.webp$/);
 });
