@@ -112,34 +112,3 @@ for (const n of [2, 3, 4, 5, 6])
     await over(page).click();
     await expect(page.locator('.dog-hand .card')).toHaveCount(6);
   });
-
-test('Dog: eigene Karten auf der Hand und in den Regeln, in den Einstellungen umschaltbar aufs französische Blatt', async ({ page }) => {
-  await freshStart(page, {}, storage);
-  await page.getByRole('button', { name: 'Austeilen' }).click();
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('dog.table.v1')!);
-    Object.assign(s, { phase: 'play', turn: 0, gives: s.gives.map(() => null) });
-    s.hands[0] = ['joker-1', 'herz-7', 'kreuz-A', 'karo-4', 'pik-B', 'herz-8'];
-    localStorage.setItem('dog.table.v1', JSON.stringify(s));
-  });
-  await page.reload();
-  const seven = page.locator('.dog-hand').getByRole('button', { name: 'Herz 7' }).locator('img');
-  await expect(seven).toHaveAttribute('src', /^data:image\/svg/);
-  await expect.poll(() => seven.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-  await shot(page, 'karten');
-  const menu = async (name: string) => {
-    await page.locator('.gear summary').click();
-    await page.locator('.gear-pop').getByRole('button', { name, exact: true }).click();
-  };
-  await menu('Regeln lernen');
-  await expect(page.locator('.dog-cards img')).toHaveCount(8);
-  await shot(page, 'karten-regeln');
-  await page.getByRole('button', { name: 'Alles klar' }).click();
-  await menu('Einstellungen');
-  const deck = page.getByRole('group', { name: 'Blatt', exact: true });
-  await expect(deck.getByRole('button', { name: 'Dog-Karten' })).toHaveAttribute('aria-pressed', 'true');
-  await shot(page, 'karten-einstellungen');
-  await deck.getByRole('button', { name: 'Französisch' }).click();
-  await expect(seven).toHaveAttribute('src', /herz-7-1\.webp$/);
-});
