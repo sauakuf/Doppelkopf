@@ -53,6 +53,18 @@ describe('Schilder und Liste', () => {
     expect(html.match(/>gesund</g)).toHaveLength(2);
     expect(html.match(/>Vorbehalt</g)).toHaveLength(1);
   });
+
+  it('unter dem Solo steht, ob es ein Pflicht- oder Lustsolo ist, aber nur mit der Regel Pflichtsolo', () => {
+    const html = (pflichtsolo: boolean, pflicht: boolean) => {
+      const g = two.game;
+      if (g.contract?.type !== 'solo') throw new Error('kein Solo');
+      const game: GameState = { ...g, contract: { ...g.contract, pflicht }, config: { ...g.config, rules: { ...g.config.rules, pflichtsolo } } };
+      return renderToStaticMarkup(<ReservationSummary table={{ ...two, game }} onClose={() => {}} />);
+    };
+    expect(html(true, true).match(/Pflichtsolo|Lustsolo/g)).toEqual(['Pflichtsolo']);
+    expect(html(true, false).match(/Pflichtsolo|Lustsolo/g)).toEqual(['Lustsolo']);
+    expect(html(false, false)).not.toMatch(/Pflichtsolo|Lustsolo/);
+  });
 });
 
 let root: Root | null = null;
