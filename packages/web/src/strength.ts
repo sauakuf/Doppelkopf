@@ -18,7 +18,7 @@ export const GAMES_USED = 200;
 /** So viele neue Spiele, bis man sich noch einmal einschätzen kann. */
 export const GAMES_AGAIN = 20;
 
-/** Höher misst die Genauigkeit nicht. „Halbgott“ kennt alle Karten und legt deshalb oft anders als der Meister (nur 75 %). */
+/** Höher misst die Genauigkeit nicht. „Halbgott“ kennt alle Karten und legt deshalb oft anders als der Meister (nur rund 75 %). */
 export const TOP_MEASURED = STRENGTHS.indexOf('profi');
 
 /** Kleinste Streuung je Spiel, mit der gerechnet wird: Wer kaum schwankt, soll nicht übertrieben sicher eingestuft werden. */
@@ -26,7 +26,7 @@ const MIN_SPREAD = 0.05;
 /** Der angezeigte Bereich enthält den wahren Wert in 9 von 10 Fällen. */
 const Z = 1.645;
 
-/** Anteil der Karten so gut wie der Meister, von schwach nach stark. „random“ aus 76 Spielen mit `accuracy-refs.ts`. */
+/** Anteil der Karten so gut wie der Meister, von schwach nach stark. „random“ aus 152 Spielen mit `accuracy-refs.ts`. */
 const REFS = [{ level: 'random' as Strength, share: 0.63 }, ...REFERENCES.map(({ level, share }) => ({ level: level as Strength, share }))]
   .map(({ level, share }) => ({ place: STRENGTHS.indexOf(level), share }))
   .sort((a, b) => a.place - b.place);
