@@ -5,7 +5,8 @@ import { freshStart } from './helpers';
 /** Spielstand am Rundenende: eine Runde zu viert, vier Spiele. */
 const TABLE = readFileSync(new URL('./fixtures/evening.json', import.meta.url), 'utf8');
 
-test('Rückblick auf den Abend: Kurve, Wendepunkte mit Replay und ein Titel für jeden', async ({ page }) => {
+test('Rückblick auf den Abend: Kurve, Wendepunkte mit Replay und ein Titel für jeden', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Am Computer steht das alles gleich am Rundenende.');
   await freshStart(page, {}, { 'doppelkopf.table.v1': TABLE });
   await page.getByRole('button', { name: /^Rückblick auf den Abend/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Rückblick auf den Abend' });
@@ -23,7 +24,29 @@ test('Rückblick auf den Abend: Kurve, Wendepunkte mit Replay und ein Titel für
   await expect(page.getByRole('dialog', { name: 'Rundenende' })).toBeVisible();
 });
 
-test('Schlagzeile des Abends als Bild: Vorschau, teilen und speichern', async ({ page }) => {
+test('Rundenende am Computer: alle Spiele quer, Replay und Speichern', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Auf dem Handy bleibt die schmale Übersicht.');
+  await freshStart(page, {}, { 'doppelkopf.table.v1': TABLE });
+  const end = page.getByRole('dialog', { name: 'Rundenende' });
+  await expect(end.getByRole('region', { name: 'Endstand' }).getByRole('listitem')).toHaveCount(4);
+  await expect(end.getByRole('button', { name: /^Rückblick/ })).toHaveCount(0);
+  expect(await end.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  const games = end.getByRole('button', { name: /^Spiel \d+: .*Replay ansehen$/ });
+  await expect(games).toHaveCount(4);
+  await games.last().click();
+  await expect(page.getByRole('dialog', { name: 'Replay' })).toBeVisible();
+  await page.getByRole('button', { name: 'Zurück zum Rundenende' }).click();
+  await expect(games.last()).toBeFocused();
+
+  await end.getByRole('button', { name: 'Speichern als …' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('dialog', { name: 'Speichern als' }).getByRole('button', { name: 'Tabelle (CSV) herunterladen' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^doppelkopf-runde-.*\.csv$/);
+  await page.keyboard.press('Escape');
+  await expect(end).toBeVisible();
+});
+
+test('Schlagzeile des Abends als Bild: Vorschau, teilen und speichern', async ({ page, isMobile }) => {
   // Teilen-Menü nachstellen: Der Test-Browser hat keins, das Bild soll aber dort ankommen.
   await page.addInitScript(() => {
     const w = window as unknown as { shared: { name: string; type: string; size: number }[] };
@@ -38,7 +61,7 @@ test('Schlagzeile des Abends als Bild: Vorschau, teilen und speichern', async ({
     });
   });
   await freshStart(page, {}, { 'doppelkopf.table.v1': TABLE });
-  await page.getByRole('button', { name: /^Rückblick auf den Abend/ }).click();
+  if (isMobile) await page.getByRole('button', { name: /^Rückblick auf den Abend/ }).click();
   await page.getByRole('button', { name: 'Schlagzeile als Bild' }).click();
   const dlg = page.getByRole('dialog', { name: 'Schlagzeile des Abends' });
   const img = dlg.getByRole('img');

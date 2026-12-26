@@ -112,7 +112,7 @@ export function AccuracyTable({ accuracy: a, games }: { accuracy: Accuracy; game
 }
 
 /** Genauigkeit am Rundenende, über alle Spiele der Partie. */
-export function SessionAccuracyView({ x }: { x: SessionAccuracy }) {
+export function SessionAccuracyView({ x, folded }: { x: SessionAccuracy; /** Die Vergleichstabelle zugeklappt. */ folded?: boolean }) {
   if (x.done < x.games)
     return (
       <p className="accuracy small">
@@ -120,6 +120,15 @@ export function SessionAccuracyView({ x }: { x: SessionAccuracy }) {
       </p>
     );
   if (!x.accuracy.choices) return null;
+  if (folded)
+    return (
+      <details className="accuracy total">
+        <summary>
+          Genauigkeit: <Share a={x.accuracy} />
+        </summary>
+        <AccuracyTable accuracy={x.accuracy} games={x.rated} />
+      </details>
+    );
   return (
     <section className="accuracy total" aria-label="Genauigkeit">
       <p>
@@ -130,8 +139,8 @@ export function SessionAccuracyView({ x }: { x: SessionAccuracy }) {
   );
 }
 
-export function FinalAccuracy({ session, me }: { session: SessionState; me: number }) {
-  return <SessionAccuracyView x={useSessionAccuracy(session, me)} />;
+export function FinalAccuracy({ session, me, folded }: { session: SessionState; me: number; folded?: boolean }) {
+  return <SessionAccuracyView x={useSessionAccuracy(session, me)} folded={folded} />;
 }
 
 /** Statistik: Genauigkeit über alle gewerteten Spiele auf diesem Gerät. */

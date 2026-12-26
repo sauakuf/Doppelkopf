@@ -1926,3 +1926,39 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .across .raus { bottom: 6px; }
 .across .got td { font-size: 0.75rem; line-height: 1.25; color: #6a5f48; vertical-align: top; overflow-wrap: anywhere; }
 .across .better td { font-size: 0.8125rem; font-weight: 700; line-height: 1.2; }
+
+/* Rundenende am Computer: Endstand und Punktekurve nebeneinander, darunter alle Spiele quer. */
+.broad .history { margin: 0; }
+.broad .history .chart .tick { font-size: 13px; }
+.broad .history .chart-wrap { margin: 6px 0 0; }
+.turn-no { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 4px; border-radius: 50%; background: #221d14; color: #fff; font-weight: 700; font-size: 0.6875rem; }
+.standing { list-style: none; margin: 0; padding: 0; }
+.standing li { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 0 4px; padding: 5px 8px; border-bottom: 1px solid rgba(34, 29, 20, 0.14); font-size: 1.125rem; }
+.standing li > .small { grid-column: 2 / -1; font-size: 0.9375rem; }
+.standing .mine .who { font-weight: 700; }
+.standing .mine, .all-games tr.mine > :is(th, td) { background: color-mix(in srgb, #1d5537 10%, var(--paper)); }
+.broad details.accuracy { margin: 8px 0 0; }
+.broad .evening-open { margin: 8px 0 0; }
+.all-games-scroll { overflow-x: auto; }
+.all-games { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; font-variant-numeric: tabular-nums; }
+.all-games :is(th, td) { padding: 3px 2px; }
+.all-games tbody tr + tr > * { border-top: 1px solid rgba(34, 29, 20, 0.12); }
+.all-games thead th { font-size: 0.875rem; color: var(--muted); }
+.all-games tr > :first-child { position: sticky; left: 0; z-index: 1; width: 9.75rem; padding-left: 8px; text-align: left; background: var(--paper); overflow-wrap: anywhere; }
+.all-games tbody tr:not(.mine) th { font-weight: 400; }
+.all-games .sum { position: sticky; right: 0; width: 4.4rem; padding-right: 8px; text-align: right; font-weight: 700; background: var(--paper); }
+.all-games .settle { width: 4.4rem; color: var(--muted); font-size: 0.875rem; }
+.all-games .kind > * { font-size: 0.75rem; color: var(--muted); }
+.all-games td.plus { font-weight: 700; }
+.all-games td.out { color: var(--muted); }
+.all-games td:not(.settle, .sum) { cursor: pointer; }
+.dialog .all-games button.link { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; padding: 0 4px; font: inherit; color: inherit; background: none; border: 0; text-decoration: underline dotted; text-underline-offset: 3px; }
+.final-next { display: grid; grid-template-columns: auto 1fr; gap: 22px; border-top: 1px solid rgba(34, 29, 20, 0.2); margin-top: 12px; padding-top: 10px; }
+.final-next > * + * { padding-left: 22px; border-left: 1px solid rgba(34, 29, 20, 0.2); }
+.final-next > :only-child { grid-column: 1 / -1; }
+.final-next .after-round { margin: 0; padding-top: 0; border-top: 0; }
+.final-next .more { margin: 0; }
+.final-next .row { margin-top: 0; }
+.final-next .more .small { margin: 4px 0 0; }
+.broad .server-usage { display: flex; flex-wrap: wrap; gap: 0 12px; margin-bottom: 0; }
+.save-as { display: grid; gap: 8px; }
