@@ -333,6 +333,9 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   Am fertigen Profi mit der alten Faustregel statt dessen: +0,12 statt rund +0,19, die Ansage bringt also etwa +0,07.
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
+- Hinweise auf Partner (`signals`) zählen nur noch aus fremden Karten: Wer selbst eine Zehn in einen Stich gab, hielt
+  dessen Besitzer sonst für seinen Partner (gilt für alle Stufen mit Probespielen). Ein Profi mit dieser Korrektur unter
+  drei ohne: +0,005 ± 0,007 Punkte je Spiel (651 Blätter), also kein messbarer Unterschied in der Spielstärke.
 - Gemessen und wieder ausgebaut, weil ohne Nutzen oder schädlich: Schadensbegrenzung unter 10 % Gewinnchance (till; allein
   +0,08, am fertigen Profi eher schlechter), Risiko nach Lage, Ansage vor dem Ausspielen eines frischen Asses, Absagen
   nach Wahrscheinlichkeit (−0,07; die Probespiele mit offenen Karten sind zu optimistisch), Bewertung nach

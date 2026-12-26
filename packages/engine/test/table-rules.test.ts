@@ -193,4 +193,26 @@ describe('Partner aus dem Spiel erschließen', () => {
     s = play(s, 0, 'kreuz-10-1');
     expect(partnerSignals(s)).toEqual([{ a: 0, b: 3 }]);
   });
+
+  it('schließt aus der eigenen Karte nicht auf den eigenen Partner (till, Fuchs im 6. Stich)', async () => {
+    const { partnerSignals } = await import('../src/index.js');
+    const { pimcScores } = await import('../src/pimc.js');
+    let s = start();
+    s = play(s, 0, 'kreuz-A-1');
+    s = play(s, 1, 'kreuz-10-2');
+    s = play(s, 2, 'kreuz-K-2');
+    s = play(s, 3, 'karo-K-2');
+    s = play(s, 3, 'pik-K-2');
+    s = play(s, 0, 'kreuz-10-1');
+    s = play(s, 1, 'pik-A-1');
+    s = play(s, 2, 'karo-9-2');
+    // Seat 2 hat den Stich und spielt aus; Seat 3 und Seat 0 folgen.
+    s = play(s, 2, 'karo-D-1');
+    s = play(s, 3, 'karo-B-2');
+    expect(partnerSignals(s)).toEqual([{ a: 0, b: 3 }]);
+    const scores = (seat: Seat, signals: number) => pimcScores(s, seat, legalPlays(s), 40, createRng(1), { special: 10, signals });
+    // Seat 0 hat selbst geschmiert: Der Hinweis sagt ihm nichts.
+    expect(s.turn).toBe(0);
+    expect(scores(0, 0.75)).toEqual(scores(0, 0));
+  });
 });
