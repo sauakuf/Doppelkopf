@@ -11,7 +11,7 @@ export interface ChoiceMove {
   card: string;
 }
 
-/** Alle Karten von `seat`, bei denen es mehr als eine Möglichkeit gab (falsch bedient zählt mit). */
+/** Alle Karten von `seat`, bei denen es mehr als eine Möglichkeit gab (falsch bedient zählt mit). Die übrigen legt jeder gleich. */
 export function choiceMoves(game: GameState, seat: Seat): ChoiceMove[] {
   let s = createGame(game.config, game.initialHands);
   const out: ChoiceMove[] = [];
@@ -53,9 +53,18 @@ export interface MasterCompare {
   played: string;
   /** Karte des Meisters; null, wenn er dieselbe gelegt hätte. */
   best: string | null;
-  /** Wie viele Spielpunkte die eigene Karte im Schnitt weniger bringt (0 bei gleicher Karte, im Bockspiel doppelt). */
-  loss: number;
+  /**
+   * Wie viele Spielpunkte die eigene Karte im Schnitt weniger bringt (0 bei gleicher Karte, im Bockspiel doppelt); null: lässt
+   * sich nicht schätzen (falsch bedient, Abstechen mit einem höheren Schwein).
+   */
+  loss: number | null;
 }
+
+/** Unter so vielen Spielpunkten gilt eine andere Karte als gleich gut (oft kostet sie genau nichts, etwa mit lauter sicheren Stichen auf der Hand). */
+const EQUAL_LOSS = 0.05;
+
+/** So gut wie der Meister: dieselbe Karte oder eine, die nichts kostet. */
+export const asGoodAsMaster = (x: MasterCompare): boolean => !x.best || (x.loss !== null && x.loss < EQUAL_LOSS);
 
 /** Hätte der Computer „Meister“ (`profi`) diese Karte auch gelegt, und was kostet sie? Nur mit dem Wissen des Spielers in dem Moment. */
 export function compareWithMaster({ state, card }: ChoiceMove, seat: Seat): MasterCompare {
@@ -71,10 +80,10 @@ export function compareWithMaster({ state, card }: ChoiceMove, seat: Seat): Mast
   return { ...same, best: cardId(best!), loss: pointsLost(state, seat, best!, played) };
 }
 
-function pointsLost(state: GameState, seat: Seat, best: Card, played: Card): number {
+function pointsLost(state: GameState, seat: Seat, best: Card, played: Card): number | null {
   // Abstechen mit einem höheren Schwein und falsch Bedienen kann die Vorausschau nicht bewerten.
   const legal = legalPlays(state);
-  if (!legal.some((c) => sameFace(c, played)) || legal.some((c) => pigActivation(state, seat, c) === 'activate')) return 0;
+  if (!legal.some((c) => sameFace(c, played)) || legal.some((c) => pigActivation(state, seat, c) === 'activate')) return null;
   const r = pimcPoints(visibleSchweine(state, seat), seat, [best, played], LOSS_SAMPLES, createRng(815), { ...lookaheadOptions(), inference: PROFI_TUNING.search.inference, plan: true });
-  return r ? Math.max(0, r.points[0]! - r.points[1]!) * (state.config.bock ? 2 : 1) : 0;
+  return r ? Math.max(0, r.points[0]! - r.points[1]!) * (state.config.bock ? 2 : 1) : null;
 }

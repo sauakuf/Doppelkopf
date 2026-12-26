@@ -457,8 +457,9 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Ergebnis zeigen alle Spiele mit dem eigenen Stand von heute, nach dem Spiel steht das nächste offene als „Weiter mit …“ darüber.
   `App.tsx` legt das Blatt des Tages (`DailyApp`) über das eigentliche Spiel, zurück geht es immer an dessen Tisch.
 - Gespeicherte Blätter (`src/saved-hands.ts`, `src/saved-hands-store.ts`, `src/components/SavedHands.tsx`, Server: `server/saved-hands.ts`):
-  „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, mit Spielerkonto auf dem Server (höchstens 50 Blätter, je 10
-  Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
+  „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, noch einmal tippen nimmt es wieder heraus (`removeHand`; wer es
+  danach wieder speichert, bekommt auch die Versuche zurück, solange die App offen ist). Es liegt mit Spielerkonto auf dem Server
+  (höchstens 50 Blätter, je 10 Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
   die anderen wie damals (`scriptedMove`), danach entscheiden Computer mit festem Zufall. Am Ende steht der Vergleich mit damals
   (`compareGames`). Zählt nicht in Statistik und Rangliste.
   Die anderen sechs Spiele speichern in `src/games/saved` dasselbe in einem gemeinsamen Format (`GameHand`, immer so gedreht, dass
@@ -473,21 +474,25 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   die abgegebenen Trümpfe beim Mitnehmer und die zurückgegebenen Karten beim Armen (`armutSwap`).
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
-  am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
-  teure Karten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
+  am Spielende „Was hätte ich besser spielen können?“ (teure Karten aus der Genauigkeit, siehe unten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
   geschätzt nur mit dem eigenen Blatt; `reviewArmutReturn`: ob bei einer mitgenommenen Armut die Rückgabe der starken
   Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
   schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
   +2,1 ± 0,3 Punkte je Spiel, zwischen 10 und 20 nur +0,2 ± 0,3.
-- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `src/accuracy.ts`; Engine: `accuracy.ts`): Anteil der eigenen Karten, die
-  „Meister“ (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu
-  dreimal gefragt, weil er bei fast gleich guten Karten schwankt. Dazu, wie viele Spielpunkte die eigenen Karten im Schnitt
-  schlechter waren (`compareWithMaster`, `pimcPoints`: beide Karten über 640 Verteilungen zu Ende gespielt), und die teuerste
-  Karte mit Sprung ins Replay. Spielpunkte statt Augen, weil sie auch in der Abrechnung stehen; beide sind gleich stabil (zwei
-  unabhängige Rechnungen korrelieren zu 0,98). Am Rundenende steht dasselbe über alle Spiele, eingeordnet zwischen den
-  Computerstärken (`REFERENCES`). Gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je Stufe: Meister 94 % und 0,01 Punkte je
-  Karte, Schwer 82 % und 0,06, Mittel 76 % und 0,07, Leicht 56 % und 0,17. Ändert sich der Meister, neu messen. Gerechnet wird
-  in einem eigenen Worker, die Ergebnisse merkt sich das Gerät (`doppelkopf.accuracy.v1`).
+  `reviewAnnouncements` bewertet die Ansagen, ebenfalls nur mit dem eigenen Wissen in dem Moment: Hätte „Meister“ Re oder Kontra
+  gesagt, obwohl die eigene Partei es nie tat, und welche eigenen Ansagen waren zu mutig? Gemessen mit
+  `scripts/announce-review.ts` an 390 Blättern, ausgespielt von „Mittel“: Bei Re und Kontra gingen Schätzungen unter 50 % nur in
+  29 % der Fälle auf (rund −0,4 Punkte), ab 70 % in 70 bis 91 % (+0,4 bis +0,8). Eine verfehlte Absage verliert das ganze Spiel,
+  „keine 90“ lohnte sich deshalb erst ab etwa 70 % (zwischen 60 und 70 % noch −0,8 ± 0,4). Soli sind nicht eigens gemessen.
+- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `src/accuracy.ts`; Engine: `accuracy.ts`): wie viele der eigenen Karten so gut
+  waren wie die von „Meister“ (`profi`) mit demselben Wissen, von allen Karten des Spiels. Als so gut zählen Karten ohne Wahl, dieselbe
+  Karte (je Stelle wird er bis zu dreimal gefragt, weil er bei fast gleich guten Karten schwankt) und Karten, die unter 0,05
+  Spielpunkte kosten (`asGoodAsMaster`). Dazu die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
+  über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98) und jede Abweichung mit Sprung ins
+  Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
+  alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
+  Stufe; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
+  (`doppelkopf.accuracy.v1`).
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).

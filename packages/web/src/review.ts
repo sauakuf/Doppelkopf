@@ -1,17 +1,20 @@
-import { type ArmutReview, type CardId, type GameState, type PlayReview, type ReservationReview, type ReviewChoice, type Seat, cardLabel, parseCardId, reviewArmutReturn, reviewPlays, reviewReservation } from '@doppelkopf/engine';
-import { SOLO_LABEL, SUIT_NAME } from './labels';
+import { type AnnouncementReview, type ArmutReview, type CardId, type GameState, type PlayReview, type ReservationReview, type ReviewChoice, type Seat, announcementWorth, cardLabel, parseCardId, reviewAnnouncements, reviewArmutReturn, reviewReservation } from '@doppelkopf/engine';
+import { SOLO_LABEL, SUIT_NAME, announcementLabel } from './labels';
 import { formatPoints } from './points';
 
-/** Ergebnis von „Was hätte ich besser spielen können?“: teure Karten, die Spielwahl (Solo oder kein Solo) und die Rückgabe bei der Armut. */
+/** Ergebnis von „Was hätte ich besser spielen können?“: teure Karten, die Spielwahl (Solo oder kein Solo), die Rückgabe bei der Armut und die Ansagen. */
 export interface GameReview {
+  /** Eigene Karten, die klar Spielpunkte gekostet haben (aus der Genauigkeit). */
   plays: PlayReview[];
   choice: ReservationReview | null;
   /** null, wenn der Spieler keine Armut mitgenommen hat. */
   armut: ArmutReview | null;
+  /** Fehlende und zu mutige Ansagen in der Reihenfolge des Spiels. */
+  announcements: AnnouncementReview[];
 }
 
-export function gameReview(state: GameState, seat: Seat): GameReview {
-  return { plays: reviewPlays(state, seat, 150), choice: reviewReservation(state, seat), armut: reviewArmutReturn(state, seat) };
+export function gameReview(state: GameState, seat: Seat): Omit<GameReview, 'plays'> {
+  return { choice: reviewReservation(state, seat), armut: reviewArmutReturn(state, seat), announcements: reviewAnnouncements(state, seat) };
 }
 
 const choiceLabel = (c: ReviewChoice): string => (c === 'gesund' ? 'Gesund' : c === 'hochzeit' ? 'Hochzeit' : SOLO_LABEL[c]);
@@ -41,3 +44,12 @@ export const armutMain = (x: ArmutReview): string =>
     ? `${cardList(x.returned)} zurückgegeben, besser ${cardList(x.best)}${x.frees.length ? `, dann bist du ${list(x.frees.map((s) => SUIT_NAME[s]))} frei` : ''}`
     : `${cardList(x.returned)} zurückgegeben, das war in Ordnung`;
 export const armutGain = (x: ArmutReview): string => `(im Schnitt etwa ${Math.round(x.loss)} Augen-Wert mehr)`;
+
+const percent = (x: number) => `${Math.round(x * 100)} %`;
+/** Hinweis zu einer Ansage, z. B. „Re nicht angesagt, der Meister hätte es getan“ oder „„keine 90“ war zu mutig“. */
+export const announceMain = (x: AnnouncementReview): string => {
+  const said = announcementLabel(x.level, x.party);
+  return x.kind === 'missed' ? `${said} nicht angesagt, der Meister hätte es getan` : `„${said}“ war zu mutig`;
+};
+export const announceGain = (x: AnnouncementReview): string =>
+  x.kind === 'missed' ? `(Gewinnchance ${percent(x.chance)})` : `(Gewinnchance damit nur ${percent(x.chance)}, lohnt sich ab etwa ${percent(announcementWorth(x.level))})`;

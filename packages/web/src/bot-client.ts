@@ -85,8 +85,8 @@ export function computeChances(state: GameState, seat: Seat, kinds: ChoiceKind[]
   return viaWorker({ state, seat, kinds }, orNull(() => soloChances(state, seat, kinds)));
 }
 
-/** Spielbericht: Stellen, an denen eine andere Karte im Schnitt mehr gebracht hätte, und ob ein (oder kein) Solo besser war (im Worker). */
-export function computeReview(state: GameState, seat: Seat): Promise<GameReview | null> {
+/** Spielbericht: fehlende und zu mutige Ansagen, die Armut-Rückgabe und ob ein (oder kein) Solo besser war (im Worker). */
+export function computeReview(state: GameState, seat: Seat): Promise<Omit<GameReview, 'plays'> | null> {
   return viaWorker({ state, seat, review: true }, orNull(() => gameReview(state, seat)));
 }
 

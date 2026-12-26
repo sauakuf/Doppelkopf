@@ -1,28 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { type MasterCompare, type SessionState, applyAction, createReport, simpleBotAction, type Seat, replayReport, cardId } from '@doppelkopf/engine';
-import { type Accuracy, REFERENCES, combine, gameKey, ratedGames, summarize } from '../src/accuracy';
+import { type GameAccuracy, REFERENCES, combine, gameKey, ratedGames, summarize } from '../src/accuracy';
 import { AccuracyLine, SessionAccuracyView } from '../src/components/Accuracy';
 import { actorOf, newTable } from '../src/useTable';
 
 const plain = (el: React.ReactElement) => renderToStaticMarkup(el).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-const text = (score: Accuracy | null | undefined) => plain(<AccuracyLine score={score} onShow={() => {}} />);
+const text = (score: GameAccuracy | null | undefined) => plain(<AccuracyLine score={score} onShow={() => {}} />);
 const same: MasterCompare = { trick: 1, played: 'pik-9-1', best: null, loss: 0 };
-const other = (trick: number, loss: number): MasterCompare => ({ trick, played: 'pik-A-1', best: 'herz-10-1', loss });
+const other = (trick: number, loss: number | null): MasterCompare => ({ trick, played: 'pik-A-1', best: 'herz-10-1', loss });
 
 describe('Genauigkeit in der Abrechnung', () => {
-  it('zeigt Prozent, Spielpunkte im Schnitt und die teuerste Karte', () => {
-    const t = text(summarize([same, same, other(3, 0.3), other(5, 0.9)]));
-    expect(t).toContain('Genauigkeit: 50 % (2 von 4 Karten wie der Meister)');
-    expect(t).toContain('Im Schnitt 0,30 Spielpunkte je Karte schlechter als der Meister, zusammen etwa 1,2');
-    expect(t).toContain('Teuerste Karte: Stich 5, Pik Ass statt Herz 10 (etwa 0,9 Spielpunkte)');
+  it('zählt von allen Karten, Karten ohne Wahl und gleich gute zählen mit', () => {
+    const a = summarize([same, same, other(3, 0.3), other(5, 0.9), other(8, 0)], 12);
+    expect(a).toMatchObject({ cards: 12, choices: 5, same: 2, good: 10 });
+    const t = text(a);
+    expect(t).toContain('Genauigkeit: 83 % (10 von 12 Karten so gut wie der Meister)');
+    expect(t).toContain('Etwa 1,2 Spielpunkte schlechter als der Meister, im Schnitt 0,10 je Karte');
+    expect(t).toContain('Was der Meister anders gespielt hätte: 3 Karten, davon 1 gleich gut');
+    expect(t).toContain('Stich 5: Herz 10 statt Pik Ass (kostet etwa 0,9)');
+    expect(t).toContain('Stich 8: Herz 10 statt Pik Ass (gleich gut)');
   });
-  it('nennt keine teuerste Karte, wenn nichts klar gekostet hat', () => {
-    const t = text(summarize([same, other(2, 0.1)]));
-    expect(t).toContain('0,05 Spielpunkte');
-    expect(t).not.toContain('Teuerste');
-    expect(text(summarize([same]))).toContain('100 % (1 von 1 Karte wie der Meister)');
-    expect(text(summarize([same]))).toContain('Im Schnitt so gut wie der Meister');
+  it('nicht schätzbare Karten zählen nicht als gleich gut', () => {
+    const a = summarize([other(2, null)], 12);
+    expect(a.good).toBe(11);
+    expect(text(a)).toContain('(nicht zu schätzen)');
+  });
+  it('ohne Abweichung keine Liste', () => {
+    const t = text(summarize([same], 12));
+    expect(t).toContain('100 % (12 von 12 Karten');
+    expect(t).toContain('Kein Spielpunkt schlechter');
+    expect(t).not.toContain('anders gespielt');
   });
   it('sagt, dass gerechnet wird, und zeigt ohne Ergebnis nichts', () => {
     expect(text(undefined)).toContain('Genauigkeit wird gerechnet …');
@@ -31,26 +39,21 @@ describe('Genauigkeit in der Abrechnung', () => {
 });
 
 describe('Genauigkeit am Rundenende', () => {
-  const all = combine([
-    { game: 1, accuracy: summarize([same, other(3, 0.3)]) },
-    { game: 4, accuracy: summarize([same, same, other(5, 0.9), same, same, same]) },
-  ]);
+  const all = combine([summarize([same, other(3, 0.3)], 12), summarize([same, other(5, 0.9), other(6, 0.2)], 12)]);
   it('fasst alle Spiele zusammen, jede Karte zählt gleich viel', () => {
-    expect(all).toMatchObject({ total: 8, same: 6, worst: { game: 4, trick: 5 } });
-    expect(all.lost).toBeCloseTo(1.2);
+    expect(all).toMatchObject({ cards: 24, good: 21, same: 2, choices: 5 });
+    expect(all.lost).toBeCloseTo(1.4);
   });
   it('ordnet den Spieler zwischen den Computerstärken ein', () => {
-    const t = plain(<SessionAccuracyView x={{ done: 2, games: 2, accuracy: all }} />);
-    expect(t).toContain('Genauigkeit: 75 % (6 von 8 Karten wie der Meister)');
-    expect(t).toContain('Teuerste Karte: Spiel 4, Stich 5,');
-    expect(t).toContain('Du 75 % −0,15');
-    const order = ['Meister', 'Könner', 'Geübt', 'Einsteiger'].map((l) => t.indexOf(` ${l} `, t.indexOf('Punkte je Karte')));
-    expect(order.every((i) => i > 0)).toBe(true);
+    const t = plain(<SessionAccuracyView x={{ done: 2, games: 2, rated: 2, accuracy: all }} />);
+    expect(t).toContain('Genauigkeit: 88 % (21 von 24 Karten so gut wie der Meister)');
+    expect(t).toContain('Du 88 % −0,7');
+    for (const l of ['Meister', 'Könner', 'Geübt', 'Einsteiger']) expect(t).toMatch(new RegExp(` ${l} \\d+ %`));
     expect(REFERENCES.every((r) => r.share > 0 && r.share <= 1)).toBe(true);
   });
   it('zeigt den Fortschritt, bis alle Spiele gerechnet sind', () => {
-    expect(plain(<SessionAccuracyView x={{ done: 1, games: 3, accuracy: all }} />)).toContain('(1 von 3 Spielen)');
-    expect(plain(<SessionAccuracyView x={{ done: 0, games: 0, accuracy: combine([]) }} />).trim()).toBe('');
+    expect(plain(<SessionAccuracyView x={{ done: 1, games: 3, rated: 1, accuracy: all }} />)).toContain('(1 von 3 Spielen)');
+    expect(plain(<SessionAccuracyView x={{ done: 0, games: 0, rated: 0, accuracy: combine([]) }} />).trim()).toBe('');
   });
   it('lässt ausgesetzte, abgebrochene und nicht gespielte Spiele weg', () => {
     const g = (result: object, seatPlayers = [0, 1, 2, 3]) => ({ seatPlayers, report: { result } });

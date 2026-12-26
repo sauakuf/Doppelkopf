@@ -30,7 +30,7 @@ export function saveAccount(a: Account | null): void {
   listeners.forEach((f) => f(loadAccount(), before));
 }
 
-/** Anfrage an /liga/<op> des Servers. Wirft mit der Meldung des Servers. */
+/** Anfrage an /liga/<op> des Servers. Wirft mit der Meldung des Servers; `status` fehlt am Fehler, wenn er nicht zu erreichen war. */
 export async function liga<T>(server: string, op: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
   let r: Response;
   try {
@@ -46,7 +46,7 @@ export async function liga<T>(server: string, op: string, body: Record<string, u
     throw new Error('Keine Verbindung zum Server.');
   }
   const j = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!r.ok || !j) throw new Error(j?.error ?? (r.status === 401 ? 'Der Server möchte das Beta-Passwort.' : 'Der Server kennt noch keine Konten.'));
+  if (!r.ok || !j) throw Object.assign(new Error(j?.error ?? (r.status === 401 ? 'Der Server möchte das Beta-Passwort.' : 'Der Server kennt noch keine Konten.')), { status: r.status });
   return j;
 }
 

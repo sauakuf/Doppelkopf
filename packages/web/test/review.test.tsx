@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ArmutReview, ReservationReview } from '@doppelkopf/engine';
+import type { AnnouncementReview, ArmutReview, ReservationReview } from '@doppelkopf/engine';
+import { AnnounceLine } from '../src/components/AnnounceLine';
 import { ArmutLine } from '../src/components/ArmutLine';
 import { ChoiceLine } from '../src/components/Replay';
 
@@ -28,5 +29,18 @@ describe('Hinweis zur Armut-Rückgabe', () => {
   });
   it('ohne besseren Vorschlag', () => {
     expect(armut({})).toBe('Armut-Rückgabe: beide Pik 9 und Herz König zurückgegeben, das war in Ordnung ');
+  });
+});
+
+describe('Hinweis zu Ansagen', () => {
+  const line = (x: Partial<AnnouncementReview>) =>
+    renderToStaticMarkup(<AnnounceLine x={{ kind: 'missed', trick: 2, cardsBefore: 5, level: 're-kontra', party: 're', chance: 0.84, ...x }} />).replace(/<[^>]+>/g, '');
+  it('nicht angesagt', () => {
+    expect(line({})).toBe('Ansage, Stich 2: Re nicht angesagt, der Meister hätte es getan (Gewinnchance 84 %)');
+    expect(line({ party: 'kontra' })).toContain('Kontra nicht angesagt');
+  });
+  it('zu mutig: nennt auch, ab wann es sich lohnt', () => {
+    expect(line({ kind: 'bold', level: 'keine90', trick: 3, chance: 0.48 })).toBe('Ansage, Stich 3: „keine 90“ war zu mutig (Gewinnchance damit nur 48 %, lohnt sich ab etwa 70 %)');
+    expect(line({ kind: 'bold', chance: 0.31 })).toContain('„Re“ war zu mutig (Gewinnchance damit nur 31 %, lohnt sich ab etwa 50 %)');
   });
 });

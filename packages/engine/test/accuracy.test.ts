@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, type BotLevel, type GameState, type Seat, applyAction, botAction, choiceMoves, compareWithMaster, createGame, createRng, dealHands, defaultConfig, distinctFaces, legalPlays } from '../src/index.js';
+import { DEFAULT_RULES, type BotLevel, type GameState, type Seat, applyAction, botAction, asGoodAsMaster, choiceMoves, compareWithMaster, createGame, createRng, dealHands, defaultConfig, distinctFaces, legalPlays } from '../src/index.js';
 
 import { pimcPoints, pimcScores } from '../src/pimc.js';
 
@@ -53,10 +53,11 @@ describe('Genauigkeit im Vergleich zum Meister', () => {
       expect(x.played).toBe(m.card);
       expect(x.best).not.toBe(x.played);
       if (!x.best) expect(x.loss).toBe(0);
+      expect(asGoodAsMaster(x)).toBe(x.loss! < 0.05);
       expect(x.loss).toBeGreaterThanOrEqual(0);
       expect(x.loss).toBeLessThan(15);
     }
-    expect(Math.max(...all.map(({ x }) => x.loss))).toBeGreaterThan(0.1);
+    expect(Math.max(...all.map(({ x }) => x.loss!))).toBeGreaterThan(0.1);
   }, 60000);
 
   it('rechnet Spielpunkte mit, ohne den Augen-Wert zu ändern', () => {

@@ -733,6 +733,7 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .accuracy.total { margin: 12px 0; } .accuracy.total table { width: 100%; border-collapse: collapse; margin: 6px 0; }
 .accuracy.total th { font-weight: 400; font-size: 0.875rem; text-align: left; } .accuracy.total th.num { text-align: right; }
 .accuracy.total td { padding: 3px 0; border-top: 1px solid rgba(34, 29, 20, 0.15); } .accuracy.total tr.own td { font-weight: 700; }
+.accuracy ul { margin: 6px 0; padding-left: 18px; } .accuracy details { margin: 4px 0; }
 .accuracy button.link { padding: 4px 0; text-align: left; font: inherit; color: inherit; text-decoration: underline dotted; background: none; border: 0; cursor: pointer; }
 .levels-help { margin: 4px 0 10px; }
 .levels-help summary { cursor: pointer; font-size: 0.875rem; }
@@ -1430,7 +1431,11 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 /* Gespeicherte Blätter: Liste und Vergleich */
 .hands-list { list-style: none; margin: 10px 0; padding: 0; }
 .hands-list li { padding: 10px 0; border-bottom: 1px solid rgba(34, 29, 20, 0.15); }
-.save-note { flex: 1 1 100%; text-align: right; }
+/* Unter den Knöpfen und mit fester Breite: Beim Umschalten rutscht nichts, der zweite Tipp trifft denselben Knopf. */
+.save-note { flex: 1 1 100%; order: 1; text-align: right; }
+.save-hand { display: inline-grid; justify-items: center; }
+.save-hand > span { grid-area: 1 / 1; }
+.save-hand > [aria-hidden] { visibility: hidden; }
 /* Mittige Abrechnung der Kartenspiele neben Doppelkopf: Hinweise unter den Knöpfen. */
 .skat-result :is(.save-note, .rematch-ask) { flex: 1 1 100%; order: 1; text-align: center; }
 .cmp { table-layout: fixed; margin: 8px 0; }
@@ -1542,13 +1547,17 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .ek-reveal li { display: flex; width: min(230px, 100%); animation: ek-flip 0.6s backwards ease-out; }
 .ek-reveal .ek { flex: 1; }
 .ek-reveal .r-legendary::after { animation: ek-shine 4s linear infinite; }
-.ek-open.ek-open { background: linear-gradient(135deg, #ffe9a8, #ffc94a 45%, #d98a16); border-color: #8f4a08; color: #2b1203; font-weight: 700; }
-.more > .ek-open, .dialog > .ek-open { display: block; width: 100%; margin-bottom: 10px; }
-.ek-toast { position: fixed; z-index: 60; left: 50%; translate: -50% 0; top: calc(6px + env(safe-area-inset-top)); width: max-content; max-width: min(420px, calc(100vw - 16px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 4px 18px 4px 8px; border: 2px solid var(--r); border-radius: 14px; background: linear-gradient(100deg, var(--plate), var(--deep) 70%); color: #fff; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 22px color-mix(in srgb, var(--r) 45%, transparent); cursor: pointer; font: inherit; text-align: left; line-height: 1.15; animation: ek-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+/* Wie die übrigen Knöpfe, nur mit Rand und Schrift in der Akzentfarbe. */
+.ek-open { display: inline-flex; align-items: center; justify-content: center; gap: 9px; border-color: var(--accent); font-weight: 700; }
+.ek-open svg { flex: none; width: 20px; height: 20px; }
+:root:not([data-profile='kontrast']) .dialog button.ek-open { border-color: #1d5537; color: #1d5537; background: rgba(29, 85, 55, 0.08); }
+:root:not([data-profile='kontrast']) .dialog button.ek-open:hover { background: rgba(29, 85, 55, 0.16); }
+.more > .ek-open, .dialog > .ek-open { display: flex; width: 100%; margin-bottom: 10px; }
+.ek-toast { position: fixed; z-index: 60; left: 50%; translate: -50% 0; top: calc(6px + env(safe-area-inset-top)); width: max-content; max-width: min(420px, calc(100vw - 16px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 4px 18px 4px 8px; border: 2px solid var(--r); border-radius: 14px; background: var(--deep); color: #fff; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 22px color-mix(in srgb, var(--r) 45%, transparent); cursor: pointer; font: inherit; text-align: left; line-height: 1.15; animation: ek-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
 .ek-toast .ek-emblem { flex: none; width: 72px; margin: 0; }
 .ek-toast-text { display: grid; gap: 1px; overflow-wrap: anywhere; color: var(--shine); }
 .ek-toast-text b { font: 700 1.25rem/1.05 'Alegreya SC', Georgia, serif; color: #fff; }
-button.ek-toast:hover { background: linear-gradient(100deg, var(--edge), var(--deep) 80%); }
+button.ek-toast:hover { background: color-mix(in srgb, var(--plate) 45%, var(--deep)); }
 button.ek-toast:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .ek-toast-go { margin: 0 -6px 0 4px; font-size: 1.75rem; line-height: 1; color: var(--r); }
 .ek-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; text-align: center; }

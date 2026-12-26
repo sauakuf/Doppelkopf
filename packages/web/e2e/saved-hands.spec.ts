@@ -26,7 +26,22 @@ test('Blatt speichern, nochmal spielen und vergleichen; Revanche mit gleichem Bl
   });
   await save.click();
   await expect(page.getByText(/Auf diesem Gerät gespeichert/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Blatt gespeichert ✓' })).toBeDisabled();
+  // Der Knopf schaltet um: Noch einmal tippen nimmt das Blatt wieder heraus.
+  const stored = () => page.evaluate(() => (JSON.parse(localStorage.getItem('doppelkopf.blaetter.v1') ?? '[]') as unknown[]).length);
+  const saved = page.getByRole('button', { name: 'Blatt gespeichert ✓', pressed: true });
+  expect(await stored()).toBe(1);
+  const at = (await saved.boundingBox())!;
+  await saved.click();
+  await expect(page.getByText(/Blatt entfernt/)).toBeVisible();
+  expect(await stored()).toBe(0);
+  // Der nächste Tipp trifft wieder denselben Knopf. Ein paar Pixel Höhe macht der kürzere Hinweis im mittigen Dialog aus.
+  const now = (await save.boundingBox())!;
+  expect([now.x, now.width]).toEqual([at.x, at.width]);
+  expect(Math.abs(now.y - at.y)).toBeLessThan(at.height / 2);
+  await shot('entfernt');
+  await save.click();
+  await expect(saved).toBeEnabled();
+  expect(await stored()).toBe(1);
   await shot('abrechnung');
   await page.getByRole('button', { name: 'Revanche, gleiches Blatt' }).click();
   await expect(page.getByText(/^Revanche: gleiche Karten/)).toBeVisible();
