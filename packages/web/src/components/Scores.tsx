@@ -177,7 +177,7 @@ export function Scores({
           </button>
           {stats && <StatsDialog s={s} me={myPlayer(table)} initial={stats} onClose={() => setStats(null)} />}
           <details>
-            <summary>Regeln an diesem Tisch{presetName ? ` (${presetName})` : ''}</summary>
+            <summary>Tischregeln{presetName ? ` (${presetName})` : ''}</summary>
             <ul className="small rules-summary">
               {[
                 ...rulesSummary(s.settings.rules),

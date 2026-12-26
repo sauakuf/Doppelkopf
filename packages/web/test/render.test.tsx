@@ -73,7 +73,7 @@ describe('Oberfläche baut sich auf', () => {
     expect(played.match(/<td class="lead">/g)?.length).toBe(p.game.tricks.length);
     expect(played.match(/class="win"/g)?.length).toBe(p.game.tricks.length);
     expect(html(<Final table={{ ...t, session: { ...t.session, finished: true } }} onRestart={() => {}} />)).toContain('Du');
-    expect(html(<Scores table={t} myParty="re" />)).toContain('Regeln an diesem Tisch (Hausregeln)');
+    expect(html(<Scores table={t} myParty="re" />)).toContain('Tischregeln (Hausregeln)');
   });
 
   it('Neue Runde mit Regelwahl, auch mit eigenen Regeln und Fehlern', () => {
