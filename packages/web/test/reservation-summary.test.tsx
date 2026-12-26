@@ -3,11 +3,12 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type GameState, type Reservation, type Seat, applyAction, cardId, legalPlays } from '@doppelkopf/engine';
+import { type GameState, type Reservation, type Seat, applyAction, armutCardCount, cardId, legalPlays, simpleBotAction } from '@doppelkopf/engine';
 import { AnnounceLog } from '../src/components/AnnounceLog';
 import { ReservationSummary, useReservationSummary } from '../src/components/ReservationSummary';
 import { Badges } from '../src/components/Seats';
 import { HostCore } from '../src/net/host-core';
+import { redactGame } from '../src/net/redact';
 import type { HostRoom } from '../src/net/room';
 import { REVEAL_MS, type Table, actorOf, allDeclared, botDelay, laidCount, newOnlineTable, newTable } from '../src/table-logic';
 
@@ -64,6 +65,39 @@ describe('Schilder und Liste', () => {
     expect(html(true, true).match(/Pflichtsolo|Lustsolo/g)).toEqual(['Pflichtsolo']);
     expect(html(true, false).match(/Pflichtsolo|Lustsolo/g)).toEqual(['Lustsolo']);
     expect(html(false, false)).not.toMatch(/Pflichtsolo|Lustsolo/);
+  });
+});
+
+describe('Hochzeit nimmt die Armut', () => {
+  /** Tisch, an dem ein Computer mit beiden Kreuz Damen die Armut eines anderen nimmt. */
+  function taken(says: Reservation): { t: Table; taker: Seat; poor: Seat } {
+    for (let seed = 1; ; seed++) {
+      const t = newTable('Du', 1, seed);
+      const taker = ((t.human + 1) % 4) as Seat;
+      const poor = ((t.human + 2) % 4) as Seat;
+      if (t.game.hands[taker]!.filter((c) => c.suit === 'kreuz' && c.rank === 'D').length < 2 || armutCardCount(t.game.hands[poor]!, t.game.config.rules) === null) continue;
+      let g = declare(t, { [taker]: says, [poor]: { type: 'armut' } }).game;
+      g = applyAction(g, simpleBotAction(g, poor)!);
+      while (g.phase === 'armut-angebot') g = applyAction(g, { type: 'armut-answer', seat: g.turn!, accept: g.turn === taker });
+      return { t: { ...t, game: g }, taker, poor };
+    }
+  }
+  const html = (g: GameState, seat: Seat, viewer: Seat) => renderToStaticMarkup(<Badges g={g} seat={seat} viewer={viewer} />);
+
+  it('„Vorbehalt“ bleibt neben „nimmt Armut“ stehen, ohne die Hochzeit zu nennen, auch online', () => {
+    const { t, taker, poor } = taken({ type: 'hochzeit' });
+    for (const g of [t.game, redactGame(t.game, t.human)]) {
+      expect(html(g, taker, t.human)).toMatch(/>Vorbehalt<.*>nimmt Armut</);
+      expect(html(g, taker, t.human)).not.toContain('Hochzeit');
+      expect(html(g, poor, t.human)).not.toContain('Vorbehalt');
+      expect(renderToStaticMarkup(<ReservationSummary table={{ ...t, game: g }} onClose={() => {}} />)).toMatch(/>Vorbehalt<.*>nimmt Armut</);
+    }
+  });
+
+  it('wer gesund war, bekommt kein Schild „Vorbehalt“', () => {
+    const { t, taker } = taken({ type: 'gesund' });
+    expect(html(t.game, taker, t.human)).toContain('nimmt Armut');
+    expect(html(t.game, taker, t.human)).not.toContain('Vorbehalt');
   });
 });
 
