@@ -6,16 +6,16 @@ import { AccuracyLine, SessionAccuracyView } from '../src/components/Accuracy';
 import { actorOf, newTable } from '../src/useTable';
 
 const plain = (el: React.ReactElement) => renderToStaticMarkup(el).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-const text = (score: GameAccuracy | null | undefined) => plain(<AccuracyLine score={score} end={{ eyes: 140, goal: 121 }} onShow={() => {}} />);
+const text = (score: GameAccuracy | null | undefined) => plain(<AccuracyLine score={score} end={{ eyes: 140, goal: 121 }} open onOpen={() => {}} onShow={() => {}} />);
 const same: MasterCompare = { trick: 1, played: 'pik-9-1', best: null, loss: 0, eyes: 0 };
 const other = (trick: number, loss: number | null, eyes = loss === null ? null : loss * 20): MasterCompare => ({ trick, played: 'pik-A-1', best: 'herz-10-1', loss, eyes });
 
 describe('Genauigkeit in der Abrechnung', () => {
-  it('zählt von allen Karten, Karten ohne Wahl und gleich gute zählen mit', () => {
+  it('zählt nur Karten mit einer Wahl, gleich gute zählen mit', () => {
     const a = summarize([same, same, other(3, 0.3), other(5, 0.9), other(8, 0)], 12);
     expect(a).toMatchObject({ cards: 12, choices: 5, same: 2, good: 10 });
     const t = text(a);
-    expect(t).toContain('Genauigkeit: 83 % (10 von 12 Karten so gut wie der Meister)');
+    expect(t).toContain('Genauigkeit: 60 % (3 von 5 Karten so gut wie der Meister)');
     expect(t).toContain('Etwa 24 Punkte und 1,2 Spielpunkte weniger als mit den Karten des Meisters');
     expect(t).toContain('Was der Meister anders gespielt hätte: 3 Karten, davon 1 gleich gut');
     expect(t).toContain('Stich 5: Herz 10 statt Pik Ass im Schnitt 18 Punkte mehr, statt 140 also etwa 158, das wäre keine 90');
@@ -28,7 +28,7 @@ describe('Genauigkeit in der Abrechnung', () => {
   });
   it('ohne Abweichung keine Liste', () => {
     const t = text(summarize([same], 12));
-    expect(t).toContain('100 % (12 von 12 Karten');
+    expect(t).toContain('100 % (1 von 1 Karten');
     expect(t).toContain('Kein Spielpunkt schlechter');
     expect(t).not.toContain('anders gespielt');
   });
@@ -66,8 +66,8 @@ describe('Genauigkeit am Rundenende', () => {
   });
   it('ordnet den Spieler zwischen den Computerstärken ein', () => {
     const t = plain(<SessionAccuracyView x={{ done: 2, games: 2, rated: 2, accuracy: all }} />);
-    expect(t).toContain('Genauigkeit: 88 % (21 von 24 Karten so gut wie der Meister)');
-    expect(t).toContain('Du 88 % −0,7');
+    expect(t).toContain('Genauigkeit: 40 % (2 von 5 Karten so gut wie der Meister)');
+    expect(t).toContain('Du 40 % −0,7');
     for (const l of ['Meister', 'Könner', 'Geübt', 'Einsteiger']) expect(t).toMatch(new RegExp(` ${l} \\d+ %`));
     expect(REFERENCES.every((r) => r.share > 0 && r.share <= 1)).toBe(true);
   });

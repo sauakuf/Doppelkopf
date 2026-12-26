@@ -1,5 +1,5 @@
 /**
- * Referenzwerte der Genauigkeit: Wie viel Prozent der Karten legt jede Computerstärke so gut wie „Meister“ (`profi`), und wie
+ * Referenzwerte der Genauigkeit: Wie viel Prozent der Karten mit Wahl legt jede Computerstärke so gut wie „Meister“ (`profi`), und wie
  * viele Spielpunkte je Spiel ist sie im Schnitt schlechter (`compareWithMaster`)? Sitz 0 spielt die Stufe, die anderen
  * drei „Mittel“; alle Stufen bekommen dieselben Blätter. Die Werte stehen in `packages/web/src/accuracy.ts` (REFERENCES)
  * und gehören neu gemessen, wenn sich der Meister ändert.

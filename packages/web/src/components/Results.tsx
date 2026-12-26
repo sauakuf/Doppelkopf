@@ -76,6 +76,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   // Replay: an dieser Stelle starten (Klick auf einen Tipp); automatisch bei Tipps anhalten (Standard aus).
   const [startStep, setStartStep] = useState<number | undefined>(undefined);
   const [autoPause, setAutoPause] = useState(false);
+  const [details, setDetails] = useState(false);
   const askReview = () => {
     if (!game) return;
     setReview(null);
@@ -123,14 +124,6 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
           <p className={`big ${mine > 0 ? 'plus' : mine < 0 ? 'minus' : ''}`}>
             {spectator ? 'Du hast zugeschaut' : satOut ? 'Du hast ausgesetzt' : `${mine > 0 ? `+${mine}` : mine} für ${name(human) === 'Du' ? 'dich' : name(human)}`}
           </p>
-          <AccuracyLine
-            score={accuracy}
-            end={end}
-            onShow={(trick) => {
-              setStartStep(tipStep(game!, human, trick));
-              setReplay(true);
-            }}
-          />
           <p className="small">{contractLabel(contract, name)}</p>
           {r.bonn && <p className="small">{bonnLabel(r.bonn, name)}</p>}
           {(r.accusations ?? []).map((a, i) => (
@@ -273,9 +266,19 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
                 </ul>
               )}
               {review.plays.length + review.announcements.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
-              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt.{review.plays.length > 0 && ' Karten, die kaum etwas kosten, stehen nur oben bei der Genauigkeit.'}{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
+              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt.{review.plays.length > 0 && ' Karten, die kaum etwas kosten, stehen nur unten bei der Genauigkeit.'}{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
             </div>
           )}
+          <AccuracyLine
+            score={accuracy}
+            end={end}
+            open={details}
+            onOpen={setDetails}
+            onShow={(trick) => {
+              setStartStep(tipStep(game!, human, trick));
+              setReplay(true);
+            }}
+          />
         </>
       )}
       {note && <p className="small">{note}</p>}

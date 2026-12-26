@@ -153,7 +153,7 @@ describe('Vorlesen', () => {
     expect(text).toMatch(/info\|(Du spielst|Anna spielt) /);
     expect(text).toMatch(/own-card\|Du legst /);
     expect(text).toMatch(/card\|Anna legt /);
-    expect(text.match(/den Stich, \d+ Punkte\./g)).toHaveLength(t.game.tricks.length);
+    expect(text.match(/den Stich, \d+ Augen\./g)).toHaveLength(t.game.tricks.length);
     expect(text).toMatch(/Du bist am Zug\./);
   });
 
