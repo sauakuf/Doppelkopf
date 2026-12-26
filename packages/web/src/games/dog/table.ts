@@ -5,21 +5,28 @@ import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { newPartyId } from '../party-stats';
 import { botAction } from './bot';
-import { type Action, type DogState, type Level, LEVELS, PLAYER_RANGE, createGame } from './engine';
+import { type Action, type DogState, type Level, LEVELS, PLAYER_RANGE, type Rules, cleanRules, createGame } from './engine';
 
-export interface Setup {
-  seats: number;
-  level: Level;
+/** Was ein eigenes Regelset enthält. */
+export interface HouseRules extends Rules {
   /** Zu viert und zu sechst: Die Gegenübersitzenden spielen zusammen. */
   teams: boolean;
+}
+export interface Setup extends HouseRules {
+  seats: number;
+  level: Level;
 }
 const TABLE_KEY = 'dog.table.v1';
 const SETUP_KEY = 'dog.setup.v1';
 
+export function houseRules(raw: unknown): HouseRules {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<HouseRules>;
+  return { teams: r.teams !== false, ...cleanRules(r) };
+}
 export function sanitizeSetup(raw: unknown): Setup {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Setup>;
   const seats = Number.isInteger(r.seats) ? r.seats! : 4;
-  return { seats: Math.min(PLAYER_RANGE.max, Math.max(PLAYER_RANGE.min, seats)), level: LEVELS.includes(r.level as Level) ? r.level! : 'mittel', teams: r.teams !== false };
+  return { seats: Math.min(PLAYER_RANGE.max, Math.max(PLAYER_RANGE.min, seats)), level: LEVELS.includes(r.level as Level) ? r.level! : 'mittel', ...houseRules(raw) };
 }
 export const loadSetup = (): Setup => sanitizeSetup(readJson(SETUP_KEY));
 export const saveSetup = (o: Setup): void => writeJson(SETUP_KEY, o);
@@ -30,7 +37,7 @@ export function newGame(name: string, o: Setup, seed = randomSeed()): DogState {
   return { ...createGame(players, o, seed), id: newPartyId() };
 }
 /** Dieselben Spieler, neues Spiel. */
-export const again = (s: DogState, seed = randomSeed()): DogState => ({ ...createGame(s.players, { teams: s.teams }, seed), id: newPartyId() });
+export const again = (s: DogState, seed = randomSeed()): DogState => ({ ...createGame(s.players, { teams: s.teams, ...s.rules }, seed), id: newPartyId() });
 
 /** Computer, der jetzt etwas tun muss. Weitergegeben wird gleichzeitig, da wartet niemand auf den Menschen. */
 export function botSeat(s: DogState): number | null {

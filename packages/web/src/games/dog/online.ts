@@ -36,8 +36,8 @@ export type SavedDogCore = SavedTable<OnlineDog>;
 
 /** Aus der Startnachricht oder den Hausregeln eines Stammtischs. */
 export function onlineSetup(m: { seats?: unknown; level?: unknown; rules?: unknown }): OnlineSetup {
-  const r = (m.rules && typeof m.rules === 'object' ? m.rules : {}) as { teams?: unknown; mate?: unknown };
-  return { ...sanitizeSetup({ seats: m.seats, level: m.level, teams: r.teams }), mate: Number.isInteger(r.mate) ? Math.max(BOT_MATE, r.mate as number) : 1 };
+  const r = (m.rules && typeof m.rules === 'object' ? m.rules : {}) as { mate?: unknown };
+  return { ...sanitizeSetup({ ...r, seats: m.seats, level: m.level }), mate: Number.isInteger(r.mate) ? Math.max(BOT_MATE, r.mate as number) : 1 };
 }
 
 /** Teilnehmer, mit dem der erste wirklich zusammenspielt; die Wahl kann nicht mehr passen, wenn jemand gegangen ist. */

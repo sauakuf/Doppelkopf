@@ -8,7 +8,7 @@ import { TipBar, useTip } from '../TipBar';
 import { useTableFeel, useTableNews } from '../table-feel';
 import { DogCard } from './DogCard';
 import { type Choice, DogBoardView, SeatIcon, type Trail } from './DogBoardView';
-import { type Action, type DogState, type Hop, type PawnRef, type Rank, GOALS, afterHops, boardAfter, canPlay, canPlayCard, canPlayRank, hopsFor, inGoal, moverOf, partnerOf, rankOf, ranksOf, receiverOf, swapsFor, trackLength } from './engine';
+import { type Action, type DogState, type Hop, type PawnRef, type Rank, afterHops, boardAfter, canPlay, canPlayCard, canPlayRank, goalsOf, hopsFor, inGoal, moverOf, partnerOf, rankOf, ranksOf, receiverOf, swapsFor, trackLength } from './engine';
 import { RANK_NAME, cardText, dogNews, dogTip, hopText, logLine, rankSign, resultText } from './text';
 
 /** Was man gerade zusammenstellt; gilt nur für den Schritt, in dem es begonnen wurde. */
@@ -158,8 +158,8 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
               <SeatIcon seat={seat} />
               <b>{name(seat)}</b>
               {seat === partner && <span className="badge quiet">Partner</span>}
-              <span className="tricks" role="img" aria-label={`${s.hands[seat]!.length} Karten, ${goals(s, seat)} von ${GOALS} im Ziel`}>
-                🂠 {s.hands[seat]!.length} · ⚑ {goals(s, seat)}/{GOALS}
+              <span className="tricks" role="img" aria-label={`${s.hands[seat]!.length} Karten, ${goals(s, seat)} von ${goalsOf(s)} im Ziel`}>
+                🂠 {s.hands[seat]!.length} · ⚑ {goals(s, seat)}/{goalsOf(s)}
               </span>
             </div>
           ))}
@@ -168,6 +168,7 @@ export function DogBoard({ s, me, look, lookPicker, no, tips, paused, act, end, 
           <DogBoardView
             names={s.players.map((p) => p.name)}
             pawns={pawns}
+            goals={goalsOf(s)}
             pov={pov}
             active={s.phase === 'play' ? s.turn : null}
             choices={choices}
