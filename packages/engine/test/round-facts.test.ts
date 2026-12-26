@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, DEFAULT_TABLE_SETTINGS, type SessionState, createGame, createRng, createSession, dealHands, nextGame, randomBotAction, recordGame, applyAction, roundFacts } from '../src/index.js';
+import { DEFAULT_RULES, DEFAULT_TABLE_SETTINGS, type SessionState, createGame, createRng, createSession, dealHands, nextGame, randomBotAction, recordGame, applyAction, replayReport, roundFacts } from '../src/index.js';
 
-function play(deals: number): SessionState {
+function play(deals: number, seed = 1000): SessionState {
   const rules = { ...DEFAULT_RULES, schweineStacked: false };
-  let s = createSession(['A', 'B', 'C', 'D'], { ...DEFAULT_TABLE_SETTINGS, playerCount: 4, rounds: 32, rules });
+  let s = createSession(['A', 'B', 'C', 'D'], { ...DEFAULT_TABLE_SETTINGS, playerCount: 4, rounds: deals, rules });
   const rng = createRng(7);
   for (let i = 0; i < deals && !s.finished; i++) {
     const next = nextGame(s)!;
-    let g = createGame(next.config, dealHands(1000 + i));
+    let g = createGame(next.config, dealHands(seed + i));
     while (g.phase !== 'finished') g = applyAction(g, randomBotAction(g, rng)!);
     s = recordGame(s, g, next);
   }
@@ -41,6 +41,23 @@ describe('roundFacts', () => {
       seen.schweine += f!.schweine.length;
     }
     for (const n of Object.values(seen)) expect(n).toBeGreaterThan(0);
+  });
+
+  it('erkennt den Fuchs, der den letzten Stich holt, aber kein Schwein und kein Karo Ass ohne Trumpf', () => {
+    const found = { fox: 0, other: 0 };
+    for (const g of play(400).games.concat(play(400, 5000).games)) {
+      const f = roundFacts(g.report);
+      if (!f) continue;
+      const s = replayReport(g.report);
+      const t = s.tricks.at(-1)!;
+      const card = t.plays.find((p) => p.seat === t.winner)!.card;
+      const ace = card.suit === 'karo' && card.rank === 'A';
+      const fox = ace && s.contract!.type !== 'solo' && !f.seats[t.winner]!.schweine.includes('schwein');
+      if (s.contract!.type !== 'solo') expect(f.seats.map((x) => x.foxLast)).toEqual([0, 1, 2, 3].map((i) => fox && i === t.winner));
+      if (ace) found[fox ? 'fox' : 'other']++;
+    }
+    expect(found.fox).toBeGreaterThan(0);
+    expect(found.other).toBeGreaterThan(0);
   });
 
   it('liefert nichts bei abgebrochenen Spielen und unstimmigen Berichten', () => {

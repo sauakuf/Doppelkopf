@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import type { SchweinLevel } from '@doppelkopf/engine';
+import { type ReactNode, useId } from 'react';
+import { pigSrc } from './PigPicture';
 
 /**
  * Wappenmotive der Erfolge, je in einem Feld von 200 × 200 (sichtbar ist etwa ein Kreis mit Radius 90 um die Mitte).
@@ -22,6 +24,18 @@ const Both = ({ children }: { children: ReactNode }) => (
   </>
 );
 const At = ({ x, y, s = 1, r = 0, children }: { x: number; y: number; s?: number; r?: number; children: ReactNode }) => <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s}) translate(-100 -100)`}>{children}</g>;
+/** Schweinebild, das das ganze Sechseck des Wappens füllt. */
+function Pig({ level }: { level: SchweinLevel }) {
+  const id = useId();
+  return (
+    <>
+      <clipPath id={id}>
+        <polygon points="100,-11.5 195.5,43.5 195.5,154 100,209 4.5,154 4.5,43.5" />
+      </clipPath>
+      <image href={pigSrc(level)} x={-10.5} y={-11.5} width={221} height={221} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id})`} />
+    </>
+  );
+}
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 const INK = '#20140f';
@@ -336,7 +350,7 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
 );
 
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
-export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten']);
+export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten', 'wildsau-gehabt']);
 /** Motive, die über den Rahmen hinausragen: Sie bekommen auf „legendär“ keine Krone. */
 export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten']);
 /** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
@@ -492,22 +506,24 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
     </Both>
   ),
 
-  // Glücksschwein mit Kleeblatt.
-  schwein: () => (
+  // Dieselben Bilder wie am Tisch, siehe `pigSrc`.
+  schwein: () => <Pig level="schwein" />,
+  superschwein: () => <Pig level="superschwein" />,
+  hyperschwein: () => <Pig level="hyperschwein" />,
+  'wildsau-gehabt': () => <Pig level="wildsau" />,
+
+  // Der Fuchs mit der Gans im Maul.
+  gans: () => (
     <>
-      <Both>
-        <F d="M30 26C28 56 36 74 50 82L84 48C68 34 48 26 30 26Z" c="#e88a9b" />
-        <F d="M40 38C40 56 46 66 54 72L74 50C64 42 52 38 40 38Z" c="#b9536a" />
-        <F d="M100 36C58 36 28 66 28 108C28 150 60 178 100 178Z" c="#f7aebb" />
-        <F d="M28 108C28 150 60 178 100 178V150C70 150 44 136 28 108Z" c="#ec8fa1" />
-        <O x={68} y={92} r={8} c={INK} />
-        <O x={65} y={89} r={2.6} c="#fff" />
-        <F d="M100 102C76 102 62 114 62 130C62 146 78 156 100 156Z" c="#e27389" />
-        <F d="M82 118C88 118 91 124 91 130C91 137 88 142 83 142C78 142 76 136 76 130C76 124 78 118 82 118Z" c="#8c2f45" />
-      </Both>
-      <At x={138} y={44} s={0.42}>
-        {range(4).map((i) => <g key={i} transform={`rotate(${i * 90 + 20} 100 100)`}><F d="M100 100C70 84 66 40 88 38C96 38 100 46 100 50C100 46 104 38 112 38C134 40 130 84 100 100Z" c={i % 2 ? '#3f9142' : '#5cb85a'} /></g>)}
-      </At>
+      <At x={88} y={78} s={0.8}><Fox /></At>
+      <F d="M30 128C22 150 40 178 78 182C120 186 158 172 180 134C160 142 148 138 132 130C104 116 56 112 30 128Z" c={PAPER} />
+      <F d="M30 128C22 150 40 178 78 182C120 186 158 172 180 134C158 160 120 168 86 164C56 160 36 148 30 128Z" c="#cfd6dd" />
+      <F d="M66 134C90 126 124 134 146 146C124 160 88 160 66 134Z" c="#e3e8ed" />
+      <L d="M42 138C20 128 16 104 26 84" c={PAPER} w={15} />
+      <O x={28} y={76} r={13} c={PAPER} />
+      <F d="M18 70L-2 80 20 86Z" c="#f0862a" />
+      <L d="M22 70L30 78M30 70L22 78" c={INK} w={3} />
+      <L d="M86 180V194H74M108 180V194H96" c="#f0862a" w={5} />
     </>
   ),
 
