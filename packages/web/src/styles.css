@@ -301,6 +301,9 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 /* Ansage-Einblendung, Stärke i0–i5 */
 .banner { position: absolute; left: 50%; top: 38%; translate: -50% -50%; z-index: 30; pointer-events: none; white-space: nowrap; --fs: 28px; font: 700 min(var(--fs), 9vw)/1.05 'Alegreya SC', Georgia, serif; color: #fff; padding: 14px 26px; max-width: 94%; white-space: normal; text-align: center; width: max-content; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); animation: pop 0.35s ease-out; }
 .banner.high { top: 4%; translate: -50% 0; }
+.banner.low { top: 57%; }
+@media (max-height: 500px) and (orientation: landscape) { .banner.low { top: 50%; } }
+@media (max-width: 600px) { .banner.low { top: 60%; } }
 .banner.re { background: var(--re); }
 .banner.kontra { background: var(--kontra); }
 .banner.i1 { --fs: 34px; }
