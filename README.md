@@ -519,13 +519,14 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `src/accuracy.ts`; Engine: `accuracy.ts`): wie viele der eigenen Karten so gut
   waren wie die von „Meister“ (`profi`) mit demselben Wissen, von allen Karten des Spiels. Als so gut zählen Karten ohne Wahl, dieselbe
   Karte (je Stelle wird er bis zu dreimal gefragt, weil er bei fast gleich guten Karten schwankt) und Karten, die unter 0,05
-  Spielpunkte kosten (`asGoodAsMaster`). Dazu die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
+  Spielpunkte kosten (`asGoodAsMaster`). Dazu, wie viele Augen die andere Karte im Schnitt
+  mehr gebracht hätte, auf das tatsächliche Endergebnis gerechnet (`gainText`), und die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
   über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98; in den letzten fünf Stichen wie beim Meister genau, mit höchstens 160 Verteilungen) und jede Abweichung mit Sprung ins
   Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
   alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
   Stufe: Meister 98 % und 0,1 Punkte je Spiel, Schwer 87 % und 0,6, Mittel 86 % und 0,7, Leicht 76 % und 1,5, Unsicherheit etwa ± 1
   Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
-  (`doppelkopf.accuracy.v1`).
+  (`doppelkopf.accuracy.v2`).
 - Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
   `doppelkopf.accuracy-log.v1` (`accuracyLog`, höchstens 500 Spiele), ohne Tutorial, Blatt des Tages und nachgespielte Blätter.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein

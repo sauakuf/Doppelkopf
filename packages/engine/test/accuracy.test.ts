@@ -68,5 +68,11 @@ describe('Genauigkeit im Vergleich zum Meister', () => {
     const plain = pimcScores(state, 0, faces, 20, createRng(5), opts)!;
     both.scores.forEach((v, i) => expect(v).toBeCloseTo(plain[i]!, 6));
     for (const p of both.points) expect(Math.abs(p)).toBeLessThan(15);
+    // Ohne Zuschläge: höchstens der Augen-Wert, der Sieg (50) und Sonderpunkte darüber.
+    both.eyes.forEach((e, i) => {
+      expect(e).toBeGreaterThanOrEqual(0);
+      expect(e).toBeLessThanOrEqual(240);
+      expect(Math.abs(plain[i]! - e)).toBeLessThan(100);
+    });
   }, 60000);
 });

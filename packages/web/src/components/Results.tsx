@@ -7,6 +7,7 @@ import {
   type Party,
   type Trick as TrickData,
   SEATS,
+  goalEyes,
   replayReport,
   dealsToFullRound,
 } from '@doppelkopf/engine';
@@ -31,7 +32,7 @@ import { formatPoints } from '../points';
 import { strengthState } from '../strength';
 import { accusationText } from './Accuse';
 import { SaveHandButton } from './SaveHand';
-import { COSTLY, useAccuracy } from '../accuracy';
+import { COSTLY, gainText, useAccuracy } from '../accuracy';
 import { AccuracyLine, FinalAccuracy } from './Accuracy';
 import { AnnounceLine } from './AnnounceLine';
 import { ArmutLine } from './ArmutLine';
@@ -85,10 +86,12 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   // Wer ausgesetzt hat (human -1), bekommt nichts und hat nichts zu verbessern.
   const satOut = human < 0;
   const accuracy = useAccuracy(game && !satOut && !r.aborted && r.scoring !== 'kein-spiel' ? game : null, human, counts);
+  const party = r.parties[human] ?? 're';
+  const end = { eyes: r.eyes[party], goal: game ? goalEyes(game, party, game.config.rules.bonnSpezial ? r.parties : undefined) : 121 };
   // Die teuren Karten kommen aus der Genauigkeit, damit beides zusammenpasst.
   const review = useMemo<GameReview | null | undefined>(
-    () => (asked && accuracy !== undefined ? { ...asked, plays: (accuracy?.moves ?? []).flatMap((m) => (m.loss !== null && m.loss >= COSTLY ? [{ ...m, loss: m.loss }] : [])) } : asked && null),
-    [asked, accuracy],
+    () => (asked && accuracy !== undefined ? { ...asked, plays: (accuracy?.moves ?? []).flatMap((m) => (m.loss !== null && m.loss >= COSTLY ? [{ ...m, loss: m.loss, gain: gainText(m, end) }] : [])) } : asked && null),
+    [asked, accuracy, end.eyes, end.goal],
   );
   const mine = r.scores[human] ?? 0;
   const none = r.scoring === 'kein-spiel';
@@ -122,6 +125,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
           </p>
           <AccuracyLine
             score={accuracy}
+            end={end}
             onShow={(trick) => {
               setStartStep(tipStep(game!, human, trick));
               setReplay(true);
@@ -269,7 +273,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
                 </ul>
               )}
               {review.plays.length + review.announcements.length > 0 && <p className="small">Klick auf einen Tipp: Das Replay springt an die Stelle.</p>}
-              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt.{review.plays.length > 0 && ` Karten, die weniger als ${formatPoints(COSTLY).slice(1)} Spielpunkte kosten, stehen nur oben bei der Genauigkeit.`}{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
+              <p className="small">Blind gerechnet: nur mit deinem Wissen in dem Moment, die übrigen Karten vielfach passend verteilt.{review.plays.length > 0 && ' Karten, die kaum etwas kosten, stehen nur oben bei der Genauigkeit.'}{review.choice && ' Die Spielwahl ist nur mit deinem Blatt vor dem ersten Stich geschätzt, ohne Ansagen und Sonderpunkte.'}</p>
             </div>
           )}
         </>

@@ -46,7 +46,7 @@ describe('Genaues Endspiel', () => {
       expect(solveEndgame(g), `Fall ${i}`).toBe(plain(g, hands, [], g.turn, 10, base, 0, g.first));
       // Mit Spielpunkten hinter dem Komma: Sprünge bei jeder Gewinnstufe, auch dann gelten gemerkte Stellungen nur dazwischen.
       const points = (e: number, x: number) => (e >= 121 ? 1 + +(e >= 151) + +(e >= 181) + +(e >= 211) : -1 - +(e < 90) - +(e < 60) - +(e < 30)) + x;
-      const p: Endgame = { ...g, value: (e, x) => g.value(e, x) + (points(e, x) + 512) / 1024, jumps: [30, 60, 90, 121, 151, 181, 211] };
+      const p: Endgame = { ...g, value: (e, x) => g.value(e, x) + (points(e, x) + 512 + e / 256) / 1024, jumps: [30, 60, 90, 121, 151, 181, 211] };
       expect(solveEndgame(p), `Fall ${i}, Spielpunkte`).toBe(plain(p, hands, [], g.turn, 10, base, 0, g.first));
     }
   });

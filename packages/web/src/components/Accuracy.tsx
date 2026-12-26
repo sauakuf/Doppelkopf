@@ -1,5 +1,5 @@
 import { type SessionState, asGoodAsMaster, cardLabel, parseCardId } from '@doppelkopf/engine';
-import { type Accuracy, type Deviation, type GameAccuracy, REFERENCES, type SessionAccuracy, accuracyLog, combine, useSessionAccuracy } from '../accuracy';
+import { type Accuracy, type EndEyes, type GameAccuracy, REFERENCES, type SessionAccuracy, accuracyLog, combine, gainText, useSessionAccuracy } from '../accuracy';
 import { LEVEL_LABEL } from './Setup';
 
 const number = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
@@ -15,15 +15,15 @@ const Share = ({ a }: { a: Accuracy }) => (
   </>
 );
 
-const costOf = (x: Deviation) => (x.loss === null ? 'nicht zu schätzen' : asGoodAsMaster(x) ? 'gleich gut' : `kostet etwa ${number(x.loss, 1)}`);
-
 /**
- * Genauigkeit in der Abrechnung: Anteil, Spielpunkte schlechter und jede Karte, bei der der Meister eine andere gelegt
+ * Genauigkeit in der Abrechnung: Anteil, Augen weniger und jede Karte, bei der der Meister eine andere gelegt
  * hätte. `onShow`: diesen Stich im Replay ansehen.
  */
-export function AccuracyLine({ score: a, onShow }: { score: GameAccuracy | null | undefined; onShow: (trick: number) => void }) {
+export function AccuracyLine({ score: a, end, onShow }: { score: GameAccuracy | null | undefined; end: EndEyes; onShow: (trick: number) => void }) {
   if (a === null) return null;
   if (!a) return <p className="accuracy small">Genauigkeit wird gerechnet …</p>;
+  // Gerundete Werte summieren, damit die Summe zur Liste passt.
+  const eyes = a.moves.reduce((n, x) => n + Math.round(x.eyes ?? 0), 0);
   const equal = a.moves.filter(asGoodAsMaster).length;
   return (
     <div className="accuracy">
@@ -34,7 +34,8 @@ export function AccuracyLine({ score: a, onShow }: { score: GameAccuracy | null 
         <p className="small">
           Verglichen wird mit dem Computer „Meister“, nur mit deinem Wissen in dem Moment. Hattest du keine Wahl, hätte er dasselbe gelegt. Eine andere
           Karte zählt als so gut, wenn sie praktisch keine Spielpunkte kostet. Geschätzt wird das, indem die übrigen Karten vielfach passend
-          verteilt und beide Karten zu Ende gespielt werden.
+          verteilt und beide Karten zu Ende gespielt werden. Das ist ein
+          Schnitt, im einzelnen Spiel kann es anders kommen. Punkte sind die 240 aus den Karten, Spielpunkte die aus der Wertung.
         </p>
         <p className="small">
           Zum Vergleich über viele Spiele: {REFERENCES.map((r) => `${LEVEL_LABEL[r.level]} ${percent(r.share)}`).join(', ')}.
@@ -45,7 +46,12 @@ export function AccuracyLine({ score: a, onShow }: { score: GameAccuracy | null 
           'Kein Spielpunkt schlechter als der Meister'
         ) : (
           <>
-            Etwa <b>{number(a.lost, 1)} Spielpunkte</b> schlechter als der Meister, <span className="nowrap">im Schnitt {number(a.lost / a.cards, 2)} je Karte</span>
+            Etwa{' '}
+            <b>
+              {eyes >= 1 && `${eyes} ${eyes === 1 ? 'Punkt' : 'Punkte'} und `}
+              {number(a.lost, 1)} Spielpunkte
+            </b>{' '}
+            weniger als mit den Karten des Meisters
           </>
         )}
       </p>
@@ -59,7 +65,8 @@ export function AccuracyLine({ score: a, onShow }: { score: GameAccuracy | null 
             {a.moves.map((x) => (
               <li key={x.trick}>
                 <button className="link" title="Im Replay ansehen" onClick={() => onShow(x.trick)}>
-                  <b>Stich {x.trick}:</b> {label(x.best)} statt {label(x.played)} <span className="nowrap">({costOf(x)})</span>
+                  <b>Stich {x.trick}:</b> {label(x.best)} statt {label(x.played)}
+                  <span className="gain">{gainText(x, end)}</span>
                 </button>
               </li>
             ))}
