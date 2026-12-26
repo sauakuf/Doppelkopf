@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@doppelkopf/skat-engine';
+import { again, sanitizeSetup } from '../src/games/dog/table';
 import { botAction, mixUnknown } from '../src/games/dog/bot';
 import { type Point, LEG, TILT, geometry } from '../src/games/dog/board';
 import {
@@ -8,6 +9,8 @@ import {
   type Hop,
   type Level,
   type Rank,
+  type Rules,
+  GOALS,
   HOME,
   JOKERS,
   LEVELS,
@@ -15,6 +18,7 @@ import {
   boardAfter,
   canPlay,
   canPlayRank,
+  cleanRules,
   createGame,
   hopsFor,
   isDone,
@@ -82,13 +86,13 @@ describe('Dog: Karten', () => {
 
   it('eine Figur auf dem eigenen Start ist geschützt und sperrt alle, auch rückwärts und die eigenen', () => {
     const s = table([[14, 62, 0, H], [16, H, H, H], none, none], ['herz-A']);
-    expect(reach(s.pawns, { seat: 0, pawn: 0 }, 2)).toEqual([]);
-    expect(reach(s.pawns, { seat: 0, pawn: 0 }, 5)).toEqual([]);
-    expect(reach(s.pawns, { seat: 0, pawn: 1 }, 3)).toEqual([]);
+    expect(reach(s.pawns, { seat: 0, pawn: 0 }, 2, 4)).toEqual([]);
+    expect(reach(s.pawns, { seat: 0, pawn: 0 }, 5, 4)).toEqual([]);
+    expect(reach(s.pawns, { seat: 0, pawn: 1 }, 3, 4)).toEqual([]);
     expect(hopsFor(s, 0, 'K').some((h) => h.by === 0)).toBe(false);
-    expect(reach([[18, H, H, H], [16, H, H, H], none, none], { seat: 0, pawn: 0 }, -4)).toEqual([]);
+    expect(reach([[18, H, H, H], [16, H, H, H], none, none], { seat: 0, pawn: 0 }, -4, 4)).toEqual([]);
     // Ein fremdes Startfeld mit fremder Figur ist ein normales Feld.
-    expect(reach([[14, H, H, H], none, [16, H, H, H], none], { seat: 0, pawn: 0 }, 5)).toEqual([19]);
+    expect(reach([[14, H, H, H], none, [16, H, H, H], none], { seat: 0, pawn: 0 }, 5, 4)).toEqual([19]);
   });
 
   it('der Bube tauscht mit Gegnern und Partner, nicht mit Geschützten, Zwinger oder Ziel', () => {
@@ -110,24 +114,24 @@ describe('Dog: Karten', () => {
 
 describe('Dog: Ziel', () => {
   it('geht über den eigenen Start hinein, wahlweise daran vorbei', () => {
-    expect(reach([[62, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 3)).toEqual([1, L4]);
-    expect(reach([[62, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 6)).toEqual([4, L4 + 3]);
-    expect(reach([[62, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 8)).toEqual([6]);
+    expect(reach([[62, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 3, 4)).toEqual([1, L4]);
+    expect(reach([[62, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 6, 4)).toEqual([4, L4 + 3]);
+    expect(reach([[62, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 8, 4)).toEqual([6]);
   });
   it('nicht vom Startfeld aus, aber nach einer 4 zurück', () => {
-    expect(reach([[0, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 3)).toEqual([3]);
-    expect(reach([[0, H, H, H], none, none, none], { seat: 0, pawn: 0 }, -4)).toEqual([60]);
-    expect(reach([[60, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 5)).toEqual([1, L4]);
+    expect(reach([[0, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 3, 4)).toEqual([3]);
+    expect(reach([[0, H, H, H], none, none, none], { seat: 0, pawn: 0 }, -4, 4)).toEqual([60]);
+    expect(reach([[60, H, H, H], none, none, none], { seat: 0, pawn: 0 }, 5, 4)).toEqual([1, L4]);
     // Rückwärts nie ins Ziel.
-    expect(reach([[2, H, H, H], none, none, none], { seat: 0, pawn: 0 }, -4)).toEqual([62]);
+    expect(reach([[2, H, H, H], none, none, none], { seat: 0, pawn: 0 }, -4, 4)).toEqual([62]);
   });
   it('im Ziel nur vorwärts und ohne Überspringen', () => {
     const p = [[62, L4 + 1, H, H], none, none, none];
-    expect(reach(p, { seat: 0, pawn: 0 }, 3)).toEqual([1, L4]);
-    expect(reach(p, { seat: 0, pawn: 0 }, 5)).toEqual([3]);
-    expect(reach(p, { seat: 0, pawn: 1 }, 2)).toEqual([L4 + 3]);
-    expect(reach(p, { seat: 0, pawn: 1 }, 3)).toEqual([]);
-    expect(reach(p, { seat: 0, pawn: 1 }, -4)).toEqual([]);
+    expect(reach(p, { seat: 0, pawn: 0 }, 3, 4)).toEqual([1, L4]);
+    expect(reach(p, { seat: 0, pawn: 0 }, 5, 4)).toEqual([3]);
+    expect(reach(p, { seat: 0, pawn: 1 }, 2, 4)).toEqual([L4 + 3]);
+    expect(reach(p, { seat: 0, pawn: 1 }, 3, 4)).toEqual([]);
+    expect(reach(p, { seat: 0, pawn: 1 }, -4, 4)).toEqual([]);
   });
 });
 
@@ -166,7 +170,7 @@ describe('Dog: die 7', () => {
     const s = table([[L4 + 3, L4 + 2, L4 + 1, 61], none, [40, H, H, H], none], ['herz-7']);
     expect(hopsFor(s, 0, '7', [hop(3, L4, 4)])).toEqual([hop(0, 43, 3, 2)]);
     const t = play(s, 'herz-7', '7', [hop(3, L4, 4), hop(0, 43, 3, 2)]);
-    expect(isDone(t.pawns, 0)).toBe(true);
+    expect(isDone(t.pawns, 0, 4)).toBe(true);
     expect(t.pawns[2]![0]).toBe(43);
   });
 
@@ -316,5 +320,71 @@ describe('Dog: Zeichnung des Bretts', () => {
       for (const p of cells) expect(dist(p, h.c)).toBeGreaterThan(h.r + 0.45);
       homes.slice(0, i).forEach((o) => expect(dist(o.c, h.c)).toBeGreaterThan(o.r + h.r));
     });
+  });
+});
+
+describe('Dog: Hausregeln', () => {
+  const start = (n: number, o: Partial<Rules> & { teams: boolean }) => createGame(people(n), o, 7);
+
+  it('weniger Figuren und Zielfelder, ohne Partner eine Figur mehr', () => {
+    expect(start(4, { teams: true, goals: 2 }).pawns).toEqual(Array(4).fill([H, H]));
+    expect(start(4, { teams: true, goals: 3, out: true }).pawns[1]).toEqual([16, H, H]);
+    expect(start(3, { teams: true, goals: 2 }).pawns[2]).toEqual([32, H, H]);
+    expect(geometry(4, 2, 0, 2).goals.map((g) => g.length)).toEqual([2, 2, 2, 2]);
+    // Hinter dem zweiten Zielfeld ist Schluss.
+    const near = [[62, H], [H, H], [H, H], [H, H]];
+    expect(reach(near, { seat: 0, pawn: 0 }, 4, 2)).toEqual([2, L4 + 1]);
+    expect(reach(near, { seat: 0, pawn: 0 }, 5, 2)).toEqual([3]);
+  });
+
+  it('mit zwei Figuren gewinnt, wer beide im Ziel hat, mit Partner erst zusammen', () => {
+    const base = (teams: boolean, pawns: number[][]) => ({ ...start(4, { teams, goals: 2 }), phase: 'play' as const, turn: 0, pawns, hands: [['herz-3', 'pik-9'], ['pik-2'], ['pik-2'], ['pik-2']] });
+    const alone = play(base(false, [[L4 + 1, 62, H], [H, H, H], [H, H, H], [H, H, H]]), 'herz-3', '3', [hop(1, L4, 3)]);
+    expect(alone).toMatchObject({ phase: 'finished', winners: [0] });
+    const pair = play(base(true, [[L4 + 1, 62], [H, H], [30, H], [H, H]]), 'herz-3', '3', [hop(1, L4, 3)]);
+    expect(pair).toMatchObject({ phase: 'play', winners: null });
+    // Danach zieht man für den Partner.
+    expect(hopsFor(pair, 0, '9')).toEqual([{ seat: 2, pawn: 0, to: 39, by: 9 }]);
+  });
+
+  it('ohne Weitergeben wird nach jedem Geben gleich gespielt', () => {
+    let s = start(4, { teams: true, pass: false });
+    expect(s).toMatchObject({ phase: 'play', round: 1 });
+    const rng = createRng(2);
+    while (s.round < 3) {
+      expect(s.phase).toBe('play');
+      s = applyAction(s, botAction(s, s.turn, 'mittel', rng)!);
+    }
+    expect(s.log.some((e) => e.type === 'swapCards')).toBe(false);
+  });
+
+  it('Computer spielen alle Hausregeln bis zum Ende, und weniger Figuren machen die Partie kürzer', () => {
+    const steps = (n: number, o: Partial<Rules> & { teams: boolean }) => {
+      let sum = 0;
+      for (let seed = 1; seed <= 8; seed++) {
+        let s = createGame(people(n), o, seed);
+        const rng = createRng(seed);
+        while (s.phase !== 'finished' && s.step < 5000) s = applyAction(s, botAction(s, s.phase === 'give' ? s.gives.indexOf(null) : s.turn, 'mittel', rng)!);
+        expect(s.phase).toBe('finished');
+        sum += s.step;
+      }
+      return sum;
+    };
+    for (const [n, teams] of [[4, true], [3, false], [6, true]] as const) expect(steps(n, { teams, goals: 2, out: true, pass: false })).toBeLessThan(0.75 * steps(n, { teams }));
+  });
+
+  it('prüft gespeicherte und geschickte Regeln, alte Partien spielen mit den üblichen weiter', () => {
+    expect(cleanRules({})).toEqual({ goals: GOALS, out: false, pass: true });
+    expect(cleanRules({ goals: 7, out: 'ja', pass: 0 })).toEqual({ goals: GOALS, out: false, pass: true });
+    expect(sanitizeSetup({ seats: 4, level: 'schwer', teams: false })).toEqual({ seats: 4, level: 'schwer', teams: false, goals: 4, out: false, pass: true });
+    const old = table([[62, L4 + 1, L4 + 2, L4 + 3], [...none], [...none], [...none]], ['herz-3']);
+    delete old.rules;
+    const next = play(old, 'herz-3', '3', [hop(0, L4, 3)]);
+    expect(isDone(next.pawns, 0, 4)).toBe(true);
+  });
+
+  it('die Revanche behält die Hausregeln', () => {
+    const rules = { goals: 2, out: true, pass: false };
+    expect(again(start(4, { teams: true, ...rules }), 9)).toMatchObject({ teams: true, rules });
   });
 });

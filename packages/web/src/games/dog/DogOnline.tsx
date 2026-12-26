@@ -23,7 +23,7 @@ import { DogRules } from './DogRules';
 import { SetupFields } from './DogSetup';
 import type { Action } from './engine';
 import { BOT_MATE, DogHostCore, type OnlineDog, type OnlineSetup, mateOf, newOnlineDog, onlineSetup, participants, seatOf } from './online';
-import { loadSetup, saveSetup } from './table';
+import { houseRules, loadSetup, sanitizeSetup, saveSetup } from './table';
 import './dog.css';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
@@ -80,7 +80,7 @@ function Lobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart 
           <StartButton
             disabled={names.length < 2}
             onClick={() => {
-              saveSetup({ seats: o.seats, level: o.level, teams: o.teams });
+              saveSetup(sanitizeSetup(o));
               onStart({ ...o, seats });
             }}
           />
@@ -106,7 +106,7 @@ export function DogSecretLobby({ s, names, watch, onLeave }: { s: ClientSession;
       onWatch={(on) => s.link.send({ t: 'watching', on })}
       note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
       onLeave={onLeave}
-      onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: 1, level: o.level, rules: { teams: o.teams, mate: o.mate }, ...extrasMessage(o) })}
+      onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: 1, level: o.level, rules: { ...houseRules(o), mate: o.mate }, ...extrasMessage(o) })}
     />
   );
 }
@@ -170,7 +170,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, leaveLab
       />
       {children}
       {dialog === 'settings' && <GameSettingsDialog game="dog" online={host ? 'host' : 'guest'} onClose={() => setDialog(null)} />}
-      {dialog === 'rules' && <DogRules teams={t.teams} onClose={() => setDialog(null)} />}
+      {dialog === 'rules' && <DogRules teams={t.teams} rules={t.rules} onClose={() => setDialog(null)} />}
     </Frame>
   );
 }
