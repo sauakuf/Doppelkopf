@@ -21,7 +21,7 @@ import { RommeBoard } from './RommeBoard';
 import { RommePractice } from './RommePractice';
 import { RommeRulesHelp } from './RommeRulesHelp';
 import { RommeStats, rommeParty } from './RommeStats';
-import { RommeSetup, loadRommeSetup } from './RommeSetup';
+import { RommeSetup, rememberRommeLevel, loadRommeSetup } from './RommeSetup';
 import { type RommeTable, ROMME_MORE_GAMES, loadRommeTable, rommeAct, rommeCanRematch, rommeComputerMove, rommeDelay, rommeNextGame, rommePlayOn, newRommeTable, queueRommeLevel, saveRommeTable } from './romme-table';
 
 const RommeHands = lazyNamed(() => import('./RommeHands'), 'RommeHands');
@@ -92,7 +92,11 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
           onNext={() => setTable(rommeNextGame(table))}
           tips={prefs.tips}
           paused={waiting}
-          onLevel={(p, l) => setTable(queueRommeLevel(table, p, l))}
+          onLevel={(p, l) => {
+            const next = queueRommeLevel(table, p, l);
+            setTable(next);
+            rememberRommeLevel(next);
+          }}
           after={<AfterGame hand={rommeHand(table, 0)} me={0} name={(p) => table.players[p]!.name} onRematch={rommeCanRematch(table) ? () => setTable(rommeNextGame(table, true)) : undefined} />}
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(rommePlayOn(table, n))} />}
         />

@@ -30,7 +30,7 @@ import { bauernNews } from './bauern-news';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus } from './labels';
 import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
-import { BAUERN_LEVEL_LABEL } from './SkatSetup';
+import { BAUERN_LEVEL_LABEL, rememberBauernLevel } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
 import { TipBar, useTip } from '../TipBar';
@@ -74,6 +74,11 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, tips, o
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
+  // Neue Stärke gilt erst ab dem nächsten Geben und bleibt für die nächste Partie.
+  const changeLevel = (l: BauernTable['level']) => {
+    setTable(queueBauernLevel(table, l));
+    rememberBauernLevel(l);
+  };
   useBotLoop(table, waiting, (t) => computerMove('bauernskat', t), (a) => setTable(bauernAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, bauernDelay(t.game) * tempo), (t) => isSlowTable('bauernskat', t));
   useRoundLog(table.history.length, null);
   useLastCard(table, waiting, bauernLastCard, (a) => setTable(bauernAct(table, a)));
@@ -86,8 +91,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, tips, o
       onNext={() => setTable(bauernNextGame(table))}
       deck={deck}
       tips={tips}
-      // Neue Stärke gilt erst ab dem nächsten Geben.
-      opponentTools={<LevelMenu name={BAUERN_BOT_NAME} level={table.level} pending={table.pendingLevel} levels={BAUERN_BOT_LEVELS} labels={BAUERN_LEVEL_LABEL} onPick={(l) => setTable(queueBauernLevel(table, l))} />}
+      opponentTools={<LevelMenu name={BAUERN_BOT_NAME} level={table.level} pending={table.pendingLevel} levels={BAUERN_BOT_LEVELS} labels={BAUERN_LEVEL_LABEL} onPick={changeLevel} />}
       after={<AfterGame hand={bauernHand(table, 0, deck)} me={0} name={() => BAUERN_BOT_NAME} onRematch={bauernCanRematch(table) ? () => setTable(bauernNextGame(table, true)) : undefined} />}
       end={<PlayOnAlone onNew={onNew} onMore={(n) => setTable(bauernPlayOn(table, n))} />}
     />

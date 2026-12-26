@@ -25,7 +25,7 @@ import { StSetup, StSheet } from './StDialogs';
 import { StPractice } from './StPractice';
 import { StRules } from './StRules';
 import { StStats, stParty } from './StStats';
-import { MORE_GAMES, type StTable, loadOptions, loadStTable, newStTable, queueLevel, saveStTable, stAct, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
+import { MORE_GAMES, type StTable, loadOptions, loadStTable, newStTable, queueLevel, rememberLevel, saveStTable, stAct, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
 
 const StHands = lazyNamed(() => import('./StHands'), 'StHands');
 
@@ -141,7 +141,11 @@ function LocalTable({ table, setTable, paused, tempo, tips, onNew, onSheet }: { 
       tips={tips}
       after={<AfterGame hand={stHand(table, 0)} me={0} name={(p) => table.players[p]!.name} onRematch={canRematch(table) ? () => setTable(stNextGame(table, true)) : undefined} />}
       paused={paused}
-      onLevel={matchFinished(table) ? undefined : (p, l) => setTable(queueLevel(table, p, l))}
+      onLevel={matchFinished(table) ? undefined : (p, l) => {
+        const next = queueLevel(table, p, l);
+        setTable(next);
+        rememberLevel(next);
+      }}
       end={
         <>
           <div className="row">

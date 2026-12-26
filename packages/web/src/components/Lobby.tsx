@@ -6,6 +6,7 @@ import { friendsServer } from '../friends';
 import { CARD_GAMES, type CardGame } from '../net/protocol';
 import { FriendsDialog } from './Friends';
 import { tableLink } from '../table-link';
+import { onlineLevel } from '../online-level';
 import { withOwnTag } from '../own-rules';
 import type { OnlineSetup } from '../table-logic';
 import type { OnlineSession } from './Online';
@@ -59,7 +60,7 @@ export function useDokoLobbyChoice() {
   const own = (): DokoLobbyChoice => ({
     seats: 4,
     rounds: 4,
-    level: 'mittel',
+    level: onlineLevel('doppelkopf', BOT_LEVELS),
     style: 'normal',
     winChance: [],
     tips: [],

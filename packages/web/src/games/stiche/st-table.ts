@@ -31,6 +31,7 @@ import { randomBotNames } from '../../bot-names';
 import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
+import { commonLevel } from '../common-level';
 import { newPartyId } from '../party-stats';
 import { type RematchWishes, fresh } from '../rematch';
 import type { TableExtras } from '../table-extras';
@@ -89,6 +90,11 @@ export function sanitizeOptions(raw: unknown): StOptions {
 }
 export const loadOptions = (): StOptions => sanitizeOptions(readJson(SETUP_KEY));
 export const saveOptions = (o: StOptions): void => writeJson(SETUP_KEY, o);
+/** Am Tisch geänderte Stärken auch für die nächste neue Partie merken. Dort gibt es eine für alle: erst, wenn sich alle Computer einig sind. */
+export function rememberLevel(t: StTable): void {
+  const level = commonLevel(t.players.map((p) => (p.computer ? (p.pending ?? p.level) : undefined)));
+  if (level) saveOptions({ ...loadOptions(), level });
+}
 
 /** Neue Partie: erst die Menschen, dann Computer bis `seats`. */
 export function newStTable(humans: readonly string[], o: StOptions, seed = randomSeed()): StTable {

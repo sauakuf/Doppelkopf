@@ -28,7 +28,7 @@ import { GameCardMark } from '../GameCardMark';
 import { KontraBanner } from '../KontraBanner';
 import { kontraPause, useKontra, useTableFeel } from '../table-feel';
 import { useNews } from './news';
-import { type SchafkopfTable, act, botDelay, botJob, canRematch, isSlowJob, lastCard, nextGame, playOn, queueLevel, runBotJob } from './table';
+import { type SchafkopfTable, act, botDelay, botJob, canRematch, isSlowJob, lastCard, nextGame, playOn, queueLevel, rememberLevel, runBotJob } from './table';
 
 const POS = ['bottom', 'left', 'top', 'right'] as const;
 const posOf = (seat: number, me: number) => POS[(seat - me + 4) % 4]!;
@@ -51,9 +51,13 @@ export function SchafkopfScreen({ table, setTable, paused, tempo, ...board }: { 
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   const waiting = paused || (prefs.speech && prefs.speechWait && speaking);
   const apply = (a: GameAction) => setTable(act(table, a));
+  const changeLevel = (s: number, l: SchafkopfLevel) => {
+    setTable(queueLevel(table, s, l));
+    rememberLevel(s, l);
+  };
   useBotLoop(table, waiting, moveOf, apply, (t) => kontraPause(t.game.actions, prefs.blockSeconds, botDelay(t.game) * tempo), slowTable);
   useLastCard(table, waiting, lastCard, apply);
-  return <SchafkopfBoard {...board} paused={paused} table={table} me={0} act={apply} onNext={() => setTable(nextGame(table))} after={<AfterGame hand={schafkopfHand(table, 0, board.deck)} me={0} name={(p) => table.session.players[p]!.name} onRematch={canRematch(table) ? () => setTable(nextGame(table, true)) : undefined} />} onMore={(n) => setTable(playOn(table, n))} onLevel={(s, l) => setTable(queueLevel(table, s, l))} />;
+  return <SchafkopfBoard {...board} paused={paused} table={table} me={0} act={apply} onNext={() => setTable(nextGame(table))} after={<AfterGame hand={schafkopfHand(table, 0, board.deck)} me={0} name={(p) => table.session.players[p]!.name} onRematch={canRematch(table) ? () => setTable(nextGame(table, true)) : undefined} />} onMore={(n) => setTable(playOn(table, n))} onLevel={changeLevel} />;
 }
 
 export interface BoardProps {

@@ -2,7 +2,7 @@
 import { AfterGame } from '../../components/AfterGame';
 import { schafkopfHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
-import type { SchafkopfLevel } from '@doppelkopf/schafkopf-engine';
+import { type SchafkopfLevel, SCHAFKOPF_LEVELS } from '@doppelkopf/schafkopf-engine';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Du, LeaveLobby, LobbyOnly, NotInTurnier, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
@@ -16,6 +16,7 @@ import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { onlineLevel, rememberOnlineLevel } from '../../online-level';
 import { useWatchLog } from '../../erfolge-log';
 import { usePartyStats } from '../PartyStats';
 import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
@@ -37,7 +38,7 @@ function Lobby({ title, s, names, minPlayers, watch, onWatch, note, error, onLea
     useHouseSetup<Start>(
       () => {
         const { rules, rounds } = loadSetup();
-        return { rules, rounds, level: 'mittel' };
+        return { rules, rounds, level: onlineLevel('schafkopf', SCHAFKOPF_LEVELS) };
       },
       (h) => ({ rules: sanitizeRules(h.rules), rounds: sanitizeRounds(h.rounds), level: sanitizeLevel(h.level), ...extrasFrom(h) }),
     ),
@@ -79,7 +80,7 @@ function Lobby({ title, s, names, minPlayers, watch, onWatch, note, error, onLea
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
           <LeaveLobby onLeave={onLeave} />
-          <StartButton disabled={names.length < minPlayers} onClick={() => onStart(o)} />
+          <StartButton disabled={names.length < minPlayers} onStart={() => rememberOnlineLevel('schafkopf', o.level)} onClick={() => onStart(o)} />
         </div>
         {names.length < minPlayers && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
