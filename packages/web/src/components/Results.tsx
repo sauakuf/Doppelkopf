@@ -317,6 +317,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
           </div>
           <TrickTableAcross tricks={tricks!} human={human} name={name} better={better} />
         </section>
+        {below}
         <div className="row end sticky-foot">
           {note && <p className="small">{note}</p>}
           {replayButton}
