@@ -382,7 +382,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             <div
               key={banner.key}
               // Liegt gerade eine Entscheidung offen (Vorbehalt, Armut), rückt die Einblendung nach oben, damit sie nichts verdeckt.
-              className={`banner ${banner.party} i${banner.intensity}${actor === h && g.phase !== 'playing' && g.phase !== 'finished' || summary.open ? ' high' : ''}`}
+              // Eine Ansage bei offener Übersicht der Vorbehalte steht knapp darunter, längere Hinweise darüber.
+              className={`banner ${banner.party} i${banner.intensity}${
+                actor === h && g.phase !== 'playing' && g.phase !== 'finished' ? ' high' : !summary.open ? '' : banner.party === 're' || banner.party === 'kontra' ? ' low' : ' high'
+              }`}
               aria-hidden="true"
             >
               {banner.pig && <PigFlash level={banner.pig} />}
