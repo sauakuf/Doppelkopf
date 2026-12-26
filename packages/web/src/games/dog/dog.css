@@ -70,6 +70,12 @@
 .dog-cards th, .dog-cards td { padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
 .dog-cards th { min-width: 5.5em; }
 
+/* Tutorial: Lektion, Aufgabe und „Weiter“ untereinander über der Hand. */
+.dog-lesson { display: grid; gap: 6px; margin: 0 0 8px; max-width: none; }
+.dog-lesson select { justify-self: start; max-width: 100%; }
+.dog-lesson button { justify-self: end; }
+.dog-lesson.right { border-left-color: #3f9b52; }
+
 /* Handy hochkant */
 @media (max-width: 760px) {
   .table.dog, [data-cards] .table.dog { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'players' 'mid' 'side' 'me'; grid-template-rows: auto auto auto 1fr; gap: 8px; height: auto; min-height: 0; }
@@ -87,6 +93,8 @@
   .dog-ranks button { min-width: 0; width: calc((100% - 18px) / 7); min-height: 40px; }
   /* Beim Joker brauchen die Werte den Platz, damit die Hand sichtbar bleibt. */
   .dog:has(.dog-ranks) :is(.dog-side, .tipbar) { display: none; }
+  /* Im Tutorial zählen Brett, Aufgabe und Hand; die Namen stehen in der Aufgabe. */
+  .dog.practice :is(.dog-players, .dog-side) { display: none; }
 }
 /* Handy quer */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -95,7 +103,7 @@
   .dog-players { flex-flow: row wrap; gap: 3px; }
   .dog-players .seatinfo { flex: 1 1 calc(50% - 4px); max-width: calc(50% - 2px); padding: 1px 6px; gap: 4px; font-size: 0.75rem; }
   .dog-players .tricks { font-size: 0.75rem; }
-  .dog-log, .dog:has(.dog-ranks) .tipbar { display: none; }
+  .dog-log, .dog:has(.dog-ranks) .tipbar, .dog.practice :is(.dog-players, .dog-side) { display: none; }
   .dog-players .seatinfo .badge { padding: 0 3px; font-size: 0.625rem; }
   .dog-last { font-size: 0.8125rem; line-height: 1.2; }
   .dog-last-card { width: 24px; }
