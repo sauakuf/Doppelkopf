@@ -1,7 +1,7 @@
 import { createRng, pick } from '@doppelkopf/core';
 import { type Card, cardId, createDeck, distinctFaces, eyes, parseCardId, sameFace } from './cards.js';
 import { applyAction, bonnCard, bonnOpen, createGame, checkAnnouncement, currentWinningPlayIndex, legalAnnouncements, legalPlays, legalReservations, pigActivation, trumpScheme } from './game.js';
-import { EXACT_TRICKS, type PimcOptions, gameEstimate, openHandsChoose, openPlayoutEyes, partyWinChance, pimcChoose, pimcScores, sampleDeals, soloEstimate, unseenCards } from './pimc.js';
+import { EXACT_TRICKS, type PimcOptions, type Slips, gameEstimate, openHandsChoose, openPlayoutSamples, partyWinChance, pimcChoose, pimcScores, sampleDeals, soloEstimate, unseenCards } from './pimc.js';
 import { type SoloKind, cardPower, isKaroAss, isKreuzDame, isTrump, trumpIndex } from './rules.js';
 import { pflichtCost, realNormalPoints, realSoloPoints } from './solo-choice.js';
 import { soloForced, soloValue } from './solo-value.js';
@@ -59,7 +59,7 @@ export function botAction(state: GameState, seat: Seat, level: BotLevel = 'mitte
     case 'playing': {
       if (state.turn !== seat) return null;
       // Gott schummelt: kennt alle Hände (auch die Schweine).
-      if (level === 'gott') return gottPlay(state, seat);
+      if (level === 'gott') return gottPlay(state, seat, rng);
       // Nur Tischwissen: fremde Schweine zählen erst, wenn sie gelegt wurden.
       const view = visibleSchweine(state, seat);
       const ann = chooseAnnouncement(view, seat, level, rng);
@@ -610,30 +610,41 @@ const GOTT_TUNING = {
   depth: 4,
   /** Die letzten Stiche genau rechnen. */
   exactTricks: 5,
-  /** Re/Kontra bzw. Absage, wenn offene Probespiele so viele Augen über der Grenze ergeben. */
-  annMargin: 20,
+  /**
+   * Fehler in allen Probespielen, bei Karten wie bei Ansagen. Ohne sie verlief jedes Probespiel gleich und perfekt nach
+   * der Faustregel: Gott spielte den Fuchs vor und sagte „keine 60“ ohne jede Chance an (till). An 479 Spielen geeicht.
+   */
+  slips: { chance: 0.2, strong: 0.5 } as Slips,
+  /** So viele Probespiele je Ansage, und in welchem Anteil davon Re/Kontra bzw. eine Absage aufgehen muss. */
+  annSamples: 100,
+  annWin: 0.7,
+  absageWin: 0.9,
 };
 
-function gottPlay(state: GameState, seat: Seat): GameAction {
-  const ann = gottAnnouncement(state, seat);
+function gottPlay(state: GameState, seat: Seat, rng: () => number): GameAction {
+  const ann = gottAnnouncement(state, seat, rng);
   if (ann) return ann;
   const faces = distinctFaces(legalPlays(state));
-  const { iters, depth, exactTricks } = GOTT_TUNING;
-  const card = faces.length === 1 ? faces[0]! : openHandsChoose(state, seat, faces, iters, depth, { special: BOT_TUNING.special, exactTricks });
+  const { iters, depth, exactTricks, slips } = GOTT_TUNING;
+  const card = faces.length === 1 ? faces[0]! : openHandsChoose(state, seat, faces, iters, depth, { special: BOT_TUNING.special, exactTricks }, { ...slips, rng });
   return { type: 'play', seat, card: cardId(card) };
 }
 
-/** Gott sagt an, wenn das Spiel mit offenen Karten klar ausgeht: Re/Kontra im letzten Moment, Absagen sofort. */
-function gottAnnouncement(state: GameState, seat: Seat): GameAction | null {
+/** Gott sagt an, wenn es in fast allen offenen Probespielen aufgeht: Re/Kontra im letzten Moment, Absagen sofort. */
+function gottAnnouncement(state: GameState, seat: Seat, rng: () => number): GameAction | null {
   const party = state.parties[seat];
   if (!party || !BOT_TUNING.announce) return null;
   const legal = legalAnnouncements(state, seat);
-  if (!legal.length) return null;
-  const eyesNow = openPlayoutEyes(state, seat);
-  const m = GOTT_TUNING.annMargin;
-  const goal = party === 're' ? 121 : 120;
-  if (legal.includes('re-kontra') && eyesNow >= goal + m && !kontraLegalAfterNextCard(state, seat)) return { type: 'announce', seat, level: 're-kontra' };
-  return absage(legal, seat, eyesNow - m);
+  const basic = legal.includes('re-kontra') && !kontraLegalAfterNextCard(state, seat);
+  // Solange die zweite Pik Dame die Parteien noch ändern kann („Bonn spezial“), ist keine Absage sicher.
+  const further = !bonnOpen(state) && legal.some((l) => l !== 're-kontra');
+  if (!basic && !further) return null;
+  const { annSamples, annWin, absageWin, slips } = GOTT_TUNING;
+  const ends = openPlayoutSamples(state, seat, annSamples, slips, rng).sort((a, b) => b - a);
+  // So viele Augen hat die Partei in diesem Anteil der Probespiele mindestens.
+  const sureEyes = (share: number) => ends[Math.ceil(share * ends.length) - 1]!;
+  if (basic && sureEyes(annWin) >= (party === 're' ? 121 : 120)) return { type: 'announce', seat, level: 're-kontra' };
+  return further ? absage(legal, seat, sureEyes(absageWin)) : null;
 }
 
 /**
