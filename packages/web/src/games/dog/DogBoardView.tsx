@@ -1,6 +1,6 @@
-/** Das Brett als Zeichnung (SVG) mit Figuren, Spur des letzten Zuges und antippbaren Figuren und Feldern. */
-import { type KeyboardEvent, type MouseEvent, useMemo } from 'react';
-import { type Point, geometry, isStartCell, pathCells, pointOf } from './board';
+/** Das Brett als Zeichnung (SVG), schräg von oben, mit stehenden Figuren, Spur des letzten Zuges und antippbaren Figuren und Feldern. */
+import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useMemo, useRef } from 'react';
+import { type Point, LEG, PAWN_HEIGHT, TILT, geometry, isStartCell, pathCells, pointOf } from './board';
 import { type Hop, type PawnRef, HOME, inGoal, spacing, toStart, trackLength } from './engine';
 
 /** Zeichen je Platz: So sind die Farben auch ohne Farbsehen zu unterscheiden. */
@@ -13,26 +13,65 @@ const SHAPES = [
   'M0 -.27L.07 -.09L.26 -.08L.11 .04L.16 .22L0 .12L-.16 .22L-.11 .04L-.26 -.08L-.07 -.09Z',
 ];
 
-/** Figur von oben, auch als Zeichen neben dem Namen. */
-function PawnShape({ seat }: { seat: number }) {
-  return (
-    <>
-      <circle r=".43" className={`dog-pawn-body s${seat}`} />
-      <path d={SHAPES[seat]} className={`dog-pawn-mark s${seat}`} />
-    </>
-  );
-}
+/** Zeichen des Platzes auf seiner Farbe, neben dem Namen und als Kopf der Figur. */
+const Disc = ({ seat, r = 0.43 }: { seat: number; r?: number }) => (
+  <>
+    <circle r={r} className={`dog-pawn-body s${seat}`} />
+    <path d={SHAPES[seat]} className={`dog-pawn-mark s${seat}`} />
+  </>
+);
 export const SeatIcon = ({ seat }: { seat: number }) => (
   <svg className="dog-icon" viewBox="-.5 -.5 1 1" aria-hidden="true">
-    <PawnShape seat={seat} />
+    <Disc seat={seat} />
   </svg>
 );
+
+const HEAD = 0.37;
+/** Stehende Figur, mit dem Fuß auf (0, 0). Der Kopf zeigt das Zeichen des Platzes. */
+const Pawn = ({ seat }: { seat: number }) => (
+  <>
+    <ellipse className="dog-shadow" cx=".1" cy=".06" rx=".5" ry=".34" />
+    <path className={`dog-pawn-body s${seat}`} d="M-.4 0C-.4 -.2 -.2 -.3 -.15 -.62H.15C.2 -.3 .4 -.2 .4 0A.4 .28 0 0 1 -.4 0Z" />
+    <path className="dog-pawn-shade" d="M.04 -.6H.15C.2 -.3 .4 -.2 .4 0A.4 .28 0 0 1 .06 .277C.2 .1 .06 -.3 .04 -.6Z" />
+    <g transform={`translate(0 ${HEAD - PAWN_HEIGHT})`}>
+      <Disc seat={seat} r={HEAD} />
+      <path className="dog-pawn-light" d="M-.27 -.1A.29 .29 0 0 1 -.06 -.28" />
+    </g>
+  </>
+);
+
+/** Feld auf dem schräg liegenden Brett. */
+const Cell = ({ p, r, className }: { p: Point; r: number; className: string }) => <ellipse cx={p.x} cy={p.y} rx={r} ry={r * TILT} className={className} />;
+
+/** Dreieck zum Herauskommen, in Zugrichtung; dasselbe steht auf den Karten, die eine Figur herausbringen. */
+function StartMark({ from, to, seat }: { from: Point; to: Point; seat: number }) {
+  // Gedreht wird auf dem flachen Brett, danach gestaucht.
+  const turn = (Math.atan2((to.y - from.y) / TILT, to.x - from.x) * 180) / Math.PI;
+  return <path className={`dog-start-mark s${seat}`} transform={`translate(${from.x} ${from.y}) scale(1 ${TILT}) rotate(${turn})`} d="M-.17 -.27L.31 0L-.17 .27Z" />;
+}
+
+/** Lässt Figuren zu ihrem neuen Feld gleiten. Sie sind nach Tiefe sortiert, und umsortierte Elemente verlieren ihre CSS-Übergänge. */
+function useSlide(places: readonly { key: string; p: Point }[]) {
+  const els = useRef(new Map<string, SVGGElement>());
+  const before = useRef(new Map<string, string>());
+  useLayoutEffect(() => {
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    for (const { key, p } of places) {
+      const el = els.current.get(key);
+      const from = before.current.get(key);
+      const to = move(p);
+      if (el && from && from !== to && !still && !el.closest('.noanim')) el.animate?.([{ transform: from }, { transform: to }], { duration: 450, easing: 'ease-in-out' });
+      before.current.set(key, to);
+    }
+  });
+  return (key: string) => (el: SVGGElement | null) => void (el ? els.current.set(key, el) : els.current.delete(key));
+}
 
 export interface Trail extends PawnRef {
   from: number;
   to: number;
   by: number;
-  /** Tausch mit dem Buben: gerade Linie. */
+  /** Tausch zweier Figuren: gerade Linie. */
   swap?: boolean;
 }
 export interface Choice {
@@ -108,23 +147,31 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
     if (near && near.d < 1.3) near.run();
   };
 
-  const all = pawns.flatMap((ps, seat) => ps.map((pos, pawn) => ({ seat, pawn, pos })));
+  // Vordere Figuren verdecken hintere.
+  const all = pawns.flatMap((ps, seat) => ps.map((pos, pawn) => ({ seat, pawn, pos, key: `${seat}-${pawn}`, p: at(seat, pawn, pos) }))).sort((a, b) => a.p.y - b.p.y);
+  const ref = useSlide(all);
   return (
     <svg className="dog-board" viewBox={g.viewBox} style={{ aspectRatio: g.ratio }} role="group" aria-label={`Spielbrett für ${n} Spieler`} onClick={nearest}>
       <polygon className="dog-lane" points={g.track.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')} />
       {g.homes.map((h, seat) => (
         <g key={seat} className={`dog-home s${seat} ${active === seat ? 'active' : ''}`}>
-          <circle cx={h.center.x} cy={h.center.y} r={h.radius} />
+          <Cell p={h.center} r={h.radius} className="dog-kennel" />
           {h.slots.map((p, i) => (
-            <circle key={i} className="dog-slot" cx={p.x} cy={p.y} r=".42" />
+            <Cell key={i} p={p} r={0.42} className="dog-slot" />
           ))}
         </g>
       ))}
       {g.track.map((p, i) => {
-        const start = isStartCell(i, n);
-        return <circle key={i} cx={p.x} cy={p.y} r={start ? 0.48 : 0.4} className={start ? `dog-cell start s${i / spacing(n)}` : 'dog-cell'} />;
+        if (!isStartCell(i, n)) return <Cell key={i} p={p} r={0.4} className={`dog-cell ${i % LEG ? '' : 'corner'}`} />;
+        const seat = i / spacing(n);
+        return (
+          <g key={i}>
+            <Cell p={p} r={0.52} className={`dog-cell start s${seat}`} />
+            <StartMark from={p} to={g.track[i + 1]!} seat={seat} />
+          </g>
+        );
       })}
-      {g.goals.map((cells, seat) => cells.map((p, i) => <circle key={`${seat}-${i}`} cx={p.x} cy={p.y} r=".4" className={`dog-cell goal s${seat}`} />))}
+      {g.goals.map((cells, seat) => cells.map((p, i) => <Cell key={`${seat}-${i}`} p={p} r={0.4} className={`dog-cell goal s${seat}`} />))}
       {trails.map((t, i) => (
         <polyline key={i} className={`dog-trail s${t.seat}`} points={line(t)} />
       ))}
@@ -136,21 +183,22 @@ export function DogBoardView({ names, pawns, pov, active, choices, picked, onPic
         const text = `${x.seat === pov ? 'Deine Figur' : `Figur von ${names[x.seat]}`} ${placeText(x.pos, x.seat, n)}`;
         return (
           <g
-            key={`${x.seat}-${x.pawn}`}
+            key={x.key}
+            ref={ref(x.key)}
             className={`dog-pawn ${choice ? 'can' : ''} ${same(picked, x) ? 'picked' : ''}`}
-            style={{ transform: move(at(x.seat, x.pawn, x.pos)) }}
+            style={{ transform: move(x.p) }}
             data-seat={x.seat}
             {...(choice ? { ...press(() => onPick(x)), 'aria-pressed': same(picked, x), 'aria-label': `${text}${choice.label}` } : { role: 'img', 'aria-label': text })}
           >
-            {choice && <circle className="dog-ring" r=".56" />}
-            <PawnShape seat={x.seat} />
+            {choice && <ellipse className="dog-ring" rx=".6" ry=".48" />}
+            <Pawn seat={x.seat} />
           </g>
         );
       })}
       {targets.map(({ hop, label }) => (
         <g key={`${hop.seat}-${hop.pawn}-${hop.to}`} className="dog-target" style={{ transform: move(at(hop.seat, hop.pawn, hop.to)) }} aria-label={label} {...press(() => onTarget(hop))}>
           <circle className="dog-hitbox" r=".62" />
-          <circle className="dog-target-dot" r=".45" />
+          <ellipse className="dog-target-dot" rx=".47" ry=".4" />
           <text textAnchor="middle" dominantBaseline="central">
             {hop.by || '↑'}
           </text>

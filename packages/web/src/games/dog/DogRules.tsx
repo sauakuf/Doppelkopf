@@ -3,10 +3,10 @@ import { Dialog } from '../../components/Dialog';
 import { DogCard } from './DogCard';
 
 const CARDS: readonly [name: string, text: string, picture: string][] = [
-  ['Ass', 'eine Figur herausbringen, oder 1 oder 11 vor', 'herz-A'],
-  ['König', 'eine Figur herausbringen oder 13 vor', 'herz-K'],
-  ['Dame', '12 vor', 'herz-D'],
-  ['Bube', 'eine eigene Figur mit einer fremden tauschen', 'herz-B'],
+  ['1/11', 'eine Figur herausbringen, oder 1 oder 11 vor', 'herz-A'],
+  ['13', 'eine Figur herausbringen oder 13 vor', 'herz-K'],
+  ['12', '12 vor', 'herz-D'],
+  ['Tauschkarte', 'eine eigene Figur mit einer fremden tauschen', 'herz-B'],
   ['7', '7 Felder, auch auf mehrere Figuren verteilt; wer überholt wird, muss heim', 'herz-7'],
   ['4', '4 vor oder 4 zurück', 'herz-4'],
   ['2, 3, 5, 6, 8, 9, 10', 'so viele Felder vor', 'herz-5'],
@@ -43,11 +43,11 @@ export function DogRulesText({ teams }: { teams: boolean }) {
       <h3 className="sub">Auf dem Brett</h3>
       <ul>
         <li>Wer genau auf eine andere Figur trifft, schickt sie heim, auch eigene{teams ? ' und die des Partners' : ''}.</li>
-        <li>Auf dem <b>eigenen Startfeld</b> ist eine Figur geschützt. Niemand kommt an ihr vorbei, auch die eigenen nicht.</li>
+        <li>Auf dem <b>eigenen Startfeld</b> mit dem Dreieck ist eine Figur geschützt. Niemand kommt an ihr vorbei, auch die eigenen nicht.</li>
         <li>Ins Ziel geht es vorwärts über den eigenen Start und nur mit genau passender Zahl. Direkt vom Startfeld aus geht es nicht hinein, aber zum Beispiel nach einer 4 zurück.</li>
         <li>Im Ziel wird niemand übersprungen, geschlagen oder getauscht.</li>
         <li>Die 7 muss ganz aufgehen. Sie schickt alle heim, die sie überholt, auch eigene Figuren.</li>
-        <li>Der Bube tauscht nicht mit Figuren im Zwinger, im Ziel oder auf ihrem eigenen Start.</li>
+        <li>Die Tauschkarte tauscht nicht mit Figuren im Zwinger, im Ziel oder auf ihrem eigenen Start.</li>
       </ul>
       {teams && <p>Sind deine vier Figuren im Ziel, ziehst du für deinen Partner weiter. Das Paar gewinnt, wenn alle acht im Ziel sind.</p>}
     </>

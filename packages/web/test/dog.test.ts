@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@doppelkopf/skat-engine';
 import { botAction, mixUnknown } from '../src/games/dog/bot';
+import { type Point, LEG, TILT, geometry } from '../src/games/dog/board';
 import {
   type Action,
   type DogState,
@@ -287,5 +288,33 @@ describe('Dog: Computer', () => {
     const s = table([[L4 + 3, L4 + 2, L4 + 1, 62], none, [L4, L4 + 1, L4 + 2, L4 + 3], none], ['herz-3', 'pik-9']);
     const a = botAction(s, 0, 'schwer', createRng(1)) as Extract<Action, { type: 'play' }>;
     expect(applyAction(s, a).winners).toEqual([0, 2]);
+  });
+});
+
+describe('Dog: Zeichnung des Bretts', () => {
+  // Zurück auf das flache Brett, ohne die Stauchung durch den schrägen Blick.
+  const flat = (p: Point) => ({ x: p.x, y: p.y / TILT });
+  const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  it.each([2, 3, 4, 5, 6])('%i Spieler: gleiche Abstände, die Bahn knickt genau alle vier Felder, nichts überlappt', (n) => {
+    const each = n === 4 || n === 6 ? 4 : 5;
+    const g = geometry(n, each);
+    const track = g.track.map(flat);
+    const L = track.length;
+    expect(L).toBe(trackLength(n));
+    track.forEach((p, i) => {
+      const [a, b] = [track[(i + L - 1) % L]!, track[(i + 1) % L]!];
+      expect(dist(p, b)).toBeCloseTo(1, 5);
+      const bend = Math.abs((p.x - a.x) * (b.y - p.y) - (p.y - a.y) * (b.x - p.x));
+      if (i % LEG) expect(bend, `Feld ${i}`).toBeCloseTo(0, 5);
+      else expect(bend, `Feld ${i}`).toBeGreaterThan(0.1);
+    });
+    const cells = [...track, ...g.goals.flat().map(flat)];
+    cells.forEach((p, i) => cells.slice(0, i).forEach((q) => expect(dist(p, q)).toBeGreaterThan(0.9)));
+    const homes = g.homes.map((h) => ({ c: flat(h.center), r: h.radius }));
+    homes.forEach((h, i) => {
+      for (const p of cells) expect(dist(p, h.c)).toBeGreaterThan(h.r + 0.45);
+      homes.slice(0, i).forEach((o) => expect(dist(o.c, h.c)).toBeGreaterThan(o.r + h.r));
+    });
   });
 });

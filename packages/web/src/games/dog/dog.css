@@ -10,18 +10,22 @@
 }
 .dog .s0 { --c: var(--d0); } .dog .s1 { --c: var(--d1); } .dog .s2 { --c: var(--d2); } .dog .s3 { --c: var(--d3); } .dog .s4 { --c: var(--d4); } .dog .s5 { --c: var(--d5); }
 .dog-mid { grid-area: mid; display: flex; align-items: flex-start; justify-content: center; }
-.dog-board { display: block; width: 100%; max-height: calc(100dvh - 100px); padding: 6px; border-radius: 24px; background: #ecd9b0; box-shadow: inset 0 0 0 3px #b98f52, 0 4px 16px rgba(0, 0, 0, 0.35); touch-action: manipulation; user-select: none; }
+.dog-board { display: block; width: 100%; max-height: calc(100dvh - 100px); padding: 6px; border-radius: 24px; background: #ecd9b0; box-shadow: inset 0 0 0 3px #b98f52, 0 7px 0 #94703b, 0 12px 18px rgba(0, 0, 0, 0.35); touch-action: manipulation; user-select: none; }
 .dog-lane { fill: #f7ecd2; stroke: #c9a66b; stroke-width: 0.12; stroke-linejoin: round; }
 .dog-cell { fill: #fffaf0; stroke: #8a6a3a; stroke-width: 0.06; }
-.dog-cell.start { fill: color-mix(in srgb, var(--c) 45%, #fffaf0); stroke: var(--c); stroke-width: 0.14; }
+.dog-cell.corner { fill: #f0d9a3; stroke-width: 0.09; }
+.dog-start-mark { fill: var(--c); stroke: #fffaf0; stroke-width: 0.05; stroke-linejoin: round; }
+.dog-cell.start { fill: color-mix(in srgb, var(--c) 18%, #fffaf0); stroke: var(--c); stroke-width: 0.14; }
 .dog-cell.goal { fill: color-mix(in srgb, var(--c) 28%, #fffaf0); stroke: var(--c); stroke-width: 0.1; }
-.dog-home > circle:first-child { fill: color-mix(in srgb, var(--c) 22%, #f7ecd2); stroke: var(--c); stroke-width: 0.1; }
-.dog-home.active > circle:first-child { stroke-width: 0.28; }
+.dog-kennel { fill: color-mix(in srgb, var(--c) 22%, #f7ecd2); stroke: var(--c); stroke-width: 0.1; }
+.dog-home.active > .dog-kennel { stroke-width: 0.28; }
 .dog-slot { fill: #fffaf0; stroke: var(--c); stroke-width: 0.05; }
 .dog-pawn-body { fill: var(--c); stroke: #fff; stroke-width: 0.07; }
 .dog-pawn-mark { fill: #fff; }
 .dog-pawn-mark.s3 { fill: #1d150a; }
-.dog-pawn { transition: transform 0.45s ease-in-out; filter: drop-shadow(0 0.05px 0.06px rgba(0, 0, 0, 0.6)); }
+.dog-shadow { fill: rgba(40, 24, 8, 0.3); }
+.dog-pawn-shade { fill: rgba(0, 0, 0, 0.22); }
+.dog-pawn-light { fill: none; stroke: rgba(255, 255, 255, 0.6); stroke-width: 0.05; stroke-linecap: round; }
 .dog-pawn.can, .dog-target { cursor: pointer; outline: none; }
 .dog-ring { fill: none; stroke: #1d150a; stroke-width: 0.1; stroke-dasharray: 0.2 0.12; }
 .dog-pawn.picked .dog-ring { stroke-dasharray: none; stroke-width: 0.16; }
@@ -32,8 +36,6 @@
 :is(.dog-pawn.can, .dog-target):focus-visible :is(.dog-ring, .dog-target-dot) { stroke: #d6006c; stroke-width: 0.2; stroke-dasharray: none; }
 .dog-trail { fill: none; stroke: var(--c); stroke-width: 0.26; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
 .dog-trail.hint { stroke: #1d150a; stroke-width: 0.14; stroke-dasharray: 0.25 0.25; opacity: 0.9; }
-.noanim .dog-pawn { transition: none; }
-@media (prefers-reduced-motion: reduce) { .dog-pawn { transition: none; } }
 
 .dog-icon { flex: none; width: 1.35em; height: 1.35em; vertical-align: -0.3em; }
 .dog-players { grid-area: players; display: flex; flex-direction: column; gap: 6px; }
