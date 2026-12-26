@@ -15,12 +15,14 @@ import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
 import { GameSettingsDialog } from '../GameSettingsDialog';
+import { usePartyStats } from '../PartyStats';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
 import { Frame } from './DogApp';
 import { DogBoard } from './DogBoard';
 import { DogRules } from './DogRules';
 import { SetupFields } from './DogSetup';
+import { DogStats, dogParty } from './DogStats';
 import type { Action } from './engine';
 import { BOT_MATE, DogHostCore, type OnlineDog, type OnlineSetup, mateOf, newOnlineDog, onlineSetup, participants, seatOf } from './online';
 import { loadSetup, saveSetup } from './table';
@@ -123,10 +125,11 @@ export function DogOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => v
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer); `waiting`: auf wen die nächste Partie noch wartet. */
 function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, leaveLabel, onLeave, onReload, host = false, children }: { host?: boolean; t: OnlineDog; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: Action) => void; onNext: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
-  const [dialog, setDialog] = useState<null | 'rules' | 'settings'>(null);
+  const [dialog, setDialog] = useState<null | 'rules' | 'settings' | 'stats'>(null);
   const over = t.phase === 'finished';
   const people = participants(t);
   useWatchLog(over ? t.no : t.no - 1, me < 0);
+  usePartyStats('dog', me >= 0 ? dogParty(t, seatOf(t, me)) : null, true);
   const waits = ready.includes(me) && waiting.length > 0;
   return (
     <Frame
@@ -145,6 +148,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, leaveLab
       menu={
         <>
           <button onClick={() => setDialog('settings')}>Einstellungen</button>
+          <button onClick={() => setDialog('stats')}>Statistik</button>
           <button onClick={() => setDialog('rules')}>Regeln lernen</button>
           {watch.menu}
           <button onClick={onLeave}>{leaveLabel}</button>
@@ -170,6 +174,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, leaveLab
       />
       {children}
       {dialog === 'settings' && <GameSettingsDialog game="dog" online={host ? 'host' : 'guest'} onClose={() => setDialog(null)} />}
+      {dialog === 'stats' && <DogStats onClose={() => setDialog(null)} />}
       {dialog === 'rules' && <DogRules teams={t.teams} onClose={() => setDialog(null)} />}
     </Frame>
   );

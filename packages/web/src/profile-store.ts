@@ -6,7 +6,7 @@
 import { type Account, liga, onAccountChange } from './account';
 import { ERFOLGE, type ErfolgeData, reached } from './erfolge';
 import { erfolgeAccount, onErfolgeSynced } from './erfolge-store';
-import { ME, addTally, loadParties, type Tally } from './games/party-stats';
+import { ME, addTally, loadParties, type StatGame, type Tally } from './games/party-stats';
 import { loadSkatArchive, loadSkatRatings, skatStats } from './games/skat/skat-stats';
 import { loadRatings } from './persist';
 import { type FormPoint, type OwnProfile, type OwnedCard, type ProfileList, type ProfileLook, type PublicProfile, type Ranks, type Stats, DEFAULT_LOOK, FORM_MAX, cleanLook, cleanStats, statsSince } from './profile';
@@ -64,21 +64,21 @@ function skatOwn(): Stats[keyof Stats] {
   return { tally, form: latest(form) };
 }
 
-function partyOwn(game: 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen' | 'romme'): Stats[keyof Stats] {
+function partyOwn(game: StatGame): Stats[keyof Stats] {
   let tally: Tally = {};
   const form: FormPoint[] = [];
   for (const p of loadParties(game)) {
     const mine = p.tally[p.keys.indexOf(ME)];
     if (!mine) continue;
     tally = addTally(tally, mine);
-    if (p.done) form.push([Date.parse(p.t), game === 'maumau' || game === 'schwimmen' || game === 'romme' ? (mine.erster ? 1 : -1) : (mine.punkte ?? 0)]);
+    if (p.done) form.push([Date.parse(p.t), game === 'maumau' || game === 'schwimmen' || game === 'romme' || game === 'dog' ? (mine.erster ? 1 : -1) : (mine.punkte ?? 0)]);
   }
   return { tally, form: latest(form) };
 }
 
 /** Alles, was dieses Gerät aufgezeichnet hat. */
 export const deviceStats = (): Stats =>
-  cleanStats({ doppelkopf: dokoStats(), skat: skatOwn(), schafkopf: partyOwn('schafkopf'), maumau: partyOwn('maumau'), stiche: partyOwn('stiche'), schwimmen: partyOwn('schwimmen'), romme: partyOwn('romme') });
+  cleanStats({ doppelkopf: dokoStats(), skat: skatOwn(), schafkopf: partyOwn('schafkopf'), maumau: partyOwn('maumau'), stiche: partyOwn('stiche'), schwimmen: partyOwn('schwimmen'), romme: partyOwn('romme'), dog: partyOwn('dog') });
 
 const localRanks = (): Ranks => ({ doppelkopf: loadRatings().ratings[ME], skat: loadSkatRatings().ratings[ME] });
 

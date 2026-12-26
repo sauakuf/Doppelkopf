@@ -6,7 +6,7 @@ import { type Level, LEVELS, PLAYER_RANGE, isTeamGame } from './engine';
 import { DogRulesText } from './DogRules';
 import { type Setup, loadSetup, saveSetup } from './table';
 
-const LEVEL_LABEL: Record<Level, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' };
+export const LEVEL_LABEL: Record<Level, string> = { leicht: 'Einsteiger', mittel: 'Könner', schwer: 'Meister' };
 const BOARD: Record<number, string> = { 2: 'Brett mit vier Armen', 3: 'dreiarmiges Brett', 4: 'Brett mit vier Armen', 5: 'fünfarmiges Brett', 6: 'sechsarmiges Brett' };
 
 /** Die Felder einer Partie; `humans` Plätze sind online schon besetzt. */
