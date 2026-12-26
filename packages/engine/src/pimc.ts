@@ -308,7 +308,7 @@ interface Ctx {
   dulleExceptLast: boolean;
   totalTricks: number;
   opts: PimcOptions;
-  /** Hinweise „a spielt wahrscheinlich mit b“ (nur Normalspiel, nur solange die Parteien offen sind). */
+  /** Hinweise anderer „a spielt wahrscheinlich mit b“ (nur Normalspiel, nur solange die Parteien offen sind). */
   signals: { a: Seat; b: Seat }[];
   /** Was `seat` durch die Armut über die Karten der anderen weiß (nur im Spiel mit Armut). */
   armut: ArmutKnowledge | null;
@@ -426,7 +426,8 @@ function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
       }
     }
   }
-  const signals = opts.signals && !state.bonn && (!c || c.type === 'normal') ? partnerSignals(state) : [];
+  // Eigene Karten verraten einem selbst nichts über den Partner, nur die der anderen (till, Fuchs im 6. Stich).
+  const signals = opts.signals && !state.bonn && (!c || c.type === 'normal') ? partnerSignals(state).filter((g) => g.a !== seat) : [];
   return {
     signals,
     trumpCap,
