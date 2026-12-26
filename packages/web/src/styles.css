@@ -7,6 +7,7 @@ LAYOUT: Tisch füllt den Schirm, Punkte rechts ab 1000px, darunter auf schmalen 
 */
 :root {
   --page: #1d5537;
+  --page-solid: #1d5537;
   --accent: #d8b46a;
   --ink: #f3ead7;
   --muted: #cfc5ab;
@@ -997,8 +998,9 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
  * Zettel-Flächen (Dialoge, Zahnrad-Menü, Tutorial-Seiten, Emoji-Auswahl) sind immer hell, auch auf dunklem Tisch.
  * Die Tischfarben (--ink, --muted, --btn …) gelten dort nicht: Hier werden sie für alles darin auf helle Werte
  * zurückgesetzt, damit kein Baustein im Zettel helle Tisch-Schrift auf hellem Papier bekommt.
+ * Ausnahme: Dialoge mit `.on-table` liegen selbst auf dem Tisch und behalten seine Farben.
  */
-.dialog, .gear-pop, .lesson-page, .emoji-grid {
+.dialog:where(:not(.on-table)), .gear-pop, .lesson-page, .emoji-grid {
   --ink: var(--paper-ink);
   --muted: #5a4f3b;
   --on-ink: #fffaf0;
@@ -1017,7 +1019,7 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
   --on-accent: #fffaf0;
   color-scheme: light;
 }
-[data-profile='farbenblind'] :is(.dialog, .gear-pop, .lesson-page, .emoji-grid) { --re: #a85400; --kontra: #0062a8; --good: #0062a8; --bad: #a85400; }
+[data-profile='farbenblind'] :is(.dialog:where(:not(.on-table)), .gear-pop, .lesson-page, .emoji-grid) { --re: #a85400; --kontra: #0062a8; --good: #0062a8; --bad: #a85400; }
 [data-profile='kontrast'] :is(.dialog, .gear-pop, .lesson-page, .emoji-grid) { --muted: #333; --line: #000; --btn: #fff; --btn-hover: #eee; --accent: #000; --on-accent: #ffd60a; --paper-ink: #000; }
 
 /* Platzhaltertext in Eingabefeldern: Farbe der Umgebung statt Browser-Grau (das auf dunklem Tisch zu schwach ist). */
@@ -1595,17 +1597,21 @@ button.ek-toast:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .sound-row select { min-width: 0; max-width: 55%; }
 .sound-row button { min-height: 40px; padding: 6px 10px; font-size: 0.875rem; }
 
-/* Spielerprofil: Spielerpass auf Filz, Vitrine im Dunkeln, Spielzettel auf Papier. Bei hohem Kontrast stehen alle drei auf Papier. */
-.dialog:has(.pf-pass, .pf-vitrine) { --felt: #1d5537; --well: #113a25; --gold: #d8b46a; }
-.dialog:has(.pf-vitrine) { --felt: #0b1f15; --well: #123324; }
-:root:not([data-profile='kontrast']) .dialog:has(.pf-pass, .pf-vitrine) {
-  --ink: #f3ead7; --paper-ink: #f3ead7; --muted: #cfc5ab; --line: rgba(243, 234, 215, 0.2); --accent: var(--gold); --good: #9be28f; --bad: #ff9b8a;
-  background: var(--felt); color-scheme: dark;
-}
-:root:not([data-profile='kontrast']) .dialog:has(.pf-pass, .pf-vitrine) :is(h2, .pf-vitrine section h3) { color: var(--gold); }
-:root:not([data-profile='kontrast']) .dialog:has(.pf-pass, .pf-vitrine) button { color: var(--ink); border-color: rgba(243, 234, 215, 0.25); background: rgba(243, 234, 215, 0.12); }
-:root:not([data-profile='kontrast']) .dialog:has(.pf-pass, .pf-vitrine) button.primary { color: #1d150a; border-color: var(--gold); background: var(--gold); }
-:root:not([data-profile='kontrast']) .dialog:has(.pf-pass, .pf-vitrine) .sticky-foot { background: var(--felt); border-color: var(--line); }
+/* Dialog auf dem Hintergrund des Spiels, für das Spielerprofil. */
+.dialog.on-table { --paper-ink: var(--ink); background: var(--page); color: var(--ink); }
+.dialog.on-table h2 { color: var(--accent); }
+.dialog.on-table button { color: var(--ink); border-color: var(--line); background: var(--btn); }
+.dialog.on-table button[aria-pressed='true'] { outline-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.dialog.on-table button.primary { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
+.dialog.on-table .plus { color: var(--good); }
+.dialog.on-table .minus { color: var(--bad); }
+.dialog.on-table .sticky-foot { background: var(--page-solid); border-color: var(--line); }
+/* Spielerprofil: Spielerpass, Vitrine und Spielzettel. */
+.dialog.on-table .pf { --well: var(--panel); }
+.dialog.on-table .pf-vitrine section h3 { color: var(--accent); }
+.dialog.on-table .pf-pick button[aria-pressed='true'] { outline-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+/* Die Farben der Seltenheit sind für dunklen Grund gemacht. */
+:root[data-tone='light'] .dialog.on-table .pf-hero p b { color: color-mix(in srgb, var(--r) 45%, var(--ink)); }
 .pf { display: grid; gap: 18px; font-variant-numeric: lining-nums; }
 .pf h3, .pf-others h3 { margin: 0 0 8px; font: 700 1.4375rem/1.05 'Alegreya SC', Georgia, serif; }
 .pf p { margin: 0; }
@@ -1705,6 +1711,16 @@ button.ek-toast:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .pf-pick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px 6px; font-size: 0.875rem; line-height: 1.1; overflow-wrap: anywhere; }
 .pf-pick .ek-emblem { width: 64px; margin: 0; }
 .dialog .pf-pick button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; background: rgba(29, 85, 55, 0.12); font-weight: 700; }
+.pf-recent { margin-top: 18px; }
+.pf-recent p { margin: 0; }
+.dialog.on-table .pf-recent { --well: var(--panel); }
+.pf-recent > button { margin-top: 8px; }
+.dialog:has(.replay-inline) { width: min(760px, 100%); }
+.replay-inline { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+:is(.replay-inline, .hand-report) h3 { margin: 0; font: 700 1.4375rem/1.05 'Alegreya SC', Georgia, serif; }
+.hand-report { margin: 14px 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.hand-report p { margin: 6px 0; }
+.hand-report td { padding-left: 14px; }
 [data-profile='kontrast'] .pf-id { border: 2px solid #000; }
 [data-profile='kontrast'] .pf-id-head { background: #000; color: #ffd60a; }
 

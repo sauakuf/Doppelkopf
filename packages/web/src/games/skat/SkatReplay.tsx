@@ -2,7 +2,7 @@
  * Wiederholung eines Skatspiels: Zug für Zug mit allen Karten offen (das Spiel ist ja vorbei). Grundlage ist
  * der Spielbericht, der jedes Spiel exakt nachspielbar macht.
  */
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { type Card, type GameAction, type GameReport, type GameState, applyAction, cardId, createGame, parseCardId, partnerOf, sortHand } from '@doppelkopf/skat-engine';
 import { Dialog } from '../../components/Dialog';
 import { ReplayControls } from '../../components/ReplayControls';
@@ -66,8 +66,8 @@ const Cards = ({ cards, deck, kind }: { cards: readonly Card[]; deck: SkatDeck; 
   </div>
 );
 
-/** `names` je Sitz (0–2) des Spiels. */
-export function SkatReplay({ report, names, deck, title, onClose }: { report: SkatReplaySource; names: readonly string[]; deck: SkatDeck; title: string; onClose: () => void }) {
+/** `names` je Sitz (0–2) des Spiels; `below` steht unter der Wiederholung. */
+export function SkatReplay({ report, names, deck, title, below, onClose }: { report: SkatReplaySource; names: readonly string[]; deck: SkatDeck; title: string; below?: ReactNode; onClose: () => void }) {
   const states = useMemo(() => {
     try {
       return replayStates(report);
@@ -140,6 +140,7 @@ export function SkatReplay({ report, names, deck, title, onClose }: { report: Sk
         )}
       </div>
       <ReplayControls at={i} last={last} go={go} back={prevTrick} forward={nextTrick} />
+      {below}
       <div className="row end">
         <button onClick={onClose}>Schließen</button>
       </div>

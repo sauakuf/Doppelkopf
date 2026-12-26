@@ -34,9 +34,9 @@ export const COSTLY = 0.2;
  */
 export const REFERENCES: { level: BotLevel; share: number; loss: number }[] = [
   { level: 'profi', share: 0.98, loss: 0.1 },
-  { level: 'schwer', share: 0.89, loss: 0.5 },
-  { level: 'mittel', share: 0.87, loss: 0.7 },
-  { level: 'leicht', share: 0.74, loss: 1.6 },
+  { level: 'schwer', share: 0.87, loss: 0.6 },
+  { level: 'mittel', share: 0.86, loss: 0.7 },
+  { level: 'leicht', share: 0.76, loss: 1.5 },
 ];
 
 /** `moves`: alle Karten mit einer Wahl; `cards`: alle Karten des Spielers. */

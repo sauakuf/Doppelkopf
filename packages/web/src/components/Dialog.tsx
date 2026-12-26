@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
+import { PrefsCtx } from '../prefs-context';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
@@ -6,7 +7,10 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * Modaler Dialog auf einem „Spielzettel“. Mit `onClose` schließt ihn auch die Escape-Taste.
  * Barrierefrei: Der Fokus springt beim Öffnen in den Dialog, bleibt mit Tab darin und kehrt danach zurück.
  */
-export function Dialog({ title, children, wide, onClose }: { title: string; children: React.ReactNode; wide?: boolean; onClose?: () => void }) {
+export function Dialog({ title, children, wide, onTable, onClose }: { title: string; children: React.ReactNode; wide?: boolean; /** Statt auf Papier auf dem Hintergrund des Spiels, in dessen Farben. */ onTable?: boolean; onClose?: () => void }) {
+  // Bei hohem Kontrast bleibt alles auf Papier.
+  const { colorProfile } = useContext(PrefsCtx);
+  const felt = onTable && colorProfile !== 'kontrast';
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!onClose) return;
@@ -39,7 +43,7 @@ export function Dialog({ title, children, wide, onClose }: { title: string; chil
   };
   return (
     <div className="scrim">
-      <div ref={ref} tabIndex={-1} onKeyDown={trap} className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} tabIndex={-1} onKeyDown={trap} className={`dialog ${wide ? 'wide' : ''} ${felt ? 'on-table' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         {children}
       </div>
