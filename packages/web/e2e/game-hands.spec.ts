@@ -78,6 +78,20 @@ for (const g of GAMES)
     await watch.getByRole('button', { name: 'Schließen' }).click();
     await expect(watch).toHaveCount(0);
 
+    // Dasselbe Spiel steht auch im Profil, mit dem Bericht unter der Wiederholung.
+    await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Mein Profil' }).click();
+    const profile = page.getByRole('dialog', { name: 'Mein Profil' });
+    const row = profile.getByRole('region', { name: 'Letzte Spiele' }).locator('.pf-game');
+    await expect(row).toHaveCount(1);
+    await row.click();
+    const game = page.getByRole('dialog', { name: new RegExp(`^${g.name}.* vom`) });
+    await expect(game.getByText('Die Karten sind gegeben.')).toBeVisible();
+    await expect(game.getByRole('region', { name: 'Bericht' }).getByRole('row').first()).toBeVisible();
+    await shot(page, `${g.id}-profil`);
+    await game.getByRole('button', { name: 'Schließen' }).click();
+    await profile.getByRole('button', { name: 'Schließen' }).click();
+
     const save = page.getByRole('button', { name: 'Blatt speichern' });
     await save.click();
     await expect(page.getByText(/Auf diesem Gerät gespeichert/)).toBeVisible();

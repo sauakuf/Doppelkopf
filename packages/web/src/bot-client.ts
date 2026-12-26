@@ -1,4 +1,4 @@
-import { type BotLevel, type ChoiceMove, type GameAction, type GameState, type Seat, botAction, createRng, playsLikeMaster } from '@doppelkopf/engine';
+import { type BotLevel, type ChoiceMove, type GameAction, type GameState, type MasterCompare, type Seat, botAction, compareWithMaster, createRng } from '@doppelkopf/engine';
 import { type BidAdvice, type GameAction as SkatAction, type GameState as SkatState, bidAdvice } from '@doppelkopf/skat-engine';
 import { type SkatBotJob, runSkatBotJob } from './games/skat/skat-table';
 import type { GameAction as SchafkopfAction } from '@doppelkopf/schafkopf-engine';
@@ -11,52 +11,58 @@ import { type Chances, type ChoiceKind, soloChances } from './win-chance';
  * Computerzug berechnen: in einem Web Worker, wenn möglich, sonst direkt (Tests, alte Browser,
  * Umgebungen ohne Worker). Fällt der Worker aus, wird ab dann direkt gerechnet.
  */
-let worker: Worker | null | undefined;
-let nextId = 1;
-const waiting = new Map<number, (a: never) => void>();
+function workerLine() {
+  let worker: Worker | null | undefined;
+  let nextId = 1;
+  const waiting = new Map<number, (a: never) => void>();
 
-function getWorker(): Worker | null {
-  if (worker !== undefined) return worker;
-  try {
-    if (typeof Worker === 'undefined') return (worker = null);
-    worker = new Worker(new URL('./bot-worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; result: unknown }>) => {
-      waiting.get(e.data.id)?.(e.data.result as never);
-      waiting.delete(e.data.id);
-    };
-    worker.onerror = () => fail();
-  } catch {
-    worker = null;
-  }
-  return worker;
-}
-
-function fail() {
-  worker?.terminate();
-  worker = null;
-  for (const [, resolve] of waiting) resolve(undefined as never);
-  waiting.clear();
-}
-
-/**
- * Auftrag an den Worker schicken; ohne Worker, wenn er ausfällt oder nichts liefert, wird `direct` gerechnet.
- * `dropWorker`: Lässt sich der Auftrag nicht verschicken, den Worker ganz aufgeben.
- */
-function viaWorker<T>(message: Record<string, unknown>, direct: () => T, dropWorker = false): Promise<T> {
-  const w = getWorker();
-  if (!w) return Promise.resolve(direct());
-  const id = nextId++;
-  return new Promise((resolve) => {
-    waiting.set(id, (r: T | undefined) => resolve(r === undefined ? direct() : r));
+  function getWorker(): Worker | null {
+    if (worker !== undefined) return worker;
     try {
-      w.postMessage({ id, ...message });
+      if (typeof Worker === 'undefined') return (worker = null);
+      worker = new Worker(new URL('./bot-worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<{ id: number; result: unknown }>) => {
+        waiting.get(e.data.id)?.(e.data.result as never);
+        waiting.delete(e.data.id);
+      };
+      worker.onerror = () => fail();
     } catch {
-      waiting.delete(id);
-      if (dropWorker) fail();
-      resolve(direct());
+      worker = null;
     }
-  });
+    return worker;
+  }
+
+  function fail() {
+    worker?.terminate();
+    worker = null;
+    for (const [, resolve] of waiting) resolve(undefined as never);
+    waiting.clear();
+  }
+
+  /**
+   * Auftrag an den Worker schicken; ohne Worker, wenn er ausfällt oder nichts liefert, wird `direct` gerechnet.
+   * `dropWorker`: Lässt sich der Auftrag nicht verschicken, den Worker ganz aufgeben.
+   */
+  return function viaWorker<T>(message: Record<string, unknown>, direct: () => T, dropWorker = false): Promise<T> {
+    const w = getWorker();
+    if (!w) return Promise.resolve(direct());
+    const id = nextId++;
+    return new Promise((resolve) => {
+      waiting.set(id, (r: T | undefined) => resolve(r === undefined ? direct() : r));
+      try {
+        w.postMessage({ id, ...message });
+      } catch {
+        waiting.delete(id);
+        if (dropWorker) fail();
+        resolve(direct());
+      }
+    });
+  };
 }
+
+const viaWorker = workerLine();
+/** Eigener Worker für die Genauigkeit: Sie rechnet neben dem nächsten Spiel weiter, ohne dass Computerzüge warten. */
+const viaQuietWorker = workerLine();
 
 /** Fehler beim Rechnen ergeben „kein Ergebnis“. */
 function orNull<T>(f: () => T): () => T | null {
@@ -79,14 +85,14 @@ export function computeChances(state: GameState, seat: Seat, kinds: ChoiceKind[]
   return viaWorker({ state, seat, kinds }, orNull(() => soloChances(state, seat, kinds)));
 }
 
-/** Spielbericht: Stellen, an denen eine andere Karte im Schnitt mehr gebracht hätte, und ob ein (oder kein) Solo besser war (im Worker). */
-export function computeReview(state: GameState, seat: Seat): Promise<GameReview | null> {
+/** Spielbericht: fehlende und zu mutige Ansagen, die Armut-Rückgabe und ob ein (oder kein) Solo besser war (im Worker). */
+export function computeReview(state: GameState, seat: Seat): Promise<Omit<GameReview, 'plays'> | null> {
   return viaWorker({ state, seat, review: true }, orNull(() => gameReview(state, seat)));
 }
 
-/** Genauigkeit: Hätte der Computer „Meister“ diese Karte auch gelegt? (im Worker) */
-export function computeLikeMaster(move: ChoiceMove, seat: Seat): Promise<boolean | null> {
-  return viaWorker({ likeMaster: move, seat }, orNull(() => playsLikeMaster(move, seat)));
+/** Genauigkeit: eine gelegte Karte im Vergleich zum Computer „Meister“ (im eigenen Worker). */
+export function computeCompare(move: ChoiceMove, seat: Seat): Promise<MasterCompare | null> {
+  return viaQuietWorker({ compare: move, seat }, orNull(() => compareWithMaster(move, seat)));
 }
 
 /** Computerzug beim Skat (im Worker). */

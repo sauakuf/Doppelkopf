@@ -1,5 +1,5 @@
 /** Ein beendetes Spiel (alle außer Doppelkopf) Zug für Zug ansehen, mit allen Karten offen. */
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { ReplayControls } from '../../components/ReplayControls';
 import { faceSrc } from '../../table-info';
@@ -14,13 +14,14 @@ import type { GameHand, HandKind } from './types';
 type Src = (c: never, deck: SkatDeck) => string;
 const srcOf = (kind: HandKind): Src => (kind === 'romme' ? rommeSrc : kind === 'stiche' ? (c: { suit: string; rank: string }) => faceSrc(`${c.suit}-${c.rank}-1`) : kind === 'schafkopf' ? schafkopfSrc : skatCardSrc);
 
-export function GameReplay({ hand, title = 'Spiel ansehen', onClose }: { hand: GameHand; title?: string; onClose: () => void }) {
-  if (hand.kind !== 'skat') return <Frames hand={hand} title={title} onClose={onClose} />;
+/** `report`: Bericht, der unter der Wiederholung steht. */
+export function GameReplay({ hand, title = 'Spiel ansehen', report, onClose }: { hand: GameHand; title?: string; report?: ReactNode; onClose: () => void }) {
+  if (hand.kind !== 'skat') return <Frames hand={hand} title={title} report={report} onClose={onClose} />;
   const { config, hands, skat } = hand.start as SkatStart;
-  return <SkatReplay report={{ config, initialHands: hands, initialSkat: skat, actions: hand.actions as never }} names={hand.names} deck={hand.deck} title={title} onClose={onClose} />;
+  return <SkatReplay report={{ config, initialHands: hands, initialSkat: skat, actions: hand.actions as never }} names={hand.names} deck={hand.deck} title={title} below={report} onClose={onClose} />;
 }
 
-function Frames({ hand, title, onClose }: { hand: GameHand; title: string; onClose: () => void }) {
+function Frames({ hand, title, report, onClose }: { hand: GameHand; title: string; report?: ReactNode; onClose: () => void }) {
   const frames = useMemo(() => {
     try {
       return replayFrames(hand);
@@ -84,6 +85,7 @@ function Frames({ hand, title, onClose }: { hand: GameHand; title: string; onClo
           ))}
         </div>
       </div>
+      {report}
       <div className="replay-foot sticky-foot">
         <ReplayControls at={i} last={last} go={setI} back={() => jump(-1)} forward={() => jump(1)} unit={hand.kind === 'maumau' || hand.kind === 'schwimmen' || hand.kind === 'romme' ? 'Eigener Zug' : 'Stich'} />
         {close}

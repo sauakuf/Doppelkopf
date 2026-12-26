@@ -138,6 +138,26 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
   und Jahr in der Liga auf dem Server (`server/league.ts`). Anzeige mit Verlaufsdiagramm
   in der Statistik unter „Rangliste“.
 
+### Spielstärke einschätzen
+
+Statistik → „Einschätzung“ (`src/strength.ts`, `components/StrengthView.tsx`): Ab 30 gewerteten Doppelkopf-Spielen (`GAMES_NEEDED`) schätzt man
+sich erst selbst ein, von „Schlechter als Random“ bis „Halbgott“, danach steht daneben, auf welcher Computerstufe man spielt, mit
+Unsicherheit. Grundlage ist die Genauigkeit der letzten 200 Spiele (`accuracyLog`), höchstens bis „Meister“: Der Halbgott kennt alle Karten
+und legt deshalb nur rund 75 % so gut wie der Meister. Noch einmal geht es nach 20 neuen Spielen. Alles bleibt auf dem Gerät.
+
+So oft trifft die Einschätzung genau die richtige Stufe (Random / Einsteiger / Geübt / Könner / Meister; Ziehungen aus 152 bzw. rund 650
+Spielen je Stufe gegen drei „Geübt“, Dezember 2026):
+
+| Spiele | über die Genauigkeit | über den Punktestand |
+| --- | --- | --- |
+| 10 | 94 / 81 / 54 / 64 / 100 % | 67 / 27 / 18 / 9 / 54 % |
+| 30 | 100 / 98 / 67 / 70 / 100 % | 76 / 48 / 31 / 17 / 61 % |
+| 100 | 100 / 100 / 82 / 84 / 100 % | 90 / 78 / 50 / 28 / 68 % |
+| 1000 | alle 100 % | 100 / 100 / 72 / 67 / 93 % |
+
+Mit 30 Spielen liegt die Genauigkeit praktisch nie mehr als eine Stufe daneben. Punkte schwanken je Spiel um etwa ±4, zwischen Geübt und Meister
+liegen aber nur 0,56 ± 0,15 Punkte je Spiel. Ändert sich der Meister, sind die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
+
 ### Einstellbare Regeln (`RuleSet`, Standard in Klammern)
 
 - mit oder ohne Neunen (mit; ohne: 40 Karten, 10 Stiche, Ansagefristen 2 Karten früher)
@@ -331,13 +351,25 @@ in `scripts/profi-results.txt`, Werte dort relativ zu „Schwer“ als Ausgangsp
   0,8 → +0,22, aus → +0,20. Mit nur 80 Stichproben schadet ein starker Rückschluss eher.
 - Re/Kontra nach Gewinnchance aus Probespielen (ab 70 %), entschieden im letzten erlaubten Moment (Kleine Dokoschule).
   Am fertigen Profi mit der alten Faustregel statt dessen: +0,12 statt rund +0,19, die Ansage bringt also etwa +0,07.
+- Mit höchstens fünf Handkarten rechnen die Probespiele genau zu Ende statt mit der schnellen Spielregel (`deepTricks`,
+  dafür 40 Verteilungen, begrenzt durch `deepWork`). Vorher ließ Profi den Fuchs des Partners liegen, obwohl er ihn sicher holen konnte (till,
+  Armut, Stich 8). Ein Profi damit unter drei ohne, gespielt ab dem 8. Stich: +0,066 ± 0,021 Punkte je
+  Spiel (520 Blätter), auf neuen Blättern +0,043 ± 0,021 (600 Blätter). Rechenzeit je Zug mit höchstens fünf Karten
+  im Schnitt 35 statt 27 ms, in 95 % der Fälle unter 0,14 s, einzelne Züge bis gut 2 s (danach noch enger begrenzt).
+- Statt der eigenen Herz 10 in die zweite hinein spielt Profi die Kreuz Dame vor, wenn seine Partei schon offen ist
+  (`queenForDulle`; till, Armut, Stich 4). In 353 Lagen, in denen Profi sonst die Herz 10 gewählt hätte: +0,21 ± 0,09 Punkte
+  gegen Computer, +0,27 ± 0,07 gegen Gegner, die sofort mit der zweiten Herz 10 stechen.
 - Fuchs-Faustregeln aus (Fuchs nur in sichere Stiche, Fuchs schmieren, vorletzter Stich, Fuchs nicht ausspielen): Ein
   Profi ohne sie unter drei mit ihnen holt +0,068 ± 0,020 Punkte je Spiel (`scripts/fuchs-rule-arena.ts`, 600 Blätter).
+- Hinweise auf Partner (`signals`) zählen nur noch aus fremden Karten: Wer selbst eine Zehn in einen Stich gab, hielt
+  dessen Besitzer sonst für seinen Partner (gilt für alle Stufen mit Probespielen). Ein Profi mit dieser Korrektur unter
+  drei ohne: +0,005 ± 0,007 Punkte je Spiel (651 Blätter), also kein messbarer Unterschied in der Spielstärke.
 - Gemessen und wieder ausgebaut, weil ohne Nutzen oder schädlich: Schadensbegrenzung unter 10 % Gewinnchance (till; allein
   +0,08, am fertigen Profi eher schlechter), Risiko nach Lage, Ansage vor dem Ausspielen eines frischen Asses, Absagen
   nach Wahrscheinlichkeit (−0,07; die Probespiele mit offenen Karten sind zu optimistisch), Bewertung nach
-  Spielpunkten, 4 Stiche exakt (+0,01 für 37 % mehr Rechenzeit), Stichproben nach Spielphase, Rückschluss aus fremden Ansagen.
-- Das exakte Endspiel rechnet jetzt mit Alpha-Beta-Schnitt (gleiches Ergebnis, viel weniger Knoten); `trumpIndex` nutzt
+  Spielpunkten, Stichproben nach Spielphase, Rückschluss aus fremden Ansagen.
+- Das exakte Endspiel (`endgame.ts`) rechnet mit Alpha-Beta-Schnitt, Bitmasken und gemerkten Stellungen (gleiches
+  Ergebnis wie einfaches Minimax, bei fünf Stichen rund 15-mal so schnell wie zuvor); `trumpIndex` nutzt
   eine Nachschlagetabelle (Probespiele rund 10 % schneller). Beides gilt für alle Stufen und ändert keinen Zug.
 
 Ergebnis (Endeinstellung, auf neuen, beim Abstimmen nicht benutzten Blättern): Profi gegen Schwer **+0,26 ± 0,02** Punkte
@@ -474,8 +506,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   die abgegebenen Trümpfe beim Mitnehmer und die zurückgegebenen Karten beim Armen (`armutSwap`).
 - Hilfen gegen Computer: „💡 Tipp“ (Einstellung „Tipp-Knopf“, Standard aus; einmal oder „Immer“, rechnet wie „Schwer“
   nur mit Tischwissen), „↶ Karte zurücknehmen“ solange der Stich offen ist (`undoLastPlay`, Regel `undoAllowed`),
-  am Spielende „Was hätte ich besser spielen können?“ (`reviewPlays` in der Engine, bis zu drei
-  teure Karten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
+  am Spielende „Was hätte ich besser spielen können?“ (teure Karten aus der Genauigkeit, siehe unten; `reviewReservation`: ob ein, ein anderes oder kein Solo im Schnitt klar mehr Spielpunkte gebracht hätte,
   geschätzt nur mit dem eigenen Blatt; `reviewArmutReturn`: ob bei einer mitgenommenen Armut die Rückgabe der starken
   Computer, also möglichst frei werden, klar besser gewesen wäre). Gemessen mit `scripts/armut-review.ts` an 250
   schlechteren Rückgaben, ausgespielt von „Mittel“: Ab 20 Augen-Wert Vorsprung (die Schwelle) brachte der Vorschlag
@@ -485,9 +516,18 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   `scripts/announce-review.ts` an 390 Blättern, ausgespielt von „Mittel“: Bei Re und Kontra gingen Schätzungen unter 50 % nur in
   29 % der Fälle auf (rund −0,4 Punkte), ab 70 % in 70 bis 91 % (+0,4 bis +0,8). Eine verfehlte Absage verliert das ganze Spiel,
   „keine 90“ lohnte sich deshalb erst ab etwa 70 % (zwischen 60 und 70 % noch −0,8 ± 0,4). Soli sind nicht eigens gemessen.
-- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `accuracy.ts` in der Engine): Anteil der eigenen Karten, die „Meister“
-  (`profi`) mit demselben Wissen auch gelegt hätte. Es zählen nur Stellen mit einer Wahl. Je Stelle wird er bis zu dreimal gefragt,
-  weil er bei fast gleich guten Karten schwankt; so kommt er selbst auf 92 %, Schwer und Mittel auf 83 %, Leicht auf 54 %, Zufall auf 39 %.
+- Genauigkeit in der Abrechnung (`components/Accuracy.tsx`, `src/accuracy.ts`; Engine: `accuracy.ts`): wie viele der eigenen Karten so gut
+  waren wie die von „Meister“ (`profi`) mit demselben Wissen, von allen Karten des Spiels. Als so gut zählen Karten ohne Wahl, dieselbe
+  Karte (je Stelle wird er bis zu dreimal gefragt, weil er bei fast gleich guten Karten schwankt) und Karten, die unter 0,05
+  Spielpunkte kosten (`asGoodAsMaster`). Dazu die Summe der verlorenen Spielpunkte (`compareWithMaster`, `pimcPoints`: beide Karten
+  über 640 Verteilungen zu Ende gespielt; zwei unabhängige Rechnungen korrelieren zu 0,98; in den letzten fünf Stichen wie beim Meister genau, mit höchstens 160 Verteilungen) und jede Abweichung mit Sprung ins
+  Replay. Ab 0,2 Punkten (`COSTLY`) erscheint sie auch bei „Was hätte ich besser spielen können?“. Am Rundenende steht dasselbe über
+  alle Spiele, eingeordnet zwischen den Computerstärken (`REFERENCES`, gemessen mit `scripts/accuracy-refs.ts` an 150 Spielen je
+  Stufe: Meister 98 % und 0,1 Punkte je Spiel, Schwer 87 % und 0,6, Mittel 86 % und 0,7, Leicht 76 % und 1,5, Unsicherheit etwa ± 1
+  Prozentpunkt und ± 0,1 Punkte; ändert sich der Meister, neu messen). Gerechnet wird in einem eigenen Worker, die Ergebnisse merkt sich das Gerät
+  (`doppelkopf.accuracy.v1`).
+- Langzeitschnitt der Genauigkeit (Statistik → „Alle Runden“, `AccuracyAverage`): Jedes gewertete Spiel kommt mit seinen Summen in
+  `doppelkopf.accuracy-log.v1` (`accuracyLog`, höchstens 500 Spiele), ohne Tutorial, Blatt des Tages und nachgespielte Blätter.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
@@ -496,6 +536,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
   schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
   beendet die Abstimmung (`HostRoom.levelVoteFrom`, `applyLevelVote`). Vertretungen für Spieler ohne Verbindung bleiben „Mittel“.
+- Die Stärke der Computer bleibt für das nächste neue Spiel: Am Tisch geändert, steht sie auch in „Neue Runde“ (`rememberLevel` und
+  Verwandte; bei Mau-Mau, Rommé und Stiche ansagen, sobald alle Computer gleich stark sind). Der Online-Warteraum beginnt mit der zuletzt gespielten (`online-level.ts`).
 - Spielweise der Computer (`botStyles`): Normal, Ansager (sagt mutiger an) oder Vorsichtig, je Computer im Setup.
 - Smartphone-App (PWA): `public/manifest.webmanifest`, Symbole in `public/icons/` (Dulle und Kreuz Dame), Schriften
   selbst gehostet in `public/fonts/` (Alegreya, SIL Open Font License), `src/pwa.ts` meldet den Service Worker an,

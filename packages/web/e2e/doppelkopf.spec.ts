@@ -20,7 +20,7 @@ test.describe('Doppelkopf', () => {
     await result.click();
     await expect(page.getByText(/Weiter|Nächstes Spiel/).first()).toBeVisible();
     // Die Genauigkeit rechnet im Hintergrund und erscheint von selbst.
-    await expect(page.locator('.accuracy summary')).toHaveText(/^Genauigkeit: \d+ % \(\d+ von \d+ Karten? wie der Meister\)$/, { timeout: 60_000 });
+    await expect(page.locator('.accuracy summary').first()).toHaveText(/^Genauigkeit: \d+ % \(\d+ von 12 Karten so gut wie der Meister\)$/, { timeout: 60_000 });
   });
 
   test('nach dem Rundenende doch weiterspielen', async ({ page }) => {
@@ -34,6 +34,8 @@ test.describe('Doppelkopf', () => {
     await toEnd.click();
     const end = page.getByRole('dialog', { name: 'Rundenende' });
     await expect(end).toBeVisible();
+    // Genauigkeit über die Partie, eingeordnet zwischen den vier Computerstärken.
+    await expect(end.getByRole('region', { name: 'Genauigkeit' }).locator('tbody tr')).toHaveCount(5, { timeout: 60_000 });
     await end.getByLabel('Weitere Runden').selectOption('2');
     await end.getByRole('button', { name: 'Doch weiterspielen' }).click();
     await expect(end).toBeHidden();

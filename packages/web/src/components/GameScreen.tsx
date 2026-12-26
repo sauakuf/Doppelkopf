@@ -47,6 +47,7 @@ import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
 import { logErfolge, useWatchLog } from '../erfolge-log';
 import { logSession } from '../year';
+import { keepRecent } from '../recent-games';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
 import { GearMenu, MuteButton } from './HeaderTools';
@@ -538,6 +539,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onToggleQuit={tutorial || daily || spectator ? undefined : onQuit}
           onRematch={tutorial || daily || spectator || !rematchPossible(table) ? undefined : ctl.rematch}
           canSave={!tutorial && !daily?.saved && !spectator}
+          counts={!tutorial && !daily && !table.session.replay && !spectator}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
         />
       )}
@@ -598,6 +600,12 @@ function useYearLog(table: TableControl['table'], on: boolean) {
     }
     first.current = false;
   }, [s.games.length, s.finished, on]);
+  // Das Spiel mit allen Karten für „Letzte Spiele“ im Profil, gleich nach dem letzten Stich. Ein „Falsch bedient!“ danach ändert es noch.
+  const g = table.game;
+  const done = on && g.phase === 'finished' && table.human >= 0 && !s.replay && g.result?.scoring !== 'kein-spiel';
+  useEffect(() => {
+    if (done) keepRecent(sharedFromTable(table));
+  }, [done, g.initialHands, g.actions.length]);
 }
 
 /** Zählt beendete Spiele und Spielrunden für die Nutzungsstatistik, je einmal (nicht beim Laden eines Spielstands). */

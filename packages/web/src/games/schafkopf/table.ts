@@ -58,6 +58,11 @@ export function loadSetup(): SchafkopfOptions {
   return { rules: sanitizeRules(r.rules), rounds: sanitizeRounds(r.rounds), levels: [0, 1, 2].map((i) => sanitizeLevel(Array.isArray(r.levels) ? r.levels[i] : undefined)) };
 }
 export const saveSetup = (o: SchafkopfOptions): void => writeJson(SETUP_KEY, o);
+/** Am Tisch geänderte Stärke (Platz ab 1) auch für die nächste neue Runde merken. */
+export function rememberLevel(seat: number, level: SchafkopfLevel): void {
+  const o = loadSetup();
+  saveSetup({ ...o, levels: o.levels.map((l, i) => (i === seat - 1 ? level : l)) });
+}
 
 function deal(session: SessionState, hands?: GameState['hands']): Pick<SchafkopfTable, 'session' | 'game' | 'seed'> {
   const seed = randomSeed();

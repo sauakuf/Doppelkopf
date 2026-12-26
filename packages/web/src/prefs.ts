@@ -291,6 +291,7 @@ export function usePrefs() {
     root.style.fontSize = prefs.textScale === 100 ? '' : `${prefs.textScale}%`;
     if (prefs.colorProfile === 'kontrast') root.dataset.tone = 'dark';
     root.style.setProperty('--page', t.bg);
+    root.style.setProperty('--page-solid', t.swatch);
     root.style.setProperty('--accent', t.accent);
     const turn = turnColorOf(prefs, root.dataset.tone === 'dark');
     if (turn) root.style.setProperty('--turn-set', turn);

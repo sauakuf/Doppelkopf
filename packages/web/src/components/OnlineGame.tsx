@@ -27,6 +27,7 @@ import { AtTurnier, OpenTurniere } from './TurnierContext';
 import { TurnierLobby } from './TurnierLobby';
 import { type OnlineSession, joinTable } from './Online';
 import { loadOnline } from '../online-choice';
+import { rememberOnlineLevel } from '../online-level';
 import { Loading, lazyNamed } from '../lazy';
 
 const loadSkatOnline = () => import('../games/skat/SkatOnline');
@@ -77,7 +78,7 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end">
           <LeaveLobby onLeave={leave} />
-          <StartButton disabled={names.length < 2} invalid={ruleErrors(choice.rules).length > 0} onClick={start} />
+          <StartButton disabled={names.length < 2} invalid={ruleErrors(choice.rules).length > 0} onStart={() => rememberOnlineLevel('doppelkopf', choice.level)} onClick={start} />
         </div>
         {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>
@@ -458,7 +459,7 @@ function SecretLobby({ s, names, watch, onLeave }: { s: Extract<OnlineSession, {
         <WatchAllowed info={watch} onChange={(on) => s.link.send({ t: 'watching', on })} />
         <div className="row end">
           <LeaveLobby onLeave={onLeave} />
-          <StartButton invalid={ruleErrors(choice.rules).length > 0} onClick={start} />
+          <StartButton invalid={ruleErrors(choice.rules).length > 0} onStart={() => rememberOnlineLevel('doppelkopf', choice.level)} onClick={start} />
         </div>
       </Dialog>
     </div>

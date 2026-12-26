@@ -80,6 +80,12 @@ export function loadSetup(): SkatTableOptions {
   };
 }
 
+/** Am Tisch geänderte Stärke (Tischspieler `player`, ab 1) auch für die nächste neue Liste merken. */
+export function rememberSkatLevel(player: number, level: SkatBotLevel): void {
+  const o = loadSetup();
+  writeJson(SETUP_KEY, { ...o, levels: setAt(o.levels, player - 1, level) });
+}
+
 /** Auswahl der Tischform (neue Liste und Online-Warteraum). */
 export function VariantChoice({ variant = 'normal', onChange }: { variant?: SkatVariant; onChange: (v: SkatVariant) => void }) {
   return (
@@ -249,6 +255,9 @@ export function loadBauernSetup(): BauernOptions {
     games: (BAUERN_GAMES as readonly number[]).includes(r.games ?? -1) ? r.games! : d.games,
   };
 }
+
+/** Am Tisch geänderte Stärke auch für die nächste neue Partie merken. */
+export const rememberBauernLevel = (level: BauernBotLevel): void => writeJson(BAUERN_SETUP_KEY, { ...loadBauernSetup(), level });
 
 /** Spiele je Partie (Setup und Online-Warteraum). */
 export function BauernGamesField({ games, onChange }: { games: number; onChange: (n: number) => void }) {

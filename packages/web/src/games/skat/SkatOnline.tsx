@@ -2,7 +2,7 @@
 import { AfterGame } from '../../components/AfterGame';
 import { skatHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type GameAction, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
+import { type GameAction, type SkatBotLevel, SKAT_BOT_LEVELS, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
 import { Du, LeaveLobby, LobbyOnly, NotInTurnier, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
 import { Dialog } from '../../components/Dialog';
 import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
@@ -22,6 +22,7 @@ import { ReizHilfe } from './ReizHilfe';
 import { skatCanRematch } from './skat-table';
 import { ScoreSheet } from './ScoreSheet';
 import { SkatBoard } from './SkatScreen';
+import { onlineLevel, rememberOnlineLevel } from '../../online-level';
 import { RoundsField, SkatLevelSelect, ROUND_CHOICES, SkatRulesEditor, VariantChoice, loadSetup } from './SkatSetup';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 import { type OnlineSkatTable, SkatHostCore, maxHumans, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from './skat-online';
@@ -124,7 +125,7 @@ function LobbySettings({ names, setup, setSetup, level, setLevel, extras, setExt
 /** Server-Tisch: Wer eröffnet hat, wartet hier auf die anderen und startet. Der Server mischt und rechnet. */
 export function SkatSecretLobby({ s, names, watch, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; watch: WatchInfo; onLeave: () => void }) {
   const [setup, setSetup] = useState(useHouseSetup(loadSetup, (h) => ({ ...loadSetup(), rules: sanitizeSkatRules(h.rules), rounds: ROUND_CHOICES.includes(h.rounds ?? 0) ? h.rounds! : 4, variant: sanitizeSkatVariant(h.variant) })));
-  const [level, setLevel] = useState<SkatBotLevel>(useHouseSetup<SkatBotLevel>(() => 'mittel', (h) => sanitizeSkatLevel(h.level)));
+  const [level, setLevel] = useState<SkatBotLevel>(useHouseSetup<SkatBotLevel>(() => onlineLevel('skat', SKAT_BOT_LEVELS), (h) => sanitizeSkatLevel(h.level)));
   const [extras, setExtras] = useState(useHouseSetup<TableExtras>(() => ({}), extrasFrom));
   return (
     <div className="app skat-app">
@@ -136,7 +137,7 @@ export function SkatSecretLobby({ s, names, watch, onLeave }: { s: Extract<Onlin
         <WatchAllowed info={watch} onChange={(on) => s.link.send({ t: 'watching', on })} />
         <div className="row end sticky-foot">
           <LeaveLobby onLeave={onLeave} />
-          <StartButton disabled={names.length > maxHumans(setup.variant)} onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, ...extrasMessage(extras), variant: setup.variant ?? 'normal' })} />
+          <StartButton disabled={names.length > maxHumans(setup.variant)} onStart={() => rememberOnlineLevel('skat', level)} onClick={() => s.link.send({ t: 'start', rounds: setup.rounds, level: level as never, rules: setup.rules, ...extrasMessage(extras), variant: setup.variant ?? 'normal' })} />
         </div>
       </Dialog>
     </div>
@@ -149,7 +150,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
   const [core, setCore] = useState<SkatHostCore | null>(null);
   useLobbySound(names, 'skat', !core);
   const [setup, setSetup] = useState(loadSetup);
-  const [level, setLevel] = useState<SkatBotLevel>('mittel');
+  const [level, setLevel] = useState<SkatBotLevel>(() => onlineLevel('skat', SKAT_BOT_LEVELS));
   const [extras, setExtras] = useState<TableExtras>({});
   useEffect(() => () => core?.stop(), [core]);
   if (core) return <SkatHostGame s={s} core={core} netError={netError} onLeave={leave} />;
@@ -163,7 +164,7 @@ export function SkatOnlineHost({ s, onLeave }: { s: Extract<OnlineSession, { kin
         {netError && <p className="small share-error">{netError}</p>}
         <div className="row end sticky-foot">
           <LeaveLobby onLeave={leave} />
-          <StartButton disabled={names.length < 2 || names.length > maxHumans(setup.variant)} onClick={start} />
+          <StartButton disabled={names.length < 2 || names.length > maxHumans(setup.variant)} onStart={() => rememberOnlineLevel('skat', level)} onClick={start} />
         </div>
         {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
       </Dialog>

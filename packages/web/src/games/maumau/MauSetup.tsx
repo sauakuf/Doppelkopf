@@ -9,13 +9,19 @@ import { useSkatPrefs } from '../skat/skat-prefs';
 import { MauRulesText } from './MauRulesHelp';
 import { MAU_HANDS, MAU_PLAYERS, type MauRules, mauPacks } from './engine';
 import { type MauLevel, MAU_LEVELS } from './bot';
-import { type MauOptions, MAU_GAMES, sanitizeMauOptions, sanitizeMauRules } from './mau-table';
+import { commonLevel } from '../common-level';
+import { type MauOptions, type MauTable, MAU_GAMES, sanitizeMauOptions, sanitizeMauRules } from './mau-table';
 
 export const MAU_LEVEL_LABEL: Record<MauLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer', profi: 'Profi' };
 
 const SETUP_KEY = 'maumau.setup.v1';
 export const loadMauSetup = (): MauOptions => sanitizeMauOptions(readJson(SETUP_KEY));
 export const saveMauSetup = (o: MauOptions): void => writeJson(SETUP_KEY, o);
+/** Am Tisch geänderte Stärken auch für die nächste neue Partie merken. Dort gibt es eine für alle: erst, wenn sich alle Computer einig sind. */
+export function rememberMauLevel(t: MauTable): void {
+  const level = commonLevel(t.players.map((p, i) => (p.computer ? (t.pendingLevels?.[i] ?? t.levels[i]) : undefined)));
+  if (level) saveMauSetup({ ...loadMauSetup(), level });
+}
 
 /** Spieler, Spiele, Computerstärke und Regeln. `humans`: Menschen am Tisch (mindestens so viele Plätze). */
 export function MauOptionsFields({ o, humans, onChange }: { o: MauOptions; humans: number; onChange: (o: MauOptions) => void }) {

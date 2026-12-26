@@ -106,7 +106,9 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
     if (f.schweine.length === 4) bump(s, 'wildsau');
     if (mine.won) {
       if (mine.schweine.length) bump(s, 'schwein');
-      if (mine.eyes === 120 || mine.eyes === 121) bump(s, 'punktlandung');
+      // Gerade so gewonnen, auch mit einer Absage der eigenen Partei: keine 90, 60, 30 mit 151, 181, 211 Augen.
+      const level = Math.max(...f.seats.filter((x) => x.party === mine.party).map((x) => x.announced));
+      if (mine.eyes === 120 || mine.eyes === 121 || (level >= 1 && level <= 3 && mine.eyes === 121 + 30 * level)) bump(s, 'punktlandung');
       // „Bonn spezial“: Hat die zweite Pik Dame eines anderen das Solo gekippt, war es kein Solosieg.
       const kept = !result.bonn || result.bonn.seat === seat;
       const solo = kept && c.type === 'solo' && c.soloist === seat;

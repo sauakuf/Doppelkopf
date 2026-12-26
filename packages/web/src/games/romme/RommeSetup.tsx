@@ -8,13 +8,19 @@ import { readJson, writeJson } from '../../storage';
 import { RommeRulesText } from './RommeRulesHelp';
 import { type RommeLevel, ROMME_LEVELS } from './bot';
 import { FIRST_MELDS, JOKERS, ROMME_PLAYERS, type RommeRules } from './engine';
-import { type RommeOptions, ROMME_GAMES, sanitizeRommeOptions, sanitizeRommeRules } from './romme-table';
+import { commonLevel } from '../common-level';
+import { type RommeOptions, type RommeTable, ROMME_GAMES, sanitizeRommeOptions, sanitizeRommeRules } from './romme-table';
 
 export const ROMME_LEVEL_LABEL: Record<RommeLevel, string> = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
 
 const SETUP_KEY = 'romme.setup.v1';
 export const loadRommeSetup = (): RommeOptions => sanitizeRommeOptions(readJson(SETUP_KEY));
 export const saveRommeSetup = (o: RommeOptions): void => writeJson(SETUP_KEY, o);
+/** Am Tisch geänderte Stärken auch für die nächste neue Partie merken. Dort gibt es eine für alle: erst, wenn sich alle Computer einig sind. */
+export function rememberRommeLevel(t: RommeTable): void {
+  const level = commonLevel(t.players.map((p, i) => (p.computer ? (t.pendingLevels?.[i] ?? t.levels[i]) : undefined)));
+  if (level) saveRommeSetup({ ...loadRommeSetup(), level });
+}
 
 /** Spieler, Spiele, Computerstärke und Regeln. `humans`: Menschen am Tisch (mindestens so viele Plätze). */
 export function RommeOptionsFields({ o, humans, onChange }: { o: RommeOptions; humans: number; onChange: (o: RommeOptions) => void }) {

@@ -41,12 +41,19 @@ export function LeaveLobby({ onLeave }: { onLeave: () => void }) {
   return <button onClick={onLeave}>{useContext(LobbyModeCtx) ? 'Zurück' : 'Tisch schließen'}</button>;
 }
 
-/** `disabled`: Es fehlen noch Mitspieler (für einen Vorschlag egal). `invalid`: Die Regeln passen nicht zusammen. */
-export function StartButton({ disabled, invalid, onClick }: { disabled?: boolean; invalid?: boolean; onClick: () => void }) {
+/** `disabled`: Es fehlen noch Mitspieler (für einen Vorschlag egal). `invalid`: Die Regeln passen nicht zusammen. `onStart`: nur beim echten Start, nicht im Editor. */
+export function StartButton({ disabled, invalid, onStart, onClick }: { disabled?: boolean; invalid?: boolean; onStart?: () => void; onClick: () => void }) {
   const mode = useContext(LobbyModeCtx);
   if (mode?.readOnly) return null;
   return (
-    <button className="primary" disabled={invalid || (!mode && disabled)} onClick={onClick}>
+    <button
+      className="primary"
+      disabled={invalid || (!mode && disabled)}
+      onClick={() => {
+        if (!mode) onStart?.();
+        onClick();
+      }}
+    >
       {mode?.turnier ? 'Übernehmen' : mode ? 'Änderung vorschlagen' : 'Spiel starten'}
     </button>
   );
