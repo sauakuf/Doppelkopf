@@ -126,6 +126,7 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
       if (c.type === 'hochzeit' && mine.party === 're') bump(s, 'hochzeit');
       if (c.type === 'armut' && c.partner === seat) bump(s, 'samariter');
       raise(s, 'erwidert', mine.replied + 1);
+      if (f.seats.some((x) => x.party !== mine.party && x.announced >= 1)) bump(s, 'spielverderber');
       wonAnnounced(s, mine.announced, solo);
     } else if (mine.won === false) {
       if (mine.eyes === 120) bump(s, 'daneben');

@@ -225,6 +225,12 @@ const Bubble = ({ x, y, w, h, c, tail }: { x: number; y: number; w: number; h: n
 const SAY = ['Kontra', 'Keine 90', 'Keine 60', 'Keine 30', 'Schwarz'];
 const PUNKTE = [4, 6, 7, 8, 9];
 
+/** Abrissbirne an der Kette, die bei (tx|ty) hängt. */
+const Ball = ({ x, y, r, tx, ty }: { x: number; y: number; r: number; tx: number; ty: number }) => (<><L d={`M${tx} ${ty}L${x} ${y}`} c={INK} w={9} /><path d={`M${tx} ${ty}L${x} ${y}`} stroke="#c9d2db" strokeWidth="5" strokeDasharray="9 5" /><O x={x} y={y} r={r + 2.5} c={INK} /><O x={x} y={y} r={r} c="#4a5563" /><path d={`M${x} ${y - r}A${r} ${r} 0 0 1 ${x} ${y + r}A${r * 1.5} ${r * 1.5} 0 0 0 ${x} ${y - r}Z`} fill="#2b3440" /><O x={x - r * 0.38} y={y - r * 0.38} r={r * 0.2} c="#c9d2db" /></>);
+const Boom = ({ x, y, r, n = 10 }: { x: number; y: number; r: number; n?: number }) => (<>{([[r, '#f0641e'], [r * 0.7, '#ffd84a'], [r * 0.38, '#fff']] as const).map(([q, c]) => <polygon key={c} fill={c} points={range(n * 2).map((i) => { const a = (i * Math.PI) / n; const k = i % 2 ? q * 0.55 : q; return `${(x + k * Math.sin(a)).toFixed(1)},${(y - k * Math.cos(a)).toFixed(1)}`; }).join(' ')} />)}</>);
+/** Splitter. */
+const Rock = ({ x, y, s, r = 0, c = '#c8643c' }: { x: number; y: number; s: number; r?: number; c?: string }) => <path transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} d="M-10 -6L4 -10 12 0 4 10 -8 8Z" fill={c} stroke={INK} strokeWidth="2" />;
+
 const ABSAGEN = ['Keine 90', 'Keine 60', 'Keine 30', 'Schwarz!', 'Schwarz-Solo'];
 
 const Mug = () => (
@@ -628,6 +634,20 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
 
   // Die Ansage der Gegner und die Antwort darauf.
   'erst-recht': (level) => (<><Bubble x={6} y={26} w={138} h={62} c={level === 4 ? '#2b3038' : '#cfe0f2'} tail="M34 84L22 112 62 86" /><Txt x={75} y={66} s={27} c={level === 4 ? '#fff' : '#1d4a86'}>{SAY[level]}</Txt><Bubble x={64} y={104} w={130} h={64} c="#ffd84a" tail="M140 164L176 190 166 162" /><Txt x={129} y={149} s={42} c="#d0312d">Re!</Txt></>),
+
+  // Die Abrissbirne kracht in die Absage; mit jeder Stufe fliegen mehr Splitter.
+  spielverderber: (level) => (
+    <>
+      <F d="M70 62H176V178H78L88 150 66 132 86 106 62 88Z" c="#8b97a3" />
+      <F d="M76 68H170V172H86L95 148 75 132 95 106 72 86Z" c="#e6ecf1" />
+      <Txt x={130} y={92} s={24}>Keine</Txt>
+      <Txt x={136} y={150} s={56} c="#d0312d">90</Txt>
+      <L d="M88 104L112 100 122 106 148 100M92 128L106 126M96 158L112 162 118 170M150 160L162 152 170 156" c={INK} w={3} />
+      <Boom x={66} y={112} r={34 + level * 4} />
+      <Ball x={44} y={112} r={32} tx={22} ty={-8} />
+      {([[92, 54, 0.9, 0], [76, 176, 1, 40], [104, 38, 0.6, 70], [132, 44, 0.8, 20], [50, 58, 0.7, 50], [104, 190, 0.8, 10], [160, 34, 1, 60], [70, 28, 0.9, 30], [40, 172, 1, 80], [184, 54, 0.7, 45]] as const).slice(0, level < 3 ? 3 : level === 3 ? 6 : 10).map(([x, y, s, r]) => <Rock key={x + y} x={x} y={y} s={s} r={r} c="#c9d2db" />)}
+    </>
+  ),
 
   // Pfeile genau in der Mitte, je Stufe einer mehr.
   punktlandung: (level) => (
