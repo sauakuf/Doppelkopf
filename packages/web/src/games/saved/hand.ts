@@ -432,7 +432,8 @@ function played(h: GameHand, actions: readonly Move[] = h.actions): unknown {
   if (!kit.over(t) || !actions.some((a) => a.seat === 0)) fail('Das Spiel ist nicht zu Ende gespielt');
   return t;
 }
-const viewOf = (h: GameHand, actions?: readonly Move[]): HandView => KITS[h.kind].view(played(h, actions), nameIn(h), h.deck);
+/** Was am Ende dieses Spiels zu lesen ist. Wirft, wenn es sich nicht nachspielen lässt. */
+export const viewOf = (h: GameHand, actions?: readonly Move[]): HandView => KITS[h.kind].view(played(h, actions), nameIn(h), h.deck);
 
 /** Prüft ein gespeichertes Blatt, indem es alles nachspielt. Wirft, wenn etwas nicht passt. */
 export function summarizeHand(s: SavedGameHand): GameHandSummary {

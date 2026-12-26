@@ -87,6 +87,7 @@ export function Replay({
   next,
   tips,
   back = 'Spielbericht öffnen',
+  inline = false,
 }: {
   game: GameState;
   name: (seat: number) => string;
@@ -96,12 +97,14 @@ export function Replay({
   tips?: ReplayTips;
   /** Beschriftung des Knopfs, der das Replay schließt. */
   back?: string;
+  /** Als Teil eines Dialogs statt als eigener: ohne Knöpfe zum Schließen, und es läuft nicht von selbst los. */
+  inline?: boolean;
 }) {
   const steps = useMemo(() => replaySteps(game), [game]);
   const last = steps.length - 1;
   const start = tips?.startStep ?? -1;
   const [k, setK] = useState(Math.max(0, start));
-  const [playing, setPlaying] = useState(start < 0);
+  const [playing, setPlaying] = useState(start < 0 && !inline);
   // Tipp-Stellen: Zwischenstand vor der Karte → Tipp.
   const tipAt = useMemo(() => {
     const m = new Map<number, PlayReview>();
@@ -161,6 +164,8 @@ export function Replay({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Im Dialog schließt Escape diesen, und die Leertaste drückt den Knopf, auf dem man steht.
+      if (inline && (e.key === 'Escape' || e.key === ' ')) return;
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
@@ -169,6 +174,12 @@ export function Replay({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  // Nach dem Klick auf einen Tipp im Bericht darunter wieder nach oben zum Replay.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (inline && start >= 0) box.current?.scrollIntoView({ block: 'start' });
+  }, [inline, start]);
 
   const step = (d: number) => {
     setPlaying(false);
@@ -196,21 +207,23 @@ export function Replay({
   const scheme = s.contract?.type === 'solo' ? s.contract.kind : 'karo';
   const pos = (seat: number) => POS[(seat - human + 4) % 4]!;
   return (
-    <div className="scrim">
-      <div className="dialog wide replay" role="dialog" aria-modal="true" aria-label="Replay">
+    <div ref={box} className={inline ? 'replay-inline' : 'scrim'}>
+      <div className={inline ? 'replay' : 'dialog wide replay'} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : true} aria-label="Replay">
         <div className="replay-head">
-          <h2>Replay</h2>
+          {inline ? <h3>Replay</h3> : <h2>Replay</h2>}
           <span className="small">
             {k === 0 ? 'Vor der ersten Karte' : `Stich ${trickNo}, Karte ${k} von ${last}`}
           </span>
-          <span className="replay-actions">
-            <button onClick={onClose}>{back}</button>
-            {next && (
-              <button className="primary" onClick={next.onClick}>
-                {next.label}
-              </button>
-            )}
-          </span>
+          {!inline && (
+            <span className="replay-actions">
+              <button onClick={onClose}>{back}</button>
+              {next && (
+                <button className="primary" onClick={next.onClick}>
+                  {next.label}
+                </button>
+              )}
+            </span>
+          )}
         </div>
         <div className="replay-table">
           {[0, 1, 2, 3].map((seat) => (
