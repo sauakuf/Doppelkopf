@@ -38,7 +38,7 @@ export function roundReportText(s: SessionState, myName = 'Du', me = 0, now = ne
     const outcome =
       r.scoring === 'kein-spiel'
         ? 'kein Spiel'
-        : `${r.winner === 're' ? 'Re' : r.winner === 'kontra' ? 'Kontra' : 'Niemand'} gewinnt, Re ${r.eyes.re} : Kontra ${r.eyes.kontra} Augen`;
+        : `${r.winner === 're' ? 'Re' : r.winner === 'kontra' ? 'Kontra' : 'Niemand'} gewinnt, Re ${r.eyes.re} : Kontra ${r.eyes.kontra} Punkte`;
     g.seatPlayers.forEach((p, seat) => (running[p]! += r.scores[seat]!));
     const pts = g.seatPlayers.map((p, seat) => `${name(p)} ${signed(r.scores[seat]!)}`).join(', ');
     lines.push(`${i + 1}. ${what}: ${outcome}. ${pts}. Stand: ${s.players.map((_, p) => `${name(p)} ${signed(running[p]!)}`).join(', ')}`);
@@ -59,7 +59,7 @@ export function roundReportCsv(s: SessionState, myName = 'Du', me = 0): string {
     const t = typeof v === 'number' ? String(v).replace('.', ',') : v;
     return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
-  const head = ['Spiel', 'Spielart', 'Gewinner', 'Augen Re', 'Augen Kontra', ...s.players.map((_, p) => name(p))];
+  const head = ['Spiel', 'Spielart', 'Gewinner', 'Punkte Re', 'Punkte Kontra', ...s.players.map((_, p) => name(p))];
   const rows: (string | number)[][] = [head];
   s.games.forEach((g, i) => {
     const r = g.report.result;

@@ -63,15 +63,15 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'karlchen', name: 'Karlchens Liebling', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Den letzten Stich mit dem Kreuz Buben geholt' : `${n}‑mal in einem Spiel den letzten Stich mit dem Kreuz Buben geholt`), value: best('karlchen'), tiers: tiers(1, 2, 3, 4, 5).from('common') },
   { id: 'lauf', name: 'Lauf', group: 'Doppelkopf', text: (n) => `${n} Runden in Folge gewonnen`, value: best('lauf'), tiers: tiers(3, 4, 5, 7, 10).from('common') },
   { id: 'solist', name: 'Solist', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Ein Solo gewonnen' : `${n} Soli in einem Spiel gewonnen`), value: best('solist'), tiers: tiers(1, 2, 3, 4, 5).from('common') },
-  { id: 'eiskalt', name: 'Eiskalt', group: 'Doppelkopf', hidden: true, text: times('Ein Solo mit genau 121 Augen', 'gewonnen'), value: count('eiskalt'), tiers: tiers(1, 3, 10).from('rare') },
-  { id: 'doppelkopf', name: 'Doppelkopf!', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Stich mit mindestens 40 Augen geholt' : `${n} Stiche mit mindestens 40 Augen geholt`), value: count('doppelkopf'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
+  { id: 'eiskalt', name: 'Eiskalt', group: 'Doppelkopf', hidden: true, text: times('Ein Solo mit genau 121 Punkten', 'gewonnen'), value: count('eiskalt'), tiers: tiers(1, 3, 10).from('rare') },
+  { id: 'doppelkopf', name: 'Doppelkopf!', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Stich mit mindestens 40 Punkten geholt' : `${n} Stiche mit mindestens 40 Punkten geholt`), value: count('doppelkopf'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
   { id: 'schwein', name: 'Schwein gehabt!', group: 'Doppelkopf', text: times('Mit einem eigenen Schwein', 'gewonnen'), value: count('schwein'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
   { id: 'wildsau', name: 'Wildsau', group: 'Doppelkopf', hidden: true, text: times('Alle vier Schweinestufen in einer Runde', 'erlebt'), value: count('wildsau'), tiers: tiers(1, 3).from('epic') },
   { id: 'solosammler', name: 'Solosammler', group: 'Doppelkopf', text: (n) => (n === 18 ? 'Jede Soloart gewonnen, auch die seltenen' : n === 12 ? '12 verschiedene Soloarten gewonnen, so viele wie in den Hausregeln' : `${n} verschiedene Soloarten gewonnen`), value: size('soli'), tiers: tiers(3, 6, 9, 12, 18).from('common') },
   { id: 'meisterkoch', name: 'Meisterkoch', group: 'Doppelkopf', text: times('Einen Köhler', 'gewonnen'), value: count('koehler'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'stille-wasser', name: 'Stille Wasser', group: 'Doppelkopf', hidden: true, text: times('Eine stille Hochzeit', 'gewonnen'), value: count('stille'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'grosse-klappe', name: 'Große Klappe', group: 'Doppelkopf', text: (n) => `${KLAPPE[n - 1]} angesagt und geschafft`, value: best('klappe'), steps: true, tiers: tiers(1, 2, 3, 4, 5).from('common') },
-  { id: 'punktlandung', name: 'Punktlandung', group: 'Doppelkopf', text: times('Mit genau 120 oder 121 Augen oder mit einer ganz knapp geschafften Absage', 'gewonnen'), value: count('punktlandung'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: 'Knapp geschafft sind „keine 90“ mit genau 151 Augen, „keine 60“ mit genau 181 und „keine 30“ mit genau 211. Es zählt auch, wenn dein Partner abgesagt hat.' },
+  { id: 'punktlandung', name: 'Punktlandung', group: 'Doppelkopf', text: times('Mit genau 120 oder 121 Punkten oder mit einer ganz knapp geschafften Absage', 'gewonnen'), value: count('punktlandung'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: 'Knapp geschafft sind „keine 90“ mit genau 151 Punkten, „keine 60“ mit genau 181 und „keine 30“ mit genau 211. Es zählt auch, wenn dein Partner abgesagt hat.' },
   // Halbgott ist bei Doppelkopf die stärkste Stufe (intern `gott`), siehe LEVEL_LABEL.
   { id: 'gottgleich', name: 'Gottgleich', group: 'Doppelkopf', text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Halbgott“', 'gewonnen'), value: count('halbgott'), tiers: tiers(1, 5).from('epic') },
 
@@ -94,7 +94,7 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'tagessieger', name: 'Tagessieger', group: 'Alle Spiele', text: times('Beim Blatt des Tages die meisten Punkte', 'geholt'), value: size('tagessiege'), tiers: tiers(1, 5, 20).from('rare'), note: 'Zählt, wenn mindestens drei mitgespielt haben. Der Sieger steht einen Tag später fest, weil Ergebnisse so lange nachkommen können. Dafür brauchst du ein Spielerkonto.' },
 
   { id: 'armer-schlucker', name: 'Armer Schlucker', group: 'Zum Schmunzeln', hidden: true, text: times('Die eigene Armut wurde mitgenommen und trotzdem', 'verloren'), value: count('armut'), tiers: tiers(1, 5, 20).from('uncommon') },
-  { id: 'knapp-daneben', name: 'Knapp daneben', group: 'Zum Schmunzeln', hidden: true, text: times('Mit genau 120 Augen', 'verloren'), value: count('daneben'), tiers: tiers(1, 5, 20).from('uncommon') },
+  { id: 'knapp-daneben', name: 'Knapp daneben', group: 'Zum Schmunzeln', hidden: true, text: times('Mit genau 120 Punkten', 'verloren'), value: count('daneben'), tiers: tiers(1, 5, 20).from('uncommon') },
 ];
 
 /** Erreichte Stufen einer Karte (0 = noch keine). */

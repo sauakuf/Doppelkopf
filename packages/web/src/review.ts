@@ -48,7 +48,7 @@ export const armutMain = (x: ArmutReview): string =>
   x.best
     ? `${cardList(x.returned)} zurückgegeben, besser ${cardList(x.best)}${x.frees.length ? `, dann bist du ${list(x.frees.map((s) => SUIT_NAME[s]))} frei` : ''}`
     : `${cardList(x.returned)} zurückgegeben, das war in Ordnung`;
-export const armutGain = (x: ArmutReview): string => `(im Schnitt etwa ${Math.round(x.loss)} Augen-Wert mehr)`;
+export const armutGain = (x: ArmutReview): string => `(im Schnitt etwa ${Math.round(x.loss)} Punkte mehr, Sieg und Sonderpunkte eingerechnet)`;
 
 const percent = (x: number) => `${Math.round(x * 100)} %`;
 /** Hinweis zu einer Ansage, z. B. „Re nicht angesagt, der Meister hätte es getan“ oder „„keine 90“ war zu mutig“. */

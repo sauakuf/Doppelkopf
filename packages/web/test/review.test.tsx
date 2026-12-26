@@ -24,7 +24,7 @@ describe('Hinweis zur Armut-Rückgabe', () => {
     renderToStaticMarkup(<ArmutLine x={{ returned: ['pik-9-1', 'herz-K-1', 'pik-9-2'], best: null, loss: 0, frees: [], ...x }} />).replace(/<[^>]+>/g, '');
   it('mit besserem Vorschlag', () => {
     expect(armut({ best: ['pik-9-1', 'pik-9-2', 'pik-K-1'], loss: 11.6, frees: ['pik'] })).toBe(
-      'Armut-Rückgabe: beide Pik 9 und Herz König zurückgegeben, besser beide Pik 9 und Pik König, dann bist du Pik frei (im Schnitt etwa 12 Augen-Wert mehr)',
+      'Armut-Rückgabe: beide Pik 9 und Herz König zurückgegeben, besser beide Pik 9 und Pik König, dann bist du Pik frei (im Schnitt etwa 12 Punkte mehr, Sieg und Sonderpunkte eingerechnet)',
     );
   });
   it('ohne besseren Vorschlag', () => {
