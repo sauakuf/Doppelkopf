@@ -84,7 +84,7 @@ ${operatorBlock(o)}
 <li><b>Turniere:</b> Name des Turniers, Teilnehmer mit Setzliste, Regeln, wer in welcher Runde an welchem Tisch saß und die Punkte,</li>
 <li><b>Freunde und Einladungen:</b> Freundschaften, offene und abgelehnte Anfragen, Stummschaltungen und Einladungen mit Tischcode, Spiel und Zeitpunkt. Einladungen gelten eine Stunde und werden gelöscht, sobald sie älter als ein Tag sind und jemand eine neue verschickt,</li>
 <li><b>Erfolge:</b> Zähler und erreichte Stufen; Mitspieler nur als Kürzel, aus dem kein Name hervorgeht,</li>
-<li><b>Spielerprofil:</b> je Gerät die Summen deiner Statistik je Spiel (zum Beispiel Spiele, Siege, Punkte), Punkte und Zeitpunkt der letzten 20 Ergebnisse je Spiel, gewählte Ansicht, Wappen und Lieblingskarten und wer das Profil sehen darf; außerdem, an welchem Online-Tisch du gerade sitzt. Das verfällt nach zehn Minuten und wird gelöscht, sobald du den Tisch verlässt oder sich danach jemand anderes an einen Tisch setzt,</li>
+<li><b>Spielerprofil:</b> je Gerät die Summen deiner Statistik je Spiel (zum Beispiel Spiele, Siege, Punkte), Punkte und Zeitpunkt der letzten 20 Ergebnisse je Spiel, gewählte Ansicht, Wappen und Top-Erfolge und wer das Profil sehen darf; außerdem, an welchem Online-Tisch du gerade sitzt. Das verfällt nach zehn Minuten und wird gelöscht, sobald du den Tisch verlässt oder sich danach jemand anderes an einen Tisch setzt,</li>
 <li><b>gespeicherte Blätter</b> mit Karten, Zügen und Namen am Tisch,</li>
 <li><b>Einstellungen,</b> damit sie auf deinen Geräten gleich sind.</li>
 </ul>

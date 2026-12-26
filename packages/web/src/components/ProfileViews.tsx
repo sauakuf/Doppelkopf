@@ -87,8 +87,8 @@ function Pass({ d }: { d: ProfileData }) {
         </dl>
       </section>
       {cards.length > 0 && (
-        <section aria-label="Lieblingskarten">
-          <h3>Lieblingskarten</h3>
+        <section aria-label="Top-Erfolge">
+          <h3>Top-Erfolge</h3>
           <div className="pf-favs">
             {cards.map((c) => (
               <div key={c.id} className={`pf-fav r-${rarityOf(c)}`} title={tierText(c)}>
@@ -155,7 +155,7 @@ function Vitrine({ d }: { d: ProfileData }) {
   const { emblem, cards } = showcase(d.cards, d.look);
   const [picked, pick] = useState<OwnedCard | null>(null);
   const shown = picked ?? emblem;
-  // Vorn stehen Wappen und Lieblingskarten, dann der Rest nach Seltenheit.
+  // Vorn stehen Wappen und Top-Erfolge, dann der Rest nach Seltenheit.
   const front = [...new Set([...(emblem ? [emblem] : []), ...cards])];
   const all = [...front, ...bestFirst(d.cards).filter((c) => !front.includes(c))].slice(0, SHELF * SHELVES);
   const games = played(d);
