@@ -189,12 +189,12 @@ for (const secret of [false, true])
       expect(ben.errors).toEqual([]);
     }
 
-    // Reihum ziehen, bis bei beiden dieselben Züge angekommen sind.
+    // Reihum ziehen, bis beide Menschen dran waren. Die Liste hält die letzten Züge fest, auch wenn die Computer gleich danach
+    // ziehen, und nennt auch, wer nicht ziehen konnte.
     const played = new Set<string>();
-    for (let i = 0; i < 600 && played.size < 4; i++) {
+    for (let i = 0; i < 600 && !(played.has('Du') && played.has('Anna')); i++) {
       for (const p of both) await step(p);
-      const last = await host.page.locator('.dog-last > span > b').allTextContents();
-      if (last.length) played.add(last[0]!);
+      for (const name of await host.page.locator('.dog-log li b').allTextContents()) played.add(name.trim());
       await host.page.waitForTimeout(50);
     }
     expect([...played]).toEqual(expect.arrayContaining(['Du', 'Anna']));
