@@ -210,7 +210,7 @@ export function logSkatErfolge(session: SkatSession, me: number, levels: readonl
   finish(s, id, { ...m, n: games.length, done: m.done || finished });
 }
 
-/** Diese Zähler aus der Dog-Statistik gehen je Partie in die Erfolge ein, auch die für noch geplante Karten. */
+/** Diese Zähler aus der Dog-Statistik gehen je Partie in die Erfolge ein, `leer` für eine noch geplante Karte. */
 const DOG_COUNTS = ['geschlagen', 'eigene', 'knappHeim', 'meister', 'unberuehrt', 'haarscharf', 'rueckwaerts', 'geholfen', 'leer'] as const;
 
 /** Beendete Partie Dog. */
