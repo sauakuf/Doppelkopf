@@ -23,6 +23,20 @@ async function playUntil(page: Page, ready: () => Promise<boolean>, deals = 12) 
   expect(await ready(), 'Zustand nicht erreicht').toBe(true);
 }
 
+/**
+ * Reizt bzw. hält immer weiter, bis wir den Skat bekommen, und nimmt ihn auf. Begrenzt nach Zeit statt nach Durchläufen:
+ * Bei guten Blättern reizen die Computer über 60-mal.
+ */
+async function bidAndPickup(page: Page) {
+  const pickup = page.getByRole('button', { name: 'Skat aufnehmen' });
+  for (const end = Date.now() + 90_000; Date.now() < end && !(await pickup.isVisible().catch(() => false)); ) {
+    const bid = page.locator('.bid-panel button.primary');
+    if (await bid.isVisible().catch(() => false)) await bid.click();
+    else await page.waitForTimeout(100);
+  }
+  await pickup.click();
+}
+
 test.describe('Skat', () => {
   test('Spielauswahl: von Doppelkopf zu Skat und zurück, jeder Spielstand bleibt', async ({ page }) => {
     const errors: string[] = [];
@@ -130,14 +144,7 @@ test.describe('Skat', () => {
   test('Alleinspieler: reizen, Skat aufnehmen, drücken und ansagen', async ({ page }) => {
     await freshStart(page, {}, skatStorage({ 'doppelkopf.game.v1': 'skat', 'skat.setup.v1': JSON.stringify({ rounds: 2, levels: ['random', 'random'] }) }));
     await page.getByRole('button', { name: 'Mischen und geben' }).click();
-    // Immer weiterreizen bzw. halten, bis wir den Skat bekommen.
-    const pickup = page.getByRole('button', { name: 'Skat aufnehmen' });
-    for (let i = 0; i < 200 && !(await pickup.isVisible().catch(() => false)); i++) {
-      const bid = page.locator('.bid-panel button.primary');
-      if (await bid.isVisible().catch(() => false)) await bid.click();
-      else await page.waitForTimeout(100);
-    }
-    await pickup.click();
+    await bidAndPickup(page);
     await expect(page.locator('.skat-hand button.card')).toHaveCount(12);
     const cards = page.locator('.skat-hand button.card.playable');
     await cards.nth(0).click();
@@ -261,13 +268,7 @@ test.describe('Skat', () => {
     await expect(help.locator('.reiz-table tbody tr')).toHaveCount(7);
     await help.getByRole('button', { name: 'Schließen' }).click();
     await expect(help).toHaveCount(0);
-    const pickup = page.getByRole('button', { name: 'Skat aufnehmen' });
-    for (let i = 0; i < 200 && !(await pickup.isVisible().catch(() => false)); i++) {
-      const bid = page.locator('.bid-panel button.primary');
-      if (await bid.isVisible().catch(() => false)) await bid.click();
-      else await page.waitForTimeout(100);
-    }
-    await pickup.click();
+    await bidAndPickup(page);
     await expect(page.locator('.skat-hand button.card')).toHaveCount(12);
     const cards = page.locator('.skat-hand button.card.playable');
     for (let i = 0; i < 3; i++) await cards.nth(i).click();
