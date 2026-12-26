@@ -685,6 +685,8 @@ body:has(.scrim) .net-note { top: max(12px, env(safe-area-inset-top)); bottom: a
 .res-choice button { min-height: 52px; font-weight: 700; border: 0; border-radius: 0; background: linear-gradient(var(--btn), var(--btn)), linear-gradient(var(--panel), var(--panel)), var(--page); }
 .res-choice button:hover { background: linear-gradient(var(--btn-hover), var(--btn-hover)), linear-gradient(var(--panel), var(--panel)), var(--page); }
 .res-choice button.on { background: var(--accent); color: var(--on-accent); }
+.res-choice button small { color: var(--muted); font-size: 0.8125rem; font-weight: 400; line-height: 1.2; }
+.res-choice button.on small { color: inherit; }
 .res-pop { position: absolute; z-index: 30; left: -6px; right: -6px; top: -6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(var(--panel), var(--panel)), var(--page); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); max-height: calc(100dvh - 24px); overflow: auto; }
 .res-pop h2 { padding-right: 40px; }
 .res-close { position: absolute; top: 8px; right: 8px; min-height: 36px; min-width: 36px; padding: 0; font-size: 1rem; }

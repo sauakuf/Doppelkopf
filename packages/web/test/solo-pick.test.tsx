@@ -78,6 +78,20 @@ describe('Solo-Auswahl in zwei Schritten', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  it('unter „Solo“ steht, ob es für einen selbst ein Pflicht- oder Lustsolo wäre, aber nur mit der Regel Pflichtsolo', () => {
+    const t = asked();
+    const note = (pflichtsolo: boolean, owes: boolean) => {
+      // Die anderen drei stehen jeweils andersherum: Es zählt nur der eigene Platz.
+      const owesPflichtsolo = [0, 1, 2, 3].map((s) => (s === t.human) === owes) as typeof t.game.config.owesPflichtsolo;
+      const game = { ...t.game, config: { ...t.game.config, owesPflichtsolo, rules: { ...t.game.config.rules, pflichtsolo } } };
+      act(() => root.render(<Reservations table={{ ...t, game }} onPick={onPick} />));
+      return [...box.querySelectorAll('.res-choice small')].map((e) => `${e.parentElement!.firstChild!.textContent}: ${e.textContent}`);
+    };
+    expect(note(true, true)).toEqual(['Solo: Pflichtsolo']);
+    expect(note(true, false)).toEqual(['Solo: Lustsolo']);
+    expect(note(false, true)).toEqual([]);
+  });
+
   it('seltene Soli aus den Hausregeln stehen darunter', () => {
     open(asked(['koehler', 'asse']));
     expect(names('.solo-more')).toEqual(['Köhler', 'Assesolo']);
