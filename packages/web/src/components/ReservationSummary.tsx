@@ -35,6 +35,9 @@ export function useReservationSummary(table: Table, on: boolean): { open: boolea
 /** Alle vier Meldungen in der Reihenfolge der Abfrage; der gespielte Vorbehalt ist aufgedeckt. */
 export function ReservationSummary({ table, onClose }: { table: Table; onClose: () => void }) {
   const first = leadSeatOf({ ...table.game, contract: null });
+  const c = table.game.contract;
+  // Ohne die Regel „Pflichtsolo“ gibt es nichts zu unterscheiden.
+  const soloKind = c?.type === 'solo' && table.game.config.rules.pflichtsolo ? (c.pflicht ? 'Pflichtsolo' : 'Lustsolo') : null;
   return (
     <button className="panel res-summary" onClick={onClose} title="Schließen">
       <strong>Vorbehalte</strong>
@@ -43,7 +46,10 @@ export function ReservationSummary({ table, onClose }: { table: Table; onClose: 
         return (
           <span key={seat} className="line">
             <span>{nameOf(table, seat)}</span>
-            <ReservationBadge g={table.game} seat={seat} />
+            <span className="said">
+              <ReservationBadge g={table.game} seat={seat} />
+              {soloKind && c?.type === 'solo' && c.soloist === seat && <small>{soloKind}</small>}
+            </span>
           </span>
         );
       })}

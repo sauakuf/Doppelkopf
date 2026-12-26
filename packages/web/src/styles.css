@@ -1699,6 +1699,8 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .noanim button.res-summary { animation: none; }
 .res-summary strong { font: 700 1.25rem/1.1 'Alegreya SC', Georgia, serif; color: var(--accent); }
 .res-summary .line { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.res-summary .said { display: grid; justify-items: center; gap: 2px; }
+.res-summary .said small { color: var(--muted); font-size: 0.8125rem; line-height: 1.2; }
 @media (prefers-reduced-motion: reduce) { button.res-summary { animation: none; } }
 @media (max-width: 600px) {
   /* Die Liste nutzt die ganze Breite, damit sie den Tisch nicht nach unten schiebt. */
