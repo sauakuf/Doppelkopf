@@ -1,6 +1,10 @@
 /** Die Regeln von Dog, passend zu Partie mit oder ohne Partner. */
 import { Dialog } from '../../components/Dialog';
 import { DogCard } from './DogCard';
+import { DEFAULT_RULES, type Rules } from './engine';
+
+/** Zahlwort für zwei bis fünf Figuren. */
+export const count = (n: number): string => ['zwei', 'drei', 'vier', 'fünf'][n - 2]!;
 
 const CARDS: readonly [name: string, text: string, picture: string][] = [
   ['1/11', 'eine Figur herausbringen, oder 1 oder 11 vor', 'herz-A'],
@@ -13,11 +17,12 @@ const CARDS: readonly [name: string, text: string, picture: string][] = [
   ['Joker', 'jede beliebige Karte', 'joker-1'],
 ];
 
-export function DogRulesText({ teams }: { teams: boolean }) {
+export function DogRulesText({ teams, rules = DEFAULT_RULES }: { teams: boolean; rules?: Rules }) {
+  const n = rules.goals;
   return (
     <>
       <p>
-        Wie Mensch ärgere Dich nicht, aber mit <b>Karten statt Würfel</b>: Bring {teams ? 'deine vier Figuren und die deines Partners' : 'vier deiner fünf Figuren'} im Uhrzeigersinn einmal ums Brett in die Zielfelder.
+        Wie Mensch ärgere Dich nicht, aber mit <b>Karten statt Würfel</b>: Bring {teams ? `deine ${count(n)} Figuren und die deines Partners` : `${count(n)} deiner ${count(n + 1)} Figuren`} im Uhrzeigersinn einmal ums Brett in die Zielfelder.
       </p>
       <h3 className="sub">Karten</h3>
       <table className="dog-cards">
@@ -36,7 +41,8 @@ export function DogRulesText({ teams }: { teams: boolean }) {
       <h3 className="sub">Ablauf</h3>
       <ul>
         <li>Es gibt reihum 6, 5, 4, 3 und 2 Karten, dann wieder 6. Nachgezogen wird nicht.</li>
-        <li>Vor dem ersten Zug gibt jeder eine Karte verdeckt {teams ? 'seinem Partner' : 'nach links weiter'}.</li>
+        {rules.pass && <li>Vor dem ersten Zug gibt jeder eine Karte verdeckt {teams ? 'seinem Partner' : 'nach links weiter'}.</li>}
+        {(rules.out || !teams) && <li>Eine Figur steht schon zu Beginn auf dem Start.</li>}
         <li>Wer ziehen kann, muss, auch wenn es ihm schadet.</li>
         <li>{teams ? 'Wer mit keiner Karte ziehen kann, gibt alle ab und wartet bis zum nächsten Geben.' : 'Wer mit keiner Karte ziehen kann, tauscht eine gegen eine neue. Geht es dann immer noch nicht, wirft er eine ab.'}</li>
       </ul>
@@ -49,15 +55,15 @@ export function DogRulesText({ teams }: { teams: boolean }) {
         <li>Die 7 muss ganz aufgehen. Sie schickt alle heim, die sie überholt, auch eigene Figuren.</li>
         <li>Die Tauschkarte tauscht nicht mit Figuren im Zwinger, im Ziel oder auf ihrem eigenen Start.</li>
       </ul>
-      {teams && <p>Sind deine vier Figuren im Ziel, ziehst du für deinen Partner weiter. Das Paar gewinnt, wenn alle acht im Ziel sind.</p>}
+      {teams && <p>Sind deine {count(n)} Figuren im Ziel, ziehst du für deinen Partner weiter. Das Paar gewinnt, wenn alle Figuren beider im Ziel sind.</p>}
     </>
   );
 }
 
-export function DogRules({ teams, onClose, onPractice }: { teams: boolean; onClose: () => void; onPractice?: () => void }) {
+export function DogRules({ teams, rules, onClose, onPractice }: { teams: boolean; rules?: Rules; onClose: () => void; onPractice?: () => void }) {
   return (
     <Dialog title="So geht Dog" onClose={onClose}>
-      <DogRulesText teams={teams} />
+      <DogRulesText teams={teams} rules={rules} />
       <div className="row end sticky-foot">
         {onPractice && <button onClick={onPractice}>Tutorial starten</button>}
         <button className="primary" onClick={onClose}>

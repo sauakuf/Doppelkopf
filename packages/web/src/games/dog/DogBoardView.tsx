@@ -89,6 +89,8 @@ export interface Target {
 export interface ViewProps {
   names: readonly string[];
   pawns: readonly number[][];
+  /** Zielfelder je Spieler. */
+  goals: number;
   pov: number;
   /** Wer dran ist. */
   active: number | null;
@@ -117,10 +119,10 @@ export function placeText(pos: number, seat: number, players: number): string {
   return isStartCell(pos, players) ? `auf einem fremden Start, noch ${left} Felder bis zum eigenen` : `noch ${left} Felder bis zum eigenen Start`;
 }
 
-export function DogBoardView({ names, pawns, pov, active, choices, picked, onPick, targets, onTarget, trails, hint }: ViewProps) {
+export function DogBoardView({ names, pawns, goals, pov, active, choices, picked, onPick, targets, onTarget, trails, hint }: ViewProps) {
   const n = pawns.length;
   const each = pawns[0]!.length;
-  const g = useMemo(() => geometry(n, each, pov), [n, each, pov]);
+  const g = useMemo(() => geometry(n, each, pov, goals), [n, each, pov, goals]);
   const at = (seat: number, pawn: number, pos: number) => pointOf(g, seat, pawn, pos);
   const line = (t: Trail) => (t.swap ? [t.from, t.to] : pathCells(n, t.seat, t.from, t.to, t.by)).map((c) => at(t.seat, t.pawn, c)).map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
 

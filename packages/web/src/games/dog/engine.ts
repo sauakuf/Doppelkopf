@@ -17,7 +17,7 @@ export const PLAYER_RANGE = { min: 2, max: 6 } as const;
 export const HOME = -1;
 /** Steht online für eine Karte, die man nicht sehen darf. */
 export const HIDDEN = '?';
-/** Zielfelder je Spieler. */
+/** Zielfelder je Spieler, wenn die Hausregeln nichts anderes sagen. */
 export const GOALS = 4;
 export const JOKERS = 6;
 /** So viele Karten gibt es reihum: 6, 5, 4, 3, 2 und wieder 6. */
@@ -28,6 +28,21 @@ export interface Player {
   computer: boolean;
   level: Level;
 }
+
+/** Hausregeln neben dem Spiel mit Partner. */
+export interface Rules {
+  /** So viele Figuren müssen ins Ziel, und so viele Zielfelder gibt es: weniger macht die Partie kürzer. */
+  goals: number;
+  /** Mit Partner: Eine Figur steht schon zu Beginn auf dem Start (ohne Partner ist das immer so). */
+  out: boolean;
+  /** Vor dem ersten Zug gibt jeder eine Karte weiter. */
+  pass: boolean;
+}
+export const DEFAULT_RULES: Rules = { goals: GOALS, out: false, pass: true };
+export const GOAL_CHOICES: readonly number[] = [4, 3, 2];
+
+/** Prüft Regeln aus einem Speicher oder einer Nachricht; was fehlt oder nicht passt, wird zum Standard. */
+export const cleanRules = (r: { goals?: unknown; out?: unknown; pass?: unknown }): Rules => ({ goals: GOAL_CHOICES.includes(r.goals as number) ? (r.goals as number) : GOALS, out: r.out === true, pass: r.pass !== false });
 
 export interface PawnRef {
   seat: number;
@@ -63,6 +78,8 @@ export interface DogState {
   players: Player[];
   /** Spielen die Gegenübersitzenden zusammen? */
   teams: boolean;
+  /** Fehlt bei Partien aus der Zeit vor den Hausregeln: Dann gilt der Standard. */
+  rules?: Rules;
   seed: number;
   /** Je Platz die Felder seiner Figuren. */
   pawns: number[][];
@@ -108,14 +125,16 @@ export function toStart(pos: number, seat: number, players: number): number {
   return (startOf(seat, players) - pos + L) % L || L;
 }
 
+/** Zielfelder je Spieler in dieser Partie. */
+export const goalsOf = (s: Pick<DogState, 'rules'>): number => s.rules?.goals ?? GOALS;
 export const inGoal = (pos: number, players: number): boolean => pos >= trackLength(players);
 const goalsFilled = (pawns: readonly number[], L: number): number => pawns.reduce((n, p) => n + (p >= L ? 1 : 0), 0);
-export const isDone = (pawns: readonly number[][], seat: number): boolean => goalsFilled(pawns[seat]!, trackLength(pawns.length)) === GOALS;
+export const isDone = (pawns: readonly number[][], seat: number, goals: number): boolean => goalsFilled(pawns[seat]!, trackLength(pawns.length)) === goals;
 
 /** Wessen Figuren dieser Spieler zieht: die eigenen, oder die des Partners, wenn alle eigenen im Ziel sind. */
-export function moverOf(s: Pick<DogState, 'players' | 'teams'>, pawns: readonly number[][], seat: number): number {
+export function moverOf(s: Pick<DogState, 'players' | 'teams' | 'rules'>, pawns: readonly number[][], seat: number): number {
   const partner = partnerOf(s, seat);
-  return partner !== null && isDone(pawns, seat) ? partner : seat;
+  return partner !== null && isDone(pawns, seat, goalsOf(s)) ? partner : seat;
 }
 
 /** Steht auf diesem Feld eine Figur auf ihrem eigenen Start? Sie ist geschützt und sperrt das Feld für alle. */
@@ -125,7 +144,7 @@ function blocked(pawns: readonly number[][], cell: number): boolean {
 }
 
 /** Alle Felder, die eine Figur mit genau `by` Feldern erreicht (höchstens zwei: weiter auf der Bahn oder ins Ziel). */
-export function reach(pawns: readonly number[][], ref: PawnRef, by: number): number[] {
+export function reach(pawns: readonly number[][], ref: PawnRef, by: number, goals: number): number[] {
   const n = pawns.length;
   const L = trackLength(n);
   const own = pawns[ref.seat]!;
@@ -133,7 +152,7 @@ export function reach(pawns: readonly number[][], ref: PawnRef, by: number): num
   if (from === HOME || by === 0) return [];
   if (from >= L) {
     // Im Ziel geht es nur vorwärts, und niemand wird übersprungen.
-    if (by < 0 || from + by >= L + GOALS) return [];
+    if (by < 0 || from + by >= L + goals) return [];
     for (let c = from + 1; c <= from + by; c++) if (own.includes(c)) return [];
     return [from + by];
   }
@@ -141,7 +160,7 @@ export function reach(pawns: readonly number[][], ref: PawnRef, by: number): num
   const steps = Math.abs(by);
   const home = by > 0 ? toStart(from, ref.seat, n) : Infinity;
   const out: number[] = [];
-  let goal = steps > home && steps - home <= GOALS;
+  let goal = steps > home && steps - home <= goals;
   let track = true;
   for (let i = 1; i <= steps; i++) {
     const c = (from + dir * i + L) % L;
@@ -197,7 +216,7 @@ export const ranksOf = (card: string): readonly Rank[] => {
   return r ? [r] : RANKS;
 };
 
-type Seating = Pick<DogState, 'players' | 'teams' | 'pawns'>;
+type Seating = Pick<DogState, 'players' | 'teams' | 'rules' | 'pawns'>;
 
 const sevenDone = (hops: readonly Hop[]): number => hops.reduce((n, h) => n + h.by, 0);
 
@@ -207,7 +226,7 @@ function sevenHops(s: Seating, seat: number, pawns: readonly number[][], left: n
   return pawns[mover]!.flatMap((pos, pawn) => {
     if (pos === HOME || moved.some((h) => h.seat === mover && h.pawn === pawn)) return [];
     const ref = { seat: mover, pawn };
-    return Array.from({ length: left }, (_, i) => i + 1).flatMap((by) => reach(pawns, ref, by).map((to) => ({ ...ref, to, by })));
+    return Array.from({ length: left }, (_, i) => i + 1).flatMap((by) => reach(pawns, ref, by, goalsOf(s)).map((to) => ({ ...ref, to, by })));
   });
 }
 
@@ -260,7 +279,7 @@ export function hopsFor(s: Seating, seat: number, rank: Rank, done: readonly Hop
     if (pawn >= 0 && !own.includes(start)) out.push({ seat: mover, pawn, to: start, by: 0 });
   }
   own.forEach((_, pawn) => {
-    for (const by of STEPS[rank]) for (const to of reach(s.pawns, { seat: mover, pawn }, by)) out.push({ seat: mover, pawn, to, by });
+    for (const by of STEPS[rank]) for (const to of reach(s.pawns, { seat: mover, pawn }, by, goalsOf(s))) out.push({ seat: mover, pawn, to, by });
   });
   return out;
 }
@@ -329,17 +348,19 @@ export function legalActions(s: DogState, seat: number): Action[] {
 
 export class DogError extends Error {}
 
-export function createGame(players: readonly Player[], o: { teams: boolean }, seed: number): DogState {
+export function createGame(players: readonly Player[], o: { teams: boolean } & Partial<Rules>, seed: number): DogState {
   const n = players.length;
   if (n < PLAYER_RANGE.min || n > PLAYER_RANGE.max) throw new DogError('Dog geht zu zweit bis zu sechst.');
   const teams = o.teams && isTeamGame(n);
-  // Ohne Partner hat jeder fünf Figuren, eine steht schon auf dem Start. Vier davon müssen ins Ziel.
-  const pawns = players.map((_, s) => (teams ? [HOME, HOME, HOME, HOME] : [startOf(s, n), HOME, HOME, HOME, HOME]));
+  const rules = cleanRules(o);
+  // Ohne Partner hat jeder eine Figur mehr, als ins Ziel müssen, und eine steht schon auf dem Start.
+  const pawns = players.map((_, s) => Array.from({ length: rules.goals + (teams ? 0 : 1) }, (_, i) => (i === 0 && (rules.out || !teams) ? startOf(s, n) : HOME)));
   const rng = createRng(seed);
   const starter = Math.floor(rng() * n);
   return deal({
     players: [...players],
     teams,
+    rules,
     seed,
     pawns,
     hands: players.map(() => []),
@@ -382,7 +403,7 @@ function deal(s: DogState): DogState {
   const all = draw(s, cards * n);
   s.hands = s.players.map((_, i) => all.slice(i * cards, (i + 1) * cards));
   s.gives = s.players.map(() => null);
-  s.phase = 'give';
+  s.phase = s.rules?.pass === false ? 'play' : 'give';
   note(s, { type: 'deal', cards, starter: s.starter });
   return s;
 }
@@ -403,7 +424,7 @@ function advance(s: DogState): DogState {
 function winnersOf(s: DogState): number[] | null {
   for (let i = 0; i < s.players.length; i++) {
     const p = partnerOf(s, i);
-    if (isDone(s.pawns, i) && (p === null || isDone(s.pawns, p))) return p === null ? [i] : [i, p].sort((a, b) => a - b);
+    if (isDone(s.pawns, i, goalsOf(s)) && (p === null || isDone(s.pawns, p, goalsOf(s)))) return p === null ? [i] : [i, p].sort((a, b) => a - b);
   }
   return null;
 }

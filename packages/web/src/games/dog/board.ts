@@ -41,7 +41,7 @@ export interface Geometry {
   ratio: number;
 }
 
-export function geometry(players: number, pawnsEach: number, pov = 0): Geometry {
+export function geometry(players: number, pawnsEach: number, pov = 0, goalCells = GOALS): Geometry {
   const arms = players === 2 ? 4 : players;
   const step = (2 * Math.PI) / arms;
   const { tip, slope, home } = FORMS[arms]!;
@@ -66,11 +66,11 @@ export function geometry(players: number, pawnsEach: number, pov = 0): Geometry 
     return at(angle(arm), a.out + (b.out - a.out) * k, Math.sign(o) * (a.side + (b.side - a.side) * k));
   });
   const seats = Array.from({ length: players }, (_, s) => angle(armOf(s)));
-  const goals = seats.map((a) => Array.from({ length: GOALS }, (_, i) => at(a, tip - 1 - i, 0)));
+  const goals = seats.map((a) => Array.from({ length: goalCells }, (_, i) => at(a, tip - 1 - i, 0)));
   const homes = seats.map((a) => {
     const center = at(a - step / 2, home, 0);
     const d = 0.76;
-    const slots = [[-d, -d], [d, -d], [-d, d], [d, d], [0, 0]].slice(0, pawnsEach);
+    const slots = (pawnsEach === 2 ? [[-d, 0], [d, 0]] : pawnsEach === 3 ? [[-d, -d], [d, -d], [0, d]] : [[-d, -d], [d, -d], [-d, d], [d, d], [0, 0]]).slice(0, pawnsEach);
     // Fünf Figuren stehen wie auf einem Würfel, etwas weiter auseinander.
     const k = pawnsEach > GOALS ? 1.12 : 1;
     return { center, radius: pawnsEach > GOALS ? 1.95 : 1.8, slots: slots.map(([x, y]) => ({ x: center.x + x! * k, y: center.y + y! * k * TILT })) };

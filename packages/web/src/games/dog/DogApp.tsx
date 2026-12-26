@@ -121,6 +121,7 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
       {dialog === 'rules' && (
         <DogRules
           teams={s?.teams ?? loadSetup().teams}
+          rules={s ? s.rules : loadSetup()}
           onClose={closeRules}
           onPractice={
             practice

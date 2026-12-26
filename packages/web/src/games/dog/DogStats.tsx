@@ -3,7 +3,7 @@ import { decimal, percent } from '../../format';
 import { PartyStats, type StatColumn, count, share } from '../PartyStats';
 import { type Party, type Tally, partyKeys } from '../party-stats';
 import { LEVEL_LABEL } from './DogSetup';
-import { type DogState, GOALS, inGoal, partnerOf } from './engine';
+import { type DogState, GOALS, goalsOf, inGoal, partnerOf } from './engine';
 
 /** Zähler je Spielerzahl (nur Buchstaben, siehe `cleanStats`), dazu jeweils mit `Team` und `Plus` für gewonnen. */
 const SIZES: Record<number, readonly [key: string, label: string]> = { 2: ['zweit', 'Zu zweit'], 3: ['dritt', 'Zu dritt'], 4: ['viert', 'Zu viert'], 5: ['fuenft', 'Zu fünft'], 6: ['sechst', 'Zu sechst'] };
@@ -21,7 +21,7 @@ export function dogParty(t: DogState & { standIns?: number[]; place?: number[] }
   const sides = goal.map((g, i) => g + (goal[partnerOf(t, i) ?? -1] ?? 0));
   const full = Math.max(...sides);
   // Verkürzt: Es mussten weniger als vier Figuren ins Ziel. Besondere Siege gibt es nur in ganzen Partien.
-  const short = won.some((i) => goal[i]! < GOALS);
+  const short = goalsOf(t) < GOALS;
   const tally = t.players.map((_, i): Tally => {
     const first = won.includes(i);
     const size = SIZES[n]![0] + (t.teams ? 'Team' : '');

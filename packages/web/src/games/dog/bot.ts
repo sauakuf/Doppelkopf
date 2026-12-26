@@ -8,12 +8,12 @@ import { cardId, fullDeck } from '../romme/melds';
 import {
   type Action,
   type DogState,
-  GOALS,
   HOME,
   JOKERS,
   type Level,
   applyAction,
   boardAfter,
+  goalsOf,
   isDone,
   isStarter,
   legalActions,
@@ -51,13 +51,14 @@ function pawnValue(pawns: readonly number[][], seat: number, pos: number): numbe
 }
 
 /** Wie gut das Brett für die Seite von `seat` ist, verglichen mit den anderen. */
-function boardValue(s: Pick<DogState, 'players' | 'teams'>, pawns: readonly number[][], seat: number): number {
+function boardValue(s: Pick<DogState, 'players' | 'teams' | 'rules'>, pawns: readonly number[][], seat: number): number {
   const L = trackLength(pawns.length);
-  // Ohne Partner zählen die besten vier der fünf Figuren.
+  const goals = goalsOf(s);
+  // Ohne Partner hat man eine Figur mehr: Es zählen die besten.
   const own = pawns.map((ps, i) => {
-    const best = ps.map((p) => pawnValue(pawns, i, p)).sort((a, b) => b - a).slice(0, GOALS);
+    const best = ps.map((p) => pawnValue(pawns, i, p)).sort((a, b) => b - a).slice(0, goals);
     // Ohne Figur auf der Bahn geht ohne Startkarte nichts mehr.
-    const stuck = !isDone(pawns, i) && !ps.some((p) => p >= 0 && p < L) ? 12 : 0;
+    const stuck = !isDone(pawns, i, goals) && !ps.some((p) => p >= 0 && p < L) ? 12 : 0;
     return best.reduce((x, y) => x + y, 0) - stuck;
   });
   const partner = partnerOf(s, seat);
@@ -67,14 +68,14 @@ function boardValue(s: Pick<DogState, 'players' | 'teams'>, pawns: readonly numb
   };
   const foes = own.flatMap((_, i) => (i === seat || i === partner ? [] : [side(i)]));
   const mean = foes.reduce((x, y) => x + y, 0) / foes.length;
-  const won = isDone(pawns, seat) && (partner === null || isDone(pawns, partner)) ? 1000 : 0;
+  const won = isDone(pawns, seat, goals) && (partner === null || isDone(pawns, partner, goals)) ? 1000 : 0;
   return side(seat) + won - 0.5 * mean - 0.3 * Math.max(...foes);
 }
 
 /** Wie gern man eine Karte behält. */
 function cardValue(s: DogState, seat: number, card: string): number {
   const rank = rankOf(card);
-  const waiting = s.pawns[seat]!.includes(HOME) && !isDone(s.pawns, seat);
+  const waiting = s.pawns[seat]!.includes(HOME) && !isDone(s.pawns, seat, goalsOf(s));
   if (rank === null) return 16;
   if (isStarter(rank)) return waiting ? 11 : 4;
   return rank === '7' ? 5 : rank === '4' ? 4 : rank === 'B' ? 3 : 1;
@@ -85,7 +86,7 @@ function giveChoice(s: DogState, seat: number, actions: Action[]): Action {
   const partner = partnerOf(s, seat);
   const starters = s.hands[seat]!.filter((c) => rankOf(c) === null || isStarter(rankOf(c)!));
   const L = trackLength(s.players.length);
-  const stuck = partner !== null && !s.pawns[partner]!.some((p) => p >= 0 && p < L) && !isDone(s.pawns, partner);
+  const stuck = partner !== null && !s.pawns[partner]!.some((p) => p >= 0 && p < L) && !isDone(s.pawns, partner, goalsOf(s));
   const need = stuck && (starters.length > 1 || s.pawns[seat]!.some((p) => p >= 0 && p < L));
   const score = (a: Action) => {
     const card = (a as { card: string }).card;

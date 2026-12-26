@@ -118,6 +118,9 @@ stehenden Figuren, nach Tiefe sortiert. Es gibt zwei eigens gezeichnete Kartense
 Dog nicht: Aktionskarten (`action-cards.ts`, Standard) und Hunde (`hound-cards.ts`), dazu das französische Blatt.
 Auf den Karten und in allen Texten steht, was sie zählen (`RANK_NAME`): Ass 1/11, Dame 12, König 13, Bube Tauschkarte. Gemeinsames steht in
 `card-draw.ts`, die Ziffern als Umrisse in `card-glyphs.ts`. Die Zeichnungen sind eigene und keine Nachbildung des Originals von Schmidt.
+Hausregeln (`Rules` in `engine.ts`, `DogHouseRules.tsx`, mit eigenen Regelsets): mit oder ohne Partner, 4, 3 oder 2 Figuren und ebenso viele
+Zielfelder (`goalsOf`), mit Partner auf Wunsch eine Figur schon auf dem Start, Karte weitergeben oder nicht. Alles geht auch online und am
+Stammtisch. Bei älteren gespeicherten Partien fehlt `rules`, dann gilt der Standard.
 Computer (`bot.ts`, nur mit Tischwissen): Mittel gewinnt gegen Leicht alle 60 Partien zu viert, Schwer gegen Mittel zu viert in Paaren
 75,0 ± 4,8 % (gleich stark: 50 %) und zu sechst 40,0 ± 7,7 % (33 %). Messen: `npx vite-node scripts/dog-arena.ts schwer mittel 4 80 paare`.
 Online (`online.ts`, `DogOnline.tsx`) ist bei Dog als einzigem Spiel Teilnehmer nicht gleich Platz: `place` sagt je Teilnehmer, wo er sitzt,

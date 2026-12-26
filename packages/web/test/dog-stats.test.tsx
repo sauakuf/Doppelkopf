@@ -75,13 +75,13 @@ describe('Dog: Statistik', () => {
     expect(p.tally[0]).toMatchObject({ erster: 1, viert: 1, viertPlus: 1, alleinPlus: 1, unberuehrt: 1, haarscharf: 1, meister: 1 });
     expect(p.tally[1]).not.toHaveProperty('leer');
     expect(p.tally[2]).toMatchObject({ erster: 0, viertPlus: 0, leer: 1 });
-    const short = dogParty({ ...end, pawns: [[L + 2, L + 3, 1, 2], none, none, none] }).tally[0]!;
+    const short = dogParty({ ...end, rules: { goals: 2, out: false, pass: true }, pawns: [[L, L + 1, 1], none, none, none] }).tally[0]!;
     expect(short).toMatchObject({ erster: 1, kurz: 1 });
     for (const k of ['unberuehrt', 'haarscharf', 'meister']) expect(short).not.toHaveProperty(k);
   });
 
   it('trägt eine Partie erst am Ende und nur einmal ein, auch im Profil', () => {
-    const start = newGame('Du', { seats: 4, level: 'leicht', teams: true }, 3);
+    const start = newGame('Du', { seats: 4, level: 'leicht', teams: true, goals: 4, out: false, pass: true }, 3);
     recordParty('dog', dogParty(start), false);
     expect(loadParties('dog')).toEqual([]);
     const end = finish(start);
@@ -102,7 +102,7 @@ describe('Dog: Statistik', () => {
   });
 
   it('online sitzt man nicht auf dem Platz seiner Nummer, auch Vertretene nicht', () => {
-    const t = newOnlineDog(['Till', 'Anna', 'Ben'], { seats: 4, level: 'mittel', teams: true, mate: 1 }, 2);
+    const t = newOnlineDog(['Till', 'Anna', 'Ben'], { seats: 4, level: 'mittel', teams: true, mate: 1, goals: 4, out: false, pass: true }, 2);
     const p = dogParty({ ...t, standIns: [1], players: t.players.map((x) => (x.name === 'Anna' ? { ...x, computer: true } : x)) }, seatOf(t, 2));
     expect(p.keys[seatOf(t, 2)]).toBe('Du');
     expect(p.keys[seatOf(t, 1)]).toBe('Anna');
