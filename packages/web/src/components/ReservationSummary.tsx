@@ -43,7 +43,9 @@ export function ReservationSummary({ table, onClose }: { table: Table; onClose: 
         return (
           <span key={seat} className="line">
             <span>{nameOf(table, seat)}</span>
-            <ReservationBadge g={table.game} seat={seat} />
+            <span className="badges">
+              <ReservationBadge g={table.game} seat={seat} />
+            </span>
           </span>
         );
       })}
