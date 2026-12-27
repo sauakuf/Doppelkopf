@@ -1,4 +1,5 @@
 /** Der Tisch von „Stiche ansagen“: Anzeige und eigene Züge, gleich für das Spiel gegen den Computer und online. */
+import { useAutoPlay } from '../../auto-play';
 import { type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import {
   type Action,
@@ -131,6 +132,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
       </div>
     );
 
+  useAutoPlay({ prefs, turn: step, legal: g.phase === 'playing' && !practice ? legal.map(cardId) : [], handSize: hand.length, paused: !!paused, play: (card) => act({ type: 'play', seat: me, card }) });
   const onCard = (c: Card) => {
     const id = cardId(c);
     if (prefs.confirmPlay && lifted !== id) return setLifted(id);

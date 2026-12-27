@@ -1,3 +1,4 @@
+import { useAutoPlay } from '../auto-play';
 import { useDealWord } from './TurnierContext';
 import { StartPage } from './StartPage';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -287,6 +288,14 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
 
   const blocked = g.phase === 'playing' && now < blockUntil;
   const blockLeft = Math.ceil((blockUntil - now) / 1000);
+  useAutoPlay({
+    prefs,
+    turn: `${gameKeyOf(table)}:${g.tricks.length}:${g.currentTrick?.plays.length ?? 0}`,
+    legal: tutorial ? [] : [...legal],
+    handSize: hand.length,
+    paused: paused || blocked || peekHold || accusing || quitAsk || showRules,
+    play: (card) => act({ type: 'play', seat: h, card }),
+  });
   const onCard = (c: Card) => {
     if (drag.wasDrag()) return;
     const id = cardId(c);

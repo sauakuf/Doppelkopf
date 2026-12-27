@@ -5,7 +5,7 @@ import type { TableView } from './redact';
 import type { TableLook } from './table-look';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
-import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type LevelVote, type WaitingView, type Look, type StammtischView, type ToClient, type TurnierTableView, type TurnierTag, type WatchInfo, type ToHost, mergeChat } from './protocol';
+import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type LevelVote, type WaitingView, type Look, type StammtischView, type ToClient, type TurnierTableView, type TurnierTag, type WatchInfo, type ToHost, cleanChat, mergeChat } from './protocol';
 import { showLocalNotice } from '../push';
 
 export interface ClientStatus {
@@ -59,13 +59,71 @@ export interface ClientStatus {
   emojis?: Record<number, { e: string; n: number }>;
   /** Chatzeilen am Tisch. */
   chat?: ChatMsg[];
+  /** Eigene Nachrichten, die der Tisch noch nicht bestätigt hat. */
+  chatPending?: PendingChat[];
+  /** Chatnachricht schicken; mit `n` eine unbestätigte noch einmal. */
+  sendChat?(text: string, n?: string): void;
 }
+
+/** Eigene Chatnachricht ohne Bestätigung. Sie bleibt sichtbar und geht nach jedem Neuverbinden noch einmal hinaus. */
+export interface PendingChat {
+  n: string;
+  text: string;
+  /** Zu lange keine Antwort: Der Chat bietet „Noch einmal senden“ an. */
+  late?: boolean;
+}
+
+/** So lange gilt eine Chatnachricht als unterwegs. */
+export const CHAT_WAIT_MS = 10_000;
+
+/** Unbestätigte Nachrichten, die in `lines` nicht vorkommen. Ältere Gastgeber schicken kein Kennzeichen zurück, dann zählt der Text. */
+const stillPending = (pending: PendingChat[], lines: ChatMsg[], me: number | null) => {
+  const left = [...pending];
+  for (const l of lines) {
+    if (l?.player !== me) continue;
+    const i = left.findIndex((p) => (l.n ? p.n === l.n : p.text === l.text));
+    if (i >= 0) left.splice(i, 1);
+  }
+  return left;
+};
 
 /** Online als Mitspieler: Stand vom Gastgeber anzeigen, eigene Züge hinschicken. */
 export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatus' | 'retryNow'>>, code = ''): ClientStatus {
   const [s, setS] = useState<ClientStatus>({ round: 0, player: null, watch: {}, lobby: [], table: null, ready: [], votes: [], online: [], closed: null });
   const player = useRef<number | null>(null);
   const game = useRef<CardGame | undefined>(undefined);
+  const [chatPending, setChatPending] = useState<PendingChat[]>([]);
+  // Beim Neuverbinden braucht der Empfänger den aktuellen Stand, bevor React neu zeichnet.
+  const pending = useRef<PendingChat[]>([]);
+  const chatTimers = useRef(new Map<string, number>());
+  const { setPending, sendChat } = useMemo(() => {
+    const setPending = (next: PendingChat[]) => {
+      if (next.length === pending.current.length && next.every((p, i) => p === pending.current[i])) return;
+      pending.current = next;
+      setChatPending(next);
+    };
+    const sendChat = (raw: string, again?: string) => {
+      const text = cleanChat(raw);
+      if (!text) return;
+      const n = again ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+      const msg = { n, text };
+      setPending(again ? pending.current.map((p) => (p.n === n ? msg : p)) : [...pending.current, msg]);
+      window.clearTimeout(chatTimers.current.get(n));
+      chatTimers.current.set(
+        n,
+        window.setTimeout(() => {
+          chatTimers.current.delete(n);
+          setPending(pending.current.map((p) => (p.n === n ? { ...p, late: true } : p)));
+        }, CHAT_WAIT_MS),
+      );
+      link.send({ t: 'chat', text, n } satisfies ToHost);
+    };
+    return { setPending, sendChat };
+  }, [link]);
+  useEffect(() => {
+    const timers = chatTimers.current;
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, []);
   useEffect(() => {
     link.onMessage((raw) => {
       const m = raw as ToClient;
@@ -74,6 +132,8 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         player.current = m.player;
         game.current = m.game;
         setS((x) => ({ ...x, player: m.player, waiting: null, ...(m.game ? { game: m.game } : {}) }));
+        // Wieder am Platz: Was unterwegs verloren ging, noch einmal schicken. Doppelte erkennt der Tisch am Kennzeichen.
+        if (m.player >= 0) for (const p of pending.current) link.send({ t: 'chat', text: p.text, n: p.n } satisfies ToHost);
       } else if (m.t === 'waiting') {
         const { t: _, game: g, ...waiting } = m;
         // Einen Platz gibt es erst wieder: Was vorher auf dem Schirm war, gilt nicht mehr.
@@ -89,7 +149,10 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         const t = toTable(m.table, player.current ?? 0, m.look);
         if (t) setS((x) => ({ ...x, ...begun(x, m), game: undefined, skat: undefined, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null, joins: m.joins, joining: m.joining, joinExtra: m.joinExtra }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
-      else if (m.t === 'chat' && Array.isArray(m.lines)) setS((x) => ({ ...x, chat: mergeChat(x.chat, m.lines) }));
+      else if (m.t === 'chat' && Array.isArray(m.lines)) {
+        setPending(stillPending(pending.current, m.lines, player.current));
+        setS((x) => ({ ...x, chat: mergeChat(x.chat, m.lines) }));
+      }
       else if (m.t === 'bye') setS((x) => ({ ...x, closed: m.text, mayWatch: !!m.mayWatch }));
       // Der Tisch braucht uns, die Seite/App liegt im Hintergrund: selbst eine Meldung zeigen.
       else if (m.t === 'nudge') void showLocalNotice(m.kind, code);
@@ -109,8 +172,8 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
       window.removeEventListener('online', kick);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [link, code]);
-  return s;
+  }, [link, code, setPending]);
+  return useMemo(() => ({ ...s, chatPending, sendChat }), [s, chatPending, sendChat]);
 }
 
 /** Ein Spielstand ist da: Der Warteraum ist vorbei. */

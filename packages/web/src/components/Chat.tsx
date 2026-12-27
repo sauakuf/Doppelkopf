@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { type Table } from '../useTable';
 import { useChatSize, useStickToEnd } from '../chat-size';
+import type { PendingChat } from '../net/useClientGame';
 import { CHAT_MAX, type ChatMsg } from '../net/protocol';
 
 export interface ChatLine {
@@ -14,7 +15,9 @@ export interface OnlineChat {
   lines: ChatMsg[];
   me: number;
   /** Fehlt bei Zuschauern: Sie lesen nur mit, damit niemand Karten verrät. */
-  send?(text: string): void;
+  send?(text: string, n?: string): boolean | void;
+  /** Eigene Nachrichten, die der Tisch noch nicht bestätigt hat. */
+  pending?: PendingChat[];
 }
 
 /** Ohne Angabe (gegen Computer) bleibt der Chat auf dem Gerät. */
@@ -32,24 +35,29 @@ export function Chat({ table }: { table: Table }) {
   const lines: ChatLine[] = online
     ? online.lines.map((l) => ({ from: l.player === online.me ? 'Du' : (table.session.players[l.player]?.name ?? '?'), text: l.text, me: l.player === online.me }))
     : local;
+  const pending = online?.pending ?? [];
   const [text, setText] = useState('');
+  const [tooFast, setTooFast] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const box = useRef<HTMLElement>(null);
   const sizeHandle = useChatSize(box);
   useStickToEnd(list);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [lines.length]);
+  }, [lines.length, pending.length]);
   const bots = table.session.players.filter((p) => p.computer).map((p) => p.name);
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     const msg = text.trim();
     if (!msg) return;
-    setText('');
     if (online) {
-      online.send?.(msg);
+      // Vom Tisch abgelehnt (zu viele auf einmal): Der Text bleibt stehen.
+      const refused = online.send?.(msg) === false;
+      setTooFast(refused);
+      if (!refused) setText('');
       return;
     }
+    setText('');
     setLocal((l) => [...l, { from: 'Du', text: msg, me: true }]);
     if (Math.random() < 0.6 && bots.length > 0) {
       const from = bots[Math.floor(Math.random() * bots.length)]!;
@@ -71,7 +79,23 @@ export function Chat({ table }: { table: Table }) {
             <b>{l.from}</b> {l.text}
           </li>
         ))}
+        {pending.map((p) => (
+          <li key={p.n} className="me-line pending">
+            <b>Du</b> {p.text}{' '}
+            {p.late ? (
+              <>
+                <small>nicht angekommen</small>{' '}
+                <button type="button" onClick={() => online?.send?.(p.text, p.n)}>
+                  Noch einmal senden
+                </button>
+              </>
+            ) : (
+              <small>wird gesendet …</small>
+            )}
+          </li>
+        ))}
       </ol>
+      {tooFast && <p className="small" role="status">Zu viele Nachrichten auf einmal. Warte kurz und sende sie noch einmal.</p>}
       {online && !online.send ? <p className="small">Zuschauer lesen nur mit.</p> : <form onSubmit={send}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Nachricht an den Tisch" maxLength={CHAT_MAX} aria-label="Nachricht" />
         <button type="submit" disabled={!text.trim()}>

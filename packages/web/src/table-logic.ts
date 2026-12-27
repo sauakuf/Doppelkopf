@@ -106,7 +106,7 @@ export function moveLimitSec(t: Table): number {
 export const ACCUSE_MS = 900;
 
 /** So lange wartet der Tisch auf die letzte Handkarte eines Menschen, dann wird sie von selbst gelegt (ms). */
-export const LAST_CARD_MS = 10_000;
+export const LAST_CARD_MS = 2_000;
 
 /** Wer am Zug ist, hat nur noch eine Karte: der einzig mögliche Zug. Sonst null. */
 export function lastCardPlay(g: GameState): GameAction | null {

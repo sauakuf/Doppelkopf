@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { type Card } from '@doppelkopf/engine';
-import { type Prefs, ARMUT_BACKS, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, PARTY_STYLES, TABLE_LAYOUTS, TURN_COLORS, turnColorOf } from '../prefs';
+import { type Prefs, ARMUT_BACKS, AUTO_PLAY_MAX, AUTO_PLAY_MIN, COLOR_PROFILES, SPEECH_RATES, TEXT_SCALES, REPORT_DELAYS, THEMES, REMIND_STEPS, HAND_LAYOUTS, PARTY_STYLES, TABLE_LAYOUTS, TURN_COLORS, turnColorOf } from '../prefs';
 import { REMINDER_SOUNDS, playReminderSound } from '../notify';
 import { RARITIES, RARITY_LABEL } from '../erfolge';
 import { playErfolgSound } from '../erfolge-sound';
@@ -66,7 +66,7 @@ export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): st
     case 'aussehen':
       return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch', `Rückseite ${backOf(p.cardBack).name}`].join(' · ');
     case 'bedienung':
-      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ohne Bestätigung', p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', ...(p.announceNextOnly ? ['nur nächste Stufe'] : []), tipsBlocked ? 'Tipps am Tisch aus' : `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
+      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ohne Bestätigung', ...(p.autoPlay ? [`Einzige Karte von selbst (${p.autoPlaySec.join('–')} s)`] : []), p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', ...(p.announceNextOnly ? ['nur nächste Stufe'] : []), tipsBlocked ? 'Tipps am Tisch aus' : `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
     case 'ansagen':
       return [`Einblendung ${onOff(p.notifyVisual)}`, `Ton ${onOff(p.notifySound)}`, p.blockSeconds ? `${p.blockSeconds} s Sperre` : 'keine Sperre', ...(p.vibrate ? ['Vibrieren'] : [])].join(' · ');
     case 'erinnerungen':
@@ -415,6 +415,33 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
             </button>
           ))}
         </div>
+      ),
+    },
+    {
+      id: 'autoPlay',
+      group: 'bedienung',
+      title: 'Nur eine Karte spielbar',
+      keys: 'autoplay automatisch automatik von selbst legen einzige karte auswahl zufall zufaellig dauer spanne range sekunden zeit',
+      body: (
+        <>
+          {check('autoPlay', 'Karte von selbst legen, wenn nur eine passt')}
+          <div className="range-pick">
+            {(['von', 'bis'] as const).map((end, i) => (
+              <label key={end} className="field">
+                {end}
+                <Select
+                  value={prefs.autoPlaySec[i]!}
+                  disabled={!prefs.autoPlay}
+                  aria-label={`Wartezeit ${end}`}
+                  options={Array.from({ length: AUTO_PLAY_MAX - AUTO_PLAY_MIN }, (_, n) => n + AUTO_PLAY_MIN + i).map((s) => [s, `${s} Sekunde${s === 1 ? '' : 'n'}`])}
+                  // „bis“ bleibt über „von“: Die andere Grenze rückt mit, wenn es nötig ist.
+                  onChange={(s) => update({ autoPlaySec: i === 0 ? [s, Math.max(s + 1, prefs.autoPlaySec[1])] : [Math.min(prefs.autoPlaySec[0], s - 1), s] })}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="small">Die Wartezeit wird jedes Mal neu aus dieser Spanne gewürfelt, damit niemand an der Dauer merkt, dass du keine Auswahl hattest. Du kannst die Karte jederzeit vorher selbst legen.</p>
+        </>
       ),
     },
     {

@@ -381,7 +381,7 @@ function ClientGame({
   const gone = useMemo(() => players.map((_, i) => i).filter((i) => i !== st.player && (secret || i > 0) && st.online[i] === false), [players, st.online, st.player, secret]);
   // Verbunden und doch vom Computer vertreten: „kurz weg“.
   const brb = players.map((_, i) => i).filter((i) => st.online[i] !== false && isStandingIn(st.table.session, i));
-  const chat = useMemo<OnlineChat>(() => ({ lines: st.chat ?? [], me: st.player, ...(spectator ? {} : { send: (text: string) => s.link.send({ t: 'chat', text }) }) }), [st.chat, st.player, s.link]);
+  const chat = useMemo<OnlineChat>(() => ({ lines: st.chat ?? [], me: st.player, ...(spectator ? {} : { pending: st.chatPending, send: st.sendChat }) }), [st.chat, st.chatPending, st.sendChat, st.player, spectator]);
   return (
     <>
       <EmojiContext.Provider value={st.emojis ?? {}}>

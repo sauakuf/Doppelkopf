@@ -631,8 +631,11 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
-- Letzte Karte: Hat ein Mensch nur noch eine Karte und legt sie 10 Sekunden lang nicht, wird sie von selbst gelegt
+- Letzte Karte: Hat ein Mensch nur noch eine Karte und legt sie 2 Sekunden lang nicht, wird sie von selbst gelegt
   (`LAST_CARD_MS`, `lastCardPlay`; bei Skat und Bauernskat `skatLastCard` und `bauernLastCard`; gegen Computer und online, nicht im Tutorial; am eigenen Gerät nicht, solange ein Dialog offen ist).
+- Nur eine Karte spielbar (`autoPlay`, Standard aus): Passt nur eine Karte, legt das eigene Gerät sie nach einer zufälligen
+  Zeit von selbst (`auto-play.ts`; Spanne `autoPlaySec`, Standard 3 bis 17, einstellbar von 1 bis 20 Sekunden). Gilt für
+  Doppelkopf, Skat, Bauernskat, Schafkopf und Stiche ansagen, gegen Computer und online, nicht im Tutorial. Mitspieler sehen einen normalen Zug.
 - Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
   schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
   beendet die Abstimmung (`HostRoom.levelVoteFrom`, `applyLevelVote`). Vertretungen für Spieler ohne Verbindung bleiben „Mittel“.
@@ -680,6 +683,10 @@ und bekommen den letzten Stand noch einmal; bleibt die Antwort 4 Sekunden aus, w
 Dieselbe Prüfung läuft von selbst, wenn nach einem eigenen Zug kein neuer Stand kommt und wenn die App wieder nach vorn
 kommt: Eine Verbindung kann tot sein, ohne dass das Gerät es merkt. Der Gastgeber erneuert seine Verbindung zum Server
 (`HostEndpoint.refresh`, gleicher Schlüssel) und schickt allen den Stand noch einmal.
+
+Auch Chatnachrichten gehen nicht still verloren: Eine eigene Nachricht steht als „wird gesendet“ im Chat, bis der Tisch sie bestätigt
+(`chatPending` in `useClientGame.ts`), und geht nach dem Neuverbinden noch einmal hinaus. Nach 10 Sekunden steht „Noch einmal senden“ dabei.
+Doppelte erkennt der Tisch am Kennzeichen `n`. Die Nummer einer Chatzeile ist die Uhrzeit, damit sie nach einem Neustart des Servers weiter steigt.
 
 ## Benachrichtigungen (online, standardmäßig aus)
 
