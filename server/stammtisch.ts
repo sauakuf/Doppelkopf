@@ -157,7 +157,7 @@ export class Tables implements TableStore {
     return {
       tables: this.league.groupsOf(account).map((g) => {
         const { game, here, playing, closed } = this.row(g.id);
-        return { id: g.id, name: g.name, code: g.code, game, here, playing, closed, members: g.members.map((m) => m.name) };
+        return { id: g.id, name: g.name, code: g.code, game, here, playing, closed, members: g.members.map((m) => m.name), voting: this.league.mitglieder.waiting(account, g.id) };
       }),
     };
   }

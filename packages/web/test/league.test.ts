@@ -39,7 +39,7 @@ describe('Gruppen, Startwerte und Saisons', () => {
     const { acc, g } = await fourInGroup(l);
     // Startwert mitten in der Saison: Anna beginnt mit 140.
     l.setStart(acc[0]!.id, g.id, acc[1]!.id, 140);
-    expect(() => l.setStart(acc[1]!.id, g.id, acc[2]!.id, 130)).toThrow(/angelegt/);
+    expect(() => l.setStart(acc[1]!.id, g.id, acc[2]!.id, 130)).toThrow(/gehört/);
     await l.record(game(acc.slice(0, 4).map((a) => a.secret), [10, 5, -5, -10]));
     const season = l.groupBoard(acc[0]!.id, g.id);
     expect(season.season).toBe(1);

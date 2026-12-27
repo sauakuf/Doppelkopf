@@ -278,6 +278,13 @@ die man je Tisch ein- und ausblenden kann (gemerkt auf dem Gerät). Umbenennen d
 Tisch übernimmt den neuen Namen, sobald jemand kommt oder geht oder eine Runde beginnt oder endet (Antwort auf `here`). Der Tisch öffnet sich beim ersten Betreten von selbst
 (`openStammtisch` im Worker) und kehrt nach jeder Runde in den Warteraum zurück (`again`). Starten darf jeder.
 
+Unter „Mitglieder“ in der Übersicht (`components/Mitglieder.tsx`, `server/mitglieder.ts`) entfernen Mitglieder jemanden per Abstimmung:
+mehr als die Hälfte der übrigen, mindestens zwei (`removalVotes`), nicht unbedingt gleichzeitig; eine Stimme gilt 14 Tage. Wer entfernt
+wurde, kommt mit dem Code erst wieder in die Gruppe, wenn ihn ein Mitglied zulässt; als Gast mitspielen geht, solange der Stammtisch
+nicht geschlossen ist. Ein Stammtisch gehört dem, der ihn angelegt hat, bis er ihn übergibt: an ein Mitglied oder an alle gemeinsam
+(`groups.owner` leer). Geht der Besitzer, ohne ihn zu übergeben, gehört er allen. Der Besitzer legt die Startwerte der Rangliste fest;
+gehört er allen, darf das jedes Mitglied.
+
 Spiel und Hausregeln ändern nur Mitglieder per Abstimmung (`net/stammtisch.ts`, Nachrichten `propose` und `proposevote`): Alle
 anwesenden Mitglieder müssen zustimmen, mindestens zwei; hat die Gruppe nur ein Mitglied, reicht dessen Stimme. Gäste mit Link
 spielen mit, stimmen aber nicht ab. Zum Einstellen dienen die normalen Warteräume der Spiele (`components/LobbyMode.tsx`).
