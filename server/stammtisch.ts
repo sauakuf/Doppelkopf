@@ -10,6 +10,7 @@ import { Stammtisch, type StammtischInfo, cleanSetup, tableGame, tableSwitch } f
 import { type TableLook, cleanTableLook } from '../packages/web/src/net/table-look';
 import type { GameStats, MyTable } from '../packages/web/src/stammtisch';
 import type { DayRound } from '../packages/web/src/stammtisch-day';
+import { type GameRekorde, type RekordRound, rekordeFrom } from '../packages/web/src/stammtisch-rekorde';
 import type { League } from './league';
 import { LeagueError, type SqlLike, randomCode } from './shared';
 
@@ -77,6 +78,11 @@ export class Tables implements TableStore {
       // `who`: Konto, sonst `gast:<Name>`, `weg:<Zufall>` (gelöschtes Konto) oder `computer`.
       `CREATE TABLE IF NOT EXISTS stammtisch_punkte (gid TEXT NOT NULL, runde INTEGER NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, points REAL NOT NULL, won INTEGER NOT NULL)`,
       `CREATE INDEX IF NOT EXISTS stammtisch_punkte_runde ON stammtisch_punkte (gid, runde)`,
+      // Für die Bestenliste, nur bei Spielen mit Soli oder Partnern: je Mensch und Partie Soli und das beste einzelne Spiel, je Paar die gemeinsamen Spiele.
+      `CREATE TABLE IF NOT EXISTS stammtisch_soli (gid TEXT NOT NULL, runde INTEGER NOT NULL, who TEXT NOT NULL, soli INTEGER NOT NULL, won INTEGER NOT NULL, best REAL)`,
+      `CREATE INDEX IF NOT EXISTS stammtisch_soli_gid ON stammtisch_soli (gid)`,
+      `CREATE TABLE IF NOT EXISTS stammtisch_duos (gid TEXT NOT NULL, runde INTEGER NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, games INTEGER NOT NULL, wins INTEGER NOT NULL)`,
+      `CREATE INDEX IF NOT EXISTS stammtisch_duos_gid ON stammtisch_duos (gid)`,
     ])
       sql.exec(q);
   }
@@ -177,16 +183,24 @@ export class Tables implements TableStore {
     this.sql.exec(`INSERT INTO stammtisch_runden (gid, t, game, deals) VALUES (?, ?, ?, ?)`, r.id, now, r.game, r.deals);
     const id = Number(this.rows(`SELECT MAX(id) AS id FROM stammtisch_runden WHERE gid = ?`, r.id)[0]!.id);
     r.players.forEach((p, i) => this.sql.exec(`INSERT INTO stammtisch_punkte (gid, runde, who, name, points, won) VALUES (?, ?, ?, ?, ?, ?)`, r.id, id, who[i], p.name, p.points, p.points === best ? 1 : 0));
+    r.details?.players.forEach((d, i) => who[i] !== 'computer' && this.sql.exec(`INSERT INTO stammtisch_soli (gid, runde, who, soli, won, best) VALUES (?, ?, ?, ?, ?, ?)`, r.id, id, who[i], d.soli, d.soliWon, d.best));
+    for (const d of r.details?.duos ?? []) {
+      const [a, b] = d.who.map((i) => who[i]);
+      if (a !== 'computer' && b !== 'computer' && a !== b) this.sql.exec(`INSERT INTO stammtisch_duos (gid, runde, a, b, games, wins) VALUES (?, ?, ?, ?, ?, ?)`, r.id, id, a, b, d.games, d.wins);
+    }
   }
 
   /** Konto gelöscht: Die Runden bleiben für die anderen stehen, aber ohne Namen und Konto-Nummer. */
   forget(account: string): void {
-    this.sql.exec(`UPDATE stammtisch_punkte SET who = ?, name = 'Gelöschtes Konto' WHERE who = ?`, `weg:${randomCode(10)}`, account);
+    const gone = `weg:${randomCode(10)}`;
+    this.sql.exec(`UPDATE stammtisch_punkte SET who = ?, name = 'Gelöschtes Konto' WHERE who = ?`, gone, account);
+    this.sql.exec(`UPDATE stammtisch_soli SET who = ? WHERE who = ?`, gone, account);
+    for (const c of ['a', 'b']) this.sql.exec(`UPDATE stammtisch_duos SET ${c} = ? WHERE ${c} = ?`, gone, account);
   }
 
   /** Stammtisch mit allen Runden löschen (die Gruppe hat keine Mitglieder mehr). */
   drop(gid: string): void {
-    for (const t of ['stammtisch', 'stammtisch_schalter', 'stammtisch_aussehen', 'stammtisch_runden', 'stammtisch_punkte']) this.sql.exec(`DELETE FROM ${t} WHERE gid = ?`, gid);
+    for (const t of ['stammtisch', 'stammtisch_schalter', 'stammtisch_aussehen', 'stammtisch_runden', 'stammtisch_punkte', 'stammtisch_soli', 'stammtisch_duos']) this.sql.exec(`DELETE FROM ${t} WHERE gid = ?`, gid);
   }
 
   /** Die Stammtische eines Kontos mit denen, die gerade dort sind. */
@@ -239,6 +253,24 @@ export class Tables implements TableStore {
       rounds: picked.map((r) => ({ t: new Date(Number(r.t)).toISOString(), game: tableGame(r.game) ?? 'doppelkopf', deals: Number(r.deals), players: by.get(Number(r.id))! })),
       more: last.length > limit,
     };
+  }
+
+  /** Ewige Bestenliste über alle Partien. */
+  rekorde(gid: string): { games: GameRekorde[] } {
+    const rounds = new Map<number, RekordRound>(
+      this.rows(`SELECT id, t, game FROM stammtisch_runden WHERE gid = ? ORDER BY id`, gid).map((r) => [Number(r.id), { t: new Date(Number(r.t)).toISOString(), game: tableGame(r.game) ?? 'doppelkopf', players: [], duos: [], detailed: false }]),
+    );
+    const extra = new Map(this.rows(`SELECT runde, who, soli, won, best FROM stammtisch_soli WHERE gid = ?`, gid).map((s) => [`${s.runde} ${s.who}`, s]));
+    for (const p of this.rows(`SELECT p.runde AS runde, p.who AS who, COALESCE(a.name, p.name) AS name, p.points AS points, p.won AS won FROM stammtisch_punkte p LEFT JOIN accounts a ON a.id = p.who WHERE p.gid = ? ORDER BY p.rowid`, gid)) {
+      const r = rounds.get(Number(p.runde));
+      if (!r) continue;
+      const who = String(p.who);
+      const s = extra.get(`${p.runde} ${who}`);
+      if (s) r.detailed = true;
+      r.players.push({ id: who, name: String(p.name), guest: who.startsWith('gast:'), computer: who === 'computer', points: Number(p.points), won: !!p.won, soli: Number(s?.soli ?? 0), soliWon: Number(s?.won ?? 0), best: s?.best == null ? null : Number(s.best) });
+    }
+    for (const d of this.rows(`SELECT runde, a, b, games, wins FROM stammtisch_duos WHERE gid = ?`, gid)) rounds.get(Number(d.runde))?.duos.push({ a: String(d.a), b: String(d.b), games: Number(d.games), wins: Number(d.wins) });
+    return { games: rekordeFrom([...rounds.values()]) };
   }
 
   /** Anfrage eines Tisches im Worker (nur intern erreichbar): Name der Methode und ihre Argumente. */

@@ -17,6 +17,7 @@ import { type LobbyMode, LobbyModeCtx } from './LobbyMode';
 import type { OnlineSession } from './Online';
 import { RuleSetChips } from './RuleSetBar';
 import { StammtischDay } from './StammtischDay';
+import { StammtischRekorde } from './StammtischRekorde';
 import { TableLookDialog } from './TableLookDialog';
 import { TextShareButton } from './Share';
 import { LobbyWatchers } from './Watchers';
@@ -93,7 +94,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const friendsAt = friendsServer(s.cfg);
   const [inviting, setInviting] = useState(false);
   const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
-  const [day, setDay] = useState(false);
+  const [open, setOpen] = useState<'tag' | 'rekorde' | null>(null);
   const [styling, setStyling] = useState(false);
   const mySets = useRuleSets(view.game);
   const activeSet = setup?.rules ? matchingSet(view.game, setup.rules, mySets) : null;
@@ -118,12 +119,14 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
       </LobbyModeCtx.Provider>
     );
   }
-  if (day && account)
+  if (open && account) {
+    const View = open === 'tag' ? StammtischDay : StammtischRekorde;
     return (
       <div className="app">
-        <StammtischDay account={account} group={view.id} name={view.name} onClose={() => setDay(false)} />
+        <View account={account} group={view.id} name={view.name} onClose={() => setOpen(null)} />
       </div>
     );
+  }
   const mine = p?.by === names[me];
   return (
     <div className="app">
@@ -141,7 +144,8 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         <LobbyWatchers info={watch} />
         {member && account && (
           <div className="row">
-            <button onClick={() => setDay(true)}>Tagesrückblick</button>
+            <button onClick={() => setOpen('tag')}>Tagesrückblick</button>
+            <button onClick={() => setOpen('rekorde')}>Bestenliste</button>
             <button onClick={() => setStyling(true)}>Aussehen</button>
           </div>
         )}

@@ -118,6 +118,12 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   expect(await day.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
   await shot(anna, 'tagesrueckblick');
   await day.getByRole('button', { name: 'Schließen' }).click();
+  await annaRoom.getByRole('button', { name: 'Bestenliste' }).click();
+  const best = anna.getByRole('dialog', { name: 'Ewige Bestenliste' });
+  await expect(best.locator('.rekorde > li').filter({ hasText: 'Meiste Partien' }).locator('ol li')).toHaveCount(2);
+  expect(await best.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  await shot(anna, 'bestenliste');
+  await best.getByRole('button', { name: 'Schließen' }).click();
   await annaRoom.getByRole('button', { name: 'Freunde einladen' }).click();
   const friends = anna.getByRole('dialog', { name: /Freunde/ });
   await expect(friends).toBeVisible();
@@ -145,6 +151,10 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await expect(day.locator('.people li')).toHaveCount(2);
   await anna.keyboard.press('Escape');
   await expect(day).toBeHidden();
+  await dlg.getByRole('button', { name: 'Bestenliste' }).click();
+  await expect(best.locator('.rekorde > li')).toHaveCount(4);
+  await anna.keyboard.press('Escape');
+  await expect(best).toBeHidden();
   await expect(dlg).toBeVisible();
 });
 

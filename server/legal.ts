@@ -80,7 +80,7 @@ ${operatorBlock(o)}
 <ul>
 <li>deinen selbst gewählten Namen, eine zufällige Konto-Nummer, den Zeitpunkt der Anlage und den Anmeldecode als Prüfwert (Hash),</li>
 <li><b>Ranglisten:</b> Rangpunkte, Zahl der gewerteten Runden und Verlauf; dein Ergebnis beim Blatt des Tages,</li>
-<li><b>Gruppen und Stammtische:</b> Mitgliedschaft, Startwert, Stimme zum Saisonende und zum Entfernen von Mitgliedern, ob du entfernt wurdest, wer gerade am Tisch ist, und die Punkte jeder dort gespielten Runde mit den Namen aller Teilnehmer, auch von Gästen ohne Konto,</li>
+<li><b>Gruppen und Stammtische:</b> Mitgliedschaft, Startwert, Stimme zum Saisonende und zum Entfernen von Mitgliedern, ob du entfernt wurdest, wer gerade am Tisch ist, und die Punkte jeder dort gespielten Runde mit den Namen aller Teilnehmer, auch von Gästen ohne Konto, dazu für die Bestenliste je Runde Soli, das beste einzelne Spiel und wer mit wem gewonnen hat,</li>
 <li><b>Turniere:</b> Name des Turniers, Teilnehmer mit Setzliste, Regeln, wer in welcher Runde an welchem Tisch saß und die Punkte,</li>
 <li><b>Freunde und Einladungen:</b> Freundschaften, offene und abgelehnte Anfragen, Stummschaltungen und Einladungen mit Tischcode, Spiel und Zeitpunkt. Einladungen gelten eine Stunde und werden gelöscht, sobald sie älter als ein Tag sind und jemand eine neue verschickt,</li>
 <li><b>Erfolge:</b> Zähler und erreichte Stufen; Mitspieler nur als Kürzel, aus dem kein Name hervorgeht,</li>

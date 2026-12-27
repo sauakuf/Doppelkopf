@@ -20,6 +20,7 @@ import { dealUnit } from '../stammtisch-day';
 import { Mitglieder } from './Mitglieder';
 import { stammtischInvite } from './StammtischLobby';
 import { StammtischDay } from './StammtischDay';
+import { StammtischRekorde } from './StammtischRekorde';
 
 /** So oft wird nachgesehen, wer gerade da ist. */
 const REFRESH_MS = 10_000;
@@ -40,9 +41,12 @@ export function useServer(): string | null | undefined {
 export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady: (s: OnlineSession) => void }) {
   const server = useServer();
   const [account, setAccount] = useState<Account | null>(() => loadAccount());
-  const [day, setDay] = useState<MyTable | null>(null);
+  const [open, setOpen] = useState<{ what: 'tag' | 'rekorde'; table: MyTable } | null>(null);
   const [styling, setStyling] = useState<MyTable | null>(null);
-  if (day && account) return <StammtischDay account={account} group={day.id} name={day.name} onClose={() => setDay(null)} />;
+  if (open && account) {
+    const View = open.what === 'tag' ? StammtischDay : StammtischRekorde;
+    return <View account={account} group={open.table.id} name={open.table.name} onClose={() => setOpen(null)} />;
+  }
   if (styling && account)
     return <TableLookDialog name={styling.name} look={styling.look} onSave={(look) => liga(account.server, 'stammtisch-aussehen', { secret: account.secret, group: styling.id, look })} onClose={() => setStyling(null)} />;
   return (
@@ -52,7 +56,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
       ) : server === null ? (
         <p>Stammtische liegen auf eurem eigenen Server. Trage ihn unter „Online spielen“ → „Über eigenen Server“ ein.</p>
       ) : account ? (
-        <Tables account={account} onReady={onReady} onDay={setDay} onStyle={setStyling} />
+        <Tables account={account} onReady={onReady} onOpen={(what, table) => setOpen({ what, table })} onStyle={setStyling} />
       ) : (
         <AccountSetup
           serverUrl={server}
@@ -68,7 +72,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
   );
 }
 
-function Tables({ account, onReady, onDay, onStyle }: { account: Account; onReady: (s: OnlineSession) => void; onDay: (t: MyTable) => void; onStyle: (t: MyTable) => void }) {
+function Tables({ account, onReady, onOpen, onStyle }: { account: Account; onReady: (s: OnlineSession) => void; onOpen: (what: 'tag' | 'rekorde', t: MyTable) => void; onStyle: (t: MyTable) => void }) {
   const [tables, setTables] = useState<MyTable[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -149,7 +153,8 @@ function Tables({ account, onReady, onDay, onStyle }: { account: Account; onRead
               <button aria-expanded={stats.includes(t.id)} onClick={() => setStats(setStatsShown(t.id, !stats.includes(t.id)))}>
                 {stats.includes(t.id) ? 'Statistik ausblenden' : 'Statistik einblenden'}
               </button>
-              <button onClick={() => onDay(t)}>Tagesrückblick</button>
+              <button onClick={() => onOpen('rekorde', t)}>Bestenliste</button>
+              <button onClick={() => onOpen('tag', t)}>Tagesrückblick</button>
               <button aria-expanded={managing === t.id} onClick={() => setManaging(managing === t.id ? null : t.id)}>
                 Mitglieder{t.voting && ' (Abstimmung läuft)'}
               </button>
