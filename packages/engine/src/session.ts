@@ -47,7 +47,7 @@ export interface SessionState {
   quitRequested?: boolean[];
   /** Nach so vielen Gaben endet die Runde vorzeitig (nach einer Abstimmung), sonst null. */
   endAfterDeals?: number | null;
-  /** true, wenn die Runde vorzeitig beendet wurde. */
+  /** true, wenn die Runde vorzeitig endet. Nach dem Ende nur noch, wenn dadurch wirklich etwas ausgefallen ist. */
   endedEarly?: boolean;
   /** Hausregel Bock: so viele Spiele zählen noch doppelt. */
   bockLeft?: number;
@@ -200,6 +200,13 @@ export const dealerOf = (playerCount: number, seatPlayers: readonly number[]): n
 
 /** Anzahl Gaben der Runde: Runden × Teilnehmer, ohne verpasste Gaben später Dazugekommener. Pflichtsoli zählen mit, Schmeißen und angehängte Pflichtsoli nicht. */
 export const totalDeals = (s: SessionState): number => s.settings.rounds * s.players.length - missedDeals(s);
+
+/**
+ * So viele Gaben werden wirklich gespielt: weniger als `totalDeals`, wenn die Runde vorzeitig endet. Das laufende Spiel
+ * zählt mit, denn auch bei „sofort“ wird es noch zu Ende gespielt.
+ */
+export const dealsToPlay = (s: SessionState): number =>
+  s.endAfterDeals == null ? totalDeals(s) : Math.min(totalDeals(s), Math.max(s.endAfterDeals, s.dealsDone + 1));
 
 /** Die 4 Mitspieler links vom Geber. Bei mehr als 4 Teilnehmern setzt der Geber (und ggf. seine Nachbarn rechts) aus. */
 function seatPlayersFor(s: SessionState, dealer: number): [number, number, number, number] {
@@ -408,7 +415,9 @@ export function unbookedPart(s: SessionState): SessionState {
   };
 }
 
-function finishSession(s: SessionState): SessionState {
+function finishSession(state: SessionState): SessionState {
+  // Aufhören-Wunsch in der letzten Runde: Ist trotzdem alles gespielt, war das Ende nicht vorzeitig.
+  const s: SessionState = state.endedEarly ? { ...state, endedEarly: nextGame({ ...state, endAfterDeals: null }) !== null } : state;
   const rules = s.settings.rules;
   const penalties: SessionState['penalties'] = [];
   if (rules.pflichtsolo && rules.pflichtsoloMode === 'strafpunkte') {

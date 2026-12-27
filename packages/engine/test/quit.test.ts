@@ -5,6 +5,8 @@ import {
   createGame,
   createRng,
   createSession,
+  dealsToPlay,
+  endEarly,
   dealHands,
   nextGame,
   quitVoteDue,
@@ -29,6 +31,16 @@ function playDeals(s: SessionState, count: number, seed = 1): SessionState {
     s = recordGame(s, g, next);
   }
   return s;
+}
+
+/** Wie am Tisch: Mitten im Spiel „sofort“ gewählt, das Spiel wird noch gewertet. */
+function stopDuringGame(s: SessionState, seed: number): { open: SessionState; end: SessionState } {
+  const next = nextGame(s)!;
+  const rng = createRng(seed);
+  let g = createGame(next.config, dealHands(seed, next.config.rules));
+  while (g.phase !== 'finished') g = applyAction(g, randomBotAction(g, rng, { reservationRate: 0 })!);
+  const open = endEarly(s, 'sofort', true);
+  return { open, end: recordGame(open, g, next) };
 }
 
 describe('Vorzeitig aufhören', () => {
@@ -72,6 +84,31 @@ describe('Vorzeitig aufhören', () => {
     let s = playDeals(createSession(['A', 'B', 'C', 'D'], settings()), 4);
     s = resolveQuitVote(setQuitRequest(s, 3, true), ['volle-runden']);
     expect(s.finished).toBe(true);
+  });
+
+  it('Wunsch in der letzten Runde: Wird trotzdem alles gespielt, war das Ende nicht vorzeitig', () => {
+    const s = playDeals(createSession(['A', 'B', 'C', 'D'], settings()), 13);
+    const full = resolveQuitVote(setQuitRequest(s, 0, true), ['volle-runden']);
+    expect(dealsToPlay(full)).toBe(16);
+    const end = playDeals(full, 3, 50);
+    expect(end).toMatchObject({ finished: true, dealsDone: 16, endedEarly: false });
+
+    // „Sofort“ im letzten Spiel: Es wird noch gespielt, danach fehlt nichts.
+    const last = stopDuringGame(playDeals(s, 2, 50), 60);
+    expect(dealsToPlay(last.open)).toBe(16);
+    expect(last.end).toMatchObject({ finished: true, dealsDone: 16, endedEarly: false });
+
+    // Ein Spiel früher fehlt eins.
+    const cut = stopDuringGame(playDeals(s, 1, 50), 60);
+    expect(dealsToPlay(cut.open)).toBe(15);
+    expect(cut.end).toMatchObject({ finished: true, dealsDone: 15, endedEarly: true });
+  });
+
+  it('Fallen nur die angehängten Pflichtsoli weg, ist das Ende trotzdem vorzeitig', () => {
+    let s = playDeals(createSession(['A', 'B', 'C', 'D'], settings({ pflichtsolo: true, pflichtsoloMode: 'angehaengt' })), 13);
+    s = playDeals(resolveQuitVote({ ...s, owesPflichtsolo: [true, true, true, true] }, ['volle-runden']), 3, 50);
+    expect(s.owesPflichtsolo).toContain(true);
+    expect(s).toMatchObject({ finished: true, dealsDone: 16, endedEarly: true });
   });
 
   it('Strafpunkte für fehlende Pflichtsoli zählen nur die angefangenen Runden', () => {
