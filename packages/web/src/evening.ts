@@ -48,6 +48,13 @@ export function leaders(totals: readonly number[]): number[] {
   return totals.flatMap((t, p) => (roundPoints(t) === top ? [p] : []));
 }
 
+/** „Ben gewinnt mit +12“ oder „Gleichstand mit +12“. */
+export function winnerLine(totals: readonly number[], me: number, name: (p: number) => string): string {
+  const first = leaders(totals);
+  const top = formatPoints(totals[first[0]!]!);
+  return first.length > 1 ? `Gleichstand mit ${top}` : `${name(first[0]!)} ${first[0] === me ? 'gewinnst' : 'gewinnt'} mit ${top}`;
+}
+
 export interface TurningPoint {
   /** Index in `session.games`. */
   game: number;

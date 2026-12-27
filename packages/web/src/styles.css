@@ -2035,3 +2035,13 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .start-menu { display: flex; flex-direction: column; gap: 8px; }
 .start-menu button { width: 100%; min-height: 44px; text-align: left; }
 .start-last { align-self: center; }
+
+/* Siegerehrung vor dem Endstand (Ceremony): Das Bild zeichnet src/ceremony.ts, hier liegen nur Überschrift und Knopf. */
+.ceremony { position: fixed; inset: 0; z-index: 55; background: #0a0607; cursor: pointer; animation: ceremony-in 0.35s ease-out; }
+.ceremony canvas { display: block; width: 100%; height: 100%; }
+.ceremony-title { position: absolute; left: 12px; right: 12px; top: max(9%, calc(env(safe-area-inset-top) + 34px)); margin: 0; text-align: center; font: 700 clamp(1.75rem, 6vw, 3.25rem)/1.05 'Alegreya SC', Georgia, serif; color: #ffe2a0; text-shadow: 0 2px 14px #000, 0 0 3px #000; overflow-wrap: anywhere; pointer-events: none; }
+.ceremony-title span { display: inline-block; animation: ceremony-title 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.ceremony button { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); color: #f3ead7; background: rgba(20, 12, 12, 0.85); border-color: rgba(243, 234, 215, 0.45); }
+@keyframes ceremony-in { from { opacity: 0; } }
+@keyframes ceremony-title { from { opacity: 0; transform: scale(0.7); } }
+@media (max-height: 500px) { .ceremony-title { top: 30px; font-size: 1.75rem; } }

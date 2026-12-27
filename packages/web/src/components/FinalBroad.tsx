@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import { type Contract, type GameState, replayReport } from '@doppelkopf/engine';
-import { eveningCurve, eveningFacts, eveningTitles, isPlayed, leaders, scoresOf, turningPoints, turningText } from '../evening';
+import { eveningCurve, eveningFacts, eveningTitles, isPlayed, leaders, scoresOf, turningPoints, turningText, winnerLine } from '../evening';
 import { legacyLabel } from '../legacy-report';
 import { formatPoints } from '../points';
 import { contractLabel, myPlayer, playerName } from '../table-info';
@@ -66,8 +66,7 @@ export function FinalBroad({ table, extra, playOn, below, notes, share, actions 
   };
   const order = s.players.map((_, p) => p).sort((a, b) => s.totals[b]! - s.totals[a]!);
   const first = leaders(s.totals);
-  const top = formatPoints(s.totals[first[0]!]!);
-  const headline = first.length > 1 ? `Gleichstand mit ${top}` : `${name(first[0]!)} ${first[0] === me ? 'gewinnst' : 'gewinnt'} mit ${top}`;
+  const headline = winnerLine(s.totals, me, name);
   // Eigene Stelle am Ende der Kurve: der Pflichtsolo-Ausgleich.
   const settled = curve.xLabels.length > s.games.length + 1;
   const scores = s.games.map((g) => scoresOf(s, g));
