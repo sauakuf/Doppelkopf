@@ -126,13 +126,13 @@ export class Stammtisch {
     return this.info.setups[this.info.game];
   }
 
-  /** Prüft beim Server, ob der Spieler Mitglied ist; `then`, wenn ja. */
+  /** Prüft beim Server, ob der Spieler Mitglied ist, auch erneut (er kann entfernt worden sein); `then`, wenn sich das geändert hat. */
   verify(p: Voter, then: () => void) {
-    if (!p.account || p.member) return;
+    if (!p.account) return;
     this.io.isMember(p.account).then(
       (yes) => {
-        if (!yes) return;
-        p.member = true;
+        if (yes === !!p.member) return;
+        p.member = yes;
         then();
       },
       () => undefined,

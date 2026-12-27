@@ -264,11 +264,15 @@ export class HostRoom {
           if (this.remoteHost && !this.started) this.dropSeat(player);
           return;
         case 'propose':
-          if (!this.started && this.stammtisch?.propose(this.players[player]!, m.game, m.setup)) this.lobbyChanged();
+          if (!this.started && this.stammtisch?.propose(this.players[player]!, m.game, m.setup)) {
+            this.lobbyChanged();
+            this.recheckMembers();
+          }
           return;
         case 'proposevote':
           if (this.started || !this.stammtisch) return;
           this.stammtisch.vote(this.players[player]!, !!m.yes);
+          this.recheckMembers();
           return this.lobbyChanged();
         case 'close':
           if (!this.started && this.stammtisch?.close(this.players[player]!, !!m.on)) this.sendLobby();
@@ -396,6 +400,11 @@ export class HostRoom {
     if (this.stammtisch?.settle(this.players) && toCardGame(this.stammtisch.info.game) !== this.game) this.handlers.setGame?.(toCardGame(this.stammtisch.info.game));
     this.sendLobby();
     if (this.turnier?.complete(this.players)) this.startTurnier();
+  }
+
+  /** Wer inzwischen aus dem Stammtisch entfernt wurde, sitzt nur noch als Gast da und hält keine Abstimmung mehr auf. */
+  private recheckMembers() {
+    for (const p of this.players) if (p.member) this.stammtisch?.verify(p, () => !this.started && this.lobbyChanged());
   }
 
   /** Name oder Aussehen des Stammtischs ist jetzt anders. Mitten im Spiel steht das Neue im nächsten Spielstand. */

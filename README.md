@@ -282,6 +282,13 @@ Jedes Mitglied kann dem Tisch ein Aussehen geben: Wappen, Farbe und Tischhinterg
 `tablelook` oder `stammtisch-aussehen`). Alle am Tisch sehen es, auch Gäste; die Seite erfährt es über `at-table.ts`. Den Hintergrund zeigt
 `shownTheme` (`prefs.ts`) nur ohne Farbprofil und ohne hohen Kontrast am Gerät, und jeder kann ihn für sich abwählen (`tableTheme`).
 
+Unter „Mitglieder“ in der Übersicht (`components/Mitglieder.tsx`, `server/mitglieder.ts`) entfernen Mitglieder jemanden per Abstimmung:
+mehr als die Hälfte der übrigen, mindestens zwei (`removalVotes`), nicht unbedingt gleichzeitig; eine Stimme gilt 14 Tage. Wer entfernt
+wurde, kommt mit dem Code erst wieder in die Gruppe, wenn ihn ein Mitglied zulässt; als Gast mitspielen geht, solange der Stammtisch
+nicht geschlossen ist. Ein Stammtisch gehört dem, der ihn angelegt hat, bis er ihn übergibt: an ein Mitglied oder an alle gemeinsam
+(`groups.owner` leer). Geht der Besitzer, ohne ihn zu übergeben, gehört er allen. Der Besitzer legt die Startwerte der Rangliste fest;
+gehört er allen, darf das jedes Mitglied.
+
 Spiel und Hausregeln ändern nur Mitglieder per Abstimmung (`net/stammtisch.ts`, Nachrichten `propose` und `proposevote`): Alle
 anwesenden Mitglieder müssen zustimmen, mindestens zwei; hat die Gruppe nur ein Mitglied, reicht dessen Stimme. Gäste mit Link
 spielen mit, stimmen aber nicht ab. Zum Einstellen dienen die normalen Warteräume der Spiele (`components/LobbyMode.tsx`).

@@ -16,7 +16,7 @@ export interface Operator {
   OPERATOR_AUTHORITY?: string;
 }
 
-export const POLICY_DATE = '23. Dezember 2026';
+export const POLICY_DATE = '27. Dezember 2026';
 
 const CSS = `h2{font:700 21px/1.2 'Alegreya SC',Georgia,serif;color:#8a6420;margin:28px 0 6px}a{color:#1d5537}p,ul{margin:8px 0}li{margin:4px 0}
 .box{background:#f6efdf;border-radius:12px;padding:14px 16px;margin:14px 0;box-shadow:0 2px 8px rgba(60,45,20,.12)}
@@ -35,7 +35,7 @@ function operatorBlock(o: Operator): string {
 /** Was eine Löschung entfernt und was bleibt (auf beiden Seiten gleich). */
 const DELETED = `<ul>
 <li><b>Gelöscht werden sofort:</b> Kontoname und Anmeldecode, Rangpunkte mit Verlauf, Ergebnisse beim Blatt des Tages, Erfolge, Spielerprofil mit Statistik, gespeicherte Blätter und Einstellungen auf dem Server, Freundschaften, Anfragen und Einladungen, Mitgliedschaften in Gruppen und Stammtischen, Anmeldungen zu Turnieren, die noch nicht begonnen haben.</li>
-<li><b>Gruppen, die du angelegt hast,</b> gehen an das Mitglied über, das am längsten dabei ist. Ohne weitere Mitglieder werden sie mit allen Runden gelöscht.</li>
+<li><b>Gruppen, die dir gehören,</b> gehen an das Mitglied über, das am längsten dabei ist. Ohne weitere Mitglieder werden sie mit allen Runden gelöscht.</li>
 <li><b>Ohne Namen bleiben:</b> die Punkte gemeinsamer Stammtisch-Runden und Turniere, damit Statistik und Tabelle der anderen stimmen. Dort steht dann „Gelöschtes Konto“. Ebenso bleibt der Text von Meldungen und Wünschen, die du uns geschickt hast.</li>
 <li><b>Auf deinem Gerät bleiben</b> Einstellungen, Spiele und Statistik, bis du sie dort löschst.</li>
 <li><b>Sicherungskopien</b> der Datenbank bei unserem Hoster Cloudflare überschreiben sich nach höchstens 30 Tagen von selbst.</li>
@@ -80,7 +80,7 @@ ${operatorBlock(o)}
 <ul>
 <li>deinen selbst gewählten Namen, eine zufällige Konto-Nummer, den Zeitpunkt der Anlage und den Anmeldecode als Prüfwert (Hash),</li>
 <li><b>Ranglisten:</b> Rangpunkte, Zahl der gewerteten Runden und Verlauf; dein Ergebnis beim Blatt des Tages,</li>
-<li><b>Gruppen und Stammtische:</b> Mitgliedschaft, Startwert, Stimme zum Saisonende, wer gerade am Tisch ist, und die Punkte jeder dort gespielten Runde mit den Namen aller Teilnehmer, auch von Gästen ohne Konto,</li>
+<li><b>Gruppen und Stammtische:</b> Mitgliedschaft, Startwert, Stimme zum Saisonende und zum Entfernen von Mitgliedern, ob du entfernt wurdest, wer gerade am Tisch ist, und die Punkte jeder dort gespielten Runde mit den Namen aller Teilnehmer, auch von Gästen ohne Konto,</li>
 <li><b>Turniere:</b> Name des Turniers, Teilnehmer mit Setzliste, Regeln, wer in welcher Runde an welchem Tisch saß und die Punkte,</li>
 <li><b>Freunde und Einladungen:</b> Freundschaften, offene und abgelehnte Anfragen, Stummschaltungen und Einladungen mit Tischcode, Spiel und Zeitpunkt. Einladungen gelten eine Stunde und werden gelöscht, sobald sie älter als ein Tag sind und jemand eine neue verschickt,</li>
 <li><b>Erfolge:</b> Zähler und erreichte Stufen; Mitspieler nur als Kürzel, aus dem kein Name hervorgeht,</li>
