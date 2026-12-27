@@ -4,14 +4,19 @@ import { parseJson, readText, writeJson } from './storage';
 /**
  * Größe des Tischchats neben dem Tisch (ab 1001px Breite), gezogen an der oberen linken Ecke.
  * Gespeichert wird der Wunsch; wie viel davon gerade Platz hat, entscheidet das CSS
- * (`--chat-w` für die Seitenspalte, `--chat-h` für den Chat).
+ * (`--chat-w` für die Seitenspalte, `--chat-h` für den Chat). Der Tisch behält dabei immer Platz und Größe:
+ * Breiter als die Spalte (`data-chat-wide`) legt sich der Chat über den Tisch und rückt über die eigenen
+ * Karten (`--chat-lift`), damit man sie weiter spielen kann.
  */
 export interface ChatSize {
   w: number;
+  /** Von der Unterkante der Spalte aus, auch wenn der Chat über den eigenen Karten endet. */
   h: number;
 }
 
 const KEY = 'doppelkopf.chat-size.v1';
+/** Ab hier gilt der Chat als breiter als die Seitenspalte (270px). */
+const WIDE = 285;
 /** Pixel je Pfeiltaste. */
 const STEP = 24;
 
@@ -39,6 +44,7 @@ const ARROWS: Record<string, readonly [number, number]> = {
 /** Ziehen, Pfeiltasten und Doppelklick (zurück auf normal) für den Griff in der Ecke des Chats. */
 export function useChatSize(box: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState<ChatSize | null>(load);
+  const wide = !!size && size.w >= WIDE;
   const drag = useRef<{ x: number; y: number; start: ChatSize; moved: boolean } | null>(null);
 
   useLayoutEffect(() => {
@@ -47,16 +53,39 @@ export function useChatSize(box: RefObject<HTMLElement | null>) {
       root.setProperty('--chat-w', `${size.w}px`);
       root.setProperty('--chat-h', `${size.h}px`);
     }
+    document.documentElement.toggleAttribute('data-chat-wide', wide);
     return () => {
+      document.documentElement.removeAttribute('data-chat-wide');
       root.removeProperty('--chat-w');
       root.removeProperty('--chat-h');
     };
-  }, [size]);
+  }, [size, wide]);
+  // Höhe des eigenen Bereichs unten am Tisch. Er wird je nach Lage neu aufgebaut, deshalb nach jedem Zeichnen nachsehen.
+  const own = useRef<{ el: Element; ro: ResizeObserver } | null>(null);
+  useLayoutEffect(() => {
+    const el = wide ? document.querySelector<HTMLElement>('.table > .me') : null;
+    if (own.current?.el === el) return;
+    own.current?.ro.disconnect();
+    own.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return void document.documentElement.style.removeProperty('--chat-lift');
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--chat-lift', `${el.offsetHeight + 8}px`));
+    ro.observe(el);
+    own.current = { el, ro };
+  });
+  useEffect(
+    () => () => {
+      own.current?.ro.disconnect();
+      own.current = null;
+      document.documentElement.style.removeProperty('--chat-lift');
+    },
+    [],
+  );
 
   /** Tatsächliche Größe auf dem Bildschirm. */
   const shown = (): ChatSize => {
     const r = box.current!.getBoundingClientRect();
-    return { w: Math.round(r.width), h: Math.round(r.height) };
+    const bottom = box.current!.parentElement!.getBoundingClientRect().bottom;
+    return { w: Math.round(r.width), h: Math.round(bottom - r.top) };
   };
   const end = () => {
     const d = drag.current;
