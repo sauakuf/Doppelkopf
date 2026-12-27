@@ -1,5 +1,6 @@
 /** Meine Stammtische: Anfragen an den Server (server/stammtisch.ts) und was die Übersicht sich auf dem Gerät merkt. */
 import type { TableGame } from './net/protocol';
+import type { TableLook } from './net/table-look';
 import { readJson, writeJson } from './storage';
 
 /** Ein Stammtisch in der Übersicht. */
@@ -15,7 +16,24 @@ export interface MyTable {
   /** Geschlossen: Es kommt niemand Neues dazu. */
   closed: boolean;
   members: string[];
+  /** Wappen, Farbe und Hintergrund, falls gewählt. */
+  look?: TableLook;
+  /** Es läuft eine Abstimmung über das Entfernen eines anderen Mitglieds, und die eigene Stimme fehlt noch. */
+  voting?: boolean;
 }
+
+/** Mitglieder eines Stammtischs (server/mitglieder.ts). */
+export interface MemberList {
+  /** Konto, dem der Stammtisch gehört; leer: allen gemeinsam. */
+  owner: string;
+  /** `against`: Konten, die dafür gestimmt haben, dieses Mitglied zu entfernen. */
+  members: { id: string; name: string; against: string[] }[];
+  /** Per Abstimmung entfernt: Sie können nicht wieder beitreten, bis jemand sie zulässt. */
+  removed: { id: string; name: string }[];
+}
+
+/** So viele Stimmen entfernen ein Mitglied: mehr als die Hälfte der übrigen, mindestens zwei (null: zu wenige Mitglieder). */
+export const removalVotes = (members: number): number | null => (members < 3 ? null : Math.floor((members - 1) / 2) + 1);
 
 /** Statistik eines Stammtischs für ein Spiel. */
 export interface GameStats {

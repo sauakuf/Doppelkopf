@@ -1,3 +1,4 @@
+import type { TableLook } from './table-look';
 import type { BotLevel, BotStyle, GameAction, QuitChoice } from '@doppelkopf/engine';
 import type { TableView } from './redact';
 import type { PushKind } from './push-texts';
@@ -49,11 +50,16 @@ export interface TableSetup {
   winChance: string[];
 }
 
+/** Schalter des Stammtischs, die erst nach einer Abstimmung angehen. `free`: Mitglieder ändern Spiel und Hausregeln ohne Abstimmung. */
+export type TableSwitch = 'free';
+
 /** Laufende Abstimmung am Stammtisch: anderes Spiel oder andere Hausregeln (`setup` null: die gespeicherten des Spiels). */
 export interface StammtischProposal {
   by: string;
   game: TableGame;
   setup: TableSetup | null;
+  /** Stattdessen geht es um diesen Schalter; Spiel und Hausregeln bleiben. */
+  turnOn?: TableSwitch;
   /** Wer dafür ist und wer zustimmen muss (Teilnehmer-Nummern). */
   yes: number[];
   needed: number[];
@@ -73,6 +79,10 @@ export interface StammtischView {
   proposal: StammtischProposal | null;
   /** Geschlossen: Nur Mitglieder kommen herein, auch mit Code oder Link. */
   closed: boolean;
+  /** Wappen, Farbe und Hintergrund, falls die Gruppe welche gewählt hat. */
+  look?: TableLook;
+  /** Schalter, die an sind. */
+  switches: TableSwitch[];
 }
 
 /** Was alle am Turniertisch im Warteraum sehen. */
@@ -178,6 +188,10 @@ export type ToHost =
   | { t: 'proposevote'; yes: boolean }
   /** Stammtisch schließen oder wieder öffnen (nur Mitglieder). */
   | { t: 'close'; on: boolean }
+  /** Stammtisch, im Warteraum: Wappen, Farbe und Hintergrund für alle ändern, `null` nimmt sie weg (nur Mitglieder). */
+  | { t: 'tablelook'; look: TableLook | null }
+  /** Stammtisch: einen Schalter anschalten (stößt eine Abstimmung an) oder ausschalten (sofort), nur Mitglieder. */
+  | { t: 'switch'; what: TableSwitch; on: boolean }
   /** Stammtisch, nach dem Rundenende: zurück in den Warteraum. */
   | { t: 'again' }
   /** Seite/App in den Hintergrund (true) oder wieder vorn (false). */
@@ -220,7 +234,7 @@ export type ToClient =
   | { t: 'welcome'; player: number; game?: CardGame }
   /** `secret`: Der Tisch läuft auf dem Server. */
   | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean; stammtisch?: StammtischView; turnier?: TurnierTableView } & WatchInfo)
-  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean }; turnier?: TurnierTag; botVote?: BotVote | null; levelVote?: LevelVote | null; joins?: JoinInfo; /** Nur an Zuschauer: Ein Computerplatz ist frei (false) oder schon für einen vorgemerkt (true). */ joining?: boolean; /** Nur an Zuschauer: Kein Platz ist frei, die anderen müssen zustimmen (`nein`: haben sie diesmal nicht). */ joinExtra?: 'fragen' | 'nein'; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
+  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name und Aussehen, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean; look?: TableLook }; turnier?: TurnierTag; botVote?: BotVote | null; levelVote?: LevelVote | null; joins?: JoinInfo; /** Nur an Zuschauer: Ein Computerplatz ist frei (false) oder schon für einen vorgemerkt (true). */ joining?: boolean; /** Nur an Zuschauer: Kein Platz ist frei, die anderen müssen zustimmen (`nein`: haben sie diesmal nicht). */ joinExtra?: 'fragen' | 'nein'; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
   /** Das Spiel läuft schon: Man wartet auf einen Platz. */
   | ({ t: 'waiting'; game?: CardGame } & WaitingView)
   | { t: 'emoji'; player: number; e: string }

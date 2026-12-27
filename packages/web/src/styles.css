@@ -1437,6 +1437,38 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stammtisch-head > div { display: grid; gap: 1px; }
 .stammtisch-head b { font-size: 1.125rem; }
 .stammtisch-head button { flex: none; }
+/* Wappen und Farbe des Stammtischs (Crest.tsx, TableLookDialog.tsx) */
+.crest { flex: none; width: 44px; height: 44px; color: #fff6e2; }
+.crest .field { fill: var(--c); stroke: #fff6e2; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.7)); }
+.crest .sign { fill: currentColor; }
+.crest .cut { fill: var(--c); }
+.crest text { font: 700 100px 'Alegreya SC', Georgia, serif; }
+.dialog h2.with-badge { display: flex; align-items: center; gap: 10px; }
+.stammtisch-head > .crest + div { flex: 1; }
+.online-chip.at-table { gap: 6px; padding: 2px 10px 2px 4px; background: var(--c); }
+.online-chip .crest { width: 24px; height: 24px; }
+.look-preview { position: sticky; top: -12px; z-index: 1; background: var(--paper); box-shadow: 0 0 0 8px var(--paper); display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 110px; padding: 12px; border-radius: 12px; border: 1px solid rgba(34, 29, 20, 0.2); }
+.look-preview .crest { width: 84px; height: 84px; }
+.look-preview b { font: 700 1.5rem/1.1 'Alegreya SC', Georgia, serif; overflow-wrap: anywhere; }
+.look-preview.dark b { color: #f3ead7; }
+.look-preview.light b { color: #2a2318; }
+.look-choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 8px; margin: 6px 0 14px; }
+.look-choice button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; font-size: 0.8125rem; line-height: 1.15; overflow-wrap: anywhere; }
+.look-choice i { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); }
+.look-choice.wide i { width: calc(100% - 8px); height: auto; aspect-ratio: 4 / 3; border-radius: 6px; }
+.look-choice i.own { background: repeating-linear-gradient(135deg, #efe7d6 0 8px, #1d5537 8px 16px, #1f5378 16px 24px); }
+.dialog .look-choice button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; }
+[data-profile='kontrast'] .crest { --c: #000 !important; color: #fff; }
+[data-profile='kontrast'] .crest .field { stroke: #fff; filter: drop-shadow(0 0 1px #000); }
+[data-profile='kontrast'] .online-chip.at-table { background: #000; border: 2px solid #fff; }
+.stammtisch-name { margin-top: 8px; }
+.stammtisch-name input { flex: 1 1 160px; min-width: 0; }
+.stammtisch-members { margin-top: 10px; padding-top: 6px; border-top: 1px solid rgba(34, 29, 20, 0.2); }
+.stammtisch-members ul { list-style: none; margin: 0 0 10px; padding: 0; }
+.stammtisch-members .member { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.stammtisch-members .member span { min-width: 0; overflow-wrap: anywhere; }
+.stammtisch-members .member button { flex: none; }
+.stammtisch-members .ask { border: 1px solid rgba(34, 29, 20, 0.35); border-radius: 10px; padding: 10px 12px; margin: 4px 0 10px; }
 .stammtische .here.some { color: #1d5537; font-weight: 700; }
 .stammtisch-stats table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .stammtisch-stats :is(td, th) { padding: 3px 6px; border-bottom: 1px solid rgba(34, 29, 20, 0.12); text-align: left; }
@@ -1453,6 +1485,14 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .day-review .who b { margin-left: auto; font-size: 1.125rem; }
 .day-review .title { font: 700 1.375rem/1.15 'Alegreya SC', Georgia, serif; }
 .day-review .pts { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 0.9375rem; }
+.rekorde { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.rekorde > li { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border: 1px solid rgba(34, 29, 20, 0.2); border-radius: 12px; }
+.rekorde > li.mine { border: 2px solid var(--accent); padding: 9px 11px; }
+.rekorde h3 { margin: 0; font: 700 1.375rem/1.15 'Alegreya SC', Georgia, serif; }
+.rekorde ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rekorde ol li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; column-gap: 4px; align-items: baseline; overflow-wrap: anywhere; }
+.rekorde ol li.first { font-size: 1.125rem; font-weight: 700; }
+.rekorde ol .small { grid-column: 2 / -1; font-weight: 400; }
 .stammtische ~ form input { flex: 1 1 160px; min-width: 0; }
 .dialog code { letter-spacing: 0.06em; font-weight: 700; user-select: all; }
 .proposal { border: 2px solid #1d5537; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }

@@ -8,6 +8,7 @@ import { SKAT_LEVEL_LABEL } from '../games/skat/SkatSetup';
 import { type RuleSetEntry, matchingSet, useRuleSets } from '../rule-sets';
 import { tableLink } from '../table-link';
 import { friendsServer } from '../friends';
+import { Crest } from './Crest';
 import { Dialog } from './Dialog';
 import { Select } from './Field';
 import { FriendsDialog } from './Friends';
@@ -16,6 +17,8 @@ import { type LobbyMode, LobbyModeCtx } from './LobbyMode';
 import type { OnlineSession } from './Online';
 import { RuleSetChips } from './RuleSetBar';
 import { StammtischDay } from './StammtischDay';
+import { StammtischRekorde } from './StammtischRekorde';
+import { TableLookDialog } from './TableLookDialog';
 import { TextShareButton } from './Share';
 import { LobbyWatchers } from './Watchers';
 
@@ -63,6 +66,7 @@ export function withRuleSet(game: TableGame, setup: TableSetup | undefined, set:
 
 /** Was sich gegenüber den jetzigen Einstellungen ändert. */
 function changes(view: StammtischView, p: StammtischProposal): string[] {
+  if (p.turnOn === 'free') return ['Künftig ohne Abstimmung: Jedes Mitglied ändert Spiel und Hausregeln sofort'];
   const before = view.setups[p.game];
   const after = p.setup ?? before;
   const out: string[] = p.game !== view.game ? [`Spiel: ${tableGameName(p.game)} statt ${tableGameName(view.game)}`] : [];
@@ -84,19 +88,21 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const p = view.proposal;
   const member = view.present.includes(me);
   const setup = view.setups[view.game];
+  const free = view.switches?.includes('free');
   const problem = startProblem(view.game, names.length, setup);
   const link = tableLink(s.code, s.cfg);
   const friendsAt = friendsServer(s.cfg);
   const [inviting, setInviting] = useState(false);
   const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
-  const [day, setDay] = useState(false);
+  const [open, setOpen] = useState<'tag' | 'rekorde' | null>(null);
+  const [styling, setStyling] = useState(false);
   const mySets = useRuleSets(view.game);
   const activeSet = setup?.rules ? matchingSet(view.game, setup.rules, mySets) : null;
 
   if (edit) {
     const Editor = lobbies[edit.game];
     const shown = names.slice(0, edit.game === 'doppelkopf' ? 7 : CARD_GAMES[edit.game].maxPlayers);
-    const mode: LobbyMode = { me, title: `${edit.readOnly ? 'Ansehen' : 'Hausregeln'}: ${tableGameName(edit.game)}`, setup: edit.setup ?? undefined, readOnly: edit.readOnly };
+    const mode: LobbyMode = { me, title: `${edit.readOnly ? 'Ansehen' : 'Hausregeln'}: ${tableGameName(edit.game)}`, setup: edit.setup ?? undefined, readOnly: edit.readOnly, direct: free };
     // Der Editor ist der Warteraum des Spiels; seine Startnachricht wird hier zum Vorschlag.
     const propose = (m: unknown) => {
       const x = m as ToHost;
@@ -113,16 +119,18 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
       </LobbyModeCtx.Provider>
     );
   }
-  if (day && account)
+  if (open && account) {
+    const View = open === 'tag' ? StammtischDay : StammtischRekorde;
     return (
       <div className="app">
-        <StammtischDay account={account} group={view.id} name={view.name} onClose={() => setDay(false)} />
+        <View account={account} group={view.id} name={view.name} onClose={() => setOpen(null)} />
       </div>
     );
+  }
   const mine = p?.by === names[me];
   return (
     <div className="app">
-      <Dialog title={view.name}>
+      <Dialog title={view.name} badge={view.look && <Crest look={view.look} name={view.name} />}>
         <p>{reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : view.closed ? 'Der Stammtisch ist geschlossen, nur Mitglieder kommen herein. Warte hier auf die anderen.' : 'Der Tisch ist immer offen. Warte hier auf die anderen, sie kommen mit demselben Link oder Code dazu.'}</p>
         <h3 className="sub">Am Tisch ({names.length})</h3>
         <ol className="lobby">
@@ -136,7 +144,9 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         <LobbyWatchers info={watch} />
         {member && account && (
           <div className="row">
-            <button onClick={() => setDay(true)}>Tagesrückblick</button>
+            <button onClick={() => setOpen('tag')}>Tagesrückblick</button>
+            <button onClick={() => setOpen('rekorde')}>Bestenliste</button>
+            <button onClick={() => setStyling(true)}>Aussehen</button>
           </div>
         )}
         {me >= 0 && !member && (view.closed ? <p className="small">Du bist als Gast hier. Der Stammtisch ist geschlossen, neue Mitglieder kommen gerade nicht dazu.</p> : <BecomeMember s={s} />)}
@@ -151,8 +161,8 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         </div>
         {member && !p && mySets.length > 0 && (
           <>
-            <p className="small">Meine Regeln vorschlagen:</p>
-            <RuleSetChips sets={mySets} active={activeSet} label="Meine Regeln vorschlagen" onPick={(x) => x !== activeSet && send({ t: 'propose', game: view.game, setup: withRuleSet(view.game, setup, x) })} />
+            <p className="small">Meine Regeln {free ? 'übernehmen' : 'vorschlagen'}:</p>
+            <RuleSetChips sets={mySets} active={activeSet} label={free ? 'Meine Regeln übernehmen' : 'Meine Regeln vorschlagen'} onPick={(x) => x !== activeSet && send({ t: 'propose', game: view.game, setup: withRuleSet(view.game, setup, x) })} />
           </>
         )}
         {member && !p && (
@@ -162,11 +172,24 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
               <Select value={other} options={TABLE_GAMES.map((g) => [g, tableGameName(g)] as const)} onChange={setOther} />
             </label>
             <button disabled={other === view.game} onClick={() => send({ t: 'propose', game: other })}>
-              Vorschlagen
+              {free ? 'Wechseln' : 'Vorschlagen'}
             </button>
           </div>
         )}
-        {member && !p && <p className="small">Änderungen gelten, sobald alle anwesenden Mitglieder zustimmen, mindestens zwei. Danach bleiben sie für die nächsten Abende gespeichert.</p>}
+        {member && !p && (
+          <>
+            <label className="toggle">
+              <span>Änderungen ohne Abstimmung</span>
+              <input type="checkbox" role="switch" checked={!!free} onChange={(e) => send({ t: 'switch', what: 'free', on: e.target.checked })} />
+            </label>
+            <p className="small">
+              {free
+                ? 'Jedes Mitglied ändert Spiel und Hausregeln sofort. Ausschalten kann das jedes Mitglied, dann wird wieder abgestimmt.'
+                : 'Änderungen gelten, sobald alle anwesenden Mitglieder zustimmen, mindestens zwei. Auch das Einschalten wird abgestimmt.'}{' '}
+              Alles bleibt für die nächsten Abende gespeichert.
+            </p>
+          </>
+        )}
         {p && (
           <div className="proposal" role="status">
             <b>{mine ? 'Dein Vorschlag' : `Vorschlag von ${p.by}`}</b>
@@ -186,7 +209,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
                 </button>
               )}
               {member && <button onClick={() => send({ t: 'proposevote', yes: false })}>{mine ? 'Zurückziehen' : 'Dagegen'}</button>}
-              <button onClick={() => setEdit({ game: p.game, setup: p.setup ?? view.setups[p.game], readOnly: true })}>Vorschlag ansehen</button>
+              {!p.turnOn && <button onClick={() => setEdit({ game: p.game, setup: p.setup ?? view.setups[p.game], readOnly: true })}>Vorschlag ansehen</button>}
             </div>
           </div>
         )}
@@ -219,6 +242,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         </div>
         {problem && <p className="small">{problem}</p>}
       </Dialog>
+      {styling && <TableLookDialog name={view.name} look={view.look} onSave={(look) => send({ t: 'tablelook', look })} onClose={() => setStyling(false)} />}
       {inviting && friendsAt && <FriendsDialog server={friendsAt} table={{ code: s.code, way: s.cfg.way, ...(view.game === 'doppelkopf' ? {} : { game: view.game }) }} onClose={() => setInviting(false)} />}
     </div>
   );

@@ -1,4 +1,5 @@
 /** „Stiche ansagen“ online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { OnlineChip } from '../../components/Crest';
 import { AfterGame } from '../../components/AfterGame';
 import { stHand, partyRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -116,7 +117,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onRematc
           <WatchersNote info={watch.info} players={t.players} me={me} />
         </div>
         <div className="tools">
-          <span className="online-chip">Online · {code}</span>
+          <OnlineChip>{code}</OnlineChip>
           <ReloadCards onReload={onReload} />
           <MuteButton />
           <GearMenu

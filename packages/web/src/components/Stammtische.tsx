@@ -9,14 +9,18 @@ import { loadOnline, savedServerUrl } from '../online-choice';
 import { formatPoints } from '../points';
 import { type GameStats, type MyTable, hereText, setStatsShown, shownStats } from '../stammtisch';
 import { tableLink } from '../table-link';
+import { Crest } from './Crest';
 import { Dialog } from './Dialog';
 import { Select } from './Field';
 import { AccountSetup } from './AccountSetup';
 import { type OnlineSession, joinTable, netConfig } from './Online';
+import { TableLookDialog } from './TableLookDialog';
 import { TextShareButton } from './Share';
 import { dealUnit } from '../stammtisch-day';
+import { Mitglieder } from './Mitglieder';
 import { stammtischInvite } from './StammtischLobby';
 import { StammtischDay } from './StammtischDay';
+import { StammtischRekorde } from './StammtischRekorde';
 
 /** So oft wird nachgesehen, wer gerade da ist. */
 const REFRESH_MS = 10_000;
@@ -37,8 +41,14 @@ export function useServer(): string | null | undefined {
 export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady: (s: OnlineSession) => void }) {
   const server = useServer();
   const [account, setAccount] = useState<Account | null>(() => loadAccount());
-  const [day, setDay] = useState<MyTable | null>(null);
-  if (day && account) return <StammtischDay account={account} group={day.id} name={day.name} onClose={() => setDay(null)} />;
+  const [open, setOpen] = useState<{ what: 'tag' | 'rekorde'; table: MyTable } | null>(null);
+  const [styling, setStyling] = useState<MyTable | null>(null);
+  if (open && account) {
+    const View = open.what === 'tag' ? StammtischDay : StammtischRekorde;
+    return <View account={account} group={open.table.id} name={open.table.name} onClose={() => setOpen(null)} />;
+  }
+  if (styling && account)
+    return <TableLookDialog name={styling.name} look={styling.look} onSave={(look) => liga(account.server, 'stammtisch-aussehen', { secret: account.secret, group: styling.id, look })} onClose={() => setStyling(null)} />;
   return (
     <Dialog title="Stammtische" onClose={onClose}>
       {server === undefined ? (
@@ -46,7 +56,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
       ) : server === null ? (
         <p>Stammtische liegen auf eurem eigenen Server. Trage ihn unter „Online spielen“ → „Über eigenen Server“ ein.</p>
       ) : account ? (
-        <Tables account={account} onReady={onReady} onDay={setDay} />
+        <Tables account={account} onReady={onReady} onOpen={(what, table) => setOpen({ what, table })} onStyle={setStyling} />
       ) : (
         <AccountSetup
           serverUrl={server}
@@ -62,13 +72,17 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
   );
 }
 
-function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: OnlineSession) => void; onDay: (t: MyTable) => void }) {
+function Tables({ account, onReady, onOpen, onStyle }: { account: Account; onReady: (s: OnlineSession) => void; onOpen: (what: 'tag' | 'rekorde', t: MyTable) => void; onStyle: (t: MyTable) => void }) {
   const [tables, setTables] = useState<MyTable[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [stats, setStats] = useState(shownStats);
+  /** Welcher Stammtisch gerade umbenannt wird. */
+  const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);
+  /** Bei welchem Stammtisch die Mitglieder aufgeklappt sind. */
+  const [managing, setManaging] = useState<string | null>(null);
   const call = useCallback(<T,>(op: string, body: Record<string, unknown> = {}) => liga<T>(account.server, op, { secret: account.secret, ...body }), [account]);
   const reload = useCallback(
     () =>
@@ -106,6 +120,13 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
         return reload();
       })
       .catch((e: Error) => setError(e.message));
+  const rename = (t: { id: string; name: string }) =>
+    call('gruppe-name', { group: t.id, name: t.name })
+      .then(() => {
+        setNaming(null);
+        return reload();
+      })
+      .catch((e: Error) => setError(e.message));
 
   return (
     <>
@@ -115,6 +136,7 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
         {tables?.map((t) => (
           <li key={t.id}>
             <div className="stammtisch-head">
+              {t.look && <Crest look={t.look} name={t.name} />}
               <div>
                 <b>{t.name}</b>
                 <span className={t.here.length ? 'here some' : 'here'}>{hereText(t)}</span>
@@ -131,9 +153,43 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
               <button aria-expanded={stats.includes(t.id)} onClick={() => setStats(setStatsShown(t.id, !stats.includes(t.id)))}>
                 {stats.includes(t.id) ? 'Statistik ausblenden' : 'Statistik einblenden'}
               </button>
-              <button onClick={() => onDay(t)}>Tagesrückblick</button>
+              <button onClick={() => onOpen('rekorde', t)}>Bestenliste</button>
+              <button onClick={() => onOpen('tag', t)}>Tagesrückblick</button>
+              <button aria-expanded={managing === t.id} onClick={() => setManaging(managing === t.id ? null : t.id)}>
+                Mitglieder{t.voting && ' (Abstimmung läuft)'}
+              </button>
+              <button aria-expanded={naming?.id === t.id} onClick={() => setNaming(naming?.id === t.id ? null : { id: t.id, name: t.name })}>
+                Umbenennen
+              </button>
+              <button onClick={() => onStyle(t)}>Aussehen</button>
               <TextShareButton title={t.name} label="Link teilen" text={() => stammtischInvite(t.name, t.code, tableLink(t.code, cfg))} />
             </div>
+            {naming?.id === t.id && (
+              <form
+                className="row stammtisch-name"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void rename(naming);
+                }}
+              >
+                <input value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} onFocus={(e) => e.target.select()} autoFocus maxLength={20} aria-label="Neuer Name" />
+                <button className="primary" disabled={!naming.name.trim() || naming.name.trim() === t.name}>
+                  Speichern
+                </button>
+              </form>
+            )}
+            {managing === t.id && (
+              <Mitglieder
+                call={call}
+                table={t}
+                me={account.id}
+                onChange={() => void reload()}
+                onLeft={() => {
+                  setManaging(null);
+                  void reload();
+                }}
+              />
+            )}
             {stats.includes(t.id) && <Stats call={call} id={t.id} />}
           </li>
         ))}

@@ -1,6 +1,8 @@
 /** Laufender Online-Tisch: Gastgeber (spielt auf diesem Gerät) und Mitspieler (aus Online.tsx ausgelagert). */
 import { leaveTable } from '../net/leave-table';
 import { type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { useSitAt } from '../at-table';
+import { OnlineChip } from './Crest';
 import { LeaveLobby, LobbyOnly, StartButton, useLobbyTitle } from './LobbyMode';
 import { Dialog } from './Dialog';
 import { useShowGame } from '../look';
@@ -131,7 +133,7 @@ function HostGame({
         notes={<WatchersNote info={watch} players={players} me={0} />}
         tools={
           <>
-            <span className="online-chip">Online · {s.code}</span>
+            <OnlineChip>{s.code}</OnlineChip>
             <ReloadCards onReload={() => reloadAsHost(s)} />
           </>
         }
@@ -173,6 +175,7 @@ function HostGame({
 export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void; /** Das Spiel läuft schon: stattdessen als Zuschauer verbunden. */ onWatch?: (s: OnlineSession) => void }) {
   const st = useClientConnection(s.link, s.code);
   useShowGame(st.game ?? 'doppelkopf');
+  useSitAt(st.closed ? null : st.lobbyOpen ? st.stammtisch : st.atStammtisch);
   const [watchNote, setWatchNote] = useState<string | null>(null);
   useLobbySound(st.lobby, st.game ?? 'doppelkopf', !st.table && !st.skat && !st.closed);
   // Benachrichtigungen ein- oder ausgeschaltet, oder Abo für diesen Server neu angemeldet: dem Tisch sagen.
@@ -404,7 +407,7 @@ function ClientGame({
         }
         tools={
           <>
-            <span className="online-chip">Online · {s.code}{s.secret || st.secret ? ' · geheim' : ''}</span>
+            <OnlineChip>{s.code}{s.secret || st.secret ? ' · geheim' : ''}</OnlineChip>
             <ReloadCards onReload={() => s.link.refresh()} />
           </>
         }

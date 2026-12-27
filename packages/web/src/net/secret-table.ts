@@ -3,6 +3,7 @@ import { ratedSession as ratedSkat, unbookedPart as unbookedSkat } from '@doppel
 import { HostRoom, type RoomHandlers, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Stammtisch } from './stammtisch';
+import { type DealFacts, type RoundDetails, dogDeals, dokoDeals, roundDetails, schafkopfDeals, skatDeals } from './round-details';
 import type { TurnierTisch } from './turnier-table';
 import { bauernFinished } from '../games/skat/skat-table';
 import { matchFinished } from '@doppelkopf/stiche-engine';
@@ -55,6 +56,8 @@ export interface StammtischRound {
   deals: number;
   /** Punkte: mehr ist besser (bei Mau-Mau und Rommé sind es Minuspunkte, bei Schwimmen und Dog 1 für die Sieger). */
   players: { name: string; account: string | null; computer: boolean; points: number }[];
+  /** Soli, Duos und einzelne Spiele für die Bestenliste, soweit das Spiel sie kennt. Nummern wie in `players`. */
+  details?: RoundDetails;
 }
 
 /** Gespeicherter Server-Tisch. Im Warteraum fehlt der Spielstand noch (`room.started` false). */
@@ -257,6 +260,15 @@ export class SecretTable {
     return null;
   }
 
+  /** Die einzelnen Spiele der Partie für die Bestenliste, gezählt wie `deals` in `standing`. */
+  private dealFacts(): DealFacts[] | null {
+    if (this.core) return dokoDeals(this.core.table.session);
+    if (this.skat) return skatDeals(this.skat.table.session);
+    if (this.schafkopf) return schafkopfDeals(this.schafkopf.table.session);
+    if (this.dog) return dogDeals(this.dog.table);
+    return null;
+  }
+
   get finished(): boolean {
     return !!this.standing()?.finished;
   }
@@ -278,11 +290,13 @@ export class SecretTable {
     if (!table) return this.onResult?.(Object.fromEntries(this.room.players.flatMap((p, i) => (p.entrant && s.points[i] !== undefined ? [[p.entrant, s.points[i]]] : []))));
     if (deals <= 0) return;
     const accounts = this.room.accounts();
+    const facts = this.dealFacts();
     this.onRound?.({
       id: table.info.id,
       game: this.game ?? 'doppelkopf',
       deals,
       players: s.players.map((p, i) => ({ name: p.name, account: accounts[i] ?? null, computer: !this.humans.has(p.name), points: s.points[i]! - (before?.points[i] ?? 0) })),
+      ...(facts ? { details: roundDetails(facts.slice(before?.deals ?? 0), s.players.length) } : {}),
     });
   }
 
