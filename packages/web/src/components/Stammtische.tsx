@@ -42,11 +42,11 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
   const server = useServer();
   const [account, setAccount] = useState<Account | null>(() => loadAccount());
   const [open, setOpen] = useState<{ what: 'tag' | 'rekorde'; table: MyTable } | null>(null);
+  const [styling, setStyling] = useState<MyTable | null>(null);
   if (open && account) {
     const View = open.what === 'tag' ? StammtischDay : StammtischRekorde;
     return <View account={account} group={open.table.id} name={open.table.name} onClose={() => setOpen(null)} />;
   }
-  const [styling, setStyling] = useState<MyTable | null>(null);
   if (styling && account)
     return <TableLookDialog name={styling.name} look={styling.look} onSave={(look) => liga(account.server, 'stammtisch-aussehen', { secret: account.secret, group: styling.id, look })} onClose={() => setStyling(null)} />;
   return (

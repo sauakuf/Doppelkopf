@@ -151,6 +151,10 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await expect(day.locator('.people li')).toHaveCount(2);
   await anna.keyboard.press('Escape');
   await expect(day).toBeHidden();
+  await dlg.getByRole('button', { name: 'Bestenliste' }).click();
+  await expect(best.locator('.rekorde > li')).toHaveCount(4);
+  await anna.keyboard.press('Escape');
+  await expect(best).toBeHidden();
   await expect(dlg).toBeVisible();
 });
 
