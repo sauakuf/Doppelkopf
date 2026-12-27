@@ -44,7 +44,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
     writeFlag(RULES_SEEN, true);
     setOpen(null);
   };
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, pauseButton } = usePause({ open: open === 'settings', show: () => setOpen('settings') });
   const start = useStart();
   const waiting = paused || onBreak || open !== null || inHands || practice || start.open;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.

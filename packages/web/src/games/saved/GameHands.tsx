@@ -4,6 +4,7 @@
  */
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MuteButton } from '../../components/HeaderTools';
+import { GameSettingsDialog } from '../GameSettingsDialog';
 import { usePause } from '../../components/Pause';
 import { Dialog } from '../../components/Dialog';
 import { CompareDialog, CompareTrickCards, HandList } from '../../components/HandParts';
@@ -47,7 +48,8 @@ const day = (t: number) => shortDate(new Date(t).toISOString());
 export function GameHands<T, A>({ game, onExit }: { game: HandTable<T, A>; onExit: () => void }) {
   const [view, setView] = useState<View>({ at: 'liste' });
   const [{ cardSize, deck }] = useSkatPrefs();
-  const { paused: onBreak, pauseButton } = usePause();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { paused: onBreak, pauseButton } = usePause({ open: settingsOpen, show: () => setSettingsOpen(true) });
   const { kind } = game;
   const load = useCallback(async () => {
     const { hands, error } = await listHands<GameHand, GameHandSummary>(kind, summarizeHand);
@@ -70,6 +72,7 @@ export function GameHands<T, A>({ game, onExit }: { game: HandTable<T, A>; onExi
       {view.at === 'ansehen' && <WatchHand hand={view.hand} deck={deck} onClose={onList} />}
       {view.at === 'spiel' && <PlayHand game={game} hand={view.hand} deck={deck} onBreak={onBreak} onList={onList} onDone={(hand) => setView({ at: 'vergleich', hand })} />}
       {view.at === 'vergleich' && <Compare game={game} hand={view.hand} deck={deck} onList={onList} onPlay={() => setView({ at: 'spiel', hand: view.hand })} />}
+      {settingsOpen && <GameSettingsDialog game={kind} onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

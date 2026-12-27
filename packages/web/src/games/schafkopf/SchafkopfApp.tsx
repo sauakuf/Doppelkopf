@@ -38,7 +38,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
   // Ohne laufendes Spiel gleich die Einstellungen der Runde zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && !rules && !practice && !start.open);
   const { deck, tempo, tips } = prefs;
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, pauseButton } = usePause({ open: open === 'settings', show: () => setOpen('settings') });
   if (inHands)
     return (
       <Loading>

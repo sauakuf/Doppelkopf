@@ -71,7 +71,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
     setSetupOpen(false);
     if (!current) start.show();
   };
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, pauseButton } = usePause({ open: settingsOpen, show: () => setSettingsOpen(true) });
   const dialogs = onBreak || setupOpen || sheetOpen || helpOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || start.open || paused;
   const deck = prefs.deck;
   if (inHands)

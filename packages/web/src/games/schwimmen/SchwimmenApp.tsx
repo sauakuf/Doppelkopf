@@ -65,7 +65,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
     writeFlag(RULES_SEEN, true);
     setDialog(null);
   };
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, pauseButton } = usePause({ open: dialog === 'settings', show: () => setDialog('settings') });
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(m, paused || onBreak || inHands || practice || start.open || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
   const out = !!m && m.winner === null && !isAlive(m.players[0]!);

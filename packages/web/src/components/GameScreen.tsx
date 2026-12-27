@@ -35,6 +35,7 @@ import { revealedSchweine, useAnnounceBanner, useCeremony, useReminder, useTable
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat, DialogChat } from './Chat';
+import { PauseSettingsCtx } from './Pause';
 import { Reservations } from './Reservations';
 import { ReservationSummary, useReservationSummary } from './ReservationSummary';
 import { AfterRound } from './AfterRound';
@@ -378,7 +379,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           {revealedSchweine(g).length > 0 && <span>Schweine: {revealedSchweine(g).map((s) => `${name(s.holder)} (Karo ${s.rank === 'A' ? 'Ass' : s.rank === 'K' ? 'König' : s.rank})`).join(', ')}</span>}
         </div>
         <div className="tools">
-          {tools}
+          <PauseSettingsCtx value={{ open: settingsOpen, show: () => setSettingsOpen(true) }}>{tools}</PauseSettingsCtx>
           <MuteButton />
           <GearMenu
             gameCode={feedbackGame}

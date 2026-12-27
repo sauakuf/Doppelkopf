@@ -57,7 +57,7 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   };
   const start = useStart();
   const setup = dialog === 'setup' || (!s && dialog === null && !practice && !start.open);
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, pauseButton } = usePause({ open: dialog === 'settings', show: () => setDialog('settings') });
   const wait = paused || onBreak || dialog !== null || practice || start.open;
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(s, wait || (appPrefs.speech && appPrefs.speechWait && speaking), botMove, (a) => s && setS(applyAction(s, a)), (x) => botDelay(x) * TEMPO_FACTOR[prefs.tempo]);

@@ -53,7 +53,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
   const start = useStart();
   // Ohne laufende Partie gleich die Einstellungen zeigen (nach den Regeln).
   const setup = open === 'setup' || (!table && open === null && !practice && !start.open);
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, pauseButton } = usePause({ open: open === 'settings', show: () => setOpen('settings') });
   const shown = table ?? nextMatch();
   if (inHands)
     return (
