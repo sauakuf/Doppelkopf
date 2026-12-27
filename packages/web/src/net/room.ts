@@ -276,6 +276,9 @@ export class HostRoom {
         case 'tablelook':
           if (!this.started && this.stammtisch?.setLook(this.players[player]!, m.look)) this.sendLobby();
           return;
+        case 'switch':
+          if (!this.started && this.stammtisch?.switch(this.players[player]!, m.what, !!m.on)) this.lobbyChanged();
+          return;
         case 'again':
           this.renew?.();
           return;

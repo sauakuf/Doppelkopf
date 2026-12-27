@@ -5,8 +5,8 @@
  * Server-Tisch (Durable Object `Room`), der sich beim Hineingehen von selbst öffnet.
  */
 import type { SecretTable, StammtischRound } from '../packages/web/src/net/secret-table';
-import type { TableGame, TableSetup } from '../packages/web/src/net/protocol';
-import { Stammtisch, type StammtischInfo, cleanSetup, tableGame } from '../packages/web/src/net/stammtisch';
+import type { TableGame, TableSetup, TableSwitch } from '../packages/web/src/net/protocol';
+import { Stammtisch, type StammtischInfo, cleanSetup, tableGame, tableSwitch } from '../packages/web/src/net/stammtisch';
 import { type TableLook, cleanTableLook } from '../packages/web/src/net/table-look';
 import type { GameStats, MyTable } from '../packages/web/src/stammtisch';
 import type { DayRound } from '../packages/web/src/stammtisch-day';
@@ -20,6 +20,7 @@ export interface TableStore {
   save(gid: string, game: TableGame, setup: TableSetup | null, account: string): Promise<void>;
   round(r: StammtischRound): Promise<void>;
   close(gid: string, on: boolean, account: string): Promise<void>;
+  switch(gid: string, what: TableSwitch, on: boolean, account: string): Promise<void>;
   look(gid: string, look: TableLook | null, account: string): Promise<void>;
   /** Wer da ist. Antwort: Name und Aussehen, denn beides ändert man auch, während der Tisch offen ist. */
   here(gid: string, names: string[], playing: boolean): Promise<Pick<StammtischInfo, 'name' | 'look'> | null>;
@@ -51,6 +52,7 @@ export function makeStammtisch(table: SecretTable, info: StammtischInfo, store: 
           .catch(onError)
           .finally(() => saving--);
       },
+      switch: (what, on, account) => void store.switch(info.id, what, on, account).catch(onError),
     }),
   );
 }
@@ -68,6 +70,8 @@ export class Tables implements TableStore {
     for (const q of [
       `CREATE TABLE IF NOT EXISTS stammtisch (gid TEXT PRIMARY KEY, game TEXT NOT NULL, setups TEXT NOT NULL, here TEXT NOT NULL, playing INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)`,
       `CREATE TABLE IF NOT EXISTS stammtisch_aussehen (gid TEXT PRIMARY KEY, look TEXT NOT NULL)`,
+      // Eine Zeile je Schalter, der an ist.
+      `CREATE TABLE IF NOT EXISTS stammtisch_schalter (gid TEXT NOT NULL, what TEXT NOT NULL, PRIMARY KEY (gid, what))`,
       `CREATE TABLE IF NOT EXISTS stammtisch_runden (id INTEGER PRIMARY KEY AUTOINCREMENT, gid TEXT NOT NULL, t INTEGER NOT NULL, game TEXT NOT NULL, deals INTEGER NOT NULL)`,
       `CREATE INDEX IF NOT EXISTS stammtisch_runden_gid ON stammtisch_runden (gid, id)`,
       // `who`: Konto, sonst `gast:<Name>`, `weg:<Zufall>` (gelöschtes Konto) oder `computer`.
@@ -107,7 +111,7 @@ export class Tables implements TableStore {
     const g = id === undefined ? null : this.league.group(String(id));
     if (!g) return null;
     const { game, setups, closed } = this.row(g.id);
-    return { id: g.id, name: g.name, game, setups, members: g.members.length, closed, ...this.lookOf(g.id) };
+    return { id: g.id, name: g.name, game, setups, members: g.members.length, closed, switches: this.switches(g.id), ...this.lookOf(g.id) };
   }
 
   async isMember(gid: string, account: string): Promise<boolean> {
@@ -145,6 +149,17 @@ export class Tables implements TableStore {
     return { look };
   }
 
+  switches(gid: string): TableSwitch[] {
+    return this.rows(`SELECT what FROM stammtisch_schalter WHERE gid = ?`, gid).flatMap((r) => tableSwitch(r.what) ?? []);
+  }
+
+  /** Schalter speichern (nur Mitglieder); abgestimmt hat vorher der Tisch. */
+  async switch(gid: string, what: TableSwitch, on: boolean, account: string): Promise<void> {
+    if (!tableSwitch(what) || !(await this.isMember(gid, account))) return;
+    if (on) this.sql.exec(`INSERT OR IGNORE INTO stammtisch_schalter (gid, what) VALUES (?, ?)`, gid, what);
+    else this.sql.exec(`DELETE FROM stammtisch_schalter WHERE gid = ? AND what = ?`, gid, what);
+  }
+
   isClosed(gid: string): boolean {
     return this.row(gid).closed;
   }
@@ -171,7 +186,7 @@ export class Tables implements TableStore {
 
   /** Stammtisch mit allen Runden löschen (die Gruppe hat keine Mitglieder mehr). */
   drop(gid: string): void {
-    for (const t of ['stammtisch', 'stammtisch_aussehen', 'stammtisch_runden', 'stammtisch_punkte']) this.sql.exec(`DELETE FROM ${t} WHERE gid = ?`, gid);
+    for (const t of ['stammtisch', 'stammtisch_schalter', 'stammtisch_aussehen', 'stammtisch_runden', 'stammtisch_punkte']) this.sql.exec(`DELETE FROM ${t} WHERE gid = ?`, gid);
   }
 
   /** Die Stammtische eines Kontos mit denen, die gerade dort sind. */
@@ -228,7 +243,7 @@ export class Tables implements TableStore {
 
   /** Anfrage eines Tisches im Worker (nur intern erreichbar): Name der Methode und ihre Argumente. */
   async call(op: string, args: unknown[]): Promise<unknown> {
-    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { info: this.info, isMember: this.isMember, save: this.save, round: (r: never) => this.round(r), here: this.here, close: this.close, look: this.look };
+    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { info: this.info, isMember: this.isMember, save: this.save, round: (r: never) => this.round(r), here: this.here, close: this.close, switch: this.switch, look: this.look };
     const f = Object.hasOwn(ops, op) ? ops[op] : undefined;
     if (!f) throw new Error('Unbekannte Anfrage: ' + op);
     return (await f.apply(this, args as never[])) ?? null;
@@ -249,6 +264,7 @@ export function remoteTables(stub: { fetch(url: string, init: RequestInit): Prom
     round: (r) => call('round', r),
     close: (gid, on, account) => call('close', gid, on, account),
     look: (gid, look, account) => call('look', gid, look, account),
+    switch: (gid, what, on, account) => call('switch', gid, what, on, account),
     here: (gid, names, playing) => call('here', gid, names, playing),
   };
 }

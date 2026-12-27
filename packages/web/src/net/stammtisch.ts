@@ -5,7 +5,7 @@
  */
 import type { StartSetup } from './room';
 import { type TableLook, cleanTableLook } from './table-look';
-import { CARD_GAMES, type CardGame, type StammtischProposal, type StammtischView, type TableGame, type TableSetup } from './protocol';
+import { CARD_GAMES, type CardGame, type StammtischProposal, type StammtischView, type TableGame, type TableSetup, type TableSwitch } from './protocol';
 
 /** Was die Gruppe gespeichert hat. */
 export interface StammtischInfo {
@@ -22,11 +22,15 @@ export interface StammtischInfo {
   closed?: boolean;
   /** Wappen, Farbe und Hintergrund; fehlt, solange niemand etwas gewählt hat. */
   look?: TableLook;
+  /** Schalter, die an sind. */
+  switches?: TableSwitch[];
 }
 
 export const CLOSED_TEXT = 'Dieser Stammtisch ist geschlossen. Zurzeit kommen nur Mitglieder herein.';
 
 export const TABLE_GAMES: readonly TableGame[] = ['doppelkopf', ...(Object.keys(CARD_GAMES) as CardGame[])];
+const TABLE_SWITCHES: readonly TableSwitch[] = ['free'];
+export const tableSwitch = (x: unknown): TableSwitch | null => (TABLE_SWITCHES.includes(x as TableSwitch) ? (x as TableSwitch) : null);
 export const tableGame = (x: unknown): TableGame | null => (TABLE_GAMES.includes(x as TableGame) ? (x as TableGame) : null);
 export const tableGameName = (g: TableGame): string => (g === 'doppelkopf' ? 'Doppelkopf' : CARD_GAMES[g].name);
 /** Bei Schwimmen und Dog gibt es keine Punkte, nur Siege: Jede Partie zählt einzeln. */
@@ -100,7 +104,7 @@ interface Voter {
 
 /** Spiel, Hausregeln und die laufende Abstimmung am Stammtisch. */
 export class Stammtisch {
-  private proposal: { by: Voter; game: TableGame; setup: TableSetup | null; yes: Set<Voter> } | null = null;
+  private proposal: { by: Voter; game: TableGame; setup: TableSetup | null; turnOn?: TableSwitch; yes: Set<Voter> } | null = null;
 
   constructor(
     public info: StammtischInfo,
@@ -113,6 +117,8 @@ export class Stammtisch {
       close(on: boolean, account: string): void;
       /** Neues Aussehen bei der Gruppe speichern (null: keines mehr). */
       look(look: TableLook | null, account: string): void;
+      /** Schalter an oder aus: bei der Gruppe speichern. */
+      switch(what: TableSwitch, on: boolean, account: string): void;
     },
   ) {}
 
@@ -155,6 +161,25 @@ export class Stammtisch {
     return true;
   }
 
+  isOn(what: TableSwitch): boolean {
+    return !!this.info.switches?.includes(what);
+  }
+
+  private setSwitch(what: TableSwitch, on: boolean, account: string) {
+    this.info = { ...this.info, switches: [...(this.info.switches ?? []).filter((x) => x !== what), ...(on ? [what] : [])] };
+    this.io.switch(what, on, account);
+  }
+
+  /** Schalter umlegen (nur Mitglieder): An geht er per Abstimmung, aus sofort. */
+  switch(p: Voter, raw: unknown, on: boolean): boolean {
+    const what = tableSwitch(raw);
+    if (!what || !p.member || !p.account || on === this.isOn(what)) return false;
+    if (!on) this.setSwitch(what, false, p.account);
+    else if (this.proposal && this.proposal.by !== p) return false;
+    else this.proposal = { by: p, game: this.info.game, setup: null, turnOn: what, yes: new Set([p]) };
+    return true;
+  }
+
   private voters(players: readonly Voter[]): Voter[] {
     return players.filter((p) => p.link && p.member);
   }
@@ -178,7 +203,7 @@ export class Stammtisch {
 
   /**
    * Zählt aus. Es müssen alle anwesenden Mitglieder dafür sein, mindestens zwei (außer die Gruppe hat nur eines): Wer allein
-   * wartet, kann vorschlagen, beschlossen wird erst mit dem Nächsten. Liefert, ob gerade etwas beschlossen wurde.
+   * wartet, kann vorschlagen, beschlossen wird erst mit dem Nächsten. Ist `free` an, gelten Spiel und Hausregeln sofort. Liefert, ob gerade etwas beschlossen wurde.
    */
   settle(players: readonly Voter[]): boolean {
     const v = this.proposal;
@@ -188,8 +213,13 @@ export class Stammtisch {
       this.proposal = null;
       return false;
     }
-    if (!voters.every((p) => v.yes.has(p)) || voters.length < Math.min(2, this.info.members)) return false;
+    const direct = !v.turnOn && this.isOn('free');
+    if (!direct && (!voters.every((p) => v.yes.has(p)) || voters.length < Math.min(2, this.info.members))) return false;
     this.proposal = null;
+    if (v.turnOn) {
+      this.setSwitch(v.turnOn, true, v.by.account ?? '');
+      return true;
+    }
     this.info = { ...this.info, game: v.game, setups: v.setup ? { ...this.info.setups, [v.game]: v.setup } : this.info.setups };
     this.io.save(v.game, v.setup, v.by.account ?? '');
     return true;
@@ -203,7 +233,7 @@ export class Stammtisch {
     const at = (list: Iterable<Voter>) => [...list].map((p) => players.indexOf(p as never)).filter((i) => i >= 0);
     const { id, name, game, setups, members, look } = this.info;
     const v = this.proposal;
-    const proposal: StammtischProposal | null = v && { by: v.by.name, game: v.game, setup: v.setup, yes: at(v.yes), needed: at(this.voters(players)) };
-    return { id, name, game, setups, members, present: at(this.voters(players)), proposal, closed: !!this.info.closed, ...(look ? { look } : {}) };
+    const proposal: StammtischProposal | null = v && { by: v.by.name, game: v.game, setup: v.setup, ...(v.turnOn ? { turnOn: v.turnOn } : {}), yes: at(v.yes), needed: at(this.voters(players)) };
+    return { id, name, game, setups, members, present: at(this.voters(players)), proposal, closed: !!this.info.closed, switches: this.info.switches ?? [], ...(look ? { look } : {}) };
   }
 }

@@ -15,6 +15,8 @@ export interface LobbyMode {
   readOnly: boolean;
   /** Regeln eines Turniers: Sie gelten für alle gleich, und die Tischgröße steht fest. */
   turnier?: boolean;
+  /** Stammtisch ohne Abstimmung: Die Änderung gilt sofort. */
+  direct?: boolean;
 }
 
 /** `null`: ein gewöhnlicher Warteraum. */
@@ -54,7 +56,7 @@ export function StartButton({ disabled, invalid, onStart, onClick }: { disabled?
         onClick();
       }}
     >
-      {mode?.turnier ? 'Übernehmen' : mode ? 'Änderung vorschlagen' : 'Spiel starten'}
+      {mode?.turnier || mode?.direct ? 'Übernehmen' : mode ? 'Änderung vorschlagen' : 'Spiel starten'}
     </button>
   );
 }
