@@ -191,8 +191,11 @@ function StandingTable({ rows, me, styleOf }: { rows: Standing[]; me: string; st
 
 function GroupAdmin({ group, me, call, onChange, onLeft }: { group: Group; me: string; call: <T>(op: string, body?: Record<string, unknown>) => Promise<T>; onChange: (g: Group) => void; onLeft: () => void }) {
   const [error, setError] = useState('');
-  const owner = group.owner === me;
+  const owner = !group.owner || group.owner === me;
   const voted = group.votes.includes(me);
+  /** Dem Besitzer sagen, dass die Gruppe danach allen gehört. */
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => act(call('gruppe-verlassen', { group: group.id }), onLeft);
   const act = (f: Promise<Group | unknown>, done?: (r: unknown) => void) =>
     f.then((r) => (done ? done(r) : onChange(r as Group))).catch((e: Error) => setError(e.message));
   return (
@@ -206,7 +209,7 @@ function GroupAdmin({ group, me, call, onChange, onLeft }: { group: Group; me: s
       <p className="small">
         {owner
           ? 'Für Mitglieder, die in dieser Saison noch nicht gespielt haben, kannst du einen Startwert festlegen, etwa wenn ihr mitten in einer Saison einsteigt. Leer heißt 120.'
-          : 'Startwerte legt fest, wer die Gruppe angelegt hat.'}
+          : 'Startwerte legt fest, wem die Gruppe gehört.'}
       </p>
       <table className="league-members">
         <tbody>
@@ -214,7 +217,7 @@ function GroupAdmin({ group, me, call, onChange, onLeft }: { group: Group; me: s
             <tr key={m.id}>
               <td>
                 {m.name}
-                {m.id === group.owner ? ' (angelegt)' : ''}
+                {m.id === group.owner ? ' (Besitz)' : ''}
               </td>
               <td className="num">
                 {owner && m.games === 0 ? (
@@ -245,10 +248,21 @@ function GroupAdmin({ group, me, call, onChange, onLeft }: { group: Group; me: s
       </p>
       <div className="row">
         <button onClick={() => act(call<Group>('saison-ende', { group: group.id, vote: !voted }))}>{voted ? 'Stimme zurücknehmen' : `Für das Ende von Saison ${group.season} stimmen`}</button>
-        <button className="link" onClick={() => act(call('gruppe-verlassen', { group: group.id }), onLeft)}>
+        <button className="link" onClick={() => (group.owner === me && group.members.length > 1 ? setLeaving(true) : leave())}>
           Gruppe verlassen
         </button>
       </div>
+      {leaving && (
+        <div role="group" aria-label="Gruppe verlassen">
+          <p className="small">Die Gruppe gehört dir. Gehst du, gehört sie allen gemeinsam. Unter „Stammtische“ → „Mitglieder“ kannst du sie vorher jemandem übergeben.</p>
+          <div className="row">
+            <button onClick={() => setLeaving(false)}>Abbrechen</button>
+            <button className="danger" onClick={leave}>
+              Trotzdem verlassen
+            </button>
+          </div>
+        </div>
+      )}
       {error && <p className="small error">{error}</p>}
     </details>
   );

@@ -12,7 +12,7 @@
  * - `g:<Gruppe>`: Dauerwertung einer Gruppe; wird nie zurückgesetzt.
  * - `s:<Gruppe>:<Saison>`: Saisonwertung einer Gruppe; jede Saison startet bei 120.
  * Eine Gruppe wertet ein Spiel, wenn mindestens 4 Menschen am Tisch saßen und alle davon Mitglieder sind
- * (keine Gäste, keine Computer). Startwerte legt, wer die Gruppe angelegt hat, je Mitglied fest, solange das
+ * (keine Gäste, keine Computer). Startwerte legt, wem die Gruppe gehört (mitglieder.ts), je Mitglied fest, solange das
  * Mitglied in der laufenden Saison noch nicht gespielt hat; sie gelten für Saison und Dauerwertung, wo das
  * Mitglied noch keinen Wert hat. Eine Saison endet, wenn 4 Mitglieder dafür stimmen; danach starten alle bei 120.
  *
@@ -29,6 +29,7 @@ import type { FinishedGame } from '../packages/web/src/net/secret-table';
 import { sha256Hex } from '../packages/web/src/sha256';
 import { Erfolge } from './erfolge';
 import { Friends, type InvitePush } from './friends';
+import { Mitglieder } from './mitglieder';
 import { SavedHands } from './saved-hands';
 import { Profiles } from './profiles';
 import { Settings } from './settings';
@@ -109,6 +110,7 @@ export interface GroupInfo {
   name: string;
   code: string;
   season: number;
+  /** Wem sie gehört; leer: allen Mitgliedern gemeinsam. */
   owner: string;
   members: Member[];
   /** Wer für das Ende der laufenden Saison gestimmt hat (Konto-IDs). */
@@ -135,6 +137,7 @@ export interface Leaderboard {
 export class League {
   /** Feste Tische der Gruppen (Stammtische). */
   readonly tables: Tables;
+  readonly mitglieder: Mitglieder;
   readonly turniere: Turniere;
   readonly friends: Friends;
   private hands: SavedHands;
@@ -150,6 +153,7 @@ export class League {
   ) {
     this.hands = new SavedHands(sql, (status, message) => new LeagueError(status, message));
     this.tables = new Tables(sql, this);
+    this.mitglieder = new Mitglieder(sql, this);
     this.turniere = new Turniere(sql, {
       find: (secret) => this.find(secret),
       ratings: (game, ids) => new Map([...this.scores(`${prefixOf(game)}global`, ids)].map(([id, s]) => [id, s.rating])),
@@ -223,11 +227,13 @@ export class League {
     for (const r of this.rows(`SELECT name, sql FROM sqlite_master WHERE type = 'table'`)) if (/[(,]\s*account\s/i.test(String(r.sql))) this.sql.exec(`DELETE FROM "${String(r.name)}" WHERE account = ?`, id);
     this.friends.forget(id);
     this.tables.forget(id);
+    this.mitglieder.forget(id);
     this.turniere.forget(id);
     for (const g of groups) {
       const next = this.rows(`SELECT account FROM members WHERE gid = ? ORDER BY joined, rowid LIMIT 1`, g.id)[0];
       if (!next) this.deleteGroup(String(g.id));
       else if (g.owner === id) this.sql.exec(`UPDATE groups SET owner = ? WHERE id = ?`, next.account, g.id);
+      if (next) this.mitglieder.settle(String(g.id));
     }
     for (const t of ['score', 'hist']) this.sql.exec(`DELETE FROM ${t} WHERE who = ?`, id);
     this.sql.exec(`DELETE FROM accounts WHERE id = ?`, id);
@@ -235,6 +241,7 @@ export class League {
 
   private deleteGroup(gid: string) {
     this.tables.drop(gid);
+    this.mitglieder.drop(gid);
     for (const t of ['score', 'hist'])
       for (const pre of ['', prefixOf('skat')]) {
         this.sql.exec(`DELETE FROM ${t} WHERE scope = ?`, `${pre}g:${gid}`);
@@ -272,6 +279,7 @@ export class League {
     const g = this.rows(`SELECT id FROM groups WHERE code = ?`, code)[0];
     if (!g) throw new LeagueError(404, 'Unter diesem Code gibt es keine Gruppe.');
     const member = this.rows(`SELECT 1 FROM members WHERE gid = ? AND account = ?`, g.id, account).length > 0;
+    if (!member && this.mitglieder.isBarred(String(g.id), account)) throw new LeagueError(403, 'Du wurdest hier per Abstimmung entfernt. Beitreten kannst du erst wieder, wenn dich ein Mitglied zulässt.');
     if (!member && this.tables.isClosed(String(g.id))) throw new LeagueError(403, CLOSED_TEXT);
     this.sql.exec(`INSERT OR IGNORE INTO members (gid, account, start, joined) VALUES (?, ?, NULL, ?)`, g.id, account, now);
     return this.group(String(g.id))!;
@@ -285,10 +293,7 @@ export class League {
   }
 
   leaveGroup(account: string, gid: string) {
-    const g = this.mustMember(account, gid);
-    if (g.owner === account && g.members.length > 1) throw new LeagueError(409, 'Wer die Gruppe angelegt hat, kann sie nicht verlassen, solange andere drin sind.');
-    this.sql.exec(`DELETE FROM members WHERE gid = ? AND account = ?`, gid, account);
-    this.sql.exec(`DELETE FROM votes WHERE gid = ? AND account = ?`, gid, account);
+    this.mitglieder.leave(account, gid);
   }
 
   group(gid: string): GroupInfo | null {
@@ -316,10 +321,10 @@ export class League {
     return g;
   }
 
-  /** Startwert eines Mitglieds festlegen (nur wer die Gruppe angelegt hat; null = 120). */
+  /** Startwert eines Mitglieds festlegen (nur wem die Gruppe gehört, sonst jedes Mitglied; null = 120). */
   setStart(account: string, gid: string, member: string, raw: unknown): GroupInfo {
     const g = this.mustMember(account, gid);
-    if (g.owner !== account) throw new LeagueError(403, 'Startwerte legt fest, wer die Gruppe angelegt hat.');
+    if (g.owner && g.owner !== account) throw new LeagueError(403, 'Startwerte legt fest, wem die Gruppe gehört.');
     const m = g.members.find((x) => x.id === member);
     if (!m) throw new LeagueError(404, 'Dieses Mitglied gibt es in der Gruppe nicht.');
     if (m.games > 0) throw new LeagueError(409, `${m.name} hat in dieser Saison schon gespielt.`);
@@ -531,6 +536,8 @@ export class League {
     const saved = op.startsWith('blatt-') ? await this.hands.handle(op, me.id, body) : null;
     if (saved) return saved;
     const gid = String(body.group ?? '');
+    const mitglieder = this.mitglieder.handle(op, me.id, gid, body);
+    if (mitglieder !== undefined) return mitglieder;
     switch (op) {
       case 'konto':
         return { ...me, groups: this.groupsOf(me.id) };

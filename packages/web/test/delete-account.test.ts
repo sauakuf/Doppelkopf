@@ -27,6 +27,8 @@ describe('Spielerkonto löschen', () => {
     l.joinGroup(anna.id, g.code, 3);
     l.joinGroup(carla.id, g.code, 4);
     l.voteSeasonEnd(till.id, g.id, true);
+    l.mitglieder.vote(till.id, g.id, bert.id, true);
+    l.mitglieder.vote(anna.id, g.id, till.id, true);
     await l.record({ keys: all.map((a) => a.name), computer: all.map(() => false), accounts: all.map((a) => a.secret), totals: [10, 5, -5, -10], deals: 16 });
     await l.tables.round({ id: g.id, game: 'doppelkopf', deals: 16, players: all.map((a, i) => ({ name: a.name, account: a.secret, computer: false, points: 10 - i })) });
     l.friends.request(till.id, 'Anna');
@@ -43,7 +45,7 @@ describe('Spielerkonto löschen', () => {
       sql.exec(t === 'daily' ? `INSERT INTO daily VALUES ('2026-01-01', ?, 1, 130, 're', 'normal', 1)` : `INSERT INTO ${t} VALUES ('2026-01-01', ?, 1, 0, '{}', 1)`, till.id);
     sql.exec(`INSERT INTO hands VALUES (?, 'x', 1, '{}', '[]', '{}')`, till.id);
     // Alles, was ein Konto kennt, ist gefüllt (Tabellen ohne Konto-Nummer ausgenommen).
-    expect(where(till.id).sort()).toEqual(['accounts', 'daily', 'daily_schafkopf', 'daily_skat', 'daily_stiche', 'erfolge', 'friend_requests', 'friends', 'groups', 'hands', 'hist', 'invite_devices', 'invite_mutes', 'invites', 'members', 'profile_here', 'profile_stats', 'profiles', 'score', 'stammtisch_punkte', 'votes']);
+    expect(where(till.id).sort()).toEqual(['accounts', 'daily', 'daily_schafkopf', 'daily_skat', 'daily_stiche', 'erfolge', 'friend_requests', 'friends', 'groups', 'hands', 'hist', 'invite_devices', 'invite_mutes', 'invites', 'members', 'profile_here', 'profile_stats', 'profiles', 'rauswurf', 'score', 'stammtisch_punkte', 'votes']);
     const before = l.groupBoard(anna.id, g.id).players.find((p) => p.id === anna.id);
 
     expect(await l.handle('konto-loeschen', { secret: till.secret })).toEqual({ ok: true, name: 'Till' });

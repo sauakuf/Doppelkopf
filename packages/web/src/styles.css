@@ -1434,6 +1434,12 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stammtisch-head button { flex: none; }
 .stammtisch-name { margin-top: 8px; }
 .stammtisch-name input { flex: 1 1 160px; min-width: 0; }
+.stammtisch-members { margin-top: 10px; padding-top: 6px; border-top: 1px solid rgba(34, 29, 20, 0.2); }
+.stammtisch-members ul { list-style: none; margin: 0 0 10px; padding: 0; }
+.stammtisch-members .member { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.stammtisch-members .member span { min-width: 0; overflow-wrap: anywhere; }
+.stammtisch-members .member button { flex: none; }
+.stammtisch-members .ask { border: 1px solid rgba(34, 29, 20, 0.35); border-radius: 10px; padding: 10px 12px; margin: 4px 0 10px; }
 .stammtische .here.some { color: #1d5537; font-weight: 700; }
 .stammtisch-stats table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .stammtisch-stats :is(td, th) { padding: 3px 6px; border-bottom: 1px solid rgba(34, 29, 20, 0.12); text-align: left; }

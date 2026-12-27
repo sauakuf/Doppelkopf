@@ -202,6 +202,23 @@ describe('Stammtisch', () => {
     table.stop();
   });
 
+  it('zählt Entfernte am offenen Tisch nur noch als Gäste, auch bei einer laufenden Abstimmung', async () => {
+    const { league, till, anna, ben, g, open } = await setup();
+    league.joinGroup(ben.id, g.code);
+    const table = await open();
+    const [t, a, b] = [new Guest(table, 'Till', till.secret), new Guest(table, 'Anna', anna.secret), new Guest(table, 'Ben', ben.secret)];
+    await flush();
+    t.send({ t: 'propose', game: 'maumau' });
+    await flush();
+    expect(t.lobby.stammtisch!.proposal!.needed).toEqual([0, 1, 2]);
+    for (const x of [till, anna]) league.mitglieder.vote(x.id, g.id, ben.id, true);
+    a.send({ t: 'proposevote', yes: true });
+    await flush();
+    expect(t.lobby.stammtisch).toMatchObject({ game: 'maumau', proposal: null, present: [0, 1] });
+    expect(b.lobby.names).toEqual(['Till', 'Anna', 'Ben']);
+    table.stop();
+  });
+
   it('prüft Einstellungen und Spielerzahl', () => {
     expect(cleanSetup('x')).toBeNull();
     expect(cleanSetup({ rounds: 4, level: 'mittel', rules: { x: 'y'.repeat(7000) } })).toBeNull();
