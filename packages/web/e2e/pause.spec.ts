@@ -17,6 +17,25 @@ async function besideMute(page: Page) {
   expect(mute.x - pause.x - pause.width).toBeLessThan(20);
 }
 
+/** Aus der Pause in die Einstellungen und zurück: Danach ist immer noch Pause. */
+async function settingsInPause(page: Page, name: string) {
+  const pause = page.getByRole('dialog', { name: 'Pause' });
+  const settings = page.getByRole('dialog', { name: 'Einstellungen' });
+  await pause.getByRole('button', { name: 'Einstellungen' }).click();
+  await expect(settings).toBeVisible();
+  await expect(pause).toBeHidden();
+  await shot(page, `${name}-pause-einstellungen`);
+  await settings.getByRole('button', { name: 'Fertig' }).click();
+  await expect(settings).toBeHidden();
+  await expect(pause).toBeVisible();
+  // Escape schließt nur die Einstellungen, nicht auch die Pause.
+  await pause.getByRole('button', { name: 'Einstellungen' }).click();
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(pause).toBeVisible();
+}
+
 /** Pause drücken, während die Computer am Zug sind: Nichts bewegt sich, danach geht es weiter. */
 async function pauseHolds(page: Page, name: string) {
   await besideMute(page);
@@ -29,6 +48,8 @@ async function pauseHolds(page: Page, name: string) {
   await page.waitForTimeout(6500);
   expect(await saved(page)).toBe(before);
   await shot(page, `${name}-pause`);
+  await settingsInPause(page, name);
+  expect(await saved(page)).toBe(before);
   await dialog.getByRole('button', { name: 'Weiterspielen' }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => saved(page), { timeout: 15_000 }).not.toBe(before);
@@ -66,7 +87,11 @@ for (const [game, seen, key] of GAMES)
       const before = await table();
       await page.waitForTimeout(3000);
       expect(await table()).toBe(before);
-      if (i === 0) await shot(page, `${game}-pause`);
+      if (i === 0) {
+        await shot(page, `${game}-pause`);
+        await settingsInPause(page, game);
+        expect(await table()).toBe(before);
+      }
       await page.getByRole('dialog', { name: 'Pause' }).getByRole('button', { name: 'Weiterspielen' }).click();
       await page.waitForTimeout(3000);
       if ((await table()) !== before) return besideMute(page);
@@ -75,3 +100,10 @@ for (const [game, seen, key] of GAMES)
     }
     throw new Error('Nie war ein Computer zuerst dran');
   });
+
+test('Aus der Pause in die Einstellungen: Dog', async ({ page }) => {
+  await freshStart(page, {}, { 'doppelkopf.game.v1': 'dog', 'dog.rules.v1': '1' });
+  await page.getByRole('button', { name: /^(Austeilen|Mischen und geben|Partie beginnen)$/ }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await settingsInPause(page, 'dog');
+});

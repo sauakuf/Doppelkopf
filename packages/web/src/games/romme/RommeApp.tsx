@@ -42,7 +42,7 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
     writeFlag(RULES_SEEN, true);
     setOpen(null);
   };
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, pauseButton } = usePause({ open: open === 'settings', show: () => setOpen('settings') });
   const start = useStart();
   const waiting = paused || onBreak || open !== null || inHands || practice || start.open;
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.

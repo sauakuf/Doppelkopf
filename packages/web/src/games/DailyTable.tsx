@@ -59,7 +59,7 @@ export function DailyTable<T extends { game: { actions: unknown[]; phase: string
     store.keep(day, table);
   }, [store, view, day, table]);
   const name = DAILY_GAMES.find((g) => g.id === store.game)!.name;
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, pauseButton } = usePause({ open: open === 'settings', show: () => setOpen('settings') });
   const stopped = paused || onBreak || open !== null;
   const close = () => setOpen(null);
 
