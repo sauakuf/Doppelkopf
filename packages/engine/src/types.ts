@@ -152,6 +152,11 @@ export interface RuleSet {
    * für jede Partei zählt die höchste. Abgerechnet wird wie ein Solo. Fehlt = aus.
    */
   bonnSpezial?: boolean;
+  /**
+   * Hochzeit (Hausregel, till): Jeder Findungsstich verschiebt die Ansagefristen um eine Karte, auch der erste. Nach den
+   * Turnierregeln (TSR 6.4.2) verschieben erst der zweite und der dritte. Fehlt = aus.
+   */
+  hochzeitShiftsFromFirst?: boolean;
   /** Online: Nummer des eigenen Regelsets des Gastgebers, aus dem diese Regeln stammen (für „Peters Hausregeln 5“). */
   customSet?: number;
 }

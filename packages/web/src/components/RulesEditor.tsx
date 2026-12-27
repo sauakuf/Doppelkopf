@@ -1,7 +1,7 @@
 import { type PflichtsoloMode, type Rank, type RuleSet, SCHWEIN_LEVELS, SOLO_KINDS } from '@doppelkopf/engine';
 import { SOLO_LABEL } from '../labels';
 import { Check, Select, labelled } from './Field';
-import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withBonnSpezial, withRematch, withRevoke } from '../rules';
+import { PFLICHT_LABEL, PRESETS, REVOKE_PENALTY_LABEL, SCHWEIN_LABEL, SCOPE_LABEL, SPECIAL_LABEL, presetOf, ruleErrors, withBonnSpezial, withHochzeitShift, withRematch, withRevoke } from '../rules';
 import { rulesForSet } from '../own-rules';
 import { RuleSetBar } from './RuleSetBar';
 
@@ -121,6 +121,14 @@ export function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r:
         <fieldset>
           <legend>Vorbehalte</legend>
           {check('hochzeit', 'Hochzeit', false, 'beide Kreuz Damen')}
+          <Check
+            checked={!!rules.hochzeitShiftsFromFirst}
+            disabled={!rules.hochzeit}
+            onChange={(on) => onChange(withHochzeitShift(rules, on))}
+            hint={`wird der Partner im 1., 2. oder 3. Stich gefunden, darf man alles 1, 2 oder 3 Karten später ansagen, Re und Kontra also noch mit ${[1, 2, 3].map((n) => (rules.withNines ? 11 : 9) - n).join(', ').replace(/, (\d+)$/, ' oder $1')} Karten. Sonst gilt die Turnierregel: Der 1. Stich verschiebt nichts, der 2. um 1 Karte, der 3. um 2`}
+          >
+            Bei Hochzeit verschiebt auch der 1. Findungsstich die Ansagen
+          </Check>
           {check('armut3', 'Armut mit höchstens 3 Trümpfen')}
           {check('armutShowTrumpBack', 'Anzeigen, ob mit oder ohne Trumpf zurückgegeben wurde', !rules.armut3 && !rules.armut4)}
           {check('armutFill', 'Armut auf 3 Karten auffüllen', !rules.armut3, 'sonst gehen nur die Trümpfe weiter, und genauso viele kommen zurück')}

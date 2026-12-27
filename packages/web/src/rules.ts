@@ -92,6 +92,12 @@ export function withBonnSpezial(r: RuleSet, on: boolean): RuleSet {
   return on ? { ...rest, bonnSpezial: true } : rest;
 }
 
+/** „Ansagefristen bei Hochzeit ab dem ersten Stich verschieben“ setzen. Aus steht nicht in den Regeln, siehe `withRevoke`. */
+export function withHochzeitShift(r: RuleSet, on: boolean): RuleSet {
+  const { hochzeitShiftsFromFirst: _, ...rest } = r;
+  return on ? { ...rest, hochzeitShiftsFromFirst: true } : rest;
+}
+
 /** Prüft die Regeln; Fehlerliste, leer wenn gültig. */
 export function ruleErrors(rules: RuleSet): string[] {
   const errors = validateTableSettings(resolveTableSettings({ playerCount: 1, rounds: 4, rules }));
@@ -147,6 +153,7 @@ export function sanitizeRules(raw: unknown): RuleSet {
   }
   if (r.rematch === true) out.rematch = true;
   if (r.bonnSpezial === true) out.bonnSpezial = true;
+  if (r.hochzeitShiftsFromFirst === true) out.hochzeitShiftsFromFirst = true;
   for (const k of SOLO_KINDS) out.soli[k] = bool(r.soli?.[k], base.soli[k]);
   for (const k of Object.keys(base.specials) as SpecialKey[]) {
     const v = r.specials?.[k];
@@ -205,6 +212,7 @@ export function rulesSummary(r: RuleSet): string[] {
     r.secondDulleBeatsFirst ? `Zweite Dulle sticht die erste${r.dulleExceptLastTrick ? ', außer im letzten Stich' : ''}` : 'Erste Dulle sticht die zweite',
     r.maxSchwein ? `Schweine bis ${SCHWEIN_LABEL[r.maxSchwein]}` : 'Ohne Schweine',
     r.announcementsDouble ? 'Ansagen verdoppeln' : `Re/Kontra je ${r.onePointPerAnnouncement ? '1 Punkt' : '2 Punkte'}`,
+    ...(r.hochzeit && r.hochzeitShiftsFromFirst ? ['Hochzeit: Jeder Findungsstich verschiebt die Ansagen, auch der erste'] : []),
     specials.length ? `Sonderpunkte: ${specials.map((k) => SPECIAL_LABEL[k].replace(/ \(.*\)/, '')).join(', ')}` : 'Keine Sonderpunkte',
     `Vorbehalte: ${[r.hochzeit && 'Hochzeit', (r.armut3 || r.armut4) && `Armut${r.armutShowTrumpBack ? ' (Trumpf-Rückgabe sichtbar)' : ''}`, schmeissen.length && `Schmeißen (${schmeissen.join(', ')})`].filter(Boolean).join(', ') || 'keine'}`,
     soli.length ? `Soli: ${soli.map((k: SoloKind) => SOLO_LABEL[k]).join(', ')}` : 'Keine Soli',
