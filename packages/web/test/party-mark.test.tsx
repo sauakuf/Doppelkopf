@@ -6,9 +6,9 @@ import { DEFAULT_PREFS, type PartyStyle, sanitizePrefs, turnColorOf } from '../s
 import { PrefsCtx } from '../src/prefs-context';
 import { type Table, actorOf, newTable } from '../src/useTable';
 
-const html = (t: Table, seat: Seat, partyStyle: PartyStyle = 'schild') =>
+const html = (t: Table, seat: Seat, partyStyle: PartyStyle = 'schild', partyCall = false) =>
   renderToStaticMarkup(
-    <PrefsCtx.Provider value={{ ...DEFAULT_PREFS, partyStyle }}>
+    <PrefsCtx.Provider value={{ ...DEFAULT_PREFS, partyStyle, partyCall }}>
       <SeatInfo table={t} seat={seat} active={false} />
     </PrefsCtx.Provider>,
   );
@@ -62,6 +62,19 @@ describe('Re und Kontra am Namen', () => {
     // Die Partei am Sitz bestimmt die Ansage, nicht das Blatt.
     expect(out).toContain('<b>Ko</b>');
     expect(out).toContain('aria-label="Kontra, angesagt"');
+  });
+
+  it('auf Wunsch trägt das Siegel auch bei Re und Kontra ein Mini-Siegel', () => {
+    const re = say(['re-kontra']);
+    expect(html(re, other, 'siegel')).not.toContain('<small>');
+    expect(html(re, other, 'siegel', true)).toContain('<b>Re</b><small>Re</small>');
+    expect(html(re, other, 'siegel', true)).toContain('aria-label="Re, angesagt"');
+    expect(html(say(['re-kontra'], other, 'kontra'), other, 'siegel', true)).toContain('<b>Ko</b><small>Kontra</small>');
+    // Eine Absage ersetzt es, ohne Ansage und beim Schild gibt es keins.
+    expect(html(say(['re-kontra', 'keine90']), other, 'siegel', true)).toMatch(/<small>keine\s90<\/small>/);
+    expect(html(table, me, 'siegel', true)).not.toContain('<small>');
+    expect(html(re, other, 'schild', true)).not.toContain('<small>');
+    expect(sanitizePrefs({}).partyCall).toBe(false);
   });
 
   it('ältere oder ungültige Einstellungen fallen auf das Schild zurück', () => {

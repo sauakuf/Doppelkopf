@@ -94,7 +94,7 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
   const won = g.tricks.filter((t) => t.winner === seat);
   const showTricks = g.config.rules.showTrickCount !== false;
   const showEyes = g.config.rules.showLiveEyes === true;
-  const { partyStyle } = useContext(PrefsCtx);
+  const { partyStyle, partyCall } = useContext(PrefsCtx);
   // Während der Vorbehalte und beim Neugeben gibt es noch keine Parteien.
   const shown = g.phase !== 'reservations' && !!g.contract && g.contract.type !== 'geschmissen';
   const party = shown ? partyOf(g, seat, table.human, isSpectator(table)) : null;
@@ -104,7 +104,7 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
   const call = last && { text: last.level === 're-kontra' ? '' : announcementLabel(last.level, last.party), order: orderOf(g, last) };
   return (
     <div className={`seatinfo${active ? ' active' : ''} ${partyClass(partyStyle, party, said)}`}>
-      {party && <PartyMark look={partyStyle} party={party} said={said} call={call} />}
+      {party && <PartyMark look={partyStyle} party={party} said={said} call={call} showCall={partyCall} />}
       <span className="seat-body">
         <strong>{nameOf(table, seat)}</strong>
         <SeatEmoji player={table.next.seatPlayers[seat]} />

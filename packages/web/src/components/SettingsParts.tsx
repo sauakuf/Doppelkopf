@@ -156,12 +156,12 @@ export function DemoTable({ layout }: { layout: TableLayout }) {
  * Zwei Namensschilder als Vorschau der Parteianzeige: Re angesagt, Kontra nur bekannt.
  * `turn`: beide am Zug, mit Schein in dieser Farbe (null = Farbe der Partei).
  */
-export function DemoParty({ look, turn }: { look: PartyStyle; turn?: string | null }) {
+export function DemoParty({ look, showCall, turn }: { look: PartyStyle; showCall?: boolean; turn?: string | null }) {
   return (
     <span className="demoparty" aria-hidden="true" style={turn === undefined ? undefined : ({ '--turn-set': turn ?? 'initial' } as CSSProperties)}>
       {([['re', true, 'Anna'], ['kontra', false, 'Ben']] as const).map(([party, said, name]) => (
         <span key={party} className={`seatinfo ${partyClass(look, party, said)}${turn === undefined ? '' : ' active'}`}>
-          <PartyMark look={look} party={party} said={said} />
+          <PartyMark look={look} party={party} said={said} showCall={showCall} />
           <span className="seat-body">
             <strong>{name}</strong>
           </span>

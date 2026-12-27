@@ -8,9 +8,11 @@ export const partyClass = (look: PartyStyle, party: Party | null, said: boolean)
 /**
  * Re oder Kontra am Namen: Kopf des farbigen Schilds oder rundes Siegel. Erscheint erst, wenn die Partei klar ist.
  * `call`: höchste Absage („keine 90“, leer bei Re und Kontra) und, wenn beide Parteien angesagt haben, ihre Nummer davor.
+ * `showCall`: Beim Siegel steht auch eine bloße Ansage noch einmal klein daran („Re“, „Kontra“), wie sonst nur eine Absage.
  */
-export function PartyMark({ look, party, said, call }: { look: PartyStyle; party: Party; said: boolean; call?: { text: string; order: string } }) {
-  const extra = call ? [call.order, call.text].filter(Boolean).join('\u00a0') : '';
+export function PartyMark({ look, party, said, call, showCall = false }: { look: PartyStyle; party: Party; said: boolean; call?: { text: string; order: string }; showCall?: boolean }) {
+  const text = call?.text || (showCall && said && look === 'siegel' ? partyLabel(party) : '');
+  const extra = [call?.order, text].filter(Boolean).join('\u00a0');
   const label = [partyLabel(party), call?.text, said && 'angesagt', call?.order && `${call.order} Ansage`].filter(Boolean).join(', ');
   return (
     <span className="party" role="img" aria-label={label} title={label}>
