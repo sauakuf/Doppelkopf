@@ -50,7 +50,7 @@ const visibleTop = (g: BauernTable['game'], i: number): boolean => g.phase !== '
 
 function StackView({ st, show, deck, onPlay, playable, dim, lifted, tip }: { st: Stack; show: boolean; deck: SkatDeck; onPlay?: () => void; playable?: boolean; dim?: boolean; lifted?: boolean; tip?: boolean }) {
   const open = st.top ?? (st.bottomOpen ? st.bottom : null);
-  const label = open && show ? `${skatCardLabel(open, deck)}${lifted ? ', angehoben: noch einmal tippen zum Legen' : ''}` : st.bottom || st.top ? 'verdeckt' : 'leer';
+  const label = open && show ? `${skatCardLabel(open, deck)}${lifted ? ', angehoben: noch einmal wählen zum Legen' : ''}` : st.bottom || st.top ? 'verdeckt' : 'leer';
   return (
     <div className="stack">
       {st.bottom && (st.top || !st.bottomOpen) && <img className="under" src={backSrc()} alt="" />}

@@ -34,7 +34,7 @@ export interface PushNote {
 export function inviteMessage(name: string, table: { code: string; way: 'server' | 'p2p'; game: CardGame | null }): PushNote {
   return {
     title: `${name} lädt dich ein`,
-    body: `${table.game ? CARD_GAMES[table.game].name : 'Doppelkopf'}, Tisch ${table.code}. Antippen und mitspielen.`,
+    body: `${table.game ? CARD_GAMES[table.game].name : 'Doppelkopf'}, Tisch ${table.code}. Öffnen und mitspielen.`,
     tag: `doppelkopf-${table.code}`,
     code: table.code,
     url: `./?tisch=${table.code}${table.way === 'p2p' ? '&weg=direkt' : ''}`,

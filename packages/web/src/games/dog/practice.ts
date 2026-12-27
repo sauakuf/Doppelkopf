@@ -44,7 +44,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     title: 'Herauskommen',
-    task: 'Alle deine Figuren stehen noch im Zwinger, dem großen blauen Kreis. Tippe auf die 13 und dann auf dein Startfeld mit dem Dreieck.',
+    task: 'Alle deine Figuren stehen noch im Zwinger, dem großen blauen Kreis. Wähle die 13 und dann dein Startfeld mit dem Dreieck.',
     cards: ['herz-K'],
     pawns: [[H, H, H, H], [16, H, H, H], [H, H, H, H], [H, H, H, H]],
     hand: ['herz-K', 'pik-5', 'karo-9'],
@@ -94,7 +94,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     title: 'Figuren tauschen',
-    task: 'Die Tauschkarte mit den zwei Pfeilen tauscht eine deiner Figuren mit einer fremden. Ingrids rote Figur steht kurz vor deinem Start, da möchtest du hin. Tippe auf die Tauschkarte und dann auf ihre Figur.',
+    task: 'Die Tauschkarte mit den zwei Pfeilen tauscht eine deiner Figuren mit einer fremden. Ingrids rote Figur steht kurz vor deinem Start, da möchtest du hin. Wähle die Tauschkarte und dann ihre Figur.',
     cards: ['pik-B'],
     pawns: [[20, H, H, H], [57, H, H, H], [36, H, H, H], [48, H, H, H]],
     hand: ['pik-B', 'herz-3', 'karo-5'],

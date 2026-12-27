@@ -89,7 +89,7 @@ export function schwimmenPracticeHint(m: Match, deck: SkatDeck): SchwimmenPracti
       text: say(
         'Sammle drei Karten einer Farbe mit möglichst vielen Punkten, höchstens 31.',
         have,
-        move.type === 'keep' ? `Ab etwa ${KEEP} Punkten behält man sein Blatt meist. Tippe auf „Behalten“.` : `Unter etwa ${KEEP} Punkten ist ein fremdes Päckchen meist besser. Tippe auf „Zweites Päckchen“.`,
+        move.type === 'keep' ? `Ab etwa ${KEEP} Punkten behält man sein Blatt meist. Wähle „Behalten“.` : `Unter etwa ${KEEP} Punkten ist ein fremdes Päckchen meist besser. Wähle „Zweites Päckchen“.`,
       ),
       move,
     };
@@ -101,14 +101,14 @@ export function schwimmenPracticeHint(m: Match, deck: SkatDeck): SchwimmenPracti
   switch (move.type) {
     case 'swap': {
       const label = (id: string) => skatCardLabel(parseCardId(id), deck);
-      return { text: say(news, final, have, `Mein Vorschlag: Tausche ${label(move.hand)} gegen ${label(move.middle)}, dann hast du ${handText(hand, deck)}.`, why, `Tippe beide Karten an und dann auf „Tauschen${knock ? ' und klopfen' : ''}“.`), move };
+      return { text: say(news, final, have, `Mein Vorschlag: Tausche ${label(move.hand)} gegen ${label(move.middle)}, dann hast du ${handText(hand, deck)}.`, why, `Wähle beide Karten und dann „Tauschen${knock ? ' und klopfen' : ''}“.`), move };
     }
     case 'all':
-      return { text: say(news, final, have, `Mein Vorschlag: Nimm alle drei aus der Mitte, dann hast du ${handText(hand, deck)}.`, why, `Tippe auf „Alle drei“ und dann auf „Tauschen${knock ? ' und klopfen' : ''}“.`), move };
+      return { text: say(news, final, have, `Mein Vorschlag: Nimm alle drei aus der Mitte, dann hast du ${handText(hand, deck)}.`, why, `Wähle „Alle drei“ und dann „Tauschen${knock ? ' und klopfen' : ''}“.`), move };
     case 'knock':
-      return { text: say(news, have, 'Kein Tausch macht es besser, und es reicht meistens, um nicht am wenigsten zu haben. Tippe auf „Klopfen“, dann kommen die anderen nur noch einmal dran.'), move };
+      return { text: say(news, have, 'Kein Tausch macht es besser, und es reicht meistens, um nicht am wenigsten zu haben. Wähle „Klopfen“, dann kommen die anderen nur noch einmal dran.'), move };
     default:
-      return { text: say(news, final, have, 'Kein Tausch macht es besser. Tippe auf „Schieben“.', final ? '' : 'Schieben alle nacheinander, kommen drei neue Karten in die Mitte.'), move };
+      return { text: say(news, final, have, 'Kein Tausch macht es besser. Wähle „Schieben“.', final ? '' : 'Schieben alle nacheinander, kommen drei neue Karten in die Mitte.'), move };
   }
 }
 

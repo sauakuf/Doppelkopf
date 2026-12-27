@@ -53,7 +53,7 @@ export function ErfolgToast({ viewing, onOpen }: { /** Die Karten sind gerade of
             {now.past ? (
               <>
                 <b>{more ? `${more + 1} Karten` : 'Eine Karte'} für deine Sammlung</b>
-                <span>Aus deinen bisherigen Spielen. Antippen zum Ansehen, sonst im Menü unter „Erfolge“.</span>
+                <span>Aus deinen bisherigen Spielen. Zum Ansehen auswählen, sonst im Menü unter „Erfolge“.</span>
               </>
             ) : (
               <>

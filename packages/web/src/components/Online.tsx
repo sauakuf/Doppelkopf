@@ -281,7 +281,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
         </button>
       </div>
       <p className="small">Zuschauen geht auch, wenn das Spiel schon läuft. {game === 'bauernskat' ? 'Du siehst dieselben Karten wie die beiden am Tisch' : 'Du siehst alle Karten oder nur die einer Person'}, und alle am Tisch sehen, dass du zuschaust.</p>
-      <p className="small">Du hast einen Link bekommen? Tippe ihn einfach an, oder füge ihn hier statt des Codes ein.</p>
+      <p className="small">Du hast einen Link bekommen? Öffne ihn einfach, oder füge ihn hier statt des Codes ein.</p>
       {!name && <p className="small">Gib zuerst deinen Namen ein.</p>}
       {busy && <p className="small">{busy}</p>}
       {error && <p className="small share-error">{error}</p>}

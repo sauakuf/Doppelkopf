@@ -355,7 +355,7 @@ function PuzzleViewer({ onDone, doneLabel }: { onDone: () => void; doneLabel: st
           ))}
         </div>
       )}
-      <p className="small">{pick ? 'Deine Wahl:' : 'Welche Karte legst du? Tipp sie an.'}</p>
+      <p className="small">{pick ? 'Deine Wahl:' : 'Welche Karte legst du? Wähle sie aus.'}</p>
       <div className="lesson-cards puzzle-hand">
         {p.hand.map((id) => {
           const f = face(id);

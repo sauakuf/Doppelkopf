@@ -66,7 +66,7 @@ export function groupSummary(g: SettingGroup, p: Prefs, tipsBlocked = false): st
     case 'aussehen':
       return [name(THEMES, p.theme), `Tisch ${name(TABLE_LAYOUTS, p.tableLayout)}`, `Hand ${name(HAND_LAYOUTS, p.handLayout)}`, p.fourColor ? 'Vier Farben' : 'Klassisch', `Rückseite ${backOf(p.cardBack).name}`].join(' · ');
     case 'bedienung':
-      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ein Tipp', ...(p.autoPlay ? [`Einzige Karte von selbst (${p.autoPlaySec.join('–')} s)`] : []), p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', ...(p.announceNextOnly ? ['nur nächste Stufe'] : []), tipsBlocked ? 'Tipps am Tisch aus' : `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
+      return [p.confirmPlay ? 'Mit Bestätigung' : 'Ohne Bestätigung', ...(p.autoPlay ? [`Einzige Karte von selbst (${p.autoPlaySec.join('–')} s)`] : []), p.announceMode === 'zeile' ? 'Ansagen als Zeile' : 'Ansagen über Knopf', ...(p.announceNextOnly ? ['nur nächste Stufe'] : []), tipsBlocked ? 'Tipps am Tisch aus' : `Tipp-Knopf ${onOff(p.tips)}`, `Sortierung ${name(SIDE_SORTS, p.sideSort)}`, ...(p.revokeLock ? [] : ['Falsch bedienen möglich'])].join(' · ');
     case 'ansagen':
       return [`Einblendung ${onOff(p.notifyVisual)}`, `Ton ${onOff(p.notifySound)}`, p.blockSeconds ? `${p.blockSeconds} s Sperre` : 'keine Sperre', ...(p.vibrate ? ['Vibrieren'] : [])].join(' · ');
     case 'erinnerungen':
@@ -113,7 +113,7 @@ export function Settings({ prefs, update, onClose, game, gameKeys = '', only, de
         <button onClick={() => void pwa.install()}>Installieren</button>
       ) : (
         <p className="small">
-          Auf dem iPhone oder iPad in Safari unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil nach oben) und dann <b>„Zum Home-Bildschirm“</b> wählen.
+          Auf dem iPhone oder iPad in Safari unten <b>Teilen</b> (Quadrat mit Pfeil nach oben) und dann <b>„Zum Home-Bildschirm“</b> wählen.
         </p>
       )}
     </section>
@@ -410,8 +410,8 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
         <div className="choices">
           {[false, true].map((on) => (
             <button key={String(on)} className="choice" aria-pressed={prefs.confirmPlay === on} onClick={() => update({ confirmPlay: on })}>
-              <b>{on ? 'Mit Bestätigung' : 'Ein Tipp'}</b>
-              <span className="small">{on ? 'Erster Tipp hebt die Karte an, zweiter legt sie' : 'Karte wird sofort gelegt'}</span>
+              <b>{on ? 'Mit Bestätigung' : 'Ohne Bestätigung'}</b>
+              <span className="small">{on ? 'Die erste Wahl hebt die Karte an, die zweite legt sie' : 'Karte wird sofort gelegt'}</span>
             </button>
           ))}
         </div>
@@ -640,7 +640,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       keys: 'ton toene sound klang gong anhoeren',
       body: (
         <>
-          <p className="small">Kommt auch im Online-Warteraum, sobald genug Mitspieler da sind, wenn du unter „Ton je Ereignis“ nichts anderes wählst. Antippen zum Auswählen, „Anhören“ zum Probehören:</p>
+          <p className="small">Kommt auch im Online-Warteraum, sobald genug Mitspieler da sind, wenn du unter „Ton je Ereignis“ nichts anderes wählst. Wähle einen Ton aus, mit „Anhören“ kannst du ihn probehören:</p>
           <div className="sounds">
             {REMINDER_SOUNDS.map((s) => (
               <div key={s.id} className={`sound ${prefs.reminderSound === s.id ? 'on' : ''}`}>

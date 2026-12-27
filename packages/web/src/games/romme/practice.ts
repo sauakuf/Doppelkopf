@@ -74,7 +74,7 @@ export function rommePracticeHint(t: RommeTable): RommePracticeHint {
       case 'draw': {
         const top = topCard(g);
         const intro = first ? 'Du sammelst Sätze (gleicher Wert, verschiedene Farben) und Folgen (eine Farbe hintereinander). ' : '';
-        if (move.from === 'discard') return `${intro}Auf der Ablage liegt ${label(top!)}. ${isJoker(top!) ? 'Ein Joker passt überall' : 'Das passt zu deinen Karten'}: Tippe auf die Ablage.`;
+        if (move.from === 'discard') return `${intro}Auf der Ablage liegt ${label(top!)}. ${isJoker(top!) ? 'Ein Joker passt überall' : 'Das passt zu deinen Karten'}: Wähle die Ablage.`;
         return `${intro}${again ? '' : 'Jeder Zug beginnt mit Ziehen. '}${top ? `${label(top)} auf der Ablage hilft dir nicht sofort, also zieh` : 'Zieh'} vom Stapel.`;
       }
       case 'meld': {
@@ -82,20 +82,20 @@ export function rommePracticeHint(t: RommeTable): RommePracticeHint {
         const points = melds.reduce((x, m) => x + meldPoints(m), 0);
         const what = `${melds.map((m) => `${m.type === 'set' ? 'einen Satz' : 'eine Folge'} (${cardsText(m.cards.map(cardId))})`).join(' und ')}`;
         const why = g.out[ME] ? 'Nach dem ersten Auslegen zählt die Punktzahl nicht mehr.' : `Das sind ${points} Punkte, und fürs erste Auslegen brauchst du ${g.rules.first}.`;
-        return `Du hast ${what}. ${why} Tippe die markierten Karten an und dann auf „Auslegen“.`;
+        return `Du hast ${what}. ${why} Wähle die markierten Karten und dann „Auslegen“.`;
       }
       case 'add':
         if (again) return `Auch ${label(parseCard(move.card))} passt an eine Meldung auf dem Tisch. Leg sie an.`;
-        return `${label(parseCard(move.card))} passt an eine Meldung auf dem Tisch. Weil du ausgelegt hast, darfst du überall anlegen, auch bei den anderen. Tippe die Karte an und dann die umrandete Meldung.`;
+        return `${label(parseCard(move.card))} passt an eine Meldung auf dem Tisch. Weil du ausgelegt hast, darfst du überall anlegen, auch bei den anderen. Wähle die Karte und dann die umrandete Meldung.`;
       case 'swap':
-        return `Auf dem Tisch liegt ein Joker für ${label(parseCard(move.card))}, und die hast du. Tippe die Karte an und dann die umrandete Meldung: Du bekommst den Joker.`;
+        return `Auf dem Tisch liegt ein Joker für ${label(parseCard(move.card))}, und die hast du. Wähle die Karte und dann die umrandete Meldung: Du bekommst den Joker.`;
       case 'discard': {
         if (g.hands[ME]!.length === 1) return 'Das ist deine letzte Karte. Wirf sie ab, damit gewinnst du.';
         const c = parseCard(move.card);
         const { melds, points } = bestPlan(g.hands[ME]!);
         const wait = !g.out[ME] && melds.length ? `Deine fertigen Meldungen haben erst ${points} Punkte, zum Auslegen brauchst du ${g.rules.first}. ` : '';
         const loose = !mates(c, bestPlan(g.hands[ME]!).rest).length;
-        return `${wait}${again ? '' : 'Zum Schluss wirfst du eine Karte ab: antippen, dann „Abwerfen“. '}Mein Vorschlag${again ? ' zum Abwerfen' : ''}: ${label(c)}. ${loose ? 'Dazu passt sonst nichts auf deiner Hand' : 'Auf etwas musst du verzichten'}${cardPoints(c) >= 10 ? ', und am Ende wäre sie teuer' : ''}.`;
+        return `${wait}${again ? '' : 'Zum Schluss wirfst du eine Karte ab: auswählen, dann „Abwerfen“. '}Mein Vorschlag${again ? ' zum Abwerfen' : ''}: ${label(c)}. ${loose ? 'Dazu passt sonst nichts auf deiner Hand' : 'Auf etwas musst du verzichten'}${cardPoints(c) >= 10 ? ', und am Ende wäre sie teuer' : ''}.`;
       }
     }
   };

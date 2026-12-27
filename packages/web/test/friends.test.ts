@@ -35,7 +35,7 @@ describe('Freunde einladen', () => {
     expect(f.list(till.id)).toMatchObject({ friends: [{ name: 'Anna', push: true }], waiting: [], requests: [] });
     // Über die Anfrage /liga/einladen: Text und Link baut der Server, fremde Angaben gehen nicht mit.
     expect(await l.handle('einladen', { secret: till.secret, id: anna.id, ...TABLE, url: 'https://boese.example', name: 'Chef' })).toEqual({ push: true });
-    expect(sent).toEqual([{ id: 'nr-handy', note: { title: 'Till lädt dich ein', body: 'Skat, Tisch ABC234. Antippen und mitspielen.', tag: 'doppelkopf-ABC234', code: 'ABC234', url: './?tisch=ABC234' } }]);
+    expect(sent).toEqual([{ id: 'nr-handy', note: { title: 'Till lädt dich ein', body: 'Skat, Tisch ABC234. Öffnen und mitspielen.', tag: 'doppelkopf-ABC234', code: 'ABC234', url: './?tisch=ABC234' } }]);
     expect(f.invites(anna.id).invites).toMatchObject([{ name: 'Till', code: 'ABC234', way: 'server', game: 'skat' }]);
     expect(f.close(anna.id, 'ABC234').invites).toEqual([]);
   });

@@ -45,7 +45,7 @@ describe('Übungsspiel Mau-Mau', () => {
       (_, x) => texts.push(x),
     );
     const all = texts.join('\n');
-    for (const part of ['Eine 7 liegt: Du musst 2 Karten ziehen', 'außer du legst selbst eine 7', 'Wegen der 8 musstest du aussetzen', 'setzt Herbert aus', 'Gewünscht ist Rot', 'Wünsch dir Schellen', 'Du hast gezogen, und jetzt passt etwas', 'Gisela hat „Mau“ vergessen', 'Tippe vorher auf „Mau!“', 'damit gewinnst du']) expect(all).toContain(part);
+    for (const part of ['Eine 7 liegt: Du musst 2 Karten ziehen', 'außer du legst selbst eine 7', 'Wegen der 8 musstest du aussetzen', 'setzt Herbert aus', 'Gewünscht ist Rot', 'Wünsch dir Schellen', 'Du hast gezogen, und jetzt passt etwas', 'Gisela hat „Mau“ vergessen', 'Wähle vorher „Mau!“', 'damit gewinnst du']) expect(all).toContain(part);
     expect(t.game.winner).toBe(0);
     expect(mauPracticeEnd(t, 'deutsch').join(' ')).toContain('der Unter mit 20');
   });
@@ -57,7 +57,7 @@ describe('Übungsspiel Mau-Mau', () => {
       (t, x) => {
         if (!mauMustRead(t.game)) return;
         waited = true;
-        expect(x).toContain('Tippe jetzt auf „Mau!“');
+        expect(x).toContain('Wähle jetzt „Mau!“');
       },
     );
     expect(waited).toBe(true);
@@ -106,7 +106,7 @@ describe('Übungsspiel Rommé', () => {
       (_, x) => texts.push(x),
     );
     const all = texts.join('\n');
-    for (const part of ['Jeder Zug beginnt mit Ziehen', 'Tippe auf die Ablage', 'fürs erste Auslegen brauchst du 40', 'darfst du überall anlegen', 'Du bekommst den Joker', 'damit gewinnst du']) expect(all).toContain(part);
+    for (const part of ['Jeder Zug beginnt mit Ziehen', 'Wähle die Ablage', 'fürs erste Auslegen brauchst du 40', 'darfst du überall anlegen', 'Du bekommst den Joker', 'damit gewinnst du']) expect(all).toContain(part);
     expect(t.game.winner).toBe(0);
     expect(rommePracticeEnd(t).join(' ')).toContain('Du hast zuerst alle Karten abgelegt');
   });
@@ -139,7 +139,7 @@ describe('Übungsspiel Schwimmen', () => {
     return m;
   }
 
-  it('baut sich auf', () => expect(text(<SchwimmenPractice {...props} deck="franzoesisch" />)).toContain('Tippe auf „Zweites Päckchen“'));
+  it('baut sich auf', () => expect(text(<SchwimmenPractice {...props} deck="franzoesisch" />)).toContain('Wähle „Zweites Päckchen“'));
 
   it('wer den Vorschlägen folgt, wählt, tauscht, schiebt, klopft und verliert nichts', () => {
     const texts: string[] = [];
@@ -148,7 +148,7 @@ describe('Übungsspiel Schwimmen', () => {
       (_, x) => texts.push(x),
     );
     const all = texts.join('\n');
-    for (const part of ['Dein altes Blatt liegt jetzt offen', 'Tausche Pik 8 gegen Herz Dame, dann hast du 20 Punkte in Herz', 'Tippe auf „Schieben“', 'drei neue Karten in der Mitte', '„Tauschen und klopfen“', 'Du hast geklopft']) expect(all).toContain(part);
+    for (const part of ['Dein altes Blatt liegt jetzt offen', 'Tausche Pik 8 gegen Herz Dame, dann hast du 20 Punkte in Herz', 'Wähle „Schieben“', 'drei neue Karten in der Mitte', '„Tauschen und klopfen“', 'Du hast geklopft']) expect(all).toContain(part);
     expect(m.round.result).toMatchObject({ kind: 'klopfen', by: 0, losers: [2] });
     expect(schwimmenPracticeEnd(m).join(' ')).toContain('Du hast 28 Punkte.');
   });

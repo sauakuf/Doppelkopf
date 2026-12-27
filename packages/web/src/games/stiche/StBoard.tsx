@@ -244,7 +244,7 @@ export function StBoard({ table, me = 0, look, lookPicker, act, onNext, onSheet,
                 <button
                   key={id}
                   className={`card ${playable ? 'playable' : ''} ${up ? 'lifted' : ''} ${(tip?.type === 'play' && tip.card === id) || practice?.cards.includes(id) ? 'tip' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
-                  aria-label={`${cardLabel(c)}${up ? ', angehoben: noch einmal tippen zum Legen' : ''}`}
+                  aria-label={`${cardLabel(c)}${up ? ', angehoben: noch einmal wählen zum Legen' : ''}`}
                   disabled={!playable}
                   onClick={() => onCard(c)}
                 >

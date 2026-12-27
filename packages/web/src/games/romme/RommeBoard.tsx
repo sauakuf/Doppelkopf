@@ -125,7 +125,7 @@ export function RommeBoard({ table: t, me = 0, look, lookPicker, act, onNext, ne
   else if (ends) status = 'An welches Ende?';
   else if (choice) status = choice.problem ?? `${choice.melds.length > 1 ? `${choice.melds.length} Meldungen` : choice.melds[0]!.type === 'set' ? 'Ein Satz' : 'Eine Folge'}, ${choice.points} Punkte.`;
   else if (blocked) status = 'Die eben genommene Karte darfst du nicht gleich abwerfen.';
-  else if (only) status = g.melds.some((_, i) => fitsAt(g, me, i, only).length) ? 'Abwerfen, oder tippe auf eine umrandete Meldung.' : `${label(only)} abwerfen?`;
+  else if (only) status = g.melds.some((_, i) => fitsAt(g, me, i, only).length) ? 'Abwerfen, oder wähle eine umrandete Meldung.' : `${label(only)} abwerfen?`;
   else if (picked.length) status = 'Das ist noch kein Satz und keine Folge.';
   else status = 'Wähle Karten zum Auslegen oder eine zum Abwerfen.';
 

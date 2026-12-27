@@ -400,7 +400,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
                 <button
                   key={id}
                   className={`card ${(playable && !locked) || selectable ? 'playable' : ''} ${lifted === id && playable ? 'lifted' : ''} ${tip?.cards.includes(id) ? 'tip' : ''} ${isPicked ? 'picked' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
-                  aria-label={`${skatCardLabel(c, deck)}${fromSkat ? ', aus dem Skat' : ''}${isPicked ? ', ausgewählt' : ''}${lifted === id && playable ? ', angehoben: noch einmal tippen zum Legen' : ''}`}
+                  aria-label={`${skatCardLabel(c, deck)}${fromSkat ? ', aus dem Skat' : ''}${isPicked ? ', ausgewählt' : ''}${lifted === id && playable ? ', angehoben: noch einmal wählen zum Legen' : ''}`}
                   aria-pressed={selectable ? isPicked : undefined}
                   disabled={!playable && !selectable}
                   onClick={() => onCard(c)}

@@ -45,14 +45,14 @@ async function press(page: Page, selectors: string[]): Promise<boolean> {
 
 test('Mau-Mau: Übungsspiel', async ({ page }) => {
   // Ziehen nur, wenn der Vorschlag es sagt: Der Knopf ist auch da, sobald man eine Karte legen könnte.
-  const step = (hint: string) => press(page, ['.mau-buttons button.re', '.mau-picker button.primary', '.mau-hand button.card.tip', ...(/Tippe auf „[^“]*ziehen“/.test(hint) ? ['.mau-buttons button:has-text("ziehen")'] : [])]);
+  const step = (hint: string) => press(page, ['.mau-buttons button.re', '.mau-picker button.primary', '.mau-hand button.card.tip', ...(/Wähle „[^“]*ziehen“/.test(hint) ? ['.mau-buttons button:has-text("ziehen")'] : [])]);
   await practice(page, 'maumau', step, 'Du hast zuerst alle Karten abgelegt', 'Neue Partie Mau-Mau');
 });
 
 test('Rommé: Übungsspiel', async ({ page }) => {
   const step = async (hint: string) => {
     if (hint.includes('vom Stapel')) return press(page, ['.mau-buttons button:has-text("Vom Stapel ziehen")']);
-    if (hint.includes('Tippe auf die Ablage')) return press(page, ['.mau-buttons button:text-matches("nehmen$")']);
+    if (hint.includes('Wähle die Ablage')) return press(page, ['.mau-buttons button:text-matches("nehmen$")']);
     if (!(await page.locator('.romme-hand button.card.tip').count())) return false;
     // Erst alle markierten Karten auswählen, dann auslegen, anlegen oder abwerfen.
     if (await press(page, ['.romme-hand button.card.tip:not(.picked)'])) return true;
