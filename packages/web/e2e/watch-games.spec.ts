@@ -24,6 +24,7 @@ async function open(browser: Browser, name: string, g?: (typeof GAMES)[number]) 
   await freshStart(page, {}, g ? { 'skat.prefs.v1': JSON.stringify({ deck: 'franzoesisch', tempo: 'ruhig' }), 'doppelkopf.game.v1': g.id, ...g.storage } : {});
   if (g) await page.getByRole('button', { name: g.start }).click();
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await page.getByRole('button', { name: 'Online spielen' }).click();
   const dlg = page.getByRole('dialog', { name: /online spielen/i });
   await dlg.getByLabel('Dein Name').fill(name);
@@ -72,6 +73,7 @@ for (const g of GAMES)
     await expect(b.getByLabel('Karten zeigen')).toHaveValue('1');
 
     await till.page.getByLabel('Menü und Einstellungen').click();
+    await till.page.getByRole('button', { name: 'Mein Profil' }).click();
     await till.page.getByRole('button', { name: 'Statistik', exact: true }).click();
     await expect(till.page.getByRole('dialog', { name: g.stats })).toBeVisible();
     await till.page.getByRole('button', { name: 'Schließen' }).click();
@@ -90,6 +92,7 @@ test('Statistik: ein Spiel gegen Computer zählt, auch nach dem Neuladen nur ein
   await expect(page.getByText('Spiel 2 von 5')).toBeVisible();
   await page.reload();
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mein Profil' }).click();
   await page.getByRole('button', { name: 'Statistik', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: 'Statistik Stiche ansagen' });
   await expect(dlg.locator('tr.mine td').nth(3)).toHaveText('1');

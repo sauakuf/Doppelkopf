@@ -7,6 +7,7 @@ import { PrefsCtx, PrefsUpdateCtx } from './prefs-context';
 import { loadArchive, loadTable } from './persist';
 import { setOnlineTable } from './pwa';
 import { GameScreen } from './components/GameScreen';
+import type { MenuParts } from './components/HeaderTools';
 import { usePause } from './components/Pause';
 import type { BotLevel } from '@doppelkopf/engine';
 import { Setup, rememberLevel } from './components/Setup';
@@ -19,13 +20,13 @@ import { GamePicker, SwitchGameButton } from './games/skat/GamePicker';
 import { TutorialOffer, tutorialOffered } from './components/TutorialOffer';
 import { DailyButton, OpenDaily } from './components/DailyButton';
 import type { DailyGameId } from './daily-store';
-import { ErfolgeButton, OpenErfolge } from './components/ErfolgeButton';
+import { OpenErfolge } from './components/ErfolgeButton';
 import { OpenProfile } from './components/ProfileButton';
 import { atTable } from './profile-store';
 import { NeueErfolge } from './components/NeueErfolge';
 import { ErfolgDetail } from './components/ErfolgDetail';
 import { ErfolgToast } from './components/ErfolgToast';
-import { OpenStammtische, StammtischButton } from './components/StammtischButton';
+import { OpenStammtische } from './components/StammtischButton';
 import { OpenTurniere } from './components/TurnierContext';
 import { Loading, lazyNamed } from './lazy';
 import { clearTableLink, parseTableLink, parseTurnierLink } from './table-link';
@@ -117,23 +118,23 @@ export default function App() {
   };
 
   // Am Anfang (bis zur ersten zu Ende gespielten Runde) bleibt „Tutorial“ in der Kopfzeile sichtbar,
-  // danach steht es nur noch im Zahnrad-Menü unter „Lernen und üben“.
+  // danach steht es nur noch im Zahnrad-Menü unter „Üben“, „Lernen und üben“.
   const [early] = useState(() => loadArchive().length === 0);
   const tutorialBtn = <button onClick={() => setInTutorial(true)}>Tutorial</button>;
   const switchBtn = <SwitchGameButton to="skat" onClick={() => setPickerOpen(true)} />;
-  const menu = (
-    <>
-      <button onClick={() => setSetupOpen(true)}>Neues Spiel</button>
-      <button onClick={() => setOnlineOpen(true)}>Online spielen</button>
-      <StammtischButton />
-      <DailyButton game="doppelkopf" />
-      <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
-      <button onClick={() => setInPractice(true)}>Übungsmodus</button>
-      <ErfolgeButton />
-      <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
-      <button onClick={() => setShareOpen(true)}>Spiel teilen oder einfügen</button>
-    </>
-  );
+  const menu: Omit<MenuParts, 'onSettings'> = {
+    top: <button onClick={() => setSetupOpen(true)}>Neues Spiel</button>,
+    onOnline: () => setOnlineOpen(true),
+    practice: (
+      <>
+        <button onClick={() => setLearnOpen(true)}>Lernen und üben</button>
+        <button onClick={() => setInPractice(true)}>Übungsmodus</button>
+        <DailyButton game="doppelkopf" />
+        <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      </>
+    ),
+    help: <button onClick={() => setShareOpen(true)}>Spiel teilen oder einfügen</button>,
+  };
 
   // Dieselben Wege in der Abrechnung und am Rundenende, wo der Dialog Kopfzeile und Zahnrad verdeckt.
   const elsewhere = (

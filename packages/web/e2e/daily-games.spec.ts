@@ -34,6 +34,7 @@ test('Blätter des Tages verbunden: nach Doppelkopf und Skat weiter mit Schafkop
     },
   );
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Üben', exact: true }).click();
   await page.getByRole('button', { name: 'Blatt des Tages' }).click();
   const dialog = page.getByRole('dialog', { name: 'Blatt des Tages' });
   await expect(dialog.getByRole('button', { name: /^Skat/ })).toContainText('✓ +40');

@@ -19,6 +19,7 @@ const STORAGE = { 'doppelkopf.year.v1': JSON.stringify(year), 'maumau.archive.v1
 const openProfile = async (p: Page) => {
   await p.getByLabel('Menü und Einstellungen').click();
   await p.getByRole('button', { name: 'Mein Profil' }).click();
+  await p.getByRole('button', { name: 'Profil ansehen' }).click();
   return p.getByRole('dialog', { name: 'Mein Profil' });
 };
 const fits = async (p: Page) => expect(await p.locator('.dialog').evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
@@ -82,6 +83,7 @@ test('Beim Anlegen des Kontos freigegebenes Profil eines Freundes ansehen, bis e
   const table = (await (await post(anna, 'gruppe-neu', { name: `Runde ${tag}` })).json()) as { code: string };
   // Till legt sein Konto in der App an und wählt dabei, wer sein Profil sieht.
   await till.page.getByLabel('Menü und Einstellungen').click();
+  await till.page.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await till.page.getByRole('button', { name: 'Stammtische' }).click();
   await till.page.getByLabel('Name für das Konto').fill(`Till ${tag}`);
   const audience = till.page.getByRole('group', { name: 'Wer sieht mein Profil?' });

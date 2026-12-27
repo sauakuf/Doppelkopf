@@ -1,8 +1,9 @@
 import { type Page, expect, test } from '@playwright/test';
 import { freshStart } from './helpers';
 
-const openMenu = async (page: Page, item: string) => {
+const openMenu = async (page: Page, item: string, group?: string) => {
   await page.getByLabel('Menü und Einstellungen').click();
+  if (group) await page.getByRole('button', { name: group, exact: true }).click();
   await page.getByRole('button', { name: item, exact: true }).click();
 };
 
@@ -24,7 +25,7 @@ test('Am Tisch auf Meister gestellt: Die nächste neue Runde beginnt wieder gege
 test('Online-Warteraum: Die zuletzt gespielte Stärke ist beim nächsten Tisch eingestellt', async ({ page }) => {
   await freshStart(page);
   const openTable = async () => {
-    await openMenu(page, 'Online spielen');
+    await openMenu(page, 'Online spielen', 'Mit anderen spielen');
     const dlg = page.getByRole('dialog', { name: /online spielen/i });
     await dlg.getByLabel('Dein Name').fill('Till');
     await dlg.getByRole('button', { name: /Über eigenen Server/ }).click();

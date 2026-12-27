@@ -17,11 +17,12 @@ test('Dog: eigene Karten auf der Hand und in den Regeln, in den Einstellungen um
   const seven = page.locator('.dog-hand').getByRole('button', { name: '7', exact: true }).locator('img');
   await expect(seven).toHaveAttribute('src', /^data:image\/svg/);
   await expect.poll(() => seven.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-  const menu = async (name: string) => {
+  const menu = async (name: string, group?: string) => {
     await page.locator('.gear summary').click();
+    if (group) await page.locator('.gear-pop').getByRole('button', { name: group, exact: true }).click();
     await page.locator('.gear-pop').getByRole('button', { name, exact: true }).click();
   };
-  await menu('Regeln lernen');
+  await menu('Regeln lernen', 'Üben');
   await expect(page.locator('.dog-cards img')).toHaveCount(8);
   await page.getByRole('button', { name: 'Alles klar' }).click();
   await menu('Einstellungen');

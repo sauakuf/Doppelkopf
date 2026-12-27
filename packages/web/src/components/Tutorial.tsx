@@ -498,7 +498,6 @@ function TutorialGame({ stage, prefs, paused, tools, onDone, companion, autoRead
           </Check>
         </>
       }
-      menu={tools}
       tutorial={{
         title: `Tutorial: Übungsspiel ${stage}`,
         openCards: open,
@@ -655,7 +654,7 @@ export function Tutorial({ prefs, paused, tools, onExit, start }: { prefs: Prefs
               <h2>Geschafft!</h2>
               {companion?.asides?.fertig && <p className="hello">„{companion.asides.fertig}“</p>}
               <p>Du kennst jetzt die Grundregeln, die Trümpfe, die wichtigsten Sonderpunkte und die Sonderspiele Hochzeit, Armut und Solo. Auch Schweine bringen dich nicht mehr aus der Ruhe.</p>
-              <p>Zum Nachlesen: Im Zahnrad-Menü findest du unter „Lernen und üben“ die Sonderspiele und die Übungsaufgaben jederzeit einzeln.</p>
+              <p>Zum Nachlesen: Im Zahnrad-Menü findest du unter „Üben“, „Lernen und üben“ die Sonderspiele und die Übungsaufgaben jederzeit einzeln.</p>
               <p>Viel Spaß!</p>
               <div className="row end">
                 <ReadButton text={pageText} c={companion} voice={prefs.speechVoice} />

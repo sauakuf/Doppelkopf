@@ -20,6 +20,7 @@ test('Dog: ein Sieg steht in der Statistik und im Profil', async ({ page }) => {
   await page.locator('.dog-target[aria-label*="ins Ziel"]').click();
   await expect(page.getByText('Du gewinnst!').first()).toBeVisible();
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mein Profil' }).click();
   await page.getByRole('button', { name: 'Statistik', exact: true }).click();
   const stats = page.getByRole('dialog', { name: 'Dog-Statistik' });
   await expect(stats.locator('tr.mine')).toContainText('1 (100 %)');
@@ -29,6 +30,7 @@ test('Dog: ein Sieg steht in der Statistik und im Profil', async ({ page }) => {
   await stats.getByRole('button', { name: 'Schließen' }).last().click();
   await page.getByLabel('Menü und Einstellungen').click();
   await page.getByRole('button', { name: 'Mein Profil' }).click();
+  await page.getByRole('button', { name: 'Profil ansehen' }).click();
   await expect(page.locator('.pf').first()).toContainText('Dog');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-dog-profil.png` });
 });

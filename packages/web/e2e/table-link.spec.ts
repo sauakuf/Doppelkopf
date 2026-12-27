@@ -25,6 +25,7 @@ async function openTable(browser: Browser, secret: boolean, game?: string) {
   await freshStart(host, {}, game ? { 'doppelkopf.game.v1': game, 'schwimmen.rules.v1': '1' } : {}, serverUrl);
   if (game) await host.getByRole('button', { name: 'Austeilen' }).click();
   await host.getByLabel('Menü und Einstellungen').click();
+  await host.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await host.getByRole('button', { name: 'Online spielen' }).click();
   const dlg = host.getByRole('dialog', { name: /online spielen/i });
   await dlg.getByLabel('Dein Name').fill('Till');
@@ -105,6 +106,7 @@ test('Eine späte Antwort des Servers löscht den getippten Namen nicht', async 
   });
   await freshStart(page, {}, {}, serverUrl);
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await page.getByRole('button', { name: 'Online spielen' }).click();
   const dlg = page.getByRole('dialog', { name: /online spielen/i });
   await dlg.getByLabel('Dein Name').fill('Till');

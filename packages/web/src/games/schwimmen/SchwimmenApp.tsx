@@ -2,9 +2,7 @@
 import { AfterGame } from '../../components/AfterGame';
 import { schwimmenHand } from '../saved/from-table';
 import { type ReactNode, useContext, useEffect, useState } from 'react';
-import { ErfolgeButton } from '../../components/ErfolgeButton';
-import { StammtischButton } from '../../components/StammtischButton';
-import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { PrefsCtx } from '../../prefs-context';
@@ -32,7 +30,7 @@ const SchwimmenHands = lazyNamed(() => import('./SchwimmenHands'), 'SchwimmenHan
 const RULES_SEEN = 'schwimmen.rules.v1';
 
 /** Kopfzeile und Rahmen, gleich für lokal und online. */
-export function Frame({ notes, tools, menu, children }: { /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; tools: ReactNode; menu: ReactNode; children: ReactNode }) {
+export function Frame({ notes, tools, menu, children }: { /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; tools: ReactNode; menu: MenuParts; children: ReactNode }) {
   const [{ cardSize }] = useSkatPrefs();
   return (
     <div className="app skat-app" data-cards={cardSize}>
@@ -42,7 +40,7 @@ export function Frame({ notes, tools, menu, children }: { /** Hinweise in der Ko
         <div className="tools">
           {tools}
           <MuteButton />
-          <GearMenu>{menu}</GearMenu>
+          <GearMenu {...menu} />
         </div>
       </header>
       {children}
@@ -75,6 +73,28 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
         <SchwimmenHands onExit={() => setInHands(false)} />
       </Loading>
     );
+  const menu: MenuParts = {
+    top: (
+      <button
+        onClick={() => {
+          setPractice(false);
+          setDialog('setup');
+        }}
+      >
+        Neue Partie
+      </button>
+    ),
+    onOnline,
+    practice: (
+      <>
+        <button onClick={() => setDialog('rules')}>Regeln lernen</button>
+        {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
+        <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      </>
+    ),
+    onStats: () => setDialog('stats'),
+    onSettings: () => setDialog('settings'),
+  };
   return (
     <Frame
       tools={
@@ -84,26 +104,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           {pauseButton}
         </>
       }
-      menu={
-        <>
-          <button onClick={() => setDialog('settings')}>Einstellungen</button>
-          <button
-            onClick={() => {
-              setPractice(false);
-              setDialog('setup');
-            }}
-          >
-            Neue Partie
-          </button>
-          <button onClick={onOnline}>Online spielen</button>
-          <StammtischButton />
-          <ErfolgeButton />
-          <button onClick={() => setDialog('stats')}>Statistik</button>
-          <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
-          <button onClick={() => setDialog('rules')}>Regeln lernen</button>
-          {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
-        </>
-      }
+      menu={menu}
     >
       {practice && <SchwimmenPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || onBreak || dialog !== null} onExit={() => setPractice(false)} />}
       {m && !practice && (

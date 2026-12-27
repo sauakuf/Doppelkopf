@@ -552,6 +552,12 @@ button.read { font-size: 0.875rem; }
 .gear[open] > summary { background: var(--panel-soft); }
 .gear-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; padding: 12px; border-radius: 12px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); }
 .gear-pop button { width: 100%; text-align: left; }
+/* Gruppe im Menü: Pfeil rechts, Unterpunkte eingerückt darunter. */
+.gear-pop .menu-group { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gear-pop .menu-group::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.gear-pop .menu-group[aria-expanded='true'] { font-weight: 700; }
+.gear-pop .menu-group[aria-expanded='true']::after { margin-top: 4px; transform: rotate(-135deg); }
+.gear-pop .menu-items { display: flex; flex-direction: column; gap: 6px; margin-left: 6px; padding-left: 10px; border-left: 2px solid var(--line); }
 .gear-pop hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid rgba(34, 29, 20, 0.25); }
 /* Das Menü ist immer ein heller Zettel: Knöpfe darin auch bei dunklem Hintergrund (Filz, Billard …) in dunkler Schrift. */
 .gear-pop button:not(.primary):not(.on) { color: var(--paper-ink); border-color: rgba(34, 29, 20, 0.25); background: rgba(34, 29, 20, 0.06); }
@@ -1015,7 +1021,6 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 [data-profile='kontrast'] .dialog .chart-legend .legend-item, [data-profile='kontrast'] .dialog .chart-legend .legend-item[aria-pressed='true'] { background: #fff; color: #000; border: 2px solid #000; }
 
 /* Einstellungen: Suche, „Häufig“, Themen zum Aufklappen */
-.gear-pop button.menu-settings { font-weight: 700; }
 .dialog .settings-search { width: 100%; font: inherit; font-size: 1.0625rem; padding: 10px 12px; margin: 4px 0 12px; border-radius: 12px; border: 1.5px solid rgba(34, 29, 20, 0.3); background: #fff; color: var(--paper-ink); }
 .dialog .settings-search:focus { outline: 2px solid #1d5537; border-color: #1d5537; }
 .settings-card { background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(34, 29, 20, 0.12); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; }

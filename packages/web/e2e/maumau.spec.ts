@@ -64,6 +64,7 @@ test('Mau-Mau gegen Computer: über die Spielauswahl, ein Spiel bis zum Ergebnis
   await shot(page, 'tisch');
 
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Üben', exact: true }).click();
   await page.getByRole('button', { name: 'Regeln lernen' }).click();
   await expect(page.getByRole('dialog', { name: 'So geht Mau-Mau' })).toBeVisible();
   await shot(page, 'regeln');
@@ -90,6 +91,7 @@ async function newPage(browser: Browser) {
 
 async function openOnline(page: Page, name: string) {
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await page.getByRole('button', { name: 'Online spielen' }).click();
   const dlg = page.getByRole('dialog', { name: /online spielen/i });
   await dlg.getByLabel('Dein Name').fill(name);

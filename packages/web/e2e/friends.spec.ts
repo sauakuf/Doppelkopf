@@ -17,6 +17,7 @@ async function player(browser: Browser, name: string) {
 
 const openOnline = async (p: Page) => {
   await p.getByLabel('Menü und Einstellungen').click();
+  await p.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await p.getByRole('button', { name: 'Online spielen' }).click();
 };
 

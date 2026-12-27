@@ -52,7 +52,7 @@ import { logSession, partyIdOf } from '../year';
 import { keepRecent } from '../recent-games';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
-import { GearMenu, MuteButton } from './HeaderTools';
+import { GearMenu, type MenuParts, MuteButton } from './HeaderTools';
 import { TipBar, useTips } from './Tips';
 
 const Settings = lazyNamed(() => import('./Settings'), 'Settings');
@@ -98,8 +98,8 @@ interface GameScreenProps {
   tools: ReactNode;
   /** Rechts neben der eigenen Sitzanzeige (Name, Stiche, Partei), z. B. der Emoji-Knopf. */
   seatTools?: ReactNode;
-  /** Einträge für das Zahnrad-Menü unter „Einstellungen“ (Neue Runde, Online spielen …). */
-  menu?: ReactNode;
+  /** Einträge für das Zahnrad-Menü; die Einstellungen und „Ich möchte aufhören“ kommen hier dazu. */
+  menu?: Omit<MenuParts, 'onSettings'>;
   /** „Dieses Spiel teilen“ im Zahnrad-Menü; am eigenen Tisch steckt es im Eintrag „Spiel teilen oder einfügen“. */
   shareInMenu?: boolean;
   /** Neue Runde einrichten (nach dem Rundenende). */
@@ -307,6 +307,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const dealWord = useDealWord();
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
+  const canQuit = !tutorial && !daily && !spectator && !table.session.finished && table.session.endAfterDeals == null;
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
 
   // Erster Tipp eines Übungsspiels: in der Tischmitte, dort ist noch Platz.
@@ -358,21 +359,29 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
         <div className="tools">
           {tools}
           <MuteButton />
-          <GearMenu gameCode={feedbackGame}>
-            <button className="primary menu-settings" onClick={() => setSettingsOpen(true)}>
-              Einstellungen
-            </button>
-            {menu}
-            {!tutorial && !daily && shareInMenu && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
-            {!tutorial && !daily && !spectator && !table.session.finished && table.session.endAfterDeals == null && (
+          <GearMenu
+            gameCode={feedbackGame}
+            {...menu}
+            onSettings={() => setSettingsOpen(true)}
+            help={
               <>
-                <hr />
-                <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
-                  {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
-                </button>
+                {menu?.help}
+                {!tutorial && !daily && shareInMenu && <ShareButton game={() => sharedFromTable(table)} label="Dieses Spiel teilen" />}
               </>
-            )}
-          </GearMenu>
+            }
+            end={
+              (canQuit || menu?.end) && (
+                <>
+                  {canQuit && (
+                    <button aria-pressed={wantsQuit} className={wantsQuit ? 'quit on' : 'quit'} onClick={onQuit}>
+                      {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
+                    </button>
+                  )}
+                  {menu?.end}
+                </>
+              )
+            }
+          />
         </div>
       </header>
 

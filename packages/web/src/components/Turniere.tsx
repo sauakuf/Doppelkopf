@@ -306,7 +306,7 @@ function tablesText(t: Turnier): string {
   return `${sizes.length} ${sizes.length === 1 ? 'Tisch' : 'Tische'} zu ${size}${computers ? `, dabei ${computers} Computer` : ''}`;
 }
 
-const invite = (t: Turnier, link: string | null) => `Spiel mit bei unserem ${tableGameName(t.game)}-Turnier „${t.name}“! ${link ? `${link}\nOder unter „Turniere“ den Code ${t.id} eingeben.` : `Zahnrad → „Turniere“ → Code ${t.id}.`}`;
+const invite = (t: Turnier, link: string | null) => `Spiel mit bei unserem ${tableGameName(t.game)}-Turnier „${t.name}“! ${link ? `${link}\nOder unter „Turniere“ den Code ${t.id} eingeben.` : `Zahnrad → „Mit anderen spielen“ → „Turniere“ → Code ${t.id}.`}`;
 
 /** Vor dem Start: einladen, Setzliste, Einstellungen. */
 function SignUp({ t, me, lead, busy, run, onEdit, server }: { t: Turnier; me: string; lead: boolean; busy: boolean; run: (op: string, body?: Record<string, unknown>) => Promise<void>; onEdit: () => void; server: string }) {

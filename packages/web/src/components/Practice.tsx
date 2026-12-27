@@ -245,7 +245,7 @@ function PracticeRound({ round, prefs, paused, wish, onNext, onPlay, onChoose, o
             {pauseButton}
           </>
         }
-        menu={<button onClick={onChoose}>Andere Übung wählen</button>}
+        menu={{ top: <button onClick={onChoose}>Andere Übung wählen</button> }}
         onNewRound={onChoose}
         daily={{ title: round.title, endLabel: 'Weiter üben', onGameEnd: () => setAfter(true), tips: true }}
       />

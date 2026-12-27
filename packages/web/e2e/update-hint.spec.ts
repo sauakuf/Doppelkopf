@@ -62,6 +62,7 @@ test.describe('Update-Hinweis', () => {
 
   test('am Online-Tisch wird nicht neu geladen, auch wenn ein anderer Tab aktualisiert', async ({ page }) => {
     await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
     await page.getByRole('button', { name: 'Online spielen' }).click();
     const dlg = page.getByRole('dialog', { name: /online spielen/i });
     await dlg.getByLabel('Dein Name').fill('Till');

@@ -32,6 +32,7 @@ test('Dog mit eigenen Hausregeln: zwei Figuren, eine steht draußen, ohne Weiter
   expect(await wide()).toBeLessThanOrEqual(0);
   await shot('kurzes-brett');
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Üben', exact: true }).click();
   await page.getByRole('button', { name: 'Regeln lernen' }).click();
   const rules = page.getByRole('dialog', { name: 'So geht Dog' });
   await expect(rules).toContainText('Bring deine zwei Figuren und die deines Partners');

@@ -16,6 +16,7 @@ async function newPage(browser: Browser, storage: Record<string, string> = {}) {
 
 const openTables = async (p: Page) => {
   await p.getByLabel('Menü und Einstellungen').click();
+  await p.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await p.getByRole('button', { name: 'Stammtische' }).click();
   return p.getByRole('dialog', { name: 'Stammtische' });
 };

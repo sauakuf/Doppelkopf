@@ -3,10 +3,8 @@ import { AfterGame } from '../../components/AfterGame';
 import { rommeHand, partyRound } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { useContext, useEffect, useState } from 'react';
-import { ErfolgeButton } from '../../components/ErfolgeButton';
-import { StammtischButton } from '../../components/StammtischButton';
 import { Select } from '../../components/Field';
-import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { PrefsCtx } from '../../prefs-context';
@@ -54,6 +52,28 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
         <RommeHands onExit={() => setInHands(false)} />
       </Loading>
     );
+  const menu: MenuParts = {
+    top: (
+      <button
+        onClick={() => {
+          setPractice(false);
+          setOpen('setup');
+        }}
+      >
+        Neue Partie
+      </button>
+    ),
+    onOnline,
+    practice: (
+      <>
+        <button onClick={() => setOpen('rules')}>Regeln lernen</button>
+        {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
+        <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      </>
+    ),
+    onStats: () => setOpen('stats'),
+    onSettings: () => setOpen('settings'),
+  };
   return (
     <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
@@ -64,24 +84,7 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
           {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
           {pauseButton}
           <MuteButton />
-          <GearMenu>
-            <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            <button
-              onClick={() => {
-                setPractice(false);
-                setOpen('setup');
-              }}
-            >
-              Neue Partie
-            </button>
-            <button onClick={onOnline}>Online spielen</button>
-            <StammtischButton />
-            <ErfolgeButton />
-            <button onClick={() => setOpen('stats')}>Statistik</button>
-            <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
-            <button onClick={() => setOpen('rules')}>Regeln lernen</button>
-            {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
-          </GearMenu>
+          <GearMenu {...menu} />
         </div>
       </header>
       {practice && <RommePractice tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || onBreak || open !== null} onExit={() => setPractice(false)} />}

@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { DailyButton } from '../../components/DailyButton';
-import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { logSkatErfolge } from '../../erfolge-log';
-import { StammtischButton } from '../../components/StammtischButton';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from './GamePicker';
-import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { BauernScreen } from './BauernScreen';
 import { NORMAL_FORMAT, formatOf } from '@doppelkopf/skat-engine';
@@ -77,6 +75,20 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
     );
   const title = game === 'skat' ? 'Skat' : 'Bauernskat';
 
+  const menu: MenuParts = {
+    top: <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>,
+    onOnline,
+    practice: (
+      <>
+        <button onClick={() => setTutorial(game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0)}>Regeln lernen</button>
+        {game === 'skat' && <DailyButton game="skat" />}
+        <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      </>
+    ),
+    onStats: game === 'skat' ? () => setStatsOpen(true) : undefined,
+    onSettings: () => setSettingsOpen(true),
+    help: game === 'skat' && skat && <button onClick={() => setHelpOpen(true)}>Reizhilfe</button>,
+  };
   return (
     <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
@@ -91,18 +103,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
           )}
           {pauseButton}
           <MuteButton />
-          <GearMenu>
-            <button onClick={() => setSettingsOpen(true)}>Einstellungen</button>
-            <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>
-            <button onClick={onOnline}>Online spielen</button>
-            <StammtischButton />
-            <ErfolgeButton />
-            {game === 'skat' && <DailyButton game="skat" />}
-            {game === 'skat' && <button onClick={() => setStatsOpen(true)}>Statistik</button>}
-            <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
-            {game === 'skat' && skat && <button onClick={() => setHelpOpen(true)}>Reizhilfe</button>}
-            <button onClick={() => setTutorial(game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0)}>Regeln lernen</button>
-          </GearMenu>
+          <GearMenu {...menu} />
         </div>
       </header>
       {game === 'skat' && skat && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}

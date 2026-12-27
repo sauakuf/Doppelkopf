@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DailyButton } from '../../components/DailyButton';
-import { ErfolgeButton } from '../../components/ErfolgeButton';
-import { StammtischButton } from '../../components/StammtischButton';
-import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
@@ -45,6 +43,29 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
         <SchafkopfHands onExit={() => setInHands(false)} />
       </Loading>
     );
+  const menu: MenuParts = {
+    top: (
+      <button
+        onClick={() => {
+          setPractice(false);
+          setOpen('setup');
+        }}
+      >
+        Neue Runde
+      </button>
+    ),
+    onOnline,
+    practice: (
+      <>
+        <button onClick={() => setRules(true)}>Regeln lernen</button>
+        {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
+        <DailyButton game="schafkopf" />
+        <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      </>
+    ),
+    onStats: () => setOpen('stats'),
+    onSettings: () => setOpen('settings'),
+  };
   return (
     <div className="app skat-app" data-cards={prefs.cardSize}>
       <header className="bar">
@@ -55,25 +76,7 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
           {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Spielliste</button>}
           {pauseButton}
           <MuteButton />
-          <GearMenu>
-            <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            <button
-              onClick={() => {
-                setPractice(false);
-                setOpen('setup');
-              }}
-            >
-              Neue Runde
-            </button>
-            <button onClick={onOnline}>Online spielen</button>
-            <StammtischButton />
-            <ErfolgeButton />
-            <DailyButton game="schafkopf" />
-            <button onClick={() => setOpen('stats')}>Statistik</button>
-            <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
-            <button onClick={() => setRules(true)}>Regeln lernen</button>
-            {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
-          </GearMenu>
+          <GearMenu {...menu} />
         </div>
       </header>
       {practice && <SchafkopfPractice deck={deck} tempo={TEMPO_FACTOR[tempo]} paused={paused || onBreak || rules || open !== null} onExit={() => setPractice(false)} />}

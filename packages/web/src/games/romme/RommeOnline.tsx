@@ -106,7 +106,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematc
   useWatchLog(t.history.length, me < 0);
   usePartyStats('romme', me >= 0 ? rommeParty(t, me) : null, true);
   return (
-    <SkatOnlineFrame {...frame} title="Rommé" code={chip} notes={<><MoveTimeNote table={t} players={t.players} /><WatchersNote info={watch.info} players={t.players} me={me} /></>} menu={<><button onClick={() => setStats(true)}>Statistik</button><button onClick={() => setHelp(true)}>Regeln lernen</button>{watch.menu}</>}>
+    <SkatOnlineFrame {...frame} title="Rommé" code={chip} notes={<><MoveTimeNote table={t} players={t.players} /><WatchersNote info={watch.info} players={t.players} me={me} /></>} menu={watch.menu} onStats={() => setStats(true)} onRules={() => setHelp(true)}>
       <RommeBoard
         table={t}
         me={me}

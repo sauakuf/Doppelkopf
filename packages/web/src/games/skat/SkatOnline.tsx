@@ -27,7 +27,6 @@ import { onlineLevel, rememberOnlineLevel } from '../../online-level';
 import { RoundsField, SkatLevelSelect, ROUND_CHOICES, SkatRulesEditor, VariantChoice, loadSetup } from './SkatSetup';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 import { type OnlineSkatTable, SkatHostCore, maxHumans, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from './skat-online';
-import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { logSkatErfolge, useWatchLog } from '../../erfolge-log';
 import { listId, recordSkatList } from './skat-stats';
 import { SkatStats } from './SkatStats';
@@ -47,7 +46,7 @@ function useRecordList(t: OnlineSkatTable, me: number, code: string) {
 const FRAME_GAME = { Skat: 'skat', Bauernskat: 'bauernskat', 'Mau-Mau': 'maumau', Rommé: 'romme' } as const;
 
 /** Kopfzeile und Zahnrad-Menü wie am lokalen Skat-Tisch, dazu der Spielcode. */
-export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, onHelp, leaveLabel, onLeave, onReload, host = false, children }: { title?: keyof typeof FRAME_GAME; /** Gastgeber: Er bestimmt das Tempo der Computer. */ host?: boolean; code: string; /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; /** Weitere Punkte im Zahnrad-Menü. */ menu?: ReactNode; onSheet?: () => void; onHelp?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
+export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, onHelp, onStats, onRules, leaveLabel, onLeave, onReload, host = false, children }: { title?: keyof typeof FRAME_GAME; /** Gastgeber: Er bestimmt das Tempo der Computer. */ host?: boolean; code: string; /** Hinweise in der Kopfzeile, z. B. wer zuschaut. */ notes?: ReactNode; /** Punkte zum Tisch, oben im Zahnrad-Menü. */ menu?: ReactNode; onSheet?: () => void; onHelp?: () => void; onStats?: () => void; onRules?: () => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; children: ReactNode }) {
   const [prefs] = useSkatPrefs();
   const [settings, setSettings] = useState(false);
   const [stats, setStats] = useState(false);
@@ -61,18 +60,18 @@ export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, on
           <ReloadCards onReload={onReload} />
           {onSheet && <button onClick={onSheet}>Spielliste</button>}
           <MuteButton />
-          <GearMenu>
-            <button onClick={() => setSettings(true)}>Einstellungen</button>
-            {title === 'Skat' && (
+          <GearMenu
+            top={menu}
+            onStats={onStats ?? (title === 'Skat' ? () => setStats(true) : undefined)}
+            onSettings={() => setSettings(true)}
+            help={
               <>
                 {onHelp && <button onClick={onHelp}>Reizhilfe</button>}
-                <button onClick={() => setStats(true)}>Statistik</button>
+                {onRules && <button onClick={onRules}>Regeln lernen</button>}
               </>
-            )}
-            {menu}
-            <ErfolgeButton />
-            <button onClick={onLeave}>{leaveLabel}</button>
-          </GearMenu>
+            }
+            end={<button onClick={onLeave}>{leaveLabel}</button>}
+          />
         </div>
       </header>
       {children}

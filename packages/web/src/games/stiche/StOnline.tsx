@@ -119,14 +119,18 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onRematc
           <OnlineChip>{code}</OnlineChip>
           <ReloadCards onReload={onReload} />
           <MuteButton />
-          <GearMenu>
-            <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            <button onClick={() => setOpen('sheet')}>Punkteblatt</button>
-            <button onClick={() => setOpen('stats')}>Statistik</button>
-            <button onClick={() => setOpen('rules')}>Regeln lernen</button>
-            {watch.menu}
-            <button onClick={onLeave}>{leaveLabel}</button>
-          </GearMenu>
+          <GearMenu
+            top={
+              <>
+                <button onClick={() => setOpen('sheet')}>Punkteblatt</button>
+                {watch.menu}
+              </>
+            }
+            onStats={() => setOpen('stats')}
+            onSettings={() => setOpen('settings')}
+            help={<button onClick={() => setOpen('rules')}>Regeln lernen</button>}
+            end={<button onClick={onLeave}>{leaveLabel}</button>}
+          />
         </div>
       </header>
       <StBoard
