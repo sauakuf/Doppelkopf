@@ -68,7 +68,8 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
   // Meldungen der Spieler; die Übersicht ist hier ohne Anmeldung offen. BETA=1: ohne Grenze wie in der Beta.
   const feedback = new FeedbackStore(openSqlite());
   // Konten und Rangliste: SQLite im Speicher (oder Datei über DOPPELKOPF_DB).
-  const league = new League(openSqlite(process.env.DOPPELKOPF_DB), null, async (account) => feedback.forget(account));
+  const accounts = openSqlite(process.env.DOPPELKOPF_DB);
+  const league = new League(accounts, null, async (account) => feedback.forget(account));
   const http = createServer(async (req, res) => {
     const liga = /^\/liga\/([a-z-]+)$/.exec(new URL(req.url ?? '/', 'http://x').pathname);
     if (liga) {
@@ -103,6 +104,14 @@ export function startDevServer(port = 8787): Promise<{ port: number; close: () =
       const origin = req.headers.origin;
       res.writeHead(r.status, { ...Object.fromEntries(r.headers), 'access-control-allow-origin': origin ?? '*', 'access-control-allow-credentials': 'true' });
       return res.end(await r.text());
+    }
+    // Nur für Browser-Tests: tut so, als wären in einer Gruppe schon Tage vergangen (Wartezeiten in neuer-code.ts).
+    const older = /^\/test-tage\?code=([A-Z0-9]{6})&tage=(\d+)$/.exec(req.url ?? '');
+    if (older) {
+      const ms = Number(older[2]) * 86_400_000;
+      for (const [table, col] of [['members', 'joined'], ['code_anfragen', 't']]) accounts.exec(`UPDATE ${table} SET ${col} = ${col} - ? WHERE gid = (SELECT id FROM groups WHERE code = ?)`, ms, older[1]);
+      res.writeHead(200);
+      return res.end('ok');
     }
     if (req.url === '/server-info') {
       res.writeHead(200, { 'content-type': 'application/json', ...CORS });

@@ -5,7 +5,7 @@
  *
  * Konten: ohne Passwort. Wer ein Konto anlegt, bekommt einen geheimen Anmeldecode (16 Zeichen). Er liegt auf
  * dem Gerät und meldet auf weiteren Geräten an (Code eintippen oder Link mit ?konto=…). Der Server speichert
- * nur seinen SHA-256-Wert.
+ * nur seinen SHA-256-Wert. Ist der Code verloren, gibt der Stammtisch einen neuen frei (neuer-code.ts).
  *
  * Wertungen („scope“):
  * - `global`: jedes Konto, dazu die Computer je Stärke; wird nie zurückgesetzt.
@@ -30,6 +30,7 @@ import { sha256Hex } from '../packages/web/src/sha256';
 import { Erfolge } from './erfolge';
 import { Friends, type InvitePush } from './friends';
 import { Mitglieder } from './mitglieder';
+import { NeuerCode } from './neuer-code';
 import { SavedHands } from './saved-hands';
 import { Profiles } from './profiles';
 import { Settings } from './settings';
@@ -140,6 +141,7 @@ export class League {
   readonly mitglieder: Mitglieder;
   readonly turniere: Turniere;
   readonly friends: Friends;
+  readonly neuerCode: NeuerCode;
   private hands: SavedHands;
   private erfolge: Erfolge;
   private settings: Settings;
@@ -175,6 +177,7 @@ export class League {
     ])
       sql.exec(q);
     this.friends = new Friends(sql, push);
+    this.neuerCode = new NeuerCode(sql, hash, formatSecret, push);
     this.profiles = new Profiles(sql, this.friends, this.erfolge, (id) => {
       const rating = (game?: string) => this.scores(`${prefixOf(game)}global`, [id]).get(id)?.rating;
       return { doppelkopf: rating(), skat: rating('skat') };
@@ -205,7 +208,7 @@ export class League {
 
   async auth(secret: unknown): Promise<{ id: string; name: string }> {
     const a = await this.find(secret);
-    if (!a) throw new LeagueError(401, 'Diesen Anmeldecode kennt der Server nicht.');
+    if (!a) throw new LeagueError(401, 'Diesen Anmeldecode kennt der Server nicht. Vielleicht gilt inzwischen ein neuer.');
     return a;
   }
 
@@ -228,6 +231,7 @@ export class League {
     this.friends.forget(id);
     this.tables.forget(id);
     this.mitglieder.forget(id);
+    this.neuerCode.forget();
     this.turniere.forget(id);
     for (const g of groups) {
       const next = this.rows(`SELECT account FROM members WHERE gid = ? ORDER BY joined, rowid LIMIT 1`, g.id)[0];
@@ -242,6 +246,7 @@ export class League {
   private deleteGroup(gid: string) {
     this.tables.drop(gid);
     this.mitglieder.drop(gid);
+    this.neuerCode.drop(gid);
     for (const t of ['score', 'hist'])
       for (const pre of ['', prefixOf('skat')]) {
         this.sql.exec(`DELETE FROM ${t} WHERE scope = ?`, `${pre}g:${gid}`);
@@ -520,6 +525,8 @@ export class League {
   /** POST /liga/<op> mit JSON. Antwortet mit JSON; Fehler als { error } mit passendem Status. */
   async handle(op: string, body: Record<string, unknown>): Promise<unknown> {
     if (op === 'konto-neu') return this.createAccount(body.name);
+    const lost = await this.neuerCode.handle(op, body);
+    if (lost !== undefined) return lost;
     if (op === 'rangliste' && body.scope !== 'gruppe') return this.globalBoard((await this.find(body.secret))?.id ?? null, body.game);
     const board = (group?: string) => {
       const other = this.dailyOther(body.game);
@@ -527,6 +534,8 @@ export class League {
     };
     if (op === 'tages-liste' && !body.group) return board();
     const me = await this.auth(body.secret);
+    // Mit den Einladungen, die jede offene App regelmäßig abfragt, kommt der Hinweis auf eine Anfrage nach einem neuen Anmeldecode.
+    if (op === 'einladungen') return { ...this.friends.invites(me.id), newCode: this.neuerCode.warning(me.id) };
     const social = this.friends.handle(op, me, body);
     if (social !== undefined) return social;
     const profile = this.profiles.handle(op, me, body);
@@ -569,6 +578,9 @@ export class League {
         await this.forgetElsewhere(me.id);
         this.deleteAccount(me.id);
         return { ok: true, name: me.name };
+      case 'code-ablehnen':
+        this.neuerCode.decline(me.id);
+        return { ok: true };
       case 'konto-name':
         return this.rename(me.id, body.name);
       case 'gruppe-neu':

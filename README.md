@@ -751,6 +751,19 @@ Fremde Profile erscheinen in der Ansicht, die ihr Besitzer gewählt hat, dazu ei
 wer das Profil sieht. Danach steht der Anmeldecode groß da, mit „Kopieren“ und „Teilen“. Die letzte Seite lässt sich überspringen: Abgleich der
 Einstellungen, Benachrichtigungen und der Einladungscode eines Stammtischs.
 
+### Anmeldecode verloren
+
+„Anmeldecode verloren?“ in `AccountSetup.tsx` fragt mit Kontoname und Stammtisch-Code einen neuen an (`components/NewCode.tsx`,
+`src/new-code.ts`, Regeln in `net/new-code-rules.ts`, Server: `server/neuer-code.ts`). Damit daraus keine Kontoübernahme wird:
+
+- Mehr als die Hälfte der stimmberechtigten Mitglieder muss zustimmen, mindestens zwei. Stimmen darf, wer bei der Anfrage schon 7 Tage dabei
+  war; auch das Konto selbst muss so lange Mitglied sein. Ein Stammtisch mit weniger als drei Mitgliedern kann also keinen Code freigeben.
+- Zustimmen geht nur mit der Kennzahl, die das anfragende Gerät zeigt; man muss die Person also fragen.
+- Frühestens 3 Tage nach der Anfrage gibt es den Code. Solange zeigt jedes Gerät, auf dem das Konto noch angemeldet ist, einen Hinweis
+  (`NewCodeWarning`, dazu Web Push) und kann ablehnen. Danach geht 30 Tage lang keine neue Anfrage.
+- Je Konto höchstens 3 Anfragen in 14 Tagen, so lange gilt auch eine Anfrage; je IP-Adresse dieselbe knappe Grenze wie für neue Konten.
+- Den Code bekommt nur das anfragende Gerät (Abholschein, auf dem Server nur als Hash). Der alte Code gilt ab dann nicht mehr.
+
 ## Freunde einladen
 
 Im Warteraum jedes Spiels öffnet „Freunde einladen“ die Freundesliste; ein Tippen auf einen Namen schickt eine

@@ -4,6 +4,7 @@ import { type Account, liga, loadAccount } from './account';
 import { normServer } from './beta';
 import { serverBase } from './error-report';
 import { CARD_GAMES, type CardGame } from './net/protocol';
+import type { CodeWarning } from './net/new-code-rules';
 import type { NetConfig } from './net/transport';
 
 export type { Friend, FriendsList, Invite };
@@ -27,6 +28,8 @@ export const ask = <T>(a: Account, op: string, body: Record<string, unknown> = {
 export interface Inbox {
   invites: Invite[];
   requests: number;
+  /** Jemand möchte einen neuen Anmeldecode für dieses Konto (fehlt bei älteren Servern). */
+  newCode?: CodeWarning | null;
 }
 
 /** Offene Einladungen und Zahl der Freundschaftsanfragen; ohne Konto oder Verbindung null. */

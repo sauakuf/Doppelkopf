@@ -1482,6 +1482,7 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stammtisch-members .member { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .stammtisch-members .member span { min-width: 0; overflow-wrap: anywhere; }
 .stammtisch-members .member button { flex: none; }
+.stammtisch-members .code-number { font: inherit; padding: 8px 10px; width: 8em; letter-spacing: 0.1em; }
 .stammtisch-members .ask { border: 1px solid rgba(34, 29, 20, 0.35); border-radius: 10px; padding: 10px 12px; margin: 4px 0 10px; }
 .stammtische .here.some { color: #1d5537; font-weight: 700; }
 .stammtisch-stats table { width: 100%; border-collapse: collapse; margin-top: 8px; }

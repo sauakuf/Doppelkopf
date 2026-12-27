@@ -40,3 +40,11 @@ export function inviteMessage(name: string, table: { code: string; way: 'server'
     url: `./?tisch=${table.code}${table.way === 'p2p' ? '&weg=direkt' : ''}`,
   };
 }
+
+/** Hinweis an Geräte, auf denen das Konto noch angemeldet ist: Jemand möchte einen neuen Anmeldecode dafür. */
+export const newCodeMessage = (): PushNote => ({
+  title: 'Neuer Anmeldecode angefragt',
+  body: 'Jemand möchte über den Stammtisch einen neuen Code für dein Spielerkonto. Warst du das nicht, öffne die App und lehne ab.',
+  tag: 'doppelkopf-konto',
+  code: 'KONTO',
+});

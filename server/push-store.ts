@@ -27,8 +27,8 @@ export class PushStore {
       return Response.json({ id: sub && this.svc.register(sub) });
     }
     if (url.pathname === '/intern/invite') {
-      const { id, note } = (await req.json()) as { id: string; note: PushNote };
-      return Response.json({ result: await this.svc.invite(id, note, subject) });
+      const { id, note, ttlSec } = (await req.json()) as { id: string; note: PushNote; ttlSec?: number };
+      return Response.json({ result: await this.svc.invite(id, note, subject, ttlSec) });
     }
     const m = /^\/push\/([a-z]+)$/.exec(url.pathname);
     if (!m || req.method !== 'POST') return new Response('Nicht gefunden', { status: 404 });
@@ -50,6 +50,6 @@ export function invitePush(ns: DurableObjectNamespace | undefined): InvitePush |
   const ask = async <T>(op: string, body: unknown) => (await (await ns.get(ns.idFromName('push')).fetch(`https://push/intern/${op}`, { method: 'POST', body: JSON.stringify(body ?? null) })).json()) as T;
   return {
     register: async (sub) => (await ask<{ id: string | null }>('register', sub)).id,
-    send: async (id, note) => (await ask<{ result: 'sent' | 'gone' | 'failed' }>('invite', { id, note })).result,
+    send: async (id, note, ttlSec) => (await ask<{ result: 'sent' | 'gone' | 'failed' }>('invite', { id, note, ttlSec })).result,
   };
 }

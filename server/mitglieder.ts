@@ -37,7 +37,10 @@ export class Mitglieder {
     const votes = this.votes(gid, now);
     return {
       owner: g.owner,
-      members: g.members.map(({ id, name }) => ({ id, name, against: votes.filter((v) => v.member === id).map((v) => v.account) })),
+      members: g.members.map(({ id, name }) => {
+        const lost = this.league.neuerCode.lost(me, gid, id, now);
+        return { id, name, against: votes.filter((v) => v.member === id).map((v) => v.account), ...(lost ? { lost } : {}) };
+      }),
       removed: this.rows(`SELECT s.account AS id, a.name AS name FROM gesperrt s JOIN accounts a ON a.id = s.account WHERE s.gid = ? ORDER BY s.t`, gid).map((r) => ({ id: String(r.id), name: String(r.name) })),
     };
   }
@@ -117,6 +120,10 @@ export class Mitglieder {
   handle(op: string, me: string, gid: string, body: Record<string, unknown>): MemberList | undefined {
     const member = String(body.member ?? '');
     if (op === 'mitglied-entfernen') this.vote(me, gid, member, body.vote !== false);
+    else if (op === 'mitglied-code') {
+      this.league.mustMember(me, gid);
+      this.league.neuerCode.vote(me, gid, member, body.vote !== false, body.number);
+    } else if (op === 'mitglied-code-ablehnen') this.league.neuerCode.decline(me);
     else if (op === 'mitglied-zulassen') this.readmit(me, gid, member);
     // Ohne `member` wäre unklar, ob „an alle“ gemeint ist; deshalb muss es ausdrücklich dastehen.
     else if (op === 'mitglied-besitz') {
