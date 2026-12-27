@@ -56,6 +56,7 @@ import { LevelMenu } from '../../components/LevelMenu';
 import type { SingleGame } from '../single';
 import { useBotLoop, useLastCard } from './useBotLoop';
 import { TrickZone, shownTrick } from './TrickZone';
+import { TrumpSign } from './TrumpSign';
 import { type SkatTip, skatTip } from './skat-tips';
 import { Check, Select } from '../../components/Field';
 import { signed } from '../../format';
@@ -305,7 +306,8 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
             </span>
           ))}
         </div>
-        <div className="skat-pile" aria-label="Skat">
+        <div className="skat-pile" aria-label={openSkat.length || g.skat.length ? 'Skat' : undefined}>
+          {g.phase === 'playing' && g.kind && <TrumpSign kind={g.kind} deck={deck} />}
           {openSkat.length > 0 ? (
             <>
               <span className="small">{g.phase !== 'finished' && !g.skat.length && g.pickedUp ? 'Gedrückt' : 'Skat'}</span>

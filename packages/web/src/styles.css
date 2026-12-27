@@ -1121,6 +1121,18 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .skat-info .contract { color: var(--ink); font-weight: 700; }
 .skat-pile { grid-area: pile; display: flex; gap: 6px; justify-content: center; align-items: center; min-height: calc(var(--cw) * 0.6 * 1.423); color: var(--muted); }
 .skat-pile img { width: calc(var(--cw) * 0.6); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); display: block; }
+/* Trumpf des laufenden Spiels, steht das ganze Spiel über in der Tischmitte */
+.trump-sign { display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--accent); color: var(--ink); line-height: 1.15; }
+.skat-pile .trump-sign img { width: 1.75rem; height: 1.75rem; flex: none; border-radius: 0; box-shadow: none; }
+.trump-sign .small { display: block; color: var(--muted); }
+.trump-sign b { display: block; font-size: 1.125rem; }
+/* Handy quer: einzeilig, damit der Tisch nicht höher wird. */
+@media (max-height: 500px) { .trump-sign { padding-block: 2px; } .trump-sign .small, .trump-sign b { display: inline; } }
+/* Zu fünft am Handy ist die Spalte schmal: Farbzeichen über dem Text. */
+@media (max-width: 600px) {
+  :is(.skat4, .skat5) .trump-sign { flex-direction: column; gap: 2px; padding: 4px; max-width: 100%; text-align: center; }
+  :is(.skat4, .skat5) .trump-sign b { font-size: min(0.9375rem, 4vw); }
+}
 .trick.three { width: calc(var(--cw) * 3); height: calc(var(--ch) * 1.7); }
 .trick.two { width: calc(var(--cw) * 1.7); height: calc(var(--ch) * 1.8); }
 .open-hand { display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(var(--cw) * 3); padding-left: calc(var(--cw) * 0.2); }
@@ -1274,6 +1286,9 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
   /* Der Skat liegt links neben dem Stich statt darüber. */
   .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.skat3 { grid-template-areas: 'info info info' 'left mid right' 'me me me'; grid-template-rows: auto 1fr auto; }
   .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.skat3 .skat-pile { grid-area: mid; place-self: start; }
+  /* Bei Handspielen liegt der Skat noch da: Trumpf darunter, sonst rückt der Skat unter den Stich. */
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.skat3 .skat-pile:has(.trump-sign) { flex-wrap: wrap; justify-content: start; width: calc(var(--cw) * 1.2 + 52px); }
+  .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .table.skat3 .trump-sign { order: 1; }
   /* Solange nichts liegt, braucht der Stich keine volle Höhe: Platz für Reizen und Ansagen. */
   .skat-app:is([data-cards='gross'], [data-cards='sehrgross']) .trick:empty { height: calc(var(--ch) * 0.5); }
 }
