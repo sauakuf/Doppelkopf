@@ -63,6 +63,7 @@ export function withRuleSet(game: TableGame, setup: TableSetup | undefined, set:
 
 /** Was sich gegenüber den jetzigen Einstellungen ändert. */
 function changes(view: StammtischView, p: StammtischProposal): string[] {
+  if (p.turnOn === 'free') return ['Künftig ohne Abstimmung: Jedes Mitglied ändert Spiel und Hausregeln sofort'];
   const before = view.setups[p.game];
   const after = p.setup ?? before;
   const out: string[] = p.game !== view.game ? [`Spiel: ${tableGameName(p.game)} statt ${tableGameName(view.game)}`] : [];
@@ -84,6 +85,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const p = view.proposal;
   const member = view.present.includes(me);
   const setup = view.setups[view.game];
+  const free = view.switches?.includes('free');
   const problem = startProblem(view.game, names.length, setup);
   const link = tableLink(s.code, s.cfg);
   const friendsAt = friendsServer(s.cfg);
@@ -96,7 +98,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   if (edit) {
     const Editor = lobbies[edit.game];
     const shown = names.slice(0, edit.game === 'doppelkopf' ? 7 : CARD_GAMES[edit.game].maxPlayers);
-    const mode: LobbyMode = { me, title: `${edit.readOnly ? 'Ansehen' : 'Hausregeln'}: ${tableGameName(edit.game)}`, setup: edit.setup ?? undefined, readOnly: edit.readOnly };
+    const mode: LobbyMode = { me, title: `${edit.readOnly ? 'Ansehen' : 'Hausregeln'}: ${tableGameName(edit.game)}`, setup: edit.setup ?? undefined, readOnly: edit.readOnly, direct: free };
     // Der Editor ist der Warteraum des Spiels; seine Startnachricht wird hier zum Vorschlag.
     const propose = (m: unknown) => {
       const x = m as ToHost;
@@ -151,8 +153,8 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         </div>
         {member && !p && mySets.length > 0 && (
           <>
-            <p className="small">Meine Regeln vorschlagen:</p>
-            <RuleSetChips sets={mySets} active={activeSet} label="Meine Regeln vorschlagen" onPick={(x) => x !== activeSet && send({ t: 'propose', game: view.game, setup: withRuleSet(view.game, setup, x) })} />
+            <p className="small">Meine Regeln {free ? 'übernehmen' : 'vorschlagen'}:</p>
+            <RuleSetChips sets={mySets} active={activeSet} label={free ? 'Meine Regeln übernehmen' : 'Meine Regeln vorschlagen'} onPick={(x) => x !== activeSet && send({ t: 'propose', game: view.game, setup: withRuleSet(view.game, setup, x) })} />
           </>
         )}
         {member && !p && (
@@ -162,11 +164,24 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
               <Select value={other} options={TABLE_GAMES.map((g) => [g, tableGameName(g)] as const)} onChange={setOther} />
             </label>
             <button disabled={other === view.game} onClick={() => send({ t: 'propose', game: other })}>
-              Vorschlagen
+              {free ? 'Wechseln' : 'Vorschlagen'}
             </button>
           </div>
         )}
-        {member && !p && <p className="small">Änderungen gelten, sobald alle anwesenden Mitglieder zustimmen, mindestens zwei. Danach bleiben sie für die nächsten Abende gespeichert.</p>}
+        {member && !p && (
+          <>
+            <label className="toggle">
+              <span>Änderungen ohne Abstimmung</span>
+              <input type="checkbox" role="switch" checked={!!free} onChange={(e) => send({ t: 'switch', what: 'free', on: e.target.checked })} />
+            </label>
+            <p className="small">
+              {free
+                ? 'Jedes Mitglied ändert Spiel und Hausregeln sofort. Ausschalten kann das jedes Mitglied, dann wird wieder abgestimmt.'
+                : 'Änderungen gelten, sobald alle anwesenden Mitglieder zustimmen, mindestens zwei. Auch das Einschalten wird abgestimmt.'}{' '}
+              Alles bleibt für die nächsten Abende gespeichert.
+            </p>
+          </>
+        )}
         {p && (
           <div className="proposal" role="status">
             <b>{mine ? 'Dein Vorschlag' : `Vorschlag von ${p.by}`}</b>
@@ -186,7 +201,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
                 </button>
               )}
               {member && <button onClick={() => send({ t: 'proposevote', yes: false })}>{mine ? 'Zurückziehen' : 'Dagegen'}</button>}
-              <button onClick={() => setEdit({ game: p.game, setup: p.setup ?? view.setups[p.game], readOnly: true })}>Vorschlag ansehen</button>
+              {!p.turnOn && <button onClick={() => setEdit({ game: p.game, setup: p.setup ?? view.setups[p.game], readOnly: true })}>Vorschlag ansehen</button>}
             </div>
           </div>
         )}

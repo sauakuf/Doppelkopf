@@ -49,11 +49,16 @@ export interface TableSetup {
   winChance: string[];
 }
 
+/** Schalter des Stammtischs, die erst nach einer Abstimmung angehen. `free`: Mitglieder ändern Spiel und Hausregeln ohne Abstimmung. */
+export type TableSwitch = 'free';
+
 /** Laufende Abstimmung am Stammtisch: anderes Spiel oder andere Hausregeln (`setup` null: die gespeicherten des Spiels). */
 export interface StammtischProposal {
   by: string;
   game: TableGame;
   setup: TableSetup | null;
+  /** Stattdessen geht es um diesen Schalter; Spiel und Hausregeln bleiben. */
+  turnOn?: TableSwitch;
   /** Wer dafür ist und wer zustimmen muss (Teilnehmer-Nummern). */
   yes: number[];
   needed: number[];
@@ -73,6 +78,8 @@ export interface StammtischView {
   proposal: StammtischProposal | null;
   /** Geschlossen: Nur Mitglieder kommen herein, auch mit Code oder Link. */
   closed: boolean;
+  /** Schalter, die an sind. */
+  switches: TableSwitch[];
 }
 
 /** Was alle am Turniertisch im Warteraum sehen. */
@@ -178,6 +185,8 @@ export type ToHost =
   | { t: 'proposevote'; yes: boolean }
   /** Stammtisch schließen oder wieder öffnen (nur Mitglieder). */
   | { t: 'close'; on: boolean }
+  /** Stammtisch: einen Schalter anschalten (stößt eine Abstimmung an) oder ausschalten (sofort), nur Mitglieder. */
+  | { t: 'switch'; what: TableSwitch; on: boolean }
   /** Stammtisch, nach dem Rundenende: zurück in den Warteraum. */
   | { t: 'again' }
   /** Seite/App in den Hintergrund (true) oder wieder vorn (false). */

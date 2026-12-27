@@ -277,6 +277,13 @@ export class League {
     return this.group(String(g.id))!;
   }
 
+  /** Umbenennen darf jedes Mitglied: Der Stammtisch gehört allen. Code, Mitglieder und Wertungen bleiben. */
+  renameGroup(account: string, gid: string, rawName: unknown): GroupInfo {
+    this.mustMember(account, gid);
+    this.sql.exec(`UPDATE groups SET name = ? WHERE id = ?`, cleanName(rawName, 'Gruppennamen'), gid);
+    return this.group(gid)!;
+  }
+
   leaveGroup(account: string, gid: string) {
     const g = this.mustMember(account, gid);
     if (g.owner === account && g.members.length > 1) throw new LeagueError(409, 'Wer die Gruppe angelegt hat, kann sie nicht verlassen, solange andere drin sind.');
@@ -553,6 +560,8 @@ export class League {
         return this.rename(me.id, body.name);
       case 'gruppe-neu':
         return this.createGroup(me.id, body.name);
+      case 'gruppe-name':
+        return this.renameGroup(me.id, gid, body.name);
       case 'gruppe-beitreten':
         return this.joinGroup(me.id, body.code);
       case 'gruppe-verlassen':

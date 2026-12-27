@@ -274,7 +274,8 @@ zuschauen. Das Ansagen beginnt nie neu, weil nach der Ansage alle offenen Karten
 
 Jede Liga-Gruppe ist zugleich ein Stammtisch: Der Gruppen-Code ist der Tischcode, Link und Code gelten dauerhaft. Einstellungen →
 „Stammtische“ zeigt die eigenen Tische mit Namen und wie viele gerade da sind (`components/Stammtische.tsx`), dazu die Statistik,
-die man je Tisch ein- und ausblenden kann (gemerkt auf dem Gerät). Der Tisch öffnet sich beim ersten Betreten von selbst
+die man je Tisch ein- und ausblenden kann (gemerkt auf dem Gerät). Umbenennen darf dort jedes Mitglied (`gruppe-name`); ein offener
+Tisch übernimmt den neuen Namen, sobald jemand kommt oder geht oder eine Runde beginnt oder endet (Antwort auf `here`). Der Tisch öffnet sich beim ersten Betreten von selbst
 (`openStammtisch` im Worker) und kehrt nach jeder Runde in den Warteraum zurück (`again`). Starten darf jeder.
 
 Spiel und Hausregeln ändern nur Mitglieder per Abstimmung (`net/stammtisch.ts`, Nachrichten `propose` und `proposevote`): Alle
@@ -287,6 +288,10 @@ Gruppenwertung der Liga läuft unverändert daneben.
 `stammtisch-runden`) fasst alle Runden eines Tages zusammen, auch verschiedene Spiele in wechselnder Besetzung. Ein Tag geht bis
 5 Uhr deutscher Zeit, und Runden, die höchstens drei Stunden auf die vorige folgen, gehören noch dazu. Verglichen wird mit
 Tagespunkten: je Runde einer für jeden Menschen, den man hinter sich lässt.
+
+Mit dem Schalter „Änderungen ohne Abstimmung“ im Warteraum (`TableSwitch` `free`, Nachricht `switch`, Tabelle `stammtisch_schalter`)
+ändert jedes Mitglied Spiel und Hausregeln sofort. Einschalten geht nur per Abstimmung (`turnOn` im Vorschlag), Ausschalten kann
+jedes Mitglied allein. Weitere Schalter, über die abgestimmt wird, kommen in `TABLE_SWITCHES` dazu.
 
 Mit dem Schalter „Stammtisch geschlossen“ im Warteraum (jedes Mitglied, ohne Abstimmung, Nachricht `close`) kommt niemand Neues
 dazu, weder an den Tisch oder zum Zuschauen (`admits`) noch in die Gruppe (`joinGroup`). Mitglieder kommen weiter herein, und wer

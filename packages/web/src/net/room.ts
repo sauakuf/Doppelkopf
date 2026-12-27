@@ -272,6 +272,9 @@ export class HostRoom {
         case 'close':
           if (!this.started && this.stammtisch?.close(this.players[player]!, !!m.on)) this.sendLobby();
           return;
+        case 'switch':
+          if (!this.started && this.stammtisch?.switch(this.players[player]!, m.what, !!m.on)) this.lobbyChanged();
+          return;
         case 'again':
           this.renew?.();
           return;
@@ -389,6 +392,14 @@ export class HostRoom {
     if (this.stammtisch?.settle(this.players) && toCardGame(this.stammtisch.info.game) !== this.game) this.handlers.setGame?.(toCardGame(this.stammtisch.info.game));
     this.sendLobby();
     if (this.turnier?.complete(this.players)) this.startTurnier();
+  }
+
+  /** Der Stammtisch heißt jetzt anders. Mitten im Spiel steht der neue Name im nächsten Spielstand. */
+  renameStammtisch(name: string) {
+    const st = this.stammtisch;
+    if (!st || st.info.name === name) return;
+    st.info = { ...st.info, name };
+    if (!this.started) this.sendLobby();
   }
 
   /** Stammtisch oder Turnier: Spiel und Regeln stehen fest, und niemand hat den Tisch „eröffnet“. */
