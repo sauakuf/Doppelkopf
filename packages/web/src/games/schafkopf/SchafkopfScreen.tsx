@@ -278,7 +278,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
                 <button
                   key={id}
                   className={`card ${playable && !locked ? 'playable' : ''} ${up ? 'lifted' : ''} ${(tip?.card ?? practice?.card) === id ? 'tip' : ''} ${g.phase === 'playing' && myTurn && !playable ? 'dim' : ''}`}
-                  aria-label={`${cardLabel(c, deck)}${up ? ', angehoben: noch einmal tippen zum Legen' : ''}`}
+                  aria-label={`${cardLabel(c, deck)}${up ? ', angehoben: noch einmal wählen zum Legen' : ''}`}
                   disabled={!playable}
                   onClick={() => onCard(c)}
                 >

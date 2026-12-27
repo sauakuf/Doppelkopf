@@ -87,7 +87,7 @@ function FriendsView({ account, table, onProfile }: { account: Account; table?: 
       {table &&
         (list.friends.length ? (
           <>
-            <p className="small">Tippe auf einen Namen, dann bekommt die Person eine Benachrichtigung mit dem Link zu deinem Tisch.</p>
+            <p className="small">Wähle einen Namen, dann bekommt die Person eine Benachrichtigung mit dem Link zu deinem Tisch.</p>
             <div className="friend-picks">
               {list.friends.map((f) => {
                 const r = result[f.id];

@@ -82,7 +82,7 @@ function bidText(g: GameState, deck: SkatDeck): string {
   const call = calledLabel('karo', deck);
   return (
     `Zähl zuerst deine Trümpfe: Du hast fünf, darunter die zwei höchsten. Das ist gut für ein Rufspiel, für ein Solo zu wenig. ` +
-    `Rufen kannst du nur ${call}: Von ${suitLabel('karo', deck)} hast du eine Karte, aber nicht ${dasAss}. Wer diese Karte hat, spielt dann mit dir. Tippe auf „Ruf ${call}“ und sag an.`
+    `Rufen kannst du nur ${call}: Von ${suitLabel('karo', deck)} hast du eine Karte, aber nicht ${dasAss}. Wer diese Karte hat, spielt dann mit dir. Wähle „Ruf ${call}“ und sag an.`
   );
 }
 

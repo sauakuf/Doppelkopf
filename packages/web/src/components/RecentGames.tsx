@@ -140,7 +140,7 @@ export function RecentGames({ since, onOpen }: { since: number; onOpen: (r: Rece
             ))}
           </div>
         )}
-        {games.length > 0 && <p className="small">Tippe auf ein Spiel und dann auf eine Runde für Replay und Bericht. Hier steht nur, was du auf diesem Gerät gespielt hast.</p>}
+        {games.length > 0 && <p className="small">Wähle ein Spiel und dann eine Runde für Replay und Bericht. Hier steht nur, was du auf diesem Gerät gespielt hast.</p>}
         {!all && played.length > FIRST && <button onClick={() => setAll(true)}>Alle {played.length} anzeigen</button>}
       </div>
     </section>

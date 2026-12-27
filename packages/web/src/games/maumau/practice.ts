@@ -115,14 +115,14 @@ export function mauPracticeHint(t: MauTable, deck: SkatDeck): MauPracticeHint {
   const g = t.game;
   const say = (...parts: string[]) => parts.filter(Boolean).join(' ');
   if (g.winner !== null) return { text: '', move: null };
-  if (mauMustRead(g)) return { text: 'Du hast nur noch eine Karte: Tippe jetzt auf „Mau!“. Hier warten die anderen auf dich. Am richtigen Tisch bekommst du eine Strafkarte, sobald der Nächste gezogen oder gelegt hat.', move: { type: 'mau', seat: ME } };
+  if (mauMustRead(g)) return { text: 'Du hast nur noch eine Karte: Wähle jetzt „Mau!“. Hier warten die anderen auf dich. Am richtigen Tisch bekommst du eine Strafkarte, sobald der Nächste gezogen oder gelegt hat.', move: { type: 'mau', seat: ME } };
   const news = newsText(t, deck);
   if (g.turn !== ME) return { text: news || 'Jetzt sind die anderen dran.', move: null };
   const intro = g.moves === 0 ? 'Wer zuerst keine Karten mehr hat, gewinnt.' : '';
   const duty = dutyText(g, deck);
   const move = simpleMove(g, ME);
-  if (move.type === 'draw') return { text: say(news, intro, duty, `Tippe auf „${g.penalty ? `${g.penalty} Karten ziehen` : 'Karte ziehen'}“.${g.penalty ? '' : ' Passt sie, darfst du sie gleich legen.'}`), move };
-  if (move.type === 'mau') return { text: say(news, 'Gleich legst du deine vorletzte Karte. Tippe vorher auf „Mau!“, sonst droht eine Strafkarte.'), move };
+  if (move.type === 'draw') return { text: say(news, intro, duty, `Wähle „${g.penalty ? `${g.penalty} Karten ziehen` : 'Karte ziehen'}“.${g.penalty ? '' : ' Passt sie, darfst du sie gleich legen.'}`), move };
+  if (move.type === 'mau') return { text: say(news, 'Gleich legst du deine vorletzte Karte. Wähle vorher „Mau!“, sonst droht eine Strafkarte.'), move };
   if (move.type === 'pass') return { text: say(news, 'Es passt nichts. Gib weiter.'), move };
   const card = legalMauPlays(g, ME).find((c) => mauId(c) === move.card)!;
   return { text: say(news, intro, duty, `Mein Vorschlag: ${skatCardLabel(card, deck)}.`, whyCard(t, card, move.wish, deck)), move };

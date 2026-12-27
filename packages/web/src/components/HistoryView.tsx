@@ -87,7 +87,7 @@ export function HistoryView({ archive: given }: { archive?: ArchivedRound[] }) {
   return (
     <div className="stats history">
       <p className="small">
-        Punkte fortlaufend über alle gespeicherten Spiele (letzte {rounds.length}), deine und die deiner Mitspieler. Antippen in der Legende blendet eine Linie aus oder ein.
+        Punkte fortlaufend über alle gespeicherten Spiele (letzte {rounds.length}), deine und die deiner Mitspieler. Wähle einen Namen in der Legende, um seine Linie aus- oder einzublenden.
       </p>
       <LineChart series={chart.series} xCount={chart.xCount} baseline={0} label="Punkteverlauf" xLabel={(x) => chart.xLabels[x]!} fmt={points} />
       <div className="stats-scroll">

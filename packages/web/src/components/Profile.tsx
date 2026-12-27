@@ -191,7 +191,7 @@ function Edit({ data, account, onAccount, onChange, onDone }: { data: ProfileDat
         <>
           <h3 className="sub">Top-Erfolge</h3>
           <p className="small">
-            Bis zu {CARDS_MAX}, in der Reihenfolge, in der du sie antippst. {chosen.length >= CARDS_MAX && 'Für einen anderen nimm zuerst einen weg.'}
+            Bis zu {CARDS_MAX}, in der Reihenfolge, in der du sie auswählst. {chosen.length >= CARDS_MAX && 'Für einen anderen nimm zuerst einen weg.'}
           </p>
           <div className="pf-pick" role="group" aria-label="Top-Erfolge">
             {cards.map((c) => (

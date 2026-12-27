@@ -310,7 +310,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
             </div>
           )}
           <Seat m={m} seat={pov} me={me} bottom={pov} deck={deck} tools={hand.length > 0 && <span className="tricks">{pts(points(hand, m.rules.fire))} Punkte</span>} />
-          {playing && !swapped && <p className="small sw-hint">{pick.hand ? 'Jetzt eine Karte aus der Mitte.' : pick.middle ? 'Jetzt eine deiner Karten.' : 'Zum Tauschen eine deiner Karten und eine aus der Mitte antippen.'}</p>}
+          {playing && !swapped && <p className="small sw-hint">{pick.hand ? 'Jetzt eine Karte aus der Mitte.' : pick.middle ? 'Jetzt eine deiner Karten.' : 'Zum Tauschen eine deiner Karten und eine aus der Mitte auswählen.'}</p>}
           {spectator && <div className="sitout">{lookPicker}</div>}
         </div>
       </section>
