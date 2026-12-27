@@ -548,6 +548,9 @@ export class League {
       case 'stammtisch-statistik':
         this.mustMember(me.id, gid);
         return this.tables.stats(gid);
+      case 'stammtisch-aussehen':
+        this.mustMember(me.id, gid);
+        return this.tables.setLook(gid, body.look);
       case 'stammtisch-runden':
         this.mustMember(me.id, gid);
         return this.tables.rounds(gid);

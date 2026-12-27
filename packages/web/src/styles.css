@@ -1432,6 +1432,30 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stammtisch-head > div { display: grid; gap: 1px; }
 .stammtisch-head b { font-size: 1.125rem; }
 .stammtisch-head button { flex: none; }
+/* Wappen und Farbe des Stammtischs (Crest.tsx, TableLookDialog.tsx) */
+.crest { flex: none; width: 44px; height: 44px; color: #fff6e2; }
+.crest .field { fill: var(--c); stroke: #fff6e2; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.7)); }
+.crest .sign { fill: currentColor; }
+.crest .cut { fill: var(--c); }
+.crest text { font: 700 100px 'Alegreya SC', Georgia, serif; }
+.dialog h2.with-badge { display: flex; align-items: center; gap: 10px; }
+.stammtisch-head > .crest + div { flex: 1; }
+.online-chip.at-table { gap: 6px; padding: 2px 10px 2px 4px; background: var(--c); }
+.online-chip .crest { width: 24px; height: 24px; }
+.look-preview { position: sticky; top: -8px; z-index: 1; background: var(--paper); box-shadow: 0 0 0 8px var(--paper); display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 110px; padding: 12px; border-radius: 12px; border: 1px solid rgba(34, 29, 20, 0.2); }
+.look-preview .crest { width: 84px; height: 84px; }
+.look-preview b { font: 700 1.5rem/1.1 'Alegreya SC', Georgia, serif; overflow-wrap: anywhere; }
+.look-preview.dark b { color: #f3ead7; }
+.look-preview.light b { color: #2a2318; }
+.look-choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 8px; margin: 6px 0 14px; }
+.look-choice button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; font-size: 0.8125rem; line-height: 1.15; overflow-wrap: anywhere; }
+.look-choice i { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); }
+.look-choice.wide i { width: calc(100% - 8px); height: auto; aspect-ratio: 4 / 3; border-radius: 6px; }
+.look-choice i.own { background: repeating-linear-gradient(135deg, #efe7d6 0 8px, #1d5537 8px 16px, #1f5378 16px 24px); }
+.dialog .look-choice button[aria-pressed='true'] { outline: 3px solid #1d5537; outline-offset: 1px; }
+[data-profile='kontrast'] .crest { --c: #000 !important; color: #fff; }
+[data-profile='kontrast'] .crest .field { stroke: #fff; filter: drop-shadow(0 0 1px #000); }
+[data-profile='kontrast'] .online-chip.at-table { background: #000; border: 2px solid #fff; }
 .stammtisch-name { margin-top: 8px; }
 .stammtisch-name input { flex: 1 1 160px; min-width: 0; }
 .stammtische .here.some { color: #1d5537; font-weight: 700; }

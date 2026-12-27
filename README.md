@@ -278,6 +278,10 @@ die man je Tisch ein- und ausblenden kann (gemerkt auf dem Gerät). Umbenennen d
 Tisch übernimmt den neuen Namen, sobald jemand kommt oder geht oder eine Runde beginnt oder endet (Antwort auf `here`). Der Tisch öffnet sich beim ersten Betreten von selbst
 (`openStammtisch` im Worker) und kehrt nach jeder Runde in den Warteraum zurück (`again`). Starten darf jeder.
 
+Jedes Mitglied kann dem Tisch ein Aussehen geben: Wappen, Farbe und Tischhintergrund (`net/table-look.ts`, `TableLookDialog.tsx`, Nachricht
+`tablelook` oder `stammtisch-aussehen`). Alle am Tisch sehen es, auch Gäste; die Seite erfährt es über `at-table.ts`. Den Hintergrund zeigt
+`shownTheme` (`prefs.ts`) nur ohne Farbprofil und ohne hohen Kontrast am Gerät, und jeder kann ihn für sich abwählen (`tableTheme`).
+
 Spiel und Hausregeln ändern nur Mitglieder per Abstimmung (`net/stammtisch.ts`, Nachrichten `propose` und `proposevote`): Alle
 anwesenden Mitglieder müssen zustimmen, mindestens zwei; hat die Gruppe nur ein Mitglied, reicht dessen Stimme. Gäste mit Link
 spielen mit, stimmen aber nicht ab. Zum Einstellen dienen die normalen Warteräume der Spiele (`components/LobbyMode.tsx`).

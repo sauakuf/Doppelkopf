@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BotLevel, GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
 import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf, readyNeeded } from '../useTable';
 import type { TableView } from './redact';
+import type { TableLook } from './table-look';
 import type { Link } from './transport';
 import type { LiveLink } from './reconnect';
 import { type BotVote, type CardGame, type ChatMsg, type JoinInfo, type LevelVote, type WaitingView, type Look, type StammtischView, type ToClient, type TurnierTableView, type TurnierTag, type WatchInfo, type ToHost, mergeChat } from './protocol';
@@ -15,8 +16,8 @@ export interface ClientStatus {
   lobby: string[];
   /** Stammtisch: Spiel, Hausregeln und Abstimmung im Warteraum. */
   stammtisch?: StammtischView;
-  /** Am Stammtisch während des Spiels: sein Name und ob die Runde zu Ende ist. */
-  atStammtisch?: { name: string; done: boolean };
+  /** Am Stammtisch während des Spiels: sein Name, sein Aussehen und ob die Runde zu Ende ist. */
+  atStammtisch?: { name: string; done: boolean; look?: TableLook };
   /** Turniertisch im Warteraum. */
   turnier?: TurnierTableView;
   /** Turniertisch während des Spiels. */

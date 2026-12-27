@@ -13,7 +13,7 @@ import { speechSupported } from '../speech';
 import { usePrefsUpdate } from '../prefs-context';
 import { statsEnabled } from '../usage-stats';
 import { errorReportsEnabled } from '../error-report';
-import { DemoAnnounce, DemoArmut, DemoHand, DemoNotify, DemoParty, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, EventSoundRows, MARK_DEMO, OnlyHere, OrderEditor, PushSettings, StatsToggle, SyncSettings, VoicePicker } from './SettingsParts';
+import { DemoAnnounce, DemoArmut, DemoHand, DemoNotify, DemoParty, DemoSideSort, DemoTable, DemoTrick, ErrorsToggle, EventSoundRows, MARK_DEMO, OnlyHere, OrderEditor, PushSettings, StatsToggle, SyncSettings, TableThemeNote, VoicePicker } from './SettingsParts';
 import { settingsAccount, syncOptions } from '../settings-sync';
 import { GearIcon } from './icons';
 import { AccountPrivacy, PrivacyLink } from './AccountPrivacy';
@@ -214,7 +214,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       id: 'theme',
       group: 'aussehen',
       title: 'Hintergrund',
-      keys: 'farbe tisch filz holz hell dunkel thema design',
+      keys: 'stammtisch farbe tisch filz holz hell dunkel thema design',
       body: (
         <>
         <div className="themes">
@@ -226,6 +226,8 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
           ))}
         </div>
         <OnlyHere what="theme" value={prefs.theme} />
+        {check('tableTheme', 'Am Stammtisch dessen Hintergrund zeigen, wenn er einen hat', prefs.colorProfile !== 'standard')}
+        <TableThemeNote prefs={prefs} />
         </>
       ),
     },
