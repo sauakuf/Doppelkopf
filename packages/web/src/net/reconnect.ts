@@ -59,6 +59,8 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
   let pending: unknown = null;
   let trying = false;
   let check: unknown = null;
+  /** Die laufende Prüfung gilt nur einer Chatnachricht: Dann genügt eine Chatzeile als Antwort. */
+  let checkChat = false;
   /** Wer auf den nächsten Stand wartet (`refresh`). */
   let waiting: ((ok: boolean) => void)[] = [];
 
@@ -66,7 +68,7 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
     const kind = m && typeof m === 'object' ? (m as { t?: string }).t : undefined;
     if (kind === 'bye') final = true;
     const fresh = kind === 'state' || kind === 'lobby' || kind === 'waiting';
-    if (fresh) stopCheck();
+    if (fresh || (kind === 'chat' && checkChat)) stopCheck();
     if (subs.length) subs.forEach((f) => f(m));
     else queue.push(m);
     if (fresh) settle(true);
@@ -79,12 +81,14 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
   const stopCheck = () => {
     if (check != null) timer.clear(check);
     check = null;
+    checkChat = false;
   };
   /** Kommt in dieser Zeit kein Stand, `then` ausführen. */
   const expectAnswer = (then: () => void) => {
     stopCheck();
     check = timer.set(() => {
       check = null;
+      checkChat = false;
       then();
     }, ANSWER_MS);
   };
@@ -166,8 +170,13 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
   return {
     send: (m) => {
       if (!cur) return;
-      // Auf jeden Zug folgt ein neuer Stand. Bleibt er aus, nachfragen.
-      if (m && typeof m === 'object' && (m as { t?: string }).t === 'act' && check == null) expectAnswer(verify);
+      // Auf jeden Zug folgt ein neuer Stand, auf jede Chatnachricht eine Chatzeile. Bleibt das aus, nachfragen.
+      const kind = m && typeof m === 'object' ? (m as { t?: string }).t : undefined;
+      if (kind === 'act' && (check == null || checkChat)) expectAnswer(verify);
+      else if (kind === 'chat' && check == null) {
+        expectAnswer(verify);
+        checkChat = true;
+      }
       cur.send(m);
     },
     onMessage: (cb) => {
