@@ -36,7 +36,7 @@ export interface RekordPlace {
 
 export interface Rekord {
   kind: RekordKind;
-  /** Die ersten drei Plätze; leer: noch nicht vergeben. */
+  /** Die ersten Plätze (`placesFor`); leer: noch nicht vergeben. */
   places: RekordPlace[];
 }
 
@@ -55,21 +55,22 @@ export const duoMin = (game: GameRekorde['game']): number => (game === 'dog' ? 3
 
 const SOLO_GAMES: readonly TableGame[] = ['doppelkopf', 'skat', 'schafkopf'];
 const DUO_GAMES: readonly TableGame[] = ['doppelkopf', 'schafkopf', 'dog'];
-const PLACES = 3;
+/** So viele Plätze zeigt jeder Rekord; bei vier Mitgliedern alle vier. */
+export const placesFor = (members: number): number => (members === 4 ? 4 : 3);
 /** So viele Einträge höchstens, auch wenn sich viele einen Platz teilen. */
 const SHOWN = 5;
 
 type Entry = Omit<RekordPlace, 'rank'>;
 
 /** Die Besten zuerst. `tie` entscheidet bei gleichem Wert; ist auch das gleich, teilt man sich den Platz. */
-function best(entries: readonly Entry[], tie: (e: Entry) => number = () => 0): RekordPlace[] {
+function best(shown: number, entries: readonly Entry[], tie: (e: Entry) => number = () => 0): RekordPlace[] {
   const sorted = [...entries].sort((a, b) => b.value - a.value || tie(b) - tie(a) || (a.t ?? '').localeCompare(b.t ?? ''));
   const out: RekordPlace[] = [];
   sorted.forEach((e, i) => {
     const prev = out.at(-1);
     out.push({ ...e, rank: prev && prev.value === e.value && tie(prev) === tie(e) ? prev.rank : i + 1 });
   });
-  return out.filter((p) => p.rank <= PLACES).slice(0, SHOWN);
+  return out.filter((p) => p.rank <= shown).slice(0, SHOWN);
 }
 
 interface Person {
@@ -85,7 +86,7 @@ interface Person {
   soliWon: number;
 }
 
-function rekordeOf(game: GameRekorde['game'], rounds: readonly RekordRound[]): GameRekorde {
+function rekordeOf(game: GameRekorde['game'], rounds: readonly RekordRound[], shown: number): GameRekorde {
   const people = new Map<string, Person>();
   const duos = new Map<string, { ids: [string, string]; games: number; wins: number }>();
   for (const r of rounds) {
@@ -121,17 +122,17 @@ function rekordeOf(game: GameRekorde['game'], rounds: readonly RekordRound[]): G
   const pick = (f: (p: Person) => Entry | null) => all.flatMap((p) => f(p) ?? []);
   const rekorde: Rekord[] = [];
   const add = (kind: RekordKind, places: RekordPlace[]) => void rekorde.push({ kind, places });
-  if (game !== 'alle' && hasPoints(game)) add('sieg', best(pick((p) => p.sieg)));
-  add('serie', best(pick((p) => p.serie)));
-  add('siege', best(pick((p) => (p.wins ? { who: [p.who], value: p.wins, won: p.wins, of: p.rounds } : null)), (e) => -e.of!));
-  add('quote', best(pick((p) => (p.rounds >= QUOTE_MIN && p.wins ? { who: [p.who], value: p.wins / p.rounds, won: p.wins, of: p.rounds } : null)), (e) => e.of!));
+  if (game !== 'alle' && hasPoints(game)) add('sieg', best(shown, pick((p) => p.sieg)));
+  add('serie', best(shown, pick((p) => p.serie)));
+  add('siege', best(shown, pick((p) => (p.wins ? { who: [p.who], value: p.wins, won: p.wins, of: p.rounds } : null)), (e) => -e.of!));
+  add('quote', best(shown, pick((p) => (p.rounds >= QUOTE_MIN && p.wins ? { who: [p.who], value: p.wins / p.rounds, won: p.wins, of: p.rounds } : null)), (e) => e.of!));
   if (game !== 'alle' && SOLO_GAMES.includes(game)) {
-    add('soli', best(pick((p) => (p.soli ? { who: [p.who], value: p.soli, won: p.soliWon } : null)), (e) => e.won!));
-    add('spiel', best(pick((p) => p.spiel)));
+    add('soli', best(shown, pick((p) => (p.soli ? { who: [p.who], value: p.soli, won: p.soliWon } : null)), (e) => e.won!));
+    add('spiel', best(shown, pick((p) => p.spiel)));
   }
   if (game !== 'alle' && DUO_GAMES.includes(game))
-    add('duo', best([...duos.values()].filter((d) => d.games >= duoMin(game) && d.wins).map((d) => ({ who: d.ids.map((id) => people.get(id)!.who), value: d.wins / d.games, won: d.wins, of: d.games })), (e) => e.of!));
-  add('partien', best(pick((p) => ({ who: [p.who], value: p.rounds }))));
+    add('duo', best(shown, [...duos.values()].filter((d) => d.games >= duoMin(game) && d.wins).map((d) => ({ who: d.ids.map((id) => people.get(id)!.who), value: d.wins / d.games, won: d.wins, of: d.games })), (e) => e.of!));
+  add('partien', best(shown, pick((p) => ({ who: [p.who], value: p.rounds }))));
   const out: GameRekorde = { game, rounds: rounds.length, rekorde };
   if (game !== 'alle' && (SOLO_GAMES.includes(game) || DUO_GAMES.includes(game)) && rounds.some((r) => !r.detailed)) out.detailsFrom = rounds.find((r) => r.detailed)?.t ?? null;
   return out;
@@ -139,10 +140,11 @@ function rekordeOf(game: GameRekorde['game'], rounds: readonly RekordRound[]): G
 
 /**
  * Rekorde aus allen Partien (die älteste zuerst). Partien, in denen nur ein Mensch gegen Computer gespielt hat, zählen nicht.
- * Das zuletzt gespielte Spiel steht vorn, „alle“ am Ende und nur bei mehreren Spielen.
+ * Aufgeführt sind nur Spiele, die hier so gespielt wurden. Das zuletzt gespielte steht vorn, „alle“ am Ende und nur bei mehreren Spielen.
  */
-export function rekordeFrom(rounds: readonly RekordRound[]): GameRekorde[] {
+export function rekordeFrom(rounds: readonly RekordRound[], members: number): GameRekorde[] {
+  const shown = placesFor(members);
   const counted = rounds.filter((r) => r.players.filter((p) => !p.computer).length > 1);
   const games = [...new Set([...counted].reverse().map((r) => r.game))];
-  return [...games.map((g) => rekordeOf(g, counted.filter((r) => r.game === g))), ...(games.length > 1 ? [rekordeOf('alle', counted)] : [])];
+  return [...games.map((g) => rekordeOf(g, counted.filter((r) => r.game === g), shown)), ...(games.length > 1 ? [rekordeOf('alle', counted, shown)] : [])];
 }
