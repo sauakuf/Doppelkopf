@@ -1,4 +1,5 @@
 /** Schwimmen online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { OnlineChip } from '../../components/Crest';
 import { AfterGame } from '../../components/AfterGame';
 import { schwimmenHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -113,7 +114,7 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, onRematc
       notes={<><MoveTimeNote table={m} players={m.players} /><WatchersNote info={watch.info} players={m.players} me={me} /></>}
       tools={
         <>
-          <span className="online-chip">Online · {chip}</span>
+          <OnlineChip>{chip}</OnlineChip>
           <ReloadCards onReload={onReload} />
         </>
       }

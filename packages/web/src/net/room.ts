@@ -6,7 +6,8 @@ import { type BotVote, EXTRA_SEAT, type CardGame, type ChatMsg, type JoinInfo, t
 import type { PushKind } from './push-texts';
 import type { SeatInfo } from './take-over';
 import { NOT_HERE_TEXT, type TurnierTisch } from './turnier-table';
-import { CLOSED_TEXT, type Stammtisch, startOf, startProblem, toCardGame } from './stammtisch';
+import type { TableLook } from './table-look';
+import { CLOSED_TEXT, type Stammtisch, type StammtischInfo, startOf, startProblem, toCardGame } from './stammtisch';
 
 export interface RoomPlayer {
   name: string;
@@ -276,6 +277,9 @@ export class HostRoom {
         case 'close':
           if (!this.started && this.stammtisch?.close(this.players[player]!, !!m.on)) this.sendLobby();
           return;
+        case 'tablelook':
+          if (!this.started && this.stammtisch?.setLook(this.players[player]!, m.look)) this.sendLobby();
+          return;
         case 'switch':
           if (!this.started && this.stammtisch?.switch(this.players[player]!, m.what, !!m.on)) this.lobbyChanged();
           return;
@@ -403,11 +407,11 @@ export class HostRoom {
     for (const p of this.players) if (p.member) this.stammtisch?.verify(p, () => !this.started && this.lobbyChanged());
   }
 
-  /** Der Stammtisch heißt jetzt anders. Mitten im Spiel steht der neue Name im nächsten Spielstand. */
-  renameStammtisch(name: string) {
+  /** Name oder Aussehen des Stammtischs ist jetzt anders. Mitten im Spiel steht das Neue im nächsten Spielstand. */
+  updateStammtisch({ name, look }: Pick<StammtischInfo, 'name' | 'look'>) {
     const st = this.stammtisch;
-    if (!st || st.info.name === name) return;
-    st.info = { ...st.info, name };
+    if (!st || (st.info.name === name && JSON.stringify(st.info.look) === JSON.stringify(look))) return;
+    st.info = { ...st.info, name, look };
     if (!this.started) this.sendLobby();
   }
 
@@ -920,12 +924,14 @@ export class HostRoom {
     return this.game ? { game: this.game } : {};
   }
 
-  private tableTag(): { stammtisch?: { name: string; done: boolean }; turnier?: TurnierTag } {
+  private tableTag(): { stammtisch?: { name: string; done: boolean; look?: TableLook }; turnier?: TurnierTag } {
     if (this.turnier) {
       const { id, name, round, rounds } = this.turnier.info;
       return { turnier: { id, name, round, rounds, done: !!this.isDone?.() } };
     }
-    return this.stammtisch ? { stammtisch: { name: this.stammtisch.info.name, done: !!this.isDone?.() } } : {};
+    if (!this.stammtisch) return {};
+    const { name, look } = this.stammtisch.info;
+    return { stammtisch: { name, done: !!this.isDone?.(), ...(look ? { look } : {}) } };
   }
 
   private lobbyMsg(): ToClient {

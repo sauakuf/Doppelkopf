@@ -8,6 +8,7 @@ import { SKAT_LEVEL_LABEL } from '../games/skat/SkatSetup';
 import { type RuleSetEntry, matchingSet, useRuleSets } from '../rule-sets';
 import { tableLink } from '../table-link';
 import { friendsServer } from '../friends';
+import { Crest } from './Crest';
 import { Dialog } from './Dialog';
 import { Select } from './Field';
 import { FriendsDialog } from './Friends';
@@ -17,6 +18,7 @@ import type { OnlineSession } from './Online';
 import { RuleSetChips } from './RuleSetBar';
 import { StammtischDay } from './StammtischDay';
 import { StammtischRekorde } from './StammtischRekorde';
+import { TableLookDialog } from './TableLookDialog';
 import { TextShareButton } from './Share';
 import { LobbyWatchers } from './Watchers';
 
@@ -93,6 +95,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const [inviting, setInviting] = useState(false);
   const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
   const [open, setOpen] = useState<'tag' | 'rekorde' | null>(null);
+  const [styling, setStyling] = useState(false);
   const mySets = useRuleSets(view.game);
   const activeSet = setup?.rules ? matchingSet(view.game, setup.rules, mySets) : null;
 
@@ -127,7 +130,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const mine = p?.by === names[me];
   return (
     <div className="app">
-      <Dialog title={view.name}>
+      <Dialog title={view.name} badge={view.look && <Crest look={view.look} name={view.name} />}>
         <p>{reconnecting ? 'Verbindung unterbrochen, verbinde neu …' : view.closed ? 'Der Stammtisch ist geschlossen, nur Mitglieder kommen herein. Warte hier auf die anderen.' : 'Der Tisch ist immer offen. Warte hier auf die anderen, sie kommen mit demselben Link oder Code dazu.'}</p>
         <h3 className="sub">Am Tisch ({names.length})</h3>
         <ol className="lobby">
@@ -143,6 +146,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
           <div className="row">
             <button onClick={() => setOpen('tag')}>Tagesrückblick</button>
             <button onClick={() => setOpen('rekorde')}>Bestenliste</button>
+            <button onClick={() => setStyling(true)}>Aussehen</button>
           </div>
         )}
         {me >= 0 && !member && (view.closed ? <p className="small">Du bist als Gast hier. Der Stammtisch ist geschlossen, neue Mitglieder kommen gerade nicht dazu.</p> : <BecomeMember s={s} />)}
@@ -238,6 +242,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         </div>
         {problem && <p className="small">{problem}</p>}
       </Dialog>
+      {styling && <TableLookDialog name={view.name} look={view.look} onSave={(look) => send({ t: 'tablelook', look })} onClose={() => setStyling(false)} />}
       {inviting && friendsAt && <FriendsDialog server={friendsAt} table={{ code: s.code, way: s.cfg.way, ...(view.game === 'doppelkopf' ? {} : { game: view.game }) }} onClose={() => setInviting(false)} />}
     </div>
   );

@@ -3,67 +3,17 @@ import { CARD_BACKS } from './card-backs';
 import { setFaviconColor } from './favicon';
 import { DEFAULT_NORMAL_ORDER, type FaceId, SIDE_SORTS, type SideSort, normalizeOrder } from './sort';
 import { dropOwn, takeOwn, useOwnLook } from './look';
+import { useAtTable } from './at-table';
 import { ANNOUNCE_STYLES, type AnnounceStyle, DEFAULT_SOUNDS, REMINDER_SOUNDS, type EventSounds, cleanSounds } from './notify';
 import { savedStore } from './storage';
+import { type Theme, THEMES } from './themes';
 
-/** Ein Tischhintergrund: Fläche plus passende Text- und Akzentfarben. */
-export interface Theme {
-  id: string;
-  name: string;
-  dark: boolean;
-  /** CSS-Hintergrund der ganzen Seite. */
-  bg: string;
-  /** Farbe für die Vorschau in der Auswahl. */
-  swatch: string;
-  accent: string;
-}
-
-const felt = (a: string, b: string, c: string) => `radial-gradient(120% 90% at 50% 40%, ${a} 0%, ${b} 45%, ${c} 100%)`;
-const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
-
-/**
- * Holzplatte als kachelbares SVG: Maserung aus gestrecktem Rauschen, Jahresringe und Fugen zwischen den Dielen.
- * base = Grundfarbe, grain = Farbe der Maserung, seam = Fugenfarbe; seed variiert das Muster.
- */
-function wood(base: string, grain: string, seam: string, seed: number, strength = 0.55): string {
-  const [r, g, b] = hex(grain);
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='480'>
-<filter id='m' x='0' y='0' width='100%' height='100%'>
-<feTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='5' seed='${seed}' stitchTiles='stitch'/>
-<feColorMatrix values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} 1.6 0 0 0 -0.55'/>
-<feComponentTransfer><feFuncA type='linear' slope='${strength * 1.8}'/></feComponentTransfer>
-</filter>
-<filter id='r' x='0' y='0' width='100%' height='100%'>
-<feTurbulence type='turbulence' baseFrequency='0.0015 0.045' numOctaves='2' seed='${seed + 7}' stitchTiles='stitch'/>
-<feColorMatrix values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} 0 0 2.2 0 -0.35'/>
-<feComponentTransfer><feFuncA type='linear' slope='${strength}'/></feComponentTransfer>
-</filter>
-<rect width='1280' height='480' fill='${base}'/>
-<rect width='1280' height='480' filter='url(#r)'/>
-<rect width='1280' height='480' filter='url(#m)'/>
-<g fill='${seam}' opacity='.3'><rect y='0' width='1280' height='1.5'/><rect y='160' width='1280' height='1.5'/><rect y='320' width='1280' height='1.5'/>
-<rect x='330' y='0' width='1.5' height='160'/><rect x='1150' y='0' width='1.5' height='160'/><rect x='870' y='160' width='1.5' height='160'/><rect x='560' y='320' width='1.5' height='160'/></g>
-<g fill='#fff' opacity='.06'><rect y='1.5' width='1280' height='1'/><rect y='161.5' width='1280' height='1'/><rect y='321.5' width='1280' height='1'/></g>
-</svg>`;
-  const uri = `url("data:image/svg+xml,${encodeURIComponent(svg.replace(/\n/g, ''))}")`;
-  return `radial-gradient(120% 100% at 50% 40%, transparent 55%, rgba(0,0,0,0.18) 100%), ${uri} center / 1280px 480px repeat, ${base}`;
-}
-
-export const THEMES: readonly Theme[] = [
-  { id: 'leinen', name: 'Leinen', dark: false, bg: felt('#faf6ec', '#f1eadb', '#e2d7c0'), swatch: '#efe7d6', accent: '#8a6420' },
-  { id: 'salbei', name: 'Salbei', dark: false, bg: felt('#eef4ea', '#dfe9da', '#c6d6c0'), swatch: '#d9e5d3', accent: '#3f6b3a' },
-  { id: 'himmel', name: 'Himmel', dark: false, bg: felt('#f0f6fb', '#dfeaf4', '#c4d7e8'), swatch: '#d8e6f2', accent: '#2f5f8c' },
-  { id: 'sand', name: 'Sand', dark: false, bg: felt('#fbf1db', '#f1e2bf', '#e0c995'), swatch: '#efdcb2', accent: '#8a5a14' },
-  { id: 'rose', name: 'Rosé', dark: false, bg: felt('#fcf0ed', '#f2dfda', '#e3c4bc'), swatch: '#efd8d2', accent: '#94403a' },
-  { id: 'ahorn', name: 'Ahornholz', dark: false, bg: wood('#e6c99a', '#a87436', '#7a4f22', 4, 0.45), swatch: '#e2c79c', accent: '#7a4a14' },
-  { id: 'filz', name: 'Filzgrün', dark: true, bg: felt('#1d5537', '#174a30', '#10331f'), swatch: '#1d5537', accent: '#d8b46a' },
-  { id: 'billard', name: 'Billardblau', dark: true, bg: felt('#1f5378', '#17425f', '#0d2a40'), swatch: '#1f5378', accent: '#e0c27a' },
-  { id: 'bordeaux', name: 'Bordeaux', dark: true, bg: felt('#6e2233', '#561a28', '#360e18'), swatch: '#6e2233', accent: '#e6c27c' },
-  { id: 'nuss', name: 'Nussholz', dark: true, bg: wood('#5a3920', '#26150a', '#1a0e06', 11, 0.7), swatch: '#4d321d', accent: '#e2b86e' },
-];
+export { type Theme, THEMES };
 
 export interface Prefs {
   theme: string;
+  /** Am Stammtisch dessen Hintergrund zeigen, wenn er einen hat (siehe `shownTheme`). */
+  tableTheme: boolean;
   /** Anzahl der Stiche je Spieler anzeigen. */
   showTricks: boolean;
   /** Augen im laufenden Spiel anzeigen (eigene Stiche, Partei, Fortschrittsbalken). */
@@ -200,7 +150,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', tableTheme: true, showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -218,6 +168,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
   const pick = <T,>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
   return {
     theme: pick(r.theme, THEMES.map((t) => t.id), d.theme),
+    tableTheme: bool('tableTheme'),
     showTricks: bool('showTricks'),
     showEyes: bool('showEyes'),
     showTotals: bool('showTotals'),
@@ -285,13 +236,31 @@ function updatePrefs(p: Partial<Prefs>): void {
 
 const themeOf = (id: string): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
 
+const wantsContrast = (): boolean => {
+  try {
+    return !!window.matchMedia?.('(prefers-contrast: more)').matches;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Darf der Stammtisch hier seinen Hintergrund zeigen? Nur wenn der Spieler das nicht abgewählt hat und keine Sehhilfe
+ * braucht: Mit einem Farbprofil oder hohem Kontrast am Gerät bleibt immer der eigene.
+ */
+export const allowsTableTheme = (p: Pick<Prefs, 'tableTheme' | 'colorProfile'>): boolean => p.tableTheme && p.colorProfile === 'standard' && !wantsContrast();
+
+/** Der Hintergrund, der zu sehen ist: am Stammtisch dessen (`table`), sonst der eigene. */
+export const shownTheme = (p: Pick<Prefs, 'theme' | 'tableTheme' | 'colorProfile'>, table?: string | null): string => (table && allowsTableTheme(p) ? table : p.theme);
+
 /** Einstellungen des Spielers für das gezeigte Spiel, im Browser gemerkt. Setzt das Farbschema auf das Wurzelelement. */
 export function usePrefs() {
   const common = useSyncExternalStore(prefsStore.subscribe, prefsStore.get, prefsStore.get);
   const own = useOwnLook();
   const prefs = useMemo(() => sanitizePrefs({ ...common, ...own }), [common, own]);
+  const table = useAtTable()?.look?.theme;
   useEffect(() => {
-    const t = themeOf(prefs.theme);
+    const t = themeOf(shownTheme(prefs, table));
     const root = document.documentElement;
     root.dataset.tone = t.dark ? 'dark' : 'light';
     root.classList.toggle('noanim', !prefs.animate);
@@ -308,6 +277,6 @@ export function usePrefs() {
     const pageColor = prefs.colorProfile === 'kontrast' ? '#000000' : t.swatch;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pageColor);
     setFaviconColor(pageColor);
-  }, [prefs]);
+  }, [prefs, table]);
   return { prefs, update: updatePrefs };
 }

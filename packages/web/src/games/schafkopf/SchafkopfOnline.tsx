@@ -1,4 +1,5 @@
 /** Schafkopf online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { OnlineChip } from '../../components/Crest';
 import { AfterGame } from '../../components/AfterGame';
 import { schafkopfHand } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -130,7 +131,7 @@ function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, 
           <WatchersNote info={watch.info} players={t.session.players} me={me} />
         </div>
         <div className="tools">
-          <span className="online-chip">Online · {code}</span>
+          <OnlineChip>{code}</OnlineChip>
           <ReloadCards onReload={onReload} />
           <button onClick={() => setOpen('sheet')}>Spielliste</button>
           <MuteButton />

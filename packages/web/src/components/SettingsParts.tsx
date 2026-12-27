@@ -1,7 +1,8 @@
 /** Bausteine der Einstellungen: kleine Vorschauen, Reihenfolge-Editor, Schalter (aus Settings.tsx ausgelagert). */
 import { type CSSProperties, useState } from 'react';
 import { type Card, cardLabel } from '@doppelkopf/engine';
-import { type ArmutBack, type Prefs, type HandLayout, type PartyStyle, type TableLayout } from '../prefs';
+import { useAtTable } from '../at-table';
+import { type ArmutBack, type Prefs, type HandLayout, type PartyStyle, type TableLayout, THEMES, allowsTableTheme } from '../prefs';
 import { ANNOUNCE_STYLES, type AnnounceStyle, type EventSounds, SOUND_EVENTS, playAnnounceSound, playReminderSound, playSound } from '../notify';
 import { type Look, type LookKey, setOwnLook, useLooks, useShownGame } from '../look';
 import { GAMES } from '../games/skat/skat-prefs';
@@ -317,6 +318,15 @@ export function OnlyHere({ what, value }: { what: LookKey; value: string | boole
       )}
     </div>
   );
+}
+
+/** Warum der gewählte Hintergrund gerade nicht zu sehen ist oder der des Stammtischs nicht gilt. */
+export function TableThemeNote({ prefs }: { prefs: Prefs }) {
+  const theme = useAtTable()?.look?.theme;
+  const table = THEMES.find((t) => t.id === theme);
+  if (prefs.colorProfile !== 'standard') return <p className="small">Mit deinem Farbprofil bleibt auch am Stammtisch dein eigener Hintergrund.</p>;
+  if (!table || !allowsTableTheme(prefs)) return null;
+  return <p className="small">Gerade siehst du den Hintergrund des Stammtischs ({table.name}). Deine Auswahl gilt überall sonst.</p>;
 }
 
 /** Ton je Ereignis: Auswahlliste und „Anhören“. `tricks`/`calls`: Gibt es im Spiel Stiche und Ansagen? */
