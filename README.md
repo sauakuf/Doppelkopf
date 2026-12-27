@@ -631,7 +631,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Hausregeln: Bockrunden (`bock`, Standard aus: verlorenes Solo, 120:120 oder Re und Kontra bringen je Spieler ein
   Bockspiel mit doppelten Punkten) und online ein Zeitlimit je Zug (`moveTimeSec`, Standard aus; danach zieht
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
-- Letzte Karte: Hat ein Mensch nur noch eine Karte und legt sie 10 Sekunden lang nicht, wird sie von selbst gelegt
+- Letzte Karte: Hat ein Mensch nur noch eine Karte und legt sie 2 Sekunden lang nicht, wird sie von selbst gelegt
   (`LAST_CARD_MS`, `lastCardPlay`; bei Skat und Bauernskat `skatLastCard` und `bauernLastCard`; gegen Computer und online, nicht im Tutorial; am eigenen Gerät nicht, solange ein Dialog offen ist).
 - Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
   schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
