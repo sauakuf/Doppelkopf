@@ -1,6 +1,7 @@
 /** Meine Stammtische: Anfragen an den Server (server/stammtisch.ts) und was die Übersicht sich auf dem Gerät merkt. */
 import type { TableGame } from './net/protocol';
 import type { TableLook } from './net/table-look';
+import type { LostCode } from './net/new-code-rules';
 import { readJson, writeJson } from './storage';
 
 /** Ein Stammtisch in der Übersicht. */
@@ -18,7 +19,7 @@ export interface MyTable {
   members: string[];
   /** Wappen, Farbe und Hintergrund, falls gewählt. */
   look?: TableLook;
-  /** Es läuft eine Abstimmung über das Entfernen eines anderen Mitglieds, und die eigene Stimme fehlt noch. */
+  /** Es läuft eine Abstimmung über ein anderes Mitglied (entfernen oder neuer Anmeldecode), und die eigene Stimme fehlt noch. */
   voting?: boolean;
 }
 
@@ -26,8 +27,8 @@ export interface MyTable {
 export interface MemberList {
   /** Konto, dem der Stammtisch gehört; leer: allen gemeinsam. */
   owner: string;
-  /** `against`: Konten, die dafür gestimmt haben, dieses Mitglied zu entfernen. */
-  members: { id: string; name: string; against: string[] }[];
+  /** `against`: Konten, die dafür gestimmt haben, dieses Mitglied zu entfernen. `lost`: Es hat seinen Anmeldecode verloren und bittet um einen neuen. */
+  members: { id: string; name: string; against: string[]; lost?: LostCode }[];
   /** Per Abstimmung entfernt: Sie können nicht wieder beitreten, bis jemand sie zulässt. */
   removed: { id: string; name: string }[];
 }

@@ -157,9 +157,9 @@ export class PushService {
     return r === 'gone' ? 'failed' : r;
   }
 
-  /** Einladung an einen Tisch. Nur für den Server selbst: Wer wen wie oft einladen darf, prüft friends.ts. */
-  invite(id: string, note: PushNote, subject: string): Promise<'sent' | 'gone' | 'failed'> {
-    return this.deliver(id, note, subject, { ttl: 1800, topic: `dke${note.code}` });
+  /** Einladung an einen Tisch oder Hinweis zum Konto. Nur für den Server selbst: Wer wen wie oft einladen darf, prüft friends.ts. */
+  invite(id: string, note: PushNote, subject: string, ttl = 1800): Promise<'sent' | 'gone' | 'failed'> {
+    return this.deliver(id, note, subject, { ttl, topic: `dke${note.code}` });
   }
 
   private async deliver(id: string, note: PushNote, subject: string, o: { ttl: number; topic: string }): Promise<'sent' | 'gone' | 'failed'> {

@@ -229,7 +229,7 @@ async function adminLogin(req: Request, env: Env): Promise<Response> {
 function limitBucket(req: Request, url: URL, env: Env): { limiter: RateLimit; bucket: string } | null {
   const p = url.pathname;
   if (req.method === 'OPTIONS' || (req.method === 'GET' && !p.startsWith('/room/'))) return null;
-  if (p === '/liga/konto-neu' || p === '/konto-loeschen' || p === '/admin-login' || p === '/beta-login') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'login' } : null;
+  if (p === '/liga/konto-neu' || p === '/liga/code-anfragen' || p === '/konto-loeschen' || p === '/admin-login' || p === '/beta-login') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'login' } : null;
   if (p === '/feedback') return env.LOGIN_LIMITER ? { limiter: env.LOGIN_LIMITER, bucket: 'feedback' } : null;
   const bucket = p.startsWith('/room/') ? 'room' : p.startsWith('/liga/') ? 'liga' : p.startsWith('/push/') ? 'push' : p === '/errors' || p === '/stats' ? 'report' : null;
   return bucket && env.LIMITER ? { limiter: env.LIMITER, bucket } : null;

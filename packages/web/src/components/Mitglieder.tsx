@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { type MemberList, type MyTable, removalVotes } from '../stammtisch';
 import { Select } from './Field';
+import { LostCodeVote } from './NewCode';
 
 type Asking = { kind: 'remove'; id: string; name: string } | { kind: 'owner' } | { kind: 'leave' } | null;
 
@@ -95,6 +96,7 @@ export function Mitglieder({ call, table, me, onChange, onLeft }: { call: <T>(op
                 )}
               </div>
             )}
+            {m.lost && <LostCodeVote member={m} lost={m.lost} mine={m.id === me} nameOf={nameOf} me={me} busy={busy} act={act} />}
             {asking?.kind === 'remove' && asking.id === m.id && (
               <div className="ask" role="group" aria-label={`${m.name} entfernen`}>
                 <p className="small">

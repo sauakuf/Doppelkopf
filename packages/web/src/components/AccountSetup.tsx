@@ -6,18 +6,22 @@ import { initErfolge } from '../erfolge-log';
 import { serverBase } from '../error-report';
 import { useFlash } from '../hooks';
 import { type Audience, DEFAULT_LOOK, bestFirst, showcase } from '../profile';
+import { pendingCode, withdrawCode } from '../new-code';
 import { ownProfile, ownedCards, startProfile } from '../profile-store';
 import { PrivacyLink } from './AccountPrivacy';
 import { AUDIENCE_TEXT, Choices, EmblemPick } from './Choices';
+import { CodePending, CodeRequest } from './NewCode';
 import { PushSettings, SyncSettings } from './SettingsParts';
 import { TextShareButton } from './Share';
 
 /** `intro`: Erklärung, wenn es nicht um die Rangliste geht. `onDone` kommt nach dem Anmelden, bei neuen Konten nach der letzten Seite. `emblem` false: Das Wappen wählt man schon daneben. */
 export function AccountSetup({ serverUrl, suggestedName, onDone, intro, emblem = true }: { serverUrl: string; suggestedName: string; onDone: (a: Account) => void; intro?: string; emblem?: boolean }) {
   const [fresh, setFresh] = useState<Account | null>(null);
+  /** Kein neues Konto, sondern ein neuer Code für ein altes. */
+  const [renewed, setRenewed] = useState(false);
   const [page, setPage] = useState<'code' | 'mehr'>('code');
-  if (!fresh) return <Start serverUrl={serverUrl} suggestedName={suggestedName} onLogin={onDone} onCreated={setFresh} intro={intro} pickEmblem={emblem} />;
-  if (page === 'code') return <SaveCode key="code" account={fresh} onNext={() => setPage('mehr')} />;
+  if (!fresh) return <Start serverUrl={serverUrl} suggestedName={suggestedName} onLogin={onDone} onCreated={setFresh} onRenewed={(a) => (setRenewed(true), setFresh(a))} intro={intro} pickEmblem={emblem} />;
+  if (page === 'code') return <SaveCode key="code" account={fresh} renewed={renewed} onNext={() => (renewed ? onDone(fresh) : setPage('mehr'))} />;
   return <Extras key="mehr" account={fresh} onDone={() => onDone(fresh)} />;
 }
 
@@ -27,7 +31,7 @@ const isOwnServer = (url: string) => {
   return !!own && normServer(own) === normServer(url);
 };
 
-function Start({ serverUrl, suggestedName, onLogin, onCreated, intro, pickEmblem }: { serverUrl: string; suggestedName: string; onLogin: (a: Account) => void; onCreated: (a: Account) => void; intro?: string; pickEmblem: boolean }) {
+function Start({ serverUrl, suggestedName, onLogin, onCreated, onRenewed, intro, pickEmblem }: { serverUrl: string; suggestedName: string; onLogin: (a: Account) => void; onCreated: (a: Account) => void; onRenewed: (a: Account) => void; intro?: string; pickEmblem: boolean }) {
   const [name, setName] = useState(suggestedName);
   const [audience, setAudience] = useState<Audience>(DEFAULT_LOOK.audience);
   const [cards] = useState(() => bestFirst(ownedCards(initErfolge().data)));
@@ -35,6 +39,7 @@ function Start({ serverUrl, suggestedName, onLogin, onCreated, intro, pickEmblem
   const emblem = picked ?? showcase(cards, ownProfile().look).emblem?.id ?? null;
   const withProfile = isOwnServer(serverUrl);
   const [code, setCode] = useState('');
+  const [pending, setPending] = useState(() => pendingCode(serverUrl));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<void>) => {
@@ -56,6 +61,7 @@ function Start({ serverUrl, suggestedName, onLogin, onCreated, intro, pickEmblem
   };
   return (
     <div className="league-setup">
+      {pending && <CodePending pending={pending} onDone={onRenewed} onGone={() => setPending(null)} />}
       <p className="small">
         {intro ??
           'Für die Online-Rangliste brauchst du ein Spielerkonto. Es hat kein Passwort: Du bekommst einen Anmeldecode, mit dem du dich auch auf anderen Geräten anmeldest. Gewertet werden beendete Spiele an Server-Tischen („Server spielt“).'}
@@ -84,10 +90,18 @@ function Start({ serverUrl, suggestedName, onLogin, onCreated, intro, pickEmblem
       <h3 className="sub">Schon ein Konto?</h3>
       <div className="row">
         <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Anmeldecode, z. B. ABCD-EFGH-…" aria-label="Anmeldecode" autoCapitalize="characters" />
-        <button disabled={busy || code.trim().length < 8} onClick={() => void run(async () => onLogin(await login(serverUrl, code)))}>
+        <button disabled={busy || code.trim().length < 8} onClick={() =>
+            void run(async () => {
+              const a = await login(serverUrl, code);
+              // Der Code ist wieder da, die Anfrage hat sich erledigt.
+              if (pending) void withdrawCode(pending).catch(() => undefined);
+              onLogin(a);
+            })
+          }>
           Anmelden
         </button>
       </div>
+      {!pending && <CodeRequest serverUrl={serverUrl} onAsked={setPending} />}
       {error && (
         <p className="small error" role="alert">
           {error}
@@ -115,7 +129,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function SaveCode({ account, onNext }: { account: Account; onNext: () => void }) {
+function SaveCode({ account, renewed, onNext }: { account: Account; renewed: boolean; onNext: () => void }) {
   const [copied, setCopied] = useFlash(2500);
   const copy = () =>
     navigator.clipboard
@@ -127,7 +141,7 @@ function SaveCode({ account, onNext }: { account: Account; onNext: () => void })
   return (
     <Page title="Sichere deinen Anmeldecode">
       <p>
-        Dein Konto „{account.name}“ ist angelegt. Ein Passwort gibt es nicht: Nur mit diesem Code kommst du auf einem anderen Gerät hinein, oder wenn die App hier gelöscht wird.
+        {renewed ? `Du bist wieder als „${account.name}“ angemeldet. Dein alter Code gilt nicht mehr.` : `Dein Konto „${account.name}“ ist angelegt.`} Ein Passwort gibt es nicht: Nur mit diesem Code kommst du auf einem anderen Gerät hinein, oder wenn die App hier gelöscht wird.
       </p>
       <code className="account-code">{account.secret}</code>
       <div className="row">

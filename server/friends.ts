@@ -30,8 +30,8 @@ const DEVICES = 10;
 export interface InvitePush {
   /** Abo des Geräts anmelden und seine Nummer liefern (null: kein gültiges Abo). */
   register(sub: unknown): Promise<string | null>;
-  /** Meldung an ein Gerät. `gone`: Das Abo gibt es nicht mehr. */
-  send(id: string, note: PushNote): Promise<'sent' | 'gone' | 'failed'>;
+  /** Meldung an ein Gerät. `gone`: Das Abo gibt es nicht mehr. `ttlSec`: So lange stellt der Push-Dienst sie noch zu. */
+  send(id: string, note: PushNote, ttlSec?: number): Promise<'sent' | 'gone' | 'failed'>;
 }
 
 export interface Friend {

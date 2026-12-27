@@ -34,7 +34,7 @@ function operatorBlock(o: Operator): string {
 
 /** Was eine Löschung entfernt und was bleibt (auf beiden Seiten gleich). */
 const DELETED = `<ul>
-<li><b>Gelöscht werden sofort:</b> Kontoname und Anmeldecode, Rangpunkte mit Verlauf, Ergebnisse beim Blatt des Tages, Erfolge, Spielerprofil mit Statistik, gespeicherte Blätter und Einstellungen auf dem Server, Freundschaften, Anfragen und Einladungen, Mitgliedschaften in Gruppen und Stammtischen, Anmeldungen zu Turnieren, die noch nicht begonnen haben.</li>
+<li><b>Gelöscht werden sofort:</b> Kontoname und Anmeldecode, Rangpunkte mit Verlauf, Ergebnisse beim Blatt des Tages, Erfolge, Spielerprofil mit Statistik, gespeicherte Blätter und Einstellungen auf dem Server, Freundschaften, Anfragen und Einladungen, Mitgliedschaften in Gruppen und Stammtischen, Anfragen nach einem neuen Anmeldecode, Anmeldungen zu Turnieren, die noch nicht begonnen haben.</li>
 <li><b>Gruppen, die dir gehören,</b> gehen an das Mitglied über, das am längsten dabei ist. Ohne weitere Mitglieder werden sie mit allen Runden gelöscht.</li>
 <li><b>Ohne Namen bleiben:</b> die Punkte gemeinsamer Stammtisch-Runden und Turniere, damit Statistik und Tabelle der anderen stimmen. Dort steht dann „Gelöschtes Konto“. Ebenso bleibt der Text von Meldungen und Wünschen, die du uns geschickt hast.</li>
 <li><b>Auf deinem Gerät bleiben</b> Einstellungen, Spiele und Statistik, bis du sie dort löschst.</li>
@@ -79,6 +79,7 @@ ${operatorBlock(o)}
 <p>Ein Spielerkonto braucht weder E-Mail-Adresse noch Passwort. Wir speichern:</p>
 <ul>
 <li>deinen selbst gewählten Namen, eine zufällige Konto-Nummer, den Zeitpunkt der Anlage und den Anmeldecode als Prüfwert (Hash),</li>
+<li><b>Verlorener Anmeldecode:</b> Fragst du über deinen Stammtisch einen neuen an, speichern wir Konto, Stammtisch, Zeitpunkt, eine Kennzahl, einen Prüfwert für das anfragende Gerät (ohne Angaben zum Gerät), wer zugestimmt hat und das Ergebnis. Die Mitglieder sehen, dass du einen neuen Code brauchst und wer zugestimmt hat, den Code selbst nie. Geräte, auf denen das Konto noch angemeldet ist, bekommen einen Hinweis und können ablehnen. Anfragen gelten 14 Tage und werden gelöscht, sobald sie seit 30 Tagen erledigt sind und jemand eine neue stellt,</li>
 <li><b>Ranglisten:</b> Rangpunkte, Zahl der gewerteten Runden und Verlauf; dein Ergebnis beim Blatt des Tages,</li>
 <li><b>Gruppen und Stammtische:</b> Mitgliedschaft, Startwert, Stimme zum Saisonende und zum Entfernen von Mitgliedern, ob du entfernt wurdest, wer gerade am Tisch ist, und die Punkte jeder dort gespielten Runde mit den Namen aller Teilnehmer, auch von Gästen ohne Konto, dazu für die Bestenliste je Runde Soli, das beste einzelne Spiel und wer mit wem gewonnen hat,</li>
 <li><b>Turniere:</b> Name des Turniers, Teilnehmer mit Setzliste, Regeln, wer in welcher Runde an welchem Tisch saß und die Punkte,</li>
@@ -109,7 +110,7 @@ ${DELETED}
 <h2>11. Benachrichtigungen (standardmäßig aus)</h2>
 <ul>
 <li><b>Apps:</b> Die Meldungen erzeugt die App selbst auf deinem Gerät.</li>
-<li><b>Browser:</b> Dein Browser erzeugt ein Abo bei seinem Push-Dienst (Google bei Chrome, Mozilla bei Firefox, Apple bei Safari). Wir speichern die Adresse des Abos, zwei technische Schlüssel, die Zeitpunkte der Anmeldung und der letzten Meldung und, für Einladungen von Freunden, zu welchem Konto das Gerät gehört. Meldungen enthalten höchstens Tischcode, Spiel und den Namen dessen, der einlädt, und gehen verschlüsselt an den Push-Dienst.</li>
+<li><b>Browser:</b> Dein Browser erzeugt ein Abo bei seinem Push-Dienst (Google bei Chrome, Mozilla bei Firefox, Apple bei Safari). Wir speichern die Adresse des Abos, zwei technische Schlüssel, die Zeitpunkte der Anmeldung und der letzten Meldung und, für Einladungen von Freunden, zu welchem Konto das Gerät gehört. Meldungen enthalten höchstens Tischcode, Spiel und den Namen dessen, der einlädt, oder den Hinweis, dass jemand einen neuen Anmeldecode für dein Konto möchte, und gehen verschlüsselt an den Push-Dienst.</li>
 </ul>
 <p>Das Abo wird gelöscht, sobald du Benachrichtigungen ausschaltest oder der Push-Dienst es als ungültig meldet. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du durch Ausschalten widerrufst.</p>
 
@@ -165,6 +166,7 @@ ${error ? `<p class="err" role="alert">${esc(error.text)}</p>` : ''}
 <button>Konto löschen</button></form>
 <p>Den Anmeldecode zeigt die App unter Statistik → Rangliste → Online → „Anmeldecode zeigen“. Bist du dort noch angemeldet, geht es auch ohne Code: Zahnrad → Einstellungen → Datenschutz.</p>
 ${o.OPERATOR_EMAIL ? `<p>Code verloren und nirgends mehr angemeldet? Schreib mit deinem Kontonamen an ${mail(o)}.</p>` : ''}
+<p>Bist du in einem Stammtisch, können dir dessen Mitglieder einen neuen Code freigeben: in der App dort, wo du dich anmeldest, unter „Anmeldecode verloren?“.</p>
 <h2>Was passiert mit den Daten?</h2>${DELETED}
 <p><a href="/datenschutz">Zur Datenschutzerklärung</a></p>`,
   );

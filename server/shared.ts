@@ -24,6 +24,9 @@ export function randomCode(n: number): string {
   return [...b].map((x) => ABC[x % ABC.length]).join('');
 }
 
+/** Code aus einem SHA-256-Wert (Hex): derselbe Wert ergibt immer denselben Code. */
+export const codeFrom = (hex: string, n: number): string => Array.from({ length: n }, (_, i) => ABC[parseInt(hex.slice(i * 3, i * 3 + 3), 16) % ABC.length]).join('');
+
 /** Die Apps kommen von einem anderen Ursprung: Jeder darf die Antwort lesen. */
 export const CORS = { 'access-control-allow-origin': '*' };
 

@@ -1,11 +1,12 @@
 /** Freunde einladen und verwalten, dazu die Einladung, die in der offenen App erscheint. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Account, loadAccount } from '../account';
 import { type Friend, type FriendsList, type Inbox, type InviteTable, ask, closeInvite, inviteLine, loadInbox } from '../friends';
 import { loadOnline } from '../online-choice';
 import { type TableLink, parseTableLink } from '../table-link';
 import { Dialog } from './Dialog';
 import { AccountSetup } from './AccountSetup';
+import { NewCodeWarning } from './NewCode';
 import { OtherProfile } from './Profile';
 import { PushSettings } from './SettingsParts';
 
@@ -180,6 +181,8 @@ const POLL_MS = 2 * 60_000;
 export function InviteBar({ busy, onJoin }: { busy: boolean; onJoin: (link: TableLink) => void }) {
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [tapped, setTapped] = useState(false);
+  /** Der weggetippte Hinweis auf eine Anfrage nach einem neuen Anmeldecode; beim nächsten Start der App kommt er wieder. */
+  const later = useRef(0);
   useEffect(() => {
     if (busy) return;
     setTapped(false);
@@ -187,7 +190,7 @@ export function InviteBar({ busy, onJoin }: { busy: boolean; onJoin: (link: Tabl
     const load = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < 10_000) return;
       last = Date.now();
-      void loadInbox().then(setInbox);
+      void loadInbox().then((x) => setInbox(x?.newCode && x.newCode.t === later.current ? { ...x, newCode: null } : x));
     };
     load();
     const t = setInterval(load, POLL_MS);
@@ -218,6 +221,11 @@ export function InviteBar({ busy, onJoin }: { busy: boolean; onJoin: (link: Tabl
         <button onClick={() => setTapped(false)}>Verstanden</button>
       </div>
     ) : null;
+  const warning = inbox?.newCode;
+  if (warning) return <NewCodeWarning key={warning.t} warning={warning} onClose={() => {
+    later.current = warning.t;
+    setInbox((x) => x && { ...x, newCode: null });
+  }} />;
   const i = inbox?.invites[0];
   if (!i) return null;
   const done = () => {
