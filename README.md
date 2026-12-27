@@ -210,6 +210,8 @@ die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
 - Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus)
 - Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespieltem Umlauf, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung. Ein Pflichtsolo zählt als Spiel der Runde, danach gibt derselbe noch einmal
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
+- Ansagefristen bei Hochzeit (aus; `hochzeitShiftsFromFirst`): Jeder Findungsstich verschiebt die Fristen um eine Karte, auch
+  der erste (1, 2 oder 3 Karten). Aus gilt TSR 6.4.2: 0, 1 oder 2 Karten.
 - Sonderpunkte je „aus“, „ohne Soli“ oder „alle“: Doppelkopf (alle), Karlchen, Karlchen gefangen,
   Fuchs gefangen, Fuchs am Schwanz (jeweils ohne Soli)
 - Bonn spezial (aus; `bonnSpezial`): Macht die zweite gespielte Pik Dame ihren Stich, spielt ihr Spieler ab da allein als Re

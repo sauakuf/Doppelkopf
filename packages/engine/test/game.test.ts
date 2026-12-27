@@ -7,6 +7,8 @@ import {
   dealHands,
   legalAnnouncements,
   type GameConfig,
+  type GameState,
+  type RuleSet,
 } from '../src/index.js';
 import { act, autoPlay, declareAll, handsWith, playId } from './helpers.js';
 
@@ -128,6 +130,41 @@ describe('Hochzeit', () => {
     expect(s.parties).toEqual(['kontra', 're', 're', 'kontra']);
     expect(legalAnnouncements(s, 0)).toContain('re-kontra');
     expect(autoPlay(s).result!.scoring).toBe('normal');
+  });
+
+  it('Hausregel: Auch ein Findungsstich im ersten Stich verschiebt die Ansagefristen', () => {
+    const found = (rules: Partial<RuleSet>) => {
+      const c = cfg();
+      let s = declareAll(createGame({ ...c, rules: { ...c.rules, ...rules } }, handsWith({ 1: 'kreuz-D-1 kreuz-D-2 karo-9-1', 2: 'herz-10-1' })), { 1: { type: 'hochzeit' } });
+      s = playId(playId(s, 'karo-9-1'), 'herz-10-1');
+      s = autoPlay(s, (x) => x.tricks.length === 1);
+      expect(s.contract).toMatchObject({ clarifiedAtTrick: 1, partner: 2 });
+      return s;
+    };
+    const atCards = (s: GameState, n: number) => legalAnnouncements(autoPlay(s, (x) => x.hands[1]!.length === n), 1);
+    const all = ['re-kontra', 'keine90', 'keine60', 'keine30', 'schwarz'];
+    const normal = found({});
+    expect(atCards(normal, 11)).toEqual(all);
+    expect(atCards(normal, 10)).toEqual([]);
+    const house = found({ hochzeitShiftsFromFirst: true });
+    expect(atCards(house, 10)).toEqual(all);
+    expect(atCards(house, 9)).toEqual([]);
+    // Eine Ansage mit 10 Karten ist damit rechtzeitig und keine Erwiderung.
+    const ten = autoPlay(house, (x) => x.hands[1]!.length === 10);
+    const said = act(ten, { type: 'announce', seat: 1, level: 're-kontra' });
+    expect(said.announcements[0]).toMatchObject({ handSize: 10, reply: false });
+    // Die Absagen verschieben sich mit: „keine 90“ geht noch mit 9 Karten.
+    expect(atCards(said, 9)).toContain('keine90');
+    expect(atCards(said, 8)).toEqual([]);
+  });
+
+  it('Hausregel: Klärt sich die Hochzeit erst im dritten Stich, verschieben sich die Fristen um 3 Karten', () => {
+    const c = cfg();
+    let s = declareAll(createGame({ ...c, rules: { ...c.rules, hochzeitShiftsFromFirst: true } }, handsWith({ 1: 'herz-10-1 herz-10-2 kreuz-D-1 kreuz-D-2' })), { 1: { type: 'hochzeit' } });
+    for (const id of ['herz-10-1', 'herz-10-2', 'kreuz-D-1']) s = autoPlay(playId(s, id), (x) => x.currentTrick!.plays.length === 0);
+    expect(s.contract).toMatchObject({ clarifiedAtTrick: 3 });
+    expect(legalAnnouncements(autoPlay(s, (x) => x.hands[1]!.length === 8), 1)).toContain('re-kontra');
+    expect(legalAnnouncements(autoPlay(s, (x) => x.hands[1]!.length === 7), 1)).toEqual([]);
   });
 
   it('Ohne Partner nach drei Stichen spielt der Hochzeiter allein (wie Solo)', () => {

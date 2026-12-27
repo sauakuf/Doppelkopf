@@ -625,10 +625,11 @@ function clarifyHochzeit(s: GameState, winner: Seat): void {
 // An- und Absagen (TSR 6)
 // ---------------------------------------------------------------------------
 
-/** Verschiebung der Fristen bei einer Hochzeit (TSR 6.4.2). */
+/** Verschiebung der Fristen bei einer Hochzeit (TSR 6.4.2); als Hausregel zählt auch ein Klärungsstich im ersten Stich. */
 function deadlineShift(state: GameState): number {
   const c = state.contract;
-  return c?.type === 'hochzeit' && c.clarifiedAtTrick !== null ? c.clarifiedAtTrick - 1 : 0;
+  if (c?.type !== 'hochzeit' || c.clarifiedAtTrick === null) return 0;
+  return state.config.rules.hochzeitShiftsFromFirst ? c.clarifiedAtTrick : c.clarifiedAtTrick - 1;
 }
 
 /**
