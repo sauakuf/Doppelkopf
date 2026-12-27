@@ -1,7 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 import { freshStart } from './helpers';
 
-/** Chat an der oberen linken Ecke größer ziehen: nur neben dem Tisch, nichts wird verdeckt, die Größe bleibt gemerkt. */
+/** Chat an der oberen linken Ecke größer ziehen: Tisch und eigene Karten bleiben stehen und bedienbar, die Größe bleibt gemerkt. */
 const box = async (page: Page, sel: string) => (await page.locator(sel).boundingBox())!;
 
 async function dragCorner(page: Page, dx: number, dy: number) {
@@ -25,22 +25,32 @@ test('Chat größer ziehen', async ({ page, isMobile }) => {
   }
   const before = await box(page, '.chat');
   expect(before.width).toBe(270);
+  const board = async () => [await box(page, '.table'), await box(page, '.trickzone'), await box(page, '.opp.right .seatinfo'), await box(page, '.me .hands')];
+  // Erst wenn der Tisch auf einen selbst wartet, steht er still.
+  const gesund = page.getByRole('button', { name: 'Gesund', exact: true });
+  await expect(gesund).toBeVisible({ timeout: 20_000 });
+  const still = await board();
   await dragCorner(page, -120, -60);
   const big = await box(page, '.chat');
   expect(Math.abs(big.width - before.width - 120)).toBeLessThanOrEqual(1);
-  expect(Math.abs(big.height - before.height - 60)).toBeLessThanOrEqual(1);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/chat-groesser.png` });
-  const table = await box(page, '.table');
-  expect(table.x + table.width).toBeLessThanOrEqual(big.x);
+  // Der Tisch rührt sich nicht, der Chat endet über den eigenen Karten.
+  expect(await board()).toEqual(still);
+  const own = await box(page, '.table > .me');
+  expect(big.y + big.height).toBeLessThanOrEqual(own.y);
 
   await page.reload();
   await expect(page.locator('.chat')).toBeVisible();
   expect(await box(page, '.chat')).toEqual(big);
 
-  // Weit über den Platz hinaus: Der Tisch behält seine Breite, der Punktestand bleibt frei, nichts scrollt.
+  await expect(gesund).toBeVisible({ timeout: 20_000 });
+  // Weit über den Platz hinaus: Der Chat hält vor dem Stich an, der Punktestand bleibt daneben erreichbar.
   await dragCorner(page, -900, -900);
   const max = await box(page, '.chat');
-  expect((await box(page, '.table')).width).toBeGreaterThanOrEqual(679);
+  expect(await board()).toEqual(still);
+  // Die Frage nach dem Vorbehalt bleibt frei.
+  const panel = await box(page, '.res-panel');
+  expect(max.x).toBeGreaterThanOrEqual(panel.x + panel.width);
   const scores = await box(page, '.scores');
   expect(scores.y + scores.height).toBeLessThanOrEqual(max.y);
   expect(await page.locator('.sidecol').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);

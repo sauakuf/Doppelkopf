@@ -31,7 +31,7 @@ import { bottomSeat, cardSrc, myPlayer, nameOf } from '../table-info';
 import { revealedSchweine, useAnnounceBanner, useReminder, useTableSounds, useVibration } from '../hooks';
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
-import { Chat } from './Chat';
+import { Chat, DialogChat } from './Chat';
 import { Reservations } from './Reservations';
 import { ReservationSummary, useReservationSummary } from './ReservationSummary';
 import { AfterRound } from './AfterRound';
@@ -131,6 +131,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const [quitAsk, setQuitAsk] = useState(false);
   const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
   const [reportOpen, setReportOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  // Abrechnung, Endstand und Abstimmung verdecken den Chat am Tisch: Dort steht er deshalb noch einmal.
+  const dialogChat = <DialogChat table={table} draft={draft} onDraft={setDraft} />;
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
@@ -564,7 +567,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           <Scores table={table} myParty={myParty} tutorial={!!tutorial}>
             {tutorial?.hint && !hintInMiddle && <div className="hint side">{tutorial.hint}</div>}
           </Scores>
-          {!tutorial && <Chat table={table} />}
+          {!tutorial && <Chat table={table} draft={draft} onDraft={setDraft} />}
         </div>
       </main>}
 
@@ -583,6 +586,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           canSave={!tutorial && !daily?.saved && !spectator}
           counts={!tutorial && !daily && !table.session.replay && !spectator}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
+          chat={dialogChat}
           below={elsewhere && <AfterRound folded onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>}
         />
       )}
@@ -605,9 +609,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           waiting={ctl.voteWaiting}
           onVote={vote}
           onWithdraw={withdraw}
+          chat={dialogChat}
         />
       )}
-      {!resting && table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
+      {!resting && table.session.finished && resultShown && <Final table={table} chat={dialogChat} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog

@@ -14,6 +14,7 @@ import {
   dealsToFullRound,
 } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
+import { isChatting } from './Chat';
 import { useBroad } from '../hooks';
 import { isSpectator } from '../table-logic';
 import { bonnLabel, itemLabel, partyLabel } from '../labels';
@@ -65,6 +66,8 @@ export interface ResultViewProps {
   extra?: React.ReactNode;
   /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */
   below?: React.ReactNode;
+  /** Tischchat, solange die Abrechnung ihn am Tisch verdeckt. */
+  chat?: React.ReactNode;
   /** Das ganze Spiel, für das Replay mit offenen Karten. */
   game?: GameState | null;
   /** Das Spiel zählt für die Genauigkeit in der Statistik. */
@@ -74,7 +77,7 @@ export interface ResultViewProps {
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, below, game, counts, replayOnTop }: ResultViewProps) {
+export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, below, chat, game, counts, replayOnTop }: ResultViewProps) {
   // Zählt mit, damit das Replay über dem Bericht bei jedem Klick auf einen Tipp neu an dessen Stelle beginnt.
   const [replay, countReplay] = useState(0);
   const setReplay = (on: boolean) => countReplay((n) => (on ? n + 1 : 0));
@@ -84,6 +87,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   const [startStep, setStartStep] = useState<number | undefined>(undefined);
   const [autoPause, setAutoPause] = useState(false);
   const [details, setDetails] = useState(false);
+  const [chatting] = useState(() => !!chat && isChatting());
   const askReview = () => {
     if (!game) return;
     setReview(null);
@@ -289,9 +293,10 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
       }}
     />
   );
+  // Wer beim Aufgehen gerade im Chat schreibt, schreibt dort weiter, statt mit der Eingabetaste weiterzuschalten.
   // Mit dem Replay oben soll der Dialog dort beginnen, nicht beim Knopf.
   const nextButton = (
-    <button className="primary" autoFocus={!replayOnTop} onClick={onClose}>
+    <button className="primary" autoFocus={!replayOnTop && !chatting} onClick={onClose}>
       {button}
     </button>
   );
@@ -307,9 +312,13 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
             {!satOut && items}
           </section>
           {satOut ? (
-            <section aria-label="Wertung">{items}</section>
+            <section aria-label="Wertung">
+              {chat}
+              {items}
+            </section>
           ) : (
             <section aria-label="Besser spielen">
+              {chat}
               {review !== undefined && <h3>Was hätte ich besser spielen können?</h3>}
               {askButton}
               {tips}
@@ -372,6 +381,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
           {accuracyLine}
         </>
       )}
+      {chat}
       {note && <p className="small">{note}</p>}
       <div className="row end">
         {extra}
@@ -382,7 +392,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   );
 }
 
-export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts, below }: { table: Table; below?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts, below, chat }: { table: Table; below?: React.ReactNode; chat?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const nextDeal = useDealWord() === 'Spiel' ? 'Nächstes Spiel' : 'Nächste Runde';
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
@@ -403,6 +413,7 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
       game={g}
       counts={counts}
       below={below}
+      chat={chat}
       note={ask + (info.next ? `${nextDeal}: ${info.next}` : '') || null}
       button={button ?? (info.next || table.session.endAfterDeals == null ? nextDeal : 'Zum Endstand')}
       onClose={onNext}
@@ -476,7 +487,7 @@ export function LastReport({ table, onClose }: { table: Table; onClose: () => vo
 }
 
 /** Endstand. Am Computer in die Breite, sobald es mehr als ein Spiel zu zeigen gibt (`FinalBroad`). */
-export function Final({ table, onRestart, onMore, below }: { table: Table; /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */ below?: React.ReactNode; onRestart: () => void; onMore?: (rounds: number) => void }) {
+export function Final({ table, onRestart, onMore, below, chat }: { table: Table; chat?: React.ReactNode; /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */ below?: React.ReactNode; onRestart: () => void; onMore?: (rounds: number) => void }) {
   const [stats, setStats] = useState<null | 'runde' | 'staerke'>(null);
   const [evening, setEvening] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -522,6 +533,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
           table={table}
           extra={
             <>
+              {chat}
               {!isSpectator(table) && <FinalAccuracy session={s} me={myPlayer(table)} folded />}
               {(!onMore || atTurnier) && !isSpectator(table) && <NeueErfolgeButton />}
               {strength}
@@ -563,6 +575,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
           </li>
         ))}
       </ol>
+      {chat}
       {!isSpectator(table) && <FinalAccuracy session={s} me={myPlayer(table)} />}
       {hasEvening(s) && (
         <button className="evening-open" onClick={() => setEvening(true)}>
