@@ -272,6 +272,9 @@ export class HostRoom {
         case 'close':
           if (!this.started && this.stammtisch?.close(this.players[player]!, !!m.on)) this.sendLobby();
           return;
+        case 'switch':
+          if (!this.started && this.stammtisch?.switch(this.players[player]!, m.what, !!m.on)) this.lobbyChanged();
+          return;
         case 'again':
           this.renew?.();
           return;
