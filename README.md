@@ -681,6 +681,10 @@ Dieselbe Prüfung läuft von selbst, wenn nach einem eigenen Zug kein neuer Stan
 kommt: Eine Verbindung kann tot sein, ohne dass das Gerät es merkt. Der Gastgeber erneuert seine Verbindung zum Server
 (`HostEndpoint.refresh`, gleicher Schlüssel) und schickt allen den Stand noch einmal.
 
+Auch Chatnachrichten gehen nicht still verloren: Eine eigene Nachricht steht als „wird gesendet“ im Chat, bis der Tisch sie bestätigt
+(`chatPending` in `useClientGame.ts`), und geht nach dem Neuverbinden noch einmal hinaus. Nach 10 Sekunden steht „Noch einmal senden“ dabei.
+Doppelte erkennt der Tisch am Kennzeichen `n`. Die Nummer einer Chatzeile ist die Uhrzeit, damit sie nach einem Neustart des Servers weiter steigt.
+
 ## Benachrichtigungen (online, standardmäßig aus)
 
 Einstellungen → „Benachrichtigungen (online)“. Gemeldet wird, wenn man am Online-Tisch gebraucht wird

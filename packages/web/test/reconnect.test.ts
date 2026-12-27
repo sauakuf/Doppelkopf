@@ -252,8 +252,8 @@ describe('Tischchat', () => {
     room.chat(0, 'Servus');
     expect(seen).toEqual(['1:Hallo Till', '0:Servus']);
     expect(got.filter((m) => m.t === 'chat')).toEqual([
-      { t: 'chat', lines: [{ id: 1, player: 1, text: 'Hallo Till' }] },
-      { t: 'chat', lines: [{ id: 2, player: 0, text: 'Servus' }] },
+      { t: 'chat', lines: [{ id: expect.any(Number), player: 1, text: 'Hallo Till' }] },
+      { t: 'chat', lines: [{ id: expect.any(Number), player: 0, text: 'Servus' }] },
     ]);
     for (let i = 0; i < 10; i++) room.chat(0, `x${i}`, Date.now() + 60_000);
     expect(seen.filter((x) => x.startsWith('0:x'))).toHaveLength(5);

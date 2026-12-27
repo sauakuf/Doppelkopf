@@ -223,8 +223,8 @@ export type ToHost =
   | { t: 'levelvote'; target: number; level?: BotLevel; yes: boolean }
   /** Schnell-Emoji, erscheint kurz neben dem eigenen Namen. */
   | { t: 'emoji'; e: string }
-  /** Chatnachricht an den Tisch. */
-  | { t: 'chat'; text: string }
+  /** Chatnachricht an den Tisch. `n`: Kennzeichen des Absenders, kommt in der Chatzeile zurück und verhindert doppelte beim Nachschicken. */
+  | { t: 'chat'; text: string; n?: string }
   /** Nur am Server-Tisch, von Teilnehmer 0 (am Stammtisch und im Turnier von jedem, dort gelten die gespeicherten Einstellungen). `seats`: Teilnehmer am Tisch (Doppelkopf 4–7), freie Plätze bekommen Computer. */
   | { t: 'start'; seats?: number; rounds: number; level: BotLevel; winChance?: number[]; moveTime?: number; style?: BotStyle; rules?: unknown; tips?: number[]; variant?: string };
 
@@ -259,6 +259,8 @@ export interface ChatMsg {
   id: number;
   player: number;
   text: string;
+  /** Kennzeichen des Absenders (fehlt bei älteren Gastgebern). */
+  n?: string;
 }
 
 /** Höchstlänge einer Chatnachricht. */

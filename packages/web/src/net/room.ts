@@ -309,7 +309,7 @@ export class HostRoom {
         case 'emoji':
           return this.emoji(player, String(m.e ?? ''));
         case 'chat':
-          return this.chat(player, m.text);
+          return void this.chat(player, m.text, Date.now(), m.n);
         case 'botvote':
           return this.botVoteFrom(player, Number(m.target), !!m.yes);
         case 'joinvote':
@@ -1216,17 +1216,28 @@ export class HostRoom {
   private chatTimes = new Map<number, number[]>();
   private chatSubs: ((line: ChatMsg) => void)[] = [];
 
-  /** Chatnachricht an alle (bereinigt; höchstens fünf in zehn Sekunden je Teilnehmer). */
-  chat(player: number, raw: unknown, now = Date.now()) {
+  /** Chatnachricht an alle (bereinigt; höchstens fünf in zehn Sekunden je Teilnehmer). Liefert, ob sie im Chat steht. */
+  chat(player: number, raw: unknown, now = Date.now(), n?: unknown): boolean {
     const text = cleanChat(raw);
-    if (!text || !this.players[player]) return;
+    if (!text || !this.players[player]) return false;
+    const mark = typeof n === 'string' && n ? n.slice(0, 40) : undefined;
+    // Nachgeschickt, obwohl sie schon da war: nur dem Absender noch einmal bestätigen.
+    const known = mark && this.chatLog.find((l) => l.player === player && l.n === mark);
+    if (known) {
+      this.players[player]!.link?.send({ t: 'chat', lines: [known] } satisfies ToClient);
+      return true;
+    }
     const recent = (this.chatTimes.get(player) ?? []).filter((t) => now - t < 10_000);
-    if (recent.length >= 5) return;
+    if (recent.length >= 5) return false;
     this.chatTimes.set(player, [...recent, now]);
-    const line: ChatMsg = { id: ++this.chatId, player, text };
+    // Die Uhrzeit als Nummer: Nach einem Neustart des Servers ist der Chat hier leer, die Geräte kennen aber die alten
+    // Zeilen noch. Finge die Zählung wieder bei 1 an, hielten sie neue Nachrichten für doppelte und zeigten sie nicht.
+    this.chatId = Math.max(this.chatId + 1, now);
+    const line: ChatMsg = { id: this.chatId, player, text, ...(mark ? { n: mark } : {}) };
     this.chatLog = [...this.chatLog, line].slice(-50);
     this.broadcast({ t: 'chat', lines: [line] });
     this.chatSubs.forEach((f) => f(line));
+    return true;
   }
 
   /** Für die eigene Anzeige des Gastgebers. Liefert eine Abmeldung. */
