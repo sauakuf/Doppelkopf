@@ -270,7 +270,7 @@ export class Tables implements TableStore {
       r.players.push({ id: who, name: String(p.name), guest: who.startsWith('gast:'), computer: who === 'computer', points: Number(p.points), won: !!p.won, soli: Number(s?.soli ?? 0), soliWon: Number(s?.won ?? 0), best: s?.best == null ? null : Number(s.best) });
     }
     for (const d of this.rows(`SELECT runde, a, b, games, wins FROM stammtisch_duos WHERE gid = ?`, gid)) rounds.get(Number(d.runde))?.duos.push({ a: String(d.a), b: String(d.b), games: Number(d.games), wins: Number(d.wins) });
-    return { games: rekordeFrom([...rounds.values()]) };
+    return { games: rekordeFrom([...rounds.values()], this.league.group(gid)?.members.length ?? 0) };
   }
 
   /** Anfrage eines Tisches im Worker (nur intern erreichbar): Name der Methode und ihre Argumente. */

@@ -6,7 +6,9 @@ import { openSqlite } from '../../../server/sqlite-node';
 import { RekordeView } from '../src/components/StammtischRekorde';
 import type { TableGame } from '../src/net/protocol';
 import { type RoundDetails, dogDeals, dokoDeals, roundDetails, schafkopfDeals, skatDeals } from '../src/net/round-details';
-import { type GameRekorde, type RekordKind, type RekordRound, rekordeFrom } from '../src/stammtisch-rekorde';
+import { type GameRekorde, type RekordKind, type RekordRound, rekordeFrom as rekordeOf } from '../src/stammtisch-rekorde';
+
+const rekordeFrom = (rounds: RekordRound[], members = 3) => rekordeOf(rounds, members);
 
 /** Partie aus „Name: Punkte“; „PC…“ sind Computer, „*“ am Ende Gäste. Jede einen Tag nach der vorigen. */
 let day = 0;
@@ -56,6 +58,13 @@ describe('Rekorde', () => {
     // Gerd hat 100 %, aber erst eine Partie.
     expect(short(g!, 'quote')).toEqual([[1, 'Till', 0.6], [2, 'Anna', 0.4]]);
     expect(short(g!, 'partien')).toEqual([[1, 'Ben', 11], [2, 'Till', 10], [2, 'Anna', 10], [2, 'Cleo', 10]]);
+  });
+
+  it('zeigt bei vier Mitgliedern vier Plätze, sonst drei', () => {
+    const rounds = [round('skat', { Till: 9, Anna: 0, Ben: 0, Cleo: 0 }), round('skat', { Till: 9, Anna: 0, Ben: 0 }), round('skat', { Till: 9, Anna: 0 }), round('skat', { Till: 9, 'Gerd*': 0 })];
+    const count = (members: number) => places(rekordeFrom(rounds, members)[0]!, 'partien').map((p) => p.rank);
+    expect(count(4)).toEqual([1, 2, 3, 4, 4]);
+    expect([count(3), count(5)]).toEqual([[1, 2, 3], [1, 2, 3]]);
   });
 
   it('Partien mit nur einem Menschen zählen nicht, Computer halten nichts', () => {

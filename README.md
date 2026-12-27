@@ -301,7 +301,7 @@ Gruppenwertung der Liga läuft unverändert daneben.
 Tagespunkten: je Runde einer für jeden Menschen, den man hinter sich lässt.
 
 „Bestenliste“ (Übersicht und Warteraum, nur für Mitglieder; `src/stammtisch-rekorde.ts`, `components/StammtischRekorde.tsx`, Anfrage
-`stammtisch-rekorde`) zeigt die ewigen Rekorde je Spiel und über alle Spiele: höchster Sieg (Vorsprung auf den Zweiten), längste
+`stammtisch-rekorde`) zeigt die ewigen Rekorde je dort gespieltem Spiel und über alle Spiele, je drei Plätze, bei vier Mitgliedern vier: höchster Sieg (Vorsprung auf den Zweiten), längste
 Siegesserie, Siege, Siegquote (ab 10 Partien), Soli, wertvollstes einzelnes Spiel, bestes Duo (Siegquote ab 10 gemeinsamen Spielen, Dog 3)
 und Partien. Der Server rechnet sie bei jeder Anfrage aus allen Partien; solche mit nur einem Menschen zählen nicht. Soli, einzelne Spiele
 und Duos fasst der Tisch am Ende der Partie zusammen (`net/round-details.ts`, Tabellen `stammtisch_soli` und `stammtisch_duos`); für
