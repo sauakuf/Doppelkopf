@@ -27,7 +27,7 @@ test('legt die einzige spielbare Karte von selbst', async ({ page }) => {
   const playable = page.locator('.hands button.card.playable');
   // Bis zum ersten Zug ohne Auswahl selbst legen; das kommt in jedem Spiel vor der letzten Karte vor, sonst im nächsten.
   await expect(async () => {
-    for (const name of ['Gesund', 'Ablehnen', 'Abrechnung zeigen', 'Nächstes Spiel']) {
+    for (const name of ['Gesund', 'Ablehnen', 'Abrechnung zeigen', 'Nächste Runde']) {
       const b = page.getByRole('button', { name, exact: true });
       if (await b.isVisible()) await b.click({ timeout: 1000 });
     }
