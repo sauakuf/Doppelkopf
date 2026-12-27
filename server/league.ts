@@ -558,6 +558,9 @@ export class League {
       case 'stammtisch-runden':
         this.mustMember(me.id, gid);
         return this.tables.rounds(gid);
+      case 'stammtisch-rekorde':
+        this.mustMember(me.id, gid);
+        return this.tables.rekorde(gid);
       case 'konto-loeschen':
         // Zuerst außerhalb: Schlägt das fehl, bleibt das Konto, und man kann es noch einmal versuchen.
         await this.forgetElsewhere(me.id);

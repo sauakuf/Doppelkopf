@@ -126,10 +126,11 @@ describe('Stammtisch', () => {
     t.send({ t: 'start', rounds: 1, level: 'mittel' });
     t.send({ t: 'again' });
     expect(table.room.started).toBe(true); // mitten im Spiel geht das nicht
-    // Runde als beendet hinstellen, ohne sie auszuspielen.
+    // Runde als beendet hinstellen, ohne sie auszuspielen: zweimal Till und Anna zusammen (ein Sieg), ein Solo von Anna.
+    const deal = (scores: number[], winner: string, solo = false) => ({ seatPlayers: [0, 1, 2, 3], report: { contract: solo ? { type: 'solo', soloist: 1 } : { type: 'normal' }, result: { scoring: solo ? 'solo' : 'normal', parties: solo ? ['kontra', 're', 'kontra', 'kontra'] : ['re', 're', 'kontra', 'kontra'], winner, scores } } });
     const core = table.core!;
     const s = core.table.session;
-    const finished = { ...s, finished: true, dealsDone: 3, totals: s.players.map((p, i) => (p.name === 'Anna' ? 7 : i === 0 ? -7 : 0)), games: Array(3).fill({ report: { result: { type: 'normal' } } }) as never };
+    const finished = { ...s, finished: true, dealsDone: 3, totals: s.players.map((p, i) => (p.name === 'Anna' ? 7 : i === 0 ? -7 : 0)), games: [deal([2, 2, -2, -2], 're'), deal([-1, -1, 1, 1], 'kontra'), deal([-3, 9, -3, -3], 're', true)] as never };
     vi.spyOn(core as never as { changed(): void }, 'changed').mockImplementation(() => core.onChanged?.());
     core.onSessionFinished = null;
     (core as never as { set(t: unknown): void }).set({ ...core.table, session: finished });
@@ -143,6 +144,12 @@ describe('Stammtisch', () => {
     ]);
     // Computer stehen bei den letzten Runden, nicht in der Summe.
     expect(mine().recent[0]!.players).toHaveLength(4);
+    const { rekorde } = league.tables.rekorde(g.id).games[0]!;
+    const first = (kind: string) => rekorde.find((r) => r.kind === kind)!.places[0];
+    expect(first('sieg')).toMatchObject({ who: [{ name: 'Anna' }], value: 7, won: 7 });
+    expect(first('soli')).toMatchObject({ who: [{ name: 'Anna' }], value: 1, won: 1 });
+    expect(first('spiel')).toMatchObject({ who: [{ name: 'Anna' }], value: 9 });
+    expect(first('duo')).toBeUndefined(); // erst ab 10 gemeinsamen Spielen
     a.send({ t: 'again' });
     await flush();
     expect(table.room.started).toBe(false);
@@ -288,6 +295,8 @@ describe('Stammtisch', () => {
     expect(await league.handle('stammtische', { secret: ben.secret })).toEqual({ tables: [] });
     await expect(league.handle('stammtisch-statistik', { secret: ben.secret, group: g.id })).rejects.toThrow(/nicht in dieser Gruppe/);
     expect(await league.handle('stammtisch-statistik', { secret: till.secret, group: g.id })).toEqual({ games: [] });
+    await expect(league.handle('stammtisch-rekorde', { secret: ben.secret, group: g.id })).rejects.toThrow(/nicht in dieser Gruppe/);
+    expect(await league.handle('stammtisch-rekorde', { secret: till.secret, group: g.id })).toEqual({ games: [] });
     await league.tables.save(g.id, 'skat', null, ben.secret);
     expect((await league.tables.info(g.code))!.game).toBe('doppelkopf');
   });
