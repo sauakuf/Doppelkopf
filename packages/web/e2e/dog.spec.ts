@@ -13,15 +13,16 @@ const table = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('dog
 
 /** Ein Schritt als Mensch; liefert, was gemacht wurde. */
 async function step(p: Page): Promise<string> {
-  const press = async (sel: string) => {
+  const press = async (sel: string, force = false) => {
     const l = p.locator(sel).first();
-    return (await l.isVisible()) && l.click({ timeout: 2000 }).then(() => true, () => false);
+    return (await l.isVisible()) && l.click({ timeout: 2000, force }).then(() => true, () => false);
   };
   if (await press('.dog-actions button.primary:enabled')) return 'knopf';
-  if (await press('.dog-target')) return 'ziehen';
+  // Auf dem Brett an die Stelle tippen wie mit dem Finger: Eine Figur davor darf die gemeinte verdecken, dann zählt die nächste, die gerade geht.
+  if (await press('.dog-target', true)) return 'ziehen';
   const picked = await p.locator('.dog-hand .card.picked').count();
   if (picked) {
-    if (await press('.dog-pawn.can:not(.picked)')) return 'figur';
+    if (await press('.dog-pawn.can:not(.picked)', true)) return 'figur';
     if (await press('.dog-ranks button:enabled:not([aria-pressed="true"])')) return 'joker';
   }
   return (await press('.dog-hand .card.playable')) ? 'karte' : '';
