@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chat, ChatContext } from '../src/components/Chat';
@@ -45,10 +45,11 @@ function seated() {
   room.started = true;
   const out: { st?: ClientStatus } = {};
   const View = () => {
+    const [draft, setDraft] = useState('');
     const st = (out.st = useClientConnection(link));
     return (
       <ChatContext.Provider value={{ lines: st.chat ?? [], me: st.player ?? 0, pending: st.chatPending, send: st.sendChat }}>
-        <Chat table={table} />
+        <Chat table={table} draft={draft} onDraft={setDraft} />
       </ChatContext.Provider>
     );
   };

@@ -8,7 +8,7 @@ import { Dialog } from './Dialog';
 const fullRound = (t: Table) => (t.session.settings.rules.pflichtsolo ? 'der Umlauf voll ist' : 'jeder gleich oft gegeben hat');
 
 /** Vor dem Geben: Abstimmung, ob das Spiel sofort oder nach dem vollen Umlauf endet. */
-export function QuitVote({ table, onVote, onWithdraw, waiting }: { table: Table; onVote: (c: QuitChoice) => void; onWithdraw: () => void; waiting?: string }) {
+export function QuitVote({ table, onVote, onWithdraw, waiting, chat }: { table: Table; chat?: React.ReactNode; onVote: (c: QuitChoice) => void; onWithdraw: () => void; waiting?: string }) {
   const s = table.session;
   const who = s.players.flatMap((p, i) => (s.quitRequested?.[i] ? [i === myPlayer(table) ? 'Du' : p.name] : []));
   const remaining = dealsToFullRound(s);
@@ -35,6 +35,7 @@ export function QuitVote({ table, onVote, onWithdraw, waiting }: { table: Table;
       <div className="row end">
         <button onClick={onWithdraw}>Doch weiterspielen</button>
       </div>
+      {chat}
     </Dialog>
   );
 }
