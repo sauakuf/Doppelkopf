@@ -41,7 +41,7 @@ export function DeleteAccount({ account, onDone }: { account: Account; onDone: (
         <b>Konto „{account.name}“ endgültig löschen?</b>
       </p>
       <p className="small">
-        Rangpunkte, Ergebnisse, Freunde, Gruppen und die Blätter und Erfolge auf dem Server verschwinden sofort und auf allen Geräten. Gruppen, die du angelegt hast, gehen an ein
+        Rangpunkte, Ergebnisse, Freunde, Gruppen und die Blätter und Erfolge auf dem Server verschwinden sofort und auf allen Geräten. Gruppen, die dir gehören, gehen an ein
         anderes Mitglied über. In der Stammtisch-Statistik und in Turnieren bleiben deine Punkte ohne Namen stehen. Was auf diesem Gerät liegt, bleibt.
       </p>
       {error && (

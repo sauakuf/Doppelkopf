@@ -15,6 +15,7 @@ import { AccountSetup } from './AccountSetup';
 import { type OnlineSession, joinTable, netConfig } from './Online';
 import { TextShareButton } from './Share';
 import { dealUnit } from '../stammtisch-day';
+import { Mitglieder } from './Mitglieder';
 import { stammtischInvite } from './StammtischLobby';
 import { StammtischDay } from './StammtischDay';
 
@@ -71,6 +72,8 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
   const [stats, setStats] = useState(shownStats);
   /** Welcher Stammtisch gerade umbenannt wird. */
   const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);
+  /** Bei welchem Stammtisch die Mitglieder aufgeklappt sind. */
+  const [managing, setManaging] = useState<string | null>(null);
   const call = useCallback(<T,>(op: string, body: Record<string, unknown> = {}) => liga<T>(account.server, op, { secret: account.secret, ...body }), [account]);
   const reload = useCallback(
     () =>
@@ -141,6 +144,9 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
                 {stats.includes(t.id) ? 'Statistik ausblenden' : 'Statistik einblenden'}
               </button>
               <button onClick={() => onDay(t)}>Tagesrückblick</button>
+              <button aria-expanded={managing === t.id} onClick={() => setManaging(managing === t.id ? null : t.id)}>
+                Mitglieder{t.voting && ' (Abstimmung läuft)'}
+              </button>
               <button aria-expanded={naming?.id === t.id} onClick={() => setNaming(naming?.id === t.id ? null : { id: t.id, name: t.name })}>
                 Umbenennen
               </button>
@@ -159,6 +165,18 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
                   Speichern
                 </button>
               </form>
+            )}
+            {managing === t.id && (
+              <Mitglieder
+                call={call}
+                table={t}
+                me={account.id}
+                onChange={() => void reload()}
+                onLeft={() => {
+                  setManaging(null);
+                  void reload();
+                }}
+              />
             )}
             {stats.includes(t.id) && <Stats call={call} id={t.id} />}
           </li>

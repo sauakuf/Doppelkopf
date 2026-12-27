@@ -217,3 +217,56 @@ test('Eigenes Regelset: speichern und am Stammtisch mit einem Tipp vorschlagen',
   await expect(room.getByRole('button', { name: 'Freitagsrunde' })).toHaveAttribute('aria-pressed', 'true');
   await expect(annaRoom.getByText(/16 Runden .* Hausregeln „Freitagsrunde“/)).toBeVisible();
 });
+
+test('Mitglieder: per Abstimmung entfernen, wieder zulassen, übergeben und verlassen', async ({ browser }) => {
+  const id = `${test.info().project.name.slice(0, 1)}${Date.now().toString(36).slice(-5)}`;
+  const [till, anna, ben] = [await newPage(browser), await newPage(browser), await newPage(browser)];
+  const t = await signUp(till, `Till ${id}`);
+  await t.getByLabel('Name des Stammtischs').fill('Skatrunde');
+  await t.getByRole('button', { name: 'Anlegen' }).click();
+  const code = (await t.locator('.stammtische code').textContent())!;
+  const a = await signUp(anna, `Anna ${id}`);
+  const b = await signUp(ben, `Ben ${id}`);
+  const join = async (d: typeof a) => {
+    await d.getByLabel('Code des Stammtischs').fill(code);
+    await d.getByRole('button', { name: 'Beitreten' }).click();
+  };
+  for (const d of [a, b]) {
+    await join(d);
+    await expect(d.locator('.stammtische > li')).toHaveCount(1);
+  }
+
+  await a.getByRole('button', { name: 'Mitglieder' }).click();
+  await expect(a.getByText(`Der Stammtisch gehört Till ${id}.`)).toBeVisible();
+  await expect(a.getByRole('button', { name: /übergeben/ })).toHaveCount(0);
+  await a.getByRole('button', { name: `Ben ${id} entfernen` }).click();
+  await shot(anna, 'entfernen-frage');
+  await a.getByRole('button', { name: 'Für das Entfernen stimmen' }).click();
+  await expect(a.getByText(/1 von 2 nötigen Stimmen/)).toBeVisible();
+
+  // Till sieht in der Übersicht, dass seine Stimme fehlt.
+  await t.getByRole('button', { name: 'Mitglieder (Abstimmung läuft)' }).click({ timeout: 15_000 });
+  await expect(t.getByText(`Abstimmung: Ben ${id} entfernen?`)).toBeVisible();
+  await t.locator('.stammtisch-members').scrollIntoViewIfNeeded();
+  expect(await t.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  await shot(till, 'entfernen-abstimmung');
+  await t.getByRole('button', { name: 'Dafür stimmen …' }).click();
+  await t.getByRole('button', { name: 'Für das Entfernen stimmen' }).click();
+  await expect(t.getByText(`Ben ${id} ist nicht mehr dabei.`)).toBeVisible();
+  await expect(b.locator('.stammtische > li')).toHaveCount(0, { timeout: 15_000 });
+  await join(b);
+  await expect(b.getByText(/per Abstimmung entfernt/)).toBeVisible();
+  await t.getByRole('button', { name: `Ben ${id} wieder zulassen` }).click();
+  await expect(t.getByText(/kann mit dem Code wieder beitreten/)).toBeVisible();
+  await join(b);
+  await expect(b.locator('.stammtische > li')).toHaveCount(1);
+
+  // Till übergibt an alle und geht.
+  await t.getByRole('button', { name: 'Stammtisch übergeben …' }).click();
+  await shot(till, 'uebergeben');
+  await t.getByRole('button', { name: 'Übergeben', exact: true }).click();
+  await expect(t.getByText('Der Stammtisch gehört allen Mitgliedern gemeinsam.')).toBeVisible();
+  await t.getByRole('button', { name: 'Stammtisch verlassen …' }).click();
+  await t.getByRole('button', { name: 'Verlassen', exact: true }).click();
+  await expect(t.locator('.stammtische > li')).toHaveCount(0);
+});
