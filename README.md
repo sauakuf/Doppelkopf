@@ -233,7 +233,7 @@ Online-Warteraum; online zählen mindestens die Menschen im Raum. Wer aussetzt, 
 was am Tisch offen liegt, und kann gegen Computer bis zum Ergebnis vorspulen. Online wartet „Nächstes Spiel“ nur auf die, die
 mitgespielt haben (`readyNeeded`).
 
-**Statistik** für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen, Rommé und Dog (Zahnrad → „Statistik“, gegen Computer und online): `games/party-stats.ts`
+**Statistik** für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen, Rommé und Dog (Zahnrad → „Mein Profil“ → „Statistik“, gegen Computer und online): `games/party-stats.ts`
 speichert je Partie einen Eintrag mit Zählern je Teilnehmer auf dem Gerät (`<spiel>.archive.v1`, höchstens 500 Partien) und erneuert ihn nach jedem
 eingetragenen Spiel. Erkannt wird die Partie an `id` im Tisch. Was gezählt und angezeigt wird, steht je Spiel in `*Stats.tsx`, der Dialog in
 `games/PartyStats.tsx`. Zuschauer sammeln nichts.
@@ -294,7 +294,7 @@ schon am Tisch sitzt, bleibt. Der Zustand ist bei der Gruppe gespeichert und gil
 
 ### Turnier
 
-Zahnrad → „Turniere“: Doppelkopf, Skat oder Schafkopf über 1 bis 10 Runden, 2 bis 64 Spieler mit Konto, beliebig viele Tische. Man tritt mit
+Zahnrad → „Mit anderen spielen“ → „Turniere“: Doppelkopf, Skat oder Schafkopf über 1 bis 10 Runden, 2 bis 64 Spieler mit Konto, beliebig viele Tische. Man tritt mit
 Code oder Link bei (`…/?turnier=CODE`). Wer das Turnier angelegt hat, leitet es: Setzliste (von Hand, ausgelost, nach Rangliste),
 Regeln, Start. `src/turnier.ts` hat Auslosung und Tabelle als reine Funktionen: Runde 1 in Schlangenlinie nach Setzliste, danach je nach
 `TurnierMode` möglichst neue Gegner, nach Zwischenstand oder neue Gegner mit Finalrunde. Freie Plätze füllen Computer,
@@ -527,13 +527,13 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   „Schlagzeile als Bild“ zeichnet daraus ein PNG zum Teilen oder Speichern: Schlagzeile (`src/evening-headline.ts`), Punktekurve, Endstand und
   Titel (`src/headline-image.ts`, `src/components/HeadlineView.tsx`). Darauf steht nie „Du“, sondern der Name oder „Ich“. Geteilt wird im Browser
   über `navigator.share`, in den Apps über `@capacitor/share`.
-- Blatt des Tages (Zahnrad → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
+- Blatt des Tages (Zahnrad → „Üben“ → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
   dieselben Karten, derselbe Platz und dieselben Computer („Könner“). Alles folgt aus dem Datum (deutsche Zeit), die Computer rechnen
   mit festem Zufall (`botSeed`). Hausregeln ohne Pflichtsolo; Blätter mit Armut oder Schmeißen werden übersprungen. Ein Versuch, keine
   Tipps, kein Zurücknehmen; zählt nicht in Statistik und Rangliste. Mit Spielerkonto geht das Ergebnis an den Server
   (`/liga/tages-ergebnis`, `/liga/tages-liste`), der die Züge nachspielt und selbst abrechnet; Vergleich mit allen oder einer Gruppe,
   auch für die sechs Tage davor. Ob die Computerzüge echt sind, prüft der Server nicht.
-- Blatt des Tages für Skat, Schafkopf und „Stiche ansagen“ (dort: Zahnrad → „Blatt des Tages“; `src/games/DailyTable.tsx` als
+- Blatt des Tages für Skat, Schafkopf und „Stiche ansagen“ (dort: Zahnrad → „Üben“ → „Blatt des Tages“; `src/games/DailyTable.tsx` als
   gemeinsamer Rahmen, je Spiel `daily-*.ts` und `*Daily.tsx`): genauso, mit eigener Liste (dieselben Anfragen mit `game`, auf dem
   Server `DAILY_OTHERS` in `league.ts`). Skat: Turnierregeln mit Ramsch, wenn alle passen, gegen zwei „Könner“. Schafkopf: normale
   Regeln, ebenfalls mit Ramsch, gegen drei „Könner“. Bei gleichen Punkten steht dort oben, wer mehr Augen hat (Ramsch: weniger).
@@ -548,14 +548,14 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Gespeicherte Blätter (`src/saved-hands.ts`, `src/saved-hands-store.ts`, `src/components/SavedHands.tsx`, Server: `server/saved-hands.ts`):
   „Blatt speichern“ in der Abrechnung merkt sich das genaue Spiel, noch einmal tippen nimmt es wieder heraus (`removeHand`; wer es
   danach wieder speichert, bekommt auch die Versuche zurück, solange die App offen ist). Es liegt mit Spielerkonto auf dem Server
-  (höchstens 50 Blätter, je 10 Versuche), sonst auf dem Gerät. Zahnrad → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
+  (höchstens 50 Blätter, je 10 Versuche), sonst auf dem Gerät. Zahnrad → „Üben“ → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
   die anderen wie damals (`scriptedMove`), danach entscheiden Computer mit festem Zufall. Am Ende steht der Vergleich mit damals
   (`compareGames`). Zählt nicht in Statistik und Rangliste.
   Die anderen sechs Spiele speichern in `src/games/saved` dasselbe in einem gemeinsamen Format (`GameHand`, immer so gedreht, dass
   man auf Platz 0 sitzt): `from-table.ts` macht es aus dem Tisch, `hand.ts` prüft, spielt nach und vergleicht (`KITS` je Spiel),
   `GameHands.tsx` ist die Ansicht. Jedes Spiel hat seine eigene Liste mit 50 Blättern. Nicht speichern lassen sich eingepasste Spiele
   und solche, in denen man nicht am Zug war.
-- Übungsmodus (`src/practice.ts`, `src/practice-store.ts`, `src/components/Practice.tsx`, Zahnrad → „Übungsmodus“): Man sucht sich das
+- Übungsmodus (`src/practice.ts`, `src/practice-store.ts`, `src/components/Practice.tsx`, Zahnrad → „Üben“ → „Übungsmodus“): Man sucht sich das
   Blatt aus (Solo, eigene Armut, angebotene Armut von einem bestimmten Platz, ein zufälliges gespeichertes oder irgendeins) und spielt
   danach ein neues oder dieselben Karten nochmal, mit anderer Vorhand (`withLead`) oder vom Platz eines anderen (`withSeat`).
   `searchDeal` spielt die Vorbehalte vorab mit demselben festen Zufall durch wie später der Tisch, das gewünschte Spiel kommt also
@@ -619,8 +619,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Handy quer: eigene Anordnung für niedrige Bildschirme (Gegner seitlich, Hand unten, alles ohne Scrollen).
   Liegt eine neue Version bereit (Prüfung alle 10 Minuten und beim Zurückkehren zur Seite), steht neben der Rundenanzeige
   der Knopf „Update“ (`UpdateHint.tsx`). Am Online-Tisch lädt er nicht neu, weil ein Neuladen beim Gastgeber das Spiel beendet.
-- Kopfleiste im Spiel: Das Zahnrad öffnet ein Menü mit „Einstellungen“ ganz oben, darunter Neues Spiel, Online spielen,
-  „Lernen und üben“ (Tutorial, Übungsaufgaben), „Spiel teilen oder einfügen“ und abgesetzt „Ich möchte aufhören“. Die Einstellungen stehen auf einer Seite: oben „Häufig“ (Tempo, Spielstärke, Ton, Schriftgröße),
+- Kopfleiste im Spiel: Das Zahnrad öffnet in jedem Spiel dasselbe Menü (`MenuItems` in `components/HeaderTools.tsx`): Neues Spiel,
+  „Mit anderen spielen“, „Üben“, „Mein Profil“, „Einstellungen“, „Hilfe und mehr“. Die Gruppen klappen im Menü auf, immer nur eine.
+  Abgesetzt darunter „Ich möchte aufhören“, solange eine Partie läuft, oder am Online-Tisch das Verlassen. Ein Spiel gibt nur seine Punkte an (`MenuParts`).
+  Die Einstellungen stehen auf einer Seite: oben „Häufig“ (Tempo, Spielstärke, Ton, Schriftgröße),
   darunter die Themen zum Aufklappen mit einer Zeile, was gerade eingestellt ist. Die Suche klappt passende Themen auf
   und zeigt bei Tippfehlern die ähnlichste Einstellung (`search` in `src/setting-search.ts`);
   „Tutorial“ bleibt sichtbar, bis die erste Runde zu Ende gespielt ist.
@@ -670,7 +672,7 @@ Hintergrund liegt oder die Verbindung weg ist; danach erst wieder, wenn man zur�
 
 ## Erfolge als Sammelkarten
 
-Zahnrad → „Erfolge“ in jedem Spiel. Alle Karten mit Namen, Bedingung und Stufen (gewöhnlich bis legendär) stehen in `ERFOLGE`
+Zahnrad → „Mein Profil“ → „Erfolge“ in jedem Spiel. Alle Karten mit Namen, Bedingung und Stufen (gewöhnlich bis legendär) stehen in `ERFOLGE`
 (`src/erfolge.ts`); umbenennen geht dort in einer Zeile, nur `id` muss bleiben. `src/erfolge-log.ts` zählt nach jedem Spiel mit,
 gegen Computer und online (Doppelkopf über `roundFacts` in der Engine, Skat über die Spielberichte, die anderen Spiele über
 `usePartyStats`). Beim ersten Start zählt mit, was Jahresrückblick und Statistik des Geräts hergeben. Nicht mit zählen Tutorial, Blatt
@@ -769,7 +771,7 @@ Android Studio 2026.1.4 oder neuer (bringt JDK und SDK mit), für iOS ein Mac mi
   stehen nicht im Repo, sondern als Worker-Secrets `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` und `OPERATOR_AUTHORITY`.
 - **Begrenzung:** `[[ratelimits]]` in `server/wrangler.toml` (je IP-Adresse und Minute: 120 Anfragen für
   Tische, Fehlerberichte, Liga und Push, 10 für Anmeldungen, neue Konten sowie Meldungen und Wünsche).
-- **Fehler und Wünsche der Spieler:** Zahnrad → „Fehler oder Wunsch melden“ in jedem Spiel (`src/feedback.ts`,
+- **Fehler und Wünsche der Spieler:** Zahnrad → „Hilfe und mehr“ → „Fehler oder Wunsch melden“ in jedem Spiel (`src/feedback.ts`,
   `components/Feedback.tsx`), auch nach einem Absturz. Bei Doppelkopf lässt sich das laufende Spiel als Spielcode beilegen.
   Der Server sammelt alles in `server/feedback.ts`; lesen, abhaken und löschen unter `/feedback` mit dem Admin-Schlüssel.
   Solange das Secret `BETA_PASSWORD` gesetzt ist, gibt es keine Grenze, danach je Spieler (Gerät oder Konto) 5 am Tag und 15 in der
