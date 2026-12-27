@@ -633,6 +633,9 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   „Mittel“ für den Säumigen, nur mit mindestens zwei Menschen).
 - Letzte Karte: Hat ein Mensch nur noch eine Karte und legt sie 2 Sekunden lang nicht, wird sie von selbst gelegt
   (`LAST_CARD_MS`, `lastCardPlay`; bei Skat und Bauernskat `skatLastCard` und `bauernLastCard`; gegen Computer und online, nicht im Tutorial; am eigenen Gerät nicht, solange ein Dialog offen ist).
+- Nur eine Karte spielbar (`autoPlay`, Standard aus): Passt nur eine Karte, legt das eigene Gerät sie nach einer zufälligen
+  Zeit von selbst (`auto-play.ts`; Spanne `autoPlaySec`, Standard 3 bis 17, einstellbar von 1 bis 20 Sekunden). Gilt für
+  Doppelkopf, Skat, Bauernskat, Schafkopf und Stiche ansagen, gegen Computer und online, nicht im Tutorial. Mitspieler sehen einen normalen Zug.
 - Online: Spielstärke der Computer per Abstimmung ändern. In den Einstellungen („Spielstärke“, für alle oder einzeln)
   schlägt man eine neue Stärke vor; sie gilt ab dem nächsten Zug, sobald alle verbundenen Menschen zustimmen. Ein Nein
   beendet die Abstimmung (`HostRoom.levelVoteFrom`, `applyLevelVote`). Vertretungen für Spieler ohne Verbindung bleiben „Mittel“.

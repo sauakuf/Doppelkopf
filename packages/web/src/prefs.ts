@@ -68,6 +68,10 @@ export interface Prefs {
   turnCustom: string;
   /** Karte mit zwei Tipps legen: der erste hebt sie an, der zweite legt sie. */
   confirmPlay: boolean;
+  /** Passt nur eine Karte, sie nach einer zufälligen Zeit von selbst legen (auto-play.ts). */
+  autoPlay: boolean;
+  /** Spanne dafür in Sekunden (1–20), aus der jedes Mal neu gewürfelt wird: von, bis. */
+  autoPlaySec: readonly [number, number];
   /** Kurz vibrieren, wenn du am Zug bist oder einen Stich bekommst (nur Handys, die das können). */
   vibrate: boolean;
   /** Vierfarbenblatt: Karo blau, Kreuz grün. */
@@ -152,9 +156,20 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', tableTheme: true, showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', partyCall: false, armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', tableTheme: true, showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', partyCall: false, armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, autoPlay: false, autoPlaySec: [3, 17], vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
+
+/** Grenzen der Spanne für das Legen von selbst (Sekunden). */
+export const AUTO_PLAY_MIN = 1;
+export const AUTO_PLAY_MAX = 20;
+
+/** Gültige Spanne: ganze Sekunden, und „bis“ liegt über „von“ (eine feste Dauer würde verraten, dass es keine Auswahl gab). */
+function cleanAutoPlaySec(raw: unknown): readonly [number, number] | null {
+  if (!Array.isArray(raw) || raw.length !== 2 || !raw.every((x) => Number.isInteger(x) && x >= AUTO_PLAY_MIN && x <= AUTO_PLAY_MAX)) return null;
+  const [from, to] = raw as [number, number];
+  return from < to ? [from, to] : null;
+}
 
 /** Wählbare Erinnerungszeiten in Sekunden (0 = aus). */
 export const REMIND_STEPS = [0, 15, 30, 60, 120];
@@ -198,6 +213,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     turnColor: pick(r.turnColor, TURN_COLORS.map((x) => x.id), d.turnColor),
     turnCustom: typeof r.turnCustom === 'string' && /^#[0-9a-f]{6}$/i.test(r.turnCustom) ? r.turnCustom.toLowerCase() : d.turnCustom,
     confirmPlay: bool('confirmPlay'),
+    autoPlay: bool('autoPlay'),
+    autoPlaySec: cleanAutoPlaySec(r.autoPlaySec) ?? d.autoPlaySec,
     tips: bool('tips'),
     tipsProfi: bool('tipsProfi'),
     revokeLock: bool('revokeLock'),
