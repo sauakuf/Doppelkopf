@@ -252,18 +252,19 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       id: 'partyStyle',
       group: 'aussehen',
       title: 'Re und Kontra am Namen',
-      keys: 'partei parteien anzeige schild siegel spieler partner farbe',
+      keys: 'partei parteien anzeige schild siegel mini ansage angesagt spieler partner farbe',
       body: (
         <>
           <div className="choices">
             {PARTY_STYLES.map((l) => (
               <button key={l.id} className="choice" aria-pressed={prefs.partyStyle === l.id} onClick={() => update({ partyStyle: l.id })}>
-                <DemoParty look={l.id} />
+                <DemoParty look={l.id} showCall={prefs.partyCall} />
                 <b>{l.name}</b>
                 <span className="small">{l.text}</span>
               </button>
             ))}
           </div>
+          {check('partyCall', 'Beim Siegel: Mini-Siegel auch bei Re und Kontra, nicht nur bei Absagen', prefs.partyStyle !== 'siegel')}
           <p className="small">Ausgefüllt heißt angesagt, nur umrandet heißt nicht angesagt. Solange die Partei offen ist, steht nur der Name da.</p>
         </>
       ),
@@ -278,7 +279,7 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
           <div className="choices three">
             {TURN_COLORS.map((c) => (
               <button key={c.id} className="choice" aria-pressed={prefs.turnColor === c.id} onClick={() => update({ turnColor: c.id })}>
-                <DemoParty look={prefs.partyStyle} turn={turnColorOf({ ...prefs, turnColor: c.id }, false)} />
+                <DemoParty look={prefs.partyStyle} showCall={prefs.partyCall} turn={turnColorOf({ ...prefs, turnColor: c.id }, false)} />
                 <b>{c.name}</b>
                 <span className="small">{c.text}</span>
               </button>
