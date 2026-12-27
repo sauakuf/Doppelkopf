@@ -36,7 +36,7 @@ function operatorBlock(o: Operator): string {
 const DELETED = `<ul>
 <li><b>Gelöscht werden sofort:</b> Kontoname und Anmeldecode, Rangpunkte mit Verlauf, Ergebnisse beim Blatt des Tages, Erfolge, Spielerprofil mit Statistik, gespeicherte Blätter und Einstellungen auf dem Server, Freundschaften, Anfragen und Einladungen, Mitgliedschaften in Gruppen und Stammtischen, Anmeldungen zu Turnieren, die noch nicht begonnen haben.</li>
 <li><b>Gruppen, die du angelegt hast,</b> gehen an das Mitglied über, das am längsten dabei ist. Ohne weitere Mitglieder werden sie mit allen Runden gelöscht.</li>
-<li><b>Ohne Namen bleiben:</b> die Punkte gemeinsamer Stammtisch-Runden und Turniere, damit Statistik und Tabelle der anderen stimmen. Dort steht dann „Gelöschtes Konto“. Ebenso bleibt der Text von Meldungen und Wünschen, die du uns geschickt hast.</li>
+<li><b>Ohne Namen bleiben:</b> die Punkte gemeinsamer Stammtisch-Runden und Turniere sowie die Beträge in der Stammtischkasse, damit Statistik, Kasse und Tabelle der anderen stimmen. Dort steht dann „Gelöschtes Konto“. Ebenso bleibt der Text von Meldungen und Wünschen, die du uns geschickt hast.</li>
 <li><b>Auf deinem Gerät bleiben</b> Einstellungen, Spiele und Statistik, bis du sie dort löschst.</li>
 <li><b>Sicherungskopien</b> der Datenbank bei unserem Hoster Cloudflare überschreiben sich nach höchstens 30 Tagen von selbst.</li>
 </ul>`;
@@ -80,7 +80,7 @@ ${operatorBlock(o)}
 <ul>
 <li>deinen selbst gewählten Namen, eine zufällige Konto-Nummer, den Zeitpunkt der Anlage und den Anmeldecode als Prüfwert (Hash),</li>
 <li><b>Ranglisten:</b> Rangpunkte, Zahl der gewerteten Runden und Verlauf; dein Ergebnis beim Blatt des Tages,</li>
-<li><b>Gruppen und Stammtische:</b> Mitgliedschaft, Startwert, Stimme zum Saisonende, wer gerade am Tisch ist, und die Punkte jeder dort gespielten Runde mit den Namen aller Teilnehmer, auch von Gästen ohne Konto,</li>
+<li><b>Gruppen und Stammtische:</b> Mitgliedschaft, Startwert, Stimme zum Saisonende, wer gerade am Tisch ist, und die Punkte jeder dort gespielten Runde mit den Namen aller Teilnehmer, auch von Gästen ohne Konto; ist die Stammtischkasse eingeschaltet, auch die Beiträge in Cent und die von Mitgliedern eingetragenen Zahlungen (nur Betrag, Zeitpunkt und wer sie eingetragen oder gestrichen hat, keine Bankdaten),</li>
 <li><b>Turniere:</b> Name des Turniers, Teilnehmer mit Setzliste, Regeln, wer in welcher Runde an welchem Tisch saß und die Punkte,</li>
 <li><b>Freunde und Einladungen:</b> Freundschaften, offene und abgelehnte Anfragen, Stummschaltungen und Einladungen mit Tischcode, Spiel und Zeitpunkt. Einladungen gelten eine Stunde und werden gelöscht, sobald sie älter als ein Tag sind und jemand eine neue verschickt,</li>
 <li><b>Erfolge:</b> Zähler und erreichte Stufen; Mitspieler nur als Kürzel, aus dem kein Name hervorgeht,</li>
@@ -89,7 +89,7 @@ ${operatorBlock(o)}
 <li><b>Einstellungen,</b> damit sie auf deinen Geräten gleich sind.</li>
 </ul>
 <p>Deinen Kontonamen sehen alle, die Rangliste oder Blatt des Tages aufrufen; ein Spitzname ist also eine gute Wahl. Was in einer Gruppe oder am Stammtisch passiert, sehen deren Mitglieder; ein Turnier sehen alle, die seinen Code kennen. Dein Spielerprofil mit Erfolgen, Rangwert und den Summen je Spiel siehst zunächst nur du. Beim Anlegen des Kontos und unter „Mein Profil“ → „Bearbeiten“ kannst du es für bestätigte Freunde und Mitglieder deiner Gruppen freigeben, auf Wunsch auch für alle, mit denen du gerade an einem Online-Tisch sitzt. Die letzten Ergebnisse, Blätter und Einstellungen sieht nur dein Konto. Wer deinen Anmeldecode kennt, kann unter deinem Namen spielen; gib ihn nicht weiter.</p>
-<p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Punkte und Namen von Gästen am Stammtisch Art. 6 Abs. 1 lit. f DSGVO (Interesse der Gruppe an einer vollständigen Statistik). Die Daten bleiben, bis du dein Konto löschst oder die Gruppe keine Mitglieder mehr hat. Ein Turnier bleibt, bis die Turnierleitung es löscht oder alle Teilnehmer ihr Konto gelöscht haben.</p>
+<p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Punkte, Beiträge und Namen von Gästen am Stammtisch Art. 6 Abs. 1 lit. f DSGVO (Interesse der Gruppe an vollständiger Statistik und Kasse). Die Daten bleiben, bis du dein Konto löschst oder die Gruppe keine Mitglieder mehr hat. Ein Turnier bleibt, bis die Turnierleitung es löscht oder alle Teilnehmer ihr Konto gelöscht haben.</p>
 
 <h2 id="loeschen">7. Spielerkonto löschen</h2>
 <p>In der App: Zahnrad → Einstellungen → Datenschutz → „Spielerkonto löschen“. Im Browser, auch ohne App: <a href="/konto-loeschen">Spielerkonto löschen</a>.</p>
@@ -122,7 +122,7 @@ ${DELETED}
 <tr><td>Spielstand am Server-Tisch</td><td>Server</td><td>bis der Tisch schließt</td></tr>
 <tr><td>An welchem Online-Tisch du sitzt</td><td>Server</td><td>gültig 10 Minuten, siehe Abschnitt 6</td></tr>
 <tr><td>Spielerkonto und alles daran</td><td>Server</td><td>bis du es löschst</td></tr>
-<tr><td>Runden am Stammtisch</td><td>Server</td><td>bis die Gruppe keine Mitglieder mehr hat</td></tr>
+<tr><td>Runden am Stammtisch und Stammtischkasse</td><td>Server</td><td>bis die Gruppe keine Mitglieder mehr hat</td></tr>
 <tr><td>Turniere</td><td>Server</td><td>bis die Turnierleitung sie löscht oder kein Teilnehmer mehr ein Konto hat</td></tr>
 <tr><td>Fehlerberichte</td><td>Server</td><td>die letzten 500</td></tr>
 <tr><td>Meldungen und Wünsche</td><td>Server</td><td>die letzten 5.000</td></tr>

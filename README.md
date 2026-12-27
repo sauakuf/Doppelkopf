@@ -293,6 +293,13 @@ Mit dem Schalter „Stammtisch geschlossen“ im Warteraum (jedes Mitglied, ohne
 dazu, weder an den Tisch oder zum Zuschauen (`admits`) noch in die Gruppe (`joinGroup`). Mitglieder kommen weiter herein, und wer
 schon am Tisch sitzt, bleibt. Der Zustand ist bei der Gruppe gespeichert und gilt, bis ihn jemand ändert.
 
+**Stammtischkasse** (Knopf „Kasse“ in der Übersicht und im Warteraum, nur für Mitglieder; `src/stammtisch-kasse.ts`,
+`components/StammtischKasse.tsx`, `server/kasse.ts`): zunächst aus. Einschalten, Ausschalten und Regeln gehen nur per Abstimmung
+(Nachricht `proposekasse`). Eingestellt werden Cent je Punkt für jedes Spiel (bei Schwimmen und Dog je verlorener Partie), ob jeder
+seine Minuspunkte oder seinen Abstand zum Besten zahlt, ein Höchstbetrag und ob Gäste mitzahlen. Gebucht wird am Ende jeder Partie mit
+den Regeln, die dann gelten; Änderungen wirken nie zurück. Computer zahlen nie, Partien mit nur einem Menschen zählen nicht. Zahlungen
+trägt ein Mitglied von Hand ein, gestrichene bleiben sichtbar. Die App führt nur Buch: keine Zahlungen, keine Zahlungsdaten.
+
 ### Turnier
 
 Zahnrad → „Turniere“: Doppelkopf, Skat oder Schafkopf über 1 bis 10 Runden, 2 bis 64 Spieler mit Konto, beliebig viele Tische. Man tritt mit

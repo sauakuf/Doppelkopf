@@ -265,6 +265,9 @@ export class HostRoom {
         case 'propose':
           if (!this.started && this.stammtisch?.propose(this.players[player]!, m.game, m.setup)) this.lobbyChanged();
           return;
+        case 'proposekasse':
+          if (!this.started && this.stammtisch?.proposeKasse(this.players[player]!, m.kasse)) this.lobbyChanged();
+          return;
         case 'proposevote':
           if (this.started || !this.stammtisch) return;
           this.stammtisch.vote(this.players[player]!, !!m.yes);

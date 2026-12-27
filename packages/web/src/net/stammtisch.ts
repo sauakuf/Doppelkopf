@@ -3,6 +3,7 @@
  * jemand hineingeht, und kehrt nach jeder Runde in den Warteraum zurück. Spiel und Hausregeln gehören zum Tisch und
  * ändern sich nur per Abstimmung der anwesenden Mitglieder. Gespeichert wird alles bei der Gruppe (server/stammtisch.ts).
  */
+import { type KasseSetup, cleanKasse } from '../stammtisch-kasse';
 import type { StartSetup } from './room';
 import { CARD_GAMES, type CardGame, type StammtischProposal, type StammtischView, type TableGame, type TableSetup } from './protocol';
 
@@ -97,13 +98,15 @@ interface Voter {
 
 /** Spiel, Hausregeln und die laufende Abstimmung am Stammtisch. */
 export class Stammtisch {
-  private proposal: { by: Voter; game: TableGame; setup: TableSetup | null; yes: Set<Voter> } | null = null;
+  private proposal: { by: Voter; game: TableGame; setup: TableSetup | null; kasse?: KasseSetup; yes: Set<Voter> } | null = null;
 
   constructor(
     public info: StammtischInfo,
     private io: {
       /** Beschlossen: bei der Gruppe speichern (`account`: Anmeldecode dessen, der es vorgeschlagen hat). */
       save(game: TableGame, setup: TableSetup | null, account: string): void;
+      /** Beschlossen: Regeln der Stammtischkasse speichern. */
+      saveKasse(kasse: KasseSetup, account: string): void;
       /** Gehört dieser Anmeldecode zu einem Mitglied? */
       isMember(account: string): Promise<boolean>;
       /** Geschlossen oder wieder geöffnet: bei der Gruppe speichern. */
@@ -155,6 +158,14 @@ export class Stammtisch {
     return true;
   }
 
+  /** Regeln der Kasse vorschlagen (nur Mitglieder). Weil es um Geld geht, wird darüber immer abgestimmt. */
+  proposeKasse(p: Voter, raw: unknown): boolean {
+    const kasse = cleanKasse(raw);
+    if (!p.member || !kasse || (this.proposal && this.proposal.by !== p)) return false;
+    this.proposal = { by: p, game: this.info.game, setup: null, kasse, yes: new Set([p]) };
+    return true;
+  }
+
   /** Ja-Stimme; ein Nein beendet die Abstimmung (bzw. zieht den eigenen Vorschlag zurück). */
   vote(p: Voter, yes: boolean) {
     if (!this.proposal || !p.member) return;
@@ -176,6 +187,10 @@ export class Stammtisch {
     }
     if (!voters.every((p) => v.yes.has(p)) || voters.length < Math.min(2, this.info.members)) return false;
     this.proposal = null;
+    if (v.kasse) {
+      this.io.saveKasse(v.kasse, v.by.account ?? '');
+      return true;
+    }
     this.info = { ...this.info, game: v.game, setups: v.setup ? { ...this.info.setups, [v.game]: v.setup } : this.info.setups };
     this.io.save(v.game, v.setup, v.by.account ?? '');
     return true;
@@ -189,7 +204,7 @@ export class Stammtisch {
     const at = (list: Iterable<Voter>) => [...list].map((p) => players.indexOf(p as never)).filter((i) => i >= 0);
     const { id, name, game, setups, members } = this.info;
     const v = this.proposal;
-    const proposal: StammtischProposal | null = v && { by: v.by.name, game: v.game, setup: v.setup, yes: at(v.yes), needed: at(this.voters(players)) };
+    const proposal: StammtischProposal | null = v && { by: v.by.name, game: v.game, setup: v.setup, ...(v.kasse ? { kasse: v.kasse } : {}), yes: at(v.yes), needed: at(this.voters(players)) };
     return { id, name, game, setups, members, present: at(this.voters(players)), proposal, closed: !!this.info.closed };
   }
 }

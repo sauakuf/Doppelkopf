@@ -17,6 +17,7 @@ import { TextShareButton } from './Share';
 import { dealUnit } from '../stammtisch-day';
 import { stammtischInvite } from './StammtischLobby';
 import { StammtischDay } from './StammtischDay';
+import { StammtischKasse } from './StammtischKasse';
 
 /** So oft wird nachgesehen, wer gerade da ist. */
 const REFRESH_MS = 10_000;
@@ -38,6 +39,8 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
   const server = useServer();
   const [account, setAccount] = useState<Account | null>(() => loadAccount());
   const [day, setDay] = useState<MyTable | null>(null);
+  const [kasse, setKasse] = useState<MyTable | null>(null);
+  if (kasse && account) return <StammtischKasse account={account} group={kasse.id} name={kasse.name} onClose={() => setKasse(null)} />;
   if (day && account) return <StammtischDay account={account} group={day.id} name={day.name} onClose={() => setDay(null)} />;
   return (
     <Dialog title="Stammtische" onClose={onClose}>
@@ -46,7 +49,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
       ) : server === null ? (
         <p>Stammtische liegen auf eurem eigenen Server. Trage ihn unter „Online spielen“ → „Über eigenen Server“ ein.</p>
       ) : account ? (
-        <Tables account={account} onReady={onReady} onDay={setDay} />
+        <Tables account={account} onReady={onReady} onDay={setDay} onKasse={setKasse} />
       ) : (
         <AccountSetup
           serverUrl={server}
@@ -62,7 +65,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
   );
 }
 
-function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: OnlineSession) => void; onDay: (t: MyTable) => void }) {
+function Tables({ account, onReady, onDay, onKasse }: { account: Account; onReady: (s: OnlineSession) => void; onDay: (t: MyTable) => void; onKasse: (t: MyTable) => void }) {
   const [tables, setTables] = useState<MyTable[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,6 +144,7 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
                 {stats.includes(t.id) ? 'Statistik ausblenden' : 'Statistik einblenden'}
               </button>
               <button onClick={() => onDay(t)}>Tagesrückblick</button>
+              <button onClick={() => onKasse(t)}>Kasse</button>
               <button aria-expanded={naming?.id === t.id} onClick={() => setNaming(naming?.id === t.id ? null : { id: t.id, name: t.name })}>
                 Umbenennen
               </button>

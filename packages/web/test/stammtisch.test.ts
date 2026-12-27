@@ -3,6 +3,7 @@ import { League } from '../../../server/league';
 import { openSqlite } from '../../../server/sqlite-node';
 import { makeStammtisch } from '../../../server/stammtisch';
 import type { ToClient, ToHost } from '../src/net/protocol';
+import { DEFAULT_KASSE } from '../src/stammtisch-kasse';
 import { SecretTable } from '../src/net/secret-table';
 import { cleanSetup, startProblem, toCardGame } from '../src/net/stammtisch';
 
@@ -199,6 +200,29 @@ describe('Stammtisch', () => {
     await flush();
     expect(b3.lobby.names).toEqual(['Anna', 'Ben']);
     expect(league.joinGroup(ben.id, g.code).id).toBe(g.id);
+    table.stop();
+  });
+
+  it('schaltet die Kasse nur per Abstimmung ein', async () => {
+    const { league, till, anna, ben, g, open } = await setup();
+    const table = await open();
+    const [t, a, b] = [new Guest(table, 'Till', till.secret), new Guest(table, 'Anna', anna.secret), new Guest(table, 'Ben', ben.secret)];
+    await flush();
+    const kasse = { on: true, rules: { ...DEFAULT_KASSE.rules, cents: { doppelkopf: 10 } } };
+    b.send({ t: 'proposekasse', kasse }); // Gäste dürfen das nicht
+    t.send({ t: 'proposekasse', kasse: { on: true } as never });
+    expect(t.lobby.stammtisch!.proposal).toBeNull();
+    t.send({ t: 'proposekasse', kasse });
+    expect(a.lobby.stammtisch!.proposal).toMatchObject({ by: 'Till', kasse, yes: [0], needed: [0, 1] });
+    await flush();
+    expect(league.tables.kasse.setup(g.id).on).toBe(false);
+    a.send({ t: 'proposevote', yes: true });
+    await flush();
+    expect(a.lobby.stammtisch).toMatchObject({ game: 'doppelkopf', setups: {}, proposal: null });
+    expect(league.tables.kasse.setup(g.id)).toEqual(kasse);
+    // Auch im Worker läuft die Anfrage über den Namen der Methode; wer kein Mitglied ist, ändert nichts.
+    await league.tables.call('saveKasse', [g.id, DEFAULT_KASSE, ben.secret]);
+    expect(league.tables.kasse.setup(g.id)).toEqual(kasse);
     table.stop();
   });
 

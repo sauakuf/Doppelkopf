@@ -69,6 +69,19 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await annaRoom.getByRole('button', { name: 'Dafür' }).click();
   await expect(room.getByText(/2 am Tisch .* eigene Hausregeln/)).toBeVisible();
 
+  // Till schlägt die Kasse vor: 50 Cent je verlorener Partie Schwimmen.
+  await room.getByRole('button', { name: 'Kasse' }).click();
+  await till.getByRole('dialog', { name: 'Stammtischkasse' }).getByRole('button', { name: 'Kasse einschalten' }).click();
+  const rules = till.getByRole('dialog', { name: 'Regeln der Kasse' });
+  await expect(rules.getByLabel(/^Schwimmen/)).toHaveValue('50');
+  expect(await rules.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  await shot(till, 'kasse-regeln');
+  await rules.getByRole('button', { name: 'Vorschlagen' }).click();
+  await expect(annaRoom.getByText(/Schwimmen, Dog: 50 Cent je verlorener Partie/)).toBeVisible();
+  await shot(anna, 'kasse-abstimmung');
+  await annaRoom.getByRole('button', { name: 'Dafür' }).click();
+  await expect(annaRoom.locator('.proposal')).toHaveCount(0);
+
   // Anna startet; Till ist auch dabei.
   await annaRoom.getByRole('button', { name: 'Spiel starten' }).click();
   for (const p of [till, anna]) await expect(p.locator('.online-chip')).toContainText(code);
@@ -104,6 +117,21 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   expect(await day.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
   await shot(anna, 'tagesrueckblick');
   await day.getByRole('button', { name: 'Schließen' }).click();
+  // Einer hat verloren und schuldet der Kasse 50 Cent; Anna trägt die Zahlung ein.
+  await annaRoom.getByRole('button', { name: 'Kasse' }).click();
+  const kasse = anna.getByRole('dialog', { name: 'Stammtischkasse' });
+  await expect(kasse.locator('.kasse-list li')).toHaveCount(1);
+  await expect(kasse.getByText('0,50 € offen')).toBeVisible();
+  await shot(anna, 'kasse');
+  await kasse.getByRole('button', { name: /^Zahlung eintragen/ }).click();
+  await expect(kasse.getByLabel('Betrag in Euro')).toHaveValue('0,50');
+  await kasse.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await expect(kasse.getByText('alles bezahlt')).toBeVisible();
+  await kasse.getByText('Letzte Zahlungen').click();
+  await expect(kasse.getByRole('button', { name: /^Zahlung streichen/ })).toBeVisible();
+  expect(await kasse.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  await shot(anna, 'kasse-bezahlt');
+  await kasse.getByRole('button', { name: 'Schließen' }).click();
   await annaRoom.getByRole('button', { name: 'Freunde einladen' }).click();
   const friends = anna.getByRole('dialog', { name: /Freunde/ });
   await expect(friends).toBeVisible();

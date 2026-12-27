@@ -8,7 +8,9 @@ import type { SecretTable, StammtischRound } from '../packages/web/src/net/secre
 import type { TableGame, TableSetup } from '../packages/web/src/net/protocol';
 import { Stammtisch, type StammtischInfo, cleanSetup, tableGame } from '../packages/web/src/net/stammtisch';
 import type { GameStats, MyTable } from '../packages/web/src/stammtisch';
+import type { KasseSetup } from '../packages/web/src/stammtisch-kasse';
 import type { DayRound } from '../packages/web/src/stammtisch-day';
+import { Kasse } from './kasse';
 import type { League } from './league';
 import { type SqlLike, randomCode } from './shared';
 
@@ -17,6 +19,7 @@ export interface TableStore {
   info(code: string): Promise<StammtischInfo | null>;
   isMember(gid: string, account: string): Promise<boolean>;
   save(gid: string, game: TableGame, setup: TableSetup | null, account: string): Promise<void>;
+  saveKasse(gid: string, kasse: KasseSetup, account: string): Promise<void>;
   round(r: StammtischRound): Promise<void>;
   close(gid: string, on: boolean, account: string): Promise<void>;
   /** Wer da ist. Antwort: der aktuelle Name, denn umbenannt wird auch, während der Tisch offen ist. */
@@ -35,6 +38,7 @@ export function makeStammtisch(table: SecretTable, info: StammtischInfo, store: 
     new Stammtisch(info, {
       isMember: (account) => store.isMember(info.id, account),
       save: (game, setup, account) => void store.save(info.id, game, setup, account).catch(onError),
+      saveKasse: (kasse, account) => void store.saveKasse(info.id, kasse, account).catch(onError),
       close: (on, account) => void store.close(info.id, on, account).catch(onError),
     }),
   );
@@ -46,6 +50,8 @@ const RECENT = 10;
 const DAY_ROUNDS = 200;
 
 export class Tables implements TableStore {
+  readonly kasse: Kasse;
+
   constructor(
     private sql: SqlLike,
     private league: League,
@@ -59,6 +65,7 @@ export class Tables implements TableStore {
       `CREATE INDEX IF NOT EXISTS stammtisch_punkte_runde ON stammtisch_punkte (gid, runde)`,
     ])
       sql.exec(q);
+    this.kasse = new Kasse(sql);
   }
 
   private rows(q: string, ...b: unknown[]) {
@@ -102,6 +109,11 @@ export class Tables implements TableStore {
     this.sql.exec(`UPDATE stammtisch SET game = ?, setups = ? WHERE gid = ?`, game, JSON.stringify(clean ? { ...setups, [game]: clean } : setups), gid);
   }
 
+  /** Beschlossene Regeln der Stammtischkasse. */
+  async saveKasse(gid: string, kasse: KasseSetup, account: string): Promise<void> {
+    if (await this.isMember(gid, account)) this.kasse.save(gid, kasse);
+  }
+
   /** Schließen oder wieder öffnen (nur Mitglieder): Solange geschlossen ist, kommt niemand Neues dazu. */
   async close(gid: string, on: boolean, account: string): Promise<void> {
     if (!(await this.isMember(gid, account))) return;
@@ -125,16 +137,19 @@ export class Tables implements TableStore {
     this.sql.exec(`INSERT INTO stammtisch_runden (gid, t, game, deals) VALUES (?, ?, ?, ?)`, r.id, now, r.game, r.deals);
     const id = Number(this.rows(`SELECT MAX(id) AS id FROM stammtisch_runden WHERE gid = ?`, r.id)[0]!.id);
     r.players.forEach((p, i) => this.sql.exec(`INSERT INTO stammtisch_punkte (gid, runde, who, name, points, won) VALUES (?, ?, ?, ?, ?, ?)`, r.id, id, who[i], p.name, p.points, p.points === best ? 1 : 0));
+    this.kasse.book(r.id, id, now, r.game, r.players.map((p, i) => ({ who: who[i]!, name: p.name, points: p.points })));
   }
 
   /** Konto gelöscht: Die Runden bleiben für die anderen stehen, aber ohne Namen und Konto-Nummer. */
   forget(account: string): void {
     this.sql.exec(`UPDATE stammtisch_punkte SET who = ?, name = 'Gelöschtes Konto' WHERE who = ?`, `weg:${randomCode(10)}`, account);
+    this.kasse.forget(account);
   }
 
   /** Stammtisch mit allen Runden löschen (die Gruppe hat keine Mitglieder mehr). */
   drop(gid: string): void {
     for (const t of ['stammtisch', 'stammtisch_runden', 'stammtisch_punkte']) this.sql.exec(`DELETE FROM ${t} WHERE gid = ?`, gid);
+    this.kasse.drop(gid);
   }
 
   /** Die Stammtische eines Kontos mit denen, die gerade dort sind. */
@@ -191,7 +206,7 @@ export class Tables implements TableStore {
 
   /** Anfrage eines Tisches im Worker (nur intern erreichbar): Name der Methode und ihre Argumente. */
   async call(op: string, args: unknown[]): Promise<unknown> {
-    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { info: this.info, isMember: this.isMember, save: this.save, round: (r: never) => this.round(r), here: this.here, close: this.close };
+    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { info: this.info, isMember: this.isMember, save: this.save, saveKasse: this.saveKasse, round: (r: never) => this.round(r), here: this.here, close: this.close };
     const f = Object.hasOwn(ops, op) ? ops[op] : undefined;
     if (!f) throw new Error('Unbekannte Anfrage: ' + op);
     return (await f.apply(this, args as never[])) ?? null;
@@ -209,6 +224,7 @@ export function remoteTables(stub: { fetch(url: string, init: RequestInit): Prom
     info: (code) => call('info', code),
     isMember: (gid, account) => call('isMember', gid, account),
     save: (gid, game, setup, account) => call('save', gid, game, setup, account),
+    saveKasse: (gid, kasse, account) => call('saveKasse', gid, kasse, account),
     round: (r) => call('round', r),
     close: (gid, on, account) => call('close', gid, on, account),
     here: (gid, names, playing) => call('here', gid, names, playing),

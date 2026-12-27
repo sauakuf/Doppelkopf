@@ -6,6 +6,7 @@ import { CARD_GAMES, type StammtischProposal, type StammtischView, type TableGam
 import { TABLE_GAMES, defaultSetup, hasPoints, startProblem, tableGameName } from '../net/stammtisch';
 import { SKAT_LEVEL_LABEL } from '../games/skat/SkatSetup';
 import { type RuleSetEntry, matchingSet, useRuleSets } from '../rule-sets';
+import { kasseLines } from '../stammtisch-kasse';
 import { tableLink } from '../table-link';
 import { friendsServer } from '../friends';
 import { Dialog } from './Dialog';
@@ -16,6 +17,7 @@ import { type LobbyMode, LobbyModeCtx } from './LobbyMode';
 import type { OnlineSession } from './Online';
 import { RuleSetChips } from './RuleSetBar';
 import { StammtischDay } from './StammtischDay';
+import { StammtischKasse } from './StammtischKasse';
 import { TextShareButton } from './Share';
 import { LobbyWatchers } from './Watchers';
 
@@ -63,6 +65,7 @@ export function withRuleSet(game: TableGame, setup: TableSetup | undefined, set:
 
 /** Was sich gegenüber den jetzigen Einstellungen ändert. */
 function changes(view: StammtischView, p: StammtischProposal): string[] {
+  if (p.kasse) return ['Stammtischkasse', ...kasseLines(p.kasse)];
   const before = view.setups[p.game];
   const after = p.setup ?? before;
   const out: string[] = p.game !== view.game ? [`Spiel: ${tableGameName(p.game)} statt ${tableGameName(view.game)}`] : [];
@@ -90,6 +93,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const [inviting, setInviting] = useState(false);
   const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
   const [day, setDay] = useState(false);
+  const [kasse, setKasse] = useState(false);
   const mySets = useRuleSets(view.game);
   const activeSet = setup?.rules ? matchingSet(view.game, setup.rules, mySets) : null;
 
@@ -119,6 +123,12 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         <StammtischDay account={account} group={view.id} name={view.name} onClose={() => setDay(false)} />
       </div>
     );
+  if (kasse && account)
+    return (
+      <div className="app">
+        <StammtischKasse account={account} group={view.id} name={view.name} onClose={() => setKasse(false)} onPropose={member && !p ? (k) => send({ t: 'proposekasse', kasse: k }) : undefined} />
+      </div>
+    );
   const mine = p?.by === names[me];
   return (
     <div className="app">
@@ -137,6 +147,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
         {member && account && (
           <div className="row">
             <button onClick={() => setDay(true)}>Tagesrückblick</button>
+            <button onClick={() => setKasse(true)}>Kasse</button>
           </div>
         )}
         {me >= 0 && !member && (view.closed ? <p className="small">Du bist als Gast hier. Der Stammtisch ist geschlossen, neue Mitglieder kommen gerade nicht dazu.</p> : <BecomeMember s={s} />)}
@@ -186,7 +197,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
                 </button>
               )}
               {member && <button onClick={() => send({ t: 'proposevote', yes: false })}>{mine ? 'Zurückziehen' : 'Dagegen'}</button>}
-              <button onClick={() => setEdit({ game: p.game, setup: p.setup ?? view.setups[p.game], readOnly: true })}>Vorschlag ansehen</button>
+              {!p.kasse && <button onClick={() => setEdit({ game: p.game, setup: p.setup ?? view.setups[p.game], readOnly: true })}>Vorschlag ansehen</button>}
             </div>
           </div>
         )}

@@ -1,4 +1,5 @@
 import type { BotLevel, BotStyle, GameAction, QuitChoice } from '@doppelkopf/engine';
+import type { KasseSetup } from '../stammtisch-kasse';
 import type { TableView } from './redact';
 import type { PushKind } from './push-texts';
 
@@ -54,6 +55,8 @@ export interface StammtischProposal {
   by: string;
   game: TableGame;
   setup: TableSetup | null;
+  /** Statt Spiel und Hausregeln geht es um die Regeln der Stammtischkasse. */
+  kasse?: KasseSetup;
   /** Wer dafür ist und wer zustimmen muss (Teilnehmer-Nummern). */
   yes: number[];
   needed: number[];
@@ -174,6 +177,8 @@ export type ToHost =
   | { t: 'leave' }
   /** Stammtisch, im Warteraum: anderes Spiel oder andere Hausregeln vorschlagen (nur Mitglieder). */
   | { t: 'propose'; game: TableGame; setup?: TableSetup }
+  /** Stammtisch, im Warteraum: Kasse einschalten, ausschalten oder ihre Regeln ändern, immer per Abstimmung. */
+  | { t: 'proposekasse'; kasse: KasseSetup }
   /** Stammtisch: über den Vorschlag abstimmen; ein Nein beendet die Abstimmung. */
   | { t: 'proposevote'; yes: boolean }
   /** Stammtisch schließen oder wieder öffnen (nur Mitglieder). */
