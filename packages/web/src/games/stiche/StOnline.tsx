@@ -1,5 +1,4 @@
 /** „Stiche ansagen“ online: Warteraum und Tisch für Gastgeber und Mitspieler. */
-import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { stHand, partyRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -13,6 +12,7 @@ import type { OnlineSession } from '../../components/Online';
 import { MoveTimeField, MoveTimeNote } from '../../components/TableExtras';
 import { PlayOn } from '../../components/PlayOn';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
+import { DoneButton } from '../../components/StartPage';
 import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../../components/Watchers';
 import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
