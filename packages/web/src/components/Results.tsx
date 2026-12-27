@@ -87,7 +87,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   const [startStep, setStartStep] = useState<number | undefined>(undefined);
   const [autoPause, setAutoPause] = useState(false);
   const [details, setDetails] = useState(false);
-  const [chatting] = useState(() => !!chat && isChatting());
+  const [chatting] = useState(isChatting);
   const askReview = () => {
     if (!game) return;
     setReview(null);
@@ -293,7 +293,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
       }}
     />
   );
-  // Wer beim Aufgehen gerade im Chat schreibt, schreibt dort weiter, statt mit der Eingabetaste weiterzuschalten.
+  // Wer beim Aufgehen gerade im Chat schreibt, schreibt dort weiter (oder tippt ins Leere), statt mit der Eingabetaste weiterzuschalten.
   // Mit dem Replay oben soll der Dialog dort beginnen, nicht beim Knopf.
   const nextButton = (
     <button className="primary" autoFocus={!replayOnTop && !chatting} onClick={onClose}>

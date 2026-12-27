@@ -32,6 +32,8 @@ export interface Prefs {
   blockSeconds: number;
   /** Sekunden (1–30) zwischen der letzten Karte eines Spiels und dem Öffnen der Abrechnung. */
   reportDelaySec: number;
+  /** Online: Tischchat auch in Abrechnung, Endstand und Abstimmung zeigen. */
+  reportChat: boolean;
   /** Große Einblendung bei An- und Absagen. */
   notifyVisual: boolean;
   /** Ton bei An- und Absagen. */
@@ -156,7 +158,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', tableTheme: true, showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', partyCall: false, armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, autoPlay: false, autoPlaySec: [3, 17], vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', tableTheme: true, showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, reportDelaySec: 5, reportChat: false, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', partyCall: false, armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, autoPlay: false, autoPlaySec: [3, 17], vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -195,6 +197,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     announceNextOnly: bool('announceNextOnly'),
     blockSeconds: pick(r.blockSeconds, [0, 1, 2, 3, 4, 5], d.blockSeconds),
     reportDelaySec: pick(r.reportDelaySec, REPORT_DELAYS, d.reportDelaySec),
+    reportChat: bool('reportChat'),
     notifyVisual: bool('notifyVisual'),
     notifySound: bool('notifySound'),
     announceSound: pick(r.announceSound, ANNOUNCE_STYLES.map((x) => x.id), d.announceSound),

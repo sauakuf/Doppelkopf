@@ -525,7 +525,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   `src/storage.ts` (Speichern im Browser). Die Online-Tische von Skat und Bauernskat teilen sich den Kern
   `src/games/skat/host-core.ts` (`TableHost`: Bereitmelden, Abstimmungen, Vertretung durch Computer)
 - `src/chat-size.ts` – Chat neben dem Tisch an der oberen linken Ecke größer ziehen (je Gerät gemerkt); breiter als die Spalte legt er sich über den
-  Tisch, der stehen bleibt, und endet über den eigenen Karten. In Abrechnung, Endstand und Abstimmung steht er online noch einmal (`DialogChat`)
+  Tisch, der stehen bleibt, und endet über den eigenen Karten. Mit `reportChat` (Standard aus) steht er online auch
+  in Abrechnung, Endstand und Abstimmung (`DialogChat`)
 - `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
 - `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
 - `src/persist.ts` – Spielstand im Browser: Spielrunde plus laufendes Spiel als Ausgangsblatt und

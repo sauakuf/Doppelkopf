@@ -43,7 +43,7 @@ export function Chat({ table, draft, onDraft }: { table: Table } & Draft) {
 }
 
 /** Schreibt gerade jemand im Chat? Dann behält er den Fokus, wenn ein Dialog aufgeht. */
-export const isChatting = () => !!document.activeElement?.closest('.chat form');
+export const isChatting = () => typeof document !== 'undefined' && !!document.activeElement?.closest('.chat form');
 
 /**
  * Derselbe Chat in einem Dialog, der den Tisch verdeckt (Abrechnung, Endstand, Abstimmung). Nur online: Computer haben nach

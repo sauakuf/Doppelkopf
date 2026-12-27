@@ -132,8 +132,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
   const [reportOpen, setReportOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  // Abrechnung, Endstand und Abstimmung verdecken den Chat am Tisch: Dort steht er deshalb noch einmal.
-  const dialogChat = <DialogChat table={table} draft={draft} onDraft={setDraft} />;
+  // Abrechnung, Endstand und Abstimmung verdecken den Chat am Tisch: Auf Wunsch steht er dort noch einmal.
+  const dialogChat = prefs.reportChat && <DialogChat table={table} draft={draft} onDraft={setDraft} />;
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
