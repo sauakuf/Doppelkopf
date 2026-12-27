@@ -117,15 +117,13 @@ function OnlineTable({ m, me, watch, chip, ready, waiting, act, onNext, onRematc
           <ReloadCards onReload={onReload} />
         </>
       }
-      menu={
-        <>
-          <button onClick={() => setSettings(true)}>Einstellungen</button>
-          <button onClick={() => setStats(true)}>Statistik</button>
-          <button onClick={() => setRules(true)}>Regeln lernen</button>
-          {watch.menu}
-          <button onClick={onLeave}>{leaveLabel}</button>
-        </>
-      }
+      menu={{
+        top: watch.menu,
+        onStats: () => setStats(true),
+        onSettings: () => setSettings(true),
+        help: <button onClick={() => setRules(true)}>Regeln lernen</button>,
+        end: <button onClick={onLeave}>{leaveLabel}</button>,
+      }}
     >
       <SchwimmenBoard
         m={m}

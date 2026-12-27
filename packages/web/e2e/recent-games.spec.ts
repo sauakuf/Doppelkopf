@@ -12,6 +12,7 @@ test('Letzte Spiele im Profil: Replay über dem Bericht, auf dem Hintergrund des
   const open = async () => {
     await page.getByLabel('Menü und Einstellungen').click();
     await page.getByRole('button', { name: 'Mein Profil' }).click();
+    await page.getByRole('button', { name: 'Profil ansehen' }).click();
   };
   const recent = profile.getByRole('region', { name: 'Letzte Spiele' });
   await open();

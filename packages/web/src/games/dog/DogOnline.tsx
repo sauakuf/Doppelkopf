@@ -145,15 +145,13 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, leaveLab
           <ReloadCards onReload={onReload} />
         </>
       }
-      menu={
-        <>
-          <button onClick={() => setDialog('settings')}>Einstellungen</button>
-          <button onClick={() => setDialog('stats')}>Statistik</button>
-          <button onClick={() => setDialog('rules')}>Regeln lernen</button>
-          {watch.menu}
-          <button onClick={onLeave}>{leaveLabel}</button>
-        </>
-      }
+      menu={{
+        top: watch.menu,
+        onStats: () => setDialog('stats'),
+        onSettings: () => setDialog('settings'),
+        help: <button onClick={() => setDialog('rules')}>Regeln lernen</button>,
+        end: <button onClick={onLeave}>{leaveLabel}</button>,
+      }}
     >
       <DogBoard
         s={t}

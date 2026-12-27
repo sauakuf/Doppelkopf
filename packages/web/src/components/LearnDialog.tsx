@@ -1,6 +1,6 @@
 import { Dialog } from './Dialog';
 
-/** „Lernen und üben“ aus dem Zahnrad-Menü: ganzes Tutorial, nur die Sonderspiele oder nur die Übungsaufgaben. */
+/** „Lernen und üben“ aus dem Zahnrad-Menü (unter „Üben“): ganzes Tutorial, nur die Sonderspiele oder nur die Übungsaufgaben. */
 export function LearnDialog({ onPick, onClose }: { onPick: (what: 'tutorial' | 'specials' | 'puzzles') => void; onClose: () => void }) {
   return (
     <Dialog title="Lernen und üben" onClose={onClose}>

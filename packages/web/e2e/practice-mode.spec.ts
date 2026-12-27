@@ -6,6 +6,7 @@ const shot = async (page: Page, name: string, project: string) => {
 };
 const open = async (page: Page) => {
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Üben', exact: true }).click();
   await page.getByRole('button', { name: 'Übungsmodus' }).click();
   return page.getByRole('dialog', { name: 'Übungsmodus' });
 };

@@ -15,6 +15,7 @@ async function open(browser: Browser, name: string, storage: Record<string, stri
   // Ohne laufende Liste zeigt Skat erst die Einstellungen.
   if (storage['doppelkopf.game.v1'] === 'skat') await page.getByRole('button', { name: 'Mischen und geben' }).click();
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await page.getByRole('button', { name: 'Online spielen' }).click();
   const dlg = page.getByRole('dialog', { name: /online spielen/i });
   await dlg.getByLabel('Dein Name').fill(name);

@@ -73,6 +73,7 @@ test('online: Einstellungen im Zahnrad, das Blatt wechselt sofort und nur bei ei
     await freshStart(page, {}, { 'maumau.rules.v1': '1', 'skat.prefs.v1': JSON.stringify({ deck: 'franzoesisch', tempo: 'ruhig' }), 'doppelkopf.game.v1': 'maumau' });
     await page.getByRole('button', { name: 'Austeilen' }).click();
     await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
     await page.getByRole('button', { name: 'Online spielen' }).click();
     const dlg = page.getByRole('dialog', { name: /online spielen/i });
     await dlg.getByLabel('Dein Name').fill(name);

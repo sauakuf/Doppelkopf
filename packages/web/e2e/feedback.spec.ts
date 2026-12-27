@@ -13,6 +13,7 @@ test('Fehler mit Spiel melden, danach einen Wunsch', async ({ page }) => {
   const open = async () => {
     await page.getByLabel('Menü und Einstellungen').click();
     await shot('menue');
+    await page.getByRole('button', { name: 'Hilfe und mehr' }).click();
     await page.getByRole('button', { name: 'Fehler oder Wunsch melden' }).click();
     return page.getByRole('dialog', { name: 'Fehler oder Wunsch melden' });
   };

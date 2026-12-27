@@ -41,7 +41,7 @@ export function SaveHandButton({ game }: { game: () => AnyGame | Promise<AnyGame
         const { id: now, where, error } = await saveHand(await game());
         const place = where === 'server' ? 'Auf dem Server gespeichert' : handsAccount() ? `Vorerst auf diesem Gerät gespeichert (${error ?? 'Server nicht erreichbar'})` : 'Auf diesem Gerät gespeichert';
         setId(now);
-        setNote(`${place}. Nochmal spielen: Zahnrad → „Gespeicherte Blätter“. Noch einmal tippen entfernt es wieder.`);
+        setNote(`${place}. Nochmal spielen: Zahnrad → „Üben“ → „Gespeicherte Blätter“. Noch einmal tippen entfernt es wieder.`);
       }
     } catch (e) {
       setNote((e as Error).message);

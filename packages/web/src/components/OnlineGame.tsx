@@ -135,14 +135,16 @@ function HostGame({
           </>
         }
         seatTools={<EmojiButton onPick={(e) => s.room.emoji(0, e)} />}
-        menu={
-          <>
-            {menu}
-            <BrbButton disabled={!!s.room.botVote || brb.includes(0) || ctl.table.session.finished} onClick={() => s.room.brbFrom(0, true)} />
-            <WatchAllowedButton info={watch} onChange={(on) => s.room.setWatchAllowed(on)} />
-            <button onClick={onLeave}>Online-Tisch schließen</button>
-          </>
-        }
+        menu={{
+          top: (
+            <>
+              {menu}
+              <BrbButton disabled={!!s.room.botVote || brb.includes(0) || ctl.table.session.finished} onClick={() => s.room.brbFrom(0, true)} />
+              <WatchAllowedButton info={watch} onChange={(on) => s.room.setWatchAllowed(on)} />
+            </>
+          ),
+          end: <button onClick={onLeave}>Online-Tisch schließen</button>,
+        }}
         onNewRound={onLeave}
       />
       </ChatContext.Provider>
@@ -407,14 +409,16 @@ function ClientGame({
           </>
         }
         seatTools={spectator ? undefined : <EmojiButton onPick={(e) => s.link.send({ t: 'emoji', e })} />}
-        menu={
-          <>
-            {menu}
-            {!spectator && <BrbButton disabled={!!st.botVote || brb.includes(st.player) || st.table.session.finished} onClick={() => s.link.send({ t: 'brb', on: true })} />}
-            {secret && st.player === 0 && <WatchAllowedButton info={st.watch} onChange={(on) => s.link.send({ t: 'watching', on })} />}
-            <button onClick={onLeave}>{spectator ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}</button>
-          </>
-        }
+        menu={{
+          top: (
+            <>
+              {menu}
+              {!spectator && <BrbButton disabled={!!st.botVote || brb.includes(st.player) || st.table.session.finished} onClick={() => s.link.send({ t: 'brb', on: true })} />}
+              {secret && st.player === 0 && <WatchAllowedButton info={st.watch} onChange={(on) => s.link.send({ t: 'watching', on })} />}
+            </>
+          ),
+          end: <button onClick={onLeave}>{spectator ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}</button>,
+        }}
         onNewRound={onAgain ?? onLeave}
       />
       </ChatContext.Provider>

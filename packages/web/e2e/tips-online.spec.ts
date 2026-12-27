@@ -6,6 +6,7 @@ test('Tipp-Knopf am Online-Tisch bei ausgeschalteter Einstellung', async ({ page
   test.setTimeout(60_000);
   await freshStart(page, { tips: false });
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await page.getByRole('button', { name: 'Online spielen' }).click();
   const dlg = page.getByRole('dialog', { name: /online spielen/i });
   await dlg.getByLabel('Dein Name').fill('Till');

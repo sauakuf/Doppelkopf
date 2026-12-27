@@ -8,6 +8,7 @@ test('Blatt des Tages: spielen, neu laden, Ergebnis mit anderen vergleichen', as
   await freshStart(page, { tips: true }, { 'doppelkopf.beta.v1': JSON.stringify({ server: SERVER, key: 'test', hashed: true }) });
   const open = async () => {
     await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Üben', exact: true }).click();
     await page.getByRole('button', { name: 'Blatt des Tages' }).click();
   };
   await open();

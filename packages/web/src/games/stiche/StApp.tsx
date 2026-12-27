@@ -3,10 +3,8 @@ import { AfterGame } from '../../components/AfterGame';
 import { stHand, partyRound } from '../saved/from-table';
 import { useContext, useEffect, useState } from 'react';
 import { DailyButton } from '../../components/DailyButton';
-import { ErfolgeButton } from '../../components/ErfolgeButton';
-import { StammtischButton } from '../../components/StammtischButton';
 import { canRematch, coursePlan, matchFinished, topCards } from '@doppelkopf/stiche-engine';
-import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { PlayOn } from '../../components/PlayOn';
 import { GameSettingsDialog } from '../GameSettingsDialog';
@@ -61,6 +59,29 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
         <StHands onExit={() => setInHands(false)} />
       </Loading>
     );
+  const menu: MenuParts = {
+    top: (
+      <button
+        onClick={() => {
+          setPractice(false);
+          setOpen('setup');
+        }}
+      >
+        Neue Partie
+      </button>
+    ),
+    onOnline,
+    practice: (
+      <>
+        <button onClick={() => setOpen('rules')}>Regeln lernen</button>
+        {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
+        <DailyButton game="stiche" />
+        <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
+      </>
+    ),
+    onStats: () => setOpen('stats'),
+    onSettings: () => setOpen('settings'),
+  };
   return (
     <div className="app skat-app" data-cards={gamePrefs.cardSize}>
       <header className="bar">
@@ -71,25 +92,7 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
           {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Punkteblatt</button>}
           {pauseButton}
           <MuteButton />
-          <GearMenu>
-            <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            <button
-              onClick={() => {
-                setPractice(false);
-                setOpen('setup');
-              }}
-            >
-              Neue Partie
-            </button>
-            <button onClick={onOnline}>Online spielen</button>
-            <StammtischButton />
-            <ErfolgeButton />
-            <DailyButton game="stiche" />
-            <button onClick={() => setOpen('stats')}>Statistik</button>
-            <button onClick={() => setInHands(true)}>Gespeicherte Blätter</button>
-            <button onClick={() => setOpen('rules')}>Regeln lernen</button>
-            {!practice && <button onClick={() => setPractice(true)}>Übungsspiel</button>}
-          </GearMenu>
+          <GearMenu {...menu} />
         </div>
       </header>
       {practice && <StPractice tempo={TEMPO_FACTOR[gamePrefs.tempo]} paused={paused || onBreak || open !== null} onExit={() => setPractice(false)} />}

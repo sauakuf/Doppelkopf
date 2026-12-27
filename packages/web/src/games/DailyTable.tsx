@@ -37,13 +37,13 @@ interface Props<T extends { game: { actions: unknown[]; phase: string } }, S ext
   about: string;
   rules: (onClose: () => void) => ReactNode;
   board: (b: DailyBoard<T>) => ReactNode;
-  /** Weitere Punkte im Zahnrad. */
-  menu?: ReactNode;
+  /** Weitere Punkte im Zahnrad unter „Hilfe und mehr“. */
+  help?: ReactNode;
   paused: boolean;
   onExit: () => void;
 }
 
-export function DailyTable<T extends { game: { actions: unknown[]; phase: string } }, S extends { points: number }>({ store, start, text, computers, about, rules, board, menu, paused, onExit }: Props<T, S>) {
+export function DailyTable<T extends { game: { actions: unknown[]; phase: string } }, S extends { points: number }>({ store, start, text, computers, about, rules, board, help, paused, onExit }: Props<T, S>) {
   // Der Tag steht beim Öffnen fest: Wer über Mitternacht spielt, spielt sein Blatt zu Ende.
   const [day] = useState(() => dailyDay());
   const [saved] = useState(() => store.load(day));
@@ -72,11 +72,15 @@ export function DailyTable<T extends { game: { actions: unknown[]; phase: string
           <button onClick={onExit}>Zurück zum Tisch</button>
           {view === 'spiel' && pauseButton}
           <MuteButton />
-          <GearMenu>
-            <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            {menu}
-            <button onClick={() => setOpen('rules')}>Regeln lernen</button>
-          </GearMenu>
+          <GearMenu
+            onSettings={() => setOpen('settings')}
+            help={
+              <>
+                {help}
+                <button onClick={() => setOpen('rules')}>Regeln lernen</button>
+              </>
+            }
+          />
         </div>
       </header>
       {view === 'spiel' &&

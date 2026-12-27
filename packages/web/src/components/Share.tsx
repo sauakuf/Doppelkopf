@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { type SharedGame, decodeShared, describeShared, encodeShared } from '../share';
@@ -10,7 +11,7 @@ export function ShareButton({ game, label = 'Spiel teilen' }: { game: () => Shar
   const text = async () => {
     const g = game();
     const code = await encodeShared(g);
-    let intro = 'Doppelkopf-Spiel zum Nachspielen (Zahnrad → „Spiel teilen oder einfügen“).';
+    let intro = 'Doppelkopf-Spiel zum Nachspielen (Zahnrad → „Hilfe und mehr“ → „Spiel teilen oder einfügen“).';
     try {
       intro = describeShared(g);
     } catch {
@@ -67,7 +68,8 @@ export function TextShareButton({ text, label, title, shareTitle = title }: { te
   return (
     <>
       <button onClick={() => void share()}>{copied ?? label}</button>
-      {fallback && <CopyByHand title={title} text={fallback} onClose={() => setFallback(null)} />}
+      {/* Außerhalb des Zahnrad-Menüs, das sich beim Antippen schließt. */}
+      {fallback && createPortal(<CopyByHand title={title} text={fallback} onClose={() => setFallback(null)} />, document.body)}
     </>
   );
 }

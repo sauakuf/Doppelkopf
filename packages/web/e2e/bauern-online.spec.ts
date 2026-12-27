@@ -11,6 +11,7 @@ const shot = async (p: Page, name: string) => {
 
 async function openOnline(page: Page, name: string) {
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await page.getByRole('button', { name: 'Online spielen' }).click();
   const dlg = page.getByRole('dialog', { name: /online spielen/i });
   await dlg.getByLabel('Dein Name').fill(name);

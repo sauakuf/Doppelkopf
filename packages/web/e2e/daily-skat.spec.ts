@@ -18,6 +18,7 @@ test('Blatt des Tages für Skat: spielen, neu laden, Ergebnis mit anderen vergle
   await page.getByRole('button', { name: 'Mischen und geben' }).click();
   const open = async () => {
     await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Üben', exact: true }).click();
     await page.getByRole('button', { name: 'Blatt des Tages' }).click();
   };
   await open();

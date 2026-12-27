@@ -40,7 +40,7 @@ export function SkatDaily({ paused, onExit }: { paused: boolean; onExit: () => v
         computers="zwei Computer (Stärke „Könner“)"
         about="Es ist ein einzelnes Spiel nach Turnierregeln mit Seeger-Fabian-Wertung. Passen alle, wird Ramsch gespielt."
         rules={(onClose) => <SkatTutorial deck={deck} start={0} onClose={onClose} />}
-        menu={<button onClick={openHelp}>Reizhilfe</button>}
+        help={<button onClick={openHelp}>Reizhilfe</button>}
         board={({ single, waiting: _, ...b }) => <SkatScreen {...b} deck={deck} onHelp={openHelp} daily={{ ...single, move: dailySkatMove }} />}
         paused={paused || help}
         onExit={onExit}

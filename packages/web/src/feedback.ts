@@ -1,5 +1,5 @@
 /**
- * Fehler melden und Wünsche einreichen (Zahnrad → „Fehler oder Wunsch melden“): geht an den eigenen Server,
+ * Fehler melden und Wünsche einreichen (Zahnrad → „Hilfe und mehr“ → „Fehler oder Wunsch melden“): geht an den eigenen Server,
  * der alles unter /feedback für den Betreiber sammelt (server/feedback.ts).
  */
 import { loadAccount } from './account';

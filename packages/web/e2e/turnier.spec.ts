@@ -29,6 +29,7 @@ const noOverflow = async (p: Page) => expect(await p.locator('.dialog').evaluate
 test('Turnier: anlegen, mit Link beitreten, Runde spielen, nächste Runde, Siegerbild', async ({ browser }) => {
   const { page: till, me } = await player(browser, 'Till');
   await till.getByLabel('Menü und Einstellungen').click();
+  await till.getByRole('button', { name: 'Mit anderen spielen' }).click();
   await till.getByRole('button', { name: 'Turniere' }).click();
   await till.getByLabel('Name des Turniers').fill('Weihnachtsturnier');
   await till.getByRole('button', { name: 'Anlegen' }).click();

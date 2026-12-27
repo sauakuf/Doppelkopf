@@ -82,6 +82,7 @@ for (const g of GAMES)
     // Dasselbe Spiel steht auch im Profil, mit dem Bericht unter der Wiederholung.
     await page.getByLabel('Menü und Einstellungen').click();
     await page.getByRole('button', { name: 'Mein Profil' }).click();
+    await page.getByRole('button', { name: 'Profil ansehen' }).click();
     const profile = page.getByRole('dialog', { name: 'Mein Profil' });
     const row = profile.getByRole('region', { name: 'Letzte Spiele' }).locator('.pf-game');
     await expect(row).toHaveCount(1);
@@ -109,6 +110,7 @@ for (const g of GAMES)
     await expect(page.getByText('Revanche: gleiche Karten')).toBeVisible();
 
     await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Üben', exact: true }).click();
     await page.getByRole('button', { name: 'Gespeicherte Blätter' }).click();
     const list = page.getByRole('dialog', { name: 'Gespeicherte Blätter' });
     await expect(list.locator('.hands-list li')).toHaveCount(1);

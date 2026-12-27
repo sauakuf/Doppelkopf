@@ -49,6 +49,7 @@ test('Blatt speichern, nochmal spielen und vergleichen; Revanche mit gleichem Bl
 
   // Mit Konto wandert das Blatt zum Server.
   await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Üben', exact: true }).click();
   await page.getByRole('button', { name: 'Gespeicherte Blätter' }).click();
   const list = page.getByRole('dialog', { name: 'Gespeicherte Blätter' });
   await expect(list.locator('.hands-list li')).toHaveCount(1);

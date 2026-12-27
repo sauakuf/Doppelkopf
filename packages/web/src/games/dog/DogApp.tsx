@@ -1,10 +1,8 @@
 /** Dog gegen den Computer, mit eigener Kopfzeile; „Spiel wechseln“ führt zur Auswahl. */
 import { type ReactNode, useContext, useEffect, useState } from 'react';
-import { ErfolgeButton } from '../../components/ErfolgeButton';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
-import { GearMenu, MuteButton } from '../../components/HeaderTools';
+import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
-import { StammtischButton } from '../../components/StammtischButton';
 import { PrefsCtx } from '../../prefs-context';
 import { useSpeaking } from '../../speech';
 import { seenBefore, writeFlag } from '../../storage';
@@ -25,7 +23,7 @@ import './dog.css';
 const RULES_SEEN = 'dog.rules.v1';
 
 /** Kopfzeile und Rahmen, auch für den Online-Tisch. */
-export function Frame({ notes, tools, menu, children }: { /** Links: Stand oder Hinweise. */ notes?: ReactNode; tools: ReactNode; menu: ReactNode; children: ReactNode }) {
+export function Frame({ notes, tools, menu, children }: { /** Links: Stand oder Hinweise. */ notes?: ReactNode; tools: ReactNode; menu: MenuParts; children: ReactNode }) {
   const [{ cardSize }] = useSkatPrefs();
   return (
     <div className="app skat-app" data-cards={cardSize}>
@@ -35,7 +33,7 @@ export function Frame({ notes, tools, menu, children }: { /** Links: Stand oder 
         <div className="tools">
           {tools}
           <MuteButton />
-          <GearMenu>{menu}</GearMenu>
+          <GearMenu {...menu} />
         </div>
       </header>
       {children}
@@ -61,6 +59,27 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   const wait = paused || onBreak || dialog !== null || practice;
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(s, wait || (appPrefs.speech && appPrefs.speechWait && speaking), botMove, (a) => s && setS(applyAction(s, a)), (x) => botDelay(x) * TEMPO_FACTOR[prefs.tempo]);
+  const menu: MenuParts = {
+    top: (
+      <button
+        onClick={() => {
+          setPractice(false);
+          setDialog('setup');
+        }}
+      >
+        Neue Partie
+      </button>
+    ),
+    onOnline,
+    practice: (
+      <>
+        <button onClick={() => setDialog('rules')}>Regeln lernen</button>
+        {!practice && <button onClick={() => setPractice(true)}>Tutorial</button>}
+      </>
+    ),
+    onStats: () => setDialog('stats'),
+    onSettings: () => setDialog('settings'),
+  };
   return (
     <Frame
       notes={s && !practice && s.phase !== 'finished' && <span>{s.round}. Geben</span>}
@@ -70,25 +89,7 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           {practice ? <button onClick={() => setPractice(false)}>Tutorial beenden</button> : pauseButton}
         </>
       }
-      menu={
-        <>
-          <button onClick={() => setDialog('settings')}>Einstellungen</button>
-          <button
-            onClick={() => {
-              setPractice(false);
-              setDialog('setup');
-            }}
-          >
-            Neue Partie
-          </button>
-          <button onClick={onOnline}>Online spielen</button>
-          <StammtischButton />
-          <ErfolgeButton />
-          <button onClick={() => setDialog('stats')}>Statistik</button>
-          <button onClick={() => setDialog('rules')}>Regeln lernen</button>
-          {!practice && <button onClick={() => setPractice(true)}>Tutorial</button>}
-        </>
-      }
+      menu={menu}
     >
       {practice && <DogPractice onExit={() => setPractice(false)} />}
       {s && !practice && (

@@ -54,6 +54,7 @@ test.describe('Doppelkopf', () => {
   test('Zahnrad-Menü: Einstellungen und Online-Dialog öffnen sich', async ({ page }) => {
     await freshStart(page);
     await page.getByLabel('Menü und Einstellungen').click();
+    await page.getByRole('button', { name: 'Mit anderen spielen' }).click();
     await page.getByRole('button', { name: 'Online spielen' }).click();
     // Liegt gerade ein Vorbehalt an, ist das Vorbehalt-Feld ebenfalls ein Dialog.
     await expect(page.getByRole('dialog', { name: 'Online spielen' })).toBeVisible();
@@ -63,11 +64,31 @@ test.describe('Doppelkopf', () => {
 test.describe('Zahnrad-Menü', () => {
   const openMenu = (page: Page) => page.getByLabel('Menü und Einstellungen').click();
 
-  test('kurzes Menü: Lernen und Teilen sind zusammengefasst', async ({ page }) => {
+  test('kurzes Menü: sechs Punkte, Verwandtes klappt auf', async ({ page }) => {
     await freshStart(page);
     await openMenu(page);
-    await expect(page.locator('.gear-pop button')).toHaveText(['Einstellungen', 'Neues Spiel', 'Online spielen', 'Stammtische', 'Turniere', 'Blatt des Tages', 'Gespeicherte Blätter', 'Übungsmodus', 'Erfolge', 'Lernen und üben', 'Spiel teilen oder einfügen', 'Ich möchte aufhören', 'Mein Profil', 'Fehler oder Wunsch melden']);
+    const six = ['Neues Spiel', 'Mit anderen spielen', 'Üben', 'Mein Profil', 'Einstellungen', 'Hilfe und mehr'];
+    const all = page.locator('.gear-pop button');
+    await expect(all).toHaveText([...six, 'Ich möchte aufhören']);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menue-${test.info().project.name}.png` });
+    const groups = {
+      'Mit anderen spielen': ['Online spielen', 'Stammtische', 'Turniere'],
+      'Mein Profil': ['Profil ansehen', 'Erfolge'],
+      'Hilfe und mehr': ['Spiel teilen oder einfügen', 'Fehler oder Wunsch melden'],
+      Üben: ['Lernen und üben', 'Übungsmodus', 'Blatt des Tages', 'Gespeicherte Blätter'],
+    };
+    for (const [name, items] of Object.entries(groups)) {
+      await page.getByRole('button', { name, exact: true }).click();
+      // Nur eine Gruppe ist offen.
+      await expect(all).toHaveCount(7 + items.length);
+      await expect(page.getByRole('group', { name, exact: true }).getByRole('button')).toHaveText(items);
+    }
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menue-offen-${test.info().project.name}.png` });
+    // Beim nächsten Öffnen sind die Gruppen wieder zu.
+    await openMenu(page);
+    await openMenu(page);
+    await expect(all).toHaveCount(7);
+    await page.getByRole('button', { name: 'Üben', exact: true }).click();
     await page.getByRole('button', { name: 'Lernen und üben' }).click();
     const learn = page.getByRole('dialog', { name: 'Lernen und üben' });
     await expect(learn.getByRole('button', { name: /Tutorial/ })).toBeVisible();
@@ -79,6 +100,7 @@ test.describe('Zahnrad-Menü', () => {
   test('Sonderspiele einzeln: alle Seiten beginnen oben, dann Aufgaben, dann zurück zum Spiel', async ({ page }) => {
     await freshStart(page);
     await openMenu(page);
+    await page.getByRole('button', { name: 'Üben', exact: true }).click();
     await page.getByRole('button', { name: 'Lernen und üben' }).click();
     await page.getByRole('dialog', { name: 'Lernen und üben' }).getByRole('button', { name: /^Sonderspiele/ }).click();
     for (const title of ['Gesund oder Vorbehalt?', 'Hochzeit', 'Armut', 'Solo', 'Welche Soli', 'Schweine', 'Superschwein']) {
@@ -102,6 +124,7 @@ test.describe('Zahnrad-Menü', () => {
     });
     await freshStart(page);
     await openMenu(page);
+    await page.getByRole('button', { name: 'Hilfe und mehr' }).click();
     await page.getByRole('button', { name: 'Spiel teilen oder einfügen' }).click();
     const dlg = page.getByRole('dialog', { name: 'Spiel teilen oder einfügen' });
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/teilen-${test.info().project.name}.png` });

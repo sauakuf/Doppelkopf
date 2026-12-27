@@ -134,13 +134,13 @@ function OnlineTable({ t, me, watch, code, ready, waiting, leaveLabel, onLeave, 
           <ReloadCards onReload={onReload} />
           <button onClick={() => setOpen('sheet')}>Spielliste</button>
           <MuteButton />
-          <GearMenu>
-            <button onClick={() => setOpen('settings')}>Einstellungen</button>
-            <button onClick={() => setOpen('stats')}>Statistik</button>
-            <button onClick={() => setOpen('rules')}>Regeln lernen</button>
-            {watch.menu}
-            <button onClick={onLeave}>{leaveLabel}</button>
-          </GearMenu>
+          <GearMenu
+            top={watch.menu}
+            onStats={() => setOpen('stats')}
+            onSettings={() => setOpen('settings')}
+            help={<button onClick={() => setOpen('rules')}>Regeln lernen</button>}
+            end={<button onClick={onLeave}>{leaveLabel}</button>}
+          />
         </div>
       </header>
       <SchafkopfBoard
