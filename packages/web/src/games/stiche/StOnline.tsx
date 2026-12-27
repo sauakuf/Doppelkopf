@@ -13,6 +13,7 @@ import type { OnlineSession } from '../../components/Online';
 import { MoveTimeField, MoveTimeNote } from '../../components/TableExtras';
 import { PlayOn } from '../../components/PlayOn';
 import { ReloadCards, reloadAsHost } from '../../components/ReloadCards';
+import { DoneButton } from '../../components/StartPage';
 import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../../components/Watchers';
 import { useLobbySound } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
@@ -143,7 +144,14 @@ function OnlineTable({ t, me, watch, code, ready, waiting, act, onNext, onRematc
         after={<AfterGame hand={stHand(t, me)} round={partyRound(t)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={canRematch(t) ? onRematch : undefined} />}
         onSheet={() => setOpen('sheet')}
         nextLabel={!matchFinished(t) && ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
-        end={me >= 0 && <PlayOn compact players={t.players} me={me} more={t.more} games={MORE_GAMES} onMore={onMore} />}
+        end={
+          <>
+            <div className="row">
+              <DoneButton />
+            </div>
+            {me >= 0 && <PlayOn compact players={t.players} me={me} more={t.more} games={MORE_GAMES} onMore={onMore} />}
+          </>
+        }
       />
       {children}
       {open === 'settings' && <GameSettingsDialog game="stiche" online={host ? 'host' : 'guest'} onClose={() => setOpen(null)} />}

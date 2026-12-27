@@ -1,3 +1,6 @@
+import { StartCtx } from './components/StartPage';
+import { leaveTable } from './net/leave-table';
+import { readFlag, writeFlag } from './storage';
 import { useCallback, useEffect, useState } from 'react';
 import { newTable, useTable } from './useTable';
 import { usePrefs } from './prefs';
@@ -62,6 +65,9 @@ const DogApp = lazyNamed(() => import('./games/dog/DogApp'), 'DogApp');
 const DogOnlineHost = lazyNamed(() => import('./games/dog/DogOnline'), 'DogOnlineHost');
 const RommeOnlineHost = lazyNamed(() => import('./games/romme/RommeOnline'), 'RommeOnlineHost');
 
+/** Offene Startansicht: bleibt auch nach dem Neuladen, bis man wieder spielt. */
+const START_KEY = 'doppelkopf.start.v1';
+
 export default function App() {
   const { prefs, update } = usePrefs();
   setFourColor(prefs.fourColor);
@@ -101,13 +107,30 @@ export default function App() {
     setOnline(null);
     clearTableLink();
   };
+  const [resting, setResting] = useState(() => readFlag(START_KEY));
+  useEffect(() => writeFlag(START_KEY, resting), [resting]);
+  const playAgain = () => setResting(false);
+  const start = {
+    open: resting && !online,
+    online: !!online,
+    show: () => {
+      if (online) {
+        leaveTable(online);
+        leaveOnline();
+      }
+      setInHands(false);
+      setInPractice(false);
+      setResting(true);
+    },
+    hide: playAgain,
+  };
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
   const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!link;
   const { paused: onBreak, pauseButton } = usePause();
   const local = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     reveal: prefs.notifyVisual,
-    paused: dialogs || onBreak || !!inTutorial || !!daily || inHands || inPractice || !!online || game !== 'doppelkopf',
+    paused: dialogs || onBreak || resting || !!inTutorial || !!daily || inHands || inPractice || !!online || game !== 'doppelkopf',
   });
   const ctl = {
     ...local,
@@ -156,6 +179,7 @@ export default function App() {
       <OpenErfolge.Provider value={openCards}>
       <OpenDaily.Provider value={setDaily}>
       <OpenProfile.Provider value={openProfile}>
+      <StartCtx.Provider value={start}>
       <Loading fallback={<p className="loading-part">Lädt …</p>}>
       {link ? (
         <div className="app">
@@ -172,7 +196,9 @@ export default function App() {
           />
         </div>
       ) : daily && !online ? (
-        <DailyApp key={daily} game={daily} prefs={prefs} paused={dialogs} onExit={() => setDaily(null)} />
+        <StartCtx.Provider value={null}>
+          <DailyApp key={daily} game={daily} prefs={prefs} paused={dialogs} onExit={() => setDaily(null)} />
+        </StartCtx.Provider>
       ) : game === 'schafkopf' && !online ? (
         <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'maumau' && !online ? (
@@ -214,11 +240,11 @@ export default function App() {
       ) : inTutorial ? (
         <Tutorial prefs={prefs} paused={dialogs} tools={null} onExit={() => setInTutorial(false)} start={inTutorial === true ? undefined : inTutorial} />
       ) : (
-        <GameScreen ctl={ctl} prefs={prefs} paused={dialogs || onBreak} tools={
+        <GameScreen ctl={ctl} prefs={prefs} paused={dialogs || onBreak || resting} resting={resting} tools={
             <>
               {switchBtn}
               {early && tutorialBtn}
-              {pauseButton}
+              {!resting && pauseButton}
             </>
           }
           menu={menu} shareInMenu={false} onNewRound={() => setSetupOpen(true)} elsewhere={elsewhere} />
@@ -243,6 +269,7 @@ export default function App() {
           onPick={(g) => {
             setGame(g);
             saveGameChoice(g);
+            playAgain();
             setPickerOpen(false);
           }}
         />
@@ -317,6 +344,7 @@ export default function App() {
           onClose={() => setShareOpen(false)}
           onLoad={(g, mode) => {
             ctl.replace(tableFromShared(g, mode));
+            playAgain();
             setShareOpen(false);
           }}
         />
@@ -326,11 +354,13 @@ export default function App() {
           onCancel={() => setSetupOpen(false)}
           onStart={(n, r, o) => {
             ctl.restart(n, r, o);
+            playAgain();
             setSetupOpen(false);
           }}
         />
       )}
       </Loading>
+      </StartCtx.Provider>
       </OpenProfile.Provider>
       </OpenDaily.Provider>
       </OpenErfolge.Provider>

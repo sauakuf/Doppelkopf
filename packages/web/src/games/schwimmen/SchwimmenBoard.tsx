@@ -1,4 +1,5 @@
 /** Der Schwimmen-Tisch: Mitspieler oben, die drei Karten in der Mitte, die eigene Hand unten. Für lokal und online gleich. */
+import { DoneButton } from '../../components/StartPage';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { type Card, cardId } from '@doppelkopf/skat-engine';
@@ -229,6 +230,7 @@ export function SchwimmenBoard({ m, me, look, lookPicker, deck, act, onNext, nex
           )}
           {after}
           {extra}
+          {!single && m.winner !== null && <DoneButton />}
         </div>}
       </div>
     ) : r.phase === 'choose' && myTurn ? (

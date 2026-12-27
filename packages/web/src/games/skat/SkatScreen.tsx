@@ -1,3 +1,4 @@
+import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { skatHand, skatRound } from '../saved/from-table';
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -492,6 +493,7 @@ function ActionPanel({
                 Spielliste
               </button>
               {onNew && <button onClick={onNew}>Neue Liste</button>}
+              <DoneButton />
             </div>
             {!spectator && onMore && <PlayOn compact players={table.session.players} me={me} more={table.session.more} onMore={onMore} />}
           </>

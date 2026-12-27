@@ -1,4 +1,5 @@
 import { useDealWord } from './TurnierContext';
+import { StartPage } from './StartPage';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Card,
@@ -106,6 +107,8 @@ interface GameScreenProps {
   onNewRound: () => void;
   /** Am eigenen Tisch: Knöpfe zu anderen Spielen und Spielarten, für die Abrechnung und das Rundenende. */
   elsewhere?: ReactNode;
+  /** Am eigenen Tisch: Gerade wird nicht gespielt, statt des Tisches steht die Startansicht da. Die Kopfzeile bleibt. */
+  resting?: boolean;
   tutorial?: TutorialTableOptions;
   /** Nur Zuschauer am Online-Tisch: Auswahl, wessen Karten offen liegen. */
   look?: ReactNode;
@@ -115,7 +118,7 @@ interface GameScreenProps {
 }
 
 /** Der Spieltisch mit Kopfzeile, Hand, Stich, Gegnern, Punkten, Chat und den Dialogen eines Spiels. */
-export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, elsewhere, tutorial, daily, statsMode, look, notes }: GameScreenProps) {
+export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, menu, shareInMenu = true, onNewRound, elsewhere, resting, tutorial, daily, statsMode, look, notes }: GameScreenProps) {
   const { table, error, setError, continueSession, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel } = ctl;
   // Online „kurz weg“: Ein Computer spielt gerade für einen selbst; bis „Ich bin zurück“ zieht man nicht selbst.
   const standIn = isStandingIn(table.session, table.next.seatPlayers[table.human] ?? -1);
@@ -307,7 +310,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const dealWord = useDealWord();
   const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
-  const canQuit = !tutorial && !daily && !spectator && !table.session.finished && table.session.endAfterDeals == null;
+  const canQuit = !resting && !tutorial && !daily && !spectator && !table.session.finished && table.session.endAfterDeals == null;
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
 
   // Erster Tipp eines Übungsspiels: in der Tischmitte, dort ist noch Platz.
@@ -343,7 +346,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       <header className="bar">
         <h1>Doppelkopf</h1>
         <div className="info">
-          {tutorial || daily ? <span>{(tutorial ?? daily)!.title}</span> : <span>
+          {resting ? null : tutorial || daily ? <span>{(tutorial ?? daily)!.title}</span> : <span>
             {table.session.replay
               ? 'Nachgespieltes Spiel'
               : table.session.finished
@@ -385,7 +388,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
         </div>
       </header>
 
-      <main className={`layout${tutorial && !g.config.rules.showLiveEyes ? ' tut' : ''}`}>
+      {resting ? <StartPage table={table.session.finished ? 'beendet' : 'offen'} menu={{ ...menu, onSettings: () => setSettingsOpen(true), gameCode: feedbackGame }} /> : <main className={`layout${tutorial && !g.config.rules.showLiveEyes ? ' tut' : ''}`}>
         <section className={`table${tutorial?.hint && !hintInMiddle ? ' with-hint' : ''}`} aria-label="Spieltisch">
           <AnnounceLog table={table} />
           <PigCorner table={table} />
@@ -554,14 +557,14 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           </Scores>
           {!tutorial && <Chat table={table} />}
         </div>
-      </main>
+      </main>}
 
-      {g.phase === 'finished' && !resultShown && !table.pendingVote && (
+      {!resting && g.phase === 'finished' && !resultShown && !table.pendingVote && (
         <button className="primary show-result" onClick={() => setResultShown(true)}>
           Abrechnung zeigen
         </button>
       )}
-      {g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
+      {!resting && g.phase === 'finished' && resultShown && !table.session.finished && !table.pendingVote && (
         <Result
           table={table}
           onNext={spectator ? () => setResultShown(false) : ((tutorial ?? daily)?.onGameEnd ?? continueSession)}
@@ -584,10 +587,10 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onCancel={() => setQuitAsk(false)}
         />
       )}
-      {table.pendingVote && !table.session.finished && spectator && (
+      {!resting && table.pendingVote && !table.session.finished && spectator && (
         <NetNote>Die Spieler stimmen ab, ob die Runde vorzeitig endet.</NetNote>
       )}
-      {table.pendingVote && !table.session.finished && !spectator && (
+      {!resting && table.pendingVote && !table.session.finished && !spectator && (
         <QuitVote
           table={table}
           waiting={ctl.voteWaiting}
@@ -595,7 +598,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onWithdraw={withdraw}
         />
       )}
-      {table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
+      {!resting && table.session.finished && resultShown && <Final table={table} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog

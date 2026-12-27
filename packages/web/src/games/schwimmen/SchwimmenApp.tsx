@@ -1,4 +1,5 @@
 /** Schwimmen gegen den Computer, mit eigener Kopfzeile; „Spiel wechseln“ führt zur Auswahl. */
+import { StartPage, useStart } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { schwimmenHand } from '../saved/from-table';
 import { type ReactNode, useContext, useEffect, useState } from 'react';
@@ -57,7 +58,8 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
   usePartyStats('schwimmen', m && schwimmenParty(m), false);
   const [dialog, setDialog] = useState<null | 'setup' | 'settings' | 'rules' | 'stats'>(() => (seenBefore(RULES_SEEN) ? null : 'rules'));
   const [practice, setPractice] = useState(false);
-  const setup = dialog === 'setup' || (!m && dialog === null && !practice);
+  const start = useStart();
+  const setup = dialog === 'setup' || (!m && dialog === null && !practice && !start.open);
   const [inHands, setInHands] = useState(false);
   const closeRules = () => {
     writeFlag(RULES_SEEN, true);
@@ -65,7 +67,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
   };
   const { paused: onBreak, pauseButton } = usePause();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(m, paused || onBreak || inHands || practice || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
+  useBotLoop(m, paused || onBreak || inHands || practice || start.open || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
   const out = !!m && m.winner === null && !isAlive(m.players[0]!);
   if (inHands)
     return (
@@ -101,13 +103,14 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
         <>
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
-          {pauseButton}
+          {!start.open && pauseButton}
         </>
       }
       menu={menu}
     >
       {practice && <SchwimmenPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || onBreak || dialog !== null} onExit={() => setPractice(false)} />}
-      {m && !practice && (
+      {start.open && !practice && <StartPage table={m && (m.winner !== null ? 'beendet' : 'offen')} menu={menu} />}
+      {m && !practice && !start.open && (
         <SchwimmenBoard
           m={m}
           me={0}
@@ -116,15 +119,19 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
           paused={paused || onBreak || dialog !== null || setup}
           act={(a) => setM(applyAction(m, a))}
           onNext={() => setM(nextRound(m, randomSeed()))}
-          after={<AfterGame hand={schwimmenHand(m, 0, prefs.deck)} round={{ party: m.id, no: m.no }} me={0} name={(p) => m.players[p]!.name} onRematch={canRematch(m) ? () => setM(rematchRound(m, randomSeed())) : undefined} />}
+          after={<AfterGame hand={schwimmenHand(m, 0, prefs.deck)} round={{ party: m.id, no: m.no }} over={m.winner !== null} me={0} name={(p) => m.players[p]!.name} onRematch={canRematch(m) ? () => setM(rematchRound(m, randomSeed())) : undefined} />}
           extra={out ? <button onClick={() => setM(fastForward(m))}>Bis zum Ende vorspulen</button> : m.winner !== null ? <button onClick={() => setDialog('setup')}>Neue Partie</button> : null}
         />
       )}
       {setup && (
         <SchwimmenSetup
-          onCancel={() => (m ? setDialog(null) : onSwitch())}
+          onCancel={() => {
+            setDialog(null);
+            if (!m) start.show();
+          }}
           onStart={(o) => {
             setM(newMatch(['Du'], o));
+            start.hide();
             setDialog(null);
           }}
         />

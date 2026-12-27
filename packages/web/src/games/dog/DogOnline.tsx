@@ -1,4 +1,5 @@
 /** Dog online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { DoneButton } from '../../components/StartPage';
 import { type ReactNode, useEffect, useState } from 'react';
 import { OnlineChip } from '../../components/Crest';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
@@ -164,11 +165,14 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, leaveLab
         paused={dialog !== null}
         act={act}
         end={
-          me >= 0 && (
-            <button className="primary" disabled={waits} onClick={onNext}>
-              {waits ? `Warte auf ${waiting.map((p) => people[p]!.name).join(', ')}` : 'Nächste Partie'}
-            </button>
-          )
+          <>
+            {me >= 0 && (
+              <button className="primary" disabled={waits} onClick={onNext}>
+                {waits ? `Warte auf ${waiting.map((p) => people[p]!.name).join(', ')}` : 'Nächste Partie'}
+              </button>
+            )}
+            <DoneButton />
+          </>
         }
       />
       {children}

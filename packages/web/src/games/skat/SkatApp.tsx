@@ -1,3 +1,4 @@
+import { StartPage, useStart } from '../../components/StartPage';
 import { useEffect, useRef, useState } from 'react';
 import { DailyButton } from '../../components/DailyButton';
 import { logSkatErfolge } from '../../erfolge-log';
@@ -20,6 +21,7 @@ import { listId, recordSkatList } from './skat-stats';
 import {
   type BauernTable,
   type SkatTable,
+  bauernFinished,
   loadBauernTable,
   loadSkatTable,
   newBauernTable,
@@ -61,10 +63,16 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
     writeFlag(TUTORIAL_SEEN, true);
   };
   const current = game === 'skat' ? skat : bauern;
+  const start = useStart();
   // Ohne laufendes Spiel gleich die Einstellungen zeigen (nach dem Tutorial).
-  const needsSetup = !current && tutorial === null;
+  const needsSetup = !current && tutorial === null && !start.open;
+  const finished = game === 'skat' ? !!skat?.session.finished : !!bauern && bauernFinished(bauern);
+  const cancelSetup = () => {
+    setSetupOpen(false);
+    if (!current) start.show();
+  };
   const { paused: onBreak, pauseButton } = usePause();
-  const dialogs = onBreak || setupOpen || sheetOpen || helpOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || paused;
+  const dialogs = onBreak || setupOpen || sheetOpen || helpOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || start.open || paused;
   const deck = prefs.deck;
   if (inHands)
     return (
@@ -101,29 +109,32 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
               Spielliste
             </button>
           )}
-          {pauseButton}
+          {!start.open && pauseButton}
           <MuteButton />
           <GearMenu {...menu} />
         </div>
       </header>
-      {game === 'skat' && skat && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
-      {game === 'bauernskat' && bauern && <BauernScreen tips={prefs.tips} table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
+      {start.open && <StartPage table={current && (finished ? 'beendet' : 'offen')} menu={menu} />}
+      {game === 'skat' && skat && !start.open && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
+      {game === 'bauernskat' && bauern && !start.open && <BauernScreen tips={prefs.tips} table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
       {tutorial !== null && <SkatTutorial deck={deck} start={tutorial} onClose={closeTutorial} />}
       {(setupOpen || needsSetup) &&
         (game === 'skat' ? (
           <SkatSetup
-            onCancel={() => (current ? setSetupOpen(false) : onSwitch())}
+            onCancel={cancelSetup}
             onStart={(o) => {
               setSkat(newSkatTable(o));
               setSetupOpen(false);
+              start.hide();
             }}
           />
         ) : (
           <BauernSetup
-            onCancel={() => (current ? setSetupOpen(false) : onSwitch())}
+            onCancel={cancelSetup}
             onStart={(o) => {
               setBauern(newBauernTable(o.rules, o.level, o.games));
               setSetupOpen(false);
+              start.hide();
             }}
           />
         ))}

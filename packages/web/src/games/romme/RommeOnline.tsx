@@ -1,4 +1,5 @@
 /** Rommé online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { rommeHand, partyRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -117,7 +118,14 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematc
         after={<AfterGame hand={rommeHand(t, me)} round={partyRound(t)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={rommeCanRematch(t) ? onRematch : undefined} />}
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         tips={!!t.tips}
-        end={me >= 0 && <PlayOn players={t.players} me={me} more={t.more} games={ROMME_MORE_GAMES} onMore={onMore} />}
+        end={
+          <>
+            <div className="row">
+              <DoneButton />
+            </div>
+            {me >= 0 && <PlayOn players={t.players} me={me} more={t.more} games={ROMME_MORE_GAMES} onMore={onMore} />}
+          </>
+        }
       />
       {children}
       {stats && <RommeStats onClose={() => setStats(false)} />}
