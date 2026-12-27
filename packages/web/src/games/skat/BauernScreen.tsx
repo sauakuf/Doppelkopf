@@ -1,3 +1,4 @@
+import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { bauernHand, partyRound } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
@@ -256,6 +257,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
       <button className="primary" autoFocus onClick={onNew}>
         Neue Partie
       </button>
+      <DoneButton />
       <label>
         Noch{' '}
         <Select aria-label="Weitere Spiele" value={more} options={BAUERN_MORE_GAMES.map((n) => [n, `${n} Spiele`])} onChange={setMore} />

@@ -1,3 +1,4 @@
+import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { schafkopfHand } from '../saved/from-table';
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -377,6 +378,7 @@ function ResultPanel({ table, me, name, deck, onNext, onMore, nextLabel, onSheet
               Spielliste
             </button>
             {onNew && <button onClick={onNew}>Neue Runde</button>}
+            <DoneButton />
           </div>
           {me >= 0 && <PlayOn compact players={session.players} me={me} more={session.more} onMore={onMore} />}
         </>

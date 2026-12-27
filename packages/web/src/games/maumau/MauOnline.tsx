@@ -1,4 +1,5 @@
 /** Mau-Mau online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { mauHand, partyRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -119,7 +120,14 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematc
         nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
         deck={prefs.deck}
         tips={!!t.tips}
-        end={me >= 0 && <PlayOn players={t.players} me={me} more={t.more} games={MAU_MORE_GAMES} onMore={onMore} />}
+        end={
+          <>
+            <div className="row">
+              <DoneButton />
+            </div>
+            {me >= 0 && <PlayOn players={t.players} me={me} more={t.more} games={MAU_MORE_GAMES} onMore={onMore} />}
+          </>
+        }
       />
       {children}
       {stats && <MauStats onClose={() => setStats(false)} />}

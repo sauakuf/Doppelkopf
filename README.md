@@ -38,6 +38,11 @@ darunter „Nur für …“ ankreuzt; dann steht der eigene Wert des Spiels in `
 gezeigten Spiel gilt (`useShowGame`), und schreiben Änderungen an die richtige Stelle. Das Blatt steht auf „Passend zum Spiel“ (`usualDeck`:
 Schafkopf deutsch, sonst französisch).
 
+**Aufhören, ohne neu zu starten** (`components/StartPage.tsx`): Am Ende einer Partie führt „Fertig“ in jedem Spiel zur Startansicht, online
+verlässt es dabei den Tisch. Dort läuft nichts, und es stehen dieselben Punkte da wie im Zahnrad-Menü (`MenuItems`). Gegen Computer steht nach
+jedem einzelnen Spiel „Später weiterspielen“; die Startansicht bietet dann „Weiterspielen“ an. Sie bleibt auch nach dem Neuladen offen
+(`doppelkopf.start.v1`). Im Turnier führt der Weg weiter zurück zum Turnier.
+
 **Etwas anderes spielen** (`components/AfterRound.tsx`): Abrechnung und Rundenende verdecken beim Doppelkopf die Kopfzeile. Deshalb führen auch
 dort Knöpfe zu Spielwechsel, Blatt des Tages, Online, gespeicherten Blättern, Übungsmodus, Übungen und Einstellungen (`elsewhere` in `App.tsx`).
 

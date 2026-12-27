@@ -21,6 +21,7 @@ import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-
 import { Dialog } from './Dialog';
 import { NeueErfolgeButton } from './NeueErfolge';
 import { PlayOn } from './PlayOn';
+import { DoneButton } from './StartPage';
 import { AtTurnier, useDealWord } from './TurnierContext';
 import { ChoiceLine, Replay, ReviewLine, tipStep } from './Replay';
 import { ServerUsage } from './ServerUsage';
@@ -419,6 +420,7 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
             </button>
           )}
           {!button && <ShareButton game={() => sharedFromTable(table)} />}
+          {!button && <DoneButton later />}
           {onToggleQuit && table.session.endAfterDeals == null && (
             <button
               aria-pressed={wantsQuit}
@@ -506,6 +508,7 @@ export function Final({ table, onRestart, onMore, below }: { table: Table; /** U
   const actions = (
     <>
       <button onClick={() => setStats('runde')}>Statistik</button>
+      <DoneButton />
       <button className="primary" onClick={onRestart}>
         {atTurnier ? 'Zum Turnier' : 'Neues Spiel'}
       </button>

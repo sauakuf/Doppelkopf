@@ -1,4 +1,5 @@
 /** „Stiche ansagen“ gegen den Computer an diesem Gerät, mit eigener Kopfzeile. */
+import { DoneButton, StartPage, useStart } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { stHand, partyRound } from '../saved/from-table';
 import { useContext, useEffect, useState } from 'react';
@@ -49,8 +50,9 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
     writeFlag(RULES_SEEN, true);
     close();
   };
+  const start = useStart();
   // Ohne laufende Partie gleich die Einstellungen zeigen (nach den Regeln).
-  const setup = open === 'setup' || (!table && open === null && !practice);
+  const setup = open === 'setup' || (!table && open === null && !practice && !start.open);
   const { paused: onBreak, pauseButton } = usePause();
   const shown = table ?? nextMatch();
   if (inHands)
@@ -90,13 +92,14 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Punkteblatt</button>}
-          {pauseButton}
+          {!start.open && pauseButton}
           <MuteButton />
           <GearMenu {...menu} />
         </div>
       </header>
       {practice && <StPractice tempo={TEMPO_FACTOR[gamePrefs.tempo]} paused={paused || onBreak || open !== null} onExit={() => setPractice(false)} />}
-      {table && !practice && <LocalTable table={table} setTable={setTable} paused={paused || onBreak || setup || open !== null} tempo={TEMPO_FACTOR[gamePrefs.tempo]} tips={gamePrefs.tips} onNew={() => setOpen('setup')} onSheet={() => setOpen('sheet')} />}
+      {start.open && !practice && <StartPage table={table && (matchFinished(table) ? 'beendet' : 'offen')} menu={menu} />}
+      {table && !practice && !start.open && <LocalTable table={table} setTable={setTable} paused={paused || onBreak || setup || open !== null} tempo={TEMPO_FACTOR[gamePrefs.tempo]} tips={gamePrefs.tips} onNew={() => setOpen('setup')} onSheet={() => setOpen('sheet')} />}
       {open === 'rules' && (
         <StRules
           rules={shown.rules}
@@ -114,9 +117,13 @@ export function StApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; pa
       )}
       {setup && (
         <StSetup
-          onCancel={() => (table ? close() : onSwitch())}
+          onCancel={() => {
+            close();
+            if (!table) start.show();
+          }}
           onStart={(o) => {
             setTable(newStTable(['Du'], o));
+            start.hide();
             close();
           }}
         />
@@ -155,6 +162,7 @@ function LocalTable({ table, setTable, paused, tempo, tips, onNew, onSheet }: { 
             <button className="primary" autoFocus onClick={onNew}>
               Neue Partie
             </button>
+            <DoneButton />
           </div>
           <PlayOn compact players={table.players} me={0} games={MORE_GAMES} onMore={(n) => setTable(stPlayOn(table, n))} />
         </>

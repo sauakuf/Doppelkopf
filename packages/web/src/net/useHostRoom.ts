@@ -1,3 +1,4 @@
+import { leaveTable } from './leave-table';
 import { useEffect, useState } from 'react';
 import type { OnlineSession } from '../components/Online';
 import { setErrorContext } from '../error-report';
@@ -50,8 +51,7 @@ export function useHostRoom(s: Extract<OnlineSession, { kind: 'host' }>, onLeave
     };
   }, [s]);
   const leave = () => {
-    s.room.kickAll('Der Gastgeber hat den Tisch geschlossen.');
-    s.endpoint.close();
+    leaveTable(s);
     onLeave();
   };
   return { names, netError, leave };

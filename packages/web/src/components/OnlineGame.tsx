@@ -1,4 +1,5 @@
 /** Laufender Online-Tisch: Gastgeber (spielt auf diesem Gerät) und Mitspieler (aus Online.tsx ausgelagert). */
+import { leaveTable } from '../net/leave-table';
 import { type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { LeaveLobby, LobbyOnly, StartButton, useLobbyTitle } from './LobbyMode';
 import { Dialog } from './Dialog';
@@ -185,8 +186,7 @@ export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: 
   const [goOn, setGoOn] = useState(false);
   useEffect(() => setGoOn(false), [st.round]);
   const leave = () => {
-    s.link.send({ t: 'leave' });
-    s.link.close();
+    leaveTable(s);
     onLeave();
   };
   // Im Turnier führt jeder Weg vom Tisch dorthin zurück.

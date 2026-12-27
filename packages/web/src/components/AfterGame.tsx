@@ -6,6 +6,7 @@ import { Loading, lazyNamed } from '../lazy';
 import { type PlayedRound, keepRecent } from '../recent-games';
 import { RematchButton, type RematchProps } from './Rematch';
 import { SaveHandButton } from './SaveHand';
+import { DoneButton } from './StartPage';
 
 const GameReplay = lazyNamed(() => import('../games/saved/GameReplay'), 'GameReplay');
 
@@ -16,8 +17,8 @@ async function checked(hand: GameHand): Promise<GameHand> {
   });
 }
 
-/** `hand`: das eben beendete Spiel; null, wenn es sich nicht speichern und ansehen lässt (nicht mitgespielt, eingepasst). `round`: welche Runde der Partie es war. */
-export function AfterGame({ hand, round, ...rematch }: { hand: GameHand | null; round: PlayedRound } & RematchProps) {
+/** `hand`: das eben beendete Spiel; null, wenn es sich nicht speichern und ansehen lässt (nicht mitgespielt, eingepasst). `round`: welche Runde der Partie es war. `over`: Die Partie ist damit zu Ende, sie lässt sich nicht später weiterspielen. */
+export function AfterGame({ hand, round, over, ...rematch }: { hand: GameHand | null; round: PlayedRound; over?: boolean } & RematchProps) {
   // Festgehalten beim Öffnen: Am Online-Tisch kann inzwischen schon das nächste Spiel laufen.
   const [shown, setShown] = useState<GameHand | null>(null);
   // Für „Letzte Spiele“ im Profil. Online kommt derselbe Stand öfter als neues Objekt an.
@@ -27,6 +28,7 @@ export function AfterGame({ hand, round, ...rematch }: { hand: GameHand | null; 
   }, [key]);
   return (
     <>
+      {!over && <DoneButton later />}
       <RematchButton {...rematch} />
       {hand && <button onClick={() => setShown(hand)}>Spiel ansehen</button>}
       {hand && <SaveHandButton game={() => checked(hand)} />}

@@ -1,4 +1,5 @@
 /** Mau-Mau gegen Computer an diesem Gerät, mit eigener Kopfzeile und eigenem Spielstand. */
+import { DoneButton, StartPage, useStart } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { mauHand, partyRound } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
@@ -22,7 +23,7 @@ import { MauPractice } from './MauPractice';
 import { MauRulesHelp } from './MauRulesHelp';
 import { MauStats, mauParty } from './MauStats';
 import { MauSetup, loadMauSetup, rememberMauLevel } from './MauSetup';
-import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauCanRematch, mauDelay, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
+import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauCanRematch, mauDelay, mauFinished, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
 
 const MauHands = lazyNamed(() => import('./MauHands'), 'MauHands');
 
@@ -44,7 +45,8 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
     setOpen(null);
   };
   const { paused: onBreak, pauseButton } = usePause();
-  const waiting = paused || onBreak || open !== null || inHands || practice;
+  const start = useStart();
+  const waiting = paused || onBreak || open !== null || inHands || practice || start.open;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), (t) => computerMove('maumau', t), (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]), (t) => isSlowTable('maumau', t));
@@ -85,13 +87,14 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
-          {pauseButton}
+          {!start.open && pauseButton}
           <MuteButton />
           <GearMenu {...menu} />
         </div>
       </header>
       {practice && <MauPractice deck={prefs.deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || onBreak || open !== null} onExit={() => setPractice(false)} />}
-      {table && !practice && (
+      {start.open && !practice && <StartPage table={table && (mauFinished(table) ? 'beendet' : 'offen')} menu={menu} />}
+      {table && !practice && !start.open && (
         <MauBoard
           table={table}
           act={(a) => setTable(mauAct(table, a))}
@@ -108,11 +111,15 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(mauPlayOn(table, n))} />}
         />
       )}
-      {(open === 'setup' || (!table && open === null && !practice)) && (
+      {(open === 'setup' || (!table && open === null && !practice && !start.open)) && (
         <MauSetup
-          onCancel={() => (table ? setOpen(null) : onSwitch())}
+          onCancel={() => {
+            setOpen(null);
+            if (!table) start.show();
+          }}
           onStart={(o) => {
             setTable(newMauTable(['Du'], o));
+            start.hide();
             setOpen(null);
           }}
         />
@@ -147,6 +154,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
       <button className="primary" autoFocus onClick={onNew}>
         Neue Partie
       </button>
+      <DoneButton />
       <label>
         Noch <Select aria-label="Weitere Spiele" value={more} options={MAU_MORE_GAMES.map((n) => [n, `${n} Spiele`])} onChange={setMore} />
       </label>

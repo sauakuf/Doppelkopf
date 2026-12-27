@@ -1,3 +1,4 @@
+import { StartPage, useStart } from '../../components/StartPage';
 import { useEffect, useState } from 'react';
 import { DailyButton } from '../../components/DailyButton';
 import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
@@ -33,8 +34,9 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
     setRules(false);
     writeFlag(RULES_SEEN, true);
   };
+  const start = useStart();
   // Ohne laufendes Spiel gleich die Einstellungen der Runde zeigen (nach den Regeln).
-  const setup = open === 'setup' || (!table && !rules && !practice);
+  const setup = open === 'setup' || (!table && !rules && !practice && !start.open);
   const { deck, tempo, tips } = prefs;
   const { paused: onBreak, pauseButton } = usePause();
   if (inHands)
@@ -74,13 +76,14 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice ? <button onClick={() => setPractice(false)}>Übungsspiel beenden</button> : table && <button onClick={() => setOpen('sheet')}>Spielliste</button>}
-          {pauseButton}
+          {!start.open && pauseButton}
           <MuteButton />
           <GearMenu {...menu} />
         </div>
       </header>
       {practice && <SchafkopfPractice deck={deck} tempo={TEMPO_FACTOR[tempo]} paused={paused || onBreak || rules || open !== null} onExit={() => setPractice(false)} />}
-      {table && !practice && <SchafkopfScreen table={table} setTable={setTable} deck={deck} tips={tips} tempo={TEMPO_FACTOR[tempo]} paused={paused || onBreak || rules || setup || open !== null} onSheet={() => setOpen('sheet')} onNew={() => setOpen('setup')} />}
+      {start.open && !practice && <StartPage table={table && (table.session.finished ? 'beendet' : 'offen')} menu={menu} />}
+      {table && !practice && !start.open && <SchafkopfScreen table={table} setTable={setTable} deck={deck} tips={tips} tempo={TEMPO_FACTOR[tempo]} paused={paused || onBreak || rules || setup || open !== null} onSheet={() => setOpen('sheet')} onNew={() => setOpen('setup')} />}
       {rules && (
         <RulesDialog
           deck={deck}
@@ -97,9 +100,13 @@ export function SchafkopfApp({ onSwitch, onOnline, paused }: { onSwitch: () => v
       )}
       {setup && (
         <SchafkopfSetup
-          onCancel={() => (table ? close() : onSwitch())}
+          onCancel={() => {
+            close();
+            if (!table) start.show();
+          }}
           onStart={(o) => {
             setTable(newTable(['Du'], o));
+            start.hide();
             close();
           }}
         />

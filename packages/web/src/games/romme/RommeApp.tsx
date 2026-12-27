@@ -1,4 +1,5 @@
 /** Rommé gegen Computer an diesem Gerät, mit eigener Kopfzeile und eigenem Spielstand. */
+import { DoneButton, StartPage, useStart } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { rommeHand, partyRound } from '../saved/from-table';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
@@ -20,7 +21,7 @@ import { RommePractice } from './RommePractice';
 import { RommeRulesHelp } from './RommeRulesHelp';
 import { RommeStats, rommeParty } from './RommeStats';
 import { RommeSetup, rememberRommeLevel, loadRommeSetup } from './RommeSetup';
-import { type RommeTable, ROMME_MORE_GAMES, loadRommeTable, rommeAct, rommeCanRematch, rommeComputerMove, rommeDelay, rommeNextGame, rommePlayOn, newRommeTable, queueRommeLevel, saveRommeTable } from './romme-table';
+import { type RommeTable, ROMME_MORE_GAMES, loadRommeTable, rommeAct, rommeCanRematch, rommeComputerMove, rommeDelay, rommeFinished, rommeNextGame, rommePlayOn, newRommeTable, queueRommeLevel, saveRommeTable } from './romme-table';
 
 const RommeHands = lazyNamed(() => import('./RommeHands'), 'RommeHands');
 
@@ -42,7 +43,8 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
     setOpen(null);
   };
   const { paused: onBreak, pauseButton } = usePause();
-  const waiting = paused || onBreak || open !== null || inHands || practice;
+  const start = useStart();
+  const waiting = paused || onBreak || open !== null || inHands || practice || start.open;
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), rommeComputerMove, (a) => setTable((t) => t && rommeAct(t, a)), (t) => rommeDelay(t) * TEMPO_FACTOR[prefs.tempo]);
 
@@ -82,13 +84,14 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
         <div className="tools">
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {practice && <button onClick={() => setPractice(false)}>Übungsspiel beenden</button>}
-          {pauseButton}
+          {!start.open && pauseButton}
           <MuteButton />
           <GearMenu {...menu} />
         </div>
       </header>
       {practice && <RommePractice tempo={TEMPO_FACTOR[prefs.tempo]} paused={paused || onBreak || open !== null} onExit={() => setPractice(false)} />}
-      {table && !practice && (
+      {start.open && !practice && <StartPage table={table && (rommeFinished(table) ? 'beendet' : 'offen')} menu={menu} />}
+      {table && !practice && !start.open && (
         <RommeBoard
           table={table}
           act={(a) => setTable(rommeAct(table, a))}
@@ -104,11 +107,15 @@ export function RommeApp({ onSwitch, paused, onOnline }: { onSwitch: () => void;
           end={<PlayOnAlone onNew={() => setOpen('setup')} onMore={(n) => setTable(rommePlayOn(table, n))} />}
         />
       )}
-      {(open === 'setup' || (!table && open === null && !practice)) && (
+      {(open === 'setup' || (!table && open === null && !practice && !start.open)) && (
         <RommeSetup
-          onCancel={() => (table ? setOpen(null) : onSwitch())}
+          onCancel={() => {
+            setOpen(null);
+            if (!table) start.show();
+          }}
           onStart={(o) => {
             setTable(newRommeTable(['Du'], o));
+            start.hide();
             setOpen(null);
           }}
         />
@@ -142,6 +149,7 @@ function PlayOnAlone({ onNew, onMore }: { onNew: () => void; onMore: (games: num
       <button className="primary" autoFocus onClick={onNew}>
         Neue Partie
       </button>
+      <DoneButton />
       <label>
         Noch <Select aria-label="Weitere Spiele" value={more} options={ROMME_MORE_GAMES.map((n) => [n, n === 1 ? '1 Spiel' : `${n} Spiele`])} onChange={setMore} />
       </label>

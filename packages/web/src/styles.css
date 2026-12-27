@@ -553,11 +553,11 @@ button.read { font-size: 0.875rem; }
 .gear-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 220px; padding: 12px; border-radius: 12px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); }
 .gear-pop button { width: 100%; text-align: left; }
 /* Gruppe im Menü: Pfeil rechts, Unterpunkte eingerückt darunter. */
-.gear-pop .menu-group { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.gear-pop .menu-group::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.gear-pop .menu-group[aria-expanded='true'] { font-weight: 700; }
-.gear-pop .menu-group[aria-expanded='true']::after { margin-top: 4px; transform: rotate(-135deg); }
-.gear-pop .menu-items { display: flex; flex-direction: column; gap: 6px; margin-left: 6px; padding-left: 10px; border-left: 2px solid var(--line); }
+:is(.gear-pop, .start-menu) .menu-group { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+:is(.gear-pop, .start-menu) .menu-group::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:is(.gear-pop, .start-menu) .menu-group[aria-expanded='true'] { font-weight: 700; }
+:is(.gear-pop, .start-menu) .menu-group[aria-expanded='true']::after { margin-top: 4px; transform: rotate(-135deg); }
+:is(.gear-pop, .start-menu) .menu-items { display: flex; flex-direction: column; gap: 6px; margin-left: 6px; padding-left: 10px; border-left: 2px solid var(--line); }
 .gear-pop hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid rgba(34, 29, 20, 0.25); }
 /* Das Menü ist immer ein heller Zettel: Knöpfe darin auch bei dunklem Hintergrund (Filz, Billard …) in dunkler Schrift. */
 .gear-pop button:not(.primary):not(.on) { color: var(--paper-ink); border-color: rgba(34, 29, 20, 0.25); background: rgba(34, 29, 20, 0.06); }
@@ -1973,3 +1973,11 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .final-next .more .small { margin: 4px 0 0; }
 .broad .server-usage { display: flex; flex-wrap: wrap; gap: 0 12px; margin-bottom: 0; }
 .save-as { display: grid; gap: 8px; }
+
+/* Startansicht: Es läuft kein Spiel (nach „Fertig“). */
+.start-page { flex: 1; display: grid; place-items: start center; padding: clamp(16px, 6vh, 64px) 12px 24px; }
+.start-card { display: flex; flex-direction: column; gap: 14px; width: min(440px, 100%); padding: 20px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+.start-card h2 { margin: 0; font: 700 1.5rem/1.15 'Alegreya SC', Georgia, serif; color: var(--accent); text-align: center; }
+.start-menu { display: flex; flex-direction: column; gap: 8px; }
+.start-menu button { width: 100%; min-height: 44px; text-align: left; }
+.start-last { align-self: center; }

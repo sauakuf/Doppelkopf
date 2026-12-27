@@ -1,4 +1,5 @@
 /** Dog gegen den Computer, mit eigener Kopfzeile; „Spiel wechseln“ führt zur Auswahl. */
+import { DoneButton, StartPage, useStart } from '../../components/StartPage';
 import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { NeueErfolgeButton } from '../../components/NeueErfolge';
 import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
@@ -54,9 +55,10 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
     writeFlag(RULES_SEEN, true);
     setDialog(null);
   };
-  const setup = dialog === 'setup' || (!s && dialog === null && !practice);
+  const start = useStart();
+  const setup = dialog === 'setup' || (!s && dialog === null && !practice && !start.open);
   const { paused: onBreak, pauseButton } = usePause();
-  const wait = paused || onBreak || dialog !== null || practice;
+  const wait = paused || onBreak || dialog !== null || practice || start.open;
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
   useBotLoop(s, wait || (appPrefs.speech && appPrefs.speechWait && speaking), botMove, (a) => s && setS(applyAction(s, a)), (x) => botDelay(x) * TEMPO_FACTOR[prefs.tempo]);
   const menu: MenuParts = {
@@ -82,17 +84,18 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   };
   return (
     <Frame
-      notes={s && !practice && s.phase !== 'finished' && <span>{s.round}. Geben</span>}
+      notes={s && !practice && !start.open && s.phase !== 'finished' && <span>{s.round}. Geben</span>}
       tools={
         <>
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
-          {practice ? <button onClick={() => setPractice(false)}>Tutorial beenden</button> : pauseButton}
+          {practice ? <button onClick={() => setPractice(false)}>Tutorial beenden</button> : !start.open && pauseButton}
         </>
       }
       menu={menu}
     >
       {practice && <DogPractice onExit={() => setPractice(false)} />}
-      {s && !practice && (
+      {start.open && !practice && <StartPage table={s && (s.phase === 'finished' ? 'beendet' : 'offen')} menu={menu} />}
+      {s && !practice && !start.open && (
         <DogBoard
           s={s}
           me={0}
@@ -106,15 +109,20 @@ export function DogApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
                 Revanche
               </button>
               <button onClick={() => setDialog('setup')}>Neue Partie</button>
+              <DoneButton />
             </>
           }
         />
       )}
       {setup && (
         <DogSetup
-          onCancel={() => (s ? setDialog(null) : onSwitch())}
+          onCancel={() => {
+            setDialog(null);
+            if (!s) start.show();
+          }}
           onStart={(o) => {
             setS(newGame('Du', o));
+            start.hide();
             setDialog(null);
           }}
         />
