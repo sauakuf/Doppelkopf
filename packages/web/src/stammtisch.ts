@@ -1,5 +1,6 @@
 /** Meine Stammtische: Anfragen an den Server (server/stammtisch.ts) und was die Übersicht sich auf dem Gerät merkt. */
 import type { TableGame } from './net/protocol';
+import type { TableLook } from './net/table-look';
 import { readJson, writeJson } from './storage';
 
 /** Ein Stammtisch in der Übersicht. */
@@ -15,6 +16,8 @@ export interface MyTable {
   /** Geschlossen: Es kommt niemand Neues dazu. */
   closed: boolean;
   members: string[];
+  /** Wappen, Farbe und Hintergrund, falls gewählt. */
+  look?: TableLook;
   /** Es läuft eine Abstimmung über das Entfernen eines anderen Mitglieds, und die eigene Stimme fehlt noch. */
   voting?: boolean;
 }

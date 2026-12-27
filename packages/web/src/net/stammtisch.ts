@@ -4,6 +4,7 @@
  * ändern sich nur per Abstimmung der anwesenden Mitglieder. Gespeichert wird alles bei der Gruppe (server/stammtisch.ts).
  */
 import type { StartSetup } from './room';
+import { type TableLook, cleanTableLook } from './table-look';
 import { CARD_GAMES, type CardGame, type StammtischProposal, type StammtischView, type TableGame, type TableSetup, type TableSwitch } from './protocol';
 
 /** Was die Gruppe gespeichert hat. */
@@ -19,6 +20,8 @@ export interface StammtischInfo {
   members: number;
   /** Geschlossen: niemand Neues, auch nicht mit Code oder Link. */
   closed?: boolean;
+  /** Wappen, Farbe und Hintergrund; fehlt, solange niemand etwas gewählt hat. */
+  look?: TableLook;
   /** Schalter, die an sind. */
   switches?: TableSwitch[];
 }
@@ -112,6 +115,8 @@ export class Stammtisch {
       isMember(account: string): Promise<boolean>;
       /** Geschlossen oder wieder geöffnet: bei der Gruppe speichern. */
       close(on: boolean, account: string): void;
+      /** Neues Aussehen bei der Gruppe speichern (null: keines mehr). */
+      look(look: TableLook | null, account: string): void;
       /** Schalter an oder aus: bei der Gruppe speichern. */
       switch(what: TableSwitch, on: boolean, account: string): void;
     },
@@ -144,6 +149,15 @@ export class Stammtisch {
     if (!p.member || !p.account || on === !!this.info.closed) return false;
     this.info = { ...this.info, closed: on };
     this.io.close(on, p.account);
+    return true;
+  }
+
+  /** Aussehen ändern. Das darf jedes Mitglied am Tisch, ohne Abstimmung. */
+  setLook(p: Voter, raw: unknown): boolean {
+    const look = cleanTableLook(raw);
+    if (!p.member || !p.account || (raw && !look)) return false;
+    this.info = { ...this.info, look: look ?? undefined };
+    this.io.look(look, p.account);
     return true;
   }
 
@@ -217,9 +231,9 @@ export class Stammtisch {
 
   view(players: readonly Voter[]): StammtischView {
     const at = (list: Iterable<Voter>) => [...list].map((p) => players.indexOf(p as never)).filter((i) => i >= 0);
-    const { id, name, game, setups, members } = this.info;
+    const { id, name, game, setups, members, look } = this.info;
     const v = this.proposal;
     const proposal: StammtischProposal | null = v && { by: v.by.name, game: v.game, setup: v.setup, ...(v.turnOn ? { turnOn: v.turnOn } : {}), yes: at(v.yes), needed: at(this.voters(players)) };
-    return { id, name, game, setups, members, present: at(this.voters(players)), proposal, closed: !!this.info.closed, switches: this.info.switches ?? [] };
+    return { id, name, game, setups, members, present: at(this.voters(players)), proposal, closed: !!this.info.closed, switches: this.info.switches ?? [], ...(look ? { look } : {}) };
   }
 }

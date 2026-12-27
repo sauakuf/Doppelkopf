@@ -188,6 +188,65 @@ test('Der Link zum Stammtisch gilt auch, wenn niemand da ist; ohne Konto ist man
   await expect(guest.locator('.online-chip')).toContainText(code);
 });
 
+test('Aussehen: Wappen, Farbe und Hintergrund sehen alle, Farbprofile und eigene Wahl bleiben', async ({ browser }) => {
+  const id = `${test.info().project.name.slice(0, 1)}${Date.now().toString(36).slice(-5)}`;
+  const page = (p: Page) => p.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor + getComputedStyle(document.body).backgroundImage.slice(0, 60), solid: document.documentElement.style.getPropertyValue('--page-solid'), tone: document.documentElement.dataset.tone }));
+  const till = await newPage(browser);
+  const gerd = await newPage(browser, { 'doppelkopf.prefs.v1': JSON.stringify({ colorProfile: 'kontrast' }) });
+  const own = await page(till);
+  const black = await page(gerd);
+  const dlg = await signUp(till, `Tina ${id}`);
+  await dlg.getByLabel('Name des Stammtischs').fill('Fuchsbau');
+  await dlg.getByRole('button', { name: 'Anlegen' }).click();
+  const code = (await dlg.locator('.stammtische code').textContent())!;
+  await dlg.getByRole('button', { name: 'Aussehen' }).click();
+  const look = till.getByRole('dialog', { name: 'Aussehen' });
+  await look.getByRole('button', { name: 'Fuchs', exact: true }).click();
+  await look.getByRole('button', { name: 'Kupfer' }).click();
+  await shot(till, 'aussehen');
+  expect(await look.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  await look.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dlg.locator('.stammtisch-head .crest')).toBeVisible();
+  await shot(till, 'aussehen-uebersicht');
+  await dlg.getByRole('button', { name: /Hineingehen/ }).click();
+  await gerd.goto(`${serverUrl}/?tisch=${code}`);
+  await gerd.evaluate(() => localStorage.setItem('doppelkopf.prefs.v1', JSON.stringify({ colorProfile: 'kontrast' })));
+  await gerd.reload();
+  await gerd.getByLabel('Dein Name').fill('Gerd');
+  await gerd.getByRole('button', { name: 'An den Tisch' }).click();
+  const room = till.getByRole('dialog', { name: 'Fuchsbau' });
+  const guest = gerd.getByRole('dialog', { name: 'Fuchsbau' });
+  await expect(guest.locator('h2 .crest')).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Aussehen' })).toHaveCount(0);
+  expect(await page(till)).toEqual(own);
+
+  await room.getByRole('button', { name: 'Aussehen' }).click();
+  await look.getByRole('button', { name: 'Billardblau' }).click();
+  await shot(till, 'aussehen-hintergrund');
+  await look.getByRole('button', { name: 'Speichern' }).click();
+  await expect.poll(async () => (await page(till)).solid).toBe('#1f5378');
+  await shot(till, 'aussehen-warteraum');
+  await room.getByRole('button', { name: 'Spiel starten' }).click();
+  for (const p of [till, gerd]) await expect(p.locator('.online-chip .crest')).toBeVisible();
+  expect(await page(till)).toMatchObject({ solid: '#1f5378', tone: 'dark' });
+  // Hoher Kontrast bleibt schwarz.
+  expect(await page(gerd)).toEqual(black);
+  for (const p of [till, gerd]) await p.getByRole('button', { name: 'Los geht’s' }).click();
+  await shot(till, 'aussehen-tisch');
+  await shot(gerd, 'aussehen-tisch-kontrast');
+  // In den Einstellungen abwählen: Der eigene Hintergrund ist wieder da.
+  await till.getByLabel('Menü und Einstellungen').click();
+  await till.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+  const settings = till.getByRole('dialog', { name: 'Einstellungen' });
+  await settings.getByPlaceholder(/such/i).fill('Hintergrund');
+  const box = settings.getByRole('checkbox', { name: /Am Stammtisch dessen Hintergrund/ });
+  await box.scrollIntoViewIfNeeded();
+  await expect(settings.getByText(/Gerade siehst du den Hintergrund des Stammtischs/)).toBeVisible();
+  await shot(till, 'aussehen-einstellung');
+  await box.click();
+  await expect.poll(() => page(till)).toEqual(own);
+});
+
 test('Eigenes Regelset: speichern und am Stammtisch mit einem Tipp vorschlagen', async ({ browser }) => {
   const id = `${test.info().project.name.slice(0, 1)}${Date.now().toString(36).slice(-5)}`;
   const till = await newPage(browser);

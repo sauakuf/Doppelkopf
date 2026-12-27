@@ -9,10 +9,12 @@ import { loadOnline, savedServerUrl } from '../online-choice';
 import { formatPoints } from '../points';
 import { type GameStats, type MyTable, hereText, setStatsShown, shownStats } from '../stammtisch';
 import { tableLink } from '../table-link';
+import { Crest } from './Crest';
 import { Dialog } from './Dialog';
 import { Select } from './Field';
 import { AccountSetup } from './AccountSetup';
 import { type OnlineSession, joinTable, netConfig } from './Online';
+import { TableLookDialog } from './TableLookDialog';
 import { TextShareButton } from './Share';
 import { dealUnit } from '../stammtisch-day';
 import { Mitglieder } from './Mitglieder';
@@ -39,7 +41,10 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
   const server = useServer();
   const [account, setAccount] = useState<Account | null>(() => loadAccount());
   const [day, setDay] = useState<MyTable | null>(null);
+  const [styling, setStyling] = useState<MyTable | null>(null);
   if (day && account) return <StammtischDay account={account} group={day.id} name={day.name} onClose={() => setDay(null)} />;
+  if (styling && account)
+    return <TableLookDialog name={styling.name} look={styling.look} onSave={(look) => liga(account.server, 'stammtisch-aussehen', { secret: account.secret, group: styling.id, look })} onClose={() => setStyling(null)} />;
   return (
     <Dialog title="Stammtische" onClose={onClose}>
       {server === undefined ? (
@@ -47,7 +52,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
       ) : server === null ? (
         <p>Stammtische liegen auf eurem eigenen Server. Trage ihn unter „Online spielen“ → „Über eigenen Server“ ein.</p>
       ) : account ? (
-        <Tables account={account} onReady={onReady} onDay={setDay} />
+        <Tables account={account} onReady={onReady} onDay={setDay} onStyle={setStyling} />
       ) : (
         <AccountSetup
           serverUrl={server}
@@ -63,7 +68,7 @@ export function Stammtische({ onClose, onReady }: { onClose: () => void; onReady
   );
 }
 
-function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: OnlineSession) => void; onDay: (t: MyTable) => void }) {
+function Tables({ account, onReady, onDay, onStyle }: { account: Account; onReady: (s: OnlineSession) => void; onDay: (t: MyTable) => void; onStyle: (t: MyTable) => void }) {
   const [tables, setTables] = useState<MyTable[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -127,6 +132,7 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
         {tables?.map((t) => (
           <li key={t.id}>
             <div className="stammtisch-head">
+              {t.look && <Crest look={t.look} name={t.name} />}
               <div>
                 <b>{t.name}</b>
                 <span className={t.here.length ? 'here some' : 'here'}>{hereText(t)}</span>
@@ -150,6 +156,7 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
               <button aria-expanded={naming?.id === t.id} onClick={() => setNaming(naming?.id === t.id ? null : { id: t.id, name: t.name })}>
                 Umbenennen
               </button>
+              <button onClick={() => onStyle(t)}>Aussehen</button>
               <TextShareButton title={t.name} label="Link teilen" text={() => stammtischInvite(t.name, t.code, tableLink(t.code, cfg))} />
             </div>
             {naming?.id === t.id && (

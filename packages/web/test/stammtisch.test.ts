@@ -283,6 +283,47 @@ describe('Stammtisch', () => {
     table.stop();
   });
 
+  it('bekommt von jedem Mitglied ein Aussehen, das alle sehen, auch im Spiel und am nächsten Abend', async () => {
+    const { league, till, anna, ben, g, open } = await setup();
+    const look = { shape: 'raute', symbol: 'fuchs', color: 'petrol', theme: 'nuss' } as const;
+    const table = await open();
+    const [t, a, b] = [new Guest(table, 'Till', till.secret), new Guest(table, 'Anna', anna.secret), new Guest(table, 'Ben', ben.secret)];
+    await flush();
+    expect(b.lobby.stammtisch).not.toHaveProperty('look');
+    // Gäste dürfen nicht, und Unbekanntes wird nicht übernommen.
+    b.send({ t: 'tablelook', look });
+    t.send({ t: 'tablelook', look: { ...look, theme: 'marmor' } });
+    await flush();
+    expect(t.lobby.stammtisch).not.toHaveProperty('look');
+    a.send({ t: 'tablelook', look });
+    // Geht gleichzeitig jemand, dreht die Antwort des Servers das neue Aussehen nicht zurück.
+    t.leave();
+    await flush();
+    for (const x of [a, b]) expect(x.lobby.stammtisch!.look).toEqual(look);
+    expect(league.tables.list(till.id).tables[0]!.look).toEqual(look);
+    b.send({ t: 'start', rounds: 1, level: 'mittel' });
+    expect(b.state!.stammtisch).toEqual({ name: 'Donnerstag', done: false, look });
+    table.stop();
+    expect((await league.tables.info(g.code))!.look).toEqual(look);
+
+    // Aus der Übersicht: Der offene Tisch übernimmt es, sobald jemand kommt.
+    const next = await open();
+    const a2 = new Guest(next, 'Anna', anna.secret);
+    await flush();
+    const ask = (secret: string, x: unknown) => league.handle('stammtisch-aussehen', { secret, group: g.id, look: x });
+    await expect(ask(ben.secret, look)).rejects.toThrow(/nicht in dieser Gruppe/);
+    await expect(ask(till.secret, { ...look, symbol: 'drache' })).rejects.toThrow(/kennt der Server nicht/);
+    await ask(till.secret, { ...look, theme: null });
+    new Guest(next, 'Till', till.secret);
+    await flush();
+    expect(a2.lobby.stammtisch!.look).toEqual({ ...look, theme: null });
+    a2.send({ t: 'tablelook', look: null });
+    await flush();
+    expect(a2.lobby.stammtisch).not.toHaveProperty('look');
+    expect(league.tables.list(till.id).tables[0]).not.toHaveProperty('look');
+    next.stop();
+  });
+
   it('gibt Tische und Statistik nur Mitgliedern', async () => {
     const { league, ben, till, g } = await setup();
     expect(await league.handle('stammtische', { secret: ben.secret })).toEqual({ tables: [] });

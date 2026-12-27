@@ -1,5 +1,6 @@
 /** Dog online: Warteraum und Tisch für Gastgeber und Mitspieler. */
 import { type ReactNode, useEffect, useState } from 'react';
+import { OnlineChip } from '../../components/Crest';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
 import { Dialog } from '../../components/Dialog';
 import { Select } from '../../components/Field';
@@ -141,7 +142,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, leaveLab
       }
       tools={
         <>
-          <span className="online-chip">Online · {chip}</span>
+          <OnlineChip>{chip}</OnlineChip>
           <ReloadCards onReload={onReload} />
         </>
       }

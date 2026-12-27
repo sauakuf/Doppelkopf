@@ -1,4 +1,5 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
+import { OnlineChip } from '../../components/Crest';
 import { AfterGame } from '../../components/AfterGame';
 import { skatHand, skatRound } from '../saved/from-table';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -56,7 +57,7 @@ export function SkatOnlineFrame({ title = 'Skat', code, notes, menu, onSheet, on
         <h1>{title}</h1>
         <div className="info">{notes}</div>
         <div className="tools">
-          <span className="online-chip">Online · {code}</span>
+          <OnlineChip>{code}</OnlineChip>
           <ReloadCards onReload={onReload} />
           {onSheet && <button onClick={onSheet}>Spielliste</button>}
           <MuteButton />
