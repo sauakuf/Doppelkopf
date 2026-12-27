@@ -552,6 +552,9 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   Paarungen. `logSession` hält jede Partie auf dem Gerät fest (`doppelkopf.year.v1`), lokal und online, nach jedem Spiel und ohne Karten.
   Ältere Partien kommen aus dem Archiv (`archivedToYear`: Runde, Solospieler, Partner und Pflichtsolo aus den Punkten erschlossen, `est`)
   und aus Spielberichten des alten Programms, die sich dort auch gesammelt einlesen lassen. `mergeRounds` verhindert Doppelzählungen.
+- Siegerehrung (`src/ceremony.ts`, `src/components/Ceremony.tsx`): Nach der letzten Runde finden suchende Scheinwerfer nacheinander die Plätze auf
+  dem Treppchen, zuletzt den Sieger; danach öffnet sich der Endstand von selbst (Klick oder Escape überspringt). `useCeremony` zeigt sie nur, wenn die
+  Partie gerade zu Ende gegangen ist, nicht nach dem Neuladen, in Übungen, bei ausgeschalteten Animationen oder reduzierter Bewegung.
 - Rückblick auf den Abend (Knopf am Rundenende, `src/evening.ts`, `src/components/EveningView.tsx`): Punktekurve aller Teilnehmer mit bis zu
   drei nummerierten Wendepunkten (ein Tipp öffnet das Replay) und genau ein Titel je Teilnehmer. `turningPoints` gewichtet, ob ohne das Spiel
   jemand anderes gewonnen hätte, die Übernahme der Führung und den Ausschlag; `eveningTitles` verteilt die Titel aus `TITLES`, keinen doppelt.

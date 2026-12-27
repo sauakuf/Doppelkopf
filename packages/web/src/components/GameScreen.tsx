@@ -25,10 +25,12 @@ import { type TableControl, actorOf, gameKeyOf, isWatching } from '../useTable';
 import { type Prefs } from '../prefs';
 import { usePrefsUpdate } from '../prefs-context';
 import { Loading, lazyNamed } from '../lazy';
+import { isPlayed, winnerLine } from '../evening';
+import { seriesStyle } from './LineChart';
 import { sortOwnHand } from '../sort';
 import { useDragReorder } from '../drag';
-import { bottomSeat, cardSrc, myPlayer, nameOf } from '../table-info';
-import { revealedSchweine, useAnnounceBanner, useReminder, useTableSounds, useVibration } from '../hooks';
+import { bottomSeat, cardSrc, myPlayer, nameOf, playerName } from '../table-info';
+import { revealedSchweine, useAnnounceBanner, useCeremony, useReminder, useTableSounds, useVibration } from '../hooks';
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat, DialogChat } from './Chat';
@@ -57,6 +59,7 @@ import { GameSettings, levelByVote } from './GameSettings';
 import { GearMenu, type MenuParts, MuteButton } from './HeaderTools';
 import { TipBar, useTips } from './Tips';
 
+const Ceremony = lazyNamed(() => import('./Ceremony'), 'Ceremony');
 const Settings = lazyNamed(() => import('./Settings'), 'Settings');
 
 /** Besonderheiten am Tisch während des Tutorials. */
@@ -137,6 +140,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
+  const [ceremony, endCeremony] = useCeremony(!!table.session.finished, !tutorial && !daily && !table.session.replay && table.session.games.some(isPlayed));
   useWatchLog(table.session.games.length, spectator);
   useYearLog(ctl.table, !tutorial && !daily && !spectator);
   useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'), spectator);
@@ -612,7 +616,16 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           chat={dialogChat}
         />
       )}
-      {!resting && table.session.finished && resultShown && <Final table={table} chat={dialogChat} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
+      {!resting && ceremony && resultShown && (
+        <Loading>
+          <Ceremony
+            players={table.session.players.map((_, p) => ({ name: playerName(table, p), total: table.session.totals[p]!, color: seriesStyle(p).color }))}
+            headline={winnerLine(table.session.totals, myPlayer(table), (p) => playerName(table, p))}
+            onDone={endCeremony}
+          />
+        </Loading>
+      )}
+      {!resting && table.session.finished && resultShown && !ceremony && <Final table={table} chat={dialogChat} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog

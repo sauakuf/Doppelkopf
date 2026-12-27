@@ -289,3 +289,17 @@ export function useBroad(): boolean {
     () => false,
   );
 }
+
+/**
+ * Siegerehrung vor dem Endstand: nur, wenn die Partie gerade eben zu Ende gegangen ist, nicht beim Wiederöffnen eines alten Endstands.
+ * Wird danach doch weitergespielt, gibt es am neuen Ende wieder eine.
+ */
+export function useCeremony(finished: boolean, allowed: boolean): [boolean, () => void] {
+  const [due, setDue] = useState(!finished);
+  if (!finished && !due) setDue(true);
+  const { animate } = useContext(PrefsCtx);
+  const plays = finished && due && allowed && animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Abgelehnt bleibt abgelehnt: Wer im Endstand die Animationen einschaltet, bekommt sie erst beim nächsten Mal.
+  if (finished && due && !plays) setDue(false);
+  return [plays, () => setDue(false)];
+}
