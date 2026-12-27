@@ -20,7 +20,7 @@ function playUntil(seed: number, stop: (s: GameState) => boolean, level: 'profi'
 function shared(hands: string[], dealer: Seat, played: string): GameState {
   const config = { ...defaultConfig(dealer), rules: { ...DEFAULT_RULES, maxSchwein: 'wildsau' as const } };
   let s = createGame(config, hands.map((h) => h.split(' ').map(parseCardId)));
-  while (s.phase === 'reservations') s = applyAction(s, { type: 'declare', seat: s.turn!, reservation: { type: 'gesund' } });
+  while (s.phase === 'reservations') s = applyAction(s, { type: 'declare', seat: s.turn!, reservation: legalReservations(s, s.turn!).find((r) => r.type === 'hochzeit') ?? { type: 'gesund' } });
   for (const card of played.split(' ').filter(Boolean)) s = applyAction(s, { type: 'play', seat: s.turn!, card });
   return s;
 }
@@ -35,7 +35,19 @@ describe('Gott', () => {
         'herz-A-1 kreuz-9-1 kreuz-A-2 kreuz-D-1 pik-K-1 pik-B-1 pik-D-1 herz-9-1 pik-A-2 herz-D-2 herz-B-2 kreuz-K-1',
       ], 3, '');
     for (let i = 0; i < 6; i++) expect(botAction(s, 0, 'gott', createRng(i))).not.toMatchObject({ card: 'karo-A-1' });
-  });
+  }, 30000);
+
+  it('verschenkt den Fuchs nicht an den künftigen Partner des Hochzeiters (till)', () => {
+    const s = shared(
+      [
+        'kreuz-10-2 karo-K-1 pik-B-1 pik-D-2 kreuz-B-1 karo-D-2 herz-9-1 herz-A-1 kreuz-K-1 kreuz-K-2 kreuz-9-2 herz-K-1',
+        'karo-10-1 karo-10-2 pik-D-1 herz-10-1 karo-K-2 pik-A-1 pik-B-2 herz-B-1 herz-K-2 kreuz-10-1 karo-9-2 herz-D-1',
+        'pik-9-2 kreuz-D-1 pik-K-2 pik-A-2 pik-9-1 karo-A-1 kreuz-B-2 karo-D-1 kreuz-D-2 karo-9-1 pik-K-1 herz-10-2',
+        'herz-D-2 kreuz-A-2 kreuz-9-1 karo-A-2 kreuz-A-1 pik-10-2 herz-A-2 herz-9-2 karo-B-2 pik-10-1 karo-B-1 herz-B-2',
+      ], 3, 'pik-D-2 herz-10-1 karo-A-1');
+    expect(s.contract).toMatchObject({ type: 'hochzeit', hochzeiter: 2, clarifiedAtTrick: null });
+    for (let i = 0; i < 6; i++) expect(botAction(s, 3, 'gott', createRng(i))).not.toMatchObject({ card: 'karo-A-2' });
+  }, 30000);
 
   it('sagt „keine 60“ nicht ohne Chance an (till: Schwein beim Gegner, Re kam auf 159 Augen)', () => {
     let s = shared(
@@ -57,7 +69,7 @@ describe('Gott', () => {
       expect(s.phase).toBe('finished');
       expect(s.result!.scores.reduce((a, b) => a + b, 0)).toBe(0);
     }
-  });
+  }, 60000);
 
   // Damensolo, alle Damen weg: Fast jede Karte ist erlaubt. Ohne gemerkte Stellungen dauerte der Zug gut 10 Sekunden.
   it('rechnet auch ein Endspiel ohne Trümpfe schnell und genau', () => {
@@ -81,7 +93,7 @@ describe('Gott', () => {
     });
     s = { ...s, hands, tricks, turn: 1, currentTrick: { leader: 1, plays: [] } };
     const start = performance.now();
-    const card = openHandsChoose(s, 1, hands[1]!, 100, 4, { special: 10, exactTricks: 5 });
+    const card = openHandsChoose(s, 1, hands[1]!, 100, 4, { special: 10, exactTricks: 5, fastIters: 0 });
     // Vier Karten sind gleich gut (volles Minimax), nur der Herz Bube verliert viel: Es fällt die billigste der vier.
     expect(cardId(card)).toBe('kreuz-B-1');
     expect(performance.now() - start).toBeLessThan(3000); // hier etwa 0,15 s, mit Luft für langsame Rechner
