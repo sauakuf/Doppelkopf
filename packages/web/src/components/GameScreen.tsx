@@ -10,6 +10,7 @@ import {
   legalAnnouncements,
   legalPlays,
   humanCount,
+  dealsToPlay,
   totalDeals,
   trumpScheme,
   simpleBotAction,
@@ -320,7 +321,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const announcements = !watching && !standIn && g.phase === 'playing' && (!tutorial || tutorial.allowAnnounce) ? legalAnnouncements(g, h) : [];
   // Gezählt wird jedes Spiel, auch ein Pflichtsolo: nur nach Schmeißen gibt derselbe Spieler neu, die Nummer bleibt.
   const dealWord = useDealWord();
-  const totalGames = table.session.endAfterDeals ?? totalDeals(table.session);
+  const plannedGames = totalDeals(table.session);
+  const totalGames = dealsToPlay(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
   const canQuit = !resting && !tutorial && !daily && !spectator && !table.session.finished && table.session.endAfterDeals == null;
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
@@ -363,7 +365,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
               ? 'Nachgespieltes Spiel'
               : table.session.finished
               ? `Beendet nach ${table.session.games.length} ${dealWord}${table.session.games.length === 1 ? '' : dealWord === 'Runde' ? 'n' : 'en'}`
-              : `${dealWord} ${gameNo} von ${totalGames}${table.session.endAfterDeals != null ? ' (endet vorzeitig)' : ''}`}
+              : `${dealWord} ${gameNo} von ${totalGames}${totalGames < plannedGames ? ` (statt ${plannedGames})` : ''}`}
           </span>}
           {table.next.rematch && <span>Revanche: gleiche Karten, jeder mit dem Blatt seines rechten Nachbarn</span>}
           {!tutorial && <UpdateHint />}
