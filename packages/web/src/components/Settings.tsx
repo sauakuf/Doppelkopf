@@ -542,12 +542,15 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       id: 'reportDelay',
       group: 'bedienung',
       title: 'Nach dem letzten Stich',
-      keys: 'abrechnung ergebnis sekunden warten spielende',
+      keys: 'abrechnung ergebnis sekunden warten spielende chat schreiben nachricht endstand uebersicht',
       body: (
-        <label className="field">
-          Abrechnung öffnen nach
-          <Select value={prefs.reportDelaySec} options={REPORT_DELAYS.map((s) => [s, `${s} Sekunde${s === 1 ? '' : 'n'}`])} onChange={(reportDelaySec) => update({ reportDelaySec })} />
-        </label>
+        <>
+          <label className="field">
+            Abrechnung öffnen nach
+            <Select value={prefs.reportDelaySec} options={REPORT_DELAYS.map((s) => [s, `${s} Sekunde${s === 1 ? '' : 'n'}`])} onChange={(reportDelaySec) => update({ reportDelaySec })} />
+          </label>
+          {check('reportChat', 'Online: Chat auch in der Abrechnung und beim Endstand zeigen')}
+        </>
       ),
     },
     // ---- Ansagen und Töne

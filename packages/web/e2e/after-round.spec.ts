@@ -51,3 +51,19 @@ test('Abrechnung mitten in der Runde: Blatt des Tages ansehen und zur selben Abr
   await next.click();
   await expect(page.getByText(/Runde 2 von/)).toBeVisible();
 });
+
+test('Escape schließt einen Dialog auch, wenn es im Augenblick des Öffnens kommt', async ({ page }) => {
+  await freshStart(page, {}, { 'doppelkopf.table.v1': TABLE });
+  // „Online spielen“ wird nachgeladen und deshalb erst nach dem Klick eingebaut.
+  await page.evaluate(() => {
+    new MutationObserver((_, o) => {
+      if (!document.querySelector('[role=dialog][aria-label="Online spielen"]')) return;
+      o.disconnect();
+      document.body.dataset.escape = 'gedrückt';
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole('region', { name: 'Etwas anderes spielen' }).getByRole('button', { name: 'Online spielen' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-escape', 'gedrückt');
+  await expect(page.getByRole('dialog', { name: 'Online spielen', exact: true })).toBeHidden();
+});

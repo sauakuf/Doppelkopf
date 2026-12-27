@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { PrefsCtx } from '../prefs-context';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
@@ -12,7 +12,8 @@ export function Dialog({ title, badge, children, wide, onTable, onClose }: { tit
   const { colorProfile } = useContext(PrefsCtx);
   const felt = onTable && colorProfile !== 'kontrast';
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Schon beim Einbauen, nicht erst nach dem Zeichnen: Sonst ginge ein Escape verloren, das direkt nach dem Öffnen kommt.
+  useLayoutEffect(() => {
     if (!onClose) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
