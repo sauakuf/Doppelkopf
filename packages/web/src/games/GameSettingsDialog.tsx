@@ -17,11 +17,11 @@ const KONTRA = ['notify', 'block'];
 
 /** Welche Einstellungen aus Doppelkopf in welchem Spiel wirken. Nur was dort etwas tut, steht im Dialog. */
 export const GAME_SETTINGS: Record<OtherGame, { items: readonly string[]; /** Was man außer Kartenlegen noch entscheiden muss (Erinnerung). */ declare?: string; deck: boolean; tips: boolean; /** Gibt es Stiche? */ tricks: boolean }> = {
-  skat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Reizen und Ansagen', deck: true, tips: true, tricks: true },
-  bauernskat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
-  schafkopf: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'display', 'order'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
+  skat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'autoPlay', 'display', 'order'], declare: 'Reizen und Ansagen', deck: true, tips: true, tricks: true },
+  bauernskat: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'autoPlay', 'display'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
+  schafkopf: { items: [...COMMON, ...KONTRA, 'confirmPlay', 'autoPlay', 'display', 'order'], declare: 'Spiel ansagen', deck: true, tips: true, tricks: true },
   maumau: { items: [...COMMON, 'confirmPlay'], deck: true, tips: true, tricks: false },
-  stiche: { items: [...COMMON, 'confirmPlay', 'display', 'order'], declare: 'Stiche ansagen', deck: false, tips: true, tricks: true },
+  stiche: { items: [...COMMON, 'confirmPlay', 'autoPlay', 'display', 'order'], declare: 'Stiche ansagen', deck: false, tips: true, tricks: true },
   // Das deutsche Blatt hat keine 2 bis 6; abgeworfen wird ohnehin erst mit einem Knopf.
   romme: { items: COMMON, deck: false, tips: true, tricks: false },
   // Getauscht wird bei Schwimmen ohnehin erst mit einem Knopf, eine Bestätigung braucht es dort nicht.

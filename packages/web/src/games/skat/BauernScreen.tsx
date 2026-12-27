@@ -1,3 +1,4 @@
+import { useAutoPlay } from '../../auto-play';
 import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { bauernHand, partyRound } from '../saved/from-table';
@@ -150,6 +151,7 @@ export function BauernBoard({ table, me = 0, opponent, watched, act, onNext, nex
   // „Karte legen mit Bestätigung“: erster Tipp hebt die Karte an, zweiter legt sie.
   const [lifted, setLifted] = useState<string | null>(null);
   useEffect(() => setLifted(null), [step]);
+  useAutoPlay({ prefs, turn: `${gameNo}:${g.actions.length - g.kontra.length}`, legal: g.phase === 'playing' ? legal.map(cardId) : [], handSize: bauernLastCard(table, me) ? 1 : 2, paused: !!paused || locked, play: (card) => act({ type: 'play', seat: me, card }) });
   const play = (c: Card) => {
     const id = cardId(c);
     if (prefs.confirmPlay && lifted !== id) return setLifted(id);

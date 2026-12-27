@@ -1,3 +1,4 @@
+import { useAutoPlay } from '../../auto-play';
 import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { schafkopfHand } from '../saved/from-table';
@@ -149,6 +150,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
     });
   };
 
+  useAutoPlay({ prefs, turn: `${gameNo}:${g.actions.length - g.kontra.length}`, legal: g.phase === 'playing' && !practice ? legal.map(cardId) : [], handSize: hand.length, paused: !!paused || locked, play: (card) => act({ type: 'play', seat: me, card }) });
   const onCard = (c: Card) => {
     if (locked) return;
     const id = cardId(c);

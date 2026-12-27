@@ -1,3 +1,4 @@
+import { useAutoPlay } from '../../auto-play';
 import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { skatHand, skatRound } from '../saved/from-table';
@@ -211,6 +212,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
   // Reizhilfe für jeden am Tisch, auch wer gerade wartet oder aussetzt (Zuschauer finden sie im Menü); bei Ramsch wird nicht gereizt.
   const beforePlay = !spectator && g.kind !== 'ramsch' && ['bidding', 'skat', 'discard', 'declare'].includes(g.phase);
 
+  useAutoPlay({ prefs, turn: `${feelKey}:${g.actions.length - g.kontra.length}`, legal: g.phase === 'playing' ? legal.map(cardId) : [], handSize: hand.length, paused: !!paused || locked, play: (card) => act({ type: 'play', seat: h, card }) });
   const onCard = (c: Card) => {
     if (locked) return;
     if (g.phase === 'playing' && myTurn && legal.some((x) => sameCard(x, c))) {
