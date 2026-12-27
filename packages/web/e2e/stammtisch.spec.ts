@@ -69,6 +69,20 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await annaRoom.getByRole('button', { name: 'Dafür' }).click();
   await expect(room.getByText(/2 am Tisch .* eigene Hausregeln/)).toBeVisible();
 
+  // Abstimmung abschalten: darüber wird selbst abgestimmt, danach gilt Annas Wechsel sofort.
+  await room.getByRole('switch', { name: 'Änderungen ohne Abstimmung' }).click();
+  await expect(annaRoom.getByText(/Künftig ohne Abstimmung/)).toBeVisible();
+  await annaRoom.getByRole('button', { name: 'Dafür' }).click();
+  await expect(room.getByRole('switch', { name: 'Änderungen ohne Abstimmung' })).toBeChecked();
+  await room.getByRole('switch', { name: 'Änderungen ohne Abstimmung' }).scrollIntoViewIfNeeded();
+  await shot(till, 'ohne-abstimmung');
+  for (const [game, label] of [['skat', 'Skat'], ['schwimmen', 'Schwimmen']] as const) {
+    await annaRoom.getByRole('combobox', { name: 'Anderes Spiel' }).selectOption(game);
+    await annaRoom.getByRole('button', { name: 'Wechseln' }).click();
+    // Auch bei Anna abwarten: Der neue Stand setzt ihre Auswahl zurück.
+    for (const r of [room, annaRoom]) await expect(r.locator('p b')).toHaveText(label);
+  }
+
   // Till schlägt die Kasse vor: 50 Cent je verlorener Partie Schwimmen.
   await room.getByRole('button', { name: 'Kasse' }).click();
   await till.getByRole('dialog', { name: 'Stammtischkasse' }).getByRole('button', { name: 'Kasse einschalten' }).click();
@@ -181,8 +195,8 @@ test('Der Link zum Stammtisch gilt auch, wenn niemand da ist; ohne Konto ist man
   await dlg.getByRole('button', { name: /Hineingehen/ }).click();
   const tills = till.getByRole('dialog', { name: 'Linkrunde' });
   await tills.getByRole('switch', { name: 'Stammtisch geschlossen' }).click();
-  await expect(tills.getByRole('switch')).toBeChecked();
-  await tills.getByRole('switch').scrollIntoViewIfNeeded();
+  await expect(tills.getByRole('switch', { name: 'Stammtisch geschlossen' })).toBeChecked();
+  await tills.getByRole('switch', { name: 'Stammtisch geschlossen' }).scrollIntoViewIfNeeded();
   await shot(till, 'geschlossen');
   await expect(room.getByText(/geschlossen/).first()).toBeVisible();
   const late = await newPage(browser);

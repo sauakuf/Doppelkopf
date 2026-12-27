@@ -226,6 +226,25 @@ describe('Stammtisch', () => {
     table.stop();
   });
 
+  it('stimmt über die Kasse auch dann ab, wenn Änderungen sonst sofort gelten', async () => {
+    const { league, till, anna, g, open } = await setup();
+    const table = await open();
+    const [t, a] = [new Guest(table, 'Till', till.secret), new Guest(table, 'Anna', anna.secret)];
+    await flush();
+    t.send({ t: 'switch', what: 'free', on: true });
+    a.send({ t: 'proposevote', yes: true });
+    expect(t.lobby.stammtisch!.switches).toEqual(['free']);
+    const kasse = { ...DEFAULT_KASSE, on: true };
+    t.send({ t: 'proposekasse', kasse });
+    await flush();
+    expect(a.lobby.stammtisch!.proposal).toMatchObject({ kasse, yes: [0], needed: [0, 1] });
+    expect(league.tables.kasse.setup(g.id).on).toBe(false);
+    a.send({ t: 'proposevote', yes: true });
+    await flush();
+    expect(league.tables.kasse.setup(g.id).on).toBe(true);
+    table.stop();
+  });
+
   it('prüft Einstellungen und Spielerzahl', () => {
     expect(cleanSetup('x')).toBeNull();
     expect(cleanSetup({ rounds: 4, level: 'mittel', rules: { x: 'y'.repeat(7000) } })).toBeNull();
@@ -236,6 +255,42 @@ describe('Stammtisch', () => {
     expect(startProblem('doppelkopf', 1)).toBeNull();
     expect(startProblem('dog', 1)).toMatch(/mindestens zwei/);
     expect(startProblem('dog', 7)).toMatch(/höchstens 6/);
+  });
+
+  it('ändert nach einer Abstimmung darüber Spiel und Hausregeln ohne Abstimmung, bis ein Mitglied das ausschaltet', async () => {
+    const { league, till, anna, ben, g, open } = await setup();
+    let table = await open();
+    const t = new Guest(table, 'Till', till.secret);
+    const b = new Guest(table, 'Ben', ben.secret);
+    await flush();
+    b.send({ t: 'switch', what: 'free', on: true }); // Gäste dürfen das nicht
+    expect(t.lobby.stammtisch!.proposal).toBeNull();
+    t.send({ t: 'switch', what: 'free', on: true });
+    expect(t.lobby.stammtisch).toMatchObject({ switches: [], proposal: { turnOn: 'free', needed: [0] } });
+    const a = new Guest(table, 'Anna', anna.secret);
+    await flush();
+    a.send({ t: 'proposevote', yes: true });
+    await flush();
+    expect(a.lobby.stammtisch).toMatchObject({ switches: ['free'], proposal: null, game: 'doppelkopf' });
+    a.send({ t: 'propose', game: 'maumau', setup: { rounds: 5, level: 'schwer', tips: [], winChance: [] } });
+    expect(t.lobby).toMatchObject({ game: 'maumau', stammtisch: { game: 'maumau', proposal: null, setups: { maumau: { rounds: 5 } } } });
+    b.send({ t: 'propose', game: 'skat' });
+    b.send({ t: 'switch', what: 'free', on: false });
+    expect(t.lobby.stammtisch).toMatchObject({ game: 'maumau', switches: ['free'] });
+    await flush();
+    // Auch am nächsten Abend und allein, bis jemand ausschaltet.
+    table.stop();
+    table = await open();
+    const t2 = new Guest(table, 'Till', till.secret);
+    await flush();
+    t2.send({ t: 'propose', game: 'doppelkopf' });
+    expect(t2.lobby.stammtisch).toMatchObject({ game: 'doppelkopf', proposal: null });
+    t2.send({ t: 'switch', what: 'free', on: false });
+    t2.send({ t: 'propose', game: 'maumau' });
+    expect(t2.lobby.stammtisch).toMatchObject({ game: 'doppelkopf', switches: [], proposal: { game: 'maumau' } });
+    await flush();
+    expect((await league.tables.info(g.code))!.switches).toEqual([]);
+    table.stop();
   });
 
   it('lässt sich von jedem Mitglied umbenennen; Code, Mitglieder und offener Tisch bleiben', async () => {

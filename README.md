@@ -289,13 +289,17 @@ Gruppenwertung der Liga läuft unverändert daneben.
 5 Uhr deutscher Zeit, und Runden, die höchstens drei Stunden auf die vorige folgen, gehören noch dazu. Verglichen wird mit
 Tagespunkten: je Runde einer für jeden Menschen, den man hinter sich lässt.
 
+Mit dem Schalter „Änderungen ohne Abstimmung“ im Warteraum (`TableSwitch` `free`, Nachricht `switch`, Tabelle `stammtisch_schalter`)
+ändert jedes Mitglied Spiel und Hausregeln sofort. Einschalten geht nur per Abstimmung (`turnOn` im Vorschlag), Ausschalten kann
+jedes Mitglied allein. Weitere Schalter, über die abgestimmt wird, kommen in `TABLE_SWITCHES` dazu.
+
 Mit dem Schalter „Stammtisch geschlossen“ im Warteraum (jedes Mitglied, ohne Abstimmung, Nachricht `close`) kommt niemand Neues
 dazu, weder an den Tisch oder zum Zuschauen (`admits`) noch in die Gruppe (`joinGroup`). Mitglieder kommen weiter herein, und wer
 schon am Tisch sitzt, bleibt. Der Zustand ist bei der Gruppe gespeichert und gilt, bis ihn jemand ändert.
 
 **Stammtischkasse** (Knopf „Kasse“ in der Übersicht und im Warteraum, nur für Mitglieder; `src/stammtisch-kasse.ts`,
 `components/StammtischKasse.tsx`, `server/kasse.ts`): zunächst aus. Einschalten, Ausschalten und Regeln gehen nur per Abstimmung
-(Nachricht `proposekasse`). Eingestellt werden Cent je Punkt für jedes Spiel (bei Schwimmen und Dog je verlorener Partie), ob jeder
+(Nachricht `proposekasse`), auch wenn Änderungen sonst ohne Abstimmung gelten. Eingestellt werden Cent je Punkt für jedes Spiel (bei Schwimmen und Dog je verlorener Partie), ob jeder
 seine Minuspunkte oder seinen Abstand zum Besten zahlt, ein Höchstbetrag und ob Gäste mitzahlen. Gebucht wird am Ende jeder Partie mit
 den Regeln, die dann gelten; Änderungen wirken nie zurück. Computer zahlen nie, Partien mit nur einem Menschen zählen nicht. Zahlungen
 trägt ein Mitglied von Hand ein, gestrichene bleiben sichtbar. Die App führt nur Buch: keine Zahlungen, keine Zahlungsdaten.
