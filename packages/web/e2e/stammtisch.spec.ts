@@ -118,6 +118,14 @@ test('Stammtisch: anlegen, hineingehen, Hausregeln per Abstimmung, Runde, zurüc
   await shot(anna, 'statistik');
   await dlg.getByRole('button', { name: 'Statistik ausblenden' }).click();
   await expect(dlg.locator('.stammtisch-stats')).toHaveCount(0);
+  // Anna hat ihn nicht angelegt und darf ihn trotzdem umbenennen; der Code bleibt.
+  await dlg.getByRole('button', { name: 'Umbenennen' }).click();
+  await dlg.getByLabel('Neuer Name').fill('Freitagsrunde');
+  await shot(anna, 'umbenennen');
+  await dlg.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dlg.locator('.stammtisch-head b')).toHaveText('Freitagsrunde');
+  await expect(dlg.getByLabel('Neuer Name')).toHaveCount(0);
+  await expect(dlg.locator('.stammtische code')).toHaveText(code);
   // Aus der Übersicht: Escape führt dorthin zurück.
   await dlg.getByRole('button', { name: 'Tagesrückblick' }).click();
   await expect(day.locator('.people li')).toHaveCount(2);

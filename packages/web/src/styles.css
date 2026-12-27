@@ -1432,6 +1432,8 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .stammtisch-head > div { display: grid; gap: 1px; }
 .stammtisch-head b { font-size: 1.125rem; }
 .stammtisch-head button { flex: none; }
+.stammtisch-name { margin-top: 8px; }
+.stammtisch-name input { flex: 1 1 160px; min-width: 0; }
 .stammtische .here.some { color: #1d5537; font-weight: 700; }
 .stammtisch-stats table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .stammtisch-stats :is(td, th) { padding: 3px 6px; border-bottom: 1px solid rgba(34, 29, 20, 0.12); text-align: left; }

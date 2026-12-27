@@ -19,13 +19,18 @@ export interface TableStore {
   save(gid: string, game: TableGame, setup: TableSetup | null, account: string): Promise<void>;
   round(r: StammtischRound): Promise<void>;
   close(gid: string, on: boolean, account: string): Promise<void>;
-  here(gid: string, names: string[], playing: boolean): Promise<void>;
+  /** Wer da ist. Antwort: der aktuelle Name, denn umbenannt wird auch, während der Tisch offen ist. */
+  here(gid: string, names: string[], playing: boolean): Promise<string | null>;
 }
 
 /** Einen Server-Tisch zum Stammtisch machen. */
 export function makeStammtisch(table: SecretTable, info: StammtischInfo, store: TableStore, onError: (e: unknown) => void = () => undefined) {
   table.onRound = (r) => void store.round(r).catch(onError);
-  table.onHere = (names, playing) => void store.here(info.id, names, playing).catch(onError);
+  table.onHere = (names, playing) =>
+    void store
+      .here(info.id, names, playing)
+      .then((name) => name && table.room.renameStammtisch(name))
+      .catch(onError);
   table.setStammtisch(
     new Stammtisch(info, {
       isMember: (account) => store.isMember(info.id, account),
@@ -108,9 +113,10 @@ export class Tables implements TableStore {
     return this.row(gid).closed;
   }
 
-  async here(gid: string, names: string[], playing: boolean): Promise<void> {
+  async here(gid: string, names: string[], playing: boolean): Promise<string | null> {
     this.ensure(gid);
     this.sql.exec(`UPDATE stammtisch SET here = ?, playing = ? WHERE gid = ?`, JSON.stringify(names), playing ? 1 : 0, gid);
+    return this.league.group(gid)?.name ?? null;
   }
 
   async round(r: StammtischRound, now = Date.now()): Promise<void> {

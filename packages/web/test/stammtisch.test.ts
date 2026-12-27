@@ -214,6 +214,22 @@ describe('Stammtisch', () => {
     expect(startProblem('dog', 7)).toMatch(/höchstens 6/);
   });
 
+  it('lässt sich von jedem Mitglied umbenennen; Code, Mitglieder und offener Tisch bleiben', async () => {
+    const { league, till, anna, ben, g, open } = await setup();
+    const table = await open();
+    const t = new Guest(table, 'Till', till.secret);
+    await flush();
+    await expect(league.handle('gruppe-name', { secret: ben.secret, group: g.id, name: 'Fremd' })).rejects.toThrow(/nicht in dieser Gruppe/);
+    await expect(league.handle('gruppe-name', { secret: anna.secret, group: g.id, name: '  ' })).rejects.toThrow(/Gruppennamen/);
+    const before = league.group(g.id)!;
+    expect(await league.handle('gruppe-name', { secret: anna.secret, group: g.id, name: ' Freitag ' })).toEqual({ ...before, name: 'Freitag' });
+    // Kommt jemand dazu, sehen alle am offenen Tisch den neuen Namen.
+    const a = new Guest(table, 'Anna', anna.secret);
+    await flush();
+    for (const x of [t, a]) expect(x.lobby.stammtisch!.name).toBe('Freitag');
+    table.stop();
+  });
+
   it('gibt Tische und Statistik nur Mitgliedern', async () => {
     const { league, ben, till, g } = await setup();
     expect(await league.handle('stammtische', { secret: ben.secret })).toEqual({ tables: [] });

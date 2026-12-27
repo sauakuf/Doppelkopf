@@ -69,6 +69,8 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [stats, setStats] = useState(shownStats);
+  /** Welcher Stammtisch gerade umbenannt wird. */
+  const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);
   const call = useCallback(<T,>(op: string, body: Record<string, unknown> = {}) => liga<T>(account.server, op, { secret: account.secret, ...body }), [account]);
   const reload = useCallback(
     () =>
@@ -106,6 +108,13 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
         return reload();
       })
       .catch((e: Error) => setError(e.message));
+  const rename = (t: { id: string; name: string }) =>
+    call('gruppe-name', { group: t.id, name: t.name })
+      .then(() => {
+        setNaming(null);
+        return reload();
+      })
+      .catch((e: Error) => setError(e.message));
 
   return (
     <>
@@ -132,8 +141,25 @@ function Tables({ account, onReady, onDay }: { account: Account; onReady: (s: On
                 {stats.includes(t.id) ? 'Statistik ausblenden' : 'Statistik einblenden'}
               </button>
               <button onClick={() => onDay(t)}>Tagesrückblick</button>
+              <button aria-expanded={naming?.id === t.id} onClick={() => setNaming(naming?.id === t.id ? null : { id: t.id, name: t.name })}>
+                Umbenennen
+              </button>
               <TextShareButton title={t.name} label="Link teilen" text={() => stammtischInvite(t.name, t.code, tableLink(t.code, cfg))} />
             </div>
+            {naming?.id === t.id && (
+              <form
+                className="row stammtisch-name"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void rename(naming);
+                }}
+              >
+                <input value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} onFocus={(e) => e.target.select()} autoFocus maxLength={20} aria-label="Neuer Name" />
+                <button className="primary" disabled={!naming.name.trim() || naming.name.trim() === t.name}>
+                  Speichern
+                </button>
+              </form>
+            )}
             {stats.includes(t.id) && <Stats call={call} id={t.id} />}
           </li>
         ))}

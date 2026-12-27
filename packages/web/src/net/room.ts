@@ -391,6 +391,14 @@ export class HostRoom {
     if (this.turnier?.complete(this.players)) this.startTurnier();
   }
 
+  /** Der Stammtisch heißt jetzt anders. Mitten im Spiel steht der neue Name im nächsten Spielstand. */
+  renameStammtisch(name: string) {
+    const st = this.stammtisch;
+    if (!st || st.info.name === name) return;
+    st.info = { ...st.info, name };
+    if (!this.started) this.sendLobby();
+  }
+
   /** Stammtisch oder Turnier: Spiel und Regeln stehen fest, und niemand hat den Tisch „eröffnet“. */
   private get hasOwnRules() {
     return !!(this.stammtisch || this.turnier);
