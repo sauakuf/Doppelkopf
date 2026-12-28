@@ -112,6 +112,8 @@ describe('Zeitlimit je Zug: Besonderheiten', () => {
   }, 90_000);
 
   it('Skat: auch neben den stärksten Computern, die im Hintergrund rechnen', async () => {
+    // Ohne Worker werden die Computergegner erst beim ersten Zug geladen.
+    await import('../src/bot-jobs');
     const c = fakeClock();
     // Geber 2 (der Computer): Es reizen zuerst die Menschen.
     const core = new SkatHostCore(room(), newOnlineSkatTable(['A', 'B'], { rules: KNEIPE_RULES, rounds: 2, level: 'profi', moveTime: 30 }, 5, 2), c);
