@@ -1,29 +1,10 @@
 import { createRng } from '@doppelkopf/core';
-import { type Card, cardId, distinctFaces, parseCardId, sameFace } from './cards.js';
-import { applyAction, createGame, legalPlays, pigActivation } from './game.js';
+import { type Card, cardId, parseCardId, sameFace } from './cards.js';
+import type { ChoiceMove, MasterCompare } from './choices.js';
+import { applyAction, legalPlays, pigActivation } from './game.js';
 import { EXACT_TRICKS, pimcPoints } from './pimc.js';
 import { PROFI_TUNING, botAction, lookaheadOptions, profiExactTricks, visibleSchweine } from './smart-bot.js';
 import type { GameState, Seat } from './types.js';
-
-/** Eine Stelle, an der der Spieler eine Wahl hatte: der Stand davor und die gelegte Karte. */
-export interface ChoiceMove {
-  state: GameState;
-  card: string;
-}
-
-/** Alle Karten von `seat`, bei denen es mehr als eine Möglichkeit gab (falsch bedient zählt mit). Die übrigen legt jeder gleich. */
-export function choiceMoves(game: GameState, seat: Seat): ChoiceMove[] {
-  let s = createGame(game.config, game.initialHands);
-  const out: ChoiceMove[] = [];
-  for (const a of game.actions) {
-    if (a.type === 'play' && a.seat === seat) {
-      const faces = distinctFaces(legalPlays(s));
-      if (faces.length > 1 || !faces.some((c) => sameFace(c, parseCardId(a.card)))) out.push({ state: s, card: a.card });
-    }
-    s = applyAction(s, a);
-  }
-  return out;
-}
 
 /** Karte, die `profi` hier legt; sagt er vorher an, wird danach noch einmal gefragt. */
 function masterCard(state: GameState, seat: Seat, rng: () => number): Card | null {
@@ -49,28 +30,6 @@ const LOSS_SAMPLES = 640;
 const DEEP_SAMPLES = 160;
 /** Höchstens so viele gemerkte Stellungen je Karte (`PimcOptions.maxWork`): Offene Blätter dauern sonst viele Sekunden. */
 const DEEP_WORK = 100_000;
-
-/** Eine Karte im Vergleich zum Meister. */
-export interface MasterCompare {
-  /** Stichnummer (ab 1). */
-  trick: number;
-  played: string;
-  /** Karte des Meisters; null, wenn er dieselbe gelegt hätte. */
-  best: string | null;
-  /**
-   * Wie viele Spielpunkte die eigene Karte im Schnitt weniger bringt (0 bei gleicher Karte, im Bockspiel doppelt); null: lässt
-   * sich nicht schätzen (falsch bedient, Abstechen mit einem höheren Schwein).
-   */
-  loss: number | null;
-  /** So viele Augen mehr hätte die eigene Partei mit der Karte des Meisters im Schnitt am Ende (auch negativ); 0 bei gleicher Karte, null wie `loss`. */
-  eyes: number | null;
-}
-
-/** Unter so vielen Spielpunkten gilt eine andere Karte als gleich gut (oft kostet sie genau nichts, etwa mit lauter sicheren Stichen auf der Hand). */
-const EQUAL_LOSS = 0.05;
-
-/** So gut wie der Meister: dieselbe Karte oder eine, die nichts kostet. */
-export const asGoodAsMaster = (x: MasterCompare): boolean => !x.best || (x.loss !== null && x.loss < EQUAL_LOSS);
 
 /** Hätte der Computer „Meister“ (`profi`) diese Karte auch gelegt, und was kostet sie? Nur mit dem Wissen des Spielers in dem Moment. */
 export function compareWithMaster({ state, card }: ChoiceMove, seat: Seat): MasterCompare {

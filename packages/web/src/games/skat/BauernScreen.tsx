@@ -2,7 +2,7 @@ import { useAutoPlay } from '../../auto-play';
 import { DoneButton } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { bauernHand, partyRound } from '../saved/from-table';
-import { NeueErfolgeButton } from '../../components/NeueErfolge';
+import { NeueErfolgeButton } from '../../components/ErfolgeButton';
 import { type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { useRoundLog } from '../../erfolge-log';
 import {
@@ -31,7 +31,7 @@ import { kontraPause, useKontra, useTableFeel, useTableNews } from '../table-fee
 import { bauernNews } from './bauern-news';
 import { type SkatDeck, skatCardLabel } from './cards';
 import { bauernResultText, kindName, minus } from './labels';
-import { type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
+import { BAUERN_COMPUTER, type BauernTable, BAUERN_BOT_NAME, BAUERN_MORE_GAMES, bauernAct, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, queueBauernLevel } from './skat-table';
 import { BAUERN_LEVEL_LABEL, rememberBauernLevel } from './SkatSetup';
 import { LevelMenu } from '../../components/LevelMenu';
 import { CardImg } from './SkatScreen';
@@ -40,7 +40,6 @@ import { bauernTip } from './bauern-tips';
 import { TrickZone, shownTrick } from './TrickZone';
 import type { SingleGame } from '../single';
 import { computerMove } from '../../bot-client';
-import { isSlowTable } from '../computer-move';
 import { useBotLoop, useLastCard } from './useBotLoop';
 import { Select } from '../../components/Field';
 import { signed } from '../../format';
@@ -81,7 +80,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, tips, o
     setTable(queueBauernLevel(table, l));
     rememberBauernLevel(l);
   };
-  useBotLoop(table, waiting, (t) => computerMove('bauernskat', t), (a) => setTable(bauernAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, bauernDelay(t.game) * tempo), (t) => isSlowTable('bauernskat', t));
+  useBotLoop(table, waiting, (t) => computerMove(BAUERN_COMPUTER, t), (a) => setTable(bauernAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, bauernDelay(t.game) * tempo), BAUERN_COMPUTER.slow);
   useRoundLog(table.history.length, null);
   useLastCard(table, waiting, bauernLastCard, (a) => setTable(bauernAct(table, a)));
   return (

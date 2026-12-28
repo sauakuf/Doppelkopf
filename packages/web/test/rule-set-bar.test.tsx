@@ -8,7 +8,7 @@ import { RommeSetup } from '../src/games/romme/RommeSetup';
 import { SchafkopfSetup } from '../src/games/schafkopf/SchafkopfDialogs';
 import { SchwimmenSetup } from '../src/games/schwimmen/SchwimmenSetup';
 import { StSetup } from '../src/games/stiche/StDialogs';
-import { Setup } from '../src/components/Setup';
+import { Setup } from '../src/components/NewGame';
 import { LobbyModeCtx } from '../src/components/LobbyMode';
 import { RulesEditor } from '../src/components/RulesEditor';
 import { PRESETS } from '../src/rules';

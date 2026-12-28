@@ -3,6 +3,7 @@ import { createRng } from '@doppelkopf/skat-engine';
 import { randomBotNames } from '../../bot-names';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
+import type { Computer } from '../computer-move';
 import { newPartyId } from '../party-stats';
 import { botAction } from './bot';
 import { type Action, type Level, type Match, type Rules, BOT_LEVELS, DEFAULT_RULES, LIVES, PLAYER_RANGE, applyAction, createMatch, nextRound } from './engine';
@@ -58,6 +59,12 @@ export function botMove(m: Match): Action | null {
   if (s === null || !m.players[s]!.computer) return null;
   return botAction(m, s, m.players[s]!.level, createRng(m.seed + m.round.log.length * 7919));
 }
+
+export const SCHWIMMEN_COMPUTER: Computer<Match, Action> = {
+  game: 'schwimmen',
+  move: botMove,
+  slow: ({ players, round }) => round.turn !== null && players[round.turn]!.computer && players[round.turn]!.level === 'profi',
+};
 
 /** Pause, bevor ein Computer zieht (negativ: niemand muss ziehen). Bei vielen Spielern etwas kürzer. */
 export function botDelay(m: Match): number {

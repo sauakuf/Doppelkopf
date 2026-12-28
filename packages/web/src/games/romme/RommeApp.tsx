@@ -2,7 +2,7 @@
 import { DoneButton, StartPage, useStart } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { rommeHand, partyRound } from '../saved/from-table';
-import { NeueErfolgeButton } from '../../components/NeueErfolge';
+import { NeueErfolgeButton } from '../../components/ErfolgeButton';
 import { useContext, useEffect, useState } from 'react';
 import { Select } from '../../components/Field';
 import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';

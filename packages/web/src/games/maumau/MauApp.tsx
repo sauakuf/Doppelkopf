@@ -2,7 +2,7 @@
 import { DoneButton, StartPage, useStart } from '../../components/StartPage';
 import { AfterGame } from '../../components/AfterGame';
 import { mauHand, partyRound } from '../saved/from-table';
-import { NeueErfolgeButton } from '../../components/NeueErfolge';
+import { NeueErfolgeButton } from '../../components/ErfolgeButton';
 import { useContext, useEffect, useState } from 'react';
 import { Select } from '../../components/Field';
 import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
@@ -15,7 +15,6 @@ import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { computerMove } from '../../bot-client';
-import { isSlowTable } from '../computer-move';
 import { useBotLoop } from '../skat/useBotLoop';
 import { Loading, lazyNamed } from '../../lazy';
 import { MauBoard } from './MauBoard';
@@ -23,7 +22,7 @@ import { MauPractice } from './MauPractice';
 import { MauRulesHelp } from './MauRulesHelp';
 import { MauStats, mauParty } from './MauStats';
 import { MauSetup, loadMauSetup, rememberMauLevel } from './MauSetup';
-import { type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauCanRematch, mauDelay, mauFinished, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
+import { MAU_COMPUTER, type MauTable, MAU_MORE_GAMES, loadMauTable, mauAct, mauCanRematch, mauDelay, mauFinished, mauNextGame, mauPlayOn, newMauTable, queueMauLevel, saveMauTable } from './mau-table';
 
 const MauHands = lazyNamed(() => import('./MauHands'), 'MauHands');
 
@@ -49,7 +48,7 @@ export function MauApp({ onSwitch, paused, onOnline }: { onSwitch: () => void; p
   const waiting = paused || onBreak || open !== null || inHands || practice || start.open;
   // Schon beim Ziehen neu lesen: Der Zug gilt immer für den Stand, für den er gerechnet wurde.
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), (t) => computerMove('maumau', t), (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]), (t) => isSlowTable('maumau', t));
+  useBotLoop(table, waiting || (appPrefs.speech && appPrefs.speechWait && speaking), (t) => computerMove(MAU_COMPUTER, t), (a) => setTable((t) => t && mauAct(t, a)), (t) => mauDelay(t) * (mauDelay(t) === 3000 ? 1 : TEMPO_FACTOR[prefs.tempo]), MAU_COMPUTER.slow);
 
   if (inHands)
     return (

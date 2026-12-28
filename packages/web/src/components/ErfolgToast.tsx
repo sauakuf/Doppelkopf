@@ -4,7 +4,9 @@ import { initErfolge } from '../erfolge-log';
 import { playErfolgSound } from '../erfolge-sound';
 import { type Unlock, onUnlock, syncSoon } from '../erfolge-store';
 import { PrefsCtx } from '../prefs-context';
-import { ErfolgEmblem } from './ErfolgEmblem';
+import { Loading, lazyNamed } from '../lazy';
+
+const ErfolgEmblem = lazyNamed(() => import('./ErfolgEmblem'), 'ErfolgEmblem');
 
 const SHOW_MS = 5500;
 
@@ -48,7 +50,9 @@ export function ErfolgToast({ viewing, onOpen }: { /** Die Karten sind gerade of
     <div role="status">
       {now && top && (
         <button className={`ek-toast r-${top.rarity}`} key={now.id} onClick={show}>
-          <ErfolgEmblem e={top.e} rarity={top.rarity} />
+          <Loading fallback={<svg className="ek-emblem" viewBox="0 0 300 300" aria-hidden="true" />}>
+            <ErfolgEmblem e={top.e} rarity={top.rarity} />
+          </Loading>
           <span className="ek-toast-text">
             {now.past ? (
               <>

@@ -6,7 +6,7 @@ import { actorOf, newTable, type Table } from '../src/useTable';
 import { saveTable } from '../src/persist';
 import { DEFAULT_PREFS } from '../src/prefs';
 import { PrefsCtx } from '../src/prefs-context';
-import { Setup } from '../src/components/Setup';
+import { Setup } from '../src/components/NewGame';
 import { Settings } from '../src/components/Settings';
 import { RulesEditor } from '../src/components/RulesEditor';
 import { Final, Result } from '../src/components/Results';

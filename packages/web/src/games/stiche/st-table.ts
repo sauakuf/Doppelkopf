@@ -32,6 +32,7 @@ import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { commonLevel } from '../common-level';
+import type { Computer } from '../computer-move';
 import { newPartyId } from '../party-stats';
 import { type RematchWishes, fresh } from '../rematch';
 import type { TableExtras } from '../table-extras';
@@ -113,6 +114,12 @@ export function stBotMove(t: StTable): Action | null {
   const p = turn === null ? undefined : t.players[turn];
   return p?.computer ? botAction(t.game, turn!, p.level, createRng(t.seed + actions.length * 7919)) : null;
 }
+
+export const ST_COMPUTER: Computer<StTable, Action> = {
+  game: 'stiche',
+  move: stBotMove,
+  slow: (t) => t.game.turn !== null && t.players[t.game.turn]!.computer && t.players[t.game.turn]!.level === 'profi',
+};
 
 /** Ein Mensch ist mit seiner letzten Karte am Zug: der einzig mögliche Zug. Sonst null. */
 export function stLastCard(t: StTable): Action | null {

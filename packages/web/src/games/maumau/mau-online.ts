@@ -3,7 +3,6 @@
  * Wie bei Skat spielt der Gastgeber oder der Server, jeder bekommt nur seine Sicht (`mauView`). Ohne React.
  */
 import { computerMove } from '../../bot-client';
-import { isSlowTable } from '../computer-move';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
 import type { PushKind } from '../../net/push-texts';
@@ -11,7 +10,7 @@ import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
 import { type MauAction, type MauCard, type MauState } from './engine';
 import { mauBotMove } from './bot';
-import { type MauTable, MAU_MORE_GAMES, mauAct, mauCanRematch, mauComputerMove, mauDelay, mauFinished, mauNextGame, mauPlayOn } from './mau-table';
+import { MAU_COMPUTER, type MauTable, MAU_MORE_GAMES, mauAct, mauCanRematch, mauComputerMove, mauDelay, mauFinished, mauNextGame, mauPlayOn } from './mau-table';
 
 export type SavedMauCore = SavedTable<MauTable>;
 
@@ -132,7 +131,7 @@ export class MauHostCore extends TableHost<MauTable, MauAction> {
     const ms = mauDelay(this.table);
     if (ms < 0) return this.onTimeout(this.table.game.turn, () => this.playFor(this.table.game.turn!));
     const apply = (a: MauAction) => this.set(mauAct(this.table, a));
-    if (isSlowTable('maumau', this.table)) return this.laterMove(computerMove('maumau', this.table), ms * this.tempo, apply);
+    if (MAU_COMPUTER.slow(this.table)) return this.laterMove(computerMove(MAU_COMPUTER, this.table), ms * this.tempo, apply);
     this.later(ms * this.tempo, () => {
       const a = mauComputerMove(this.table);
       if (a) apply(a);

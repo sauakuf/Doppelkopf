@@ -1,8 +1,7 @@
 import { clone } from '@doppelkopf/core';
-import type { BotLevel } from './smart-bot.js';
 import { createReport, type GameReport } from './report.js';
 import { DEFAULT_TABLE_SETTINGS, PLAYER_COUNT_RANGE, type TableSettings } from './settings.js';
-import type { BotStyle, GameConfig, GameState, Seat } from './types.js';
+import type { BotLevel, BotStyle, GameConfig, GameState, Seat } from './types.js';
 import { SEATS } from './types.js';
 
 export interface SessionPlayer {

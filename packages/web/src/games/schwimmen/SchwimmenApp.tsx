@@ -14,7 +14,6 @@ import { usePartyStats } from '../PartyStats';
 import { SwitchGameButton } from '../skat/GamePicker';
 import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
 import { computerMove } from '../../bot-client';
-import { isSlowTable } from '../computer-move';
 import { useBotLoop } from '../skat/useBotLoop';
 import { type Match, applyAction, canRematch, isAlive, nextRound, rematchRound } from './engine';
 import { Loading, lazyNamed } from '../../lazy';
@@ -23,7 +22,7 @@ import { SchwimmenPractice } from './SchwimmenPractice';
 import { SchwimmenRules } from './SchwimmenRules';
 import { SchwimmenSetup } from './SchwimmenSetup';
 import { SchwimmenStats, schwimmenParty } from './SchwimmenStats';
-import { botDelay, fastForward, loadMatch, loadSetup, newMatch, saveMatch } from './table';
+import { SCHWIMMEN_COMPUTER, botDelay, fastForward, loadMatch, loadSetup, newMatch, saveMatch } from './table';
 import './schwimmen.css';
 
 const SchwimmenHands = lazyNamed(() => import('./SchwimmenHands'), 'SchwimmenHands');
@@ -67,7 +66,7 @@ export function SchwimmenApp({ onSwitch, paused, onOnline }: { onSwitch: () => v
   };
   const { paused: onBreak, pauseButton } = usePause({ open: dialog === 'settings', show: () => setDialog('settings') });
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
-  useBotLoop(m, paused || onBreak || inHands || practice || start.open || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove('schwimmen', s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], (s) => isSlowTable('schwimmen', s));
+  useBotLoop(m, paused || onBreak || inHands || practice || start.open || dialog !== null || (appPrefs.speech && appPrefs.speechWait && speaking), (s) => computerMove(SCHWIMMEN_COMPUTER, s), (a) => m && setM(applyAction(m, a)), (s) => botDelay(s) * TEMPO_FACTOR[prefs.tempo], SCHWIMMEN_COMPUTER.slow);
   const out = !!m && m.winner === null && !isAlive(m.players[0]!);
   if (inHands)
     return (

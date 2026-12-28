@@ -38,6 +38,7 @@ import { isMoreRounds } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { type RematchWishes, fresh, passLeft } from '../rematch';
+import type { Computer } from '../computer-move';
 import { newPartyId } from '../party-stats';
 
 const SKAT_TABLE_KEY = 'skat.table.v1';
@@ -227,6 +228,12 @@ export function bauernBotMove(t: BauernTable): BauernAction | null {
   if (t.game.phase === 'finished') return null;
   return bauernBotAction(t.game, 1, t.level, createRng(t.seed + t.game.actions.length * 7919));
 }
+
+export const BAUERN_COMPUTER: Computer<BauernTable, BauernAction> = {
+  game: 'bauernskat',
+  move: bauernBotMove,
+  slow: (t) => t.level === 'profi' && t.game.phase !== 'finished',
+};
 
 /** Pause, bevor ein Computer zieht (negativ: niemand muss ziehen). */
 export function bauernDelay(g: BauernState): number {

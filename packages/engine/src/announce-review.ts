@@ -1,4 +1,5 @@
 import { createRng } from '@doppelkopf/core';
+import { announcementWorth } from './choices.js';
 import { applyAction, createGame } from './game.js';
 import { partyWinChance } from './pimc.js';
 import { partyLevel } from './scoring.js';
@@ -18,12 +19,6 @@ export interface AnnouncementReview {
   /** Geschätzte Chance (0–1), das Spiel mit dieser Ansage zu gewinnen. */
   chance: number;
 }
-
-/**
- * Ab dieser Aussicht lohnt sich eine Ansage. Re und Kontra erhöhen nur den Einsatz; eine verfehlte Absage verliert
- * dagegen das ganze Spiel. Gemessen mit `scripts/announce-review.ts`, siehe README.
- */
-export const announcementWorth = (level: AnnouncementLevel): number => (level === 're-kontra' ? 0.5 : 0.7);
 
 /** So oft muss `profi` hintereinander ansagen wollen, damit eine fehlende Ansage erwähnt wird (er schätzt mit Zufall). */
 const MASTER_TRIES = 3;

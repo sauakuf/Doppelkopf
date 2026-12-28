@@ -1,7 +1,7 @@
 /** Dog gegen den Computer, mit eigener Kopfzeile; „Spiel wechseln“ führt zur Auswahl. */
 import { DoneButton, StartPage, useStart } from '../../components/StartPage';
 import { type ReactNode, useContext, useEffect, useState } from 'react';
-import { NeueErfolgeButton } from '../../components/NeueErfolge';
+import { NeueErfolgeButton } from '../../components/ErfolgeButton';
 import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { PrefsCtx } from '../../prefs-context';

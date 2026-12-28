@@ -1,7 +1,7 @@
 import { StartCtx } from './components/StartPage';
 import { leaveTable } from './net/leave-table';
 import { readFlag, writeFlag } from './storage';
-import { useCallback, useEffect, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useState } from 'react';
 import { newTable, useTable } from './useTable';
 import { usePrefs } from './prefs';
 import { setCardBack, setFourColor } from './table-info';
@@ -13,7 +13,7 @@ import { GameScreen } from './components/GameScreen';
 import type { MenuParts } from './components/HeaderTools';
 import { usePause } from './components/Pause';
 import type { BotLevel } from '@doppelkopf/engine';
-import { Setup, rememberLevel } from './components/Setup';
+import { rememberLevel } from './components/Setup';
 import { ShareOrImport } from './components/Share';
 import { LearnDialog } from './components/LearnDialog';
 import type { OnlineSession } from './components/Online';
@@ -26,8 +26,6 @@ import type { DailyGameId } from './daily-store';
 import { OpenErfolge } from './components/ErfolgeButton';
 import { OpenKonto, OpenProfile } from './components/ProfileButton';
 import { atTable } from './profile-store';
-import { NeueErfolge } from './components/NeueErfolge';
-import { ErfolgDetail } from './components/ErfolgDetail';
 import { ErfolgToast } from './components/ErfolgToast';
 import { OpenStammtische } from './components/StammtischButton';
 import { OpenTurniere } from './components/TurnierContext';
@@ -40,7 +38,10 @@ import { clearTableLink, parseTableLink, parseTurnierLink } from './table-link';
 const loadOnlineStart = () => import('./components/Online');
 const OnlineStart = lazyNamed(loadOnlineStart, 'OnlineStart');
 const JoinByLink = lazyNamed(loadOnlineStart, 'JoinByLink');
+const Setup = lazyNamed(() => import('./components/NewGame'), 'Setup');
 const Erfolge = lazyNamed(() => import('./components/Erfolge'), 'Erfolge');
+const NeueErfolge = lazyNamed(() => import('./components/NeueErfolge'), 'NeueErfolge');
+const ErfolgDetail = lazyNamed(() => import('./components/ErfolgDetail'), 'ErfolgDetail');
 const Profile = lazyNamed(() => import('./components/Profile'), 'Profile');
 const Konto = lazyNamed(() => import('./components/Konto'), 'Konto');
 const Stammtische = lazyNamed(() => import('./components/Stammtische'), 'Stammtische');
@@ -55,20 +56,30 @@ const SavedHands = lazyNamed(() => import('./components/SavedHands'), 'SavedHand
 const Practice = lazyNamed(() => import('./components/Practice'), 'Practice');
 const Tutorial = lazyNamed(() => import('./components/Tutorial'), 'Tutorial');
 const SkatApp = lazyNamed(() => import('./games/skat/SkatApp'), 'SkatApp');
-const SchafkopfApp = lazyNamed(() => import('./games/schafkopf/SchafkopfApp'), 'SchafkopfApp');
-const SchafkopfOnlineHost = lazyNamed(() => import('./games/schafkopf/SchafkopfOnline'), 'SchafkopfOnlineHost');
-const BauernOnlineHost = lazyNamed(() => import('./games/skat/BauernOnline'), 'BauernOnlineHost');
-const MauApp = lazyNamed(() => import('./games/maumau/MauApp'), 'MauApp');
-const MauOnlineHost = lazyNamed(() => import('./games/maumau/MauOnline'), 'MauOnlineHost');
-const SkatOnlineHost = lazyNamed(() => import('./games/skat/SkatOnline'), 'SkatOnlineHost');
-const StApp = lazyNamed(() => import('./games/stiche/StApp'), 'StApp');
-const StOnlineHost = lazyNamed(() => import('./games/stiche/StOnline'), 'StOnlineHost');
-const SchwimmenApp = lazyNamed(() => import('./games/schwimmen/SchwimmenApp'), 'SchwimmenApp');
-const SchwimmenOnlineHost = lazyNamed(() => import('./games/schwimmen/SchwimmenOnline'), 'SchwimmenOnlineHost');
-const RommeApp = lazyNamed(() => import('./games/romme/RommeApp'), 'RommeApp');
-const DogApp = lazyNamed(() => import('./games/dog/DogApp'), 'DogApp');
-const DogOnlineHost = lazyNamed(() => import('./games/dog/DogOnline'), 'DogOnlineHost');
-const RommeOnlineHost = lazyNamed(() => import('./games/romme/RommeOnline'), 'RommeOnlineHost');
+
+type OtherGame = Exclude<GameChoice, 'doppelkopf'>;
+/** Die anderen Spiele gegen Computer. Jedes lädt erst, wenn man es öffnet. */
+const GAME_APPS: Record<OtherGame, ComponentType<{ game: OtherGame; paused: boolean; onSwitch: () => void; onOnline: () => void }>> = {
+  skat: SkatApp as never,
+  bauernskat: SkatApp as never,
+  schafkopf: lazyNamed(() => import('./games/schafkopf/SchafkopfApp'), 'SchafkopfApp'),
+  maumau: lazyNamed(() => import('./games/maumau/MauApp'), 'MauApp'),
+  stiche: lazyNamed(() => import('./games/stiche/StApp'), 'StApp'),
+  schwimmen: lazyNamed(() => import('./games/schwimmen/SchwimmenApp'), 'SchwimmenApp'),
+  romme: lazyNamed(() => import('./games/romme/RommeApp'), 'RommeApp'),
+  dog: lazyNamed(() => import('./games/dog/DogApp'), 'DogApp'),
+};
+/** Dieselben Spiele als Gastgeber eines Online-Tischs. */
+const GAME_HOSTS: Record<OtherGame, ComponentType<{ s: Extract<OnlineSession, { kind: 'host' }>; onLeave: () => void }>> = {
+  skat: lazyNamed(() => import('./games/skat/SkatOnline'), 'SkatOnlineHost'),
+  bauernskat: lazyNamed(() => import('./games/skat/BauernOnline'), 'BauernOnlineHost'),
+  schafkopf: lazyNamed(() => import('./games/schafkopf/SchafkopfOnline'), 'SchafkopfOnlineHost'),
+  maumau: lazyNamed(() => import('./games/maumau/MauOnline'), 'MauOnlineHost'),
+  stiche: lazyNamed(() => import('./games/stiche/StOnline'), 'StOnlineHost'),
+  schwimmen: lazyNamed(() => import('./games/schwimmen/SchwimmenOnline'), 'SchwimmenOnlineHost'),
+  romme: lazyNamed(() => import('./games/romme/RommeOnline'), 'RommeOnlineHost'),
+  dog: lazyNamed(() => import('./games/dog/DogOnline'), 'DogOnlineHost'),
+};
 
 /** Offene Startansicht: bleibt auch nach dem Neuladen, bis man wieder spielt. */
 const START_KEY = 'doppelkopf.start.v1';
@@ -136,7 +147,10 @@ export default function App() {
     hide: playAgain,
   };
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount || !!link;
+  const overGame = pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount;
+  const dialogs = overGame || setupOpen || offerOpen || learnOpen || shareOpen || !!link;
+  const OtherApp = game === 'doppelkopf' ? null : GAME_APPS[game];
+  const OtherHost = online?.kind === 'host' && online.game ? GAME_HOSTS[online.game] : null;
   const { paused: onBreak, pauseButton } = usePause();
   const local = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
@@ -211,36 +225,10 @@ export default function App() {
         <StartCtx.Provider value={null}>
           <DailyApp key={daily} game={daily} prefs={prefs} paused={dialogs} onExit={() => setDaily(null)} />
         </StartCtx.Provider>
-      ) : game === 'schafkopf' && !online ? (
-        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
-      ) : game === 'maumau' && !online ? (
-        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
-      ) : game === 'stiche' && !online ? (
-        <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
-      ) : game === 'schwimmen' && !online ? (
-        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
-      ) : game === 'romme' && !online ? (
-        <RommeApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
-      ) : game === 'dog' && !online ? (
-        <DogApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
-      ) : (game === 'skat' || game === 'bauernskat') && !online ? (
-        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || kontoOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
-      ) : online?.kind === 'host' && online.game === 'skat' ? (
-        <SkatOnlineHost s={online} onLeave={leaveOnline} />
-      ) : online?.kind === 'host' && online.game === 'bauernskat' ? (
-        <BauernOnlineHost s={online} onLeave={leaveOnline} />
-      ) : online?.kind === 'host' && online.game === 'schafkopf' ? (
-        <SchafkopfOnlineHost s={online} onLeave={leaveOnline} />
-      ) : online?.kind === 'host' && online.game === 'maumau' ? (
-        <MauOnlineHost s={online} onLeave={leaveOnline} />
-      ) : online?.kind === 'host' && online.game === 'stiche' ? (
-        <StOnlineHost s={online} onLeave={leaveOnline} />
-      ) : online?.kind === 'host' && online.game === 'schwimmen' ? (
-        <SchwimmenOnlineHost s={online} onLeave={leaveOnline} />
-      ) : online?.kind === 'host' && online.game === 'romme' ? (
-        <RommeOnlineHost s={online} onLeave={leaveOnline} />
-      ) : online?.kind === 'host' && online.game === 'dog' ? (
-        <DogOnlineHost s={online} onLeave={leaveOnline} />
+      ) : OtherApp && game !== 'doppelkopf' && !online ? (
+        <OtherApp game={game} paused={overGame} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+      ) : OtherHost && online?.kind === 'host' ? (
+        <OtherHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' ? (
         <OnlineHost s={online} prefs={prefs} paused={dialogs} menu={null} onLeave={leaveOnline} />
       ) : online?.kind === 'client' ? (

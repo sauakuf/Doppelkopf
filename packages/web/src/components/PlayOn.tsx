@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { CIRCLES, MORE_ROUNDS, type MoreVote } from '../more-rounds';
 import { Select } from './Field';
-import { NeueErfolgeButton } from './NeueErfolge';
+import { NeueErfolgeButton } from './ErfolgeButton';
 import { AtTurnier } from './TurnierContext';
 
 /**

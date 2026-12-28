@@ -20,7 +20,7 @@ import { isSpectator } from '../table-logic';
 import { bonnLabel, itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
-import { NeueErfolgeButton } from './NeueErfolge';
+import { NeueErfolgeButton } from './ErfolgeButton';
 import { PlayOn } from './PlayOn';
 import { DoneButton } from './StartPage';
 import { AtTurnier, useDealWord } from './TurnierContext';
