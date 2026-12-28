@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Account, liga, login, saveAccount } from '../account';
 import { normServer } from '../beta';
 import { initErfolge } from '../erfolge-log';
+import { accountCreated } from '../erfolge-store';
 import { serverBase } from '../error-report';
 import { type Audience, DEFAULT_LOOK, bestFirst, showcase } from '../profile';
 import { pendingCode, withdrawCode } from '../new-code';
@@ -60,6 +61,7 @@ function Start({ serverUrl, suggestedName, onLogin, onCreated, onRenewed, intro,
     const account = { server: serverUrl, ...a };
     if (withProfile) startProfile(account, { audience, ...(pickEmblem && picked ? { emblem: picked } : {}) });
     saveAccount(account);
+    if (withProfile) accountCreated();
     onCreated(account);
   };
   return (

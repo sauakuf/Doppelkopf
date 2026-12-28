@@ -86,7 +86,7 @@ describe('Profil auf dem Server', () => {
     await call(l, till, 'erfolge', { data });
     await call(l, till, 'profil', { dev: 'geraet', stats: {}, look: { audience: 'freunde', emblem: 'eiskalt', cards: ['eiskalt', 'jaeger'] } });
     const see = () => call<object>(l, anna, 'profil-von', { id: till.id });
-    expect(await see()).toMatchObject({ cards: [{ id: 'jaeger', tier: 0 }], secret: 1, look: { emblem: null, cards: ['jaeger'] } });
+    expect(await see()).toMatchObject({ cards: [{ id: 'jaeger', tier: 0 }, { id: 'gestatten', tier: 0 }], secret: 1, look: { emblem: null, cards: ['jaeger'] } });
     expect(JSON.stringify(await see())).not.toContain('eiskalt');
     await call(l, anna, 'erfolge', { data: { ...emptyData(), got: { 'eiskalt:0': 1 } } });
     expect(await see()).toMatchObject({ secret: 0, look: { emblem: 'eiskalt' } });
