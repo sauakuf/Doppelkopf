@@ -59,10 +59,6 @@ export function createDeck(withNines = true): Card[] {
 
 const SUIT_LABEL: Record<Suit, string> = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' };
 const RANK_LABEL: Record<Rank, string> = { A: 'Ass', '10': '10', K: 'König', D: 'Dame', B: 'Bube', '9': '9' };
-const RANK_FILE: Record<Rank, string> = { A: 'Ass', '10': '10', K: 'Koenig', D: 'Dame', B: 'Bube', '9': '9' };
 
 /** Anzeigename, z. B. "Kreuz Dame". */
 export const cardLabel = (c: Card): string => `${SUIT_LABEL[c.suit]} ${RANK_LABEL[c.rank]}`;
-
-/** Dateiname des Kartenbilds, z. B. "Kreuz Dame 1.png". */
-export const cardImageName = (c: Card): string => `${SUIT_LABEL[c.suit]} ${RANK_FILE[c.rank]} ${c.copy}.png`;

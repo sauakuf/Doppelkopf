@@ -1,26 +1,15 @@
 /** Rommé online: Warteraum und Tisch für Gastgeber und Mitspieler. */
-import { DoneButton } from '../../components/StartPage';
+import { useState } from 'react';
 import { AfterGame } from '../../components/AfterGame';
-import { rommeHand, partyRound } from '../saved/from-table';
-import { type ReactNode, useEffect, useState } from 'react';
-import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../../components/AwayBar';
-import { Du, LeaveLobby, LobbyOnly, StartButton, useHouseSetup, useLobbyTitle } from '../../components/LobbyMode';
-import { Dialog } from '../../components/Dialog';
-import { RoomCode } from '../../components/Lobby';
-import type { OnlineSession } from '../../components/Online';
-import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableExtras';
+import { useHouseSetup } from '../../components/LobbyMode';
 import { PlayOn } from '../../components/PlayOn';
-import { reloadAsHost } from '../../components/ReloadCards';
-import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../../components/Watchers';
-import { useLobbySound } from '../../hooks';
-import type { ToHost, WatchInfo } from '../../net/protocol';
-import type { ClientStatus } from '../../net/useClientGame';
-import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
+import { DoneButton } from '../../components/StartPage';
+import { MoveTimeField, TipsCheck } from '../../components/TableExtras';
 import { useWatchLog } from '../../erfolge-log';
-import { type TableExtras, extrasFrom, extrasMessage, withExtras } from '../table-extras';
+import { type ClientProps, type HostProps, LobbyFrame, type LobbyProps, OnlineClient, OnlineFrame, OnlineHost, type OnlineKit, type OnlineTableProps, SeatList, type SecretLobbyProps, secretLobby, sendStart } from '../OnlineTable';
 import { usePartyStats } from '../PartyStats';
-import { SkatOnlineFrame } from '../skat/SkatOnline';
-import { TEMPO_FACTOR, useSkatPrefs } from '../skat/skat-prefs';
+import { rommeHand, partyRound } from '../saved/from-table';
+import { type TableExtras, extrasFrom, withExtras } from '../table-extras';
 import type { RommeAction } from './engine';
 import { RommeBoard } from './RommeBoard';
 import { RommeRulesHelp } from './RommeRulesHelp';
@@ -29,85 +18,43 @@ import { RommeStats, rommeParty } from './RommeStats';
 import { RommeHostCore } from './romme-online';
 import { type RommeOptions, type RommeTable, ROMME_MORE_GAMES, rommeCanRematch, newRommeTable, sanitizeRommeOptions } from './romme-table';
 
-type HostSession = Extract<OnlineSession, { kind: 'host' }>;
-type ClientSession = Extract<OnlineSession, { kind: 'client' }>;
+type Start = RommeOptions & TableExtras;
 
-/** Warteraum für den, der den Tisch eröffnet hat: Code, wer da ist, Einstellungen. */
-function RommeLobby({ title, s, names, watch, onWatch, note, error, onLeave, onStart }: { title: string; s: OnlineSession; names: string[]; watch: WatchInfo; onWatch: (on: boolean) => void; note?: ReactNode; error?: string | null; onLeave: () => void; onStart: (o: RommeOptions & TableExtras) => void }) {
-  const [o, setO] = useState(useHouseSetup<RommeOptions & TableExtras>(loadRommeSetup, (h) => ({ ...sanitizeRommeOptions({ ...h, games: h.rounds }), ...extrasFrom(h) })));
-  const free = Math.max(0, o.seats - names.length);
+function Lobby({ lobby, onStart }: { lobby: LobbyProps; onStart: (o: Start) => void }) {
+  const [o, setO] = useState(useHouseSetup<Start>(loadRommeSetup, (h) => ({ ...sanitizeRommeOptions({ ...h, games: h.rounds }), ...extrasFrom(h) })));
+  const { names } = lobby;
+  const start = () => {
+    saveRommeSetup(sanitizeRommeOptions(o));
+    onStart(o);
+  };
   return (
-    <div className="app skat-app">
-      <Dialog title={useLobbyTitle(title)}>
-        <RoomCode s={s} game="Rommé">
-          {note}
-        </RoomCode>
-        <h3 className="sub">Am Tisch</h3>
-        <ol className="lobby">
-          {names.map((n, i) => (
-            <li key={n + i}>
-              {n}
-              <Du i={i} />
-            </li>
-          ))}
-          {Array.from({ length: free }, (_, i) => (
-            <li key={'c' + i} className="small">
-              frei: Computer
-            </li>
-          ))}
-        </ol>
-        <RommeOptionsFields o={o} humans={Math.max(2, names.length)} onChange={(next) => setO({ ...o, ...next })} />
-        <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
-        <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
-        <WatchAllowed info={watch} onChange={onWatch} />
-        {error && <p className="small share-error">{error}</p>}
-        <div className="row end sticky-foot">
-          <LeaveLobby onLeave={onLeave} />
-          <StartButton disabled={names.length < 2} onClick={() => {
-              saveRommeSetup(sanitizeRommeOptions(o));
-              onStart(o);
-            }} />
-        </div>
-        {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
-      </Dialog>
-    </div>
+    <LobbyFrame lobby={lobby} game="romme" seats={<SeatList names={names} free={o.seats - names.length} />} onStart={start}>
+      <RommeOptionsFields o={o} humans={Math.max(2, names.length)} onChange={(next) => setO({ ...o, ...next })} />
+      <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
+      <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
+    </LobbyFrame>
   );
 }
 
-/** Server-Tisch: Wer eröffnet hat, wartet hier und startet. Der Server mischt und rechnet. */
-export function RommeSecretLobby({ s, names, watch, onLeave }: { s: ClientSession; names: string[]; watch: WatchInfo; onLeave: () => void }) {
-  return (
-    <RommeLobby
-      title="Dein Rommé-Tisch ist offen (geheim)"
-      s={s}
-      names={names}
-      watch={watch}
-      onWatch={(on) => s.link.send({ t: 'watching', on })}
-      note={<p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann fremde Karten auslesen.</p>}
-      onLeave={onLeave}
-      onStart={(o) => s.link.send({ t: 'start', seats: o.seats, rounds: o.games, level: o.level, rules: o.rules, ...extrasMessage(o) })}
-    />
-  );
-}
-
-/** Gastgeber: Warteraum, dann der Tisch. */
-export function RommeOnlineHost({ s, onLeave }: { s: HostSession; onLeave: () => void }) {
-  const { names, netError, leave } = useHostRoom(s, onLeave);
-  const [core, setCore] = useState<RommeHostCore | null>(null);
-  useLobbySound(names, 'romme', !core);
-  useEffect(() => () => core?.stop(), [core]);
-  if (core) return <RommeHostGame s={s} core={core} netError={netError} onLeave={leave} />;
-  return <RommeLobby title="Dein Rommé-Tisch ist offen" s={s} names={names} watch={s.room.watchInfo()} onWatch={(on) => s.room.setWatchAllowed(on)} error={netError} onLeave={leave} onStart={(o) => setCore(new RommeHostCore(s.room, withExtras(newRommeTable(s.room.names(), o), o)))} />;
-}
-
-/** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler; `children` ist die Zeile zu den Verbindungen. */
-function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematch, onMore, children, ...frame }: { t: RommeTable; me: number; watch: WatchProps; chip: string; ready: number[]; waiting: number[]; act: (a: RommeAction) => void; onNext: () => void; onRematch: (on: boolean) => void; onMore: (games: number) => void; leaveLabel: string; onLeave: () => void; onReload: () => Promise<boolean>; host?: boolean; children: ReactNode }) {
-  const [help, setHelp] = useState(false);
-  const [stats, setStats] = useState(false);
+function Table(online: OnlineTableProps<RommeTable, RommeAction>) {
+  const { t, me, watch, act, onNext, onRematch, onMore, nextLabel } = online;
+  const [open, setOpen] = useState<'settings' | 'stats' | 'rules' | null>(null);
+  const close = () => setOpen(null);
   useWatchLog(t.history.length, me < 0);
   usePartyStats('romme', me >= 0 ? rommeParty(t, me) : null, true);
   return (
-    <SkatOnlineFrame {...frame} title="Rommé" code={chip} notes={<><MoveTimeNote table={t} players={t.players} /><WatchersNote info={watch.info} players={t.players} me={me} /></>} menu={watch.menu} onStats={() => setStats(true)} onRules={() => setHelp(true)}>
+    <OnlineFrame
+      online={online}
+      game="romme"
+      open={open}
+      setOpen={setOpen}
+      dialogs={
+        <>
+          {open === 'stats' && <RommeStats onClose={close} />}
+          {open === 'rules' && <RommeRulesHelp rules={t.rules} onClose={close} />}
+        </>
+      }
+    >
       <RommeBoard
         table={t}
         me={me}
@@ -116,7 +63,7 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematc
         act={act}
         onNext={onNext}
         after={<AfterGame hand={rommeHand(t, me)} round={partyRound(t)} me={me} name={(p) => t.players[p]!.name} wishes={t.rematch} onRematch={rommeCanRematch(t) ? onRematch : undefined} />}
-        nextLabel={ready.includes(me) && waiting.length ? `Warte auf ${waiting.map((p) => t.players[p]!.name).join(', ')}` : undefined}
+        nextLabel={nextLabel}
         tips={!!t.tips}
         end={
           <>
@@ -127,76 +74,12 @@ function OnlineTable({ t, me, watch, chip, ready, waiting, act, onNext, onRematc
           </>
         }
       />
-      {children}
-      {stats && <RommeStats onClose={() => setStats(false)} />}
-      {help && <RommeRulesHelp rules={t.rules} onClose={() => setHelp(false)} />}
-    </SkatOnlineFrame>
+    </OnlineFrame>
   );
 }
 
-function RommeHostGame({ s, core, netError, onLeave }: { s: HostSession; core: RommeHostCore; netError: string | null; onLeave: () => void }) {
-  const [prefs] = useSkatPrefs();
-  useHostUpdates(core, s.room);
-  core.tempo = TEMPO_FACTOR[prefs.tempo];
-  const t = core.table;
-  return (
-    <OnlineTable
-      t={t}
-      me={0}
-      watch={hostWatch(s.room)}
-      chip={s.code}
-      ready={core.ready}
-      waiting={core.waitingFor().filter((p) => p !== 0)}
-      act={(a) => core.act(0, a)}
-      onNext={() => core.markReady(0, t.history.length)}
-      onRematch={(on) => core.wishRematch(0, t.history.length, on)}
-      onMore={(n) => core.more(0, n)}
-      leaveLabel="Online-Tisch schließen"
-      onLeave={onLeave}
-      onReload={() => reloadAsHost(s)}
-      host
-    >
-      <HostNetNote error={netError}>
-        <AwayBar
-          names={t.players.map((p) => p.name)}
-          me={0}
-          gone={t.players.map((_, i) => i).filter((i) => i > 0 && s.room.players[i] && !s.room.players[i]!.link)}
-          isReplaced={(i) => t.standIns.includes(i)}
-          joins={hostJoins(s.room)}
-          botVote={s.room.botVote}
-          onVote={(target, yes) => s.room.botVoteFrom(0, target, yes)}
-        />
-      </HostNetNote>
-    </OnlineTable>
-  );
-}
+const KIT: OnlineKit<RommeTable, RommeAction> = { no: (t) => t.history.length, players: (t) => t.players, Table };
 
-/** Mitspieler am Rommé-Tisch (am Server-Tisch auch, wer ihn eröffnet hat). */
-export function RommeClientGame({ s, st, onLeave }: { s: ClientSession; st: ClientStatus & { player: number }; onLeave: () => void }) {
-  const t = st.skat as RommeTable;
-  const me = st.player;
-  const send = (m: ToHost) => s.link.send(m);
-  const secret = s.secret || st.secret;
-  const gone = t.players.map((_, i) => i).filter((i) => i !== me && st.online[i] === false);
-  return (
-    <OnlineTable
-      t={t}
-      me={me}
-      watch={clientWatch(s, st, t.players)}
-      chip={secret ? `${s.code} · geheim` : s.code}
-      ready={st.ready}
-      waiting={t.players.flatMap((p, i) => (!p.computer && i !== me && st.online[i] !== false && !st.ready.includes(i) ? [i] : []))}
-      act={(action) => send({ t: 'act', action: action as never })}
-      onNext={() => send({ t: 'ready', game: t.history.length })}
-      onRematch={(on) => send({ t: 'rematch', game: t.history.length, on })}
-      onMore={(rounds) => send({ t: 'more', rounds })}
-      leaveLabel={me < 0 ? 'Zuschauen beenden' : 'Online-Tisch verlassen'}
-      onLeave={onLeave}
-      onReload={() => s.link.refresh()}
-    >
-      <ClientNetNote reconnecting={!!st.reconnecting} hostGone={!secret && gone.includes(0)}>
-        <AwayBar names={t.players.map((p) => p.name)} me={me} readOnly={me < 0} gone={gone} isReplaced={(i) => t.standIns.includes(i)} joins={clientJoins(s, st)} botVote={st.botVote} onVote={(target, yes) => send({ t: 'botvote', target, yes })} />
-      </ClientNetNote>
-    </OnlineTable>
-  );
-}
+export const RommeSecretLobby = (p: SecretLobbyProps) => <Lobby lobby={secretLobby(p)} onStart={(o) => sendStart(p.s, { seats: o.seats, rounds: o.games, level: o.level, rules: o.rules }, o)} />;
+export const RommeOnlineHost = (p: HostProps) => <OnlineHost {...p} game="romme" kit={KIT} lobby={(lobby, room, open) => <Lobby lobby={lobby} onStart={(o) => open(new RommeHostCore(room, withExtras(newRommeTable(room.names(), o), o)))} />} />;
+export const RommeClientGame = (p: ClientProps) => <OnlineClient {...p} kit={KIT} />;

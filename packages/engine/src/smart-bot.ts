@@ -6,11 +6,7 @@ import { type SoloKind, cardPower, isKaroAss, isKreuzDame, isTrump, trumpIndex }
 import { pflichtCost, realNormalPoints, realSoloPoints } from './solo-choice.js';
 import { soloForced, soloValue } from './solo-value.js';
 import { armutReturnVoids, beginnerAction, knownParty, simpleBotAction, takesTrick } from './simple-bot.js';
-import { type AnnouncementLevel, type Contract, type GameAction, type GameState, type Party, type Reservation, SEATS, type Seat, allPlays, allTricks } from './types.js';
-
-/** Spielstärke der Computergegner. */
-export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer' | 'profi' | 'gott';
-export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', 'mittel', 'schwer', 'profi', 'gott'];
+import { type AnnouncementLevel, type BotLevel, type Contract, type GameAction, type GameState, type Party, type Reservation, SEATS, type Seat, allPlays, allTricks } from './types.js';
 
 /** Schwer, Profi und Gott teilen sich alles, was über Mittel hinausgeht. */
 const isStrongLevel = (level: BotLevel): boolean => level === 'schwer' || level === 'profi' || level === 'gott';

@@ -21,9 +21,8 @@ const fail = (msg: string): never => {
   throw new IllegalActionError(msg);
 };
 
-/** Karten je Spieler und Stiche je Spiel im normalen Skat. */
+/** Karten je Spieler im normalen Skat. */
 export const HAND_SIZE = 10;
-export const TRICKS_PER_GAME = 10;
 
 /**
  * Mischt per Seed reproduzierbar und gibt die Karten aus (normal je 10 an 3 Spieler); die letzten bilden den Skat.
@@ -421,9 +420,6 @@ function play(s: GameState, seat: Seat, card: Card): void {
   }
 }
 
-export function cardsOf(state: GameState, seat: Seat): CardId[] {
-  return state.hands[seat]!.map(cardId);
-}
 
 /** Spielarten eines Formats in Reizfolge: Farben, Grand, Null. */
 export const kindsOf = (f: SkatFormat): Declaration['kind'][] => [...f.suits, 'grand', 'null'];

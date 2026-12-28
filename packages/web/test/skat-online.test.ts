@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ISKO_RULES, KNEIPE_RULES, type Card, type GameAction, applyAction, cardId, legalPlays, sameCard, skatBotAction, createRng } from '@doppelkopf/skat-engine';
 import { HostRoom } from '../src/net/room';
 import { buffered } from '../src/net/transport';
@@ -370,6 +370,8 @@ describe('Skat online: stärkste Computerstufe', () => {
     }
     core!.changed();
     expect(clock.pending).toBe(0);
+    // Ohne Worker werden die Computergegner beim ersten Zug geladen, das kann dauern. Danach darf kein zweiter Zug folgen.
+    await vi.waitFor(() => expect(clock.pending).toBe(1));
     await new Promise((r) => setTimeout(r, 0));
     expect(clock.pending).toBe(1);
     clock.run(1);

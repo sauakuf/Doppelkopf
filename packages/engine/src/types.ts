@@ -263,6 +263,10 @@ export interface GameConfig {
   botStyles?: [BotStyle, BotStyle, BotStyle, BotStyle];
 }
 
+/** Spielstärke der Computergegner. */
+export type BotLevel = 'random' | 'random+' | 'leicht' | 'mittel' | 'schwer' | 'profi' | 'gott';
+export const BOT_LEVELS: readonly BotLevel[] = ['random', 'random+', 'leicht', 'mittel', 'schwer', 'profi', 'gott'];
+
 /** Persönlichkeit eines Computergegners: „ansager“ sagt mutiger an, „vorsichtig“ seltener. */
 export type BotStyle = 'normal' | 'ansager' | 'vorsichtig';
 export const BOT_STYLES: readonly BotStyle[] = ['normal', 'ansager', 'vorsichtig'];
@@ -336,8 +340,6 @@ export interface BonnSpezial {
   seat: Seat;
   trick: number;
 }
-
-export type SpecialPointType = 'gegen-die-alten' | 'doppelkopf' | 'fuchs' | 'karlchen';
 
 export interface ScoreItem {
   /** z. B. "gewonnen", "unter90", "re-angesagt", "re-keine90", "kontra-gegen-keine90", "doppelkopf" */

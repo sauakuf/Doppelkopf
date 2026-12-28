@@ -4,9 +4,7 @@
  */
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
-import type { PushKind } from '../../net/push-texts';
-import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, SeatedHost, savedReady } from '../skat/host-core';
 import type { RommeAction, RommeState } from './engine';
 import type { RCard } from './melds';
 import { rommeBotMove } from './bot';
@@ -34,88 +32,55 @@ export function rommeWatchView(t: RommeTable, look: Look): RommeTable {
 }
 
 /** Der Tisch beim Gastgeber oder am Server: nimmt Züge an, lässt Computer ziehen und verteilt den Stand. */
-export class RommeHostCore extends TableHost<RommeTable, RommeAction> {
-  constructor(room: HostRoom, table: RommeTable, clock: HostClock = REAL_CLOCK, ready: number[] = []) {
-    super(room, table, clock, ready);
-    this.changed();
-  }
-
+export class RommeHostCore extends SeatedHost<RommeTable['players'][number], RommeTable, RommeAction> {
   /** Gespeicherten Tisch fortsetzen (nach einem Neustart des Servers). */
   static restore(room: HostRoom, saved: SavedRommeCore, clock: HostClock = REAL_CLOCK): RommeHostCore {
     if (!saved?.table?.game || !Array.isArray(saved.table.players)) throw new Error('Unbekannter Rommé-Stand');
     return new RommeHostCore(room, saved.table, clock, savedReady(saved.ready));
   }
 
-  act(p: number, a: RommeAction): boolean {
-    const t = this.table;
-    if (!a || typeof a !== 'object' || a.seat !== p || !t.players[p] || t.players[p]!.computer) return false;
-    try {
-      this.set(rommeAct(t, a));
-      return true;
-    } catch {
-      return false;
-    }
+  protected over() {
+    return this.table.game.winner !== null;
   }
 
-  more(p: number, games: number) {
-    const { more } = voteMoreIn(this.moreSession(), p, games, ROMME_MORE_GAMES);
-    this.set({ ...this.table, more });
+  protected finished() {
+    return rommeFinished(this.table);
   }
 
-  protected awaitsReady(game: number): boolean {
-    return this.table.game.winner !== null && !rommeFinished(this.table) && game === this.table.history.length;
+  protected no() {
+    return this.table.history.length;
   }
 
-  protected players() {
-    return this.table.players;
+  protected turn() {
+    return this.table.game.turn;
   }
 
-  protected canRematch(): boolean {
+  protected canRematch() {
     return rommeCanRematch(this.table);
   }
 
-  protected present(): number[] {
-    return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
+  protected after(a: RommeAction) {
+    return rommeAct(this.table, a);
   }
 
-  protected withComputer(p: number, on: boolean): RommeTable {
-    return { ...this.table, players: this.table.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) };
+  protected next(rematch: boolean) {
+    return rommeNextGame(this.table, rematch);
   }
 
-  protected override seats() {
-    return seatsOf(this.table.players, this.table.standIns);
+  protected moreGames() {
+    return ROMME_MORE_GAMES;
   }
 
-  protected override taken(p: number, name: string): RommeTable {
-    return { ...this.table, players: withHuman(this.table.players, p, name) };
+  protected playOn(t: RommeTable, games: number) {
+    return rommePlayOn(t, games);
   }
 
-  private moreSession() {
-    return { finished: rommeFinished(this.table), players: this.table.players, more: this.table.more };
+  protected view(p: number) {
+    return rommeView(this.table, p);
   }
 
-  changed() {
-    if (this.room.dealt(this.table.game.winner !== null)) return;
-    const t = this.table;
-    if (t.game.winner !== null && !rommeFinished(t) && this.allReady()) {
-      this.ready = [];
-      return this.set(rommeNextGame(t, this.rematchAgreed()));
-    }
-    if (t.more && moreAgreedIn(this.moreSession(), this.present())) {
-      const { more, ...rest } = t;
-      return this.set(rommePlayOn(rest, more.rounds));
-    }
-    this.publish((p) => rommeView(t, p), this.attention(), () => this.schedule(), (look) => rommeWatchView(t, look));
-  }
-
-  /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */
-  private attention(): Map<number, PushKind> {
-    const t = this.table;
-    const m = new Map<number, PushKind>();
-    if (t.game.winner !== null) {
-      if (!rommeFinished(t)) t.players.forEach((pl, p) => !pl.computer && !this.ready.includes(p) && m.set(p, 'ready'));
-    } else if (t.game.turn !== null && !t.players[t.game.turn]!.computer) m.set(t.game.turn, 'turn');
-    return m;
+  protected watchView(look: Look) {
+    return rommeWatchView(this.table, look);
   }
 
   /** Zeitlimit abgelaufen: Der Computer macht den Zug von `p` bis zum Ablegen fertig. */
@@ -125,9 +90,7 @@ export class RommeHostCore extends TableHost<RommeTable, RommeAction> {
     this.set(t);
   }
 
-  /** Jede Änderung plant neu, der Wecker gilt also immer für den aktuellen Stand. */
-  private schedule() {
-    this.stop();
+  protected plan() {
     const ms = rommeDelay(this.table);
     if (ms < 0) return this.onTimeout(this.table.game.turn, () => this.playFor(this.table.game.turn!));
     this.later(ms * this.tempo, () => {

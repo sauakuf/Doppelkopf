@@ -6,6 +6,7 @@ import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
 import { type MauAction, type MauRules, type MauState, MAU_HANDS, MAU_PLAYERS, MAU_RULES, applyMau, createMauGame, handPoints, mauRematchDeal, startMau } from './engine';
+import type { Computer } from '../computer-move';
 import { newPartyId } from '../party-stats';
 import { type RematchWishes, fresh } from '../rematch';
 import type { TableExtras } from '../table-extras';
@@ -115,6 +116,12 @@ export function mauComputerMove(t: MauTable): MauAction | null {
   const turn = t.game.turn;
   return turn !== null && t.players[turn]!.computer ? mauBotMove(t.game, turn, t.levels[turn] ?? 'mittel', t.seed) : null;
 }
+
+export const MAU_COMPUTER: Computer<MauTable, MauAction> = {
+  game: 'maumau',
+  move: mauComputerMove,
+  slow: (t) => t.game.turn !== null && t.players[t.game.turn]!.computer && t.levels[t.game.turn] === 'profi',
+};
 
 /** Pause vor dem Zug eines Computers (negativ: es zieht keiner). */
 export function mauDelay(t: MauTable): number {

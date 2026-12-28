@@ -1,6 +1,6 @@
 /** Der Schwimmen-Tisch: Mitspieler oben, die drei Karten in der Mitte, die eigene Hand unten. Für lokal und online gleich. */
 import { DoneButton } from '../../components/StartPage';
-import { NeueErfolgeButton } from '../../components/NeueErfolge';
+import { NeueErfolgeButton } from '../../components/ErfolgeButton';
 import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { type Card, cardId } from '@doppelkopf/skat-engine';
 import { UpdateHint } from '../../components/UpdateHint';

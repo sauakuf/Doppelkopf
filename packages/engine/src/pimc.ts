@@ -3,7 +3,7 @@ import { type Card, cardId, createDeck, distinctFaces, eyes, sameCard, sameFace 
 import { aloneParties, applyAction, bonnOpen, createGame, secondPikDameWins, legalReservations, tricksPerGame, trumpScheme } from './game.js';
 import { type Memo, solveEndgame } from './endgame.js';
 import { openSearch } from './open-search.js';
-import { type SoloKind, type TrumpScheme, cardPower, isKaroAss, isKreuzBube, isKreuzDame, isPikDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, trumpOrder } from './rules.js';
+import { type PlaySuit, type SoloKind, type TrumpScheme, cardPower, isKaroAss, isKreuzBube, isKreuzDame, isPikDame, isTrump, legalCards, playSuit, trickWinnerIndex, trumpIndex, trumpOrder } from './rules.js';
 import { goalEyes, partyLevel, scoresAsSolo } from './scoring.js';
 import { knownParty } from './simple-bot.js';
 import { soloForced, soloValue } from './solo-value.js';
@@ -388,6 +388,7 @@ export interface Slips {
 
 interface Ctx {
   scheme: TrumpScheme;
+  deal: DealCache;
   unseen: Card[];
   voids: Set<string>[];
   /**
@@ -530,6 +531,7 @@ function context(state: GameState, seat: Seat, opts: PimcOptions): Ctx {
   // Eigene Karten verraten einem selbst nichts über den Partner, nur die der anderen (till, Fuchs im 6. Stich).
   const signals = opts.signals && !state.bonn && (!c || c.type === 'normal') ? partnerSignals(state).filter((g) => g.a !== seat) : [];
   return {
+    deal: { plain: new Map(), armut: new Map(), splits: new Map() },
     signals,
     trumpCap,
     armut: armutKnowledge(state, seat, scheme),
@@ -650,8 +652,21 @@ function dealUnseen(state: GameState, seat: Seat, ctx: Ctx, armut: ArmutKnowledg
       }
     }
   }
-  const mayHold = (s: Seat, c: Card) => allowed(s, c) && !(armut && s === armut.poor && isTrump(c, ctx.scheme));
-  return dealEvenly(pool, need, hands, SEATS.filter((s) => s !== seat), mayHold, rng) ? hands : null;
+  const others = SEATS.filter((s) => s !== seat);
+  // Wer welche Karte haben darf, ist in allen Stichproben gleich.
+  const masks = armut ? ctx.deal.armut : ctx.deal.plain;
+  const maskOf = (c: Card) => {
+    let m = masks.get(c);
+    if (m === undefined) {
+      m = 0;
+      others.forEach((s, i) => {
+        if (allowed(s, c) && !(armut && s === armut.poor && isTrump(c, ctx.scheme))) m! |= 1 << i;
+      });
+      masks.set(c, m);
+    }
+    return m;
+  };
+  return dealEvenly(pool, need, hands, others, maskOf, ctx.deal, rng) ? hands : null;
 }
 
 /** n über k. */
@@ -669,36 +684,63 @@ function choose(n: number, k: number): number {
  * Karten, die dieselben Spieler haben dürfen, bilden eine Gruppe. Gezogen wird zuerst, wie viele Karten jeder
  * Gruppe an wen gehen (gewichtet mit der Zahl der Verteilungen), dann die Karten selbst.
  */
-function dealEvenly(pool: readonly Card[], need: readonly number[], hands: Card[][], others: readonly Seat[], mayHold: (s: Seat, c: Card) => boolean, rng: () => number): boolean {
+function dealEvenly(pool: readonly Card[], need: readonly number[], hands: Card[][], others: readonly Seat[], maskOf: (c: Card) => number, cache: DealCache, rng: () => number): boolean {
   const [a, b, c] = others as [Seat, Seat, Seat];
   // Index = Bitmaske der erlaubten Spieler (1 = a, 2 = b, 4 = c).
   const groups: Card[][] = Array.from({ length: 8 }, () => []);
-  for (const card of pool) groups[(mayHold(a, card) ? 1 : 0) | (mayHold(b, card) ? 2 : 0) | (mayHold(c, card) ? 4 : 0)]!.push(card);
+  for (const card of pool) groups[maskOf(card)]!.push(card);
   if (groups[0]!.length || others.some((s) => need[s]! < 0)) return false;
-  const [ab, ac, bc, abc] = [groups[3]!.length, groups[5]!.length, groups[6]!.length, groups[7]!.length];
-  const options: { x: number; y: number; z: number; u: number; v: number; sum: number }[] = [];
-  let sum = 0;
-  // x, y: Karten für a aus „a oder b“ und „a oder c“; z: für b aus „b oder c“; u, v: für a und b aus „alle“.
-  for (let x = 0; x <= ab; x++) {
-    for (let y = 0; y <= ac; y++) {
-      const u = need[a]! - groups[1]!.length - x - y;
-      if (u < 0 || u > abc) continue;
-      for (let z = 0; z <= bc; z++) {
-        const v = need[b]! - groups[2]!.length - (ab - x) - z;
-        if (v < 0 || u + v > abc) continue;
-        if (groups[4]!.length + (ac - y) + (bc - z) + (abc - u - v) !== need[c]!) continue;
-        sum += choose(ab, x) * choose(ac, y) * choose(bc, z) * choose(abc, u) * choose(abc - u, v);
-        options.push({ x, y, z, u, v, sum });
-      }
-    }
-  }
+  const sizes = groups.map((g) => g.length);
+  const key = `${sizes.join()}/${need.join()}`;
+  let options = cache.splits.get(key);
+  if (!options) cache.splits.set(key, (options = splitsOf(sizes, need[a]!, need[b]!, need[c]!)));
   if (!options.length) return false;
-  const r = rng() * sum;
+  const r = rng() * options[options.length - 1]!.sum;
   const { x, y, z, u, v } = options.find((o) => r < o.sum) ?? options[options.length - 1]!;
   hands[a]!.push(...groups[1]!, ...groups[3]!.slice(0, x), ...groups[5]!.slice(0, y), ...groups[7]!.slice(0, u));
   hands[b]!.push(...groups[2]!, ...groups[3]!.slice(x), ...groups[6]!.slice(0, z), ...groups[7]!.slice(u, u + v));
   hands[c]!.push(...groups[4]!, ...groups[5]!.slice(y), ...groups[6]!.slice(z), ...groups[7]!.slice(u + v));
   return true;
+}
+
+/** Eine Aufteilung der Gruppen, siehe `splitsOf`; `sum`: Gewicht bis hierher aufaddiert. */
+interface Split {
+  x: number;
+  y: number;
+  z: number;
+  u: number;
+  v: number;
+  sum: number;
+}
+
+/** Was beim Verteilen für alle Stichproben einer Stellung gleich bleibt. */
+interface DealCache {
+  /** Bitmaske der Spieler, die eine Karte haben dürfen, mit und ohne das Wissen aus der Armut. */
+  plain: Map<Card, number>;
+  armut: Map<Card, number>;
+  splits: Map<string, Split[]>;
+}
+
+/** Alle Aufteilungen der Gruppen (`sizes` nach Bitmaske), bei denen jeder so viele Karten bekommt, wie ihm fehlen. */
+function splitsOf(sizes: readonly number[], needA: number, needB: number, needC: number): Split[] {
+  const [, onlyA, onlyB, ab, onlyC, ac, bc, abc] = sizes as [number, number, number, number, number, number, number, number];
+  const options: Split[] = [];
+  let sum = 0;
+  // x, y: Karten für a aus „a oder b“ und „a oder c“; z: für b aus „b oder c“; u, v: für a und b aus „alle“.
+  for (let x = 0; x <= ab; x++) {
+    for (let y = 0; y <= ac; y++) {
+      const u = needA - onlyA - x - y;
+      if (u < 0 || u > abc) continue;
+      for (let z = 0; z <= bc; z++) {
+        const v = needB - onlyB - (ab - x) - z;
+        if (v < 0 || u + v > abc) continue;
+        if (onlyC + (ac - y) + (bc - z) + (abc - u - v) !== needC) continue;
+        sum += choose(ab, x) * choose(ac, y) * choose(bc, z) * choose(abc, u) * choose(abc - u, v);
+        options.push({ x, y, z, u, v, sum });
+      }
+    }
+  }
+  return options;
 }
 
 /**
@@ -1009,10 +1051,10 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
   // Geplante Karten für die nächsten eigenen Anspiele; schon gelegte werden übersprungen.
   const planned = next.slice();
   const str = (c: Card) => cardPower(c, ctx.scheme, promoted);
+  let opts = trickOptions(ctx, trickNo, promoted);
   while (true) {
     const hand = hands[turn]!;
     if (hand.length === 0) break;
-    const opts = trickOptions(ctx, trickNo, promoted);
     let card: Card;
     if (forced) {
       card = forced;
@@ -1030,7 +1072,8 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
       const bonn = pikDamen === 1 && !seek ? bonnPolicy(legal, plays, ctx, opts) : null;
       card = seek ?? policy(bonn?.legal ?? legal, plays, turn, bonn?.parties ?? parties, ctx, opts, str, hands, hand.length);
     }
-    hand.splice(hand.findIndex((c) => sameCard(c, card)), 1);
+    const held = hand.indexOf(card);
+    hand.splice(held >= 0 ? held : hand.findIndex((c) => sameCard(c, card)), 1);
     plays.push({ seat: turn, card });
     if (plays.length === 4) {
       const w = plays[trickWinnerIndex(plays.map((p) => p.card), ctx.scheme, opts)]!.seat;
@@ -1050,6 +1093,7 @@ function playoutRaw(state: GameState, ctx: Ctx, deal: Card[][], parties0: Party[
       plays = [];
       turn = w;
       trickNo++;
+      opts = trickOptions(ctx, trickNo, promoted);
     } else turn = nextSeat(turn);
   }
   // Abrechnung mit den Parteien, wie sie am Ende feststehen.
@@ -1115,21 +1159,21 @@ function counterCard(
   };
   const cards = plays.map((p) => p.card);
   const before = cards.reduce((a, c) => a + eyes(c), 0) + (3 - plays.length) * LATER_EYES + LEAD;
+  const wi = cards.length ? trickWinnerIndex(cards, ctx.scheme, opts) : -1;
   let best = legal[0]!;
   let bestValue = -Infinity;
   for (const c of legal) {
-    const all = [...cards, c];
-    const led = all[0]!;
-    const i = trickWinnerIndex(all, ctx.scheme, opts);
-    let winCard = all[i]!;
-    let winner = plays[i]?.seat ?? me;
+    const led = playSuit(cards[0] ?? c, ctx.scheme);
+    const mine = wi < 0 || overtakes(c, cards[wi]!, led, ctx, opts, str);
+    let winCard = mine ? c : cards[wi]!;
+    let winner = mine ? me : plays[wi]!.seat;
     let partners = 0;
     let s = me;
-    for (let n = all.length; n < 4; n++) {
+    for (let n = plays.length + 1; n < 4; n++) {
       s = nextSeat(s);
       if (parties[s] === parties[me]) partners++;
-      for (const d of legalCards(hands[s]!, [led], ctx.scheme)) {
-        if (trickWinnerIndex([led, winCard, d], ctx.scheme, opts) !== 2) continue;
+      for (const d of legalCards(hands[s]!, cards.length ? cards : [c], ctx.scheme)) {
+        if (!overtakes(d, winCard, led, ctx, opts, str)) continue;
         winCard = d;
         winner = s;
       }
@@ -1142,6 +1186,30 @@ function counterCard(
     }
   }
   return best;
+}
+
+/**
+ * Übernimmt `c` den Stich von `top`, wenn `led` (Trumpf oder Fehlfarbe) verlangt ist? Wie `trickWinnerIndex`, nur mit
+ * `str` (`cardPower`) und ohne Listen, denn die Probespiele fragen das am häufigsten.
+ */
+function overtakes(c: Card, top: Card, led: PlaySuit, ctx: Ctx, opts: { secondDulleBeatsFirst: boolean }, str: (c: Card) => number): boolean {
+  const suit = playSuit(c, ctx.scheme);
+  if (suit !== 'trumpf' && suit !== led) return false;
+  const d = str(c) - str(top);
+  return d > 0 || (d === 0 && opts.secondDulleBeatsFirst && c.suit === 'herz' && c.rank === '10' && trumpIndex(c, ctx.scheme) === 0);
+}
+
+/** Kann der Spieler mit `hand` den Stich von `top` übernehmen (Bedienpflicht beachtet)? */
+function canOvertake(hand: readonly Card[], top: Card, led: PlaySuit, ctx: Ctx, opts: { secondDulleBeatsFirst: boolean }, str: (c: Card) => number): boolean {
+  let follows = false;
+  let over = false;
+  for (const d of hand) {
+    if (playSuit(d, ctx.scheme) === led) {
+      follows = true;
+      if (overtakes(d, top, led, ctx, opts, str)) return true;
+    } else if (!follows && !over) over = overtakes(d, top, led, ctx, opts, str);
+  }
+  return !follows && over;
 }
 
 /** Die schnelle Spielregel der Probespiele: eine Karte mit Blick auf alle Hände. */
@@ -1190,22 +1258,7 @@ function policy(
     }
     // Sichere Stiche zuerst abholen: Karten, die kein Gegner mehr übernehmen kann (offene Karten).
     const opponents = SEATS.filter((s) => s !== me && parties[s] !== parties[me]);
-    // Gleichwertig zu legalCards + trickWinnerIndex, aber ohne neue Listen: Wer die Farbe hat, muss bedienen
-    // und kann nur mit ihr übernehmen; wer frei ist, sticht eine Fehlkarte mit jedem Trumpf.
-    const ps = (c: Card) => playSuit(c, ctx.scheme);
-    const beats = (s: Seat, c: Card) => {
-      const led = ps(c);
-      const h = hands[s]!;
-      let follows = false;
-      for (const d of h) {
-        if (ps(d) !== led) continue;
-        follows = true;
-        if (trickWinnerIndex([c, d], ctx.scheme, opts) === 1) return true;
-      }
-      if (follows || led === 'trumpf') return false;
-      for (const d of h) if (trickWinnerIndex([c, d], ctx.scheme, opts) === 1) return true;
-      return false;
-    };
+    const beats = (s: Seat, c: Card) => canOvertake(hands[s]!, c, playSuit(c, ctx.scheme), ctx, opts, str);
     const sure = legal.filter((c) => opponents.every((s) => !beats(s, c)));
     const sureSide = sure.filter((c) => !isT(c));
     if (sureSide.length) return fattest(sureSide);
@@ -1226,14 +1279,13 @@ function policy(
   const cards = plays.map((p) => p.card);
   const wi = trickWinnerIndex(cards, ctx.scheme, opts);
   const partnerWins = parties[plays[wi]!.seat] === parties[me];
+  const led = playSuit(cards[0]!, ctx.scheme);
   // Sicher: kein Gegner, der nach mir spielt, kann den Stich noch übernehmen (offene Karten).
   const safe = () => {
     let s = me;
     for (let i = plays.length + 1; i < 4; i++) {
       s = nextSeat(s);
-      if (parties[s] === parties[me]) continue;
-      const theirs = legalCards(hands[s]!, cards, ctx.scheme);
-      if (theirs.some((c) => trickWinnerIndex([...cards, c], ctx.scheme, opts) === cards.length)) return false;
+      if (parties[s] !== parties[me] && canOvertake(hands[s]!, cards[wi]!, led, ctx, opts, str)) return false;
     }
     return true;
   };
@@ -1244,8 +1296,8 @@ function policy(
       return vb > va ? b : a;
     });
   }
-  const winners = legal.filter((c) => trickWinnerIndex([...cards, c], ctx.scheme, opts) === cards.length);
-  if (winners.length && !partnerWins) return winners.reduce((a, b) => (str(b) < str(a) || (str(b) === str(a) && cost(b) < cost(a)) ? b : a));
+  const winners = partnerWins ? [] : legal.filter((c) => overtakes(c, cards[wi]!, led, ctx, opts, str));
+  if (winners.length) return winners.reduce((a, b) => (str(b) < str(a) || (str(b) === str(a) && cost(b) < cost(a)) ? b : a));
   return cheapest(legal);
 }
 

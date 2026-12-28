@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cardImageName,
   createDeck,
   isTrump,
   legalCards,
@@ -25,12 +24,6 @@ describe('Karten', () => {
   it('Karten-IDs lassen sich parsen', () => {
     for (const c of createDeck()) expect(parseCardId(cardId(c))).toEqual(c);
     expect(() => parseCardId('herz-7-1')).toThrow();
-  });
-
-  it('Bildnamen passen zu den hochgeladenen Kartenbildern', () => {
-    expect(cardImageName(C('karo-K-2'))).toBe('Karo Koenig 2.png');
-    expect(cardImageName(C('kreuz-A-1'))).toBe('Kreuz Ass 1.png');
-    expect(cardImageName(C('herz-10-1'))).toBe('Herz 10 1.png');
   });
 });
 

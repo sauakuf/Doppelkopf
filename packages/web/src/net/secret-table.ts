@@ -3,26 +3,11 @@ import { ratedSession as ratedSkat, unbookedPart as unbookedSkat } from '@doppel
 import { HostRoom, type RoomHandlers, type RoomNotify, type SavedRoom } from './room';
 import { type CoreClock, HostCore, type SavedCore } from './host-core';
 import type { Stammtisch } from './stammtisch';
-import { type DealFacts, type RoundDetails, dogDeals, dokoDeals, roundDetails, schafkopfDeals, skatDeals } from './round-details';
+import { type DealFacts, type RoundDetails, dokoDeals, roundDetails } from './round-details';
 import type { TurnierTisch } from './turnier-table';
-import { bauernFinished } from '../games/skat/skat-table';
-import { matchFinished } from '@doppelkopf/stiche-engine';
 import { type Link, buffered } from './transport';
 import { CARD_GAMES, type CardGame, type TableGame } from './protocol';
-import { BAUERN_PLAYERS, BauernHostCore, type SavedBauernCore, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from '../games/skat/bauern-online';
-import { type SavedSkatCore, SkatHostCore, newOnlineSkatTable, sanitizeSkatLevel, sanitizeSkatRules, sanitizeSkatVariant } from '../games/skat/skat-online';
-import { type SavedSchafkopfCore, SchafkopfHostCore, newOnlineTable as newOnlineSchafkopf } from '../games/schafkopf/online';
-import { sanitizeLevel as schafkopfLevel, sanitizeRounds as schafkopfRounds, sanitizeRules as schafkopfRules } from '../games/schafkopf/table';
-import { MauHostCore, type SavedMauCore } from '../games/maumau/mau-online';
-import { mauFinished, newMauTable, sanitizeMauOptions } from '../games/maumau/mau-table';
-import { type SavedStCore, StHostCore } from '../games/stiche/st-online';
-import { newStTable, sanitizeOptions } from '../games/stiche/st-table';
-import { type SavedSchwimmenCore, SchwimmenHostCore, newOnlineMatch } from '../games/schwimmen/online';
-import { sanitizeLevel, sanitizeRules, sanitizeSeats } from '../games/schwimmen/table';
-import { RommeHostCore, type SavedRommeCore } from '../games/romme/romme-online';
-import { newRommeTable, rommeFinished, sanitizeRommeOptions } from '../games/romme/romme-table';
-import { DogHostCore, type SavedDogCore, newOnlineDog, onlineSetup, participants } from '../games/dog/online';
-import { extrasFrom, withExtras } from '../games/table-extras';
+import { type CardTable, type HostField, type ServerHosts, type Standing, ofSession, restoreCardTable, startCardTable } from './server-games';
 
 /** Eine WebSocket-artige Verbindung des Servers. */
 export interface SocketLike {
@@ -61,20 +46,12 @@ export interface StammtischRound {
 }
 
 /** Gespeicherter Server-Tisch. Im Warteraum fehlt der Spielstand noch (`room.started` false). */
-export interface SavedSecret {
+export interface SavedSecret extends Partial<{ [F in HostField]: ReturnType<ServerHosts[F]['snapshot']> }> {
   v: 1;
   /** Ein anderes Spiel als Doppelkopf (dann steht der Stand im Feld dieses Spiels). */
   game?: CardGame;
   room: SavedRoom;
   core?: SavedCore;
-  skat?: SavedSkatCore;
-  bauern?: SavedBauernCore;
-  schafkopf?: SavedSchafkopfCore;
-  mau?: SavedMauCore;
-  stiche?: SavedStCore;
-  schwimmen?: SavedSchwimmenCore;
-  romme?: SavedRommeCore;
-  dog?: SavedDogCore;
   /** Namen der Menschen (Schlüssel für die Rangliste), auch wenn gerade ein Computer für sie zieht. */
   humans: string[];
   /** Stammtisch: was für die Statistik schon gezählt ist (nach „Doch weiterspielen“ zählt nur das Neue). */
@@ -93,8 +70,6 @@ interface Counted {
 /** So lange werden Änderungen gesammelt, bevor gespeichert wird. */
 const SAVE_DELAY_MS = 1500;
 
-const ofSession = (s: { finished: boolean; players: readonly { name: string }[]; totals: number[] }, deals: number) => ({ finished: s.finished, deals, players: s.players, points: s.totals });
-
 /**
  * Server-Tisch („geheim“): Der Server mischt, verteilt und rechnet die Computer. Jeder Mensch, auch
  * wer den Tisch eröffnet hat, bekommt nur seine eigene Sicht. Dieselbe Klasse läuft im Cloudflare-
@@ -103,22 +78,8 @@ const ofSession = (s: { finished: boolean; players: readonly { name: string }[];
 export class SecretTable {
   readonly room: HostRoom;
   core: HostCore | null = null;
-  /** Skat-Tisch (wenn mit `game: 'skat'` eröffnet). */
-  skat: SkatHostCore | null = null;
-  /** Bauernskat-Tisch (wenn mit `game: 'bauernskat'` eröffnet). Zählt nicht für die Rangliste. */
-  bauern: BauernHostCore | null = null;
-  /** Schafkopf-Tisch (wenn mit `game: 'schafkopf'` eröffnet). Zählt nicht für die Rangliste. */
-  schafkopf: SchafkopfHostCore | null = null;
-  /** Mau-Mau-Tisch (wenn mit `game: 'maumau'` eröffnet). Zählt nicht für die Rangliste. */
-  mau: MauHostCore | null = null;
-  /** „Stiche ansagen“ (wenn mit `game: 'stiche'` eröffnet). Zählt nicht für die Rangliste. */
-  stiche: StHostCore | null = null;
-  /** Schwimmen-Tisch (wenn mit `game: 'schwimmen'` eröffnet). Zählt nicht für die Rangliste. */
-  schwimmen: SchwimmenHostCore | null = null;
-  /** Rommé-Tisch (wenn mit `game: 'romme'` eröffnet). Zählt nicht für die Rangliste. */
-  romme: RommeHostCore | null = null;
-  /** Dog-Tisch (wenn mit `game: 'dog'` eröffnet). Zählt nicht für die Rangliste. */
-  dog: DogHostCore | null = null;
+  /** Tisch eines anderen Spiels. Nur Skat zählt davon für die Rangliste. */
+  private card: CardTable | null = null;
   private links = 0;
   lastSeen: number;
   private humans = new Set<string>();
@@ -150,60 +111,13 @@ export class SecretTable {
         lobby: () => this.scheduleSave(),
         closed: () => this.onClosed?.(),
         start: (setup) => {
-          if (this.core || this.skat || this.bauern || this.schafkopf || this.mau || this.stiche || this.schwimmen || this.romme || this.dog) return;
-          const extras = extrasFrom(setup);
-          if (this.game === 'schafkopf') {
+          if (this.core || this.card) return;
+          if (this.game) {
             const names = this.room.names();
+            const card = startCardTable(this.game, this.room, names, setup, this.clock);
+            if (!card) return;
             this.humans = new Set(names);
-            this.wireSchafkopf(new SchafkopfHostCore(this.room, newOnlineSchafkopf(names, { rules: schafkopfRules(setup.rules), rounds: schafkopfRounds(setup.rounds), level: schafkopfLevel(setup.level), ...extras }), this.clock));
-            return;
-          }
-          if (this.game === 'maumau') {
-            const names = this.room.names();
-            this.humans = new Set(names);
-            this.wireMau(new MauHostCore(this.room, withExtras(newMauTable(names, sanitizeMauOptions({ ...setup, games: setup.rounds })), extras), this.clock));
-            return;
-          }
-          if (this.game === 'stiche') {
-            const names = this.room.names();
-            this.humans = new Set(names);
-            this.wireStiche(new StHostCore(this.room, withExtras(newStTable(names, sanitizeOptions(setup.rules)), { moveTime: extras.moveTime }), this.clock));
-            return;
-          }
-          if (this.game === 'schwimmen') {
-            const names = this.room.names();
-            if (names.length < 2) return;
-            this.humans = new Set(names);
-            const table = { seats: sanitizeSeats(setup.seats, names.length), level: sanitizeLevel(setup.level), rules: sanitizeRules(setup.rules), ...extras };
-            this.wireSchwimmen(new SchwimmenHostCore(this.room, newOnlineMatch(names, table), this.clock));
-            return;
-          }
-          if (this.game === 'romme') {
-            const names = this.room.names();
-            this.humans = new Set(names);
-            this.wireRomme(new RommeHostCore(this.room, withExtras(newRommeTable(names, sanitizeRommeOptions({ ...setup, games: setup.rounds })), extras), this.clock));
-            return;
-          }
-          if (this.game === 'dog') {
-            const names = this.room.names();
-            if (names.length < 2) return;
-            this.humans = new Set(names);
-            this.wireDog(new DogHostCore(this.room, newOnlineDog(names, { ...onlineSetup(setup), ...extras }), this.clock));
-            return;
-          }
-          if (this.game === 'bauernskat') {
-            const names = this.room.names();
-            if (names.length !== BAUERN_PLAYERS) return;
-            this.humans = new Set(names);
-            this.wireBauern(new BauernHostCore(this.room, newOnlineBauernTable(names, { rules: sanitizeBauernRules(setup.rules), games: sanitizeBauernGames(setup.rounds), ...extras }), this.clock));
-            return;
-          }
-          if (this.game === 'skat') {
-            const rounds = [2, 4, 8, 12].includes(setup.rounds) ? setup.rounds : 4;
-            const skat = new SkatHostCore(this.room, newOnlineSkatTable(this.room.names(), { rules: sanitizeSkatRules(setup.rules), rounds, level: sanitizeSkatLevel(setup.level), ...extras, variant: sanitizeSkatVariant(setup.variant) }), this.clock);
-            this.humans = new Set(skat.table.session.players.filter((p) => !p.computer).map((p) => p.name));
-            this.wireSkat(skat);
-            return;
+            return this.wireCard(card);
           }
           const core = HostCore.start(this.room, setup, this.clock);
           // Menschen behalten ihren Namen als Schlüssel, auch wenn kurz ein Computer für sie zieht.
@@ -224,6 +138,34 @@ export class SecretTable {
     this.room.onSeated = (name) => void this.humans.add(name);
   }
 
+  private host<F extends HostField>(field: F): ServerHosts[F] | null {
+    return this.card?.field === field ? (this.card.host as ServerHosts[F]) : null;
+  }
+  get skat() {
+    return this.host('skat');
+  }
+  get bauern() {
+    return this.host('bauern');
+  }
+  get schafkopf() {
+    return this.host('schafkopf');
+  }
+  get mau() {
+    return this.host('mau');
+  }
+  get stiche() {
+    return this.host('stiche');
+  }
+  get schwimmen() {
+    return this.host('schwimmen');
+  }
+  get romme() {
+    return this.host('romme');
+  }
+  get dog() {
+    return this.host('dog');
+  }
+
   // ---------- Stammtisch ----------
 
   /** Diesen Tisch zum Stammtisch machen (gleich nach dem Anlegen oder Wiederherstellen). */
@@ -241,32 +183,14 @@ export class SecretTable {
   }
 
   /** Stand der laufenden Partie, gleich für alle Spiele. */
-  private standing(): { finished: boolean; deals: number; players: readonly { name: string }[]; points: number[] } | null {
+  private standing(): Standing | null {
     if (this.core) return ofSession(this.core.table.session, dealsPlayed(this.core.table.session));
-    if (this.skat) return ofSession(this.skat.table.session, this.skat.table.session.games.filter((g) => g.report.result.type !== 'eingepasst').length);
-    if (this.schafkopf) return ofSession(this.schafkopf.table.session, this.schafkopf.table.session.games.length);
-    if (this.bauern) return { finished: bauernFinished(this.bauern.table), deals: this.bauern.table.history.length, players: this.bauern.table.players, points: this.bauern.table.totals };
-    if (this.mau) return { finished: mauFinished(this.mau.table), deals: this.mau.table.history.length, players: this.mau.table.players, points: this.mau.table.totals.map((x) => -x) };
-    if (this.romme) return { finished: rommeFinished(this.romme.table), deals: this.romme.table.history.length, players: this.romme.table.players, points: this.romme.table.totals.map((x) => -x) };
-    if (this.stiche) return { finished: matchFinished(this.stiche.table), deals: this.stiche.table.history.length, players: this.stiche.table.players, points: this.stiche.table.totals };
-    if (this.schwimmen) {
-      const { winner, players } = this.schwimmen.table;
-      return { finished: winner !== null, deals: 1, players, points: players.map((_, i) => (i === winner ? 1 : 0)) };
-    }
-    if (this.dog) {
-      const { winners, place } = this.dog.table;
-      return { finished: winners !== null, deals: 1, players: participants(this.dog.table), points: place.map((seat) => (winners?.includes(seat) ? 1 : 0)) };
-    }
-    return null;
+    return this.card?.standing() ?? null;
   }
 
   /** Die einzelnen Spiele der Partie für die Bestenliste, gezählt wie `deals` in `standing`. */
   private dealFacts(): DealFacts[] | null {
-    if (this.core) return dokoDeals(this.core.table.session);
-    if (this.skat) return skatDeals(this.skat.table.session);
-    if (this.schafkopf) return schafkopfDeals(this.schafkopf.table.session);
-    if (this.dog) return dogDeals(this.dog.table);
-    return null;
+    return this.core ? dokoDeals(this.core.table.session) : (this.card?.facts() ?? null);
   }
 
   get finished(): boolean {
@@ -280,7 +204,7 @@ export class SecretTable {
     if (!s || (!table && !this.room.turnier)) return;
     if (!s.finished) {
       // Schwimmen und Dog zählen jede Partie einzeln, bei den anderen läuft der Punktestand weiter.
-      if (this.counted?.done) this.counted = this.schwimmen || this.dog ? null : { ...this.counted, done: false };
+      if (this.counted?.done) this.counted = this.card?.single ? null : { ...this.counted, done: false };
       return;
     }
     if (this.counted?.done) return;
@@ -314,7 +238,7 @@ export class SecretTable {
   private renew(): boolean {
     if (!this.room.stammtisch || !this.finished) return false;
     this.stopCores();
-    this.core = this.skat = this.bauern = this.schafkopf = this.mau = this.stiche = this.schwimmen = this.romme = this.dog = null;
+    this.core = this.card = null;
     this.humans = new Set();
     this.counted = null;
     this.room.reopen(this.lobbyHandlers);
@@ -333,8 +257,15 @@ export class SecretTable {
     });
   }
 
-  private wireSkat(skat: SkatHostCore) {
-    skat.subscribe(() => this.scheduleSave());
+  private wireCard(card: CardTable) {
+    card.host.subscribe(() => this.scheduleSave());
+    this.card = card;
+    if (this.skat) this.rateSkat(this.skat);
+    this.scheduleSave();
+  }
+
+  /** Skat zählt für die Rangliste. */
+  private rateSkat(skat: ServerHosts['skat']) {
     skat.onSessionFinished = (t) => {
       // Nach „Doch weiterspielen“ nur die neuen Spiele werten.
       const s = unbookedSkat(t.session);
@@ -348,50 +279,6 @@ export class SecretTable {
         shares: s.players.map((_, i) => (games ? Math.max(0, games - (stood[i] ?? 0)) / games : 1)),
       });
     };
-    this.skat = skat;
-    this.scheduleSave();
-  }
-
-  private wireBauern(bauern: BauernHostCore) {
-    bauern.subscribe(() => this.scheduleSave());
-    this.bauern = bauern;
-    this.scheduleSave();
-  }
-
-  private wireSchafkopf(schafkopf: SchafkopfHostCore) {
-    schafkopf.subscribe(() => this.scheduleSave());
-    this.schafkopf = schafkopf;
-    this.scheduleSave();
-  }
-
-  private wireMau(mau: MauHostCore) {
-    mau.subscribe(() => this.scheduleSave());
-    this.mau = mau;
-    this.scheduleSave();
-  }
-
-  private wireStiche(stiche: StHostCore) {
-    stiche.subscribe(() => this.scheduleSave());
-    this.stiche = stiche;
-    this.scheduleSave();
-  }
-
-  private wireSchwimmen(schwimmen: SchwimmenHostCore) {
-    schwimmen.subscribe(() => this.scheduleSave());
-    this.schwimmen = schwimmen;
-    this.scheduleSave();
-  }
-
-  private wireRomme(romme: RommeHostCore) {
-    romme.subscribe(() => this.scheduleSave());
-    this.romme = romme;
-    this.scheduleSave();
-  }
-
-  private wireDog(dog: DogHostCore) {
-    dog.subscribe(() => this.scheduleSave());
-    this.dog = dog;
-    this.scheduleSave();
   }
 
   private wire(core: HostCore) {
@@ -418,14 +305,7 @@ export class SecretTable {
   /** Stand zum Speichern, auch im Warteraum; null, solange niemand am Tisch sitzt. */
   snapshot(): SavedSecret | null {
     const base = { v: 1 as const, room: this.room.snapshot(), humans: [...this.humans], ...(this.counted ? { counted: this.counted } : {}), ...(this.empty ? { seen: this.lastSeen } : {}) };
-    if (this.skat) return { ...base, game: 'skat', skat: this.skat.snapshot() };
-    if (this.bauern) return { ...base, game: 'bauernskat', bauern: this.bauern.snapshot() };
-    if (this.schafkopf) return { ...base, game: 'schafkopf', schafkopf: this.schafkopf.snapshot() };
-    if (this.mau) return { ...base, game: 'maumau', mau: this.mau.snapshot() };
-    if (this.stiche) return { ...base, game: 'stiche', stiche: this.stiche.snapshot() };
-    if (this.schwimmen) return { ...base, game: 'schwimmen', schwimmen: this.schwimmen.snapshot() };
-    if (this.romme) return { ...base, game: 'romme', romme: this.romme.snapshot() };
-    if (this.dog) return { ...base, game: 'dog', dog: this.dog.snapshot() };
+    if (this.card) return { ...base, game: this.card.game, [this.card.field]: this.card.host.snapshot() };
     if (this.core) return { ...base, core: this.core.snapshot() };
     return this.room.players.length ? { ...base, ...(this.game ? { game: this.game } : {}) } : null;
   }
@@ -440,14 +320,7 @@ export class SecretTable {
     t.humans = new Set(saved.humans);
     t.counted = saved.counted ?? null;
     if (!saved.room.started) t.scheduleSave();
-    else if (saved.game === 'skat') t.wireSkat(SkatHostCore.restore(t.room, saved.skat!, clock));
-    else if (saved.game === 'bauernskat') t.wireBauern(BauernHostCore.restore(t.room, saved.bauern!, clock));
-    else if (saved.game === 'schafkopf') t.wireSchafkopf(SchafkopfHostCore.restore(t.room, saved.schafkopf!, clock));
-    else if (saved.game === 'maumau') t.wireMau(MauHostCore.restore(t.room, saved.mau!, clock));
-    else if (saved.game === 'stiche') t.wireStiche(StHostCore.restore(t.room, saved.stiche!, clock));
-    else if (saved.game === 'schwimmen') t.wireSchwimmen(SchwimmenHostCore.restore(t.room, saved.schwimmen!, clock));
-    else if (saved.game === 'romme') t.wireRomme(RommeHostCore.restore(t.room, saved.romme!, clock));
-    else if (saved.game === 'dog') t.wireDog(DogHostCore.restore(t.room, saved.dog!, clock));
+    else if (saved.game) t.wireCard(restoreCardTable(saved.game, t.room, saved, clock));
     else t.wire(HostCore.restore(t.room, saved.core!, clock));
     return t;
   }
@@ -497,14 +370,7 @@ export class SecretTable {
 
   private stopCores() {
     this.core?.stop();
-    this.skat?.stop();
-    this.bauern?.stop();
-    this.schafkopf?.stop();
-    this.mau?.stop();
-    this.stiche?.stop();
-    this.schwimmen?.stop();
-    this.romme?.stop();
-    this.dog?.stop();
+    this.card?.host.stop();
   }
 
   stop() {

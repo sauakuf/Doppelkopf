@@ -1,8 +1,7 @@
 import { cardId } from './cards.js';
 import { canAccuse, trumpScheme } from './game.js';
 import { playSuit } from './rules.js';
-import type { BotLevel } from './smart-bot.js';
-import { type GameAction, type GameState, SEATS, type Seat, allTricks } from './types.js';
+import { type BotLevel, type GameAction, type GameState, SEATS, type Seat, allTricks } from './types.js';
 
 /**
  * Falschbedienen, das jeder am Tisch beweisen kann: Ein Spieler hat eine Farbe (oder Trumpf) nicht bedient

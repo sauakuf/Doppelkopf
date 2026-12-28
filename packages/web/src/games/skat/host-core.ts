@@ -1,8 +1,9 @@
 /**
- * Der gemeinsame Teil der Online-Tische von Skat und Bauernskat beim Gastgeber (oder am Server): Bereitschaft,
- * Vertretung durch einen Computer, Wecker und die Anzeige beim Gastgeber. Was gespielt wird, steht in
- * `SkatHostCore` und `BauernHostCore`. Ohne React (testbar mit eigener Uhr).
+ * Der gemeinsame Teil der Online-Tische neben Doppelkopf beim Gastgeber (oder am Server): Bereitschaft, Vertretung durch
+ * einen Computer, Wecker und die Anzeige beim Gastgeber (`TableHost`), dazu Züge, Weiterspielen und Plätze bei fester
+ * Sitzordnung (`SeatedHost`). Was gespielt wird, steht in den Unterklassen. Ohne React (testbar mit eigener Uhr).
  */
+import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import type { PushKind } from '../../net/push-texts';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
@@ -29,7 +30,7 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
   tempo = 1;
   private timer: unknown = null;
   /** Zählt die Planungen: Ein im Hintergrund gerechneter Zug gilt nur für den Stand, für den er bestellt war. */
-  private plan = 0;
+  private planned = 0;
   private subs: (() => void)[] = [];
 
   constructor(
@@ -64,19 +65,19 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
   /** Könnte es jetzt eine Revanche mit denselben Karten geben (Hausregel)? */
   protected abstract canRematch(): boolean;
   /** Teilnehmer, auf deren „weiter“ der Tisch wartet: verbunden und selbst am Spiel. */
-  protected abstract present(): number[];
+  protected present(): number[] {
+    return this.players().flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
+  }
   /** Der Tisch, nachdem Platz `p` an den Computer gegangen (`on`) oder zurückgegeben ist. */
   protected abstract withComputer(p: number, on: boolean): T;
   /** Alle am Tisch, in der Reihenfolge der Teilnehmer. */
-  protected abstract players(): readonly { computer: boolean }[];
+  protected abstract players(): readonly { name: string; computer: boolean }[];
   /** Die Plätze am Tisch: Wo spielt ein Computer, den ein Mensch ablösen kann? */
   protected seats(): SeatInfo[] {
-    return [];
+    return seatsOf(this.players(), this.table.standIns);
   }
   /** Der Tisch, nachdem ein neuer Mensch `name` den Computer auf Platz `p` abgelöst hat. */
-  protected taken(_p: number, _name: string): T {
-    return this.table;
-  }
+  protected abstract taken(p: number, name: string): T;
   /** Nach jeder Änderung: weiter, wenn alle bereit sind, sonst den Stand verteilen und den nächsten Zug planen. */
   abstract changed(): void;
 
@@ -133,7 +134,7 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
   stop() {
     if (this.timer !== null) this.clock.clear(this.timer);
     this.timer = null;
-    this.plan++;
+    this.planned++;
   }
 
   protected set(t: T) {
@@ -162,9 +163,9 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
       return;
     }
     const until = Date.now() + ms;
-    const { plan } = this;
+    const { planned } = this;
     void move.then((a) => {
-      if (a && this.plan === plan) this.later(Math.max(0, until - Date.now()), () => apply(a));
+      if (a && this.planned === planned) this.later(Math.max(0, until - Date.now()), () => apply(a));
     });
   }
 
@@ -180,6 +181,112 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
   private setStandIn(p: number, on: boolean) {
     const rest = this.table.standIns.filter((x) => x !== p);
     this.set({ ...this.withComputer(p, on), standIns: on ? [...rest, p] : rest });
+  }
+}
+
+interface SeatedPlayer {
+  name: string;
+  computer: boolean;
+}
+
+/** Tische, an denen Teilnehmer und Sitz dasselbe sind: Bauernskat, Mau-Mau, Rommé, Stiche ansagen und Schwimmen. */
+export abstract class SeatedHost<P extends SeatedPlayer, T extends { players: P[]; standIns: number[]; more?: MoreVote } & TableExtras & RematchWishes, A extends { seat: number }> extends TableHost<T, A> {
+  constructor(room: HostRoom, table: T, clock: HostClock = REAL_CLOCK, ready: number[] = []) {
+    super(room, table, clock, ready);
+    this.changed();
+  }
+
+  /** Ist das Spiel aus? Dann wartet der Tisch auf „weiter“. */
+  protected abstract over(): boolean;
+  /** Ist die ganze Partie zu Ende? Dann kann man nur noch weiterspielen. */
+  protected abstract finished(): boolean;
+  /** Nummer des Spiels, für das ein „weiter“ gilt. */
+  protected abstract no(): number;
+  /** Wer am Zug ist. */
+  protected abstract turn(): number | null;
+  /** Der Tisch nach Zug `a`. Wirft bei einem ungültigen Zug. */
+  protected abstract after(a: A): T;
+  /** Das nächste Spiel, bei `rematch` mit denselben Karten. */
+  protected abstract next(rematch: boolean): T;
+  /** So viele Spiele kann man nach dem Ende noch weiterspielen. */
+  protected abstract moreGames(): readonly number[];
+  /** Die Partie, um `games` Spiele verlängert. */
+  protected abstract playOn(t: T, games: number): T;
+  /** Was Teilnehmer `p` sehen darf. */
+  protected abstract view(p: number): T;
+  /** Was Zuschauer sehen dürfen. */
+  protected abstract watchView(look: Look): T;
+  /** Den nächsten Zug planen; der alte Wecker ist schon aus. */
+  protected abstract plan(): void;
+
+  act(p: number, a: A): boolean {
+    if (!a || typeof a !== 'object' || a.seat !== p || !this.table.players[p] || this.table.players[p]!.computer) return false;
+    return this.apply(a);
+  }
+
+  /** Zug ausführen, wenn er gilt. */
+  protected apply(a: A): boolean {
+    try {
+      this.set(this.after(a));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  more(p: number, games: number) {
+    if (this.finished()) this.set({ ...this.table, more: voteMoreIn(this.moreSession(), p, games, this.moreGames()).more });
+  }
+
+  private moreSession() {
+    return { finished: this.finished(), players: this.table.players, more: this.table.more };
+  }
+
+  protected awaitsReady(game: number): boolean {
+    return this.over() && !this.finished() && game === this.no();
+  }
+
+  protected players() {
+    return this.table.players;
+  }
+
+  protected withComputer(p: number, on: boolean): T {
+    return { ...this.table, players: this.table.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) };
+  }
+
+  protected taken(p: number, name: string): T {
+    return { ...this.table, players: withHuman(this.table.players, p, name) };
+  }
+
+  changed() {
+    if (this.room.dealt(this.over())) return;
+    if (this.awaitsReady(this.no()) && this.allReady()) {
+      this.ready = [];
+      return this.set(this.next(this.rematchAgreed()));
+    }
+    if (moreAgreedIn(this.moreSession(), this.present())) {
+      const { more, ...rest } = this.table;
+      return this.set(this.playOn(rest as T, more!.rounds));
+    }
+    // Jede Änderung plant neu, der Wecker gilt also immer für den aktuellen Stand.
+    const schedule = () => {
+      this.stop();
+      this.plan();
+    };
+    this.publish((p) => this.view(p), this.attention(), schedule, (look) => this.watchView(look));
+  }
+
+  /** Wird Teilnehmer `p` nach dem Spiel um sein „weiter“ gebeten? */
+  protected asked(p: number): boolean {
+    return !this.table.players[p]!.computer;
+  }
+
+  /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */
+  private attention(): Map<number, PushKind> {
+    const { players } = this.table;
+    if (this.over()) return new Map(this.finished() ? [] : players.flatMap((_, p): [number, PushKind][] => (this.asked(p) && !this.ready.includes(p) ? [[p, 'ready']] : [])));
+    const turn = this.turn();
+    return new Map(turn !== null && !players[turn]!.computer ? [[turn, 'turn']] : []);
   }
 }
 

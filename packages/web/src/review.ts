@@ -1,4 +1,4 @@
-import { type AnnouncementReview, type ArmutReview, type CardId, type GameState, type PlayReview, type ReservationReview, type ReviewChoice, type Seat, announcementWorth, cardLabel, parseCardId, reviewAnnouncements, reviewArmutReturn, reviewReservation } from '@doppelkopf/engine';
+import { type AnnouncementReview, type ArmutReview, type CardId, type PlayReview, type ReservationReview, type ReviewChoice, announcementWorth, cardLabel, parseCardId } from '@doppelkopf/engine';
 import { SOLO_LABEL, SUIT_NAME, announcementLabel } from './labels';
 import { formatPoints } from './points';
 
@@ -16,10 +16,6 @@ export interface GameReview {
   armut: ArmutReview | null;
   /** Fehlende und zu mutige Ansagen in der Reihenfolge des Spiels. */
   announcements: AnnouncementReview[];
-}
-
-export function gameReview(state: GameState, seat: Seat): Omit<GameReview, 'plays'> {
-  return { choice: reviewReservation(state, seat), armut: reviewArmutReturn(state, seat), announcements: reviewAnnouncements(state, seat) };
 }
 
 const choiceLabel = (c: ReviewChoice): string => (c === 'gesund' ? 'Gesund' : c === 'hochzeit' ? 'Hochzeit' : SOLO_LABEL[c]);

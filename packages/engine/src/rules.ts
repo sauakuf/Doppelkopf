@@ -98,6 +98,13 @@ export const isTrump = (card: Card, scheme: TrumpScheme): boolean => trumpIndex(
 
 export const playSuit = (card: Card, scheme: TrumpScheme): PlaySuit => (isTrump(card, scheme) ? 'trumpf' : card.suit);
 
+/** Platz unter den Schweinen, oder -1. */
+function promotedIndex(card: Card, promoted: readonly Face[]): number {
+  for (let i = 0; i < promoted.length; i++) if (sameFace(promoted[i]!, card)) return i;
+  return -1;
+}
+const NOT_PROMOTED: readonly Face[] = [];
+
 export interface TrickOptions {
   /** Hausregel: Die zweite Herz 10 (Dulle) sticht die erste. */
   secondDulleBeatsFirst?: boolean;
@@ -116,7 +123,7 @@ const isDulle = (c: Card, scheme: TrumpScheme) => c.suit === 'herz' && c.rank ==
  * Karten, die weder Trumpf noch die ausgespielte Farbe sind, haben Stärke -1.
  */
 function strength(card: Card, led: PlaySuit, scheme: TrumpScheme, promoted: readonly Face[]): number {
-  const pi = promoted.findIndex((p) => sameFace(p, card));
+  const pi = promotedIndex(card, promoted);
   if (pi >= 0) return 2000 - pi;
   const ti = trumpIndex(card, scheme);
   if (ti >= 0) return 1000 - ti;
@@ -126,7 +133,7 @@ function strength(card: Card, led: PlaySuit, scheme: TrumpScheme, promoted: read
 
 /** Stärke einer Karte unabhängig vom Stich (höher ist stärker): Schweine ab 1990, Trümpfe bis 1000, Fehl nach Augen. */
 export function cardPower(card: Card, scheme: TrumpScheme, promoted: readonly Face[]): number {
-  const pi = promoted.findIndex((p) => sameFace(p, card));
+  const pi = promotedIndex(card, promoted);
   if (pi >= 0) return 2000 - pi;
   const ti = trumpIndex(card, scheme);
   return ti >= 0 ? 1000 - ti : eyes(card);
@@ -138,7 +145,7 @@ export function cardPower(card: Card, scheme: TrumpScheme, promoted: readonly Fa
  */
 export function trickWinnerIndex(cards: readonly Card[], scheme: TrumpScheme, options: TrickOptions = {}): number {
   if (cards.length === 0) throw new Error('Leerer Stich');
-  const promoted = options.promoted ?? [];
+  const promoted = options.promoted ?? NOT_PROMOTED;
   const led = playSuit(cards[0]!, scheme);
   let best = 0;
   let bestStrength = strength(cards[0]!, led, scheme, promoted);
@@ -165,7 +172,7 @@ export function legalCards(hand: readonly Card[], trickSoFar: readonly Card[], s
 export function sortHand(hand: readonly Card[], scheme: TrumpScheme, promoted: readonly Face[] = []): Card[] {
   const suitOrder: Suit[] = ['kreuz', 'pik', 'herz', 'karo'];
   const key = (c: Card) => {
-    const pi = promoted.findIndex((p) => sameFace(p, c));
+    const pi = promotedIndex(c, promoted);
     if (pi >= 0) return -100 + pi;
     const ti = trumpIndex(c, scheme);
     if (ti >= 0) return ti;
@@ -174,7 +181,7 @@ export function sortHand(hand: readonly Card[], scheme: TrumpScheme, promoted: r
   return hand.slice().sort((a, b) => key(a) - key(b) || a.copy - b.copy);
 }
 
-export const isKreuzDame = (c: Card) => sameFace(c, { suit: 'kreuz', rank: 'D' });
-export const isPikDame = (c: Card) => sameFace(c, { suit: 'pik', rank: 'D' });
-export const isKaroAss = (c: Card) => sameFace(c, { suit: 'karo', rank: 'A' });
-export const isKreuzBube = (c: Card) => sameFace(c, { suit: 'kreuz', rank: 'B' });
+export const isKreuzDame = (c: Card) => c.suit === 'kreuz' && c.rank === 'D';
+export const isPikDame = (c: Card) => c.suit === 'pik' && c.rank === 'D';
+export const isKaroAss = (c: Card) => c.suit === 'karo' && c.rank === 'A';
+export const isKreuzBube = (c: Card) => c.suit === 'kreuz' && c.rank === 'B';
