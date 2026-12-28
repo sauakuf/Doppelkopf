@@ -78,8 +78,11 @@ export const isSpectator = (t: Pick<Table, 'look'>): boolean => t.look !== undef
  * Auf wessen „Weiter“ nach dem Spiel gewartet wird: auf die (verbundenen) Menschen, die mitgespielt haben.
  * Wer ausgesetzt hat, hält den Tisch nicht auf, außer es haben nur Computer gespielt.
  */
-export function readyNeeded(t: Pick<Table, 'next'>, humans: readonly number[]): number[] {
+export function readyNeeded(t: Pick<Table, 'next' | 'session'>, humans: readonly number[]): number[] {
   const played = humans.filter((h) => t.next.seatPlayers.includes(h));
+  // Letztes Spiel, und alle Mitspieler wollen weitere Runden: Dann entscheidet auch, wer gerade ausgesetzt hat.
+  const { finished, more } = t.session;
+  if (!finished && more && played.every((h) => more.yes.includes(h))) return [...humans];
   return played.length ? played : [...humans];
 }
 
@@ -330,11 +333,40 @@ export function playOn(t: Table, rounds: number, seed = randomSeed()): Table {
   return startGame(extendSession(t.session, rounds), seed) ?? t;
 }
 
-/** Online: Teilnehmer `p` möchte noch `rounds` Umläufe weiterspielen (0 = doch nicht). */
-export const voteMore = (t: Table, p: number, rounds: number): Table => (t.session.replay ? t : { ...t, session: voteMoreIn(t.session, p, rounds, CIRCLES) });
+/** Das letzte Spiel ist aus, aber noch nicht verbucht: Danach kommt die Siegerehrung. */
+export const atLastGame = (t: Table): boolean =>
+  t.game.phase === 'finished' && !t.pendingVote && !t.session.finished && nextGame(recordGame(t.session, t.game, t.next)) === null;
+
+/** Kann man nach dem letzten Spiel statt der Siegerehrung noch einen Umlauf wählen? Nicht, wenn das Aufhören schon beschlossen ist. */
+export const canAddCircle = (t: Table): boolean => !t.session.replay && t.session.endAfterDeals == null && atLastGame(t);
+
+/**
+ * Teilnehmer `p` möchte noch `rounds` Umläufe weiterspielen (0 = doch nicht). Geht nach dem Rundenende und, mit genau
+ * einem Umlauf, schon in der Abrechnung des letzten Spiels.
+ */
+export function voteMore(t: Table, p: number, rounds: number): Table {
+  if (t.session.replay) return t;
+  if (t.session.finished) return { ...t, session: voteMoreIn(t.session, p, rounds, CIRCLES) };
+  if (!canAddCircle(t)) return t;
+  return { ...t, session: { ...voteMoreIn({ ...t.session, finished: true }, p, rounds, [1]), finished: false } };
+}
 
 /** Sind alle verbundenen Menschen fürs Weiterspielen? */
 export const moreAgreed = (t: Table, humans: readonly number[]): boolean => moreAgreedIn(t.session, humans);
+
+/**
+ * Online weiter nach dem Spiel (`advance`). War es das letzte und wollen nicht alle Verbundenen weitere Runden, verfallen
+ * die Wünsche: Sonst ginge es ungefragt weiter, sobald jemand nach der Siegerehrung den Tisch verlässt.
+ */
+export function advanceOnline(t: Table, humans: readonly number[]): Table {
+  const next = advance(t);
+  if (!next.session.more || moreAgreed(next, humans)) return next;
+  const { more: _, ...session } = next.session;
+  return { ...next, session };
+}
+
+/** Online: So lange steht das verbuchte Rundenende, bevor weitere Runden beginnen. Alle Geräte zählen die Partie dann als beendet. */
+export const PLAY_ON_MS = 1000;
 
 /** Spielstärke eines Computers in der laufenden Runde ändern; gilt ab dem nächsten Zug. */
 export function setBotLevel(t: Table, player: number, level: BotLevel): Table {

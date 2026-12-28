@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type Seat, botAction, cardId } from '@doppelkopf/engine';
+import { type Seat, botAction, cardId, totalDeals } from '@doppelkopf/engine';
 import { type FinishedGame, SecretTable, type SocketLike } from '../src/net/secret-table';
 import { League } from '../../../server/league';
 import { openSqlite } from '../../../server/sqlite-node';
 import type { ToClient } from '../src/net/protocol';
-import { actorOf } from '../src/table-logic';
+import { actorOf, atLastGame } from '../src/table-logic';
 
 /** Uhr, deren Wecker der Test selbst auslöst. */
 function fakeClock() {
@@ -178,6 +178,86 @@ describe('Server-Tisch (geheim)', () => {
     expect(finished).toHaveLength(2);
     expect(finished[1]!.totals.map((x, p) => Math.round((x + finished[0]!.totals[p]!) * 100) / 100)).toEqual(session().totals);
     expect(finished[1]!.deals).toBeLessThanOrEqual(session().games.length - before.games.length);
+  });
+
+  describe('nach dem letzten Spiel: Siegerehrung oder noch ein Umlauf', () => {
+    /** Tisch mit `names`, gespielt bis zur Abrechnung des letzten Spiels. */
+    const lastGame = (names: string[]) => {
+      const { clock, flush } = fakeClock();
+      const finished: FinishedGame[] = [];
+      const table = new SecretTable(clock, (g) => finished.push(g));
+      const players = names.map(() => socket());
+      players.forEach((p, i) => {
+        table.connect(p.ws);
+        p.send({ t: 'hello', name: names[i], token: `t${i}` });
+      });
+      players[0]!.send({ t: 'start', rounds: 1, level: 'leicht' });
+      const core = table.core!;
+      const session = () => core.table.session;
+      for (let i = 0; i < 5000 && !atLastGame(core.table); i++) {
+        flush();
+        const t = core.table;
+        if (t.game.phase === 'finished') {
+          if (!atLastGame(t)) players.forEach((p) => p.send({ t: 'ready', game: t.session.games.length }));
+          continue;
+        }
+        const p = t.next.seatPlayers[actorOf(t.game)!]!;
+        players[p]?.send({ t: 'act', action: botAction(players[p]!.last()!.table.game, t.next.seatPlayers.indexOf(p) as Seat, 'leicht') });
+      }
+      expect(atLastGame(core.table)).toBe(true);
+      return { players, core, session, finished, flush, ready: (p: number) => players[p]!.send({ t: 'ready', game: session().games.length }) };
+    };
+
+    it('alle wollen weitere Runden: Die Partie wird gewertet und allen als beendet gezeigt, dann geht es weiter', () => {
+      const { players, session, finished, flush } = lastGame(['Till', 'Anna']);
+      players[0]!.send({ t: 'more', rounds: 4 });
+      expect(session().more).toBeUndefined();
+      players[0]!.send({ t: 'more', rounds: 1 });
+      expect(players[1]!.last()!.table.session).toMatchObject({ finished: false, more: { rounds: 1, yes: [0] } });
+      players[1]!.send({ t: 'more', rounds: 1 });
+      expect(finished).toHaveLength(1);
+      for (const p of players) expect(p.last()!.table.session.finished).toBe(true);
+      flush();
+      expect(finished).toHaveLength(1);
+      expect(session()).toMatchObject({ finished: false, booked: { games: session().games.length } });
+      expect(session().settings.rounds).toBe(2);
+      expect(session().more).toBeUndefined();
+    });
+
+    it('will einer zur Siegerehrung, endet die Partie für alle, auch wenn er danach geht', () => {
+      const { players, session, ready, flush } = lastGame(['Till', 'Anna']);
+      players[0]!.send({ t: 'more', rounds: 1 });
+      ready(1);
+      expect(session().finished).toBe(true);
+      expect(session().more).toBeUndefined();
+      players[1]!.ws.close();
+      flush();
+      expect(session().finished).toBe(true);
+    });
+
+    it('man kann es sich anders überlegen, solange noch jemand überlegt', () => {
+      const { players, session, ready } = lastGame(['Till', 'Anna']);
+      players[0]!.send({ t: 'more', rounds: 1 });
+      ready(0);
+      expect(session()).toMatchObject({ finished: false });
+      expect(session().more).toBeUndefined();
+      players[1]!.send({ t: 'more', rounds: 1 });
+      expect(session().finished).toBe(true);
+    });
+
+    it('zu fünft entscheidet auch, wer ausgesetzt hat, und jeder gibt noch einmal', () => {
+      const { players, core, session, flush } = lastGame(['A', 'B', 'C', 'D', 'E']);
+      const before = totalDeals(session());
+      const played = [...core.table.next.seatPlayers];
+      const sitter = [0, 1, 2, 3, 4].find((p) => !played.includes(p))!;
+      for (const p of played) players[p]!.send({ t: 'more', rounds: 1 });
+      expect(session().finished).toBe(false);
+      players[sitter]!.send({ t: 'more', rounds: 1 });
+      expect(session().finished).toBe(true);
+      flush();
+      expect(session().finished).toBe(false);
+      expect(totalDeals(session()) - before).toBe(5);
+    });
   });
 
   it('wer nicht weiterspielen will und geht, hält die anderen nicht auf', () => {

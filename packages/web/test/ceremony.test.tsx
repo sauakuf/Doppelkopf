@@ -71,7 +71,7 @@ describe('Treppchen', () => {
 describe('Wann sie läuft', () => {
   let end = () => {};
   function Probe({ finished, allowed }: { finished: boolean; allowed: boolean }) {
-    const [on, done] = useCeremony(finished, allowed);
+    const { plays: on, end: done } = useCeremony(finished, allowed);
     end = done;
     return <>{on ? 'Ehrung' : 'Endstand'}</>;
   }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type BotLevel, type QuitChoice, setQuitRequest } from '@doppelkopf/engine';
 import { type Table, type TableControl, useTable } from '../useTable';
-import { addSeat, applyLevelVote, attentionOf, canAddSeat, extraSeats, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, seatInfos, takeOverSeat, voteMore, wishRematch, withComputer, withdrawQuit } from '../table-logic';
+import { PLAY_ON_MS, addSeat, advanceOnline, applyLevelVote, attentionOf, canAddCircle, canAddSeat, extraSeats, humansOf, levelTargets, moreAgreed, playOn, readyNeeded, resolveVote, seatInfos, takeOverSeat, voteMore, wishRematch, withComputer, withdrawQuit } from '../table-logic';
 import { viewFor, viewForWatcher } from './redact';
 import type { HostRoom } from './room';
 
@@ -19,6 +19,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   const gameKey = table.session.games.length;
   const [ready, setReady] = useState<number[]>([]);
   const [votes, setVotes] = useState<Record<number, QuitChoice>>({});
+  const playOnAt = useRef(0);
   const [, setPresenceTick] = useState(0);
   useEffect(() => setReady([]), [gameKey, table.session.finished]);
   const markReady = (p: number) => setReady((r) => (r.includes(p) ? r : [...r, p]));
@@ -35,7 +36,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
         ctl.actRemote(action);
       },
       ready: (p, game) => {
-        if (game === ref.current.session.games.length) markReady(p);
+        if (game === ref.current.session.games.length) goOn(p);
       },
       rematch: (p, game, on) => {
         if (game === ref.current.session.games.length) wantRematch(p, on);
@@ -47,7 +48,7 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
       },
       vote: (p, choice) => setVotes((v) => ({ ...v, [p]: choice })),
       withdraw: (p) => withdraw(p),
-      more: (p, rounds) => ctl.update((t) => voteMore(t, p, rounds)),
+      more: (p, rounds) => wantMore(p, rounds),
       // Wer geht, behält seinen Platz (der Tisch wartet); ein Computer übernimmt erst nach der Abstimmung.
       presence: (p, online) => {
         if (online && ref.current.session.players[p]?.computer) ctl.update((t) => withComputer(t, p, false));
@@ -70,6 +71,16 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
     ctl.update((t) => wishRematch(t, p, on));
     markReady(p);
   };
+  // Beim letzten Spiel heißt „weiter“: zur Siegerehrung, also doch keine weiteren Runden.
+  const goOn = (p: number) => {
+    if (!ref.current.session.finished && ref.current.session.more) ctl.update((t) => voteMore(t, p, 0));
+    markReady(p);
+  };
+  // In der Abrechnung des letzten Spiels zählt der Wunsch nach weiteren Runden zugleich als „weiter“.
+  const wantMore = (p: number, rounds: number) => {
+    if (rounds > 0 && canAddCircle(ref.current)) markReady(p);
+    ctl.update((t) => voteMore(t, p, rounds));
+  };
   const withdraw = (p: number) => ctl.update((t) => withdrawQuit(t, p));
 
   // Alle bereit: nächstes Spiel geben.
@@ -77,7 +88,9 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   const humans = humansOf(table).filter((h) => room.isOnline(h));
   const allReady = table.game.phase === 'finished' && !table.pendingVote && readyNeeded(table, humans).every((h) => ready.includes(h));
   useEffect(() => {
-    if (allReady) ctl.continueSession();
+    if (!allReady) return;
+    playOnAt.current = Date.now() + PLAY_ON_MS;
+    ctl.update((t) => advanceOnline(t, humans));
   }, [allReady]);
   // Alle haben abgestimmt: auswerten.
   const allVoted = !!table.pendingVote && humans.every((h) => votes[h]);
@@ -88,7 +101,13 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   // Nach dem Rundenende: Alle möchten weiterspielen.
   const allMore = moreAgreed(table, humans);
   useEffect(() => {
-    if (allMore) ctl.update((t) => (t.session.more ? playOn(t, t.session.more.rounds) : t));
+    if (!allMore) return;
+    const go = () => ctl.update((t) => (t.session.more ? playOn(t, t.session.more.rounds) : t));
+    // Gleich nach dem letzten Spiel kurz warten, damit alle das Rundenende sehen und die Partie als beendet zählen.
+    const wait = playOnAt.current - Date.now();
+    if (wait <= 0) return go();
+    const id = window.setTimeout(go, wait);
+    return () => window.clearTimeout(id);
   }, [allMore]);
 
   // Stand an alle schicken.
@@ -105,17 +124,18 @@ export function useHostGame(room: HostRoom, initial: () => Table, opts: { blockM
   return useMemo(
     () => ({
       ...ctl,
-      continueSession: () => markReady(0),
+      continueSession: () => goOn(0),
       rematch: (on: boolean) => wantRematch(0, on),
       vote: (choice: QuitChoice) => setVotes((v) => ({ ...v, 0: choice })),
       withdraw: () => withdraw(0),
-      more: (rounds: number) => ctl.update((t) => voteMore(t, 0, rounds)),
+      more: (rounds: number) => wantMore(0, rounds),
+      playingOn: allMore,
       toggleQuitRequest: () => ctl.update((t) => ({ ...t, session: setQuitRequest(t.session, 0, !myQuit) })),
       nextLabel: ready.includes(0) && waitingFor.length ? `Warte auf ${names(waitingFor)}` : undefined,
       proposeLevel: (target: number, level: BotLevel) => room.levelVoteFrom(0, target, level, true),
       levelVote: room.levelVote,
       voteWaiting: votes[0] ? `Deine Stimme ist abgegeben. Warte auf ${names(humans.filter((h) => !votes[h]))}.` : undefined,
     }),
-    [ctl, ready, votes, myQuit, table, room.levelVote],
+    [ctl, ready, votes, myQuit, table, allMore, room.levelVote],
   );
 }
