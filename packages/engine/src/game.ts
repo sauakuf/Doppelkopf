@@ -161,16 +161,22 @@ export function armutCardCount(hand: readonly Card[], rules: RuleSet): number | 
   return null;
 }
 
-/** Darf der Spieler mit dieser Hand schmeißen? */
-export function canSchmeissen(hand: readonly Card[], rules: RuleSet): boolean {
+/** Was nach den Regeln zum Schmeißen berechtigt: Anzahl der Neunen und Vollen, 0 wenn sie nicht reichen. */
+export function schmeissGruende(hand: readonly Card[], rules: RuleSet): { neunen: number; volle: number; nichtsUeberHerzBube: boolean } {
   const volle = hand.filter((c) => c.rank === 'A' || c.rank === '10').length;
   const neunen = hand.filter((c) => c.rank === '9').length;
   const highest = Math.min(...hand.map((c) => trumpIndex(c, 'karo')).filter((i) => i >= 0), Infinity);
-  return (
-    (rules.schmeissenVolle && volle >= 7) ||
-    (rules.schmeissenNeunen && rules.withNines && neunen >= 5) ||
-    (rules.schmeissenNichtsUeberHerzBube && highest >= HERZ_BUBE_INDEX)
-  );
+  return {
+    neunen: rules.schmeissenNeunen && rules.withNines && neunen >= 5 ? neunen : 0,
+    volle: rules.schmeissenVolle && volle >= 7 ? volle : 0,
+    nichtsUeberHerzBube: rules.schmeissenNichtsUeberHerzBube && highest >= HERZ_BUBE_INDEX,
+  };
+}
+
+/** Darf der Spieler mit dieser Hand schmeißen? */
+export function canSchmeissen(hand: readonly Card[], rules: RuleSet): boolean {
+  const g = schmeissGruende(hand, rules);
+  return g.neunen > 0 || g.volle > 0 || g.nichtsUeberHerzBube;
 }
 
 export const soloAllowed = (kind: SoloKind, rules: RuleSet): boolean =>
