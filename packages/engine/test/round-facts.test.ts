@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, DEFAULT_TABLE_SETTINGS, type SessionState, createGame, createRng, createSession, dealHands, levelIndex, nextGame, randomBotAction, recordGame, applyAction, replayReport, roundFacts } from '../src/index.js';
+import { DEFAULT_RULES, DEFAULT_TABLE_SETTINGS, type SessionState, createGame, createReport, createRng, createSession, dealHands, levelIndex, nextGame, randomBotAction, recordGame, applyAction, replayReport, roundFacts } from '../src/index.js';
 
 function play(deals: number, seed = 1000): SessionState {
   const rules = { ...DEFAULT_RULES, schweineStacked: false };
@@ -74,9 +74,10 @@ describe('roundFacts', () => {
         const own = ids.lastIndexOf('herz-10');
         // Ohne Trumpf sticht die zweite Herz 10 die erste nie.
         if (own > at && t.plays[own]!.seat === t.winner && f.seats[t.plays[at]!.seat]!.party !== f.seats[t.winner]!.party) w.dullesCaught++;
-        if (t.eyes === 44) w.fourAces++;
-        if (ids.every((c) => c.endsWith('-9'))) w.emptyTricks++;
-        if (i === s.tricks.length - 1 && r.contract.type === 'normal') t.plays.forEach((p, k) => { if (ids[k] === 'kreuz-D') want[p.seat]!.undercover = true; });
+        const kind = r.contract.type === 'solo' ? r.contract.kind : null;
+        if (t.eyes === 44 && kind !== 'asse') w.fourAces++;
+        if (ids.every((c) => c.endsWith('-9')) && kind !== 'neunen') w.emptyTricks++;
+        if (i === s.tricks.length - 1 && r.contract.type === 'normal') t.plays.forEach((p, k) => { if (ids[k] === 'kreuz-D' && !r.actions.some((a) => a.type === 'announce' && a.seat === p.seat)) want[p.seat]!.undercover = true; });
       });
       f.seats.forEach(({ dullesCaught, fourAces, emptyTricks, undercover }, i) => {
         expect({ dullesCaught, fourAces, emptyTricks, undercover }).toEqual(want[i]);
@@ -117,5 +118,23 @@ describe('roundFacts', () => {
     const r = reports.find((x) => x.result.scoring === 'normal')!;
     expect(roundFacts({ ...r, result: { ...r.result, aborted: true } })).toBeNull();
     expect(roundFacts({ ...r, actions: r.actions.slice(0, -1) })).toBeNull();
+  });
+});
+
+describe('roundFacts im Asse- und Neunen-Solo', () => {
+  it.each([['asse', 'A'], ['neunen', '9']] as const)('zählt im %s-Solo keine Stiche aus vieren davon', (kind, rank) => {
+    const rules = { ...DEFAULT_RULES, soli: { ...DEFAULT_RULES.soli, [kind]: true } };
+    const s = createSession(['A', 'B', 'C', 'D'], { ...DEFAULT_TABLE_SETTINGS, playerCount: 4, rounds: 1, rules });
+    const { config } = nextGame(s)!;
+    const rng = createRng(3);
+    let found = 0;
+    for (let i = 0; i < 300; i++) {
+      let g = createGame(config, dealHands(i));
+      while (g.phase !== 'finished') g = applyAction(g, g.phase === 'reservations' ? { type: 'declare', seat: g.turn!, reservation: g.turn === 0 ? { type: 'solo', kind } : { type: 'gesund' } } : randomBotAction(g, rng)!);
+      found += g.tricks.filter((t) => t.plays.every((p) => p.card.rank === rank)).length;
+      const f = roundFacts(createReport(g))!;
+      expect(f.seats.map((x) => (kind === 'asse' ? x.fourAces : x.emptyTricks))).toEqual([0, 0, 0, 0]);
+    }
+    expect(found).toBeGreaterThan(0);
   });
 });

@@ -23,11 +23,11 @@ export interface SeatFacts {
   foxLast: boolean;
   /** Stiche, in denen die eigene Herz 10 die eines Gegners gestochen hat. */
   dullesCaught: number;
-  /** Stiche aus vier Assen. */
+  /** Stiche aus vier Assen, außer im Asse-Solo: Dort sind sie Trumpf und fallen oft zusammen. */
   fourAces: number;
-  /** Gewonnene Stiche ohne Augen, also vier Neunen. */
+  /** Gewonnene Stiche ohne Augen, also vier Neunen, außer im Neunen-Solo. */
   emptyTricks: number;
-  /** Als Re in einem normalen Spiel die Kreuz Dame erst im letzten Stich gelegt. */
+  /** Als Re in einem normalen Spiel ohne eigene Ansage die Kreuz Dame erst im letzten Stich gelegt. */
   undercover: boolean;
   /** Eigene Schweine, die im Spiel gegolten haben. */
   schweine: SchweinLevel[];
@@ -85,10 +85,10 @@ export function roundFacts(report: GameReport): RoundFacts | null {
         karlchenCaught: made(seat, 'karlchen-gefangen') > 0,
         foxLast: fox?.seat === seat,
         dullesCaught: won(seat, dulleCaught),
-        fourAces: won(seat, (t) => t.plays.every((p) => p.card.rank === 'A')),
-        emptyTricks: won(seat, (t) => t.eyes === 0),
+        fourAces: trumpScheme(state) === 'asse' ? 0 : won(seat, (t) => t.plays.every((p) => p.card.rank === 'A')),
+        emptyTricks: trumpScheme(state) === 'neunen' ? 0 : won(seat, (t) => t.eyes === 0),
         // „Bonn spezial“ macht auch andere zu Re.
-        undercover: state.contract?.type === 'normal' && !result.bonn && !!last?.plays.some((p) => p.seat === seat && isKreuzDame(p.card)),
+        undercover: state.contract?.type === 'normal' && !result.bonn && !calls.some((a) => a.seat === seat) && !!last?.plays.some((p) => p.seat === seat && isKreuzDame(p.card)),
         schweine: state.schweine.filter((s) => s.holder === seat).map((s) => s.level),
         announced: report.actions.reduce((m, a) => (a.type === 'announce' && a.seat === seat ? Math.max(m, levelIndex(a.level)) : m), -1),
         replied: foesBefore(seat),
