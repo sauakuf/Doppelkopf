@@ -21,7 +21,12 @@ export function DeleteAccount({ account, onDone }: { account: Account; onDone: (
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (!asking) return <button onClick={() => setAsking(true)}>Konto löschen …</button>;
+  if (!asking)
+    return (
+      <button className="danger" onClick={() => setAsking(true)}>
+        Konto löschen
+      </button>
+    );
   const remove = async () => {
     setBusy(true);
     setError('');
