@@ -139,6 +139,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const [quitAsk, setQuitAsk] = useState(false);
   const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
   const [reportOpen, setReportOpen] = useState(false);
+  const [peekSlot, setPeekSlot] = useState<HTMLElement | null>(null);
   const [draft, setDraft] = useState('');
   // Abrechnung, Endstand und Abstimmung verdecken den Chat am Tisch: Auf Wunsch steht er dort noch einmal.
   const dialogChat = prefs.reportChat && <DialogChat table={table} draft={draft} onDraft={setDraft} />;
@@ -441,6 +442,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           <Trick
             table={table}
             onPeek={canHold ? setPeekHold : undefined}
+            peekSlot={peekSlot}
             highlight={prefs.highlightHighest}
             extra={
               canSeeReport ? (
@@ -501,23 +503,27 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                 ))}
               </div>
             ) : null}
-            {canUndo && (
-              <div className="tipbar">
-                <button onClick={() => (noteHelp(partyIdOf(table.session, g)), ctl.undo())}>↶ Karte zurücknehmen</button>
-              </div>
-            )}
-            <TipBar tips={tips} />
             {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
             <div className={`handrow ${layoutClass}`}>
-              {announcements.length > 0 && myParty && (
-                <AnnounceBar
-                  mode={prefs.announceMode}
-                  nextOnly={prefs.announceNextOnly}
-                  levels={announcements}
-                  party={myParty}
-                  onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
-                />
-              )}
+              {/* Alle Knöpfe zum Spiel in einer Reihe: So bleibt der Tisch niedrig und die Hand schiebt sich nicht über den Stich. */}
+              <div className={`me-tools${g.phase === 'playing' ? ' playing' : ''}`}>
+                <span className="peek-slot" ref={setPeekSlot} />
+                {canUndo && (
+                  <div className="tipbar">
+                    <button onClick={() => (noteHelp(partyIdOf(table.session, g)), ctl.undo())}>↶ Karte zurücknehmen</button>
+                  </div>
+                )}
+                <TipBar tips={tips} />
+                {announcements.length > 0 && myParty && (
+                  <AnnounceBar
+                    mode={prefs.announceMode}
+                    nextOnly={prefs.announceNextOnly}
+                    levels={announcements}
+                    party={myParty}
+                    onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
+                  />
+                )}
+              </div>
               <div
                 className={`hands ${layoutClass}`}
                 ref={handRef}
