@@ -6,7 +6,7 @@ import { syncErfolge } from '../erfolge-store';
 import { serverBase } from '../error-report';
 import { loadOnline } from '../online-choice';
 import { type OwnedCard, type ProfileList, type ProfileLook, type ProfileViewKind, type PublicProfile, CARDS_MAX, addStats, bestFirst, erfolgOf, showcase } from '../profile';
-import { loadProfile, loadProfiles, ownProfile, ownedCards, profileAccount, setLook, syncProfile } from '../profile-store';
+import { loadProfile, loadProfiles, ownName, ownProfile, ownedCards, profileAccount, setLook, syncProfile } from '../profile-store';
 import type { RecentRound } from '../recent-games';
 import { AUDIENCE_TEXT, Choices, EmblemPick } from './Choices';
 import { Loading, lazyNamed } from '../lazy';
@@ -40,7 +40,7 @@ function ownData(): ProfileData & { look: ProfileLook } {
   const { look, stats, ranks, since } = ownProfile();
   const { data } = initErfolge();
   const cards = ownedCards(data);
-  const name = profileAccount()?.name ?? (loadOnline().name.trim() || 'Du');
+  const name = ownName() || 'Du';
   return { name, since, look, stats: addStats(...stats), ranks, cards, secret: 0, streak: data.best.serie ?? 0, near: nearest(data, cards) };
 }
 

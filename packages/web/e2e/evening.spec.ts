@@ -69,9 +69,9 @@ test('Schlagzeile des Abends als Bild: Vorschau, teilen und speichern', async ({
   const [w, h] = await img.evaluate(async (i: HTMLImageElement) => (await i.decode(), [i.naturalWidth, i.naturalHeight]));
   expect(w).toBe(1080);
   expect(h).toBeGreaterThanOrEqual(1350);
-  // Das Bild geht an andere: Dort steht niemand als „Du“.
-  await expect(img).toHaveAttribute('alt', /\bIch \+7/);
-  await expect(img).not.toHaveAttribute('alt', /\bDu\b/);
+  // Das Bild geht an andere: Dort steht niemand als „Du“ oder „Ich“.
+  await expect(img).toHaveAttribute('alt', /Spieler 1 \+7/);
+  await expect(img).not.toHaveAttribute('alt', /\b(Du|Ich)\b/);
   expect(await dlg.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
 
   await dlg.getByRole('button', { name: 'Bild teilen' }).click();

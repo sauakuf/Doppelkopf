@@ -571,7 +571,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   „Schlagzeile als Bild“ zeichnet daraus ein PNG zum Teilen oder Speichern: Schlagzeile (`src/evening-headline.ts`), Punktekurve, Endstand und
   Titel (`src/headline-image.ts`, `src/components/HeadlineView.tsx`). `eveningStories` sammelt alles Auffällige (Aufholjagd, Zweikampf,
   verspielte Führung, Füchse, Soli …) mit Schwellen passend zur Länge der Partie; gewählt wird nach Gewicht und mit festem Zufall aus dem
-  Punkteverlauf, also für dieselbe Partie immer gleich. Darauf steht nie „Du“, sondern der Name oder „Ich“. Geteilt wird im Browser
+  Punkteverlauf, also für dieselbe Partie immer gleich. Darauf steht nie „Du“, sondern der Name aus dem Spielerkonto
+  oder von „Online spielen“ (`ownName`), sonst „Spieler 1“. Geteilt wird im Browser
   über `navigator.share`, in den Apps über `@capacitor/share`.
 - Blatt des Tages (Zahnrad → „Üben“ → „Blatt des Tages“, `src/daily.ts`, `src/daily-store.ts`, `src/components/Daily.tsx`): ein Spiel am Tag, für alle
   dieselben Karten, derselbe Platz und dieselben Computer („Könner“). Alles folgt aus dem Datum (deutsche Zeit), die Computer rechnen

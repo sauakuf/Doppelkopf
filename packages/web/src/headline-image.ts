@@ -37,9 +37,9 @@ export function fitText(text: string, max: number, width: (s: string) => number)
 }
 
 /** Was auf dem Bild steht, als Text (für Vorlesen und zum Prüfen). */
-export function headlineText(s: SessionState): string {
-  const { title, detail } = eveningHeadline(s);
-  const names = imageNames(s);
+export function headlineText(s: SessionState, myName?: string): string {
+  const { title, detail } = eveningHeadline(s, myName);
+  const names = imageNames(s, myName);
   const titles = eveningTitles(eveningFacts(s));
   return `${title}. ${detail} ${ranking(s).map((p) => `${names[p]} ${formatPoints(s.totals[p]!)}, ${titles[p]!.name}`).join('; ')}.`;
 }
@@ -47,7 +47,7 @@ export function headlineText(s: SessionState): string {
 const ranking = (s: SessionState) => s.players.map((_, p) => p).sort((a, b) => s.totals[b]! - s.totals[a]!);
 
 /** Das fertige PNG. `now` ist der Zeitpunkt des Rundenendes; bis 5 Uhr früh steht der Vortag darauf. */
-export async function headlineImage(s: SessionState, now = new Date()): Promise<File> {
+export async function headlineImage(s: SessionState, myName?: string, now = new Date()): Promise<File> {
   // Ohne geladene Schriften würde das Bild still mit Ersatzschriften gezeichnet.
   await Promise.all(FONTS.map((f) => document.fonts.load(f, 'Äg0').catch(() => [])));
   const canvas = document.createElement('canvas');
@@ -64,8 +64,8 @@ export async function headlineImage(s: SessionState, now = new Date()): Promise<
     g.fillText(t, x, y);
   };
 
-  const { title, detail } = eveningHeadline(s);
-  const names = imageNames(s);
+  const { title, detail } = eveningHeadline(s, myName);
+  const names = imageNames(s, myName);
   const titles = eveningTitles(eveningFacts(s));
   const curve = eveningCurve(s);
   const day = dayOf(now.toISOString());
