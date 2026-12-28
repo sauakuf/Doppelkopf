@@ -208,6 +208,11 @@ const FaceCard = ({ x, y, r, s = 1, d, c, t }: { x: number; y: number; r: number
     <At x={2} y={6} s={0.62}><F d={d} c={c} /></At>
   </g>
 );
+/** Zeichnet `children` nur innerhalb des Vielecks `points`. */
+const Clip = ({ points, children }: { points: string; children: ReactNode }) => {
+  const id = useId();
+  return <><clipPath id={id}><polygon points={points} /></clipPath><g clipPath={`url(#${id})`}>{children}</g></>;
+};
 const Txt = ({ x, y, s, c = INK, children }: { x: number; y: number; s: number; c?: string; children: ReactNode }) => <text x={x} y={y} textAnchor="middle" fontSize={s} fontWeight="700" fill={c}>{children}</text>;
 const Coin = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c={DARK_GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.88} c={GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.62} line={DARK_GOLD} w={r * 0.12} /><Star x={x - r * 0.06} y={y - r * 0.06} r={r * 0.45} c="#ffe9a0" /></>);
 /** Karlchen, der gefangene Kreuz Bube. */
@@ -659,16 +664,14 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   ),
 
   // Blitz mit Götterkranz.
-  // Herz 10 im Kescher.
+  // Eine Herz 10 bohrt sich mit der Ecke in die andere.
   dullenfaenger: () => (
     <>
-      <L d="M128 126L178 184" c={INK} w={15} /><L d="M128 126L178 184" c="#c98b4a" w={9} /><L d="M160 163L178 184" c="#8a4f1a" w={9} />
-      <FaceCard x={84} y={88} r={-14} s={0.86} d={HEART} c="#d0312d" t="10" />
-      <F d="M20 74C16 130 46 174 74 184C104 172 142 142 148 74C120 96 52 98 20 74Z" c="#eaf6ff" o={0.38} />
-      <path d="M30 104L112 158M22 82L132 138M56 91L144 106M50 164L120 90M34 138L88 92M76 180L144 100M28 112L56 90M58 174L142 118" fill="none" stroke="#fff" strokeWidth="2.6" opacity="0.85" />
-      <path d="M20 74C16 130 46 174 74 184C104 172 142 142 148 74" fill="none" stroke="#fff" strokeWidth="4" />
-      <ellipse cx="84" cy="72" rx="65" ry="21" fill="none" stroke={INK} strokeWidth="12" /><ellipse cx="84" cy="72" rx="65" ry="21" fill="none" stroke={GOLD} strokeWidth="7" />
-      <path d="M19 72A65 21 0 0 0 149 72" fill="none" stroke={INK} strokeWidth="12" /><path d="M19 72A65 21 0 0 0 149 72" fill="none" stroke={GOLD} strokeWidth="7" />
+      <FaceCard x={126} y={90} r={52} s={1} d={HEART} c="#d0312d" t="10" />
+      <FaceCard x={72} y={106} r={-8} s={1.05} d={HEART} c="#d0312d" t="10" />
+      <F d="M84 66L92 78 90 88 98 98 92 108 98 120 91 128 92 144 82 130 84 118 78 108 84 96 78 84Z" c={INK} />
+      <Clip points="84.5,-20 240,-20 240,220 84.5,220"><rect x="-36" y="-52" width="72" height="104" rx="8" transform="translate(126 90) rotate(52)" fill={INK} /></Clip>
+      <Clip points="88,-20 240,-20 240,220 88,220"><FaceCard x={126} y={90} r={52} s={1} d={HEART} c="#d0312d" t="10" /></Clip>
     </>
   ),
   // Agent mit Kreuz am Hut.
