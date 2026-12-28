@@ -6,13 +6,12 @@
  */
 import { type BauernAction, type BauernBotLevel, type BauernRules, type BauernSeat, type BauernState, BAUERN_RULES, bauernBotAction, createRng, legalBauernKontra, otherBauernSeat } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
-import type { PushKind } from '../../net/push-texts';
 import type { SeatInfo } from '../../net/take-over';
 import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
 import { fresh } from '../rematch';
 import { type TableExtras, withExtras } from '../table-extras';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, withHuman } from './host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, SeatedHost, savedReady, withHuman } from './host-core';
 import { HIDDEN } from './skat-online';
 import { type BauernTable, BAUERN_GAMES, BAUERN_MORE_GAMES, bauernAct, bauernCanRematch, bauernDelay, bauernFinished, bauernLastCard, bauernNextGame, bauernPlayOn, newBauernTable } from './skat-table';
 
@@ -75,53 +74,69 @@ export function bauernView(t: OnlineBauernTable): OnlineBauernTable {
 }
 
 /** Der Tisch beim Gastgeber oder am Server: nimmt Züge an, vertritt Abwesende und verteilt den Stand. */
-export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
-  constructor(room: HostRoom, table: OnlineBauernTable, clock: HostClock = REAL_CLOCK, ready: number[] = []) {
-    super(room, table, clock, ready);
-    this.changed();
-  }
-
+export class BauernHostCore extends SeatedHost<OnlineBauernTable['players'][number], OnlineBauernTable, BauernAction> {
   /** Gespeicherten Tisch fortsetzen (nach einem Neustart des Servers). */
   static restore(room: HostRoom, saved: SavedBauernCore, clock: HostClock = REAL_CLOCK): BauernHostCore {
     if (!saved?.table?.game || !Array.isArray(saved.table.players)) throw new Error('Unbekannter Bauernskat-Stand');
     return new BauernHostCore(room, saved.table, clock, savedReady(saved.ready));
   }
 
-  act(p: number, a: BauernAction): boolean {
-    const t = this.table;
-    if (!a || typeof a !== 'object' || a.seat !== p || !t.players[p] || t.players[p]!.computer) return false;
-    if (a.type === 'play' && t.kontraWait) return false;
-    try {
-      this.apply(a);
-      return true;
-    } catch {
-      return false;
-    }
+  override act(p: number, a: BauernAction): boolean {
+    return !(a?.type === 'play' && this.table.kontraWait) && super.act(p, a);
   }
 
-  more(p: number, games: number) {
-    const { more } = voteMoreIn(this.moreSession(), p, games, BAUERN_MORE_GAMES);
-    this.set({ ...this.table, more });
+  protected over() {
+    return this.table.game.phase === 'finished';
   }
 
-  protected awaitsReady(game: number): boolean {
-    return this.table.game.phase === 'finished' && !bauernFinished(this.table) && game === this.table.history.length;
+  protected finished() {
+    return bauernFinished(this.table);
   }
 
-  protected players() {
-    return this.table.players;
+  protected no() {
+    return this.table.history.length;
   }
 
-  protected canRematch(): boolean {
+  protected turn() {
+    return this.table.game.turn;
+  }
+
+  protected canRematch() {
     return bauernCanRematch(this.table);
   }
 
-  protected present(): number[] {
-    return this.table.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
+  protected after(a: BauernAction) {
+    const { kontraWait: _, ...t } = { ...this.table, ...bauernAct(this.table, a) };
+    // Nur ein Mensch braucht Bedenkzeit; ein vertretender Computer sagt sein Kontra beim nächsten Zug.
+    const other = otherBauernSeat(a.seat);
+    const wait = a.type === 'declare' && !t.players[other]!.computer && legalBauernKontra(t.game, other).length > 0;
+    return wait ? { ...t, kontraWait: true } : t;
   }
 
-  protected withComputer(p: number, on: boolean): OnlineBauernTable {
-    return { ...this.table, players: this.table.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) };
+  protected next(rematch: boolean) {
+    return { ...fresh(this.table), ...bauernNextGame(this.table, rematch) };
+  }
+
+  protected moreGames() {
+    return BAUERN_MORE_GAMES;
+  }
+
+  protected playOn(t: OnlineBauernTable, games: number) {
+    return { ...t, ...bauernPlayOn(t, games) };
+  }
+
+  /** Was offen liegt, sehen alle gleich, auch Zuschauer. */
+  protected view() {
+    return bauernView(this.table);
+  }
+
+  protected watchView() {
+    return bauernView(this.table);
+  }
+
+  /** Auch wer gerade vertreten wird, soll wissen, dass es weitergeht. */
+  protected override asked() {
+    return true;
   }
 
   /** Computer auf eigene Rechnung gibt es hier nicht; frei ist nur der Platz von jemandem, der gerade vertreten wird. */
@@ -138,43 +153,6 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
     return { ...t, players: withHuman(t.players, p, name), standIns: t.standIns.filter((x) => x !== p) };
   }
 
-  private moreSession() {
-    return { finished: bauernFinished(this.table), players: this.table.players, more: this.table.more };
-  }
-
-  private apply(a: BauernAction) {
-    const { kontraWait: _, ...t } = { ...this.table, ...bauernAct(this.table, a) };
-    // Nur ein Mensch braucht Bedenkzeit; ein vertretender Computer sagt sein Kontra beim nächsten Zug.
-    const other = otherBauernSeat(a.seat);
-    const wait = a.type === 'declare' && !t.players[other]!.computer && legalBauernKontra(t.game, other).length > 0;
-    this.set(wait ? { ...t, kontraWait: true } : t);
-  }
-
-  changed() {
-    if (this.room.dealt(this.table.game.phase === 'finished')) return;
-    const t = this.table;
-    if (t.game.phase === 'finished' && !bauernFinished(t) && this.allReady()) {
-      this.ready = [];
-      return this.set({ ...fresh(t), ...bauernNextGame(t, this.rematchAgreed()) });
-    }
-    if (t.more && moreAgreedIn(this.moreSession(), this.present())) {
-      const { more, ...rest } = t;
-      return this.set({ ...rest, ...bauernPlayOn(rest, more.rounds) });
-    }
-    const view = bauernView(t);
-    this.publish(() => view, this.attention(), () => this.schedule(), () => view);
-  }
-
-  /** Wer gerade gebraucht wird: am Zug, oder nach dem Spiel noch ohne „weiter“. */
-  private attention(): Map<number, PushKind> {
-    const t = this.table;
-    const m = new Map<number, PushKind>();
-    if (t.game.phase === 'finished') {
-      if (!bauernFinished(t)) t.players.forEach((_, p) => !this.ready.includes(p) && m.set(p, 'ready'));
-    } else if (t.game.turn !== null && !t.players[t.game.turn]!.computer) m.set(t.game.turn, 'turn');
-    return m;
-  }
-
   /** Zug eines vertretenden Computers (auch Kontra/Re außer der Reihe). */
   private botMove(): BauernAction | null {
     const t = this.table;
@@ -187,9 +165,7 @@ export class BauernHostCore extends TableHost<OnlineBauernTable, BauernAction> {
     return null;
   }
 
-  /** Jede Änderung am Tisch plant neu, der Wecker gilt also immer für den aktuellen Stand. */
-  private schedule() {
-    this.stop();
+  protected plan() {
     const t = this.table;
     const g = t.game;
     if (g.phase === 'finished') return;

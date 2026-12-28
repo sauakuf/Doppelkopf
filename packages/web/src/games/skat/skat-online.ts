@@ -200,10 +200,6 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
     return super.played().filter((p) => this.table.next.seatPlayers.includes(p));
   }
 
-  protected present(): number[] {
-    return this.table.session.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
-  }
-
   protected withComputer(p: number, on: boolean): OnlineSkatTable {
     const t = this.table;
     return { ...t, session: { ...t.session, players: t.session.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) } };
@@ -221,7 +217,7 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
     return seatsOf(this.table.session.players, this.table.standIns, (p) => this.rewind(p) !== null);
   }
 
-  protected override taken(p: number, name: string): OnlineSkatTable {
+  protected taken(p: number, name: string): OnlineSkatTable {
     const t = this.table;
     const { session, game: g } = t;
     const back = this.rewind(p);

@@ -11,7 +11,7 @@ import type { HostRoom } from '../../net/room';
 import { randomSeed } from '../../table-logic';
 import { newPartyId } from '../party-stats';
 import type { RematchWishes } from '../rematch';
-import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
+import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, withHuman } from '../skat/host-core';
 import { type TableExtras, withExtras } from '../table-extras';
 import { botAction } from './bot';
 import { type Action, type DogState, HIDDEN, type Player, applyAction, createGame, isTeamGame } from './engine';
@@ -120,20 +120,12 @@ export class DogHostCore extends TableHost<OnlineDog, Action> {
     return false;
   }
 
-  protected present(): number[] {
-    return this.players().flatMap((pl, p) => (!pl.computer && this.room.isOnline(p) ? [p] : []));
-  }
-
   protected withComputer(p: number, on: boolean): OnlineDog {
     const seat = this.table.place[p];
     return { ...this.table, players: this.table.players.map((pl, i) => (i === seat ? { ...pl, computer: on } : pl)) };
   }
 
-  protected override seats() {
-    return seatsOf(this.players(), this.table.standIns);
-  }
-
-  protected override taken(p: number, name: string): OnlineDog {
+  protected taken(p: number, name: string): OnlineDog {
     return { ...this.table, players: withHuman(this.table.players, seatOf(this.table, p), name) };
   }
 

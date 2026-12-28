@@ -80,10 +80,6 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
     return canRematch(this.table);
   }
 
-  protected present(): number[] {
-    return this.table.session.players.flatMap((pl, i) => (!pl.computer && this.room.isOnline(i) ? [i] : []));
-  }
-
   protected withComputer(p: number, on: boolean): OnlineSchafkopfTable {
     const { session } = this.table;
     return { ...this.table, session: { ...session, players: session.players.map((pl, i) => (i === p ? { ...pl, computer: on } : pl)) } };
@@ -99,7 +95,7 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
     return seatsOf(this.table.session.players, this.table.standIns, (p) => this.rewind(p) !== null);
   }
 
-  protected override taken(p: number, name: string): OnlineSchafkopfTable {
+  protected taken(p: number, name: string): OnlineSchafkopfTable {
     const { session, game: g } = this.table;
     const back = this.rewind(p);
     return {

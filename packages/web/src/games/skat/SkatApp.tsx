@@ -2,10 +2,11 @@ import { StartPage, useStart } from '../../components/StartPage';
 import { useEffect, useRef, useState } from 'react';
 import { DailyButton } from '../../components/DailyButton';
 import { logSkatErfolge } from '../../erfolge-log';
+import { GameFrame } from '../GameFrame';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
 import { SwitchGameButton } from './GamePicker';
-import { GearMenu, type MenuParts, MuteButton } from '../../components/HeaderTools';
+import type { MenuParts } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { BauernScreen } from './BauernScreen';
 import { NORMAL_FORMAT, formatOf } from '@doppelkopf/skat-engine';
@@ -81,8 +82,6 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
         {helpOpen && <ReizHilfe format={NORMAL_FORMAT} deck={deck} onClose={() => setHelpOpen(false)} />}
       </Loading>
     );
-  const title = game === 'skat' ? 'Skat' : 'Bauernskat';
-
   const menu: MenuParts = {
     top: <button onClick={() => setSetupOpen(true)}>{game === 'skat' ? 'Neue Liste' : 'Neue Partie'}</button>,
     onOnline,
@@ -98,11 +97,10 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
     help: game === 'skat' && skat && <button onClick={() => setHelpOpen(true)}>Reizhilfe</button>,
   };
   return (
-    <div className="app skat-app" data-cards={prefs.cardSize}>
-      <header className="bar">
-        <h1>{title}</h1>
-        <div className="info" />
-        <div className="tools">
+    <GameFrame
+      game={game}
+      tools={
+        <>
           <SwitchGameButton to="doppelkopf" onClick={onSwitch} />
           {game === 'skat' && skat && (
             <button onClick={() => setSheetOpen(true)} title="Spielliste nach Seeger-Fabian">
@@ -110,10 +108,10 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
             </button>
           )}
           {!start.open && pauseButton}
-          <MuteButton />
-          <GearMenu {...menu} />
-        </div>
-      </header>
+        </>
+      }
+      menu={menu}
+    >
       {start.open && <StartPage table={current && (finished ? 'beendet' : 'offen')} menu={menu} />}
       {game === 'skat' && skat && !start.open && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
       {game === 'bauernskat' && bauern && !start.open && <BauernScreen tips={prefs.tips} table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
@@ -142,6 +140,6 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
       {statsOpen && <SkatStats onClose={() => setStatsOpen(false)} running={!!skat && !skat.session.finished} />}
       {helpOpen && skat && <ReizHilfe format={formatOf(skat.game)} deck={deck} onClose={() => setHelpOpen(false)} />}
       {sheetOpen && skat && <ScoreSheet session={skat.session} deck={deck} onClose={() => setSheetOpen(false)} />}
-    </div>
+    </GameFrame>
   );
 }
