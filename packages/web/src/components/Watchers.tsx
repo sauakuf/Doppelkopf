@@ -64,7 +64,7 @@ export function LookPicker({ players, out, look, onLook }: { players: readonly {
   );
 }
 
-/** Alles zum Zuschauen für einen Online-Tisch (Schafkopf, Mau-Mau, Stiche ansagen, Schwimmen, Rommé, Dog). */
+/** Alles zum Zuschauen für einen Online-Tisch (alle Spiele neben Doppelkopf). */
 export interface WatchProps {
   info: WatchInfo;
   /** Punkt im Zahnrad-Menü für den, der den Tisch eröffnet hat. */
@@ -81,7 +81,7 @@ export function hostWatch(room: HostRoom): WatchProps {
 }
 
 /** Bei Mitspielern und Zuschauern. */
-export function clientWatch(s: Extract<OnlineSession, { kind: 'client' }>, st: ClientStatus & { player: number }, players: readonly { name: string }[]): WatchProps {
+export function clientWatch(s: Extract<OnlineSession, { kind: 'client' }>, st: ClientStatus & { player: number }, players: readonly { name: string }[], /** Wer in diesem Spiel aussetzt. */ out: readonly number[] = []): WatchProps {
   const info = st.watch;
   if (st.player >= 0) return { info, menu: (s.secret || st.secret) && st.player === 0 && <WatchAllowedButton info={info} onChange={(on) => s.link.send({ t: 'watching', on })} /> };
   const look = st.look ?? 'all';
@@ -89,7 +89,7 @@ export function clientWatch(s: Extract<OnlineSession, { kind: 'client' }>, st: C
     if (s.watch) s.watch.look = l;
     s.link.send({ t: 'look', look: l });
   };
-  return { info, look, lookPicker: <LookPicker players={players} out={[]} look={look} onLook={onLook} /> };
+  return { info, look, lookPicker: <LookPicker players={players} out={out} look={look} onLook={onLook} /> };
 }
 
 /** Wer unten am Tisch sitzt: man selbst, bei Zuschauern (`me` -1) der, dem sie zusehen. */
