@@ -100,6 +100,8 @@ test('Beim Anlegen des Kontos freigegebenes Profil eines Freundes ansehen, bis e
   await expect(code.getByRole('button', { name: 'Teilen' })).toBeVisible();
   await fits(till.page);
   await shot(till.page, 'konto-code');
+  await expect(code.getByRole('button', { name: 'Weiter' })).toBeDisabled();
+  await code.getByLabel('Ich habe den Code gesichert').check();
   await code.getByRole('button', { name: 'Weiter' }).click();
   const more = till.page.getByRole('group', { name: 'Noch etwas einrichten?' });
   await expect(more.getByLabel('Dieselben Einstellungen auf allen Geräten')).toBeChecked();

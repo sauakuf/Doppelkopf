@@ -187,6 +187,7 @@ describe('Gerät ohne Code', () => {
     expect(box.textContent).toContain('Dein alter Code gilt nicht mehr');
     expect(loadAccount()).toMatchObject({ id: 'K1', secret: 'ABCD-EFGH-JKLM-NPQR' });
     expect(localStorage.getItem('doppelkopf.neuer-code.v1')).toBeNull();
+    await act(async () => document.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
     await press('Weiter');
     expect(onDone).toHaveBeenCalledOnce();
   });

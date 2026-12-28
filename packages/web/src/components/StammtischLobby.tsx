@@ -1,5 +1,5 @@
 /** Warteraum am Stammtisch: Wer ist da, welches Spiel und welche Hausregeln gelten, Änderungen per Abstimmung, Start. */
-import { type ComponentType, useEffect, useState } from 'react';
+import { type ComponentType, useContext, useEffect, useMemo, useState } from 'react';
 import { type Account, liga, loadAccount } from '../account';
 import { rulesSummary, sanitizeRules } from '../rules';
 import { CARD_GAMES, type StammtischProposal, type StammtischView, type TableGame, type TableSetup, type ToHost, type WatchInfo } from '../net/protocol';
@@ -9,7 +9,9 @@ import { type RuleSetEntry, matchingSet, useRuleSets } from '../rule-sets';
 import { tableLink } from '../table-link';
 import { friendsServer } from '../friends';
 import { Crest } from './Crest';
+import { askAccountDue } from '../konto-frage';
 import { Dialog } from './Dialog';
+import { AskAccount } from './KontoFrage';
 import { Select } from './Field';
 import { FriendsDialog } from './Friends';
 import { LEVEL_LABEL } from './Setup';
@@ -93,7 +95,8 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
   const link = tableLink(s.code, s.cfg);
   const friendsAt = friendsServer(s.cfg);
   const [inviting, setInviting] = useState(false);
-  const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
+  // Als Gast kann man sich hier im Warteraum anmelden.
+  const account = useMemo<Account | null>(() => loadAccount(s.cfg.serverUrl), [s.cfg.serverUrl, s.cfg.account]);
   const [open, setOpen] = useState<'tag' | 'rekorde' | null>(null);
   const [styling, setStyling] = useState(false);
   const mySets = useRuleSets(view.game);
@@ -149,7 +152,7 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
             <button onClick={() => setStyling(true)}>Aussehen</button>
           </div>
         )}
-        {me >= 0 && !member && (view.closed ? <p className="small">Du bist als Gast hier. Der Stammtisch ist geschlossen, neue Mitglieder kommen gerade nicht dazu.</p> : <BecomeMember s={s} />)}
+        {me >= 0 && !member && (view.closed ? <p className="small">Du bist als Gast hier. Der Stammtisch ist geschlossen, neue Mitglieder kommen gerade nicht dazu.</p> : <BecomeMember s={s} name={view.name} />)}
         <h3 className="sub">Spiel und Hausregeln</h3>
         <p>
           <b>{tableGameName(view.game)}</b>
@@ -251,10 +254,23 @@ export function StammtischLobby({ s, view, names, me, watch, reconnecting, lobbi
 export const stammtischInvite = (name: string, code: string, link: string | null): string => `Komm an unseren Stammtisch „${name}“! ${link ? `${link}\nDer Link gilt immer. ` : ''}Der Code ist ${code}.`;
 
 /** Gast mit Spielerkonto: Mitglied werden. Der Code des Tisches ist der Einladungscode der Gruppe. */
-function BecomeMember({ s }: { s: ClientSession }) {
-  const [account] = useState<Account | null>(() => loadAccount(s.cfg.serverUrl));
+function BecomeMember({ s, name }: { s: ClientSession; name: string }) {
+  const account = loadAccount(s.cfg.serverUrl);
+  const guest = !account || !s.cfg.account;
+  const ask = useContext(AskAccount);
+  useEffect(() => {
+    if (!guest || !ask || !askAccountDue()) return;
+    ask('frage', name);
+    return () => ask(null);
+  }, [guest, ask]);
   const [error, setError] = useState('');
-  if (!account || !s.cfg.account) return <p className="small">Du bist als Gast hier. Mit einem Spielerkonto wirst du Mitglied: im Zahnrad unter „Stammtische“ anlegen und dort den Code eingeben.</p>;
+  if (guest)
+    return (
+      <div className="row">
+        <span className="small">Du bist als Gast hier. Mit einem Spielerkonto wirst du Mitglied.</span>
+        {ask && <button onClick={() => ask('anlegen', name)}>Konto anlegen</button>}
+      </div>
+    );
   const join = () =>
     liga(account.server, 'gruppe-beitreten', { secret: account.secret, code: s.code })
       // Der Tisch prüft beim erneuten Abgleich, ob man jetzt dazugehört.

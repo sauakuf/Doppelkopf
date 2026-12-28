@@ -6,7 +6,15 @@ import { PrefsCtx } from './prefs-context';
 import { type EventSounds, intensityOf, playAnnounceSound, playDeclaredSound, playReminderSound, playSound } from './notify';
 import { SOLO_LABEL, announcementLabel } from './labels';
 
+import { noteOnlineFinished } from './konto-frage';
 import { nameOf } from './table-info';
+
+/** Merkt sich eine zu Ende gespielte Online-Partie, siehe konto-frage.ts. */
+export function useNoteFinished(finished: boolean): void {
+  useEffect(() => {
+    if (finished) noteOnlineFinished();
+  }, [finished]);
+}
 
 const FINDING_WIN = { erster: 'den ersten fremden Stich', fehl: 'den ersten Fehlstich', trumpf: 'den ersten Trumpfstich' } as const;
 

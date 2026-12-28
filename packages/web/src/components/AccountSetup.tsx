@@ -14,15 +14,19 @@ import { CodePending, CodeRequest } from './NewCode';
 import { PushSettings, SyncSettings } from './SettingsParts';
 import { TextShareButton } from './Share';
 
-/** `intro`: Erklärung, wenn es nicht um die Rangliste geht. `onDone` kommt nach dem Anmelden, bei neuen Konten nach der letzten Seite. `emblem` false: Das Wappen wählt man schon daneben. */
-export function AccountSetup({ serverUrl, suggestedName, onDone, intro, emblem = true }: { serverUrl: string; suggestedName: string; onDone: (a: Account) => void; intro?: string; emblem?: boolean }) {
+/** `intro`: Erklärung, wenn es nicht um die Rangliste geht. `onDone` kommt nach dem Anmelden, bei neuen Konten nach der letzten Seite. `emblem` false: Das Wappen wählt man schon daneben. `invite` false: nicht nach dem Code eines Stammtischs fragen. `onCreated`: Das Konto gibt es, die Seiten danach kommen noch. */
+export function AccountSetup({ serverUrl, suggestedName, onDone, intro, emblem = true, invite = true, onCreated }: { serverUrl: string; suggestedName: string; onDone: (a: Account) => void; intro?: string; emblem?: boolean; invite?: boolean; onCreated?: () => void }) {
   const [fresh, setFresh] = useState<Account | null>(null);
   /** Kein neues Konto, sondern ein neuer Code für ein altes. */
   const [renewed, setRenewed] = useState(false);
   const [page, setPage] = useState<'code' | 'mehr'>('code');
-  if (!fresh) return <Start serverUrl={serverUrl} suggestedName={suggestedName} onLogin={onDone} onCreated={setFresh} onRenewed={(a) => (setRenewed(true), setFresh(a))} intro={intro} pickEmblem={emblem} />;
+  const begin = (a: Account) => {
+    setFresh(a);
+    onCreated?.();
+  };
+  if (!fresh) return <Start serverUrl={serverUrl} suggestedName={suggestedName} onLogin={onDone} onCreated={begin} onRenewed={(a) => (setRenewed(true), begin(a))} intro={intro} pickEmblem={emblem} />;
   if (page === 'code') return <SaveCode key="code" account={fresh} renewed={renewed} onNext={() => (renewed ? onDone(fresh) : setPage('mehr'))} />;
-  return <Extras key="mehr" account={fresh} onDone={() => onDone(fresh)} />;
+  return <Extras key="mehr" account={fresh} invite={invite} onDone={() => onDone(fresh)} />;
 }
 
 /** Profil und Einstellungen gibt es nur auf dem Server dieser App. */
@@ -131,6 +135,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
 
 function SaveCode({ account, renewed, onNext }: { account: Account; renewed: boolean; onNext: () => void }) {
   const [copied, setCopied] = useFlash(2500);
+  const [safe, setSafe] = useState(false);
   const copy = () =>
     navigator.clipboard
       ? navigator.clipboard.writeText(account.secret).then(
@@ -141,16 +146,22 @@ function SaveCode({ account, renewed, onNext }: { account: Account; renewed: boo
   return (
     <Page title="Sichere deinen Anmeldecode">
       <p>
-        {renewed ? `Du bist wieder als „${account.name}“ angemeldet. Dein alter Code gilt nicht mehr.` : `Dein Konto „${account.name}“ ist angelegt.`} Ein Passwort gibt es nicht: Nur mit diesem Code kommst du auf einem anderen Gerät hinein, oder wenn die App hier gelöscht wird.
+        {renewed ? `Du bist wieder als „${account.name}“ angemeldet. Dein alter Code gilt nicht mehr.` : `Dein Konto „${account.name}“ ist angelegt.`}
+      </p>
+      <p className="account-warn">
+        <b>Ohne diesen Code kommst du nicht mehr in dein Konto</b>, wenn du das Gerät wechselst, die App löschst oder die Browserdaten leerst. Es gibt kein Passwort, und wir können dir den Code nicht zuschicken.
       </p>
       <code className="account-code">{account.secret}</code>
       <div className="row">
-        <button onClick={() => void copy()}>{copied ?? 'Kopieren'}</button>
+        <button className="primary" onClick={() => void copy()}>{copied ?? 'Kopieren'}</button>
         <TextShareButton title="Anmeldecode" label="Teilen" text={() => `Mein Anmeldecode für „${account.name}“: ${account.secret}\nAuf einem anderen Gerät anmelden: ${loginLink(account)}`} />
       </div>
-      <p className="small">Schick ihn nur dir selbst: Wer ihn kennt, spielt unter deinem Namen. Du findest ihn später unter Statistik → Rangliste → Online.</p>
+      <p className="small">Speichere ihn zum Beispiel in deinen Notizen oder im Passwortmanager, oder schick ihn dir selbst. Gib ihn niemandem: Wer ihn kennt, spielt unter deinem Namen. Solange du hier angemeldet bist, steht er auch unter Statistik → Rangliste → Online.</p>
+      <label className="check">
+        <input type="checkbox" checked={safe} onChange={(e) => setSafe(e.target.checked)} /> Ich habe den Code gesichert
+      </label>
       <div className="row end">
-        <button className="primary" onClick={onNext}>
+        <button className="primary" disabled={!safe} onClick={onNext}>
           Weiter
         </button>
       </div>
@@ -159,7 +170,7 @@ function SaveCode({ account, renewed, onNext }: { account: Account; renewed: boo
 }
 
 /** Alles hier geht auch später in den Einstellungen und unter „Stammtische“. */
-function Extras({ account, onDone }: { account: Account; onDone: () => void }) {
+function Extras({ account, invite, onDone }: { account: Account; invite: boolean; onDone: () => void }) {
   const [code, setCode] = useState('');
   const [joined, setJoined] = useState('');
   const [error, setError] = useState('');
@@ -184,17 +195,21 @@ function Extras({ account, onDone }: { account: Account; onDone: () => void }) {
       )}
       <h3 className="sub">Benachrichtigungen</h3>
       <PushSettings />
-      <h3 className="sub">Einladungscode eines Stammtischs</h3>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void join();
-        }}
-      >
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Code" maxLength={8} aria-label="Einladungscode" autoCapitalize="characters" />
-        <button disabled={code.trim().length < 6}>Beitreten</button>
-      </form>
+      {invite && (
+        <>
+          <h3 className="sub">Einladungscode eines Stammtischs</h3>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void join();
+            }}
+          >
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Code" maxLength={8} aria-label="Einladungscode" autoCapitalize="characters" />
+            <button disabled={code.trim().length < 6}>Beitreten</button>
+          </form>
+        </>
+      )}
       {joined && (
         <p className="small" role="status">
           Du bist jetzt im Stammtisch „{joined}“.

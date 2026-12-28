@@ -13,6 +13,11 @@ export interface LiveLink extends Link {
    * Antwort, wird die Verbindung neu aufgebaut. Liefert, ob ein frischer Stand angekommen ist.
    */
   refresh(): Promise<boolean>;
+  /**
+   * Neue Verbindung statt der alten, z. B. weil man sich inzwischen angemeldet hat. Der Tisch erkennt uns, tauscht die
+   * Verbindung und schließt die alte selbst; der Platz bleibt. Klappt es nicht, läuft die alte weiter.
+   */
+  renew(): Promise<void>;
 }
 
 export interface ReconnectOptions {
@@ -191,6 +196,17 @@ export function reconnecting(first: Link, reopen: () => Promise<Link>, hello: un
       else finish();
     },
     retryNow,
+    renew: async () => {
+      // Ohne Verbindung wird ohnehin gerade neu verbunden.
+      const old = cur;
+      if (!old || done) return;
+      const l = await reopen().catch(() => null);
+      if (!l) return;
+      if (done || byUser || cur !== old) return l.close();
+      stopCheck();
+      use(l);
+      l.send(greet());
+    },
     refresh: () =>
       new Promise<boolean>((resolve) => {
         if (done) return resolve(false);

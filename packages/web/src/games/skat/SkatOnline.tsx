@@ -16,7 +16,7 @@ import type { ClientStatus } from '../../net/useClientGame';
 import { LookPicker, WatchAllowed, WatchAllowedButton, WatchersNote } from '../../components/Watchers';
 import type { Look, ToHost, WatchInfo } from '../../net/protocol';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
-import { useLobbySound } from '../../hooks';
+import { useLobbySound, useNoteFinished } from '../../hooks';
 import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { ReizHilfe } from './ReizHilfe';
@@ -41,6 +41,7 @@ function useRecordList(t: OnlineSkatTable, me: number, code: string) {
   useEffect(() => {
     if (t.session.finished && me >= 0) recordSkatList(t.session, me, t.levels, true, `online:${code}:${listId(t.session)}`);
   }, [t.session.finished]);
+  useNoteFinished(t.session.finished && me >= 0);
 }
 
 const FRAME_GAME = { Skat: 'skat', Bauernskat: 'bauernskat', 'Mau-Mau': 'maumau', Rommé: 'romme' } as const;

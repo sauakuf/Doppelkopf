@@ -15,7 +15,7 @@ import { MoveTimeField, MoveTimeNote, TipsCheck } from '../../components/TableEx
 import { PlayOn } from '../../components/PlayOn';
 import { reloadAsHost } from '../../components/ReloadCards';
 import { useHostRoom, useHostUpdates } from '../../net/useHostRoom';
-import { useLobbySound } from '../../hooks';
+import { useLobbySound, useNoteFinished } from '../../hooks';
 import type { ToHost, WatchInfo } from '../../net/protocol';
 import type { ClientStatus } from '../../net/useClientGame';
 import { type TableExtras, extrasFrom, extrasMessage } from '../table-extras';
@@ -23,7 +23,7 @@ import { BauernBoard, type BauernBoardProps } from './BauernScreen';
 import { SkatOnlineFrame } from './SkatOnline';
 import { BauernGamesField, BauernRulesEditor, loadBauernSetup } from './SkatSetup';
 import { BAUERN_PLAYERS, BauernHostCore, type OnlineBauernTable, newOnlineBauernTable, sanitizeBauernGames, sanitizeBauernRules } from './bauern-online';
-import { BAUERN_MORE_GAMES, bauernCanRematch } from './skat-table';
+import { BAUERN_MORE_GAMES, bauernCanRematch, bauernFinished } from './skat-table';
 import { TEMPO_FACTOR, useSkatPrefs } from './skat-prefs';
 
 type HostSession = Extract<OnlineSession, { kind: 'host' }>;
@@ -130,6 +130,7 @@ function BauernHostGame({ s, core, netError, onLeave }: { s: HostSession; core: 
   useHostUpdates(core, s.room);
   core.tempo = TEMPO_FACTOR[prefs.tempo];
   const t = core.table;
+  useNoteFinished(bauernFinished(t));
   const gone = s.room.isOnline(1) ? [] : [1];
   const watch = hostWatch(s.room);
   return (
@@ -155,6 +156,7 @@ export function BauernClientGame({ s, st, onLeave }: { s: ClientSession; st: Cli
   const [prefs] = useSkatPrefs();
   const t = st.skat as OnlineBauernTable;
   const watching = st.player < 0;
+  useNoteFinished(!watching && bauernFinished(t));
   const me = (watching ? 0 : st.player) as BauernSeat;
   const other = otherBauernSeat(me);
   const send = (m: ToHost) => s.link.send(m);

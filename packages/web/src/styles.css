@@ -981,6 +981,7 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .league-setup .check input { flex: none; }
 .league-setup:focus { outline: none; }
 .league-setup .pf-pick { max-height: 230px; padding: 4px; overflow-y: auto; }
+.account-warn { padding: 10px 12px; border: 2px solid #b8432c; border-radius: 10px; }
 .account-code { display: block; padding: 14px 8px; border: 2px dashed currentColor; border-radius: 10px; font-size: clamp(1.125rem, 5.6vw, 1.625rem); font-weight: 700; letter-spacing: 0.04em; text-align: center; overflow-wrap: anywhere; user-select: all; }
 .league-head { justify-content: space-between; }
 .league-code { background: rgba(0, 0, 0, 0.04); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }

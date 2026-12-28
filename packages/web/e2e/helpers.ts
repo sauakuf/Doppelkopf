@@ -7,6 +7,8 @@ export async function freshStart(page: Page, prefs: Record<string, unknown> = {}
       if (!sessionStorage.getItem('e2e-init')) {
         localStorage.clear();
         localStorage.setItem('doppelkopf.prefs.v1', JSON.stringify({ animate: false, blockSeconds: 0, reportDelaySec: 0, ...p }));
+        // Der Vorschlag für ein Konto stünde sonst jedem Gast im Weg; wer ihn prüft, setzt den Eintrag auf null.
+        localStorage.setItem('doppelkopf.kontofrage.v1', '"nie"');
         for (const [k, v] of Object.entries(st)) localStorage.setItem(k, v);
         sessionStorage.setItem('e2e-init', '1');
       }
@@ -87,7 +89,10 @@ export async function playSkat(page: Page, done: () => Promise<boolean>, maxStep
 
 /** Im offenen Dialog ein Spielerkonto anlegen und die Seiten danach überspringen. */
 export async function createAccount(p: Page) {
-  await p.getByRole('button', { name: 'Konto anlegen' }).click();
-  await p.getByRole('group', { name: 'Sichere deinen Anmeldecode' }).getByRole('button', { name: 'Weiter' }).click();
+  // Im Warteraum des Stammtischs steht darunter noch derselbe Knopf.
+  await p.getByRole('button', { name: 'Konto anlegen' }).last().click();
+  const code = p.getByRole('group', { name: 'Sichere deinen Anmeldecode' });
+  await code.getByLabel('Ich habe den Code gesichert').check();
+  await code.getByRole('button', { name: 'Weiter' }).click();
   await p.getByRole('button', { name: 'Einrichtung abschließen' }).click();
 }

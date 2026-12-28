@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { Select } from '../components/Field';
 import { logPartyErfolge } from '../erfolge-log';
+import { noteOnlineFinished } from '../konto-frage';
 import { percent, shortDateTime } from '../format';
 import { ME, type Party, type StatGame, type Tally, loadParties, recordParty, sumParties } from './party-stats';
 
@@ -25,6 +26,7 @@ export function usePartyStats(game: StatGame, party: Party | null, online: boole
     if (party) {
       logPartyErfolge(party, first.current, online);
       recordParty(game, party, online);
+      if (online && party.done) noteOnlineFinished();
     }
     first.current = false;
   }, [game, online, party?.id, party?.games, party?.done]);
