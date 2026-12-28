@@ -17,22 +17,31 @@ async function besideMute(page: Page) {
   expect(mute.x - pause.x - pause.width).toBeLessThan(20);
 }
 
-/** Aus der Pause in die Einstellungen und zurück: Danach ist immer noch Pause. */
-async function settingsInPause(page: Page, name: string) {
+/** In der Pause geht das Zahnrad-Menü wie ohne laufendes Spiel. Nach jedem Dialog ist immer noch Pause. */
+async function menuInPause(page: Page, name: string) {
   const pause = page.getByRole('dialog', { name: 'Pause' });
+  const gear = page.getByLabel('Menü und Einstellungen');
   const settings = page.getByRole('dialog', { name: 'Einstellungen' });
-  await pause.getByRole('button', { name: 'Einstellungen' }).click();
-  await expect(settings).toBeVisible();
-  await expect(pause).toBeHidden();
-  await shot(page, `${name}-pause-einstellungen`);
+  await gear.click();
+  await page.locator('.gear-pop').getByRole('button', { name: 'Mein Profil' }).click();
+  await shot(page, `${name}-pause-menue`);
+  await page.getByRole('button', { name: 'Profil ansehen' }).click();
+  await page.getByRole('dialog', { name: 'Mein Profil' }).getByRole('button', { name: 'Schließen' }).click();
+  await expect(pause).toBeVisible();
+  await gear.click();
+  await page.locator('.gear-pop').getByRole('button', { name: 'Einstellungen', exact: true }).click();
   await settings.getByRole('button', { name: 'Fertig' }).click();
   await expect(settings).toBeHidden();
   await expect(pause).toBeVisible();
-  // Escape schließt nur die Einstellungen, nicht auch die Pause.
-  await pause.getByRole('button', { name: 'Einstellungen' }).click();
+  // Escape schließt erst die Einstellungen, dann das Menü, nicht gleich die Pause.
+  await gear.click();
+  await page.locator('.gear-pop').getByRole('button', { name: 'Einstellungen', exact: true }).click();
   await expect(settings).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
+  await gear.click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.gear-pop')).toBeHidden();
   await expect(pause).toBeVisible();
 }
 
@@ -48,7 +57,7 @@ async function pauseHolds(page: Page, name: string) {
   await page.waitForTimeout(6500);
   expect(await saved(page)).toBe(before);
   await shot(page, `${name}-pause`);
-  await settingsInPause(page, name);
+  await menuInPause(page, name);
   expect(await saved(page)).toBe(before);
   await dialog.getByRole('button', { name: 'Weiterspielen' }).click();
   await expect(dialog).toBeHidden();
@@ -89,7 +98,7 @@ for (const [game, seen, key] of GAMES)
       expect(await table()).toBe(before);
       if (i === 0) {
         await shot(page, `${game}-pause`);
-        await settingsInPause(page, game);
+        await menuInPause(page, game);
         expect(await table()).toBe(before);
       }
       await page.getByRole('dialog', { name: 'Pause' }).getByRole('button', { name: 'Weiterspielen' }).click();
@@ -101,9 +110,28 @@ for (const [game, seen, key] of GAMES)
     throw new Error('Nie war ein Computer zuerst dran');
   });
 
-test('Aus der Pause in die Einstellungen: Dog', async ({ page }) => {
+test('Zahnrad-Menü in der Pause: Dog', async ({ page }) => {
   await freshStart(page, {}, { 'doppelkopf.game.v1': 'dog', 'dog.rules.v1': '1' });
   await page.getByRole('button', { name: /^(Austeilen|Mischen und geben|Partie beginnen)$/ }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await settingsInPause(page, 'dog');
+  await menuInPause(page, 'dog');
+});
+
+test('Neues Spiel aus der Pause heraus: Danach ist keine Pause mehr', async ({ page }) => {
+  await freshStart(page);
+  const pause = page.getByRole('dialog', { name: 'Pause' });
+  const button = page.getByRole('button', { name: 'Pause', exact: true });
+  await button.click();
+  await expect(pause).toBeVisible();
+  // Der Tisch ist gesperrt, die Kopfzeile nicht.
+  await expect(page.locator('main.layout')).toHaveAttribute('inert', '');
+  await button.click();
+  await expect(pause).toBeHidden();
+  await expect(page.locator('main.layout')).not.toHaveAttribute('inert');
+  await button.click();
+  await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Neues Spiel' }).click();
+  await page.getByRole('dialog', { name: 'Neues Spiel' }).getByRole('button', { name: /^(Austeilen|Mischen und geben)$/ }).click();
+  await expect(pause).toBeHidden();
+  await expect(page.locator('main.layout')).not.toHaveAttribute('inert');
 });

@@ -186,6 +186,9 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .minus { color: var(--bad); }
 
 .scrim { position: fixed; inset: 0; background: rgba(4, 16, 9, 0.6); display: grid; place-items: center; padding: 16px; z-index: 50; }
+/* Pause: verdeckt nur den Tisch. Die Kopfzeile bleibt darüber und oben im Bild, Dialoge aus dem Zahnrad-Menü liegen über beidem. */
+.scrim.break { z-index: 48; }
+.bar.on-break { position: sticky; top: 0; z-index: 49; background: linear-gradient(var(--panel-soft), var(--panel-soft)), var(--page); }
 .dialog { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--paper); color: var(--paper-ink); border-radius: 16px; padding: 20px 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
 .dialog.wide { width: min(560px, 100%); }
 .dialog h2 { margin: 0 0 8px; font: 700 2rem/1.05 'Alegreya SC', Georgia, serif; }

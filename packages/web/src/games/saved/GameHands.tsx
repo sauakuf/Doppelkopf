@@ -3,7 +3,7 @@
  * Vergleich mit damals. Was je Spiel verschieden ist, steht in seinem `HandTable`.
  */
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { MuteButton } from '../../components/HeaderTools';
+import { GearMenu, MuteButton } from '../../components/HeaderTools';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { usePause } from '../../components/Pause';
 import { Dialog } from '../../components/Dialog';
@@ -49,7 +49,7 @@ export function GameHands<T, A>({ game, onExit }: { game: HandTable<T, A>; onExi
   const [view, setView] = useState<View>({ at: 'liste' });
   const [{ cardSize, deck }] = useSkatPrefs();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { paused: onBreak, pauseButton } = usePause({ open: settingsOpen, show: () => setSettingsOpen(true) });
+  const { paused: onBreak, pauseButton } = usePause();
   const { kind } = game;
   const load = useCallback(async () => {
     const { hands, error } = await listHands<GameHand, GameHandSummary>(kind, summarizeHand);
@@ -66,11 +66,12 @@ export function GameHands<T, A>({ game, onExit }: { game: HandTable<T, A>; onExi
           <button onClick={onExit}>Zurück zum Tisch</button>
           {view.at === 'spiel' && pauseButton}
           <MuteButton />
+          <GearMenu onSettings={() => setSettingsOpen(true)} />
         </div>
       </header>
       {view.at === 'liste' && <HandList load={load} open={loadHand<GameHand>} onExit={onExit} onOpen={(at, hand) => setView({ at, hand })} onReplay={(hand) => setView({ at: 'ansehen', hand })} />}
       {view.at === 'ansehen' && <WatchHand hand={view.hand} deck={deck} onClose={onList} />}
-      {view.at === 'spiel' && <PlayHand game={game} hand={view.hand} deck={deck} onBreak={onBreak} onList={onList} onDone={(hand) => setView({ at: 'vergleich', hand })} />}
+      {view.at === 'spiel' && <PlayHand game={game} hand={view.hand} deck={deck} onBreak={onBreak || settingsOpen} onList={onList} onDone={(hand) => setView({ at: 'vergleich', hand })} />}
       {view.at === 'vergleich' && <Compare game={game} hand={view.hand} deck={deck} onList={onList} onPlay={() => setView({ at: 'spiel', hand: view.hand })} />}
       {settingsOpen && <GameSettingsDialog game={kind} onClose={() => setSettingsOpen(false)} />}
     </div>

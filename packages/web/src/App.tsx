@@ -152,12 +152,17 @@ export default function App() {
   const dialogs = overGame || setupOpen || offerOpen || learnOpen || shareOpen || !!link;
   const OtherApp = game === 'doppelkopf' ? null : GAME_APPS[game];
   const OtherHost = online?.kind === 'host' && online.game ? GAME_HOSTS[online.game] : null;
-  const { paused: onBreak, pauseButton } = usePause();
+  const { paused: onBreak, resume, pauseButton } = usePause();
   const local = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
     reveal: prefs.notifyVisual,
     paused: dialogs || onBreak || resting || !!inTutorial || !!daily || inHands || inPractice || !!online || game !== 'doppelkopf',
   });
+  // Aus der Pause heraus aufgehört: Der Endstand soll nicht erst nach dem Weiterspielen kommen.
+  const over = !!local.table.session.finished;
+  useEffect(() => {
+    if (over) resume();
+  }, [over]);
   const ctl = {
     ...local,
     changeLevel: (player: number, level: BotLevel) => {
@@ -271,6 +276,7 @@ export default function App() {
             setGame(g);
             saveGameChoice(g);
             playAgain();
+            resume();
             setPickerOpen(false);
           }}
         />
@@ -349,6 +355,7 @@ export default function App() {
             abandonRound(ctl.table);
             ctl.replace(tableFromShared(g, mode));
             playAgain();
+            resume();
             setShareOpen(false);
           }}
         />
@@ -360,6 +367,7 @@ export default function App() {
             abandonRound(ctl.table);
             ctl.restart(n, r, o);
             playAgain();
+            resume();
             setSetupOpen(false);
           }}
         />

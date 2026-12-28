@@ -38,7 +38,7 @@ export function useLocalGame(game: Exclude<CardGame, 'skat' | 'bauernskat'>, { p
   const [open, setOpen] = useState<OpenDialog | null>(() => (skipRules || seenBefore(seenKey) ? null : 'rules'));
   const [inHands, setInHands] = useState(false);
   const [practice, setPractice] = useState(false);
-  const { paused: onBreak, pauseButton } = usePause({ open: open === 'settings', show: () => setOpen('settings') });
+  const { paused: onBreak, resume, pauseButton } = usePause();
   const covered = paused || onBreak || open !== null;
   const waiting = covered || inHands || practice || start.open;
   return {
@@ -55,7 +55,12 @@ export function useLocalGame(game: Exclude<CardGame, 'skat' | 'bauernskat'>, { p
     inHands,
     setInHands,
     practice,
-    setPractice,
+    setPractice: (on: boolean) => {
+      // Ein Übungsspiel beginnt nicht mit der Pause vom Tisch.
+      if (on) resume();
+      setPractice(on);
+    },
+    resume,
     pauseButton,
     /** Etwas liegt über dem Tisch oder das Spiel ist angehalten. */
     covered,
@@ -159,6 +164,7 @@ export function LocalFrame<O>({
           }}
           onStart={(o) => {
             onStart(o);
+            l.resume();
             start.hide();
             close();
           }}

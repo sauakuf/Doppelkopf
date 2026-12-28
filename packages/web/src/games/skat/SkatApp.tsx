@@ -84,7 +84,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
     setSetupOpen(false);
     if (!current) start.show();
   };
-  const { paused: onBreak, pauseButton } = usePause({ open: settingsOpen, show: () => setSettingsOpen(true) });
+  const { paused: onBreak, resume, pauseButton } = usePause();
   const dialogs = onBreak || setupOpen || sheetOpen || helpOpen || statsOpen || settingsOpen || tutorial !== null || needsSetup || start.open || paused;
   const deck = prefs.deck;
   if (inHands)
@@ -136,6 +136,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
               setSkat(newSkatTable(o));
               setSetupOpen(false);
               start.hide();
+              resume();
             }}
           />
         ) : (
@@ -145,6 +146,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
               setBauern(newBauernTable(o.rules, o.level, o.games));
               setSetupOpen(false);
               start.hide();
+              resume();
             }}
           />
         ))}
