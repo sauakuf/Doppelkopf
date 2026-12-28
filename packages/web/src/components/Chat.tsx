@@ -28,15 +28,20 @@ const BOT_REPLIES = ['Gut gespielt!', 'Na warte …', 'Hm.', 'Das wird knapp.', 
 /** Unten rechts: Tischchat. Online geht er an alle am Tisch, gegen Computer antworten diese ab und zu mit einem Spruch. */
 export function Chat({ table, draft, onDraft }: { table: Table } & Draft) {
   const box = useRef<HTMLElement>(null);
-  const sizeHandle = useChatSize(box);
+  const { handle, reset } = useChatSize(box);
   return (
     <section ref={box} className="chat" aria-label="Chat">
-      <button type="button" className="chat-grip" {...sizeHandle} aria-label="Chatgröße ändern (ziehen oder Pfeiltasten)" title="Ziehen: Chat größer oder kleiner. Doppelklick: normale Größe.">
+      <button type="button" className="chat-grip" {...handle} aria-label="Chatgröße ändern (ziehen oder Pfeiltasten)" title="Ziehen: Chat größer oder kleiner. Doppelklick: normale Größe.">
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
           <path d="M1 11 11 1M1 6 6 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       </button>
       <h2>Chat</h2>
+      {reset && (
+        <button type="button" className="chat-reset" onClick={reset}>
+          Normale Größe
+        </button>
+      )}
       <ChatBody table={table} draft={draft} onDraft={onDraft} />
     </section>
   );
