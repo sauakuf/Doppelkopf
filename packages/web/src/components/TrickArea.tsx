@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cardId, cardLabel, currentWinningPlayIndex, tricksPerGame } from '@doppelkopf/engine';
 import { type Table, actorOf } from '../useTable';
 import { POS, bottomSeat, cardSrc, nameOf, posOf } from '../table-info';
 import { CardMark } from './CardMark';
 
-export function Trick({ table, highlight, children, extra, onPeek }: { table: Table; highlight: boolean; children?: React.ReactNode; extra?: React.ReactNode; onPeek?: (on: boolean) => void }) {
+export function Trick({ table, highlight, children, extra, onPeek, peekSlot }: {
+  table: Table;
+  highlight: boolean;
+  children?: React.ReactNode;
+  extra?: React.ReactNode;
+  onPeek?: (on: boolean) => void;
+  /** Platz für „Letzten Stich ansehen“ bei der eigenen Hand; ohne ihn (Zuschauer) steht der Knopf unter dem Stich. */
+  peekSlot?: HTMLElement | null;
+}) {
   const g = table.game;
   const current = g.currentTrick?.plays ?? [];
   const last = g.tricks[g.tricks.length - 1];
@@ -39,6 +48,12 @@ export function Trick({ table, highlight, children, extra, onPeek }: { table: Ta
     status = peek && !autoLast ? `Letzter Stich: an ${last!.winner === table.human ? 'dich' : name(last!.winner)} (${last!.eyes} Punkte).` : showingLast ? `Stich an ${last.winner === table.human ? 'dich' : name(last.winner)} (${last.eyes} Punkte). ${who} auf.` : actor === table.human ? 'Du bist am Zug' : '';
   } else if (g.phase === 'finished' && last) status = `Letzter Stich an ${last.winner === table.human ? 'dich' : name(last.winner)}`;
 
+  const peekButton = !children && last && !autoLast && (
+    <button className={`peek${peek && nudgeBack ? ' nudge-weiter' : ''}`} onClick={() => setPeek(!peek)} aria-pressed={peek}>
+      {peek ? 'Zurück zum Stich' : 'Letzten Stich ansehen'}
+    </button>
+  );
+
   return (
     <div className="trickzone">
       {children}
@@ -60,11 +75,7 @@ export function Trick({ table, highlight, children, extra, onPeek }: { table: Ta
         {status}
         {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, tricksPerGame(g))}</span>}
       </p>
-      {!children && last && !autoLast && (
-        <button className={`peek${peek && nudgeBack ? ' nudge-weiter' : ''}`} onClick={() => setPeek(!peek)} aria-pressed={peek}>
-          {peek ? 'Zurück zum Stich' : 'Letzten Stich ansehen'}
-        </button>
-      )}
+      {peekButton && (peekSlot ? createPortal(peekButton, peekSlot) : peekButton)}
       {extra}
     </div>
   );
