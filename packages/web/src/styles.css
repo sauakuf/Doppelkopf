@@ -2093,3 +2093,26 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 @keyframes ceremony-in { from { opacity: 0; } }
 @keyframes ceremony-title { from { opacity: 0; transform: scale(0.7); } }
 @media (max-height: 500px) { .ceremony-title { top: 30px; font-size: 1.75rem; } }
+
+/*
+ * Doppelkopf auf kleinen Handys im Hochformat: Kopfzeile, Ansagen und Knöpfe enger, keine verdeckten Karten der Gegner.
+ * So passt der Tisch auf den Bildschirm, und die Hand schiebt sich nicht über den Stich und „Du bist am Zug“.
+ */
+@media (max-width: 600px) and (min-height: 501px) and (max-height: 900px) {
+  .table:has(.me-tools) .log { flex-wrap: nowrap; padding: 3px 10px; }
+  .table:has(.me-tools) .log :is(h2, .kind) { flex: none; }
+  .me-tools { gap: 4px 6px; }
+  .me-tools button { min-height: 38px; padding: 2px 8px; font-size: 0.8125rem; line-height: 1.15; }
+  .me-tools .peek { max-width: 7.5em; }
+}
+@media (max-width: 600px) and (min-height: 501px) and (max-height: 800px) {
+  .app:has(.me-tools) .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table:has(.me-tools) .opp .backs { display: none; }
+  .table:has(.me-tools) .trickzone { gap: 4px; }
+  .table:has(.me-tools) .trick { height: calc(var(--ch) * 1.55); }
+  /* Lange Tiernamen, Abzeichen und mehrere Ansagen brauchen sonst den meisten Platz. */
+  .table:has(.me-tools) .opp .seatinfo { line-height: 1.2; }
+  .table:has(.me-tools) .opp .seatinfo .lvl-btn { margin-block: -4px; }
+  .table:has(.me-tools) .log ol { gap: 0 8px; line-height: 1.25; font-size: 0.75rem; }
+  .me:has(.me-tools) { gap: 4px; }
+}

@@ -20,6 +20,13 @@ test('„Letzten Stich ansehen“ bleibt mit Tipps frei', async ({ page }) => {
     });
     expect(free, `frei bei ${size.width}×${height}`).toBe(true);
   }
+  // Kleine Handys: Auch „Du bist am Zug“ steht ganz über dem eigenen Bereich.
+  for (const [width, height] of [[360, 640], [390, 664], [375, 812]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const gap = () => page.evaluate(() => document.querySelector('.me')!.getBoundingClientRect().top - document.querySelector('.trickzone .status')!.getBoundingClientRect().bottom);
+    await expect.poll(gap, { message: `Statuszeile frei bei ${width}×${height}` }).toBeGreaterThanOrEqual(0);
+  }
   await peek.click();
   await expect(page.getByRole('group', { name: 'Letzter Stich' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zurück zum Stich' })).toBeVisible();
