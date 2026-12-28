@@ -88,9 +88,23 @@ export function trumpScheme(state: GameState): TrumpScheme {
   return c?.type === 'solo' ? c.kind : 'karo';
 }
 
+/** Kopie zum Weiterspielen: Neu sind nur die Teile, die `applyAction` verändert, der Rest (Regeln, Stiche, Karten) wird geteilt. */
+const copyState = (s: GameState): GameState => ({
+  ...s,
+  hands: s.hands.map((h) => h.slice()),
+  reservations: s.reservations.slice(),
+  contract: s.contract && { ...s.contract },
+  tricks: s.tricks.slice(),
+  currentTrick: s.currentTrick && { ...s.currentTrick, plays: s.currentTrick.plays.slice() },
+  announcements: s.announcements.slice(),
+  ...(s.revokes ? { revokes: s.revokes.slice() } : {}),
+  ...(s.accusations ? { accusations: s.accusations.slice() } : {}),
+  actions: s.actions.slice(),
+});
+
 /** Wendet eine Aktion an und liefert den neuen Zustand. Der alte Zustand bleibt unverändert. */
 export function applyAction(state: GameState, action: GameAction): GameState {
-  const s = clone(state);
+  const s = copyState(state);
   switch (action.type) {
     case 'declare':
       declare(s, action.seat, action.reservation);
