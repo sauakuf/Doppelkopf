@@ -74,7 +74,7 @@ export function AccountPanel({ account, onGone }: { account: Account; onGone: ()
         </div>
       ) : (
         <div className="row">
-          <button onClick={() => setLeaving(true)}>Auf diesem Gerät abmelden …</button>
+          <button onClick={() => setLeaving(true)}>Auf diesem Gerät abmelden</button>
         </div>
       )}
       <DeleteAccount account={account} onDone={onGone} />

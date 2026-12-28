@@ -22,13 +22,13 @@ test('Konto in den Einstellungen löschen, mit Rückfrage', async ({ page }) => 
   await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: 'Einstellungen' });
   await dlg.getByRole('searchbox').fill('konto löschen');
-  await dlg.getByRole('button', { name: 'Konto löschen …' }).click();
+  await dlg.getByRole('button', { name: 'Konto löschen', exact: true }).click();
   await expect(dlg.getByText(`Konto „${name}“ endgültig löschen?`)).toBeVisible();
   await dlg.getByRole('button', { name: 'Endgültig löschen' }).scrollIntoViewIfNeeded();
   await shot(page, 'app');
   await dlg.getByRole('button', { name: 'Behalten' }).click();
   expect(await known(page, secret)).toBe(true);
-  await dlg.getByRole('button', { name: 'Konto löschen …' }).click();
+  await dlg.getByRole('button', { name: 'Konto löschen', exact: true }).click();
   await dlg.getByRole('button', { name: 'Endgültig löschen' }).click();
   await expect(dlg.getByText('Dein Spielerkonto ist gelöscht.')).toBeVisible();
   expect(await known(page, secret)).toBe(false);
