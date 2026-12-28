@@ -18,7 +18,7 @@ import { CODE_WAIT_DAYS, CODE_MEMBER_DAYS, codeVotes } from '../packages/web/src
 import { newCodeMessage } from '../packages/web/src/net/push-texts';
 import { sha256Hex } from '../packages/web/src/sha256';
 import type { InvitePush } from './friends';
-import { LeagueError, type SqlLike, codeFrom, randomCode } from './shared';
+import { LeagueError, type SqlLike, codeFrom, nameKey, randomCode } from './shared';
 
 const DAY_MS = 24 * 60 * 60_000;
 export const WAIT_MS = CODE_WAIT_DAYS * DAY_MS;
@@ -122,7 +122,7 @@ export class NeuerCode {
   // ---------- Das Gerät ohne Code ----------
 
   async request(rawName: unknown, rawCode: unknown, now = Date.now()): Promise<CodeTicket> {
-    const name = String(rawName ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const name = nameKey(rawName);
     const code = String(rawCode ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!name || !code) throw new LeagueError(400, 'Bitte Kontoname und Code des Stammtischs eingeben.');
     // Vor den Prüfungen: Danach darf keine andere Anfrage mehr dazwischenkommen.

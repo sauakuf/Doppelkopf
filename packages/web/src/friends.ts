@@ -25,6 +25,16 @@ export const friendsServer = (cfg?: NetConfig): string | null => {
 /** Anfrage im Namen des Kontos. */
 export const ask = <T>(a: Account, op: string, body: Record<string, unknown> = {}): Promise<T> => liga<T>(a.server, op, { secret: a.secret, ...body });
 
+/** Anleitung für jemanden, der noch kein Spielerkonto hat. */
+export const accountHelp = (a: Account): string =>
+  [
+    `Ich möchte dich beim Doppelkopf als Freund hinzufügen. Dafür brauchst du ein Spielerkonto auf ${a.server.replace(/^ws/, 'http')}`,
+    '1. Zahnrad → „Mit anderen spielen“ → „Online spielen“ → „Freunde“ öffnen.',
+    '2. Unter „Neues Konto“ einen Namen eintragen und „Konto anlegen“ wählen.',
+    '3. Den Anmeldecode nur für dich sichern, er ist wie ein Passwort.',
+    `4. Danach unter „Freund hinzufügen“ meinen Namen eintragen: ${a.name}`,
+  ].join('\n');
+
 export interface Inbox {
   invites: Invite[];
   requests: number;

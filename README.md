@@ -775,6 +775,8 @@ Im Warteraum jedes Spiels öffnet „Freunde einladen“ die Freundesliste; ein 
 Benachrichtigung mit dem Link zum Tisch. Beide brauchen ein Spielerkonto auf demselben Server. Ist die App offen oder wird sie
 innerhalb einer Stunde geöffnet, steht die Einladung oben als Leiste (`InviteBar`), auch ohne eingeschaltete Benachrichtigungen
 und in der Android-/iOS-App. Verwaltet wird die Liste unter „Online spielen“ → „Freunde“ (`components/Friends.tsx`, `src/friends.ts`).
+Gesucht wird nach dem genauen Kontonamen, Groß- und Kleinschreibung ist egal. Gibt es kein solches Konto, bietet die App eine
+Anleitung zum Verschicken an (`accountHelp`).
 
 Schutz vor Belästigung (`server/friends.ts`): Einladen können nur bestätigte Freunde und Mitglieder derselben Gruppe. Eine
 Freundschaftsanfrage löst nie eine Benachrichtigung aus, und nach Ablehnen oder Entfernen kommt vom selben Konto keine neue an. Jede Person

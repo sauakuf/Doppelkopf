@@ -31,9 +31,14 @@ test('Freundschaft anfragen, annehmen, einladen und mit einem Tippen am Tisch si
     await createAccount(p);
     await expect(p.getByLabel('Name des Spielerkontos')).toBeVisible();
   }
+  await till.getByLabel('Name des Spielerkontos').fill(`Niemand ${tag}`);
+  await till.getByRole('button', { name: 'Anfragen' }).click();
+  await expect(till.getByRole('button', { name: 'Anleitung schicken' })).toBeVisible();
+  await shot(till, 'kein-konto');
   await till.getByLabel('Name des Spielerkontos').fill(`anna ${tag}`);
   await till.getByRole('button', { name: 'Anfragen' }).click();
   await expect(till.getByText(`Anna ${tag}: noch nicht angenommen`)).toBeVisible();
+  await expect(till.getByRole('button', { name: 'Anleitung schicken' })).toHaveCount(0);
   await anna.getByRole('button', { name: 'Fertig' }).click();
   await anna.getByRole('button', { name: 'Freunde (1 Anfrage)' }).click();
   await shot(anna, 'anfrage');
