@@ -740,7 +740,8 @@ in verkürzten Partien zählen nicht.
 
 `src/erfolge-store.ts` speichert auf dem Gerät und gleicht mit Spielerkonto über `/liga/erfolge` ab (`server/erfolge.ts`). Zähler stehen
 je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger
-bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können.
+bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können. „Gestatten!“
+gibt es fürs Spielerkonto: beim Anlegen sofort, für schon bestehende Konten beim nächsten Abgleich, in fremden Profilen auch ohne ihn.
 
 ## Spielerprofil
 

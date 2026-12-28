@@ -3,7 +3,7 @@
  * Geräten gleich. Meldet sich hier ein anderes Konto an, bekommt es seinen eigenen Stand.
  */
 import { type Account, liga, loadAccount, onAccountChange } from './account';
-import { type ErfolgeData, addTo, award, cleanData, emptyData, merge } from './erfolge';
+import { ACCOUNT_CARD, type ErfolgeData, addTo, award, cleanData, emptyData, merge, withAccount } from './erfolge';
 import { serverBase } from './error-report';
 import { readJson, writeJson } from './storage';
 
@@ -85,7 +85,9 @@ export function saveErfolge(s: ErfolgeState, past = false, now = Date.now()): vo
   const parties = Object.fromEntries(Object.entries(s.parties).slice(-PARTIES_MAX));
   writeJson(KEY, { ...s, data, parties, unseen: [...new Set([...s.unseen, ...fresh.map((f) => f.id)])] });
   if (!fresh.length) return;
-  listeners.forEach((f) => f(fresh, past));
+  // Die Karte fürs Konto kommt nicht aus früheren Spielen, auch wenn der Abgleich sie bringt.
+  const onlyAccount = fresh.every((f) => f.id === ACCOUNT_CARD);
+  listeners.forEach((f) => f(fresh, past && !onlyAccount));
   seen.forEach((f) => f());
 }
 
@@ -115,6 +117,11 @@ export function raise(s: ErfolgeState, key: string, to: number): void {
 }
 export function put(s: ErfolgeState, key: string, values: readonly string[]): void {
   if (values.some((v) => !s.data.sets[key]?.includes(v))) s.data = addTo(s.data, key, values);
+}
+/** Eben ein Konto angelegt: Die Karte dafür gibt es sofort, nicht erst mit dem nächsten Abgleich. */
+export function accountCreated(): void {
+  const s = loadErfolge();
+  saveErfolge({ ...s, data: withAccount(s.data) });
 }
 /** Partie merken; die zuletzt gespielten stehen hinten und bleiben am längsten. */
 export function mark(s: ErfolgeState, id: string, m: PartyMark): void {
