@@ -53,7 +53,7 @@ function PlayerBoard({ t, me: p, act, onNext, onRematch, onMore, nextLabel }: Pr
   const [{ deck }] = useSkatPrefs();
   const me = p as BauernSeat;
   const opponent = t.players[otherBauernSeat(me)]!.name;
-  useRoundLog(t.history.length, opponent);
+  useRoundLog(t.history.length);
   return (
     <BauernBoard
       table={t}

@@ -1,19 +1,20 @@
 /** Was die Statistik bei Schwimmen zählt. */
 import { decimal, percent } from '../../format';
+import type { Away } from '../away';
 import { PartyStats, type StatColumn, count, share } from '../PartyStats';
-import { type Party, type Tally, partyKeys } from '../party-stats';
+import { type Party, type Tally, isPartial, partyKeys } from '../party-stats';
 import { type Match, isAlive } from './engine';
 import { LEVEL_LABEL } from './SchwimmenSetup';
 import { places } from './table';
 
-export function schwimmenParty(m: Match & { standIns?: number[] }, me = 0): Party {
+export function schwimmenParty(m: Match & Away & { standIns?: number[] }, me = 0): Party {
   const done = m.winner !== null;
   const place = places(m);
   const games = m.round.phase === 'finished' ? m.no : m.no - 1;
   // Wer ausgeschieden ist, hat seinen Platz schon, auch wenn die anderen noch spielen.
   const tally = m.players.map((_, p): Tally => ({ ...m.counts?.[p], ...(place[p] ? { partien: 1, erster: place[p] === 1 ? 1 : 0, plaetze: place[p]! } : {}) }));
   const results = m.players.map((p, i) => (place[i] ? `Platz ${place[i]}` : isAlive(p) ? `${p.lives} Leben` : ''));
-  return { id: m.counts && m.id, keys: partyKeys(m.players, me, m.standIns ?? [], (i) => m.players[i]!.level), games, results, done, tally, standing: m.players.map((p) => (isAlive(p) ? p.lives : -1)) };
+  return { id: m.counts && m.id, keys: partyKeys(m.players, me, m.standIns ?? [], (i) => m.players[i]!.level), games, results, done, tally, standing: m.players.map((p) => (isAlive(p) ? p.lives : -1)), partial: isPartial(m, me) };
 }
 
 const COLUMNS: StatColumn[] = [

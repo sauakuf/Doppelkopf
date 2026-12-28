@@ -2,6 +2,7 @@
  * Tisch für „Stiche ansagen“: Partie, wer mitspielt, Speichern. Gegen den Computer sitzt der Mensch auf Platz 0;
  * online sitzen vorn die Menschen und dahinter die Computer (siehe st-online.ts).
  */
+import type { Away } from '../away';
 import {
   type Action,
   type BotLevel,
@@ -63,7 +64,7 @@ export interface StPlayer {
   pending?: BotLevel;
 }
 
-export interface StTable extends Match, TableExtras, RematchWishes {
+export interface StTable extends Match, TableExtras, RematchWishes, Away {
   /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
   id?: string;
   players: StPlayer[];
@@ -71,6 +72,8 @@ export interface StTable extends Match, TableExtras, RematchWishes {
   standIns: number[];
   /** Online, nach dem Ende: Vorschlag, noch so viele Spiele (`rounds`) weiterzuspielen. */
   more?: MoreVote;
+  /** Nummern (ab 0) der Spiele, die eine Revanche waren. */
+  rematches?: number[];
   /** Zufall des laufenden Spiels; bleibt beim Gastgeber. */
   seed: number;
 }
@@ -139,7 +142,7 @@ export function stDelay(g: GameState): number {
 /** Beendetes Spiel eintragen und das nächste geben (`rematch`: dieselben Karten als zusätzliches Spiel); vorgemerkte Stärken gelten ab jetzt. */
 export function stNextGame(t: StTable, rematch = false): StTable {
   const seed = randomSeed();
-  const rest = fresh(t);
+  const rest = { ...fresh(t), ...(t.again ? { rematches: [...(t.rematches ?? []), t.history.length] } : {}) };
   const next: StTable = rematch && canRematch(t) ? { ...rematchGame(rest, seed), again: true } : nextGame(rest, seed);
   if (next === rest) return t;
   return { ...next, seed, players: t.players.map(({ pending, ...p }) => ({ ...p, level: pending ?? p.level })) };

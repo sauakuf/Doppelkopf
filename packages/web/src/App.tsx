@@ -26,6 +26,7 @@ import type { DailyGameId } from './daily-store';
 import { OpenErfolge } from './components/ErfolgeButton';
 import { OpenKonto, OpenProfile } from './components/ProfileButton';
 import { atTable } from './profile-store';
+import { abandonRound } from './erfolge-log';
 import { ErfolgToast } from './components/ErfolgToast';
 import { OpenStammtische } from './components/StammtischButton';
 import { OpenTurniere } from './components/TurnierContext';
@@ -345,6 +346,7 @@ export default function App() {
           game={() => sharedFromTable(ctl.table)}
           onClose={() => setShareOpen(false)}
           onLoad={(g, mode) => {
+            abandonRound(ctl.table);
             ctl.replace(tableFromShared(g, mode));
             playAgain();
             setShareOpen(false);
@@ -355,6 +357,7 @@ export default function App() {
         <Setup
           onCancel={() => setSetupOpen(false)}
           onStart={(n, r, o) => {
+            abandonRound(ctl.table);
             ctl.restart(n, r, o);
             playAgain();
             setSetupOpen(false);

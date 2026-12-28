@@ -6,6 +6,7 @@ import { buffered } from '../src/net/transport';
 import type { ToClient } from '../src/net/protocol';
 import { HIDDEN, StHostCore, stViewFor } from '../src/games/stiche/st-online';
 import { type StTable, newStTable, queueLevel, sanitizeOptions, stAct, stBotMove, stLastCard, stNextGame, stPlayOn } from '../src/games/stiche/st-table';
+import { awayGames } from '../src/games/away';
 import { stNews } from '../src/games/stiche/st-news';
 
 const OPTIONS = sanitizeOptions({ seats: 3, course: 'hoch', top: 5, level: 'leicht' });
@@ -152,6 +153,24 @@ describe('Stiche ansagen online', () => {
     expect(legalPlays(core.table.game)).toHaveLength(1);
     for (let i = 0; i < 3; i++) clock.tick();
     expect(core.table.game.phase).toBe('finished');
+  });
+
+  it('merkt sich je Teilnehmer, welche Spiele (auch) ein Computer für ihn gespielt hat', () => {
+    const { room, core } = setup();
+    const { handlers } = room as unknown as { handlers: { replace(p: number): void; presence(p: number, on: boolean): void; take(p: number, n: string): void } };
+    expect(core.table.away).toBeUndefined();
+    handlers.replace(1);
+    handlers.presence(1, true);
+    expect([core.table.standIns, core.table.away]).toEqual([[], [[1, 0]]]);
+    // Wer einen Computer ablöst, bekommt dessen frühere Spiele nicht gutgeschrieben, das neu angesagte aber schon.
+    core.table = { ...core.table, history: [{}, {}] as never };
+    handlers.take(2, 'Ben');
+    expect(awayGames(core.table, 2)).toEqual([0, 1]);
+    // Am Ende eines Spiels einspringen ändert daran nichts mehr.
+    core.table = { ...core.table, game: { ...core.table.game, phase: 'finished' } };
+    handlers.replace(0);
+    expect(awayGames(core.table, 0)).toEqual([]);
+    core.stop();
   });
 
   it('Server-Tisch: startet mit Computern, speichert und setzt fort, zählt nicht für die Rangliste', () => {

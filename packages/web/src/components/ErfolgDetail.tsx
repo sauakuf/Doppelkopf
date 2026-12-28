@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ERFOLGE, type Erfolg, type ErfolgeData, RARITY_LABEL, reached } from '../erfolge';
+import { ERFOLGE, type Erfolg, type ErfolgeData, RARITY_LABEL, gotAt, reached } from '../erfolge';
 import { loadErfolge, markSeen } from '../erfolge-store';
 import { shortDateTime } from '../format';
 import { Dialog } from './Dialog';
@@ -13,7 +13,7 @@ export function ErfolgStufen({ e, d }: { e: Erfolg; d: ErfolgeData }) {
         <ErfolgCard e={e} tier={reached(d, e) - 1} value={e.value(d)} />
         <ul>
           {e.tiers.map(([n, rarity], i) => {
-            const at = d.got[`${e.id}:${i}`];
+            const at = gotAt(d, e, i);
             return (
               <li key={rarity} className={at === undefined ? '' : 'got'}>
                 <b className={`ek-chip r-${rarity}`}>{RARITY_LABEL[rarity]}</b>

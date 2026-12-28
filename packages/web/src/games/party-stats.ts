@@ -5,6 +5,8 @@
  * Ohne React, denn die Tische am Server brauchen `newPartyId`.
  */
 import { readJson, writeJson } from '../storage';
+import { type Away, awayGames } from './away';
+import type { RematchWishes } from './rematch';
 
 export type StatGame = 'schafkopf' | 'maumau' | 'stiche' | 'schwimmen' | 'romme' | 'dog';
 /** Zähler eines Teilnehmers. Alles wird addiert, nur was mit `max` beginnt, behält den höchsten Wert. */
@@ -35,7 +37,12 @@ export interface Party {
   exact?: number;
   /** Für die Erfolge: Es ist Dog. */
   dog?: true;
+  /** Für die Erfolge: nicht ganz selbst oder nicht nur mit neuen Karten gespielt (siehe `isPartial`). */
+  partial?: boolean;
 }
+
+/** Hat an diesem Tisch in einem Spiel (auch) ein Computer für `me` gespielt, oder gab es eine Revanche? Dann zählt der Sieg nicht als Erfolg. */
+export const isPartial = (t: Away & RematchWishes, me: number): boolean => !!t.again || !!t.rematched || awayGames(t, me).length > 0;
 
 export interface PartyEntry extends Party {
   id: string;
@@ -62,7 +69,7 @@ export function recordParty(game: StatGame, p: Party, online: boolean, now = new
   const all = loadParties(game);
   const old = all.find((e) => e.id === p.id);
   if (old && (old.games > p.games || (old.games === p.games && old.done === p.done))) return;
-  const { standing: _s, unit: _u, exact: _e, dog: _d, ...rest } = p;
+  const { standing: _s, unit: _u, exact: _e, dog: _d, partial: _p, ...rest } = p;
   const entry: PartyEntry = { ...rest, id: p.id, online, t: now.toISOString() };
   writeJson(keyOf(game), [entry, ...all.filter((e) => e !== old)].slice(0, ARCHIVE_MAX));
 }

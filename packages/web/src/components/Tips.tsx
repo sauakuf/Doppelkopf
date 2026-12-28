@@ -9,9 +9,9 @@ import { gameKeyOf } from '../useTable';
 
 /**
  * Tipp-Knopf: Was würde „Profi“ (oder „Schwer“, Einstellung) hier tun? Einmal auf Knopfdruck oder dauerhaft.
- * `turn`: Man ist am Zug, und der Tisch erlaubt Tipps.
+ * `turn`: Man ist am Zug, und der Tisch erlaubt Tipps. `onAsk`: gleich bei jedem Tipp.
  */
-export function useTips(table: Table, prefs: Prefs, turn: boolean) {
+export function useTips(table: Table, prefs: Prefs, turn: boolean, onAsk: () => void = () => {}) {
   const g = table.game;
   const h = table.human;
   const [hint, setHint] = useState<{ key: string; action: GameAction | null; done?: boolean } | null>(null);
@@ -20,6 +20,7 @@ export function useTips(table: Table, prefs: Prefs, turn: boolean) {
   const off = !prefs.tips;
   const key = `${gameKeyOf(table)}:${g.actions.length}`;
   const ask = () => {
+    onAsk();
     setHint({ key, action: null });
     void computeBotAction(g, h, prefs.tipsProfi ? 'profi' : 'schwer')
       .catch(() => null)

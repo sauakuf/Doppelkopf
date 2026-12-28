@@ -8,12 +8,14 @@ export interface RematchWishes {
   rematch?: number[];
   /** Das laufende Spiel ist eine Revanche. */
   again?: boolean;
+  /** In dieser Partie gab es schon eine Revanche. */
+  rematched?: boolean;
 }
 
 /** Tisch ohne die Wünsche und Merker des vorigen Spiels. */
-export function fresh<T extends object>(t: T & RematchWishes): Omit<T & RematchWishes, 'rematch' | 'again'> {
-  const { rematch: _, again: __, ...rest } = t;
-  return rest;
+export function fresh<T extends object>(t: T & RematchWishes): Omit<T & RematchWishes, 'rematch' | 'again'> & Pick<RematchWishes, 'rematched'> {
+  const { rematch: _, again, ...rest } = t;
+  return again ? { ...rest, rematched: true } : rest;
 }
 
 /** Jeder bekommt, was eben der Platz rechts von ihm hatte. */

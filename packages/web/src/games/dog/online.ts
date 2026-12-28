@@ -3,6 +3,7 @@
  * Spielen ist Teilnehmer nicht gleich Platz: Mit Partner sitzt man sich gegenüber, und wer mit wem spielt, ist wählbar.
  * `place` sagt je Teilnehmer, auf welchem Platz er sitzt. Ohne React (testbar mit eigener Uhr).
  */
+import type { Away } from '../away';
 import { createRng } from '@doppelkopf/skat-engine';
 import { randomBotNames } from '../../bot-names';
 import type { Look } from '../../net/protocol';
@@ -24,7 +25,7 @@ export interface OnlineSetup extends Setup {
   /** Teilnehmer, mit dem der erste zusammenspielt (`BOT_MATE`: ein Computer). */
   mate: number;
 }
-export interface OnlineDog extends DogState, TableExtras, RematchWishes {
+export interface OnlineDog extends DogState, TableExtras, RematchWishes, Away {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
   /** Je Teilnehmer sein Platz am Brett. */
@@ -123,6 +124,15 @@ export class DogHostCore extends TableHost<OnlineDog, Action> {
   protected withComputer(p: number, on: boolean): OnlineDog {
     const seat = this.table.place[p];
     return { ...this.table, players: this.table.players.map((pl, i) => (i === seat ? { ...pl, computer: on } : pl)) };
+  }
+
+  /** Eine Partie ist ein Spiel. */
+  protected gameNo() {
+    return 0;
+  }
+
+  protected running() {
+    return this.table.phase !== 'finished';
   }
 
   protected taken(p: number, name: string): OnlineDog {

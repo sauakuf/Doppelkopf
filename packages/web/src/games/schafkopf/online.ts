@@ -6,10 +6,11 @@ import { type GameAction, type RuleSet, type SchafkopfLevel, applyAction, create
 import { computeSchafkopfMove } from '../../bot-client';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
-import { rewindTo } from '../../net/take-over';
+import { hasActed, rewindTo } from '../../net/take-over';
 import type { PushKind } from '../../net/push-texts';
 import { moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
+import type { Away } from '../away';
 import { fresh } from '../rematch';
 import { type TableExtras, withExtras } from '../table-extras';
 import { type HostClock, REAL_CLOCK, type SavedTable, TableHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
@@ -18,7 +19,7 @@ import { type SchafkopfTable, act, botDelay, botJob, canRematch, isSlowJob, last
 
 export const SCHAFKOPF_PLAYERS = 4;
 
-export interface OnlineSchafkopfTable extends SchafkopfTable, TableExtras {
+export interface OnlineSchafkopfTable extends SchafkopfTable, TableExtras, Away {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
 }
@@ -93,6 +94,18 @@ export class SchafkopfHostCore extends TableHost<OnlineSchafkopfTable, GameActio
 
   protected override seats() {
     return seatsOf(this.table.session.players, this.table.standIns, (p) => this.rewind(p) !== null);
+  }
+
+  protected gameNo() {
+    return this.table.session.games.length;
+  }
+
+  protected running() {
+    return this.table.game.phase !== 'finished';
+  }
+
+  protected override begun(t: OnlineSchafkopfTable, p: number) {
+    return hasActed(t.game.actions, p);
   }
 
   protected taken(p: number, name: string): OnlineSchafkopfTable {

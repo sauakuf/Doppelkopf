@@ -25,6 +25,7 @@ import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
+import { AccountsContext, otherAccounts } from '../table-accounts';
 import { FiguresContext } from '../table-figures';
 import { onFigureChange, ownFigure } from '../profile-store';
 import { type Account, liga } from '../account';
@@ -132,6 +133,7 @@ function HostGame({
       <EmojiContext.Provider value={emojis}>
       <ChatContext.Provider value={chat}>
       <FiguresContext.Provider value={s.room.figures()}>
+      <AccountsContext.Provider value={otherAccounts(s.room.tags(), 0)}>
       <GameScreen
         ctl={ctl}
         statsMode="gastgeber"
@@ -157,6 +159,7 @@ function HostGame({
         }}
         onNewRound={onLeave}
       />
+      </AccountsContext.Provider>
       </FiguresContext.Provider>
       </ChatContext.Provider>
       </EmojiContext.Provider>
@@ -433,6 +436,7 @@ function ClientGame({
       <EmojiContext.Provider value={st.emojis ?? {}}>
       <ChatContext.Provider value={chat}>
       <FiguresContext.Provider value={st.figures}>
+      <AccountsContext.Provider value={otherAccounts(st.tags, st.player)}>
       <GameScreen
         ctl={ctl}
         statsMode={secret ? 'server' : 'mitspieler'}
@@ -471,6 +475,7 @@ function ClientGame({
         }}
         onNewRound={onAgain ?? onLeave}
       />
+      </AccountsContext.Provider>
       </FiguresContext.Provider>
       </ChatContext.Provider>
       </EmojiContext.Provider>

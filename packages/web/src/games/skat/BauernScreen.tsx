@@ -81,7 +81,7 @@ export function BauernScreen({ table, setTable, deck, paused, tempo = 1, tips, o
     rememberBauernLevel(l);
   };
   useBotLoop(table, waiting, (t) => computerMove(BAUERN_COMPUTER, t), (a) => setTable(bauernAct(table, a)), (t) => kontraPause(t.game.actions, prefs.blockSeconds, bauernDelay(t.game) * tempo), BAUERN_COMPUTER.slow);
-  useRoundLog(table.history.length, null);
+  useRoundLog(table.history.length);
   useLastCard(table, waiting, bauernLastCard, (a) => setTable(bauernAct(table, a)));
   return (
     <BauernBoard

@@ -1,9 +1,11 @@
 /** Skat online: Warteraum und Tisch für Gastgeber und Mitspieler. */
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { type GameAction, SKAT_BOT_LEVELS, type SkatBotLevel, formatOf, tablePlaces } from '@doppelkopf/skat-engine';
 import { AfterGame } from '../../components/AfterGame';
 import { useHouseSetup } from '../../components/LobbyMode';
 import { MoveTimeField, TipsCheck } from '../../components/TableExtras';
+import { AccountsContext } from '../../table-accounts';
+import { awayGames } from '../away';
 import { logSkatErfolge, useWatchLog } from '../../erfolge-log';
 import { useNoteFinished } from '../../hooks';
 import { onlineLevel, rememberOnlineLevel } from '../../online-level';
@@ -69,8 +71,9 @@ function Lobby({ lobby, min, onStart }: { lobby: LobbyProps; min: number; onStar
 /** Erfolge nach jedem Spiel zählen, die beendete Online-Liste in die eigene Statistik übernehmen (einmal je Liste; Zuschauer haben nicht mitgespielt). */
 function useRecordList(t: OnlineSkatTable, me: number, code: string) {
   const first = useRef(true);
+  const accounts = useContext(AccountsContext);
   useEffect(() => {
-    if (me >= 0) logSkatErfolge(t.session, me, t.levels, first.current, true);
+    if (me >= 0) logSkatErfolge(t.session, me, t.levels, first.current, true, { accounts, away: awayGames(t, me) });
     first.current = false;
   }, [t.session.games.length, t.session.finished]);
   useEffect(() => {

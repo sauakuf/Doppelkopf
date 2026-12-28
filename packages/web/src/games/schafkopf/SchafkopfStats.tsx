@@ -1,11 +1,12 @@
 /** Was die Statistik bei Schafkopf zählt. */
 import { decimal, signed } from '../../format';
+import type { Away } from '../away';
 import { PartyStats, type StatColumn, count, share } from '../PartyStats';
-import { type Party, type Tally, partyKeys } from '../party-stats';
+import { type Party, type Tally, isPartial, partyKeys } from '../party-stats';
 import { LEVEL_LABEL } from './labels';
 import type { SchafkopfTable } from './table';
 
-export function schafkopfParty(t: SchafkopfTable & { standIns?: number[] }, me = 0): Party {
+export function schafkopfParty(t: SchafkopfTable & Away & { standIns?: number[] }, me = 0): Party {
   const { players, games, totals, finished } = t.session;
   const best = Math.max(...totals);
   const played = games.filter((g) => g.type !== 'eingepasst');
@@ -26,7 +27,7 @@ export function schafkopfParty(t: SchafkopfTable & { standIns?: number[] }, me =
     }
     return c;
   });
-  return { id: t.id, keys: partyKeys(players, me, t.standIns ?? [], (i) => t.levels[i - 1] ?? 'mittel'), games: games.length, results: totals.map((n) => signed(n)), done: finished, tally, standing: totals, unit: 10 };
+  return { id: t.id, keys: partyKeys(players, me, t.standIns ?? [], (i) => t.levels[i - 1] ?? 'mittel'), games: games.length, results: totals.map((n) => signed(n)), done: finished, tally, standing: totals, unit: 10, partial: isPartial(t, me) };
 }
 
 const COLUMNS: StatColumn[] = [

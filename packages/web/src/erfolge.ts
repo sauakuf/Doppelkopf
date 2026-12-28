@@ -16,7 +16,7 @@ export interface ErfolgeData {
   /** Je Gerät die dort gezählten Ereignisse. */
   counts: Record<string, Record<string, number>>;
   best: Record<string, number>;
-  /** `soli` (gewonnene Arten), `dog-zahl` (Spielerzahlen mit Sieg), `tage` (JJJJ-MM-TT), `freunde` (Kürzel der Namen), `tagessiege` (setzt der Server). */
+  /** `soli` (gewonnene Arten), `dog-zahl` (Spielerzahlen mit Sieg), `tage` (JJJJ-MM-TT), `konten` (Kürzel der Konten von Mitspielern; früher `freunde` nach Namen), `tagessiege` (setzt der Server). */
   sets: Record<string, string[]>;
   /** Erreichte Stufen („karte:0“ …) mit dem Zeitpunkt. Einmal erreicht, bleibt sie. */
   got: Record<string, number>;
@@ -36,6 +36,8 @@ export interface Erfolg {
   value: (d: ErfolgeData) => number;
   /** Schwellen, aufsteigend, mit ihrer Seltenheit. */
   tiers: readonly (readonly [n: number, rarity: Rarity])[];
+  /** So viele Stufen kamen später vorn dazu: Die alten behalten im Stand ihre Nummern (siehe `tierKey`). */
+  added?: number;
   /** Bis zur ersten Stufe steht in der Sammlung nur „???“. */
   hidden?: true;
   /** Die Schwellen sind Stufen und keine Zahlen: kein „2 von 3“ anzeigen. */
@@ -63,9 +65,14 @@ const SCHWEINE = [
   ['hyperschwein', 'Hyperschwein', 'Ein eigenes', 1, 'epic'],
   ['wildsau-gehabt', 'Wildsau', 'Eine eigene', 1, 'legendary'],
 ] as const;
-const STUFE_DARUNTER = 'Es zählt, sobald die Stufe im Spiel gilt. Bauen die Stufen aufeinander auf, musst du dafür die erste Karte der Stufe darunter im selben Stich abstechen.';
+const STUFE_DARUNTER = 'Es zählt, sobald die Stufe im Spiel gilt, aber nur, wenn nach euren Regeln jede Stufe auf der darunter aufbaut: Dafür musst du deren erste Karte im selben Stich abstechen.';
 
 const DOG_GANZ = 'Es zählen nur Partien, in denen vier Figuren ins Ziel müssen.';
+const DOG_KOENNER = `${DOG_GANZ} Computer als Gegner müssen mindestens „Könner“ sein.`;
+const AM_STUECK = 'Dauert das Spiel länger als 16 Runden, zählen die besten 16 am Stück.';
+const GANZ = 'Zählt nur in Spielen mit mindestens 10 Runden, die nicht vorzeitig beendet wurden.';
+const STARK = (min: string) => `Das Spiel braucht mindestens ${min}. Die Computer müssen von Anfang an so stark sein, und du darfst weder Tipps holen noch Karten zurücknehmen.`;
+const ZU_FUENFT = 'Beim Skat zu fünft brauchst du dafür mindestens 61 Augen, mit gerufenem Partner 91, auch wenn nach euren Regeln weniger reichen.';
 const ZAHLWORT = ['', 'einen', 'zwei', 'drei', 'vier', 'fünf'];
 
 const ERWIDERT = ['„Re“ oder „Kontra“', ...KLAPPE.slice(0, 4)];
@@ -76,16 +83,16 @@ export const ACCOUNT_CARD = 'gestatten';
 export const withAccount = (d: ErfolgeData): ErfolgeData => (d.best.konto ? d : { ...d, best: { ...d.best, konto: 1 } });
 
 export const ERFOLGE: readonly Erfolg[] = [
-  { id: 'treibjagd', name: 'Treibjagd', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Fuchs in einem Spiel gefangen' : `${n} Füchse in einem Spiel gefangen`), value: best('fuechse'), tiers: tiers(1, 2, 3, 5, 7).from('common') },
+  { id: 'treibjagd', name: 'Treibjagd', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Fuchs in einem Spiel gefangen' : `${n} Füchse in einem Spiel gefangen`), value: best('fuechse'), tiers: tiers(1, 2, 3, 5, 7).from('common'), note: AM_STUECK },
   { id: 'jaeger', name: 'Jäger', group: 'Doppelkopf', text: times('Beide Füchse in einer Runde', 'gefangen'), value: count('beideFuechse'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
   { id: 'fuchssammler', name: 'Gotta catch ’em all', group: 'Doppelkopf', text: (n) => `${n} Füchse insgesamt gefangen`, value: count('fuechse'), tiers: tiers(10, 25, 50, 75, 100).from('common') },
-  { id: 'karlchen', name: 'Karlchens Liebling', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Den letzten Stich mit dem Kreuz Buben geholt' : `${n}‑mal in einem Spiel den letzten Stich mit dem Kreuz Buben geholt`), value: best('karlchen'), tiers: tiers(1, 2, 3, 4, 5).from('common') },
-  { id: 'lauf', name: 'Lauf', group: 'Doppelkopf', text: (n) => `${n} Runden in Folge gewonnen`, value: best('lauf'), tiers: tiers(3, 4, 5, 7, 10).from('common') },
-  { id: 'solist', name: 'Solist', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Ein Solo gewonnen' : `${n} Soli in einem Spiel gewonnen`), value: best('solist'), tiers: tiers(1, 2, 3, 4, 5).from('common') },
+  { id: 'karlchen', name: 'Karlchens Liebling', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Den letzten Stich mit dem Kreuz Buben geholt' : `${n}‑mal in einem Spiel den letzten Stich mit dem Kreuz Buben geholt`), value: best('karlchen'), tiers: tiers(1, 2, 3, 4, 5).from('common'), note: AM_STUECK },
+  { id: 'lauf', name: 'Lauf', group: 'Doppelkopf', text: (n) => `${n} Runden in Folge gewonnen`, value: best('lauf'), tiers: tiers(3, 4, 5, 7, 10).from('common'), note: 'Brichst du eine laufende Runde ab, beginnt der Lauf wieder bei null.' },
+  { id: 'solist', name: 'Solist', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Ein Solo gewonnen' : `${n} Soli in einem Spiel gewonnen`), value: best('solist'), tiers: tiers(1, 2, 3, 4, 5).from('common'), note: AM_STUECK },
   { id: 'eiskalt', name: 'Eiskalt', group: 'Doppelkopf', hidden: true, text: times('Ein Solo mit genau 121 Punkten', 'gewonnen'), value: count('eiskalt'), tiers: tiers(1, 3, 10).from('rare') },
   { id: 'doppelkopf', name: 'Doppelkopf!', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Stich mit mindestens 40 Punkten geholt' : `${n} Stiche mit mindestens 40 Punkten geholt`), value: count('doppelkopf'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
   ...SCHWEINE.map(([id, pig, own, n, rarity]): Erfolg => ({ id, name: `${pig} gehabt`, group: 'Doppelkopf', text: times(`${own} ${pig}`, 'gehabt'), value: count(id), tiers: [[n, rarity]], ...(id !== 'schwein' && { note: STUFE_DARUNTER }) })),
-  { id: 'wildsau', name: 'Wildsau', group: 'Doppelkopf', hidden: true, text: times('Alle vier Schweinestufen in einer Runde', 'erlebt'), value: count('wildsau'), tiers: tiers(1, 3).from('epic') },
+  { id: 'wildsau', name: 'Wildsau', group: 'Doppelkopf', hidden: true, text: times('Alle vier Schweinestufen in einer Runde', 'erlebt'), value: count('wildsau'), tiers: tiers(1, 3).from('epic'), note: 'Zählt nur, wenn nach euren Regeln jede Stufe auf der darunter aufbaut.' },
   { id: 'gans', name: 'Fuchs, du hast die Gans gestohlen', group: 'Doppelkopf', hidden: true, text: times('Den letzten Stich mit dem eigenen Fuchs', 'geholt'), value: count('gans'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'solosammler', name: 'Solosammler', group: 'Doppelkopf', text: (n) => (n === 18 ? 'Jede Soloart gewonnen, auch die seltenen' : n === 12 ? '12 verschiedene Soloarten gewonnen, so viele wie in den Hausregeln' : `${n} verschiedene Soloarten gewonnen`), value: size('soli'), tiers: tiers(3, 6, 9, 12, 18).from('common') },
   { id: 'meisterkoch', name: 'Meisterkoch', group: 'Doppelkopf', text: times('Einen Köhler', 'gewonnen'), value: count('koehler'), tiers: tiers(1, 5, 20).from('rare') },
@@ -93,7 +100,7 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'grosse-klappe', name: 'Große Klappe', group: 'Doppelkopf', text: (n) => `${KLAPPE[n - 1]} angesagt und geschafft`, value: best('klappe'), steps: true, tiers: tiers(1, 2, 3, 4, 5).from('common') },
   { id: 'erst-recht', name: 'Jetzt erst recht', group: 'Doppelkopf', text: (n) => `Auf ${ERWIDERT[n - 1]} der Gegner mit „Re“ oder „Kontra“ geantwortet und gewonnen`, value: best('erwidert'), steps: true, tiers: tiers(1, 2, 3, 4, 5).from('common') },
   { id: 'spielverderber', name: 'Spielverderber', group: 'Doppelkopf', text: times('Gegen eine Absage der Gegner', 'gewonnen'), value: count('spielverderber'), tiers: tiers(1, 5, 20).from('rare'), note: 'Absagen sind „keine 90“, „keine 60“, „keine 30“ und „schwarz“. Ob du selbst etwas angesagt hast, ist egal.' },
-  { id: 'zahltag', name: 'Zahltag', group: 'Doppelkopf', text: (n) => `Mindestens ${n} Punkte in einer Runde geholt, allein gegen drei ${3 * n}`, value: best('zahltag'), tiers: tiers(4, 6, 7, 8, 9).from('common'), note: 'Wer allein gegen drei spielt, etwa im Solo, bekommt die dreifachen Punkte und braucht deshalb auch dreimal so viele.' },
+  { id: 'zahltag', name: 'Zahltag', group: 'Doppelkopf', text: (n) => `Mindestens ${n} Punkte in einer Runde geholt, allein gegen drei ${3 * n}`, value: best('zahltag'), tiers: tiers(4, 6, 7, 8, 9).from('common'), note: 'Wer allein gegen drei spielt, etwa im Solo, bekommt die dreifachen Punkte und braucht deshalb auch dreimal so viele. Bock, Verdopplungen und Strafpunkte zählen nicht mit, und „Re“ und „Kontra“ bringen je einen Punkt.' },
   { id: 'hochzeit', name: 'Ja, ich will', group: 'Doppelkopf', text: times('Eine Hochzeit', 'gewonnen'), value: count('hochzeit'), tiers: tiers(1, 10, 50, 200, 500).from('common'), note: 'Es zählt für beide: für den, der die Hochzeit angemeldet hat, und für den Partner.' },
   { id: 'samariter', name: 'Samariter', group: 'Doppelkopf', text: times('Die Armut eines anderen mitgenommen und', 'gewonnen'), value: count('samariter'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
   { id: 'hausverbot', name: 'Hausverbot', group: 'Doppelkopf', text: times('Karlchen im letzten Stich', 'gefangen'), value: count('hausverbot'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: 'Zählt, wenn es dafür nach euren Regeln einen Sonderpunkt gibt.' },
@@ -104,34 +111,34 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'nullnummer', name: 'Nullnummer', group: 'Doppelkopf', hidden: true, text: (n) => (n === 1 ? 'Einen Stich mit 0 Punkten geholt' : `${n} Stiche mit 0 Punkten geholt`), value: count('nullStiche'), tiers: tiers(1, 5, 20).from('rare'), note: 'Im Neunen-Solo zählt es nicht.' },
   { id: 'bonn', name: 'Bonn Voyage', group: 'Doppelkopf', hidden: true, text: times('Mit der zweiten Pik Dame zum Alleinspieler geworden und', 'gewonnen'), value: count('bonn'), tiers: tiers(1, 5, 20).from('rare'), note: 'Geht nur mit der Regel „Bonn spezial“.' },
   // Halbgott ist bei Doppelkopf die stärkste Stufe (intern `gott`), siehe LEVEL_LABEL.
-  { id: 'gottgleich', name: 'Gottgleich', group: 'Doppelkopf', text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Halbgott“', 'gewonnen'), value: count('halbgott'), tiers: tiers(1, 5).from('epic') },
+  { id: 'gottgleich', name: 'Gottgleich', group: 'Doppelkopf', text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Halbgott“', 'gewonnen'), value: count('halbgott'), tiers: tiers(1, 5).from('epic'), note: STARK('16 Runden') },
 
-  { id: 'handarbeit', name: 'Handarbeit', group: 'Skat', text: times('Ein Handspiel', 'gewonnen'), value: count('hand'), tiers: tiers(1, 10, 50, 200, 500).from('common') },
+  { id: 'handarbeit', name: 'Handarbeit', group: 'Skat', text: times('Ein Handspiel', 'gewonnen'), value: count('hand'), tiers: tiers(1, 10, 50, 200, 500).from('common'), note: ZU_FUENFT },
   { id: 'ouvertuere', name: 'Ouvertüre', group: 'Skat', text: times('Null ouvert', 'gewonnen'), value: count('ouvert'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
-  { id: 'hoch-gepokert', name: 'Hoch gepokert', group: 'Skat', text: (n) => `Ab ${n} gereizt und gewonnen`, value: best('gereizt'), tiers: tiers(40, 60, 80, 100, 120).from('common') },
-  { id: 'grandios', name: 'Grandios', group: 'Skat', text: times('Einen Grand mit vier Buben', 'gewonnen'), value: count('grand4'), tiers: tiers(1, 5, 20).from('rare') },
+  { id: 'hoch-gepokert', name: 'Hoch gepokert', group: 'Skat', text: (n) => `Ab ${n} gereizt und gewonnen`, value: best('gereizt'), tiers: tiers(40, 60, 80, 100, 120).from('common'), note: ZU_FUENFT },
+  { id: 'grandios', name: 'Grandios', group: 'Skat', text: times('Einen Grand mit vier Buben', 'gewonnen'), value: count('grand4'), tiers: tiers(1, 5, 20).from('rare'), note: ZU_FUENFT },
   { id: 'schneiderlehre', name: 'Schneiderlehre', group: 'Skat', text: times('Schneider angesagt und', 'geschafft'), value: count('schneider'), tiers: tiers(1, 5, 20).from('rare') },
-  { id: 'blasphemie', name: 'Blasphemie', group: 'Skat', hidden: true, text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Gott“', 'gewonnen'), value: count('skatGott'), tiers: tiers(1, 5).from('epic') },
+  { id: 'blasphemie', name: 'Blasphemie', group: 'Skat', hidden: true, text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Gott“', 'gewonnen'), value: count('skatGott'), tiers: tiers(1, 5).from('epic'), note: STARK('12 Spiele') },
 
   { id: 'koerbchen', name: 'Husch, ins Körbchen!', group: 'Dog', text: (n) => `${n.toLocaleString('de-DE')} gegnerische Figuren heimgeschickt`, value: count('dog-geschlagen'), tiers: tiers(25, 100, 250, 500, 1000).from('common') },
   { id: 'heisse-pfoten', name: 'Heiße Pfoten', group: 'Dog', text: (n) => `Mit einer einzigen 7 ${ZAHLWORT[n]} Gegner heimgeschickt`, value: best('dog-sieben'), tiers: [[1, 'common'], [2, 'rare'], [3, 'epic'], [4, 'legendary']] },
   { id: 'rudeltier', name: 'Rudeltier', group: 'Dog', text: times('Eine Partie mit Partner', 'gewonnen'), value: count('dog-team'), tiers: tiers(1, 10, 50, 200, 500).from('common'), note: DOG_GANZ },
-  { id: 'einsamer-wolf', name: 'Einsamer Wolf', group: 'Dog', text: times('Ohne Partner gegen mindestens zwei Gegner', 'gewonnen'), value: count('dog-allein'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: DOG_GANZ },
+  { id: 'einsamer-wolf', name: 'Einsamer Wolf', group: 'Dog', text: times('Ohne Partner gegen mindestens zwei Gegner', 'gewonnen'), value: count('dog-allein'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: DOG_KOENNER },
   { id: 'bunter-hund', name: 'Bunter Hund', group: 'Dog', text: (n) => (n === 5 ? 'Mit jeder Spielerzahl gewonnen, von zu zweit bis zu sechst' : `Mit ${ZAHLWORT[n]} verschiedenen Spielerzahlen gewonnen`), value: size('dog-zahl'), tiers: tiers(2, 3, 4, 5).from('common'), note: `Dog geht zu zweit bis zu sechst. ${DOG_GANZ}` },
-  { id: 'alphatier', name: 'Alphatier', group: 'Dog', text: times('Gegen lauter Computer der Stufe „Meister“', 'gewonnen'), value: count('dog-meister'), tiers: tiers(1, 5, 20).from('rare'), note: DOG_GANZ },
-  { id: 'stubenrein', name: 'Stubenrein', group: 'Dog', text: times('Ohne ein einziges Mal heimgeschickt zu werden', 'gewonnen'), value: count('dog-unberuehrt'), tiers: tiers(1, 5, 20).from('rare'), note: DOG_GANZ },
-  { id: 'schnauzenlaenge', name: 'Um Schnauzenlänge', group: 'Dog', text: (n) => `${n === 1 ? 'Gewonnen' : `${n}‑mal gewonnen`}, als der Gegenseite nur noch eine Figur im Ziel fehlte`, value: count('dog-haarscharf'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: DOG_GANZ },
+  { id: 'alphatier', name: 'Alphatier', group: 'Dog', text: times('Gegen lauter Computer der Stufe „Meister“', 'gewonnen'), value: count('dog-meister'), tiers: tiers(1, 5, 20).from('rare'), note: `${DOG_GANZ} Du brauchst mindestens zwei Gegner.` },
+  { id: 'stubenrein', name: 'Stubenrein', group: 'Dog', text: times('Ohne ein einziges Mal heimgeschickt zu werden', 'gewonnen'), value: count('dog-unberuehrt'), tiers: tiers(1, 5, 20).from('rare'), note: DOG_KOENNER },
+  { id: 'schnauzenlaenge', name: 'Um Schnauzenlänge', group: 'Dog', text: (n) => `${n === 1 ? 'Gewonnen' : `${n}‑mal gewonnen`}, als der Gegenseite nur noch eine Figur im Ziel fehlte`, value: count('dog-haarscharf'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: DOG_KOENNER },
   { id: 'einparken', name: 'Rückwärts einparken', group: 'Dog', text: (n) => `${n.toLocaleString('de-DE')}‑mal mit einer 4 rückwärts über den eigenen Start gezogen`, value: count('dog-rueckwaerts'), tiers: tiers(10, 50, 200, 500, 1000).from('common') },
   { id: 'assistenzhund', name: 'Assistenzhund', group: 'Dog', text: (n) => (n === 1 ? 'Eine Figur des Partners ins Ziel gebracht' : `${n} Figuren des Partners ins Ziel gebracht`), value: count('dog-geholfen'), tiers: tiers(1, 10, 50, 200).from('uncommon') },
   { id: 'begossener-pudel', name: 'Begossener Pudel', group: 'Dog', hidden: true, text: times('Höchstens vier Felder vor dem eigenen Start', 'heimgeschickt worden'), value: count('dog-knappHeim'), tiers: tiers(1, 10, 50).from('common') },
   { id: 'schwanz-gebissen', name: 'In den Schwanz gebissen', group: 'Dog', hidden: true, text: (n) => (n === 1 ? 'Eine eigene Figur oder eine des Partners heimgeschickt' : `${n} eigene Figuren oder Figuren des Partners heimgeschickt`), value: count('dog-eigene'), tiers: tiers(1, 5, 20).from('uncommon') },
 
   { id: ACCOUNT_CARD, name: 'Gestatten!', group: 'Alle Spiele', text: () => 'Ein Spielerkonto angelegt', value: best('konto'), tiers: tiers(1).from('common') },
-  { id: 'superhuman', name: 'Superhuman', group: 'Alle Spiele', text: times('Ein ganzes Spiel gegen lauter Meister (Doppelkopf) oder Großmeister (Skat)', 'gewonnen'), value: count('superhuman'), tiers: tiers(1, 5, 20).from('rare') },
+  { id: 'superhuman', name: 'Superhuman', group: 'Alle Spiele', text: times('Ein ganzes Spiel gegen lauter Meister (Doppelkopf) oder Großmeister (Skat)', 'gewonnen'), value: count('superhuman'), tiers: tiers(1, 5, 20).from('rare'), note: STARK('16 Runden oder 12 Spiele Skat') },
   { id: 'stammgast', name: 'Stammgast', group: 'Alle Spiele', text: (n) => `An ${n} Tagen in Folge gespielt`, value: best('serie'), tiers: tiers(7, 14, 30, 100).from('uncommon') },
-  { id: 'gesellschaft', name: 'Gute Gesellschaft', group: 'Alle Spiele', text: (n) => `Mit ${n} verschiedenen Freunden gespielt`, value: size('freunde'), tiers: tiers(10, 20, 40).from('rare') },
-  { id: 'von-unten', name: 'Von ganz unten', group: 'Alle Spiele', text: times('Zur Halbzeit des Spiels Letzter und noch', 'gewonnen'), value: count('unten'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
-  { id: 'phoenix', name: 'Phönix', group: 'Alle Spiele', text: (n) => `${n} Punkte Rückstand aufgeholt und das Spiel gewonnen`, value: best('phoenix'), tiers: tiers(10, 15, 20, 30, 40).from('common'), note: 'Es zählt der größte Rückstand auf den Führenden im Lauf des Spiels. Die Zahlen gelten für Doppelkopf, sonst zählt entsprechend mehr: „Stiche ansagen“ 5‑mal, Schafkopf, Mau‑Mau und Rommé 10‑mal und Skat 20‑mal so viel. Schwimmen und Dog zählen nicht.' },
+  { id: 'gesellschaft', name: 'Gute Gesellschaft', group: 'Alle Spiele', text: (n) => `Mit ${n} verschiedenen Mitspielern mit Spielerkonto gespielt`, value: size('konten'), tiers: tiers(3, 10, 20, 40).from('uncommon'), added: 1 },
+  { id: 'von-unten', name: 'Von ganz unten', group: 'Alle Spiele', text: times('Zur Halbzeit des Spiels Letzter und noch', 'gewonnen'), value: count('unten'), tiers: tiers(1, 5, 20, 50).from('uncommon'), note: GANZ },
+  { id: 'phoenix', name: 'Phönix', group: 'Alle Spiele', text: (n) => `${n} Punkte Rückstand aufgeholt und das Spiel gewonnen`, value: best('phoenix'), tiers: tiers(10, 15, 20, 30, 40).from('common'), note: `${GANZ} Es zählt der größte Rückstand auf den Führenden im Lauf des Spiels, beim Doppelkopf wie bei „Zahltag“ ohne Bock, Verdopplungen und Strafpunkte. Die Zahlen gelten für Doppelkopf, sonst zählt entsprechend mehr: „Stiche ansagen“ 5‑mal, Schafkopf, Mau‑Mau und Rommé 10‑mal und Skat 20‑mal so viel. Schwimmen und Dog zählen nicht.` },
   { id: 'hellseher', name: 'Hellseher', group: 'Alle Spiele', text: (n) => `Bei „Stiche ansagen“ ${n} Ansagen in Folge genau getroffen`, value: best('hellseher'), tiers: tiers(3, 4, 5, 7, 10).from('common') },
   { id: 'nachteule', name: 'Nachteule', group: 'Zum Schmunzeln', hidden: true, text: times('Ein ganzes Spiel zwischen 3 und 5 Uhr nachts', 'beendet'), value: count('nachteule'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'zaungast', name: 'Zaungast', group: 'Alle Spiele', hidden: true, text: (n) => (n === 1 ? 'Online eine ganze Runde zugeschaut' : `Online ${n} ganze Runden zugeschaut`), value: count('zaungast'), tiers: tiers(1, 10, 50).from('common') },
@@ -142,8 +149,15 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'knapp-daneben', name: 'Knapp daneben', group: 'Zum Schmunzeln', hidden: true, text: times('Mit genau 120 Punkten', 'verloren'), value: count('daneben'), tiers: tiers(1, 5, 20).from('uncommon') },
 ];
 
+/** Unter diesem Schlüssel steht die Stufe `i` in `got`; später vorn dazugekommene zählen ins Minus. */
+const tierKey = (e: Erfolg, i: number) => `${e.id}:${i - (e.added ?? 0)}`;
+/** Wann die Stufe `i` erreicht war; undefined: noch nicht. Mit einer höheren gelten auch alle darunter. */
+export function gotAt(d: ErfolgeData, e: Erfolg, i: number): number | undefined {
+  for (let k = i; k < e.tiers.length; k++) if (d.got[tierKey(e, k)] !== undefined) return d.got[tierKey(e, k)];
+  return undefined;
+}
 /** Erreichte Stufen einer Karte (0 = noch keine). */
-export const reached = (d: ErfolgeData, e: Erfolg): number => e.tiers.filter((_, i) => d.got[`${e.id}:${i}`] !== undefined).length;
+export const reached = (d: ErfolgeData, e: Erfolg): number => e.tiers.filter((_, i) => gotAt(d, e, i) !== undefined).length;
 
 /** Neu erreichte Stufen eintragen. Liefert den neuen Stand und je Karte die höchste neue Stufe. */
 export function award(d: ErfolgeData, now: number): { data: ErfolgeData; fresh: { id: string; tier: number }[] } {
@@ -153,8 +167,8 @@ export function award(d: ErfolgeData, now: number): { data: ErfolgeData; fresh: 
     const value = e.value(d);
     let top = -1;
     e.tiers.forEach(([n], i) => {
-      if (value < n || got[`${e.id}:${i}`] !== undefined) return;
-      got[`${e.id}:${i}`] = now;
+      if (value < n || gotAt(d, e, i) !== undefined) return;
+      got[tierKey(e, i)] = now;
       top = i;
     });
     if (top >= 0) fresh.push({ id: e.id, tier: top });

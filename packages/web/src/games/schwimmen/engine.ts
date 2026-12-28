@@ -115,6 +115,8 @@ export interface Match {
   winner: number | null;
   /** Das laufende Spiel ist eine Revanche. */
   again?: boolean;
+  /** In dieser Partie gab es schon eine Revanche. */
+  rematched?: boolean;
 }
 
 const VALUE: Record<Rank, number> = { A: 11, '10': 10, K: 10, D: 10, B: 10, '9': 9, '8': 8, '7': 7 };
@@ -209,7 +211,7 @@ export const canRematch = (m: Match): boolean => !!m.rules.rematch && !!m.round.
 export function rematchRound(m: Match, seed: number): Match {
   if (!canRematch(m)) return nextRound(m, seed);
   const { round, ...others } = m;
-  const rest = { ...others, again: true };
+  const rest = { ...others, again: true, rematched: true };
   const { hands, second, stock } = round.deal!;
   const alive = aliveSeats(m);
   const passed = passLeft(alive.map((s) => hands[s]!));

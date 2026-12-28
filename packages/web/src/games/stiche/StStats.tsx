@@ -1,8 +1,9 @@
 /** Was die Statistik bei „Stiche ansagen“ zählt. */
 import { matchFinished, placesOf } from '@doppelkopf/stiche-engine';
 import { decimal, percent } from '../../format';
+import { awayGames } from '../away';
 import { PartyStats, type StatColumn, count, share } from '../PartyStats';
-import { type Party, type Tally, partyKeys } from '../party-stats';
+import { type Party, type Tally, isPartial, partyKeys } from '../party-stats';
 import { LEVEL_LABEL, points } from './StBoard';
 import type { StTable } from './st-table';
 
@@ -27,11 +28,14 @@ export function stParty(t: StTable, me = 0): Party {
   });
   let exact = 0;
   let run = 0;
-  for (const h of t.history) {
+  // Vertretene Spiele und Revanchen zählen nicht, unterbrechen die Folge aber auch nicht.
+  const skipped = [...awayGames(t, me), ...(t.rematches ?? [])];
+  for (const [no, h] of t.history.entries()) {
+    if (skipped.includes(no)) continue;
     run = h.won[me] === h.bids[me] ? run + 1 : 0;
     exact = Math.max(exact, run);
   }
-  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.players[i]!.level), games: t.history.length, results: t.totals.map(points), done, tally, standing: t.totals, unit: 5, exact };
+  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.players[i]!.level), games: t.history.length, results: t.totals.map(points), done, tally, standing: t.totals, unit: 5, exact, partial: isPartial(t, me) };
 }
 
 const perGame = (f: string) => (t: Tally) => decimal(count(t, f) / count(t, 'spiele')).replace('-', '−');

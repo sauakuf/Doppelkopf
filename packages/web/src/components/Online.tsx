@@ -1,3 +1,4 @@
+import { ownAccountTag } from '../table-accounts';
 import { useEffect, useRef, useState } from 'react';
 import { ownFigure } from '../profile-store';
 import { Dialog } from './Dialog';
@@ -30,7 +31,7 @@ export type OnlineSession =
 export async function joinTable(cfg: NetConfig, code: string, name: string, token: string, watching = false): Promise<OnlineSession> {
   const first = await joinHost(cfg, code);
   const watch: { look: Look } | undefined = watching ? { look: 'all' } : undefined;
-  const link = reconnecting(first, () => joinHost(cfg, code), () => ({ t: 'hello', name, token, figure: ownFigure(), ...pushHello(cfg.serverUrl), away: hidden(), ...(watch ? { watch: true, look: watch.look } : {}) }));
+  const link = reconnecting(first, () => joinHost(cfg, code), () => ({ t: 'hello', name, token, figure: ownFigure(), tag: ownAccountTag(), ...pushHello(cfg.serverUrl), away: hidden(), ...(watch ? { watch: true, look: watch.look } : {}) }));
   return { kind: 'client', link, code, cfg, ...(watch ? { watch } : {}) };
 }
 
@@ -166,7 +167,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
       try {
         if (c.way === 'server' && c.secret) {
           const first = await joinHost(cfg, roomCode, true, game);
-          const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, figure: ownFigure(), ...pushHello(cfg.serverUrl), away: hidden() }));
+          const link = reconnecting(first, () => joinHost(cfg, roomCode), () => ({ t: 'hello', name, token: c.token, figure: ownFigure(), tag: ownAccountTag(), ...pushHello(cfg.serverUrl), away: hidden() }));
           onReady({ kind: 'client', link, code: roomCode, cfg, secret: true });
           return;
         }
