@@ -76,6 +76,7 @@ test('Anmeldecode verloren: Der Stammtisch gibt einen neuen frei, angemeldete Ge
   await dlg.getByRole('button', { name: 'Neuen Code holen' }).click();
   const secret = (await dlg.locator('.account-code').textContent())!;
   await shot(lost, 'neuer-code');
+  await dlg.getByLabel('Ich habe den Code gesichert').check();
   await dlg.getByRole('button', { name: 'Weiter' }).click();
   await expect(dlg.getByText('Donnerstagsrunde')).toBeVisible();
   expect(await liga('konto', { secret })).toMatchObject({ id: till.id });

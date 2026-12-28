@@ -314,6 +314,12 @@ und Partien. Der Server rechnet sie bei jeder Anfrage aus allen Partien; solche 
 und Duos fasst der Tisch am Ende der Partie zusammen (`net/round-details.ts`, Tabellen `stammtisch_soli` und `stammtisch_duos`); für
 Partien von vorher gibt es sie nicht.
 
+**Konto vorschlagen** (`src/konto-frage.ts`, `components/KontoFrage.tsx`): Gäste ohne Spielerkonto werden im Warteraum eines Stammtischs
+gefragt, sonst beim Verlassen eines Tisches, an dem eine Online-Partie zu Ende gespielt wurde (`useNoteFinished`, `usePartyStats`), nie
+während eines Spiels. Beide Stellen teilen sich die Antwort: in 30 Tagen wieder oder nie. Am Stammtisch wird man nach dem Anlegen gleich
+Mitglied; `LiveLink.renew` tauscht dafür die Verbindung gegen eine mit Konto, der Platz bleibt. Runden, die man vorher als Gast
+gespielt hat, bleiben in der Statistik des Stammtischs unter „(Gast)“.
+
 Mit dem Schalter „Änderungen ohne Abstimmung“ im Warteraum (`TableSwitch` `free`, Nachricht `switch`, Tabelle `stammtisch_schalter`)
 ändert jedes Mitglied Spiel und Hausregeln sofort. Einschalten geht nur per Abstimmung (`turnOn` im Vorschlag), Ausschalten kann
 jedes Mitglied allein. Weitere Schalter, über die abgestimmt wird, kommen in `TABLE_SWITCHES` dazu.

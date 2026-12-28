@@ -31,6 +31,9 @@ import { ErfolgDetail } from './components/ErfolgDetail';
 import { ErfolgToast } from './components/ErfolgToast';
 import { OpenStammtische } from './components/StammtischButton';
 import { OpenTurniere } from './components/TurnierContext';
+import { friendsServer } from './friends';
+import { askAccountDue, takeOnlineFinished } from './konto-frage';
+import { loadOnline } from './online-choice';
 import { Loading, lazyNamed } from './lazy';
 import { clearTableLink, parseTableLink, parseTurnierLink } from './table-link';
 
@@ -42,6 +45,7 @@ const Profile = lazyNamed(() => import('./components/Profile'), 'Profile');
 const Stammtische = lazyNamed(() => import('./components/Stammtische'), 'Stammtische');
 const Turniere = lazyNamed(() => import('./components/Turniere'), 'Turniere');
 const InviteBar = lazyNamed(() => import('./components/Friends'), 'InviteBar');
+const KontoFrage = lazyNamed(() => import('./components/KontoFrage'), 'KontoFrage');
 const loadOnlineGame = () => import('./components/OnlineGame');
 const OnlineHost = lazyNamed(loadOnlineGame, 'OnlineHost');
 const OnlineClient = lazyNamed(loadOnlineGame, 'OnlineClient');
@@ -103,7 +107,11 @@ export default function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const openProfile = useCallback(() => setProfileOpen(true), []);
   useEffect(() => atTable(online?.code ?? null), [online?.code]);
+  // Server, auf dem ein Gast nach seiner Online-Partie ein Konto anlegen könnte: Gefragt wird erst, wenn er den Tisch verlassen hat.
+  const [askAccount, setAskAccount] = useState<{ server: string; step: 'frage' | 'anlegen' } | null>(null);
   const leaveOnline = () => {
+    const server = online && friendsServer(online.cfg);
+    if (takeOnlineFinished() && server && askAccountDue()) setAskAccount({ server, step: 'frage' });
     setOnline(null);
     clearTableLink();
   };
@@ -125,7 +133,7 @@ export default function App() {
     hide: playAgain,
   };
   // Solange ein Dialog oder das Tutorial offen ist, wartet das eigentliche Spiel.
-  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!link;
+  const dialogs = setupOpen || offerOpen || learnOpen || shareOpen || onlineOpen || pickerOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!askAccount || !!link;
   const { paused: onBreak, pauseButton } = usePause();
   const local = useTable(() => saved ?? newTable('Du', 4), {
     blockMs: prefs.blockSeconds * 1000,
@@ -200,19 +208,19 @@ export default function App() {
           <DailyApp key={daily} game={daily} prefs={prefs} paused={dialogs} onExit={() => setDaily(null)} />
         </StartCtx.Provider>
       ) : game === 'schafkopf' && !online ? (
-        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchafkopfApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'maumau' && !online ? (
-        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <MauApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'stiche' && !online ? (
-        <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <StApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'schwimmen' && !online ? (
-        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SchwimmenApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'romme' && !online ? (
-        <RommeApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <RommeApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : game === 'dog' && !online ? (
-        <DogApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <DogApp paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : (game === 'skat' || game === 'bauernskat') && !online ? (
-        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
+        <SkatApp game={game} paused={pickerOpen || onlineOpen || tablesOpen || !!turniere || !!cardsOpen || profileOpen || !!askAccount} onSwitch={() => setPickerOpen(true)} onOnline={() => setOnlineOpen(true)} />
       ) : online?.kind === 'host' && online.game === 'skat' ? (
         <SkatOnlineHost s={online} onLeave={leaveOnline} />
       ) : online?.kind === 'host' && online.game === 'bauernskat' ? (
@@ -296,6 +304,7 @@ export default function App() {
           }}
         />
       )}
+      {askAccount && <KontoFrage server={askAccount.server} name={loadOnline().name.trim()} step={askAccount.step} onStep={(step) => setAskAccount({ ...askAccount, step })} onClose={() => setAskAccount(null)} />}
       {tablesOpen && (
         <Stammtische
           onClose={() => setTablesOpen(false)}

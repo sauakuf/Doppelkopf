@@ -9,7 +9,7 @@ import { useShowGame } from '../look';
 import { GameScreen } from './GameScreen';
 import { DokoLobbySettings, RoomCode, onlineSetup, useDokoLobbyChoice } from './Lobby';
 import type { Prefs } from '../prefs';
-import { useLobbySound } from '../hooks';
+import { useLobbySound, useNoteFinished } from '../hooks';
 import { isStandingIn } from '@doppelkopf/engine';
 import { type Table, startOnlineTable } from '../table-logic';
 import { sittersOf } from '../table-info';
@@ -25,6 +25,9 @@ import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
+import { type Account, liga } from '../account';
+import { friendsServer } from '../friends';
+import { AskAccount, KontoFrage, type KontoSchritt } from './KontoFrage';
 import { StammtischLobby } from './StammtischLobby';
 import { AtTurnier, OpenTurniere } from './TurnierContext';
 import { TurnierLobby } from './TurnierLobby';
@@ -110,6 +113,7 @@ function HostGame({
   netError: string | null;
 }) {
   const ctl = useHostGame(s.room, () => table, { blockMs: prefs.blockSeconds * 1000, reveal: true, paused });
+  useNoteFinished(ctl.table.session.finished);
   const [emojis, setEmojis] = useState<EmojiMap>({});
   useEffect(() => s.room.onEmoji((p, e) => setEmojis((m) => addEmoji(m, p, e))), [s.room]);
   const [chatLines, setChatLines] = useState<ChatMsg[]>(() => s.room.chatLines());
@@ -171,8 +175,44 @@ function HostGame({
   );
 }
 
+type ClientProps = { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void; /** Das Spiel läuft schon: stattdessen als Zuschauer verbunden. */ onWatch?: (s: OnlineSession) => void };
+
+/**
+ * Mitspieler am Tisch. Der Vorschlag für ein Spielerkonto liegt daneben und nicht im Warteraum: Startet jemand das Spiel,
+ * während man gerade sein Konto anlegt, geht nichts verloren.
+ */
+export function OnlineClient(props: ClientProps) {
+  const { s } = props;
+  const [step, setStep] = useState<KontoSchritt>(null);
+  const [table, setTable] = useState('');
+  const server = s.cfg.way === 'server' ? friendsServer(s.cfg) : null;
+  const ask = useMemo(
+    () => (next: KontoSchritt, name?: string) => {
+      if (name) setTable(name);
+      // Mit dem Warteraum verschwindet die Frage, nicht aber ein angefangenes Konto.
+      setStep((now) => (next === null && now === 'anlegen' ? now : next));
+    },
+    [],
+  );
+  const member = async (a: Account) => {
+    // Auch wenn das Beitreten nicht klappt, sitzt man ab jetzt mit Konto am Tisch.
+    s.cfg.account = a.secret;
+    try {
+      await liga(a.server, 'gruppe-beitreten', { secret: a.secret, code: s.code });
+    } finally {
+      await s.link.renew();
+    }
+  };
+  return (
+    <AskAccount.Provider value={server ? ask : null}>
+      <ClientTable {...props} />
+      {server && step && <KontoFrage server={server} name={loadOnline().name.trim()} stammtisch={table} step={step} onStep={setStep} onAccount={member} onClose={() => setStep(null)} />}
+    </AskAccount.Provider>
+  );
+}
+
 /** Mitspieler: warten, dann das Spiel. */
-export function OnlineClient({ s, prefs, paused, menu, onLeave, onWatch }: { s: Extract<OnlineSession, { kind: 'client' }>; prefs: Prefs; paused: boolean; menu: ReactNode; onLeave: () => void; /** Das Spiel läuft schon: stattdessen als Zuschauer verbunden. */ onWatch?: (s: OnlineSession) => void }) {
+function ClientTable({ s, prefs, paused, menu, onLeave, onWatch }: ClientProps) {
   const st = useClientConnection(s.link, s.code);
   useShowGame(st.game ?? 'doppelkopf');
   useSitAt(st.closed ? null : st.lobbyOpen ? st.stammtisch : st.atStammtisch);
@@ -372,6 +412,7 @@ function ClientGame({
   onLeave: () => void;
 }) {
   const ctl = useClientControl(s.link, st);
+  useNoteFinished(st.table.session.finished && st.player >= 0);
   // Nur Zuschauer: kein Platz am Tisch, keine Stimme, kein Chat.
   const spectator = st.player < 0;
   // Am Server-Tisch ist auch Teilnehmer 0 nur ein Mitspieler; sonst ist er der Gastgeber.
