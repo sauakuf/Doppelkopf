@@ -694,13 +694,12 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <Coin x={100} y={158} r={27} /><O x={99} y={156} r={17} c="#ffe9a0" /><Txt x={99} y={163} s={20}>44</Txt>
     </g>
   ),
-  // Vier Neunen mit 0 Punkten.
+  // Vier Neunen.
   nullnummer: () => (
-    <g transform="translate(100 100) scale(0.9) translate(-100 -104)">
+    <g transform="translate(100 104) scale(0.98) translate(-100 -84)">
       {([[-33, CLUB, INK], [-11, HEART, '#d0312d'], [11, SPADE, INK], [33, DIAMOND, '#d0312d']] as const).map(([a, d, c]) => (
         <g key={a} transform={`rotate(${a} 100 196)`}><rect x="68" y="26" width="64" height="98" rx="8" fill={PAPER} stroke={INK} strokeWidth="3.5" /><Txt x={82} y={51} s={24} c={c}>9</Txt><At x={102} y={84} s={0.5}><F d={d} c={c} /></At></g>
       ))}
-      <O x={100} y={156} r={29} c={INK} /><O x={100} y={156} r={25} c="#8b97a3" /><path d="M100 131A25 25 0 0 1 100 181Z" fill="#66727e" /><ellipse cx="100" cy="156" rx="9" ry="14" fill="none" stroke={PAPER} strokeWidth="6.5" />
     </g>
   ),
   gottgleich: () => (
