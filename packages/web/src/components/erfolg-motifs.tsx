@@ -214,6 +214,17 @@ const Clip = ({ points, children }: { points: string; children: ReactNode }) => 
   return <><clipPath id={id}><polygon points={points} /></clipPath><g clipPath={`url(#${id})`}>{children}</g></>;
 };
 const Txt = ({ x, y, s, c = INK, children }: { x: number; y: number; s: number; c?: string; children: ReactNode }) => <text x={x} y={y} textAnchor="middle" fontSize={s} fontWeight="700" fill={c}>{children}</text>;
+const Limb = ({ d, c = '#f3c9a0' }: { d: string; c?: string }) => <><L d={d} c={INK} w={9.5} /><L d={d} c={c} w={5.5} /></>;
+const Hand = ({ x, y }: { x: number; y: number }) => <circle cx={x} cy={y} r="7.5" fill="#fff" stroke={INK} strokeWidth="3" />;
+/** Besiegte Karte mit Kreuzen statt Augen. */
+const Beaten = ({ x, y, r, d, c, t }: { x: number; y: number; r: number; d: string; c: string; t: string }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(0.62)`}>
+    <rect x="-36" y="-52" width="72" height="104" rx="8" fill="#eadbc6" stroke={INK} strokeWidth="5" />
+    <Txt x={-20} y={-27} s={27} c={c}>{t}</Txt>
+    <At x={0} y={10} s={0.76}><F d={d} c={c} /></At>
+    <path d="M-17 -5L-7 5M-7 -5L-17 5M7 -5L17 5M17 -5L7 5M-9 20Q0 11 9 20" fill="none" stroke={PAPER} strokeWidth="4.5" strokeLinecap="round" />
+  </g>
+);
 const Coin = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c={DARK_GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.88} c={GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.62} line={DARK_GOLD} w={r * 0.12} /><Star x={x - r * 0.06} y={y - r * 0.06} r={r * 0.45} c="#ffe9a0" /></>);
 /** Karlchen, der gefangene Kreuz Bube. */
 const Karl = () => (
@@ -389,8 +400,8 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
 
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
 export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten', 'wildsau-gehabt']);
-/** Motive, die über den Rahmen hinausragen: Sie bekommen auf „legendär“ keine Krone. */
-export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten']);
+/** Motive, die über den Rahmen hinausragen oder selbst eine Krone tragen: Sie bekommen auf „legendär“ keine. */
+export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten', 'bonn']);
 /** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
 export const WINGED: ReadonlySet<string> = new Set(['phoenix']);
 
@@ -704,6 +715,26 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
         <g key={a} transform={`rotate(${a} 100 196)`}><rect x="68" y="26" width="64" height="98" rx="8" fill={PAPER} stroke={INK} strokeWidth="3.5" /><Txt x={82} y={51} s={24} c={c}>9</Txt><At x={102} y={84} s={0.5}><F d={d} c={c} /></At></g>
       ))}
     </g>
+  ),
+  // Die Pik Dame posiert auf den besiegten Karten.
+  bonn: () => (
+    <>
+      <Beaten x={102} y={162} r={8} d={DIAMOND} c="#d0312d" t="A" />
+      <Beaten x={50} y={170} r={-68} d={HEART} c="#d0312d" t="10" />
+      <Beaten x={152} y={170} r={66} d={CLUB} c={INK} t="D" />
+      <Limb d="M88 100L80 138" c="#d5404c" /><Limb d="M112 100L136 114 126 142" c="#d5404c" />
+      <path d="M58 150C62 142 70 134 74 132H86V150H80L78 142 68 150Z" fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round" /><path d="M148 154C144 146 136 138 132 136H120V154H126L128 146 138 154Z" fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round" />
+      <Limb d="M130 50L160 40 166 12" /><Limb d="M70 58L42 70 64 86" />
+      <g transform="translate(100 58) rotate(4) scale(0.92)">
+        <rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="3.5" />
+        <Txt x={-23} y={-27} s={23}>D</Txt>
+        <At x={0} y={6} s={0.82}><F d={SPADE} c={INK} /></At>
+        <L d="M-17 4Q-10 -4 -4 4M17 4Q10 -4 4 4M-18 3L-22 -1M18 3L22 -1" c={PAPER} w={3.5} />
+        <path d="M-11 12Q0 15 11 12Q8 24 0 24Q-8 24 -11 12Z" fill="#ff5a5f" stroke={PAPER} strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+      </g>
+      <Hand x={167} y={8} /><Hand x={67} y={87} />
+    </>
   ),
   gottgleich: () => (
     <>

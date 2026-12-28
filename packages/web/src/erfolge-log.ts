@@ -127,6 +127,9 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
       }
       if (kept && c.type === 'stille-hochzeit' && c.soloist === seat) bump(s, 'stille');
       if (mine.undercover) bump(s, 'undercover');
+      // Wer schon vorher allein war, ist es nicht erst durch die Pik Dame geworden.
+      const alreadyAlone = ((c.type === 'solo' || c.type === 'stille-hochzeit') && c.soloist === seat) || (c.type === 'hochzeit' && c.hochzeiter === seat && c.partner === null && (c.clarifiedAtTrick ?? 99) < (result.bonn?.trick ?? 0));
+      if (result.bonn?.seat === seat && !alreadyAlone) bump(s, 'bonn');
       if (c.type === 'hochzeit' && mine.party === 're') bump(s, 'hochzeit');
       if (c.type === 'armut' && c.partner === seat) bump(s, 'samariter');
       raise(s, 'erwidert', mine.replied + 1);

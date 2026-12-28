@@ -102,6 +102,7 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'undercover', name: 'Undercover', group: 'Doppelkopf', text: (n) => `${n === 1 ? 'Als Re gewonnen' : `${n}‑mal als Re gewonnen`} und die Kreuz Dame erst im letzten Stich gezeigt`, value: count('undercover'), tiers: tiers(1, 5, 20).from('rare'), note: 'Zählt nur in normalen Spielen, also nicht bei Solo, Hochzeit oder Armut, und nur, wenn du selbst nichts angesagt hast.' },
   { id: 'volles-haus', name: 'Volles Haus', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Stich aus vier Assen geholt' : `${n} Stiche aus vier Assen geholt`), value: count('vierAsse'), tiers: tiers(1, 3, 10).from('rare'), note: 'Im Asse-Solo zählt es nicht.' },
   { id: 'nullnummer', name: 'Nullnummer', group: 'Doppelkopf', hidden: true, text: (n) => (n === 1 ? 'Einen Stich mit 0 Punkten geholt' : `${n} Stiche mit 0 Punkten geholt`), value: count('nullStiche'), tiers: tiers(1, 5, 20).from('rare'), note: 'Im Neunen-Solo zählt es nicht.' },
+  { id: 'bonn', name: 'Bonn Voyage', group: 'Doppelkopf', hidden: true, text: times('Mit der zweiten Pik Dame zum Alleinspieler geworden und', 'gewonnen'), value: count('bonn'), tiers: tiers(1, 5, 20).from('rare'), note: 'Geht nur mit der Regel „Bonn spezial“.' },
   // Halbgott ist bei Doppelkopf die stärkste Stufe (intern `gott`), siehe LEVEL_LABEL.
   { id: 'gottgleich', name: 'Gottgleich', group: 'Doppelkopf', text: times('Ein ganzes Spiel gegen lauter Computer der Stufe „Halbgott“', 'gewonnen'), value: count('halbgott'), tiers: tiers(1, 5).from('epic') },
 
