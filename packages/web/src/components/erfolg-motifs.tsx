@@ -659,6 +659,55 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   ),
 
   // Blitz mit Götterkranz.
+  // Herz 10 im Kescher.
+  dullenfaenger: () => (
+    <>
+      <L d="M128 126L178 184" c={INK} w={15} /><L d="M128 126L178 184" c="#c98b4a" w={9} /><L d="M160 163L178 184" c="#8a4f1a" w={9} />
+      <FaceCard x={84} y={88} r={-14} s={0.86} d={HEART} c="#d0312d" t="10" />
+      <F d="M20 74C16 130 46 174 74 184C104 172 142 142 148 74C120 96 52 98 20 74Z" c="#eaf6ff" o={0.38} />
+      <path d="M30 104L112 158M22 82L132 138M56 91L144 106M50 164L120 90M34 138L88 92M76 180L144 100M28 112L56 90M58 174L142 118" fill="none" stroke="#fff" strokeWidth="2.6" opacity="0.85" />
+      <path d="M20 74C16 130 46 174 74 184C104 172 142 142 148 74" fill="none" stroke="#fff" strokeWidth="4" />
+      <ellipse cx="84" cy="72" rx="65" ry="21" fill="none" stroke={INK} strokeWidth="12" /><ellipse cx="84" cy="72" rx="65" ry="21" fill="none" stroke={GOLD} strokeWidth="7" />
+      <path d="M19 72A65 21 0 0 0 149 72" fill="none" stroke={INK} strokeWidth="12" /><path d="M19 72A65 21 0 0 0 149 72" fill="none" stroke={GOLD} strokeWidth="7" />
+    </>
+  ),
+  // Die Kreuz Dame mit Maske.
+  undercover: () => (
+    <>
+      <F d="M52 74C34 110 40 158 30 184H170C160 158 166 110 148 74Z" c="#6b3516" /><F d="M100 60L148 74C166 110 160 158 170 184H100Z" c="#4f2510" />
+      <F d="M84 132H116V160H84Z" c="#e8b48a" /><F d="M44 194C46 166 66 158 84 154L100 168 116 154C134 158 154 166 156 194Z" c="#224877" />
+      <F d="M62 72H138V104C138 130 120 148 100 148C80 148 62 130 62 104Z" c="#ffd9b8" /><F d="M100 72H138V104C138 130 120 148 100 148Z" c="#efbd95" />
+      <F d="M58 90C60 62 80 58 100 66C120 58 140 62 142 90C130 78 116 74 100 76C84 74 70 78 58 90Z" c="#6b3516" />
+      <F d="M100 92C84 80 56 82 42 78C46 106 62 118 80 116C92 115 96 108 100 106C104 108 108 115 120 116C138 118 154 106 158 78C144 82 116 80 100 92Z" c={INK} />
+      <F d="M62 97C70 90 82 92 88 101C80 108 68 107 62 97ZM138 97C130 90 118 92 112 101C120 108 132 107 138 97Z" c="#fff" /><O x={77} y={100} r={4.5} c="#2f7d4a" /><O x={123} y={100} r={4.5} c="#2f7d4a" />
+      <F d="M86 130C92 124 98 126 100 128C102 126 108 124 114 130C108 138 92 138 86 130Z" c="#c62f3b" />
+      <F d="M58 62L50 20 76 40 100 8 124 40 150 20 142 62C116 54 84 54 58 62Z" c={GOLD} /><F d="M100 8L124 40 150 20 142 62C128 58 114 56 100 56Z" c="#d6921c" />
+      <At x={100} y={42} s={0.28}><F d={CLUB} c={INK} /></At><O x={50} y={20} r={5} c="#ffe9a0" /><O x={100} y={8} r={5} c="#ffe9a0" /><O x={150} y={20} r={5} c="#ffe9a0" />
+    </>
+  ),
+  // Vier Asse in den Fenstern.
+  'volles-haus': () => (
+    <>
+      <F d="M132 26H154V70H132Z" c="#8b3a2a" /><F d="M128 20H158V32H128Z" c="#5e2419" />
+      <F d="M34 88H166V184H34Z" c="#f3dfbd" /><F d="M100 88H166V184H100Z" c="#d9bf95" />
+      <F d="M100 18L186 92 176 102 100 38 24 102 14 92Z" c="#7a2318" /><F d="M100 36L166 92H34Z" c="#d0432f" /><F d="M100 36L166 92H100Z" c="#a92b26" />
+      <O x={100} y={72} r={14} c={INK} /><O x={100} y={72} r={11} c="#ffe27a" /><Txt x={100} y={79} s={19}>A</Txt>
+      {([[66, 118, CLUB, INK], [134, 118, SPADE, INK], [66, 161, HEART, '#d0312d'], [134, 161, DIAMOND, '#d0312d']] as const).map(([x, y, d, c]) => <g key={`${x}${y}`}><rect x={x - 21} y={y - 19} width="42" height="38" rx="3" fill={INK} /><rect x={x - 18} y={y - 16} width="36" height="32" fill="#ffe9a0" /><At x={x} y={y} s={0.3}><F d={d} c={c} /></At></g>)}
+      <F d="M20 182H180V192H20Z" c="#4c9340" />
+    </>
+  ),
+  // Pokal mit einer Null und Spinnweben.
+  nullnummer: () => (
+    <>
+      <path d="M52 52H26C24 92 42 106 66 108M148 52H174C176 92 158 106 134 108" fill="none" stroke="#6d7783" strokeWidth="11" />
+      <F d="M46 36H154C154 92 140 126 112 134V154H88V134C60 126 46 92 46 36Z" c="#b4bfca" /><F d="M100 36H154C154 92 140 126 112 134V154H100Z" c="#87939f" />
+      <F d="M66 152H134V168H66ZM56 166H144V188H56Z" c="#5a2413" /><F d="M100 152H134V166H144V188H100Z" c="#3e170b" />
+      <ellipse cx="100" cy="36" rx="54" ry="13" fill={INK} /><ellipse cx="100" cy="36" rx="54" ry="13" fill="none" stroke="#dfe6ec" strokeWidth="5" />
+      <ellipse cx="100" cy="84" rx="16" ry="25" fill="none" stroke={INK} strokeWidth="13" /><ellipse cx="100" cy="84" rx="16" ry="25" fill="none" stroke={PAPER} strokeWidth="7" />
+      <path d="M154 38L186 14M154 38L192 44M154 38L160 4M154 38L176 78M160 16Q170 20 176 22Q176 34 182 43Q172 52 166 60M157 26Q163 28 166 29Q165 36 169 40Q164 45 161 50" fill="none" stroke="#f2f6fa" strokeWidth="2.2" />
+      <L d="M44 38V74" c="#f2f6fa" w={2} /><path d="M44 80L30 70M44 82L28 82M44 84L31 95M44 80L58 70M44 82L60 82M44 84L57 95" stroke={INK} strokeWidth="3" fill="none" /><O x={44} y={83} r={9} c={INK} /><O x={41} y={84} r={2.2} c="#fff" /><O x={47} y={84} r={2.2} c="#fff" />
+    </>
+  ),
   gottgleich: () => (
     <>
       <Light />

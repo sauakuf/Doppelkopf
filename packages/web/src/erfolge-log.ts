@@ -103,6 +103,9 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
     m.foxes = (m.foxes ?? 0) + mine.foxes;
     bump(s, 'doppelkopf', mine.doppelkopf);
     if (mine.foxLast) bump(s, 'gans');
+    bump(s, 'dullen', mine.dullesCaught);
+    bump(s, 'vierAsse', mine.fourAces);
+    bump(s, 'nullStiche', mine.emptyTricks);
     if (mine.karlchenCaught) bump(s, 'hausverbot');
     // Wer allein gegen drei spielt, bekommt den dreifachen Spielwert.
     const alone = f.seats.filter((x) => x.party === mine.party).length === 1;
@@ -123,6 +126,7 @@ export function logErfolge(session: SessionState, me: number, first: boolean, no
         if (mine.eyes === 121) bump(s, 'eiskalt');
       }
       if (kept && c.type === 'stille-hochzeit' && c.soloist === seat) bump(s, 'stille');
+      if (mine.undercover) bump(s, 'undercover');
       if (c.type === 'hochzeit' && mine.party === 're') bump(s, 'hochzeit');
       if (c.type === 'armut' && c.partner === seat) bump(s, 'samariter');
       raise(s, 'erwidert', mine.replied + 1);
