@@ -8,6 +8,7 @@ import { ERFOLGE, type ErfolgeData, reached } from './erfolge';
 import { erfolgeAccount, onErfolgeSynced } from './erfolge-store';
 import { ME, addTally, loadParties, type StatGame, type Tally } from './games/party-stats';
 import { loadSkatArchive, loadSkatRatings, skatStats } from './games/skat/skat-stats';
+import { loadOnline } from './online-choice';
 import { loadRatings } from './persist';
 import { type FormPoint, type OwnProfile, type OwnedCard, type ProfileList, type ProfileLook, type PublicProfile, type Ranks, type Stats, DEFAULT_LOOK, FORM_MAX, cleanLook, cleanStats, statsSince } from './profile';
 import { readJson, savedStore, writeJson } from './storage';
@@ -15,6 +16,9 @@ import { allRounds } from './year';
 
 /** Spielerkonto auf dem Server dieser App, sonst null. */
 export const profileAccount = erfolgeAccount;
+
+/** Der eigene Name: aus dem Spielerkonto, sonst der unter „Online spielen“ eingetragene; '' ohne beides. */
+export const ownName = (): string => profileAccount()?.name ?? loadOnline().name.trim();
 
 // ---------- Zahlen dieses Geräts ----------
 
