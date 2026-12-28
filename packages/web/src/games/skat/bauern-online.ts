@@ -7,7 +7,7 @@
 import { type BauernAction, type BauernBotLevel, type BauernRules, type BauernSeat, type BauernState, BAUERN_RULES, bauernBotAction, createRng, legalBauernKontra, otherBauernSeat } from '@doppelkopf/skat-engine';
 import type { HostRoom } from '../../net/room';
 import type { SeatInfo } from '../../net/take-over';
-import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
+import type { MoreVote } from '../../more-rounds';
 import { LAST_CARD_MS } from '../../table-logic';
 import { fresh } from '../rematch';
 import { type TableExtras, withExtras } from '../table-extras';
