@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BotLevel, GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
-import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf, readyNeeded } from '../useTable';
+import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf, moreAgreed, readyNeeded } from '../useTable';
 import type { TableView } from './redact';
 import type { TableLook } from './table-look';
 import type { Link } from './transport';
@@ -203,7 +203,8 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
   const humans = table.session.players.flatMap((p, i) => (p.computer ? [] : [i]));
   const name = (ps: number[]) => ps.map((p) => table.session.players[p]!.name).join(', ');
   const spectator = player < 0;
-  const waitingFor = readyNeeded(table, humans.filter((h) => st.online[h] !== false)).filter((h) => !st.ready.includes(h));
+  const here = humans.filter((h) => st.online[h] !== false);
+  const waitingFor = readyNeeded(table, here).filter((h) => !st.ready.includes(h));
   return useMemo(
     () =>
       ({
@@ -220,6 +221,7 @@ export function useClientControl(link: Link, st: ClientStatus & { table: Table; 
         continueSession: () => send({ t: 'ready', game: table.session.games.length }),
         rematch: (on: boolean) => send({ t: 'rematch', game: table.session.games.length, on }),
         more: (rounds: number) => send({ t: 'more', rounds }),
+        playingOn: moreAgreed(table, here),
         restart: noop,
         blockUntil,
         vote: (choice: QuitChoice) => send({ t: 'vote', choice }),

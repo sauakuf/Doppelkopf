@@ -16,7 +16,7 @@ import {
 import { type Table } from '../useTable';
 import { isChatting } from './Chat';
 import { useBroad } from '../hooks';
-import { isSpectator } from '../table-logic';
+import { atLastGame, isSpectator } from '../table-logic';
 import { bonnLabel, itemLabel, partyLabel } from '../labels';
 import { contractLabel, dealInfo, myPlayer, nameOf, playerName } from '../table-info';
 import { Dialog } from './Dialog';
@@ -392,7 +392,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   );
 }
 
-export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematch, canSave, counts, below, chat }: { table: Table; below?: React.ReactNode; chat?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMore, onToggleQuit, onAccuse, onRematch, canSave, counts, below, chat }: { table: Table; below?: React.ReactNode; chat?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; /** Knopf nach dem letzten Spiel. */ endLabel?: string; /** Nach dem letzten Spiel: statt des Endes noch ein Umlauf. */ onMore?: () => void; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const nextDeal = useDealWord() === 'Spiel' ? 'Nächstes Spiel' : 'Nächste Runde';
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
@@ -402,6 +402,18 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
   const asking = wishes.filter((p) => p !== me).map((p) => playerName(table, p));
   const ask = onRematch && asking.length ? `${asking.join(' und ')} ${asking.length === 1 ? 'möchte' : 'möchten'} eine Revanche mit denselben Karten. ` : '';
   const info = button ? { next: null } : dealInfo(table);
+  // Letztes Spiel: Siegerehrung oder noch einmal reihum geben. Im Turnier hat jeder Tisch gleich viele Spiele.
+  const atTurnier = useContext(AtTurnier);
+  const last = atLastGame(table);
+  const addMore = atTurnier ? undefined : onMore;
+  const players = table.session.players;
+  const moreYes = table.session.more?.yes ?? [];
+  const wantsMore = !!addMore && moreYes.includes(me);
+  const others = addMore ? moreYes.filter((p) => p !== me).map((p) => playerName(table, p)) : [];
+  const together = addMore && players.filter((p) => !p.computer).length > 1;
+  const lastNote = together
+    ? `${others.length ? `${others.join(' und ')} ${others.length === 1 ? 'möchte' : 'möchten'} noch ${players.length} Runden spielen. ` : ''}Weiter geht es nur, wenn alle das wollen.${wantsMore && button ? ` ${button}.` : ''}`
+    : '';
   return (
     <ResultView
       result={g.result!}
@@ -414,8 +426,8 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
       counts={counts}
       below={below}
       chat={chat}
-      note={ask + (info.next ? `${nextDeal}: ${info.next}` : '') || null}
-      button={button ?? (info.next || table.session.endAfterDeals == null ? nextDeal : 'Zum Endstand')}
+      note={ask + (info.next ? `${nextDeal}: ${info.next}` : lastNote) || null}
+      button={wantsMore ? endLabel : (button ?? (last ? endLabel : nextDeal))}
       onClose={onNext}
       extra={
         <>
@@ -432,7 +444,12 @@ export function Result({ table, onNext, button, onToggleQuit, onAccuse, onRematc
           )}
           {!button && <ShareButton game={() => sharedFromTable(table)} />}
           {!button && <DoneButton later />}
-          {onToggleQuit && table.session.endAfterDeals == null && (
+          {addMore && (
+            <button aria-pressed={wantsMore} className={wantsMore ? 'quit on' : undefined} onClick={addMore}>
+              {players.length} weitere Runden{wantsMore && ' ✓'}
+            </button>
+          )}
+          {onToggleQuit && !last && table.session.endAfterDeals == null && (
             <button
               aria-pressed={wantsQuit}
               className={wantsQuit ? 'quit on' : 'quit'}
