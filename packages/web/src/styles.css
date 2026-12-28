@@ -1904,7 +1904,7 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
   /* Die Liste nutzt die ganze Breite, damit sie den Tisch nicht nach unten schiebt. */
   .log { max-width: none; justify-self: stretch; gap: 0 8px; }
   .log .passed { margin: 0; }
-  .opp.left .seatinfo .badge.vb, .opp.right .seatinfo .badge.vb { padding: 1px 3px; font-size: min(0.75rem, 3.2vw); }
+  :is(.opp.left, .opp.right) .seatinfo :is(.badge.vb, .badge.role) { padding: 1px 3px; font-size: min(0.75rem, 3.2vw); }
 }
 
 /* Schwein-Bilder: auf dem Handy kurz in der Einblendung, sonst bis zum Spielende oben links zwischen Ansagen und oberem
@@ -2103,7 +2103,10 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
  */
 @media (max-width: 600px) and (min-height: 501px) and (max-height: 900px) {
   .table:has(.me-tools) .log { flex-wrap: nowrap; padding: 3px 10px; }
-  .table:has(.me-tools) .log :is(h2, .kind) { flex: none; }
+  .table:has(.me-tools) .log h2 { flex: none; }
+  /* Lange Spielansagen („Hochzeit: … mit … (erster fremder Stich)“) brechen um, sonst wird die ganze Seite zu breit. */
+  .table:has(.me-tools) .log .kind { flex: 0 1 auto; min-width: 0; }
+  .table:has(.me-tools) .log ol { flex: 1 1 0; min-width: 40%; }
   .me-tools { gap: 4px 6px; }
   .me-tools button { min-height: 38px; padding: 2px 8px; font-size: 0.8125rem; line-height: 1.15; }
   .me-tools .peek { max-width: 7.5em; }
