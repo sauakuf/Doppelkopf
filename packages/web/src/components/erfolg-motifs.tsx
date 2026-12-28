@@ -225,6 +225,13 @@ const Beaten = ({ x, y, r, d, c, t }: { x: number; y: number; r: number; d: stri
     <path d="M-17 -5L-7 5M-7 -5L-17 5M7 -5L17 5M17 -5L7 5M-9 20Q0 11 9 20" fill="none" stroke={PAPER} strokeWidth="4.5" strokeLinecap="round" />
   </g>
 );
+/** Schwert, der Griff liegt in (x|y), `r` Grad gegen oben gedreht. */
+const Sword = ({ x, y, r, len }: { x: number; y: number; r: number; len: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r})`}>
+    <path d={`M-6.5 -14V${10 - len}L0 ${-len} 6.5 ${10 - len}V-14Z`} fill="#eef3f7" stroke={INK} strokeWidth="3" strokeLinejoin="round" /><path d={`M0 -14V${-len}L6.5 ${10 - len}V-14Z`} fill="#a9b7c4" />
+    <rect x="-4" y="-12" width="8" height="26" rx="3" fill="#8a4f1a" stroke={INK} strokeWidth="3" /><rect x="-18" y="-17" width="36" height="8.5" rx="4" fill={GOLD} stroke={INK} strokeWidth="3" /><O x={0} y={16} r={6} c={INK} /><O x={0} y={16} r={3.5} c={GOLD} />
+  </g>
+);
 const Coin = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c={DARK_GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.88} c={GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.62} line={DARK_GOLD} w={r * 0.12} /><Star x={x - r * 0.06} y={y - r * 0.06} r={r * 0.45} c="#ffe9a0" /></>);
 /** Karlchen, der gefangene Kreuz Bube. */
 const Karl = () => (
@@ -716,7 +723,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       ))}
     </g>
   ),
-  // Die Pik Dame posiert auf den besiegten Karten.
+  // Die Pik Dame posiert mit erhobenem Schwert auf den besiegten Karten.
   bonn: () => (
     <>
       <Beaten x={102} y={162} r={8} d={DIAMOND} c="#d0312d" t="A" />
@@ -733,6 +740,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
         <path d="M-11 12Q0 15 11 12Q8 24 0 24Q-8 24 -11 12Z" fill="#ff5a5f" stroke={PAPER} strokeWidth="2.5" strokeLinejoin="round" />
         <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
       </g>
+      <Sword x={167} y={8} r={-14} len={78} />
       <Hand x={167} y={8} /><Hand x={67} y={87} />
     </>
   ),
