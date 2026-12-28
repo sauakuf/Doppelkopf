@@ -671,42 +671,37 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <path d="M19 72A65 21 0 0 0 149 72" fill="none" stroke={INK} strokeWidth="12" /><path d="M19 72A65 21 0 0 0 149 72" fill="none" stroke={GOLD} strokeWidth="7" />
     </>
   ),
-  // Die Kreuz Dame mit Maske.
+  // Agent mit Kreuz am Hut.
   undercover: () => (
     <>
-      <F d="M52 74C34 110 40 158 30 184H170C160 158 166 110 148 74Z" c="#6b3516" /><F d="M100 60L148 74C166 110 160 158 170 184H100Z" c="#4f2510" />
-      <F d="M84 132H116V160H84Z" c="#e8b48a" /><F d="M44 194C46 166 66 158 84 154L100 168 116 154C134 158 154 166 156 194Z" c="#224877" />
-      <F d="M62 72H138V104C138 130 120 148 100 148C80 148 62 130 62 104Z" c="#ffd9b8" /><F d="M100 72H138V104C138 130 120 148 100 148Z" c="#efbd95" />
-      <F d="M58 90C60 62 80 58 100 66C120 58 140 62 142 90C130 78 116 74 100 76C84 74 70 78 58 90Z" c="#6b3516" />
-      <F d="M100 92C84 80 56 82 42 78C46 106 62 118 80 116C92 115 96 108 100 106C104 108 108 115 120 116C138 118 154 106 158 78C144 82 116 80 100 92Z" c={INK} />
-      <F d="M62 97C70 90 82 92 88 101C80 108 68 107 62 97ZM138 97C130 90 118 92 112 101C120 108 132 107 138 97Z" c="#fff" /><O x={77} y={100} r={4.5} c="#2f7d4a" /><O x={123} y={100} r={4.5} c="#2f7d4a" />
-      <F d="M86 130C92 124 98 126 100 128C102 126 108 124 114 130C108 138 92 138 86 130Z" c="#c62f3b" />
-      <F d="M58 62L50 20 76 40 100 8 124 40 150 20 142 62C116 54 84 54 58 62Z" c={GOLD} /><F d="M100 8L124 40 150 20 142 62C128 58 114 56 100 56Z" c="#d6921c" />
-      <At x={100} y={42} s={0.28}><F d={CLUB} c={INK} /></At><O x={50} y={20} r={5} c="#ffe9a0" /><O x={100} y={8} r={5} c="#ffe9a0" /><O x={150} y={20} r={5} c="#ffe9a0" />
+      <F d="M16 196C18 156 44 142 74 136H126C156 142 182 156 184 196Z" c="#b08a55" /><F d="M100 136H126C156 142 182 156 184 196H100Z" c="#8c6a3c" />
+      <F d="M78 132H122V160L100 180 78 160Z" c={INK} />
+      <F d="M62 78H138V108C138 130 122 146 100 146C78 146 62 130 62 108Z" c="#ffd3ab" /><F d="M100 78H138V108C138 130 122 146 100 146Z" c="#e8b48a" />
+      <F d="M60 118L46 146 84 186 100 164Z" c="#cda56c" /><F d="M140 118L154 146 116 186 100 164Z" c="#a27c49" />
+      <F d="M58 88H142V94H138C138 112 108 114 104 96H96C92 114 62 112 62 94H58Z" c={INK} /><L d="M70 96L78 104M112 96L120 104" c="#8fa3b5" w={3} />
+      <L d="M91 126Q100 122 110 126" c="#972a20" w={4} />
+      <F d="M18 78C50 58 150 58 182 78C150 92 50 92 18 78Z" c="#2a3340" /><F d="M54 72C54 32 66 18 84 22C94 26 106 26 116 22C134 18 146 32 146 72C120 80 80 80 54 72Z" c="#465364" /><F d="M100 25C106 26 112 24 116 22C134 18 146 32 146 72C132 77 116 78 100 78Z" c="#323d4b" />
+      <F d="M54 58C80 66 120 66 146 58V73C120 81 80 81 54 73Z" c="#d0312d" />
+      <At x={100} y={52} s={0.36}><F d={CLUB} c={PAPER} /></At>
     </>
   ),
-  // Vier Asse in den Fenstern.
+  // Vier Asse mit 44 Punkten.
   'volles-haus': () => (
-    <>
-      <F d="M132 26H154V70H132Z" c="#8b3a2a" /><F d="M128 20H158V32H128Z" c="#5e2419" />
-      <F d="M34 88H166V184H34Z" c="#f3dfbd" /><F d="M100 88H166V184H100Z" c="#d9bf95" />
-      <F d="M100 18L186 92 176 102 100 38 24 102 14 92Z" c="#7a2318" /><F d="M100 36L166 92H34Z" c="#d0432f" /><F d="M100 36L166 92H100Z" c="#a92b26" />
-      <O x={100} y={72} r={14} c={INK} /><O x={100} y={72} r={11} c="#ffe27a" /><Txt x={100} y={79} s={19}>A</Txt>
-      {([[66, 118, CLUB, INK], [134, 118, SPADE, INK], [66, 161, HEART, '#d0312d'], [134, 161, DIAMOND, '#d0312d']] as const).map(([x, y, d, c]) => <g key={`${x}${y}`}><rect x={x - 21} y={y - 19} width="42" height="38" rx="3" fill={INK} /><rect x={x - 18} y={y - 16} width="36" height="32" fill="#ffe9a0" /><At x={x} y={y} s={0.3}><F d={d} c={c} /></At></g>)}
-      <F d="M20 182H180V192H20Z" c="#4c9340" />
-    </>
+    <g transform="translate(100 100) scale(0.9) translate(-100 -104)">
+      {([[-33, CLUB, INK], [-11, HEART, '#d0312d'], [11, SPADE, INK], [33, DIAMOND, '#d0312d']] as const).map(([a, d, c]) => (
+        <g key={a} transform={`rotate(${a} 100 196)`}><rect x="68" y="26" width="64" height="98" rx="8" fill={PAPER} stroke={INK} strokeWidth="3.5" /><Txt x={82} y={51} s={24} c={c}>A</Txt><At x={102} y={84} s={0.5}><F d={d} c={c} /></At></g>
+      ))}
+      <Coin x={100} y={158} r={27} /><O x={99} y={156} r={17} c="#ffe9a0" /><Txt x={99} y={163} s={20}>44</Txt>
+    </g>
   ),
-  // Pokal mit einer Null und Spinnweben.
+  // Vier Neunen mit 0 Punkten.
   nullnummer: () => (
-    <>
-      <path d="M52 52H26C24 92 42 106 66 108M148 52H174C176 92 158 106 134 108" fill="none" stroke="#6d7783" strokeWidth="11" />
-      <F d="M46 36H154C154 92 140 126 112 134V154H88V134C60 126 46 92 46 36Z" c="#b4bfca" /><F d="M100 36H154C154 92 140 126 112 134V154H100Z" c="#87939f" />
-      <F d="M66 152H134V168H66ZM56 166H144V188H56Z" c="#5a2413" /><F d="M100 152H134V166H144V188H100Z" c="#3e170b" />
-      <ellipse cx="100" cy="36" rx="54" ry="13" fill={INK} /><ellipse cx="100" cy="36" rx="54" ry="13" fill="none" stroke="#dfe6ec" strokeWidth="5" />
-      <ellipse cx="100" cy="84" rx="16" ry="25" fill="none" stroke={INK} strokeWidth="13" /><ellipse cx="100" cy="84" rx="16" ry="25" fill="none" stroke={PAPER} strokeWidth="7" />
-      <path d="M154 38L186 14M154 38L192 44M154 38L160 4M154 38L176 78M160 16Q170 20 176 22Q176 34 182 43Q172 52 166 60M157 26Q163 28 166 29Q165 36 169 40Q164 45 161 50" fill="none" stroke="#f2f6fa" strokeWidth="2.2" />
-      <L d="M44 38V74" c="#f2f6fa" w={2} /><path d="M44 80L30 70M44 82L28 82M44 84L31 95M44 80L58 70M44 82L60 82M44 84L57 95" stroke={INK} strokeWidth="3" fill="none" /><O x={44} y={83} r={9} c={INK} /><O x={41} y={84} r={2.2} c="#fff" /><O x={47} y={84} r={2.2} c="#fff" />
-    </>
+    <g transform="translate(100 100) scale(0.9) translate(-100 -104)">
+      {([[-33, CLUB, INK], [-11, HEART, '#d0312d'], [11, SPADE, INK], [33, DIAMOND, '#d0312d']] as const).map(([a, d, c]) => (
+        <g key={a} transform={`rotate(${a} 100 196)`}><rect x="68" y="26" width="64" height="98" rx="8" fill={PAPER} stroke={INK} strokeWidth="3.5" /><Txt x={82} y={51} s={24} c={c}>9</Txt><At x={102} y={84} s={0.5}><F d={d} c={c} /></At></g>
+      ))}
+      <O x={100} y={156} r={29} c={INK} /><O x={100} y={156} r={25} c="#8b97a3" /><path d="M100 131A25 25 0 0 1 100 181Z" fill="#66727e" /><ellipse cx="100" cy="156" rx="9" ry="14" fill="none" stroke={PAPER} strokeWidth="6.5" />
+    </g>
   ),
   gottgleich: () => (
     <>
