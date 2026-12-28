@@ -1,4 +1,5 @@
 import { type BotLevel, BOT_LEVELS, type BotStyle, BOT_STYLES, type GameAction, PLAYER_COUNT_RANGE, type QuitChoice } from '@doppelkopf/engine';
+import { type Figure, cleanFigure } from '../figure';
 import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
@@ -29,6 +30,8 @@ export interface RoomPlayer {
   notified?: boolean;
   /** „Kurz weg“: Ein Computer spielt auf eigenen Wunsch für ihn, bis er „Ich bin zurück“ drückt. */
   brb?: boolean;
+  /** Figur aus seinem Profil, für das Siegertreppchen. */
+  figure?: Figure | null;
 }
 
 /** Benachrichtigungen vom Tisch aus (alles freiwillig, ohne Angabe passiert nichts). */
@@ -105,7 +108,7 @@ export interface RoomWatcher {
 }
 
 /** Was beim Hinsetzen neben Name und Kennzeichen mitkommt. */
-type SeatExtra = Pick<RoomPlayer, 'push' | 'nudge' | 'away' | 'entrant'>;
+type SeatExtra = Pick<RoomPlayer, 'push' | 'nudge' | 'away' | 'entrant' | 'figure'>;
 
 /** Möchte am laufenden Tisch einsteigen und wartet auf einen Computerplatz (vielleicht schaut er solange zu). */
 interface RoomJoiner extends SeatExtra {
@@ -187,7 +190,7 @@ export class HostRoom {
   /** Teilnehmer und Stand des Raums zum Speichern (Server-Tisch übersteht so ein Update des Servers). */
   snapshot(): SavedRoom {
     return {
-      players: this.players.map(({ name, token, account, entrant, push, nudge, brb }) => ({ name, token, ...(account ? { account } : {}), ...(entrant ? { entrant } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}), ...(brb ? { brb } : {}) })),
+      players: this.players.map(({ name, token, account, entrant, push, nudge, brb, figure }) => ({ name, token, ...(figure ? { figure } : {}), ...(account ? { account } : {}), ...(entrant ? { entrant } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}), ...(brb ? { brb } : {}) })),
       started: this.started,
       ...(this.watchAllowed ? {} : { noWatching: true }),
     };
@@ -212,6 +215,16 @@ export class HostRoom {
     return this.players.map((p) => p.name);
   }
 
+  /** Gewählte Figuren je Teilnehmer (die Computer dahinter fehlen); undefined, solange niemand eine hat. */
+  figures(): (Figure | null)[] | undefined {
+    return this.players.some((p) => p.figure) ? this.players.map((p) => p.figure ?? null) : undefined;
+  }
+
+  private setFigure(player: number, figure: Figure | null) {
+    this.players[player]!.figure = figure;
+    if (this.started) this.sendMeta();
+  }
+
   /** Anmeldecodes je Teilnehmer (nur am Server-Tisch bekannt). */
   accounts(): (string | null)[] {
     return this.players.map((p) => p.account ?? null);
@@ -229,7 +242,7 @@ export class HostRoom {
         if (m.t !== 'hello') return;
         greeted = true;
         const token = String(m.token ?? '');
-        const extra = { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away };
+        const extra = { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away, figure: cleanFigure(m.figure) };
         const enter = () => {
           if (m.watch && this.watch(link, cleanName(m.name), token, m.look)) return;
           this.join(link, cleanName(m.name), token, extra);
@@ -326,6 +339,8 @@ export class HostRoom {
           p.nudge = !!m.nudge;
           return this.recheck(player);
         }
+        case 'figure':
+          return this.setFigure(player, cleanFigure(m.figure));
         case 'start':
           if (this.stammtisch) return this.startStammtisch();
           if (this.turnier) return this.startTurnier();
@@ -571,7 +586,7 @@ export class HostRoom {
   private sendWatcher(w: RoomWatcher) {
     const s = this.watchState;
     if (!s) return w.link.send(this.lobbyMsg());
-    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), ...this.joiningOf(w), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
+    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), figures: this.figures(), ...this.joiningOf(w), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
   }
 
   private onlineList(): boolean[] {
@@ -741,6 +756,7 @@ export class HostRoom {
     if (m.t === 'leave') return this.dropJoiner(j.link);
     if (m.t === 'away') j.away = !!m.away;
     else if (m.t === 'push') Object.assign(j, { push: pushIdOf(m.push), nudge: !!m.nudge });
+    else if (m.t === 'figure') j.figure = cleanFigure(m.figure);
     else if (m.t === 'join') {
       if (!m.now) {
         if (this.joinAsk?.who === j && !this.joinAsk.extra) this.joinAsk = null;
@@ -867,9 +883,9 @@ export class HostRoom {
   }
 
   /** Vom Wartenden (oder Zuschauer) zum Teilnehmer. */
-  private admit({ name, token, link, push, nudge, away, entrant }: RoomJoiner, seat = -1): RoomPlayer {
+  private admit({ name, token, link, push, nudge, away, entrant, figure }: RoomJoiner, seat = -1): RoomPlayer {
     this.watchers = this.watchers.filter((w) => w.link !== link);
-    const p: RoomPlayer = { name: this.freeName(name, seat), token, link, push, nudge, away, ...(entrant ? { entrant } : {}), ...(link.account ? { account: link.account } : {}) };
+    const p: RoomPlayer = { name: this.freeName(name, seat), token, link, push, nudge, away, figure, ...(entrant ? { entrant } : {}), ...(link.account ? { account: link.account } : {}) };
     // Der Platz eines Menschen, der nicht zurückkam, geht ganz an den Neuen; sonst kommt einer dazu.
     if (seat >= 0 && seat < this.players.length) {
       this.cancel(seat);
@@ -958,7 +974,7 @@ export class HostRoom {
     const online = this.onlineList();
     this.players.forEach((p, i) => {
       if (i < this.firstRemote) return;
-      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, joins, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() };
+      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, joins, figures: this.figures(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
@@ -985,6 +1001,11 @@ export class HostRoom {
     Object.assign(this.players[0], x);
     if (x.away === false) this.back(0);
     this.recheck(0);
+  }
+
+  /** Gastgeber am eigenen Gerät: eigene Figur. */
+  setOwnFigure(figure: Figure | null) {
+    if (!this.remoteHost && this.players[0]) this.setFigure(0, figure);
   }
 
   private setAway(player: number, away: boolean) {
@@ -1141,7 +1162,7 @@ export class HostRoom {
     this.players.forEach((p, i) => {
       const last = this.last.get(i);
       if (last?.t !== 'state') return;
-      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote, joins, ...this.watchInfo() };
+      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote, joins, figures: this.figures(), ...this.watchInfo() };
       this.last.set(i, msg);
       p.link?.send(msg);
     });

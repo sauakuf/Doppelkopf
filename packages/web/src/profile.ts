@@ -3,6 +3,7 @@
  * nutzt (server/profiles.ts). Gezählt und abgeglichen wird in `profile-store.ts`, beschriftet in `profile-rows.ts`.
  */
 import { ERFOLGE, RARITIES } from './erfolge';
+import { type Figure, cleanFigure } from './figure';
 import { type Tally, addTally } from './games/party-stats';
 
 export const PROFILE_GAMES = ['doppelkopf', 'skat', 'stiche', 'schafkopf', 'maumau', 'schwimmen', 'romme', 'dog'] as const;
@@ -30,10 +31,12 @@ export interface ProfileLook {
   emblem: string | null;
   /** Top-Erfolge; leer: die wertvollsten. */
   cards: string[];
+  /** Eigene Figur für das Siegertreppchen; null: Standard in der Farbe, die einem am Tisch zufällt. */
+  figure: Figure | null;
   audience: Audience;
 }
 export const CARDS_MAX = 3;
-export const DEFAULT_LOOK: ProfileLook = { view: 'pass', emblem: null, cards: [], audience: 'ich' };
+export const DEFAULT_LOOK: ProfileLook = { view: 'pass', emblem: null, cards: [], figure: null, audience: 'ich' };
 
 /** Erreichte Karte mit ihrer höchsten Stufe (ab 0). */
 export interface OwnedCard {
@@ -80,6 +83,7 @@ export function cleanLook(raw: unknown): ProfileLook {
     view: oneOf(VIEWS, r.view, DEFAULT_LOOK.view),
     emblem: isCard(r.emblem) ? r.emblem : null,
     cards: Array.isArray(r.cards) ? [...new Set(r.cards.filter(isCard))].slice(0, CARDS_MAX) : [],
+    figure: cleanFigure(r.figure),
     audience: oneOf(AUDIENCES, r.audience, DEFAULT_LOOK.audience),
   };
 }

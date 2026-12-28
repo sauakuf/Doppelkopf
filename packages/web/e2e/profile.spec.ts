@@ -65,6 +65,36 @@ test('Eigenes Profil in drei Ansichten, mit Wappen und Top-Erfolgen', async ({ p
   await expect(page.getByRole('dialog', { name: 'Erfolge' })).toBeVisible();
 });
 
+test('Eigenes Männchen: Farbe, Karte und Tier wählen, im Profil und nach dem Neuladen zu sehen', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await freshStart(page, {}, STORAGE);
+  const dlg = await openProfile(page);
+  await dlg.getByRole('button', { name: 'Bearbeiten' }).click();
+  const pick = page.getByRole('region', { name: 'Männchen' });
+  await pick.getByRole('button', { name: 'Lila' }).click();
+  await pick.getByLabel('Eigene Farbe').fill('#12ab9f');
+  await expect(pick.getByRole('button', { name: 'Lila' })).toHaveAttribute('aria-pressed', 'false');
+  await fits(page);
+  await shot(page, 'maennchen-standard');
+  await pick.getByRole('button', { name: 'Karte' }).click();
+  await expect(pick.getByRole('group', { name: 'Pose auf dem Treppchen' }).getByRole('button')).toHaveCount(5);
+  await pick.getByRole('button', { name: 'Immer wie Sieger' }).click();
+  await shot(page, 'maennchen-karte');
+  await pick.getByRole('button', { name: 'Tier' }).click();
+  await pick.getByRole('button', { name: 'Waschbär' }).click();
+  await fits(page);
+  await shot(page, 'maennchen-tier');
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await expect(dlg.getByRole('img', { name: 'Männchen: Waschbär' })).toBeVisible();
+  await fits(page);
+  await shot(page, 'maennchen-pass');
+  await page.reload();
+  await openProfile(page);
+  await expect(dlg.getByRole('img', { name: 'Männchen: Waschbär' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 /** `account` false: Das Konto legt der Test selbst in der App an. */
 async function player(browser: Browser, name: string, storage: Record<string, string> = {}, withAccount = true) {
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = test.info().project.use;

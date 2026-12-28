@@ -565,6 +565,10 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
 - Siegerehrung (`src/ceremony.ts`, `src/components/Ceremony.tsx`): Nach der letzten Runde finden suchende Scheinwerfer nacheinander die Plätze auf
   dem Treppchen, zuletzt den Sieger; danach öffnet sich der Endstand von selbst (Klick oder Escape überspringt). `useCeremony` zeigt sie nur, wenn die
   Partie gerade zu Ende gegangen ist, nicht nach dem Neuladen, in Übungen, bei ausgeschalteten Animationen oder reduzierter Bewegung.
+- Männchen (`src/figure.ts`, gezeichnet in `src/figure-draw.ts`): Im Profil unter „Bearbeiten“ wählt man Standard in freier Farbe, eine Spielkarte oder
+  eines der Tiere aus `BOT_NAMES` (`FigurePick.tsx`); Computergegner stehen als das Tier aus ihrem Namen auf dem Treppchen. Karten und Tiere schauen je
+  nach Platz (`moodOf`) oder immer gleich, wenn man eine feste Pose wählt (`pose`). Die Wahl liegt im Profil (`ProfileLook.figure`), geht mit `hello` und bei Änderungen mit `figure` an den Online-Tisch und kommt im
+  Spielstand als `figures` zu allen. Ein neues Tier braucht einen Namen in `BOT_NAMES` und `ANIMALS` und eine Zeichnung in `LOOKS`.
 - Rückblick auf den Abend (Knopf am Rundenende, `src/evening.ts`, `src/components/EveningView.tsx`): Punktekurve aller Teilnehmer mit bis zu
   drei nummerierten Wendepunkten (ein Tipp öffnet das Replay) und genau ein Titel je Teilnehmer. `turningPoints` gewichtet, ob ohne das Spiel
   jemand anderes gewonnen hätte, die Übernahme der Führung und den Ausschlag; `eveningTitles` verteilt die Titel aus `TITLES`, keinen doppelt.
