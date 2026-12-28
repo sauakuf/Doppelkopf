@@ -613,8 +613,9 @@ const GOTT_TUNING = {
   /**
    * Fehler in allen Probespielen, bei Karten wie bei Ansagen. Ohne sie verlief jedes Probespiel gleich und perfekt nach
    * der Faustregel: Gott spielte den Fuchs vor und sagte „keine 60“ ohne jede Chance an (till). An 479 Spielen geeicht.
+   * Ein Partner, der die Karten nicht kennt, findet den perfekten Zug nur manchmal (till: Armut, 8. Stich; 498 Spiele).
    */
-  slips: { chance: 0.2, strong: 0.5 } as Slips,
+  slips: { chance: 0.2, strong: 0.5, blindPartner: 0.5 } as Slips,
   /** So viele Probespiele je Ansage, und in welchem Anteil davon Re/Kontra bzw. eine Absage aufgehen muss. */
   annSamples: 100,
   annWin: 0.7,

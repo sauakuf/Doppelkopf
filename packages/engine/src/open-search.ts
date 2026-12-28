@@ -29,6 +29,11 @@ export interface OpenSearch {
   /** So oft irgendeine erlaubte Karte, sonst so oft das Gegenspiel mit Blick auf den ganzen Stich. */
   chance: number;
   strong: number;
+  /**
+   * Je Sitz: So oft spielt er als Partner nur mit dem, was er am Tisch sehen kann (`blindCard`), statt sich seine Karte im
+   * Baum mit Blick in alle Hände auszusuchen. Sonst fände er immer die eine Karte, mit der der Plan aufgeht.
+   */
+  blind?: readonly number[];
   /** Durchläufe je Kandidat im Schnitt und Tiefe des Baums in Karten. */
   iters: number;
   depth: number;
@@ -329,6 +334,47 @@ export function openSearch(g: OpenSearch, candidates: readonly Card[]): number[]
     return low >= 0 ? low : cheapest(left);
   };
 
+  /** Kann noch jemand außer `s` die Karte `best` übernehmen, soweit `s` das wissen kann? Er kennt nur seine Hand und den Tisch. */
+  const mayBeBeaten = (s: number, best: number, led: number): boolean => {
+    for (let t = 0; t < 4; t++) if (t !== s) for (let i = t * 12, to = i + size[t]!; i < to; i++) if (beats(hand[i]!, best, led)) return true;
+    return false;
+  };
+
+  /** Karte eines Partners, der die fremden Hände nicht kennt; `legal` ist gefüllt. */
+  const blindCard = (s: number): number => {
+    if (legals === 1) return legal[0]!;
+    if (rng() < g.chance) return legal[Math.floor(rng() * legals)]!;
+    const left = size[s]!;
+    if (count === 0) {
+      let sure = -1;
+      let ace = -1;
+      for (let i = 0; i < legals; i++) {
+        const c = legal[i]!;
+        if (suit[c] !== 0 && pts[c] === 11) ace = c;
+        if (!mayBeBeaten(s, c, suit[c]!) && (sure < 0 || pts[c]! > pts[sure]!)) sure = c;
+      }
+      return ace >= 0 ? ace : sure >= 0 ? sure : cheapest(left);
+    }
+    const led = suit[table[0]!]!;
+    const top = table[win]!;
+    let foes = 0;
+    for (let k = count + 1; k < 4; k++) if (re[(lead + k) % 4] !== re[s]) foes++;
+    if (re[(lead + win) % 4] === re[s]) {
+      if (foes && mayBeBeaten(s, top, led)) return cheapest(left);
+      let a = legal[0]!;
+      const fat = (c: number) => pts[c]! - (pow[c]! >= HIGH && suit[c] === 0 ? 20 : 0);
+      for (let i = 1; i < legals; i++) if (fat(legal[i]!) > fat(a)) a = legal[i]!;
+      return a;
+    }
+    let low = -1;
+    for (let i = 0; i < legals; i++) {
+      const c = legal[i]!;
+      if (beats(c, top, led) && (low < 0 || pow[c]! < pow[low]! || (pow[c] === pow[low] && cost(c, left) < cost(low, left)))) low = c;
+    }
+    return low >= 0 ? low : cheapest(left);
+  };
+  const isBlind = (s: number) => !!g.blind?.[s] && s !== g.seat && re[s] === re[g.seat] && rng() < g.blind[s]!;
+
   // Knoten des Baums: Besuche, Summe der Werte; Kinder je Kartenbild.
   const kids: Int32Array[] = [];
   const visits: number[] = [];
@@ -393,7 +439,8 @@ export function openSearch(g: OpenSearch, candidates: readonly Card[]): number[]
         const row = kids[node]!;
         c = -1;
         for (let i = 0; i < legals && c < 0; i++) if (row[face[legal[i]!]!] === -1) c = legal[i]!;
-        if (c >= 0) {
+        if (c < 0 && isBlind(s)) c = blindCard(s);
+        else if (c >= 0) {
           row[face[c]!] = newNode();
           inTree = false;
         } else {
@@ -411,7 +458,7 @@ export function openSearch(g: OpenSearch, candidates: readonly Card[]): number[]
         actor[length] = s;
         path[length++] = node;
         ply++;
-      } else c = policy(s);
+      } else c = isBlind(s) ? blindCard(s) : policy(s);
       lay(s, c);
     }
     const own = re[g.seat]!;

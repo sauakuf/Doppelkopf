@@ -230,6 +230,7 @@ function configFor(s: SessionState, dealer: number, forcedPlayer: number | null)
       dealsLeft: own(Math.max(0, totalDeals(s) - s.dealsDone - 1)),
       totalDeals: own(totalDeals(s)),
       ...(s.settings.rules.bock && (s.bockLeft ?? 0) > 0 ? { bock: true } : {}),
+      ...(s.players.some((p) => p.level === 'gott') ? { seesCards: seatPlayers.map((p) => s.players[p]!.level === 'gott') as GameConfig['seesCards'] } : {}),
       ...(s.players.some((p) => p.style) ? { botStyles: seatPlayers.map((p) => s.players[p]!.style ?? 'normal') as GameConfig['botStyles'] } : {}),
     },
   };

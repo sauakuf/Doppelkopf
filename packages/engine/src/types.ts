@@ -259,6 +259,8 @@ export interface GameConfig {
   totalDeals?: number;
   /** Bockspiel (Hausregel): alle Punkte zählen doppelt. */
   bock?: boolean;
+  /** Sitze der Stufe „gott“, die alle Karten kennen (nur gesetzt, wenn einer am Tisch sitzt). Sie rechnen damit, dass die übrigen sie nicht kennen. */
+  seesCards?: [boolean, boolean, boolean, boolean];
   /** Stil der Computergegner je Sitz (fehlt = alle normal). */
   botStyles?: [BotStyle, BotStyle, BotStyle, BotStyle];
 }

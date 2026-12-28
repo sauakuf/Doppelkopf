@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type BotLevel,
   type GameState,
   type PartialTableSettings,
   type SessionState,
@@ -239,5 +240,17 @@ describe('Am laufenden Tisch kommt jemand dazu', () => {
     expect(totalDeals(s)).toBe(10);
     expect(endEarly(s, 'volle-runden', true).endAfterDeals).toBe(5);
     expect(() => addPlayer(addPlayer(addPlayer(s, 'F'), 'G'), 'H')).toThrow();
+  });
+});
+
+describe('Wer kennt alle Karten?', () => {
+  const seesCards = (levels: BotLevel[]) => {
+    const next = nextGame(createSession(['Till'], resolveTableSettings({ playerCount: 1, rounds: 4 }), { levels }))!;
+    return next.config.seesCards && next.seatPlayers.map((p, seat) => [p, next.config.seesCards![seat]]).sort().map(([, sees]) => sees);
+  };
+
+  it('steht nur in der Spielkonfiguration, wenn ein Halbgott mitspielt', () => {
+    expect(seesCards(['gott', 'schwer', 'gott'])).toEqual([false, true, false, true]);
+    expect(seesCards(['schwer', 'profi', 'mittel'])).toBeUndefined();
   });
 });
