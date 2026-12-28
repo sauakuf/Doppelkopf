@@ -120,9 +120,9 @@ for (const g of GAMES)
     await page.getByRole('button', { name: 'Karten aufnehmen' }).click();
     await expect(page.getByText(/^Gespeichertes Blatt vom/)).toBeVisible();
     await shot(page, `${g.id}-nochmal`);
-    // Hier gibt es kein Zahnrad: In die Einstellungen geht es über die Pause.
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Pause' }).getByRole('button', { name: 'Einstellungen' }).click();
+    await page.getByLabel('Menü und Einstellungen').click();
+    await page.locator('.gear-pop').getByRole('button', { name: 'Einstellungen', exact: true }).click();
     await page.getByRole('dialog', { name: 'Einstellungen' }).getByRole('button', { name: 'Fertig' }).click();
     await page.getByRole('dialog', { name: 'Pause' }).getByRole('button', { name: 'Weiterspielen' }).click();
     await play(page, true);
