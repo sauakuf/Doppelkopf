@@ -3,6 +3,8 @@ import { useLayoutEffect, useSyncExternalStore } from 'react';
 import type { TableLook } from './net/table-look';
 
 export interface AtTable {
+  /** Gruppe, für Anfragen mit dem eigenen Konto. */
+  id?: string;
   name: string;
   look?: TableLook;
 }
@@ -26,6 +28,6 @@ export const useAtTable = (): AtTable | null => useSyncExternalStore(subscribe, 
 
 /** Meldet den Stammtisch, solange der Baustein zu sehen ist. */
 export function useSitAt(t: AtTable | null | undefined): void {
-  useLayoutEffect(() => setAtTable(t ? { name: t.name, ...(t.look ? { look: t.look } : {}) } : null));
+  useLayoutEffect(() => setAtTable(t ? { ...(t.id ? { id: t.id } : {}), name: t.name, ...(t.look ? { look: t.look } : {}) } : null));
   useLayoutEffect(() => () => setAtTable(null), []);
 }

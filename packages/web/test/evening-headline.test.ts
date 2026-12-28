@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionState } from '@doppelkopf/engine';
 import { eveningHeadline, eveningStories } from '../src/evening-headline';
+import type { DayRound } from '../src/stammtisch-day';
+import { pastOf } from '../src/stammtisch-form';
 import { fitText, wrapWords } from '../src/headline-image';
 
 /** Nur, was die Schlagzeile braucht: Punkte je Spiel (Teilnehmer = Sitz). */
@@ -87,6 +89,41 @@ describe('Schlagzeile des Abends', () => {
     expect(eveningHeadline(session(one))).toEqual(eveningHeadline(session(one)));
     const titles = Array.from({ length: 40 }, (_, i) => eveningHeadline(session([[9 + 3 * i, -3 - i, -3 - i, -3 - i], [3, -1, -1, -1]])).title);
     expect(new Set(titles).size).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('Vergleich mit früheren Partien am Stammtisch', () => {
+  const s = session([[2, 9, -5, -6], [1, 6, -3, -4]]);
+  const round = (points: number[], game: DayRound['game'] = 'doppelkopf'): DayRound => ({
+    t: '2026-12-01T20:00:00Z',
+    game,
+    deals: 4,
+    players: points.map((n, i) => ({ id: `k${i}`, name: 'egal', guest: false, computer: i === 3, points: n, won: n === Math.max(...points) })),
+  });
+  const now = round([3, 15, -8, -10]);
+  const usual = [round([-2, 6, -2, -2]), ...Array.from({ length: 9 }, (_, i) => round(i % 2 ? [6, -4, 0, -2] : [4, -2, 0, -2]))];
+  const has = (rounds: DayRound[], extra: Partial<SessionState> = {}) => {
+    const t = { ...s, ...extra };
+    return eveningStories(t, 'Till', pastOf(rounds, t)).filter((x) => ['bestform', 'endlich'].includes(x.id)).map((x) => `${x.titles[0]} | ${x.detail}`);
+  };
+
+  it('erzählt, wenn jemand viel besser spielt als sonst oder lange nicht gewonnen hat', () => {
+    expect(has([...usual, now])).toEqual([
+      'Anna wächst über sich hinaus | +7,5 Punkte je Runde, sonst am Stammtisch im Schnitt −0,5.',
+      'Anna gewinnt endlich wieder | Der erste Sieg am Stammtisch nach 9 Partien ohne. Am Ende 12 Punkte Vorsprung vor Till.',
+    ]);
+  });
+
+  it('erst ab zehn Doppelkopf-Partien, nur mit dieser Partie in der Liste und nicht nach dem Weiterspielen', () => {
+    expect(has([...usual.slice(1), now])).toEqual([]);
+    expect(has([...usual.slice(1), round([1, 2, 3, 4], 'skat'), now])).toEqual([]);
+    expect(has(usual)).toEqual([]);
+    expect(has([...usual, now], { booked: { games: 1, totals: [2, 9, -5, -6], penalties: 0 } })).toEqual([]);
+  });
+
+  it('spätere Partien ändern nichts, Computer werden nicht verglichen', () => {
+    expect(has([...usual, now, round([0, 30, -15, -15])])).toEqual(has([...usual, now]));
+    expect(pastOf([...usual, now], s)!.map((x) => x?.length ?? null)).toEqual([10, 10, 10, null]);
   });
 });
 

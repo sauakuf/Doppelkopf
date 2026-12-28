@@ -1,7 +1,12 @@
 /** Schlagzeile des Abends: das Auffälligste einer Spielrunde in einem Satz, für das Bild zum Teilen. Reine Funktionen. */
 import type { SessionState } from '@doppelkopf/engine';
 import { type Facts, eveningCurve, eveningFacts, isPlayed, leaders, scoresOf, turningPoints } from './evening';
+import { decimal, signed } from './format';
 import { formatPoints } from './points';
+import type { Past } from './stammtisch-form';
+
+/** Je Teilnehmer seine früheren Partien am Stammtisch (`pastOf`). */
+export type Pasts = readonly (Past | null)[] | null;
 
 export interface Headline {
   title: string;
@@ -44,8 +49,8 @@ function seedOf(s: SessionState): number {
 }
 
 /** Eine der Auffälligkeiten des Abends, die auffälligeren öfter, in einer ihrer Formulierungen. */
-export function eveningHeadline(s: SessionState, myName?: string): Headline {
-  const stories = eveningStories(s, myName);
+export function eveningHeadline(s: SessionState, myName?: string, past?: Pasts): Headline {
+  const stories = eveningStories(s, myName, past);
   const seed = seedOf(s);
   let at = ((seed % 10_000) / 10_000) * stories.reduce((sum, x) => sum + x.weight, 0);
   const story = stories.find((x) => (at -= x.weight) < 0) ?? stories[0]!;
@@ -57,7 +62,7 @@ export function eveningHeadline(s: SessionState, myName?: string): Headline {
  * sonst kommen mehrere in Frage. Was „viel“ ist, richtet sich nach der Partie: In 64 Spielen kommen von allein
  * größere Abstände zusammen als in vier.
  */
-export function eveningStories(s: SessionState, myName?: string): Story[] {
+export function eveningStories(s: SessionState, myName?: string, past?: Pasts): Story[] {
   const names = imageNames(s, myName);
   const name = (p: number) => names[p]!;
   const points = (n: number) => `${formatPoints(n).replace(/^[+-]/, '')} ${n === 1 ? 'Punkt' : 'Punkte'}`;
@@ -163,6 +168,23 @@ export function eveningStories(s: SessionState, myName?: string): Story[] {
     if (deep <= -Math.max(3, 0.8 * usual) && final > 0 && final - deep >= Math.max(8, 1.5 * usual) && seconds.includes(p))
       add('zu-spaet', 4, [`${name(p)} kommt zu spät in Fahrt`, oneWord(name(p)) ? `${genitive(name(p))} Aufholjagd ${fails}` : `Aufholjagd von ${name(p)} ${fails}`], `Von ${formatPoints(deep)} noch auf ${formatPoints(final)} gekommen. ${winLine}`);
   }
+
+  // Besser als sonst am Stammtisch. Ein Schnitt je Runde schwankt in kurzen Partien stärker; geteilt durch die Wurzel sind sie vergleichbar.
+  const played = s.games.filter(isPlayed).length;
+  past?.forEach((own, p) => {
+    if (!own || !played) return;
+    const form = own.map((x) => x.points / Math.sqrt(x.deals));
+    const mean = form.reduce((a, x) => a + x, 0) / form.length;
+    const spread = Math.sqrt(form.reduce((a, x) => a + (x - mean) ** 2, 0) / form.length);
+    const today = s.totals[p]!;
+    const now = today / played;
+    const usually = own.reduce((a, x) => a + x.points, 0) / own.reduce((a, x) => a + x.deals, 0);
+    const perRound = (n: number) => signed(Math.round(n * 10) / 10, (x) => decimal(x));
+    if (today > 0 && now - usually >= 0.2 && today / Math.sqrt(played) >= mean + 1.3 * spread)
+      add('bestform', 6, [`${name(p)} wächst über sich hinaus`, `${name(p)} ist in Bestform`, `${name(p)} spielt so gut wie selten`], `${perRound(now)} Punkte je Runde, sonst am Stammtisch im Schnitt ${perRound(usually)}.${p === w ? '' : ` ${winLine}`}`);
+    const dry = own.length - 1 - own.map((x) => x.won).lastIndexOf(true);
+    if (p === w && dry >= 5 && dry < own.length) add('endlich', 6, [`${won} endlich wieder`, `${name(w)} beendet die Durststrecke`], `Der erste Sieg am Stammtisch nach ${dry} Partien ohne. Am Ende ${lead}.`);
+  });
 
   // Was jemand öfter geschafft hat als alle anderen: mindestens `min`-mal und deutlich vor dem Nächsten.
   const facts = eveningFacts(s);

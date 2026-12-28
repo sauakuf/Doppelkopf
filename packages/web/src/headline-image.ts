@@ -2,7 +2,7 @@
 import type { SessionState } from '@doppelkopf/engine';
 import { markerPath, seriesStyle } from './components/LineChart';
 import { eveningCurve, eveningFacts, eveningTitles } from './evening';
-import { eveningHeadline, imageNames } from './evening-headline';
+import { type Pasts, eveningHeadline, imageNames } from './evening-headline';
 import { formatPoints } from './points';
 import { dayLabel, dayOf } from './stammtisch-day';
 
@@ -37,8 +37,8 @@ export function fitText(text: string, max: number, width: (s: string) => number)
 }
 
 /** Was auf dem Bild steht, als Text (für Vorlesen und zum Prüfen). */
-export function headlineText(s: SessionState, myName?: string): string {
-  const { title, detail } = eveningHeadline(s, myName);
+export function headlineText(s: SessionState, myName?: string, past?: Pasts): string {
+  const { title, detail } = eveningHeadline(s, myName, past);
   const names = imageNames(s, myName);
   const titles = eveningTitles(eveningFacts(s));
   return `${title}. ${detail} ${ranking(s).map((p) => `${names[p]} ${formatPoints(s.totals[p]!)}, ${titles[p]!.name}`).join('; ')}.`;
@@ -47,7 +47,7 @@ export function headlineText(s: SessionState, myName?: string): string {
 const ranking = (s: SessionState) => s.players.map((_, p) => p).sort((a, b) => s.totals[b]! - s.totals[a]!);
 
 /** Das fertige PNG. `now` ist der Zeitpunkt des Rundenendes; bis 5 Uhr früh steht der Vortag darauf. */
-export async function headlineImage(s: SessionState, myName?: string, now = new Date()): Promise<File> {
+export async function headlineImage(s: SessionState, myName?: string, past?: Pasts, now = new Date()): Promise<File> {
   // Ohne geladene Schriften würde das Bild still mit Ersatzschriften gezeichnet.
   await Promise.all(FONTS.map((f) => document.fonts.load(f, 'Äg0').catch(() => [])));
   const canvas = document.createElement('canvas');
@@ -64,7 +64,7 @@ export async function headlineImage(s: SessionState, myName?: string, now = new 
     g.fillText(t, x, y);
   };
 
-  const { title, detail } = eveningHeadline(s, myName);
+  const { title, detail } = eveningHeadline(s, myName, past);
   const names = imageNames(s, myName);
   const titles = eveningTitles(eveningFacts(s));
   const curve = eveningCurve(s);
