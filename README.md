@@ -206,8 +206,8 @@ die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
   Stufe darunter gelegt wird.
   Keine zusammengesetzten Schweine: Auf allen Stufen zählt ein Paar nur, wenn sein Halter beide Karten schon beim
   Geben hatte, nicht wenn sie erst durch die Armut (hin oder zurück) zu ihm kommen.
-- Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück
-- Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus)
+- Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück. Beim Vorbehalt steht unter „Armut“ die Zahl der Trümpfe
+- Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus). Beim Vorbehalt steht unter „Schmeißen“ der Grund, z. B. „5 Neunen und 7 Volle“
 - Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespieltem Umlauf, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung. Ein Pflichtsolo zählt als Spiel der Runde, danach gibt derselbe noch einmal
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)
 - Ansagefristen bei Hochzeit (aus; `hochzeitShiftsFromFirst`): Jeder Findungsstich verschiebt die Fristen um eine Karte, auch
@@ -536,7 +536,7 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   `src/storage.ts` (Speichern im Browser). Die Online-Tische von Skat und Bauernskat teilen sich den Kern
   `src/games/skat/host-core.ts` (`TableHost`: Bereitmelden, Abstimmungen, Vertretung durch Computer)
 - `src/chat-size.ts` – Chat neben dem Tisch an der oberen linken Ecke größer ziehen (je Gerät gemerkt); breiter als die Spalte legt er sich über den
-  Tisch, der stehen bleibt, und endet über den eigenen Karten. Mit `reportChat` (Standard aus) steht er online auch
+  Tisch, der stehen bleibt, und reicht höchstens bis an die eigenen Karten. Mit `reportChat` (Standard aus) steht er online auch
   in Abrechnung, Endstand und Abstimmung (`DialogChat`)
 - `src/hooks.ts` – Ansage-Meldung (Einblendung/Ton) und Erinnerung bei langem Zögern
 - `src/table-info.ts` – Namen, Geber und Aufspieler, Bildpfade
@@ -740,7 +740,8 @@ in verkürzten Partien zählen nicht.
 
 `src/erfolge-store.ts` speichert auf dem Gerät und gleicht mit Spielerkonto über `/liga/erfolge` ab (`server/erfolge.ts`). Zähler stehen
 je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger
-bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können.
+bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können. „Gestatten!“
+gibt es fürs Spielerkonto: beim Anlegen sofort, für schon bestehende Konten beim nächsten Abgleich, in fremden Profilen auch ohne ihn.
 
 ## Spielerprofil
 

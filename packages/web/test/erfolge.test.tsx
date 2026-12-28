@@ -14,7 +14,7 @@ import { ErfolgToast } from '../src/components/ErfolgToast';
 import { MOTIFS } from '../src/components/erfolg-motifs';
 import { ERFOLGE, addTo, award, cleanData, emptyData, longestStreak, merge, reached, total } from '../src/erfolge';
 import { logErfolge, logPartyErfolge, logSkatErfolge, useWatchLog } from '../src/erfolge-log';
-import { loadErfolge, onUnlock } from '../src/erfolge-store';
+import { accountCreated, loadErfolge, onUnlock, syncErfolge } from '../src/erfolge-store';
 import type { Tally } from '../src/games/party-stats';
 import { stParty } from '../src/games/stiche/StStats';
 import type { StTable } from '../src/games/stiche/st-table';
@@ -23,6 +23,9 @@ import { daysBefore, dailyDay } from '../src/daily';
 
 /** Was `roundFacts` für ein Spiel liefert, steht hier im Bericht selbst: So lassen sich seltene Fälle stellen. */
 vi.mock('@doppelkopf/engine', async (load) => ({ ...(await load<object>()), roundFacts: (r: { facts?: unknown }) => r.facts ?? null }));
+
+const SERVER = 'https://karten.example';
+vi.mock('../src/error-report', async (load) => ({ ...(await load<object>()), serverBase: () => SERVER }));
 
 beforeEach(() => localStorage.clear());
 
@@ -391,6 +394,39 @@ describe('Konto und Server', () => {
     expect(total(d, 'runden')).toBe(110);
     expect(d.sets.tagessiege).toBeUndefined();
     await expect(league.handle('erfolge', { secret: 'FALSCHFALSCH', data: {} })).rejects.toThrow();
+  });
+
+  it('„Gestatten!“ sofort beim Anlegen und nur einmal', () => {
+    const seen: unknown[] = [];
+    const off = onUnlock((u, past) => seen.push([u, past]));
+    accountCreated();
+    accountCreated();
+    off();
+    expect(seen).toEqual([[[{ id: 'gestatten', tier: 0 }], false]]);
+  });
+
+  it('„Gestatten!“ auch für Konten von vorher: beim Abgleich, und in ihrem Profil schon davor', async () => {
+    const league = new League(openSqlite());
+    const old = await league.createAccount('Alt');
+    const show = async () => ((await league.handle('profil-von', { secret: old.secret, id: old.id })) as { cards: unknown[] }).cards;
+    await league.handle('profil', { secret: old.secret, dev: 'geraet', stats: {} });
+    expect(await show()).toEqual([{ id: 'gestatten', tier: 0 }]);
+
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => Response.json(await league.handle(String(url).split('/liga/')[1]!.split('?')[0]!, JSON.parse(String(init.body)))));
+    saveAccount({ server: SERVER, ...old });
+    const seen: unknown[] = [];
+    const off = onUnlock((u, past) => seen.push([u, past]));
+    expect(await syncErfolge()).toBeNull();
+    await syncErfolge();
+    expect(seen).toEqual([[[{ id: 'gestatten', tier: 0 }], false]]);
+    // Ein zweites Gerät bekommt die Karte still dazu.
+    localStorage.clear();
+    saveAccount({ server: SERVER, ...old });
+    await syncErfolge();
+    off();
+    vi.unstubAllGlobals();
+    expect(seen).toHaveLength(1);
+    expect(got()).toEqual(['gestatten:0']);
   });
 
   it('Tagessieger erst nach Ende des Tages und ab drei Teilnehmern', async () => {

@@ -70,6 +70,11 @@ const ZAHLWORT = ['', 'einen', 'zwei', 'drei', 'vier', 'fünf'];
 
 const ERWIDERT = ['„Re“ oder „Kontra“', ...KLAPPE.slice(0, 4)];
 
+/** Karte fürs Spielerkonto. Sie hat jedes Konto, auch die von vor ihrer Einführung (siehe `withAccount`). */
+export const ACCOUNT_CARD = 'gestatten';
+/** Stand von jemandem, der ein Spielerkonto hat. */
+export const withAccount = (d: ErfolgeData): ErfolgeData => (d.best.konto ? d : { ...d, best: { ...d.best, konto: 1 } });
+
 export const ERFOLGE: readonly Erfolg[] = [
   { id: 'treibjagd', name: 'Treibjagd', group: 'Doppelkopf', text: (n) => (n === 1 ? 'Einen Fuchs in einem Spiel gefangen' : `${n} Füchse in einem Spiel gefangen`), value: best('fuechse'), tiers: tiers(1, 2, 3, 5, 7).from('common') },
   { id: 'jaeger', name: 'Jäger', group: 'Doppelkopf', text: times('Beide Füchse in einer Runde', 'gefangen'), value: count('beideFuechse'), tiers: tiers(1, 5, 20, 50).from('uncommon') },
@@ -120,6 +125,7 @@ export const ERFOLGE: readonly Erfolg[] = [
   { id: 'begossener-pudel', name: 'Begossener Pudel', group: 'Dog', hidden: true, text: times('Höchstens vier Felder vor dem eigenen Start', 'heimgeschickt worden'), value: count('dog-knappHeim'), tiers: tiers(1, 10, 50).from('common') },
   { id: 'schwanz-gebissen', name: 'In den Schwanz gebissen', group: 'Dog', hidden: true, text: (n) => (n === 1 ? 'Eine eigene Figur oder eine des Partners heimgeschickt' : `${n} eigene Figuren oder Figuren des Partners heimgeschickt`), value: count('dog-eigene'), tiers: tiers(1, 5, 20).from('uncommon') },
 
+  { id: ACCOUNT_CARD, name: 'Gestatten!', group: 'Alle Spiele', text: () => 'Ein Spielerkonto angelegt', value: best('konto'), tiers: tiers(1).from('common') },
   { id: 'superhuman', name: 'Superhuman', group: 'Alle Spiele', text: times('Ein ganzes Spiel gegen lauter Meister (Doppelkopf) oder Großmeister (Skat)', 'gewonnen'), value: count('superhuman'), tiers: tiers(1, 5, 20).from('rare') },
   { id: 'stammgast', name: 'Stammgast', group: 'Alle Spiele', text: (n) => `An ${n} Tagen in Folge gespielt`, value: best('serie'), tiers: tiers(7, 14, 30, 100).from('uncommon') },
   { id: 'gesellschaft', name: 'Gute Gesellschaft', group: 'Alle Spiele', text: (n) => `Mit ${n} verschiedenen Freunden gespielt`, value: size('freunde'), tiers: tiers(10, 20, 40).from('rare') },

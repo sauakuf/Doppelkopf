@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { HOCHZEIT_FINDINGS, SEATS, type SoloKind, legalReservations } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
-import { SOLO_LABEL, SUIT_NAME, SUIT_SYMBOL, reservationLabel, soloDuty } from '../labels';
+import { SOLO_LABEL, SUIT_NAME, SUIT_SYMBOL, armutGrund, reservationLabel, schmeissGrund, soloDuty } from '../labels';
 import { nameOf } from '../table-info';
 import { computeChances } from '../bot-client';
 import type { Chances, ChoiceKind } from '../win-chance';
@@ -94,7 +94,7 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
   const buttons: { key: string; label: string; act: () => void; open?: boolean; note?: string | null; chance?: string | null }[] = [];
   if (gesund) buttons.push({ key: 'gesund', label: 'Gesund', act: () => onPick(gesund) });
   if (soli.length) buttons.push({ key: 'solo', label: 'Solo', note: soloDuty(g.config.rules, owes), act: () => setPop(pop === 'solo' ? null : 'solo'), open: pop === 'solo', chance: showChance ? (bestSolo === null ? '…' : pct(bestSolo)) : undefined });
-  for (const r of others) buttons.push({ key: r.type, label: reservationLabel(r), act: () => onPick(r) });
+  for (const r of others) buttons.push({ key: r.type, label: reservationLabel(r), note: r.type === 'schmeissen' ? schmeissGrund(g.hands[h]!, g.config.rules) : armutGrund(g.hands[h]!), act: () => onPick(r) });
   if (hochzeit) buttons.push({ key: 'hochzeit', label: 'Hochzeit', act: () => setPop(pop === 'hochzeit' ? null : 'hochzeit'), open: pop === 'hochzeit' });
   // Bis zu drei Knöpfe in einer Zeile; sonst oben Gesund und Solo groß, darunter die übrigen kleiner.
   const rows = buttons.length <= 3 ? [buttons] : [buttons.slice(0, 2), buttons.slice(2)];

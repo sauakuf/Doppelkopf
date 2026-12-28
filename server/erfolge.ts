@@ -1,9 +1,10 @@
 /**
  * Erfolge je Spielerkonto (liegt mit in der Datenbank von `League`): Jedes Gerät schickt seinen Stand, der Server führt
- * ihn mit dem gespeicherten zusammen und schickt das Ergebnis zurück. Nur die Tagessiege rechnet er selbst aus.
+ * ihn mit dem gespeicherten zusammen und schickt das Ergebnis zurück. Nur die Tagessiege
+ * rechnet er selbst aus, und die Karte fürs Spielerkonto bekommt jedes Konto von ihm.
  */
 import { dailyDay, daysBefore } from '../packages/web/src/daily';
-import { type ErfolgeData, cleanData, emptyData, merge } from '../packages/web/src/erfolge';
+import { type ErfolgeData, award, cleanData, emptyData, merge, withAccount } from '../packages/web/src/erfolge';
 import { LeagueError, type SqlLike } from './shared';
 
 /** So viele müssen das Blatt des Tages mindestens gespielt haben, damit es einen Tagessieger gibt. */
@@ -20,10 +21,10 @@ export class Erfolge {
     sql.exec(`CREATE TABLE IF NOT EXISTS erfolge (account TEXT PRIMARY KEY, data TEXT NOT NULL, t INTEGER NOT NULL)`);
   }
 
-  /** Gespeicherter Stand eines Kontos. */
-  read(account: string): ErfolgeData {
+  /** Stand eines Kontos. Die Karte fürs Konto ist immer dabei, auch wenn sich seit ihrer Einführung kein Gerät gemeldet hat. */
+  read(account: string, now = Date.now()): ErfolgeData {
     const row = this.sql.exec(`SELECT data FROM erfolge WHERE account = ?`, account).toArray()[0];
-    return row ? cleanData(JSON.parse(String(row.data))) : emptyData();
+    return award(withAccount(row ? cleanData(JSON.parse(String(row.data))) : emptyData()), now).data;
   }
 
   sync(account: string, raw: unknown, now = Date.now()): { data: ErfolgeData } {
@@ -31,7 +32,8 @@ export class Erfolge {
     // Tagessiege zählen nur, wenn der Server sie selbst kennt.
     delete sent.sets.tagessiege;
     const row = this.sql.exec(`SELECT data FROM erfolge WHERE account = ?`, account).toArray()[0];
-    const data = merge(row ? cleanData(JSON.parse(String(row.data))) : emptyData(), sent);
+    // Die Stufe zur Karte fürs Konto vergibt das Gerät und blendet sie dabei ein.
+    const data = withAccount(merge(row ? cleanData(JSON.parse(String(row.data))) : emptyData(), sent));
     const wins = this.dailyWins(account, now);
     // Gemerkte bleiben, auch wenn ein anderer sein Konto löscht und dann zu wenige mitgespielt haben.
     if (wins.length) data.sets = { ...data.sets, tagessiege: [...new Set([...(data.sets.tagessiege ?? []), ...wins])] };

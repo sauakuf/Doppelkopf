@@ -95,6 +95,8 @@ test('Beim Anlegen des Kontos freigegebenes Profil eines Freundes ansehen, bis e
   await till.page.getByRole('button', { name: 'Konto anlegen' }).click();
   const code = till.page.getByRole('group', { name: 'Sichere deinen Anmeldecode' });
   await expect(code).toBeFocused();
+  // Den Erfolg fürs Konto gibt es sofort.
+  await expect(till.page.locator('.ek-toast')).toContainText('Gestatten!');
   const secret = await till.page.evaluate(() => JSON.parse(localStorage.getItem('doppelkopf.account.v1')!).secret as string);
   await expect(code.locator('code')).toHaveText(secret);
   await expect(code.getByRole('button', { name: 'Teilen' })).toBeVisible();

@@ -1,4 +1,4 @@
-import type { AnnouncementLevel, BonnSpezial, Contract, HochzeitFinding, Party, Reservation, RuleSet, ScoreItem, SoloKind } from '@doppelkopf/engine';
+import { type AnnouncementLevel, type BonnSpezial, type Card, type Contract, type HochzeitFinding, type Party, type Reservation, type RuleSet, type ScoreItem, type SoloKind, isTrump, schmeissGruende } from '@doppelkopf/engine';
 
 export const SUIT_NAME = { kreuz: 'Kreuz', pik: 'Pik', herz: 'Herz', karo: 'Karo' } as const;
 export const SUIT_SYMBOL = { kreuz: '♣', pik: '♠', herz: '♥', karo: '♦' } as const;
@@ -130,3 +130,15 @@ export function itemLabel(it: ScoreItem): string {
 
 /** Pflicht- oder Lustsolo; ohne die Regel „Pflichtsolo“ gibt es nichts zu unterscheiden. */
 export const soloDuty = (rules: RuleSet, pflicht: boolean): string | null => (rules.pflichtsolo ? (pflicht ? 'Pflichtsolo' : 'Lustsolo') : null);
+
+/** Warum man mit dieser Hand schmeißen darf, z. B. „5 Neunen und 7 Volle“. */
+export function schmeissGrund(hand: readonly Card[], rules: RuleSet): string {
+  const g = schmeissGruende(hand, rules);
+  return [g.neunen && `${g.neunen} Neunen`, g.volle && `${g.volle} Volle`, g.nichtsUeberHerzBube && 'nichts über Herz Bube'].filter(Boolean).join(' und ');
+}
+
+/** Wie viele Trümpfe bei einer Armut wirklich auf der Hand sind, z. B. „3 Trümpfe“. */
+export function armutGrund(hand: readonly Card[]): string {
+  const n = hand.filter((c) => isTrump(c, 'karo')).length;
+  return n === 1 ? '1 Trumpf' : `${n} Trümpfe`;
+}
