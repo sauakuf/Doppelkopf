@@ -1159,12 +1159,12 @@ function counterCard(
   };
   const cards = plays.map((p) => p.card);
   const before = cards.reduce((a, c) => a + eyes(c), 0) + (3 - plays.length) * LATER_EYES + LEAD;
-  const led = playSuit(cards[0]!, ctx.scheme);
-  const wi = trickWinnerIndex(cards, ctx.scheme, opts);
+  const wi = cards.length ? trickWinnerIndex(cards, ctx.scheme, opts) : -1;
   let best = legal[0]!;
   let bestValue = -Infinity;
   for (const c of legal) {
-    const mine = overtakes(c, cards[wi]!, led, ctx, opts, str);
+    const led = playSuit(cards[0] ?? c, ctx.scheme);
+    const mine = wi < 0 || overtakes(c, cards[wi]!, led, ctx, opts, str);
     let winCard = mine ? c : cards[wi]!;
     let winner = mine ? me : plays[wi]!.seat;
     let partners = 0;
@@ -1172,7 +1172,7 @@ function counterCard(
     for (let n = plays.length + 1; n < 4; n++) {
       s = nextSeat(s);
       if (parties[s] === parties[me]) partners++;
-      for (const d of legalCards(hands[s]!, cards, ctx.scheme)) {
+      for (const d of legalCards(hands[s]!, cards.length ? cards : [c], ctx.scheme)) {
         if (!overtakes(d, winCard, led, ctx, opts, str)) continue;
         winCard = d;
         winner = s;

@@ -341,8 +341,6 @@ export interface BonnSpezial {
   trick: number;
 }
 
-export type SpecialPointType = 'gegen-die-alten' | 'doppelkopf' | 'fuchs' | 'karlchen';
-
 export interface ScoreItem {
   /** z. B. "gewonnen", "unter90", "re-angesagt", "re-keine90", "kontra-gegen-keine90", "doppelkopf" */
   key: string;
