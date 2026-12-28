@@ -156,7 +156,7 @@ function SaveCode({ account, renewed, onNext }: { account: Account; renewed: boo
         <button className="primary" onClick={() => void copy()}>{copied ?? 'Kopieren'}</button>
         <TextShareButton title="Anmeldecode" label="Teilen" text={() => `Mein Anmeldecode für „${account.name}“: ${account.secret}\nAuf einem anderen Gerät anmelden: ${loginLink(account)}`} />
       </div>
-      <p className="small">Speichere ihn zum Beispiel in deinen Notizen oder im Passwortmanager, oder schick ihn dir selbst. Gib ihn niemandem: Wer ihn kennt, spielt unter deinem Namen. Solange du hier angemeldet bist, steht er auch unter Statistik → Rangliste → Online.</p>
+      <p className="small">Speichere ihn in deinem Passwortmanager oder an einem anderen sicheren Ort deiner Wahl. Gib ihn niemandem: Wer ihn kennt, spielt unter deinem Namen. Solange du hier angemeldet bist, steht er auch unter Statistik → Rangliste → Online.</p>
       <label className="check">
         <input type="checkbox" checked={safe} onChange={(e) => setSafe(e.target.checked)} /> Ich habe den Code gesichert
       </label>
