@@ -16,7 +16,7 @@ export interface Operator {
   OPERATOR_AUTHORITY?: string;
 }
 
-export const POLICY_DATE = '27. Dezember 2026';
+export const POLICY_DATE = '28. Dezember 2026';
 
 const CSS = `h2{font:700 21px/1.2 'Alegreya SC',Georgia,serif;color:#8a6420;margin:28px 0 6px}a{color:#1d5537}p,ul{margin:8px 0}li{margin:4px 0}
 .box{background:#f6efdf;border-radius:12px;padding:14px 16px;margin:14px 0;box-shadow:0 2px 8px rgba(60,45,20,.12)}
