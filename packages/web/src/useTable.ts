@@ -17,6 +17,7 @@ import {
   REVEAL_MS,
   allDeclared,
   botDelay,
+  canAddCircle,
   declaredTracker,
   gameKeyOf,
   LAST_CARD_MS,
@@ -26,11 +27,13 @@ import {
   levelOf,
   moveLimitSec,
   newTable,
+  moreAgreed,
   playOn,
   quitAlone,
   resolveVote,
   queueBotLevel,
   toggleQuit,
+  voteMore,
   withdrawVote,
   undoLastPlay,
   wishRematch,
@@ -195,14 +198,19 @@ export function useTable(initial: () => Table, { blockMs, reveal = false, paused
   // Gegen Computer gilt eine neue Spielstärke erst ab dem nächsten Geben (`player` -1 = alle).
   const changeLevel = useCallback((player: number, level: BotLevel) => setTable((t) => queueBotLevel(t, player, level)), []);
   const quitNow = useCallback((choice: QuitChoice) => setTable((t) => quitAlone(t, choice)), []);
-  const more = useCallback((rounds: number) => setTable((t) => playOn(t, rounds)), []);
+  // Statt der Siegerehrung noch ein Umlauf: Die Partie endet trotzdem erst (Archiv, Rangliste, Erfolge), der Effekt unten spielt weiter.
+  const more = useCallback((rounds: number) => setTable((t) => (t.session.finished ? playOn(t, rounds) : canAddCircle(t) ? advance(voteMore(t, 0, rounds)) : t)), []);
+  const playingOn = persist && moreAgreed(table, [0]);
+  useEffect(() => {
+    if (playingOn) setTable((t) => (t.session.more ? playOn(t, t.session.more.rounds) : t));
+  }, [playingOn]);
   const restart = useCallback((name: string, rounds: number, opts?: RoundOptions) => setTable(newTable(name, rounds, undefined, opts)), []);
   const replace = useCallback((t: Table) => setTable(t), []);
   /** Aussetzen gegen Computer: das laufende Spiel ohne Pausen zu Ende spielen lassen. */
   const skipGame = useCallback(() => setSkipKey(key), [key]);
   const undo = useCallback(() => setTable((t) => undoLastPlay(t) ?? t), []);
 
-  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, rematch, more, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo, skipGame, skipping: skipKey === key };
+  return { table, act, error, setError, speed, setSpeed, setHold, continueSession, rematch, more, playingOn, restart, blockUntil, vote, withdraw, toggleQuitRequest, quitNow, changeLevel, replace, actRemote, update, undo, skipGame, skipping: skipKey === key };
 }
 
 export type TableControl = ReturnType<typeof useTable> & {
@@ -210,6 +218,8 @@ export type TableControl = ReturnType<typeof useTable> & {
   nextLabel?: string;
   /** Online: Hinweis in der Abstimmung, wenn die eigene Stimme schon abgegeben ist. */
   voteWaiting?: string;
+  /** Das Rundenende ist verbucht, und alle spielen gleich weiter: keine Siegerehrung, kein Endstand. */
+  playingOn?: boolean;
   /** Online als Mitspieler: Einstellungen des Tisches sind Sache des Gastgebers. */
   remote?: boolean;
   /**

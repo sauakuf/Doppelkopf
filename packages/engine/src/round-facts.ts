@@ -1,7 +1,8 @@
+import type { Card } from './cards.js';
 import { trumpScheme } from './game.js';
 import { type GameReport, replayReport } from './report.js';
-import { isKaroAss, isTrump } from './rules.js';
-import { type Party, type SchweinLevel, type Seat, SEATS, levelIndex } from './types.js';
+import { isKaroAss, isKreuzDame, isTrump } from './rules.js';
+import { type Party, type SchweinLevel, type Seat, type Trick, SEATS, levelIndex } from './types.js';
 
 /** Was ein Sitz in einem Spiel geleistet hat. */
 export interface SeatFacts {
@@ -20,6 +21,14 @@ export interface SeatFacts {
   karlchenCaught: boolean;
   /** Letzter Stich mit dem eigenen Fuchs gewonnen (Karo Ass als Trumpf, kein Schwein). */
   foxLast: boolean;
+  /** Stiche, in denen die eigene Herz 10 die eines Gegners gestochen hat. */
+  dullesCaught: number;
+  /** Stiche aus vier Assen, außer im Asse-Solo: Dort sind sie Trumpf und fallen oft zusammen. */
+  fourAces: number;
+  /** Gewonnene Stiche ohne Augen, also vier Neunen, außer im Neunen-Solo. */
+  emptyTricks: number;
+  /** Als Re in einem normalen Spiel ohne eigene Ansage die Kreuz Dame erst im letzten Stich gelegt. */
+  undercover: boolean;
   /** Eigene Schweine, die im Spiel gegolten haben. */
   schweine: SchweinLevel[];
   /** Höchste eigene Ansage: 0 = Re/Kontra … 4 = schwarz, -1 = keine. */
@@ -54,6 +63,12 @@ export function roundFacts(report: GameReport): RoundFacts | null {
     const own = calls.findIndex((a) => a.seat === seat && a.level === 're-kontra');
     return calls.slice(0, Math.max(0, own)).reduce((m, a) => (result.parties[a.seat] !== result.parties[seat] ? Math.max(m, levelIndex(a.level)) : m), -1);
   };
+  const won = (seat: Seat, test: (t: Trick) => boolean) => state.tricks.filter((t) => t.winner === seat && test(t)).length;
+  const isDulle = (c: Card) => c.suit === 'herz' && c.rank === '10' && isTrump(c, trumpScheme(state));
+  const dulleCaught = ({ plays, winner }: Trick) => {
+    const [first, second] = plays.filter((p) => isDulle(p.card));
+    return second?.seat === winner && result.parties[first!.seat] !== result.parties[winner];
+  };
   const last = state.tricks.at(-1);
   const fox = last?.plays.find((p) => p.seat === last.winner && isKaroAss(p.card) && isTrump(p.card, trumpScheme(state)) && !state.schweine.some((s) => s.suit === p.card.suit && s.rank === p.card.rank));
   return {
@@ -69,6 +84,11 @@ export function roundFacts(report: GameReport): RoundFacts | null {
         karlchen: made(seat, 'karlchen') > 0,
         karlchenCaught: made(seat, 'karlchen-gefangen') > 0,
         foxLast: fox?.seat === seat,
+        dullesCaught: won(seat, dulleCaught),
+        fourAces: trumpScheme(state) === 'asse' ? 0 : won(seat, (t) => t.plays.every((p) => p.card.rank === 'A')),
+        emptyTricks: trumpScheme(state) === 'neunen' ? 0 : won(seat, (t) => t.eyes === 0),
+        // „Bonn spezial“ macht auch andere zu Re.
+        undercover: state.contract?.type === 'normal' && !result.bonn && !calls.some((a) => a.seat === seat) && !!last?.plays.some((p) => p.seat === seat && isKreuzDame(p.card)),
         schweine: state.schweine.filter((s) => s.holder === seat).map((s) => s.level),
         announced: report.actions.reduce((m, a) => (a.type === 'announce' && a.seat === seat ? Math.max(m, levelIndex(a.level)) : m), -1),
         replied: foesBefore(seat),
