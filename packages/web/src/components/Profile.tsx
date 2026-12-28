@@ -11,6 +11,7 @@ import type { RecentRound } from '../recent-games';
 import { AUDIENCE_TEXT, Choices, EmblemPick } from './Choices';
 import { Loading, lazyNamed } from '../lazy';
 import { Dialog } from './Dialog';
+import { FigurePick } from './FigurePick';
 import { AccountSetup } from './AccountSetup';
 import { Compare, Emblem, type Near, type ProfileData, ProfileBody } from './ProfileViews';
 
@@ -184,6 +185,7 @@ function Edit({ data, account, onAccount, onChange, onDone }: { data: ProfileDat
   return (
     <Dialog onTable title="Profil bearbeiten" wide onClose={onDone}>
       <Choices title="Ansicht" texts={VIEW_TEXT} value={look.view} onPick={(view) => onChange({ view })} />
+      <FigurePick value={look.figure} onPick={(figure) => onChange({ figure })} />
       <h3 className="sub">Wappen</h3>
       {!cards.length && <p className="small">Wappen und Top-Erfolge wählst du aus deinen Erfolgen. Noch ist keiner dabei.</p>}
       <EmblemPick cards={cards} chosen={emblem?.id ?? null} onPick={(id) => onChange({ emblem: id })} />
@@ -207,7 +209,7 @@ function Edit({ data, account, onAccount, onChange, onDone }: { data: ProfileDat
         <>
           <Choices title="Wer sieht mein Profil?" texts={AUDIENCE_TEXT} value={look.audience} onPick={(audience) => onChange({ audience })} />
           <p className="small">
-            Zu sehen sind Wappen, Erfolge, Rangwert und die Zahlen je Spiel. Gegen wen und wann du gespielt hast und deine einzelnen Spiele sieht dort niemand außer dir.
+            Zu sehen sind Männchen, Wappen, Erfolge, Rangwert und die Zahlen je Spiel. Gegen wen und wann du gespielt hast und deine einzelnen Spiele sieht dort niemand außer dir.
           </p>
         </>
       ) : (

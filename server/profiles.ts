@@ -58,7 +58,8 @@ export class Profiles {
     else if (known.length >= DEVICES_MAX) throw new LeagueError(413, 'Für dieses Konto zählen schon zu viele Geräte.');
     else if (text !== '{}') this.sql.exec(`INSERT INTO profile_stats (account, dev, stats) VALUES (?, ?, ?)`, me, dev, text);
     const old = this.look(me);
-    const next = look === undefined ? (old ?? DEFAULT_LOOK) : cleanLook(look);
+    // Ältere Apps kennen die Figur noch nicht und sollen sie nicht löschen.
+    const next = look === undefined ? (old ?? DEFAULT_LOOK) : cleanLook({ figure: old?.figure, ...(look as object) });
     if (!old || look !== undefined) this.sql.exec(`INSERT OR REPLACE INTO profiles (account, look) VALUES (?, ?)`, me, JSON.stringify(next));
     return { since: this.since(me), look: next, others: this.stats(me, dev), ranks: this.ranks(me) };
   }
@@ -109,7 +110,7 @@ export class Profiles {
       id,
       name: String(name),
       since: this.since(id),
-      look: { view: look.view, emblem: look.emblem && known(look.emblem) ? look.emblem : null, cards: look.cards.filter(known) },
+      look: { view: look.view, emblem: look.emblem && known(look.emblem) ? look.emblem : null, cards: look.cards.filter(known), figure: look.figure },
       stats: Object.fromEntries(Object.entries(this.stats(id)).map(([g, s]) => [g, { tally: s.tally }])),
       ranks: this.ranks(id),
       cards,

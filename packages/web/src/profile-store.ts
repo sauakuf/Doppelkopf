@@ -4,6 +4,7 @@
  * Summe, die den vorigen Stand dieses Geräts ersetzt; so zählt nichts doppelt.
  */
 import { type Account, liga, onAccountChange } from './account';
+import { type Figure } from './figure';
 import { ERFOLGE, type ErfolgeData, reached } from './erfolge';
 import { erfolgeAccount, onErfolgeSynced } from './erfolge-store';
 import { ME, addTally, loadParties, type StatGame, type Tally } from './games/party-stats';
@@ -150,6 +151,20 @@ export function startProfile(a: Account, change: Partial<ProfileLook>): void {
 export function setLook(change: Partial<ProfileLook>): void {
   const s = current(profileAccount());
   saved.set({ ...s, look: cleanLook({ ...s.look, ...change }), dirty: true });
+}
+
+/** Eigene Figur; geht beim Hinsetzen an den Online-Tisch. */
+export const ownFigure = (): Figure | null => current(profileAccount()).look.figure;
+
+/** Meldet jede neue Figur, auch wenn sie beim Abgleich vom Konto kommt. */
+export function onFigureChange(cb: () => void): () => void {
+  let last = JSON.stringify(ownFigure());
+  return saved.subscribe(() => {
+    const now = JSON.stringify(ownFigure());
+    if (now === last) return;
+    last = now;
+    cb();
+  });
 }
 
 // ---------- Server ----------

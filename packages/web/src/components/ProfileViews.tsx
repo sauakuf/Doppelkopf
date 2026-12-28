@@ -6,6 +6,7 @@ import { type FormPoint, type GameStats, type OwnedCard, type ProfileGame, type 
 import { GAME_NAME, GAME_TEXT, gameCardSrc, gameRows, mainNumber, mainRatio } from '../profile-rows';
 import { fmtRating } from './RatingView';
 import { ErfolgEmblem } from './ErfolgEmblem';
+import { FigureView } from './FigureView';
 
 /** Eine Karte kurz vor der nächsten Stufe. */
 export interface Near {
@@ -19,7 +20,7 @@ export interface ProfileData {
   name: string;
   /** Konto angelegt; null ohne Konto. */
   since: number | null;
-  look: Pick<ProfileLook, 'view' | 'emblem' | 'cards'>;
+  look: Pick<ProfileLook, 'view' | 'emblem' | 'cards' | 'figure'>;
   stats: Partial<Record<ProfileGame, Omit<GameStats, 'form'> & { form?: readonly FormPoint[] }>>;
   ranks: Ranks;
   cards: readonly OwnedCard[];
@@ -79,6 +80,7 @@ function Pass({ d }: { d: ProfileData }) {
               <span>Das Wappen kommt mit dem ersten Erfolg.</span>
             )}
           </div>
+          {d.look.figure && <FigureView figure={d.look.figure} />}
         </div>
         <dl className="pf-facts">
           <Fact value={num(gamesTotal(d.stats))} label="Spiele" />
@@ -163,6 +165,7 @@ function Vitrine({ d }: { d: ProfileData }) {
     <div className="pf pf-vitrine">
       <div className="pf-hero">
         <Emblem card={shown} />
+        {d.look.figure && <FigureView figure={d.look.figure} />}
         <h3>{d.name}</h3>
         <p aria-live="polite" className={shown ? `r-${rarityOf(shown)}` : ''}>
           {shown ? (
@@ -257,6 +260,7 @@ function Zettel({ d }: { d: ProfileData }) {
             {d.since ? `, dabei seit ${month(d.since)}` : ''}
           </span>
         </div>
+        {d.look.figure && <FigureView figure={d.look.figure} />}
         <Emblem card={emblem} />
       </div>
       {!g && <NoGames />}

@@ -1,4 +1,6 @@
 import { roundPoints } from '@doppelkopf/engine';
+import { type Figure, PLAIN, moodOf } from './figure';
+import { drawFigure } from './figure-draw';
 import { formatPoints } from './points';
 
 /**
@@ -9,7 +11,9 @@ import { formatPoints } from './points';
 export interface CeremonyPlayer {
   name: string;
   total: number;
+  /** Farbe der Standardfigur, wenn keine gewählt ist. */
   color: string;
+  figure?: Figure | null;
 }
 export interface Placed extends CeremonyPlayer {
   place: number;
@@ -108,6 +112,7 @@ export function createStage(rows: readonly Placed[], W: number, H: number, dpr: 
   const { columns, rest, colW } = layout;
   const timeline = ceremonyTimeline(columns);
   const { winnerAt, reveals } = timeline;
+  const last = Math.max(...rows.map((r) => r.place));
   const atOf = new Map(reveals.map((r) => [r.place, r.at]));
 
   // Unter der Bühne: Namen, Punkte, die übrigen Plätze und der Knopf.
@@ -166,7 +171,7 @@ export function createStage(rows: readonly Placed[], W: number, H: number, dpr: 
   function draw(g: G, t: number) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.drawImage(back.c, 0, 0, W, H);
-    for (const c of columns) drawFigure(g, c, t);
+    for (const c of columns) drawPlayer(g, c, t);
     g.drawImage(blocks.c, 0, 0, W, H);
 
     const on = lamps.map((_, i) => smooth(0.25 + i * 0.22, 0.45 + i * 0.22, t));
@@ -201,7 +206,7 @@ export function createStage(rows: readonly Placed[], W: number, H: number, dpr: 
     h.globalCompositeOperation = 'lighter';
     lamps.forEach((l, i) => {
       const p = targets[i]!;
-      const strength = on[i]! * mix(1, 0.8, finale);
+      const strength = on[i]! * mix(1, 0.55, finale);
       const share = strength * mix(1, 1 / held, p.hold);
       cone(h, l, p, radius, 0.038 * strength, p.hold);
       pool(h, p.x, p.y, radius * 1.2, [0.2 * share, 0.11 * share, 0], '255, 226, 160');
@@ -321,78 +326,36 @@ export function createStage(rows: readonly Placed[], W: number, H: number, dpr: 
     g.fillText(String(c.place), c.x, y + lid + (h - lid) * 0.5);
   }
 
-  /** Spielfigur wie auf einem Brettspiel, taucht hinter ihrem Block auf. */
-  function drawFigure(g: G, c: Column, t: number) {
+  /** Die Figur taucht hinter ihrem Block auf; je nach Platz (oder immer, wie gewählt) jubelt oder trauert sie. */
+  function drawPlayer(g: G, c: Column, t: number) {
     const since = t - atOf.get(c.place)!;
     if (since <= 0) return;
     const top = topOf(c);
     const won = c.place === 1;
     const up = backOut(clamp(since / 0.55));
-    const jump = won && since > 0.9 ? Math.abs(Math.sin((since - 0.9) * 4.2 + c.x)) * figure * 0.13 : 0;
-    const lift = won ? smooth(0.35, 0.75, since) : 0.32 * Math.abs(Math.sin(since * 5)) * (1 - smooth(1, 1.4, since));
+    const pose = c.figure?.pose ?? moodOf(c.place, last);
+    const cheers = pose === 'jubel';
+    const jump = won && cheers && since > 0.9 ? Math.abs(Math.sin((since - 0.9) * 4.2 + c.x)) * figure * 0.13 : 0;
+    const lift = cheers ? smooth(0.35, 0.75, since) : 0.32 * Math.abs(Math.sin(since * 5)) * (1 - smooth(1, 1.4, since));
     const u = figure / 100;
     g.save();
     g.beginPath();
     g.rect(c.x - colW, 0, 2 * colW, top + 2);
     g.clip();
     g.translate(c.x, top + figure * 1.25 * (1 - up) - jump);
-    g.scale(u, -u);
-    if (won) drawCup(g, 97, since);
-    body(g, lift);
-    g.lineJoin = 'round';
-    g.strokeStyle = CREAM;
-    g.lineWidth = 11;
-    g.stroke();
-    g.strokeStyle = c.color;
-    g.lineWidth = 7;
-    g.stroke();
-    g.fillStyle = c.color;
-    g.fill();
-    g.clip();
-    const shine = g.createLinearGradient(-40, 0, 40, 0);
-    shine.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-    shine.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
-    shine.addColorStop(1, 'rgba(0, 0, 0, 0.25)');
-    g.fillStyle = shine;
-    g.fillRect(-60, -5, 120, 120);
+    g.scale(u, u);
+    if (won) drawCup(g, since);
+    drawFigure(g, c.figure ?? PLAIN, pose, lift, c.color);
     g.restore();
   }
 
-  /** Umriss in Einheiten von 0 (Füße) bis 100 (Scheitel); `lift` hebt die Arme. */
-  function body(g: G, lift: number) {
-    const lowY = mix(43, 88, lift);
-    const highY = mix(56, 101, lift);
-    const handX = mix(43, 53, lift);
-    const innerX = mix(43, 42, lift);
-    const shoulderX = mix(13, 23, lift);
-    const shoulderY = mix(64, 57, lift);
-    g.beginPath();
-    g.moveTo(0, 26);
-    g.lineTo(9, 4);
-    g.lineTo(33, 4);
-    g.lineTo(21, 40);
-    g.lineTo(handX, lowY);
-    g.lineTo(innerX, highY);
-    g.lineTo(shoulderX, shoulderY);
-    g.lineTo(12, 64);
-    g.arc(0, 78, 17, -0.85, Math.PI + 0.85);
-    g.lineTo(-12, 64);
-    g.lineTo(-shoulderX, shoulderY);
-    g.lineTo(-innerX, highY);
-    g.lineTo(-handX, lowY);
-    g.lineTo(-21, 40);
-    g.lineTo(-33, 4);
-    g.lineTo(-9, 4);
-    g.closePath();
-  }
-
-  /** Pokal über dem Kopf des Siegers, Unterkante bei `y`. */
-  function drawCup(g: G, y: number, since: number) {
+  /** Pokal über dem Kopf des Siegers. */
+  function drawCup(g: G, since: number) {
     const k = backOut(clamp((since - 0.45) / 0.4));
     if (since < 0.45) return;
     g.save();
-    g.translate(0, y);
-    g.scale(k * 1.45, k * 1.45);
+    g.translate(0, -97);
+    g.scale(k * 1.45, -k * 1.45);
     g.strokeStyle = '#b98a2e';
     g.lineWidth = 4;
     g.beginPath();

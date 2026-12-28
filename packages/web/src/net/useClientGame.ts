@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BotLevel, GameAction, QuitChoice, Seat } from '@doppelkopf/engine';
 import { type Speed, type Table, type TableControl, announcementTracker, gameKeyOf, moreAgreed, readyNeeded } from '../useTable';
+import type { Figure } from '../figure';
 import type { TableView } from './redact';
 import type { TableLook } from './table-look';
 import type { Link } from './transport';
@@ -42,6 +43,8 @@ export interface ClientStatus {
   levelVote?: LevelVote | null;
   /** Wer am laufenden Tisch einsteigen möchte. */
   joins?: JoinInfo;
+  /** Gewählte Figuren je Teilnehmer. */
+  figures?: (Figure | null)[];
   /** Nur Zuschauer: fürs nächste Geben vorgemerkt (true), Platz wäre frei (false), sonst keiner frei. */
   joining?: boolean;
   joinExtra?: 'fragen' | 'nein';
@@ -144,10 +147,10 @@ export function useClientConnection(link: Link & Partial<Pick<LiveLink, 'onStatu
         // Am Stammtisch bleibt das Ergebnis der letzten Runde stehen, bis man weitergeht; das Spiel dazu auch.
         setS((x) => ({ ...x, lobby: m.names, watch: watchOf(m), secret: !!m.secret, stammtisch: m.stammtisch, turnier: m.turnier, lobbyOpen: true, ...(m.game && !m.stammtisch ? { game: m.game } : {}) }));
       } else if (m.t === 'state' && game.current) {
-        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, ...begun(x, m), game: game.current, table: null, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, joins: m.joins, joining: m.joining }));
+        if (m.table && typeof m.table === 'object') setS((x) => ({ ...x, ...begun(x, m), game: game.current, table: null, skat: m.table, look: m.look, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, joins: m.joins, figures: m.figures, joining: m.joining }));
       } else if (m.t === 'state') {
         const t = toTable(m.table, player.current ?? 0, m.look);
-        if (t) setS((x) => ({ ...x, ...begun(x, m), game: undefined, skat: undefined, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null, joins: m.joins, joining: m.joining, joinExtra: m.joinExtra }));
+        if (t) setS((x) => ({ ...x, ...begun(x, m), game: undefined, skat: undefined, table: t, watch: watchOf(m), ready: m.ready, votes: m.votes, online: m.online, secret: !!m.secret, botVote: m.botVote ?? null, levelVote: m.levelVote ?? null, joins: m.joins, figures: m.figures, joining: m.joining, joinExtra: m.joinExtra }));
       } else if (m.t === 'emoji') setS((x) => ({ ...x, emojis: { ...x.emojis, [m.player]: { e: m.e, n: (x.emojis?.[m.player]?.n ?? 0) + 1 } } }));
       else if (m.t === 'chat' && Array.isArray(m.lines)) {
         setPending(stillPending(pending.current, m.lines, player.current));

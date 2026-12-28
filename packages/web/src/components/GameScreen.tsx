@@ -1,7 +1,7 @@
 import { useAutoPlay } from '../auto-play';
 import { useDealWord } from './TurnierContext';
 import { StartPage } from './StartPage';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Card,
   SEATS,
@@ -60,6 +60,7 @@ import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
 import { GearMenu, type MenuParts, MuteButton } from './HeaderTools';
 import { TipBar, useTips } from './Tips';
+import { FiguresContext, figureOf } from '../table-figures';
 
 const Ceremony = lazyNamed(() => import('./Ceremony'), 'Ceremony');
 const Settings = lazyNamed(() => import('./Settings'), 'Settings');
@@ -142,6 +143,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   // Nach der letzten Karte bleibt der Stich einige Sekunden liegen, bevor die Abrechnung aufgeht.
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
+  const figures = useContext(FiguresContext);
   // Rundenende, aber alle wollen weitere Runden: gleich weiter, ohne Siegerehrung und Endstand.
   const over = !!table.session.finished && !ctl.playingOn;
   const { plays: ceremony, end: endCeremony, possible: celebrates } = useCeremony(over, !tutorial && !daily && !table.session.replay && (table.session.games.some(isPlayed) || (!!table.game.result && table.game.result.scoring !== 'kein-spiel')));
@@ -630,7 +632,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
       {!resting && ceremony && resultShown && (
         <Loading>
           <Ceremony
-            players={table.session.players.map((_, p) => ({ name: playerName(table, p), total: table.session.totals[p]!, color: seriesStyle(p).color }))}
+            players={table.session.players.map((_, p) => ({ name: playerName(table, p), total: table.session.totals[p]!, color: seriesStyle(p).color, figure: figureOf(table, p, figures) }))}
             headline={winnerLine(table.session.totals, myPlayer(table), (p) => playerName(table, p))}
             onDone={endCeremony}
           />

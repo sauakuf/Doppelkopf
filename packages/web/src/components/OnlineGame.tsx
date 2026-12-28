@@ -25,6 +25,8 @@ import { useHostRoom, useOnlineErrorContext } from '../net/useHostRoom';
 import { SERVER_BOT_LEVELS } from '../net/host-core';
 import { type ClientStatus, useClientConnection, useClientControl } from '../net/useClientGame';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
+import { FiguresContext } from '../table-figures';
+import { onFigureChange, ownFigure } from '../profile-store';
 import { type Account, liga } from '../account';
 import { friendsServer } from '../friends';
 import { AskAccount, KontoFrage, type KontoSchritt } from './KontoFrage';
@@ -129,6 +131,7 @@ function HostGame({
     <>
       <EmojiContext.Provider value={emojis}>
       <ChatContext.Provider value={chat}>
+      <FiguresContext.Provider value={s.room.figures()}>
       <GameScreen
         ctl={ctl}
         statsMode="gastgeber"
@@ -154,6 +157,7 @@ function HostGame({
         }}
         onNewRound={onLeave}
       />
+      </FiguresContext.Provider>
       </ChatContext.Provider>
       </EmojiContext.Provider>
       <HostNetNote error={netError}>
@@ -224,6 +228,7 @@ function ClientTable({ s, prefs, paused, menu, onLeave, onWatch }: ClientProps) 
     void ensurePushFor(s.cfg.serverUrl);
     return onPushChange(send);
   }, [s]);
+  useEffect(() => onFigureChange(() => s.link.send({ t: 'figure', figure: ownFigure() })), [s]);
   useOnlineErrorContext(s.code, s.secret ? 'Mitspieler (Server-Tisch)' : 'Mitspieler', st.game);
   // Am Stammtisch: Ergebnis zu Ende gelesen, weiter in den Warteraum.
   const [goOn, setGoOn] = useState(false);
@@ -427,6 +432,7 @@ function ClientGame({
     <>
       <EmojiContext.Provider value={st.emojis ?? {}}>
       <ChatContext.Provider value={chat}>
+      <FiguresContext.Provider value={st.figures}>
       <GameScreen
         ctl={ctl}
         statsMode={secret ? 'server' : 'mitspieler'}
@@ -465,6 +471,7 @@ function ClientGame({
         }}
         onNewRound={onAgain ?? onLeave}
       />
+      </FiguresContext.Provider>
       </ChatContext.Provider>
       </EmojiContext.Provider>
       <ClientNetNote reconnecting={!!st.reconnecting} hostGone={hostGone}>
