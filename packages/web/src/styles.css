@@ -1846,6 +1846,8 @@ button.ek-toast:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .pf-top .figure { margin-left: auto; }
 .fig-pick { display: grid; gap: 10px; }
 .fig-pick > * { margin: 0; }
+.dialog .fig-row button.fig-face { display: grid; justify-items: center; gap: 2px; padding: 6px 10px; }
+.fig-face .figure { width: 64px; }
 .fig-pick h4 { margin: 4px 0 -4px; }
 .fig-poses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .fig-poses > :first-child { grid-column: 1 / -1; justify-self: start; }

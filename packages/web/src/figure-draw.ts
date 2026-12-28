@@ -2,7 +2,7 @@
  * Zeichnet die Spielfiguren (`figure.ts`) auf eine Zeichenfläche: fürs Siegertreppchen und zum Auswählen im Profil.
  * Alle stehen mit den Füßen auf y = 0 und sind rund 100 Einheiten hoch (oben ist negativ), Mitte bei x = 0.
  */
-import { type Animal, type Figure, type FigureSuit, type Mood } from './figure';
+import { type Animal, type Face, type Figure, type FigureSuit, type Mood } from './figure';
 
 type G = CanvasRenderingContext2D;
 
@@ -123,7 +123,9 @@ function eyes(p: Pen, x: number, y: number, r: number, brow = INK): void {
 }
 
 function tear(p: Pen, x: number, y: number): void {
-  p.spot(`M${x} ${y - 5}C${x + 4.5} ${y + 1} ${x + 3.5} ${y + 5} ${x} ${y + 5}C${x - 3.5} ${y + 5} ${x - 4.5} ${y + 1} ${x} ${y - 5}Z`, '#5fb8f0');
+  const drop = `M${x} ${y - 5}C${x + 4.5} ${y + 1} ${x + 3.5} ${y + 5} ${x} ${y + 5}C${x - 3.5} ${y + 5} ${x - 4.5} ${y + 1} ${x} ${y - 5}Z`;
+  p.line(drop, '#fff', 1.4);
+  p.spot(drop, '#4aa9ec');
   p.spot(E(x - 1, y + 1.5, 1.1), '#fff');
 }
 
@@ -434,9 +436,56 @@ function standard(g: G, color: string, lift: number): void {
   g.restore();
 }
 
+/** Heller als `limit` (0 bis 1)? Danach richtet sich, ob das Gesicht dunkel oder hell gezeichnet wird. */
+function lighter(color: string, limit: number): boolean {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as [number, number, number];
+  return (0.3 * r + 0.59 * g + 0.11 * b) / 255 > limit;
+}
+
+function plainFace(p: Pen, ink: string): void {
+  const { mood } = p;
+  p.both(() => {
+    if (mood === 'jubel') p.line('M3.2 -79.5Q6.8 -86 10.4 -79.5', ink);
+    else p.spot(E(6.8, -81, 2.3, 2.8), ink);
+    if (mood === 'naja') p.line('M4 -87H10', ink, 2.1);
+    if (mood === 'traurig') p.line('M4 -88.5L10 -85.8', ink, 2.1);
+  });
+  if (mood === 'jubel') p.spot('M-7.5 -75Q0 -72.6 7.5 -75Q7 -65 0 -65Q-7 -65 -7.5 -75Z', ink);
+  else if (mood === 'froh') p.line('M-6.5 -73.5Q0 -66 6.5 -73.5', ink);
+  else if (mood === 'naja') p.line('M-5 -70.5L5 -71.5', ink);
+  else p.line('M-6 -68.5Q0 -75.5 6 -68.5', ink);
+  if (mood === 'traurig') tear(p, 11, -73.5);
+}
+
+function comicFace(p: Pen, ink: string): void {
+  const { mood } = p;
+  const brow = { jubel: 'M3 -88.5Q7 -92 11.5 -88', froh: 'M3 -87.5Q7 -90 11 -87', naja: 'M2.5 -87H11', traurig: 'M2.5 -90L11 -86.5' }[mood];
+  p.both(() => {
+    p.spot(E(6.6, -80, 5.4, 5.9), INK);
+    p.spot(E(6.6, -80, 4.5, 5), '#fff');
+    p.spot(E(6.1, mood === 'traurig' ? -78.2 : -79.6, 2.2, 2.4), INK);
+    p.line(brow, ink, 2.4);
+  });
+  if (mood === 'jubel') p.fill('M-8.5 -72.8Q0 -70 8.5 -72.8Q7.5 -63.4 0 -63.4Q-7.5 -63.4 -8.5 -72.8Z', '#fff', 1.8);
+  else if (mood === 'froh') p.line('M-6.5 -71.5Q0 -64.5 6.5 -71.5', ink);
+  else if (mood === 'naja') p.line('M-5 -68.5L5 -69.8', ink);
+  else p.line('M-6 -66Q0 -72.5 6 -66', ink);
+  if (mood === 'traurig') tear(p, 12, -72);
+}
+
+function face(p: Pen, kind: Face, color: string): void {
+  if (kind === 'comic') comicFace(p, lighter(color, 0.3) ? INK : PAPER);
+  else plainFace(p, lighter(color, 0.42) ? INK : PAPER);
+}
+
 /** `lift` 0 bis 1: Arme unten bis hochgerissen. `color`: für die Standardfigur ohne eigene Farbe. */
 export function drawFigure(g: G, f: Figure, mood: Mood, lift: number, color: string): void {
-  if (f.kind === 'standard') return standard(g, f.color ?? color, lift);
+  if (f.kind === 'standard') {
+    const own = f.color ?? color;
+    standard(g, own, lift);
+    if (f.face) face(new Pen(g, false, lift, mood), f.face, own);
+    return;
+  }
   for (const halo of [true, false]) {
     const p = new Pen(g, halo, lift, mood);
     if (f.kind === 'karte') card(p, f.suit, f.rank);

@@ -75,6 +75,8 @@ test('Eigenes Männchen: Farbe, Karte und Tier wählen, im Profil und nach dem N
   await pick.getByRole('button', { name: 'Lila' }).click();
   await pick.getByLabel('Eigene Farbe').fill('#12ab9f');
   await expect(pick.getByRole('button', { name: 'Lila' })).toHaveAttribute('aria-pressed', 'false');
+  await pick.getByRole('button', { name: 'Comic' }).click();
+  await expect(pick.getByRole('button', { name: 'Immer wie Letzter' })).toBeVisible();
   await fits(page);
   await shot(page, 'maennchen-standard');
   await pick.getByRole('button', { name: 'Karte' }).click();

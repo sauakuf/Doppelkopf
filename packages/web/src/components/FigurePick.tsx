@@ -1,6 +1,6 @@
 /** Eigenes Männchen wählen: Standard in freier Farbe, Spielkarte oder Tier, mit allen Gesichtern als Vorschau und fester Pose auf Wunsch. */
 import { useEffect, useRef, useState } from 'react';
-import { ANIMALS, ANIMAL_IDS, FIGURE_RANKS, FIGURE_SUITS, cleanFigure, type Figure, MOODS, type Mood, PLAIN, RANK_NAME, SUIT_NAME } from '../figure';
+import { ANIMALS, ANIMAL_IDS, FACES, type Face, FIGURE_RANKS, FIGURE_SUITS, cleanFigure, type Figure, MOODS, type Mood, PLAIN, RANK_NAME, SUIT_NAME } from '../figure';
 import { FigureView } from './FigureView';
 
 type Kind = Figure['kind'];
@@ -11,6 +11,7 @@ const KINDS: Record<Kind, { name: string; first: Figure }> = {
   tier: { name: 'Tier', first: { kind: 'tier', animal: 'fuchs' } },
 };
 const COLORS: Record<string, string> = { Rot: '#d0312d', Orange: '#f08a24', Gelb: '#ffd400', Grün: '#3fae49', Türkis: '#19b5c9', Blau: '#2f6fe0', Lila: '#7a3cff', Rosa: '#ff5fa2' };
+const FACE_NAME: Record<Face, string> = { schlicht: 'Schlicht', comic: 'Comic' };
 const PLACES: Record<Mood, string> = { jubel: 'Sieger', froh: 'Zweiter', naja: 'Dritter', traurig: 'Letzter' };
 /** Beim Ziehen im Farbwähler kommen viele Farben kurz nacheinander: Erst die, bei der man bleibt, wird gespeichert. */
 const SETTLE_MS = 250;
@@ -19,8 +20,9 @@ const SETTLE_MS = 250;
 export function FigurePick({ value, onPick }: { value: Figure | null; onPick: (f: Figure | null) => void }) {
   const figure = value ?? PLAIN;
   const { kind, pose } = figure;
-  // Die Holzfigur hat kein Gesicht: Bei ihr gibt es nur Arme oben und Arme unten.
-  const moods = kind === 'standard' ? MOODS.slice(0, 2) : MOODS;
+  // Ohne Gesicht gibt es nur Arme oben und Arme unten.
+  const faceless = figure.kind === 'standard' && !figure.face;
+  const moods = faceless ? MOODS.slice(0, 2) : MOODS;
   const shown = pose && !moods.includes(pose) ? 'froh' : pose;
   // Beim Hin- und Herwechseln steht dort wieder, was man zuletzt gewählt hatte.
   const last = useRef<Partial<Record<Kind, Figure>>>({});
@@ -45,7 +47,19 @@ export function FigurePick({ value, onPick }: { value: Figure | null; onPick: (f
           </button>
         ))}
       </div>
-      {figure.kind === 'standard' && <Colors value={figure.color} onPick={(color) => pick({ kind: 'standard', color })} />}
+      {figure.kind === 'standard' && (
+        <>
+          <Colors value={figure.color} onPick={(color) => pick({ ...figure, color })} />
+          <div className="fig-row" role="group" aria-label="Gesicht">
+            {[undefined, ...FACES].map((face) => (
+              <button key={face ?? 'ohne'} className="fig-face" aria-pressed={face === figure.face} onClick={() => pick({ ...figure, face })}>
+                <FigureView figure={{ kind: 'standard', color: figure.color, face }} alt="" />
+                {face ? FACE_NAME[face] : 'Ohne Gesicht'}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {figure.kind === 'karte' && (
         <>
           <div className="fig-row" role="group" aria-label="Farbe der Karte">
@@ -70,9 +84,9 @@ export function FigurePick({ value, onPick }: { value: Figure | null; onPick: (f
           Je nach Platz
         </button>
         {moods.map((m) => (
-          <button key={m} className="fig-pose" aria-pressed={m === shown} aria-label={`Immer wie ${kind === 'standard' && m === 'froh' ? 'die anderen Plätze' : PLACES[m]}`} onClick={() => pick(figure, m)}>
+          <button key={m} className="fig-pose" aria-pressed={m === shown} aria-label={`Immer wie ${faceless && m === 'froh' ? 'die anderen Plätze' : PLACES[m]}`} onClick={() => pick(figure, m)}>
             <FigureView figure={figure} mood={m} alt="" />
-            {kind === 'standard' && m === 'froh' ? 'Andere Plätze' : PLACES[m]}
+            {faceless && m === 'froh' ? 'Andere Plätze' : PLACES[m]}
           </button>
         ))}
       </div>

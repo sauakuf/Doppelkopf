@@ -29,8 +29,8 @@ describe('Figur', () => {
   });
 
   it('fremde Angaben werden geprüft', () => {
-    for (const f of [FOX, TEN, { kind: 'standard', color: '#a1b2c3' }, { ...FOX, pose: 'jubel' as const }]) expect(cleanFigure({ ...f, mehr: 1 })).toEqual(f);
-    for (const x of [null, 'fuchs', { kind: 'tier', animal: 'toString' }, { kind: 'standard', color: 'url(x)' }, { kind: 'karte', suit: 'herz', rank: '7' }]) expect(cleanFigure(x)).toBeNull();
+    for (const f of [FOX, TEN, { kind: 'standard', color: '#a1b2c3' }, { ...FOX, pose: 'jubel' as const }, { kind: 'standard', color: null, face: 'comic' }]) expect(cleanFigure({ ...f, mehr: 1 })).toEqual(f);
+    for (const x of [null, 'fuchs', { kind: 'tier', animal: 'toString' }, { kind: 'standard', color: 'url(x)', face: 'x' }, { kind: 'karte', suit: 'herz', rank: '7' }]) expect(cleanFigure(x)).toBeNull();
   });
 
   it('Gesicht je nach Platz: der Letzte trauert, auch zu dritt; bei Gleichstand aller niemand', () => {
@@ -143,6 +143,15 @@ describe('Auswahl', () => {
     expect(value).toEqual({ kind: 'standard', color: null, pose: 'jubel' });
     click('Je nach Platz');
     expect(value).toBeNull();
+    // Mit Gesicht gibt es alle vier Posen, ohne nur zwei; die Farbe zu wechseln ändert das Gesicht nicht.
+    const poses = () => box.querySelectorAll('.fig-pose').length;
+    expect(poses()).toBe(2);
+    click('Comic');
+    click('Lila');
+    expect(value).toEqual({ kind: 'standard', color: '#7a3cff', face: 'comic' });
+    expect(poses()).toBe(4);
+    click('Ohne Gesicht');
+    expect(value).toEqual({ kind: 'standard', color: '#7a3cff' });
     show();
     drag('#222222');
     act(() => void vi.advanceTimersByTime(300));

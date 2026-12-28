@@ -53,8 +53,12 @@ export const ANIMAL_IDS = Object.keys(ANIMALS) as Animal[];
 export const MOODS = ['jubel', 'froh', 'naja', 'traurig'] as const;
 export type Mood = (typeof MOODS)[number];
 
+/** Gesicht der Standardfigur: Punkte und Strich, oder große Augen wie bei den Karten. Ohne Angabe hat sie keines. */
+export const FACES = ['schlicht', 'comic'] as const;
+export type Face = (typeof FACES)[number];
+
 /** `color` null: die Farbe, die einem am Tisch zufällt. `pose`: immer diese statt je nach Platz. */
-export type Figure = ({ kind: 'standard'; color: string | null } | { kind: 'karte'; suit: FigureSuit; rank: FigureRank } | { kind: 'tier'; animal: Animal }) & { pose?: Mood };
+export type Figure = ({ kind: 'standard'; color: string | null; face?: Face } | { kind: 'karte'; suit: FigureSuit; rank: FigureRank } | { kind: 'tier'; animal: Animal }) & { pose?: Mood };
 export const PLAIN: Figure = { kind: 'standard', color: null };
 
 /** Fremde oder gespeicherte Angabe prüfen; null: keine gewählt, also `PLAIN`. */
@@ -65,7 +69,8 @@ export function cleanFigure(raw: unknown): Figure | null {
   const pose = mood ? { pose: mood } : {};
   if (r.kind === 'standard') {
     const color = typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color.toLowerCase() : null;
-    return color || mood ? { kind: 'standard', color, ...pose } : null;
+    const face = FACES.find((f) => f === r.face);
+    return color || mood || face ? { kind: 'standard', color, ...(face ? { face } : {}), ...pose } : null;
   }
   const suit = FIGURE_SUITS.find((s) => s === r.suit);
   const rank = FIGURE_RANKS.find((x) => x === r.rank);
