@@ -171,7 +171,16 @@ function replayed(g: SessionGame): GameState | null {
   }
 }
 
+/** Dafür wird jedes Spiel nachgespielt; Schlagzeile, Bild und Titel fragen nacheinander nach derselben Partie. */
+const factsOf = new WeakMap<SessionState, Facts[]>();
+
 export function eveningFacts(s: SessionState): Facts[] {
+  let facts = factsOf.get(s);
+  if (!facts) factsOf.set(s, (facts = collectFacts(s)));
+  return facts;
+}
+
+function collectFacts(s: SessionState): Facts[] {
   const { lines } = eveningCurve(s);
   const facts = lines.map((l, p): Facts => {
     const ys = l.map((x) => x.y);
