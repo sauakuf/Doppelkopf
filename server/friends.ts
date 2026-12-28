@@ -12,7 +12,7 @@
  */
 import { CARD_GAMES, type CardGame } from '../packages/web/src/net/protocol';
 import { type PushNote, inviteMessage } from '../packages/web/src/net/push-texts';
-import { LeagueError, type SqlLike } from './shared';
+import { LeagueError, type SqlLike, nameKey } from './shared';
 
 /** So lange steht eine Einladung in der App. */
 const INVITE_MS = 60 * 60_000;
@@ -135,10 +135,10 @@ export class Friends {
 
   /** Freundschaft anfragen, mit dem genauen Kontonamen. Hat der andere schon gefragt, seid ihr gleich befreundet. */
   request(me: string, rawName: unknown, now = Date.now()): FriendsList {
-    const name = String(rawName ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const name = nameKey(rawName);
     if (!name) throw new LeagueError(400, 'Bitte einen Namen eingeben.');
     const other = this.rows(`SELECT id, name FROM accounts WHERE name_lc = ?`, name)[0];
-    if (!other) throw new LeagueError(404, 'Ein Spielerkonto mit diesem Namen gibt es nicht. Der Name muss genau stimmen.');
+    if (!other) throw new LeagueError(404, 'Ein Spielerkonto mit diesem Namen gibt es nicht. Vielleicht hat die Person noch keins, oder der Name ist anders geschrieben.');
     const id = String(other.id);
     if (id === me) throw new LeagueError(400, 'Das bist du selbst.');
     if (this.areFriends(me, id)) throw new LeagueError(409, `Du bist mit ${other.name} schon befreundet.`);

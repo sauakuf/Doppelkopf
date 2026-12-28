@@ -1,7 +1,7 @@
 /** Freunde einladen und verwalten, dazu die Einladung, die in der offenen App erscheint. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Account, loadAccount } from '../account';
-import { type Friend, type FriendsList, type Inbox, type InviteTable, ask, closeInvite, inviteLine, loadInbox } from '../friends';
+import { type Friend, type FriendsList, type Inbox, type InviteTable, accountHelp, ask, closeInvite, inviteLine, loadInbox } from '../friends';
 import { loadOnline } from '../online-choice';
 import { type TableLink, parseTableLink } from '../table-link';
 import { Dialog } from './Dialog';
@@ -9,6 +9,7 @@ import { AccountSetup } from './AccountSetup';
 import { NewCodeWarning } from './NewCode';
 import { OtherProfile } from './Profile';
 import { PushSettings } from './SettingsParts';
+import { TextShareButton } from './Share';
 
 const INTRO =
   'Zum Einladen braucht ihr beide ein Spielerkonto, damit nur Freunde dich einladen können. Es hat kein Passwort: Du bekommst einen Anmeldecode, mit dem du dich auch auf anderen Geräten anmeldest.';
@@ -32,16 +33,20 @@ function FriendsView({ account, table, onProfile }: { account: Account; table?: 
   const [list, setList] = useState<FriendsList | null>(null);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
+  /** Zum angefragten Namen gibt es kein Konto. */
+  const [unknown, setUnknown] = useState(false);
   /** Je Person, was beim Einladen herauskam. */
   const [result, setResult] = useState<Record<string, { ok: boolean; text: string }>>({});
   const act = useCallback(
     async (op: string, body: Record<string, unknown> = {}) => {
+      setUnknown(false);
       try {
         setList(await ask<FriendsList>(account, op, body));
         setError('');
         return true;
       } catch (e) {
         setError((e as Error).message);
+        setUnknown(op === 'freund-anfragen' && (e as { status?: number }).status === 404);
         return false;
       }
     },
@@ -115,6 +120,14 @@ function FriendsView({ account, table, onProfile }: { account: Account; table?: 
         <p className="small share-error" role="alert">
           {error}
         </p>
+      )}
+      {unknown && (
+        <>
+          <p className="small">Zum Hinzufügen braucht die Person zuerst ein eigenes Spielerkonto. Der Name unter „Online spielen“ allein reicht nicht.</p>
+          <div className="row">
+            <TextShareButton title="Anleitung für ein Spielerkonto" label="Anleitung schicken" text={() => accountHelp(account)} />
+          </div>
+        </>
       )}
       <p className="small">Die Person findet deine Anfrage unter „Online spielen“ → „Freunde“ und muss sie annehmen. Mitglieder deiner Gruppen kannst du auch so einladen.</p>
       {list.waiting.length > 0 && (

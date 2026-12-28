@@ -46,7 +46,7 @@ export async function liga<T>(server: string, op: string, body: Record<string, u
     throw new Error('Keine Verbindung zum Server.');
   }
   const j = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!r.ok || !j) throw Object.assign(new Error(j?.error ?? (r.status === 401 ? 'Der Server möchte das Beta-Passwort.' : 'Der Server kennt noch keine Konten.')), { status: r.status });
+  if (!r.ok || !j) throw Object.assign(new Error(j?.error ?? (r.status === 401 ? 'Der Server möchte das Beta-Passwort.' : r.status === 429 ? 'Zu viele Anfragen, bitte kurz warten.' : 'Der Server kennt noch keine Konten.')), { status: r.status });
   return j;
 }
 

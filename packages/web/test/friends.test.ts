@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { InvitePush } from '../../../server/friends';
 import { League } from '../../../server/league';
 import { PushService } from '../../../server/push';
 import { PushStore } from '../../../server/push-store';
 import { openSqlite } from '../../../server/sqlite-node';
+import { liga } from '../src/account';
 import { type PushNote, inviteMessage } from '../src/net/push-texts';
 import { parseTableLink } from '../src/table-link';
 
@@ -38,6 +39,20 @@ describe('Freunde einladen', () => {
     expect(sent).toEqual([{ id: 'nr-handy', note: { title: 'Till lädt dich ein', body: 'Skat, Tisch ABC234. Öffnen und mitspielen.', tag: 'doppelkopf-ABC234', code: 'ABC234', url: './?tisch=ABC234' } }]);
     expect(f.invites(anna.id).invites).toMatchObject([{ name: 'Till', code: 'ABC234', way: 'server', game: 'skat' }]);
     expect(f.close(anna.id, 'ABC234').invites).toEqual([]);
+  });
+
+  it('Umlaute werden gefunden, egal wie das Gerät sie speichert', async () => {
+    const { l, f, till } = await setup();
+    const joerg = await l.createAccount('Jo\u0308rg');
+    expect(joerg.name).toBe('J\u00f6rg');
+    await expect(l.createAccount('J\u00f6rg')).rejects.toMatchObject({ status: 409 });
+    expect(() => f.request(till.id, 'Joerg')).toThrow(/noch keins/);
+    expect(f.request(till.id, 'jo\u0308rg').waiting).toEqual([{ id: joerg.id, name: 'J\u00f6rg' }]);
+  });
+
+  it('Zu viele Anfragen: Die App sagt, dass man warten soll', async () => {
+    vi.stubGlobal('fetch', async () => new Response('Zu viele Anfragen', { status: 429 }));
+    await expect(liga('https://x.example', 'konto-neu').finally(() => vi.unstubAllGlobals())).rejects.toMatchObject({ status: 429, message: 'Zu viele Anfragen, bitte kurz warten.' });
   });
 
   it('Abgelehnt oder entfernt: Der andere merkt es nicht und kann nicht noch einmal fragen', async () => {

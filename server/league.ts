@@ -34,7 +34,7 @@ import { NeuerCode } from './neuer-code';
 import { SavedHands } from './saved-hands';
 import { Profiles } from './profiles';
 import { Settings } from './settings';
-import { CORS, LeagueError, type SqlLike, randomCode } from './shared';
+import { CORS, LeagueError, type SqlLike, nameKey, randomCode, tidyName } from './shared';
 import { Tables } from './stammtisch';
 import { Turniere } from './turnier';
 import { CLOSED_TEXT } from '../packages/web/src/net/stammtisch';
@@ -86,10 +86,7 @@ const formatSecret = (s: string) => normalizeSecret(s).replace(/(.{4})(?=.)/g, '
 const hash = (secret: string) => sha256Hex('doppelkopf-konto:' + normalizeSecret(secret));
 
 function cleanName(raw: unknown, what = 'Name'): string {
-  const name = String(raw ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 20);
+  const name = tidyName(raw).slice(0, 20);
   if (!name) throw new LeagueError(400, `Bitte einen ${what} eingeben.`);
   return name;
 }
@@ -192,10 +189,10 @@ export class League {
 
   async createAccount(rawName: unknown, now = Date.now()): Promise<{ id: string; name: string; secret: string }> {
     const name = cleanName(rawName);
-    if (this.rows(`SELECT 1 FROM accounts WHERE name_lc = ?`, name.toLowerCase()).length) throw new LeagueError(409, `Den Namen „${name}“ gibt es schon.`);
+    if (this.rows(`SELECT 1 FROM accounts WHERE name_lc = ?`, nameKey(name)).length) throw new LeagueError(409, `Den Namen „${name}“ gibt es schon.`);
     const secret = randomCode(16);
     const id = randomCode(10);
-    this.sql.exec(`INSERT INTO accounts (id, name, name_lc, secret, created) VALUES (?, ?, ?, ?, ?)`, id, name, name.toLowerCase(), await hash(secret), now);
+    this.sql.exec(`INSERT INTO accounts (id, name, name_lc, secret, created) VALUES (?, ?, ?, ?, ?)`, id, name, nameKey(name), await hash(secret), now);
     return { id, name, secret: formatSecret(secret) };
   }
 
@@ -214,9 +211,9 @@ export class League {
 
   rename(id: string, rawName: unknown) {
     const name = cleanName(rawName);
-    const other = this.rows(`SELECT id FROM accounts WHERE name_lc = ?`, name.toLowerCase())[0];
+    const other = this.rows(`SELECT id FROM accounts WHERE name_lc = ?`, nameKey(name))[0];
     if (other && other.id !== id) throw new LeagueError(409, `Den Namen „${name}“ gibt es schon.`);
-    this.sql.exec(`UPDATE accounts SET name = ?, name_lc = ? WHERE id = ?`, name, name.toLowerCase(), id);
+    this.sql.exec(`UPDATE accounts SET name = ?, name_lc = ? WHERE id = ?`, name, nameKey(name), id);
     return { id, name };
   }
 

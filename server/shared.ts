@@ -15,6 +15,16 @@ export class LeagueError extends Error {
   }
 }
 
+/** Name einheitlich: einfache Leerzeichen, und „ö“ ist immer ein Zeichen (manche Geräte schicken „o“ mit eigenem Umlautzeichen). */
+export const tidyName = (raw: unknown): string =>
+  String(raw ?? '')
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** So steht ein Kontoname zum Suchen in `accounts.name_lc`. */
+export const nameKey = (raw: unknown): string => tidyName(raw).toLowerCase();
+
 /** Zeichen für Codes und Nummern, ohne leicht verwechselbare. */
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
