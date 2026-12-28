@@ -28,6 +28,13 @@ test('Rundenende: „Fertig“ beendet, ohne ein neues Spiel zu starten, auch na
   await expect(idle(page)).toBeVisible();
 
   const start = page.getByRole('region', { name: 'Startansicht' });
+  // Die Statistik mit Rangliste und Konto ist auch ohne laufendes Spiel erreichbar.
+  await start.getByRole('button', { name: 'Mein Profil' }).click();
+  await start.getByRole('button', { name: 'Statistik', exact: true }).click();
+  const stats = page.getByRole('dialog', { name: 'Statistik' });
+  await expect(stats.getByRole('button', { name: 'Rangliste' })).toBeVisible();
+  await stats.getByRole('button', { name: 'Schließen' }).click();
+
   await start.getByRole('button', { name: 'Letzten Endstand ansehen' }).click();
   await end(page).getByRole('button', { name: 'Fertig', exact: true }).click();
 

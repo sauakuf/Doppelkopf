@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { RATING_START } from '@doppelkopf/engine';
-import { type Account, liga, loadAccount, loginLink, saveAccount } from '../account';
+import { type Account, liga, loadAccount } from '../account';
 import { RatingChart, RatingTable, fmtRating as fmt } from './RatingView';
 import { seriesStyle, type SeriesStyle } from './LineChart';
 import { Select } from './Field';
-import { DeleteAccount } from './AccountPrivacy';
+import { AccountPanel } from './Konto';
 import { AccountSetup } from './AccountSetup';
 
 interface Member {
@@ -51,10 +51,7 @@ export function LeagueView({ serverUrl, suggestedName, game }: { serverUrl: stri
       <LoggedIn
         account={account}
         game={game}
-        onLogout={() => {
-          saveAccount(null);
-          setAccount(null);
-        }}
+        onLogout={() => setAccount(null)}
       />
     </GameCtx.Provider>
   );
@@ -65,7 +62,6 @@ function LoggedIn({ account, onLogout, game }: { account: Account; onLogout: () 
   const [error, setError] = useState('');
   const [view, setView] = useState<string>('global');
   const [season, setSeason] = useState<number | 'dauer' | null>(null);
-  const [showCode, setShowCode] = useState(false);
   const call = useCallback(<T,>(op: string, body: Record<string, unknown> = {}) => liga<T>(account.server, op, { secret: account.secret, ...(game ? { game } : {}), ...body }), [account, game]);
   const reload = useCallback(() => {
     call<{ groups: Group[] }>('konto')
@@ -78,27 +74,12 @@ function LoggedIn({ account, onLogout, game }: { account: Account; onLogout: () 
 
   return (
     <div className="league">
-      <div className="row league-head">
-        <span className="small">
+      <details className="league-admin">
+        <summary>
           Angemeldet als <b>{account.name}</b>
-        </span>
-        <button className="link" onClick={() => setShowCode((x) => !x)}>
-          {showCode ? 'Anmeldecode ausblenden' : 'Anmeldecode zeigen'}
-        </button>
-      </div>
-      {showCode && (
-        <div className="league-code small">
-          <p>
-            Anmeldecode: <code>{account.secret}</code>. Damit meldest du dich auf einem anderen Gerät an (Statistik → Rangliste → Online). Gib ihn niemandem, sonst spielt er unter
-            deinem Namen.
-          </p>
-          <div className="row">
-            <button onClick={() => void navigator.clipboard?.writeText(loginLink(account))}>Anmeldelink kopieren</button>
-            <button onClick={onLogout}>Auf diesem Gerät abmelden</button>
-          </div>
-          <DeleteAccount account={account} onDone={onLogout} />
-        </div>
-      )}
+        </summary>
+        <AccountPanel account={account} onGone={onLogout} />
+      </details>
       {error && <p className="small error">{error}</p>}
       <div className="row league-pick">
         <label className="field">

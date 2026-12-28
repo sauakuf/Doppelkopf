@@ -217,7 +217,7 @@ export function OnlineStart({ onClose, onReady, initialCode, game }: { onClose: 
           Spielerkonto <b>{account.name}</b>: Spiele am Server-Tisch („Server spielt“) zählen für deine Rangliste.
         </p>
       ) : (
-        c.way === 'server' && <p className="small">Mit einem Spielerkonto (Statistik → Rangliste → Online) zählen Spiele am Server-Tisch für die Rangliste.</p>
+        c.way === 'server' && <p className="small">Mit einem Spielerkonto („Mein Profil“ → „Konto“) zählen Spiele am Server-Tisch für die Rangliste.</p>
       )}
       <h3 className="sub">Verbindung</h3>
       <div className="choices">

@@ -105,3 +105,24 @@ test('Ohne Stammtisch: gefragt wird erst nach der fertigen Partie beim Verlassen
   await ask.getByRole('button', { name: 'In einem Monat fragen' }).click();
   await expect(ask).toHaveCount(0);
 });
+
+test('Mein Profil → Konto: Anmeldecode zeigen, abmelden und mit dem Code wieder anmelden', async ({ page, request }) => {
+  const id = `${test.info().project.name.slice(0, 1)}${Date.now().toString(36).slice(-5)}`;
+  const a = (await (await request.post(`${serverUrl}/liga/konto-neu`, { data: { name: `Dora ${id}` } })).json()) as { secret: string };
+  await freshStart(page, {}, { 'doppelkopf.account.v1': JSON.stringify({ ...a, server: serverUrl }) }, serverUrl);
+  await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Mein Profil' }).click();
+  await page.getByRole('button', { name: 'Konto', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: 'Konto' });
+  await expect(dlg).toContainText(`Angemeldet als Dora ${id}`);
+  await expect(dlg.locator('.account-code')).toHaveCount(0);
+  await dlg.getByRole('button', { name: 'Anmeldecode zeigen' }).click();
+  await expect(dlg.locator('.account-code')).toHaveText(a.secret);
+  expect(await dlg.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  await shot(page, 'konto');
+  await dlg.getByRole('button', { name: /^Auf diesem Gerät abmelden/ }).click();
+  await dlg.getByRole('button', { name: 'Abmelden', exact: true }).click();
+  await dlg.getByLabel('Anmeldecode', { exact: true }).fill(a.secret);
+  await dlg.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(dlg).toContainText(`Angemeldet als Dora ${id}`);
+});

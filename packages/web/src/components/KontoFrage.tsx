@@ -65,7 +65,7 @@ export function KontoFrage({ server, name, stammtisch, step, onStep, onAccount, 
         <li>in der Online-Rangliste und bei Turnieren mitspielen</li>
         <li>Profil, Erfolge und Einstellungen auf allen deinen Geräten nutzen</li>
       </ul>
-      <p className="small">Du brauchst nur einen Namen, kein Passwort und keine E-Mail-Adresse. Was du auf diesem Gerät schon gespielt hast, zählt in deinem Profil mit.</p>
+      <p className="small">Du brauchst nur einen Namen, kein Passwort und keine E-Mail-Adresse. Was du auf diesem Gerät schon gespielt hast, zählt in deinem Profil mit. Anlegen kannst du es auch später unter „Mein Profil“ → „Konto“.</p>
       <div className="row end">
         <button
           onClick={() => {

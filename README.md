@@ -314,6 +314,9 @@ und Partien. Der Server rechnet sie bei jeder Anfrage aus allen Partien; solche 
 und Duos fasst der Tisch am Ende der Partie zusammen (`net/round-details.ts`, Tabellen `stammtisch_soli` und `stammtisch_duos`); für
 Partien von vorher gibt es sie nicht.
 
+**Konto** (`components/Konto.tsx`): In jedem Spiel unter „Mein Profil“ → „Konto“: Anmeldecode zeigen, abmelden, löschen, oder ohne Konto
+anlegen und anmelden. `AccountPanel` steht auch in der Online-Rangliste.
+
 **Konto vorschlagen** (`src/konto-frage.ts`, `components/KontoFrage.tsx`): Gäste ohne Spielerkonto werden im Warteraum eines Stammtischs
 gefragt, sonst beim Verlassen eines Tisches, an dem eine Online-Partie zu Ende gespielt wurde (`useNoteFinished`, `usePartyStats`), nie
 während eines Spiels. Beide Stellen teilen sich die Antwort: in 30 Tagen wieder oder nie. Am Stammtisch wird man nach dem Anlegen gleich

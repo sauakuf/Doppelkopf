@@ -75,7 +75,7 @@ export function Erfolge({ onClose }: { onClose: () => void }) {
           ? `Der Abgleich mit deinem Spielerkonto hat nicht geklappt: ${error}`
           : account
             ? `Gespeichert im Spielerkonto „${account.name}“ und auf allen Geräten gleich.`
-            : 'Die Karten liegen nur auf diesem Gerät. Mit einem Spielerkonto (Statistik → Rangliste → Online) sind sie auf allen Geräten gleich.'}{' '}
+            : 'Die Karten liegen nur auf diesem Gerät. Mit einem Spielerkonto („Mein Profil“ → „Konto“) sind sie auf allen Geräten gleich.'}{' '}
         Tutorial, Blatt des Tages und nachgespielte Blätter zählen nicht mit, nur der Tagessieger.
       </p>
       <div className="row end sticky-foot">

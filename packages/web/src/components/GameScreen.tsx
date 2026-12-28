@@ -40,7 +40,7 @@ import { Reservations } from './Reservations';
 import { ReservationSummary, useReservationSummary } from './ReservationSummary';
 import { AfterRound } from './AfterRound';
 import { Final, LastReport, Result } from './Results';
-import { Scores } from './Scores';
+import { Scores, StatsDialog } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
 import { QuitAlone, QuitVote } from './QuitVote';
 import { ShareButton } from './Share';
@@ -157,8 +157,11 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
     return () => clearTimeout(t);
   }, [finished, outerPaused, prefs.reportDelaySec, table.session.games.length]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  // Tutorial und Blatt des Tages zählen nicht in die Statistik.
+  const onStats = tutorial || daily ? undefined : () => setStatsOpen(true);
   const updatePrefs = usePrefsUpdate();
-  const paused = outerPaused || reportOpen || settingsOpen;
+  const paused = outerPaused || reportOpen || settingsOpen || statsOpen;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (blockUntil <= Date.now()) return;
@@ -183,8 +186,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const [peekHold, setPeekHold] = useState(false);
   const canHold = alone && !ctl.remote;
   useEffect(() => {
-    if (canHold) ctl.setHold(peekHold || settingsOpen || (prefs.speech && prefs.speechWait && speaking));
-  }, [canHold, peekHold, settingsOpen, speaking, prefs.speech, prefs.speechWait]);
+    if (canHold) ctl.setHold(peekHold || settingsOpen || statsOpen || (prefs.speech && prefs.speechWait && speaking));
+  }, [canHold, peekHold, settingsOpen, statsOpen, speaking, prefs.speech, prefs.speechWait]);
   const handRef = useRef<HTMLDivElement>(null);
   // Tastenkürzel: T sagt den Stich an, W wiederholt die letzte Meldung, H springt in die Hand.
   useEffect(() => {
@@ -384,6 +387,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           <GearMenu
             gameCode={feedbackGame}
             {...menu}
+            onStats={onStats}
             onSettings={() => setSettingsOpen(true)}
             help={
               <>
@@ -407,7 +411,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
         </div>
       </header>
 
-      {resting ? <StartPage table={table.session.finished ? 'beendet' : 'offen'} menu={{ ...menu, onSettings: () => setSettingsOpen(true), gameCode: feedbackGame }} /> : <main className={`layout${tutorial && !g.config.rules.showLiveEyes ? ' tut' : ''}`}>
+      {resting ? <StartPage table={table.session.finished ? 'beendet' : 'offen'} menu={{ ...menu, onStats, onSettings: () => setSettingsOpen(true), gameCode: feedbackGame }} /> : <main className={`layout${tutorial && !g.config.rules.showLiveEyes ? ' tut' : ''}`}>
         <section className={`table${tutorial?.hint && !hintInMiddle ? ' with-hint' : ''}`} aria-label="Spieltisch">
           <AnnounceLog table={table} />
           <PigCorner table={table} />
@@ -642,6 +646,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           }}
         />
       )}
+      {statsOpen && <StatsDialog s={table.session} me={myPlayer(table)} initial={resting ? 'alle' : 'runde'} onClose={() => setStatsOpen(false)} />}
       {settingsOpen && (
         <Loading>
           <Settings prefs={prefs} update={updatePrefs} game={<GameSettings ctl={ctl} alone={alone} levels={!tutorial && !daily} />} tipsBlocked={(online || (!!daily && !daily.tips)) && !tutorial && !tipsOn} onClose={() => setSettingsOpen(false)} />

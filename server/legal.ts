@@ -164,7 +164,7 @@ ${error ? `<p class="err" role="alert">${esc(error.text)}</p>` : ''}
 <label>Anmeldecode deines Kontos<input type="text" name="code" required minlength="8" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM-NPQR"></label>
 <label><input type="checkbox" name="sicher" value="ja" required> Ja, mein Konto mit allen Daten endgültig löschen</label>
 <button>Konto löschen</button></form>
-<p>Den Anmeldecode zeigt die App unter Statistik → Rangliste → Online → „Anmeldecode zeigen“. Bist du dort noch angemeldet, geht es auch ohne Code: Zahnrad → Einstellungen → Datenschutz.</p>
+<p>Den Anmeldecode zeigt die App unter „Mein Profil“ → „Konto“ → „Anmeldecode zeigen“. Bist du dort noch angemeldet, geht es auch ohne Code: Zahnrad → Einstellungen → Datenschutz.</p>
 ${o.OPERATOR_EMAIL ? `<p>Code verloren und nirgends mehr angemeldet? Schreib mit deinem Kontonamen an ${mail(o)}.</p>` : ''}
 <p>Bist du in einem Stammtisch, können dir dessen Mitglieder einen neuen Code freigeben: in der App dort, wo du dich anmeldest, unter „Anmeldecode verloren?“.</p>
 <h2>Was passiert mit den Daten?</h2>${DELETED}
@@ -181,5 +181,5 @@ export async function deleteAccountPage(req: Request, o: Operator, remove: (secr
   const r = await remove(String(form.get('code') ?? ''));
   const j = (await r.json().catch(() => null)) as { name?: string; error?: string } | null;
   if (!r.ok || !j?.name) return deletePage(o, { status: r.ok ? 500 : r.status, text: j?.error ?? 'Das hat nicht geklappt. Bitte versuch es noch einmal.' });
-  return adminPage('Spielerkonto gelöscht', 640, CSS, `<h1>Konto gelöscht</h1><p role="status">Das Spielerkonto „${esc(j.name)}“ und seine Daten sind gelöscht.</p><p>Ist die App noch damit angemeldet, melde es dort ab: Statistik → Rangliste → Online → „Anmeldecode zeigen“.</p>`);
+  return adminPage('Spielerkonto gelöscht', 640, CSS, `<h1>Konto gelöscht</h1><p role="status">Das Spielerkonto „${esc(j.name)}“ und seine Daten sind gelöscht.</p><p>Ist die App noch damit angemeldet, melde es dort ab: „Mein Profil“ → „Konto“.</p>`);
 }

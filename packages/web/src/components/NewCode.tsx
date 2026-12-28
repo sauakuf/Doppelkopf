@@ -51,7 +51,7 @@ export function CodeRequest({ serverUrl, onAsked }: { serverUrl: string; onAsked
     >
       <b>Neuen Code über den Stammtisch bekommen</b>
       <p className="small">
-        Bist du noch auf einem anderen Gerät angemeldet, steht dein Code dort unter Statistik → Rangliste → Online. Sonst können dir die Mitglieder deines Stammtischs gemeinsam einen neuen
+        Bist du noch auf einem anderen Gerät angemeldet, steht dein Code dort unter „Mein Profil“ → „Konto“. Sonst können dir die Mitglieder deines Stammtischs gemeinsam einen neuen
         freigeben. Das dauert mindestens {CODE_WAIT_DAYS} Tage.
       </p>
       <div className="row">
@@ -114,7 +114,7 @@ export function CodePending({ pending, onDone, onGone }: { pending: PendingCode;
       ) : over ? (
         <p>
           {status.state === 'abgelehnt'
-            ? 'Die Anfrage wurde abgelehnt, und zwar auf einem Gerät, auf dem das Konto noch angemeldet ist. Ist es deins, steht dein Code dort unter Statistik → Rangliste → Online.'
+            ? 'Die Anfrage wurde abgelehnt, und zwar auf einem Gerät, auf dem das Konto noch angemeldet ist. Ist es deins, steht dein Code dort unter „Mein Profil“ → „Konto“.'
             : 'Diese Anfrage gilt nicht mehr. Du kannst eine neue stellen.'}
         </p>
       ) : status.ready ? (
@@ -168,7 +168,7 @@ export function LostCodeVote({ member, lost, mine, me, nameOf, busy, act }: { me
       <b>{mine ? 'Jemand möchte einen neuen Anmeldecode für dein Konto' : `Neuer Anmeldecode für ${member.name}?`}</b>
       {mine ? (
         <>
-          <p className="small">Warst du das nicht, lehne ab. Du brauchst auch selbst keinen neuen: Dein Code steht auf diesem Gerät unter Statistik → Rangliste → Online. {votes}</p>
+          <p className="small">Warst du das nicht, lehne ab. Du brauchst auch selbst keinen neuen: Dein Code steht auf diesem Gerät unter „Mein Profil“ → „Konto“. {votes}</p>
           <div className="row">
             <button className="danger" disabled={busy} onClick={() => void act('mitglied-code-ablehnen', {}, () => 'Abgelehnt. Dein Anmeldecode bleibt, wie er ist.')}>
               Ablehnen
