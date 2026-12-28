@@ -21,7 +21,7 @@ import {
   isStandingIn,
 } from '@doppelkopf/engine';
 import { AccuseDialog, accusationText } from './Accuse';
-import { isSpectator, rematchPossible } from '../table-logic';
+import { atLastGame, canAddCircle, isSpectator, rematchPossible } from '../table-logic';
 import { type TableControl, actorOf, gameKeyOf, isWatching } from '../useTable';
 import { type Prefs } from '../prefs';
 import { usePrefsUpdate } from '../prefs-context';
@@ -144,7 +144,9 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const finished = table.game.phase === 'finished';
   const [resultShown, setResultShown] = useState(finished);
   const figures = useContext(FiguresContext);
-  const [ceremony, endCeremony] = useCeremony(!!table.session.finished, !tutorial && !daily && !table.session.replay && table.session.games.some(isPlayed));
+  // Rundenende, aber alle wollen weitere Runden: gleich weiter, ohne Siegerehrung und Endstand.
+  const over = !!table.session.finished && !ctl.playingOn;
+  const { plays: ceremony, end: endCeremony, possible: celebrates } = useCeremony(over, !tutorial && !daily && !table.session.replay && (table.session.games.some(isPlayed) || (!!table.game.result && table.game.result.scoring !== 'kein-spiel')));
   useWatchLog(table.session.games.length, spectator);
   useYearLog(ctl.table, !tutorial && !daily && !spectator);
   useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'), spectator);
@@ -334,7 +336,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const plannedGames = totalDeals(table.session);
   const totalGames = dealsToPlay(table.session);
   const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
-  const canQuit = !resting && !tutorial && !daily && !spectator && !table.session.finished && table.session.endAfterDeals == null;
+  const canQuit = !resting && !tutorial && !daily && !spectator && !table.session.finished && table.session.endAfterDeals == null && !atLastGame(table);
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
 
   // Erster Tipp eines Übungsspiels: in der Tischmitte, dort ist noch Platz.
@@ -594,6 +596,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           table={table}
           onNext={spectator ? () => setResultShown(false) : ((tutorial ?? daily)?.onGameEnd ?? continueSession)}
           button={spectator ? 'Schließen' : ((tutorial ?? daily)?.endLabel ?? ctl.nextLabel)}
+          endLabel={celebrates ? 'Zur Siegerehrung' : 'Zum Endstand'}
+          onMore={tutorial || daily || spectator || !canAddCircle(table) ? undefined : () => ctl.more(1)}
           onToggleQuit={tutorial || daily || spectator ? undefined : onQuit}
           onRematch={tutorial || daily || spectator || !rematchPossible(table) ? undefined : ctl.rematch}
           canSave={!tutorial && !daily?.saved && !spectator}
@@ -634,7 +638,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           />
         </Loading>
       )}
-      {!resting && table.session.finished && resultShown && !ceremony && <Final table={table} chat={dialogChat} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
+      {!resting && over && resultShown && !ceremony && <Final table={table} chat={dialogChat} onRestart={onNewRound} onMore={table.session.replay || spectator ? undefined : ctl.more} below={<AfterRound onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>} />}
       {reportOpen && canSeeReport && <LastReport table={table} onClose={() => setReportOpen(false)} />}
       {accusing && mayAccuse && (
         <AccuseDialog

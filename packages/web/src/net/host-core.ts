@@ -7,7 +7,8 @@ import {
   type Table,
   actorOf,
   addSeat,
-  advance,
+  PLAY_ON_MS,
+  advanceOnline,
   allDeclared,
   applyLevelVote,
   attentionOf,
@@ -67,6 +68,7 @@ export class HostCore {
   private timer: unknown = null;
   private blockUntil = 0;
   private revealUntil = 0;
+  private playOnAt = 0;
   private declared = declaredTracker();
   private ann = { key: -1, count: 0 };
   /** Wird einmal aufgerufen, wenn die ganze Spielrunde endet (z. B. für die Rangliste auf dem Server). */
@@ -96,9 +98,14 @@ export class HostCore {
         }
       },
       ready: (p, game) => {
-        if (game !== this.table.session.games.length || this.ready.includes(p)) return;
-        this.ready = [...this.ready, p];
-        this.changed();
+        const t = this.table;
+        if (game !== t.session.games.length) return;
+        // Beim letzten Spiel heißt „weiter“: zur Siegerehrung, also doch keine weiteren Runden.
+        const withdraws = !t.session.finished && !!t.session.more?.yes.includes(p);
+        if (this.ready.includes(p) && !withdraws) return;
+        if (!this.ready.includes(p)) this.ready = [...this.ready, p];
+        if (withdraws) this.set(voteMore(t, p, 0));
+        else this.changed();
       },
       rematch: (p, game, on) => {
         const t = this.table;
@@ -117,7 +124,12 @@ export class HostCore {
         this.changed();
       },
       withdraw: (p) => this.set(withdrawQuit(this.table, p)),
-      more: (p, rounds) => this.set(voteMore(this.table, p, rounds)),
+      more: (p, rounds) => {
+        const t = voteMore(this.table, p, rounds);
+        // In der Abrechnung des letzten Spiels zählt der Wunsch zugleich als „weiter“.
+        if (!t.session.finished && t.session.more?.yes.includes(p) && !this.ready.includes(p)) this.ready = [...this.ready, p];
+        this.set(t);
+      },
       // Wer die Verbindung verliert, behält seinen Platz: Der Tisch wartet. Erst nach einer Abstimmung
       // (alle anderen dafür) zieht ein Computer für ihn, bis er zurück ist.
       presence: (p, online) => {
@@ -165,6 +177,7 @@ export class HostCore {
     const justFinished = t.session.finished && !this.table.session.finished;
     const playsOn = !t.session.finished && this.table.session.finished;
     this.table = t;
+    if (justFinished) this.playOnAt = t.session.more ? this.clock.now() + PLAY_ON_MS : 0;
     if (justFinished && !t.session.replay) {
       try {
         this.onSessionFinished?.(t);
@@ -191,9 +204,10 @@ export class HostCore {
 
     // Wer gerade nicht verbunden ist, hält „Weiter“ und das Abstimmen über das Aufhören nicht auf.
     const humans = humansOf(t).filter((h) => this.room.isOnline(h));
-    if (humans.length > 0 && t.game.phase === 'finished' && !t.pendingVote && !t.session.finished && readyNeeded(t, humans).every((h) => this.ready.includes(h))) return this.set(advance(t));
+    if (humans.length > 0 && t.game.phase === 'finished' && !t.pendingVote && !t.session.finished && readyNeeded(t, humans).every((h) => this.ready.includes(h))) return this.set(advanceOnline(t, humans));
     if (t.pendingVote && humans.length > 0 && humans.every((h) => this.votes[h])) return this.set(resolveVote(t, humans.map((h) => this.votes[h]!)));
-    if (moreAgreed(t, humans)) return this.set(playOn(t, t.session.more!.rounds));
+    // Gleich nach dem letzten Spiel erst das Rundenende verschicken (`schedule` macht weiter), sonst sofort weiter.
+    if (moreAgreed(t, humans) && this.clock.now() >= this.playOnAt) return this.set(playOn(t, t.session.more!.rounds));
     const votes = Object.keys(this.votes).map(Number);
     this.room.sendState((p) => viewFor(t, p), this.ready, votes, attentionOf(t, this.ready, votes), (look) => viewForWatcher(t, look));
     this.schedule();
@@ -204,6 +218,13 @@ export class HostCore {
     this.stop();
     const t = this.table;
     const g = t.game;
+    if (t.session.finished && t.session.more && this.clock.now() < this.playOnAt) {
+      this.timer = this.clock.set(() => {
+        this.timer = null;
+        this.changed();
+      }, this.playOnAt - this.clock.now());
+      return;
+    }
     // Hat ein Computer ein Falschbedienen bemerkt, ruft er zuerst.
     const accusation = botAccusationOf(t);
     if (accusation) return this.later(ACCUSE_MS, () => accusation);

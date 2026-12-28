@@ -163,6 +163,8 @@ React Native / Capacitor. Regeln: **DDV-Turnierspielregeln mit Neunen** (48 Kart
 - `session.ts` – Spielrunde: Geberwechsel, Pflichtsolo, Lustsolo, Vorführung, Punktestand,
   vorzeitiges Ende (Aufhören-Wunsch, Abstimmung „sofort“ oder „nach vollem Umlauf“), nach dem Rundenende
   „Doch weiterspielen“ (`extendSession`; gewertet werden dann nur die neuen Spiele, `unbookedPart`)
+  In der Abrechnung des letzten Spiels wählt man „Zur Siegerehrung“ oder noch einen Umlauf („4 weitere Runden“); online
+  müssen alle zustimmen. Die Partie wird auch dann erst beendet und gewertet, danach geht es gleich weiter (`canAddCircle`, `advanceOnline`)
 - `settings.ts` – Tisch-Einstellungen mit Standardwerten und Prüfung
 - `rating.ts` – Rangliste: Start 120 Rangpunkte, neu berechnet einmal je beendeter Spielrunde (in Tills Worten:
   je Spiel, gleich ob 12, 16 oder 24 Runden) aus den Endständen. Die Formel steckt allein in `ratingChange`

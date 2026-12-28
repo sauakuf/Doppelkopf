@@ -9,7 +9,7 @@ test('Siegerehrung nach der letzten Runde: erst das Treppchen, danach der Endsta
   await page.getByLabel('Menü und Einstellungen').click();
   await page.getByRole('button', { name: 'Ich möchte aufhören' }).click();
   await page.getByRole('button', { name: /Nach dieser Runde/ }).click();
-  const toEnd = page.getByRole('button', { name: 'Zum Endstand' });
+  const toEnd = page.getByRole('button', { name: 'Zur Siegerehrung' });
   await playUntil(page, () => toEnd.isVisible());
   await toEnd.click();
 
