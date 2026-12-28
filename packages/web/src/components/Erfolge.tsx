@@ -76,7 +76,7 @@ export function Erfolge({ onClose }: { onClose: () => void }) {
           : account
             ? `Gespeichert im Spielerkonto „${account.name}“ und auf allen Geräten gleich.`
             : 'Die Karten liegen nur auf diesem Gerät. Mit einem Spielerkonto („Mein Profil“ → „Konto“) sind sie auf allen Geräten gleich.'}{' '}
-        Tutorial, Blatt des Tages und nachgespielte Blätter zählen nicht mit, nur der Tagessieger.
+        Tutorial, Blatt des Tages und nachgespielte Blätter zählen nicht mit, nur der Tagessieger. Nichts gewinnen kannst du auch, wenn du selbst falsch bedient hast, ein Computer für dich gespielt hat oder es eine Revanche war.
       </p>
       <div className="row end sticky-foot">
         <button className="primary" onClick={onClose}>

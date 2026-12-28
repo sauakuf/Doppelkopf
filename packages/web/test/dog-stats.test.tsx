@@ -104,6 +104,24 @@ describe('Dog: Statistik', () => {
     expect(dogParty({ ...end, counts: undefined }).id).toBeUndefined();
   });
 
+  it('besondere Siege nicht gegen Einsteiger, Alphatier erst ab zwei Meistern, vertretene Partien gar nicht', () => {
+    const near = [L - 1, L + 1, L + 2, L + 3];
+    const end = play(table([near, [L + 1, L + 2, L + 3, 5], none, none], ['herz-2']), 'herz-2', '2', hop(0, L, 2));
+    const special = (s: DogState, more = {}) => {
+      const t = dogParty({ ...s, ...more }).tally[0]!;
+      return ['unberuehrt', 'haarscharf', 'meister'].map((k) => t[k] ?? 0);
+    };
+    const level = (l: Level, computer = true) => ({ ...end, players: end.players.map((p, i) => (i === 3 ? { ...p, level: l, computer } : p)) });
+    expect([special(level('leicht')), special(level('mittel')), special(level('leicht', false)), special(end)]).toEqual([[0, 0, 0], [1, 1, 0], [1, 1, 0], [1, 1, 1]]);
+    // Der Partner darf ein Einsteiger sein.
+    expect(special({ ...level('schwer'), teams: true, winners: [0, 2], players: end.players.map((p, i) => (i === 2 ? { ...p, level: 'leicht' } : p)) })).toEqual([1, 1, 1]);
+    const duel = { ...end, players: end.players.slice(0, 2), pawns: [[32, 33, 34, 35], none], counts: [{}, {}], winners: [0] };
+    expect(special(duel)).toEqual([1, 0, 0]);
+    logPartyErfolge(dogParty(level('leicht')), false, false);
+    logPartyErfolge(dogParty({ ...end, id: 'p2', place: [0, 1, 2, 3], away: [[0, 0]] }), false, false);
+    expect(['allein', 'meister'].map((k) => total(loadErfolge().data, `dog-${k}`))).toEqual([0, 0]);
+  });
+
   it('Erfolge: zählen am Ende einmal, Siege in verkürzten Partien nicht', () => {
     const near = [L - 1, L + 1, L + 2, L + 3];
     const end = play(table([near, [L + 1, L + 2, L + 3, 5], none, none], ['herz-2']), 'herz-2', '2', hop(0, L, 2));

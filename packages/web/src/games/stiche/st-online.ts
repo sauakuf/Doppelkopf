@@ -7,7 +7,7 @@ import { computerMove } from '../../bot-client';
 import { type Action, type Card, botAction, canRematch, createRng, dealOf, matchFinished, applyAction, createGame } from '@doppelkopf/stiche-engine';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
-import { rewindTo } from '../../net/take-over';
+import { hasActed, rewindTo } from '../../net/take-over';
 import { LAST_CARD_MS } from '../../table-logic';
 import { type HostClock, REAL_CLOCK, type SavedTable, SeatedHost, savedReady, seatsOf, withHuman } from '../skat/host-core';
 import { ST_COMPUTER, MORE_GAMES, type StTable, stAct, stBotMove, stDelay, stLastCard, stNextGame, stPlayOn } from './st-table';
@@ -90,6 +90,10 @@ export class StHostCore extends SeatedHost<StTable['players'][number], StTable, 
 
   protected override seats() {
     return seatsOf(this.table.players, this.table.standIns, (p) => this.rewind(p) !== null);
+  }
+
+  protected override begun(t: StTable, p: number) {
+    return hasActed(t.game.actions, p);
   }
 
   protected override taken(p: number, name: string): StTable {

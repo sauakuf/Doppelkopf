@@ -35,6 +35,8 @@ export interface SeatFacts {
   announced: number;
   /** Höchste gegnerische Ansage, auf die der Spieler selbst mit Re oder Kontra geantwortet hat (Stufen wie `announced`). */
   replied: number;
+  /** Selbst falsch bedient (Hausregel), egal ob es jemand gemerkt hat. */
+  revoked: boolean;
 }
 
 export interface RoundFacts {
@@ -92,6 +94,7 @@ export function roundFacts(report: GameReport): RoundFacts | null {
         schweine: state.schweine.filter((s) => s.holder === seat).map((s) => s.level),
         announced: report.actions.reduce((m, a) => (a.type === 'announce' && a.seat === seat ? Math.max(m, levelIndex(a.level)) : m), -1),
         replied: foesBefore(seat),
+        revoked: !!state.revokes?.some((r) => r.seat === seat),
       };
     }),
   };

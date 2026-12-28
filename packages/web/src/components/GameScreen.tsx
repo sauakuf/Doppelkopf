@@ -53,13 +53,15 @@ import { PigCorner, PigFlash } from './PigPicture';
 import { useTableNews } from '../a11y';
 import { useSpeaking } from '../speech';
 import { type StatsMode, trackGame, trackSession } from '../usage-stats';
-import { logErfolge, useWatchLog } from '../erfolge-log';
+import { abandonRound, logErfolge, noteHelp, useFoeWatch, useWatchLog } from '../erfolge-log';
 import { logSession, partyIdOf } from '../year';
 import { keepRecent } from '../recent-games';
 import { NetNote } from './AwayBar';
 import { GameSettings, levelByVote } from './GameSettings';
 import { GearMenu, type MenuParts, MuteButton } from './HeaderTools';
 import { TipBar, useTips } from './Tips';
+import { AccountsContext } from '../table-accounts';
+import { onLeaving } from '../net/leave-table';
 import { FiguresContext, figureOf } from '../table-figures';
 
 const Ceremony = lazyNamed(() => import('./Ceremony'), 'Ceremony');
@@ -148,7 +150,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const over = !!table.session.finished && !ctl.playingOn;
   const { plays: ceremony, end: endCeremony, possible: celebrates } = useCeremony(over, !tutorial && !daily && !table.session.replay && (table.session.games.some(isPlayed) || (!!table.game.result && table.game.result.scoring !== 'kein-spiel')));
   useWatchLog(table.session.games.length, spectator);
-  useYearLog(ctl.table, !tutorial && !daily && !spectator);
+  useYearLog(ctl.table, !tutorial && !daily && !spectator, alone);
   useUsageStats(ctl.table, statsMode ?? (tutorial ? 'tutorial' : 'computer'), spectator);
   useEffect(() => {
     if (!finished) {
@@ -283,7 +285,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   // Online beim ersten Spiel: alle sehen zuerst die Regeln des Tisches.
   const [rulesSeen, setRulesSeen] = useState(false);
   const showRules = online && !spectator && !tutorial && !rulesSeen && table.session.games.length === 0 && !table.session.replay;
-  const tips = useTips(table, prefs, tipsOn && !tutorial && actor === h && g.phase === 'playing');
+  const tips = useTips(table, prefs, tipsOn && !tutorial && actor === h && g.phase === 'playing', () => noteHelp(partyIdOf(table.session, g)));
   // Armut: die zurückgegebenen Karten kenntlich lassen (Einstellung `armutBack`), bis der Arme seine erste Karte legt.
   const returned = useMemo(() => {
     const c = g.contract;
@@ -501,7 +503,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             ) : null}
             {canUndo && (
               <div className="tipbar">
-                <button onClick={ctl.undo}>↶ Karte zurücknehmen</button>
+                <button onClick={() => (noteHelp(partyIdOf(table.session, g)), ctl.undo())}>↶ Karte zurücknehmen</button>
               </div>
             )}
             <TipBar tips={tips} />
@@ -664,13 +666,19 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
 }
 
 /** Hält jede Partie für Erfolge und Jahresrückblick fest: nach jedem Spiel und am Rundenende, lokal und online. */
-function useYearLog(table: TableControl['table'], on: boolean) {
+function useYearLog(table: TableControl['table'], on: boolean, alone: boolean) {
   const s = table.session;
+  const accounts = useContext(AccountsContext);
+  useFoeWatch(table, table.me ?? 0, on && alone && !s.replay);
+  // Weg vom Online-Tisch mitten in der Runde. Am eigenen Gerät endet sie erst mit einem neuen Spiel (App.tsx).
+  const now = useRef(table);
+  now.current = table;
+  useEffect(() => (on ? onLeaving(() => abandonRound(now.current)) : undefined), [on]);
   const first = useRef(true);
   useEffect(() => {
     if (on) {
       // Erst die Erfolge: Beim allerersten Mal übernehmen sie den Rückblick, so wie er vor diesem Spiel war.
-      logErfolge(s, table.me ?? 0, first.current);
+      logErfolge(s, table.me ?? 0, first.current, accounts);
       logSession(s, table.me ?? 0, first.current);
     }
     first.current = false;

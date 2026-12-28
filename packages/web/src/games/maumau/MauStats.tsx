@@ -1,7 +1,7 @@
 /** Was die Statistik bei Mau-Mau zählt. */
 import { decimal, percent } from '../../format';
 import { PartyStats, type StatColumn, count } from '../PartyStats';
-import { type Party, type Tally, partyKeys } from '../party-stats';
+import { type Party, type Tally, isPartial, partyKeys } from '../party-stats';
 import { MAU_LEVEL_LABEL } from './MauSetup';
 import { type MauTable, mauFinished, mauLeaders } from './mau-table';
 
@@ -19,7 +19,7 @@ export function mauParty(t: MauTable, me = 0): Party {
       }
     return c;
   });
-  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.levels[i] ?? 'mittel'), games: t.history.length, results: t.totals.map((n) => String(n)), done, tally, standing: t.totals.map((n) => -n), unit: 10 };
+  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.levels[i] ?? 'mittel'), games: t.history.length, results: t.totals.map((n) => String(n)), done, tally, standing: t.totals.map((n) => -n), unit: 10, partial: isPartial(t, me) };
 }
 
 const COLUMNS: StatColumn[] = [

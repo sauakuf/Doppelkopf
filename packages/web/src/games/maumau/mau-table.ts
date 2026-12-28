@@ -2,6 +2,7 @@
  * Mau-Mau-Tisch: eine Partie aus mehreren Spielen, gleich für das Spiel gegen Computer und online.
  * Teilnehmer und Sitz sind dasselbe. Wer am Ende die wenigsten Minuspunkte hat, gewinnt. Ohne React.
  */
+import type { Away } from '../away';
 import type { MoreVote } from '../../more-rounds';
 import { readJson, writeJson } from '../../storage';
 import { randomSeed } from '../../table-logic';
@@ -14,7 +15,7 @@ import { type MauLevel, MAU_LEVELS, mauBotMove } from './bot';
 
 const TABLE_KEY = 'maumau.table.v1';
 
-export interface MauTable extends TableExtras, RematchWishes {
+export interface MauTable extends TableExtras, RematchWishes, Away {
   /** Kennzeichen der Partie für die Statistik (fehlt bei Tischen aus älteren Versionen). */
   id?: string;
   players: { name: string; computer: boolean }[];

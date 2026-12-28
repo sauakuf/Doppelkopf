@@ -3,6 +3,7 @@
  * Teilnehmer = Sitz. Freie Plätze übernehmen Computer. Sind alle Menschen ausgeschieden, wird die Partie gleich zu Ende
  * gerechnet. Ohne React (testbar mit eigener Uhr).
  */
+import type { Away } from '../away';
 import { computerMove } from '../../bot-client';
 import { createRng } from '@doppelkopf/skat-engine';
 import type { Look } from '../../net/protocol';
@@ -16,7 +17,7 @@ import { type Action, type Match, applyAction, canRematch, isAlive, nextRound, r
 import { botAction } from './bot';
 import { SCHWIMMEN_COMPUTER, type Setup, botDelay, botMove, fastForward, newMatch } from './table';
 
-export interface OnlineMatch extends Match, TableExtras, RematchWishes {
+export interface OnlineMatch extends Match, TableExtras, RematchWishes, Away {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
 }

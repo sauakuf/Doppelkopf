@@ -205,6 +205,16 @@ export function scoreGame(state: GameState): GameResult {
 }
 
 /**
+ * Punkte je Sitz, wie sie ohne Hausregeln zum Erhöhen wären: kein Bock, keine Strafen, und jede Ansage zählt genau 1, egal
+ * ob sie nach den Regeln 2 bringt oder den Spielwert verdoppelt. So sind Punkte von verschiedenen Tischen vergleichbar.
+ */
+export function plainScores(result: GameResult): number[] {
+  const points = ({ key, points: n }: ScoreItem) => (key === 'bock' ? 0 : /^(re|kontra)-(angesagt|verdoppelt)$/.test(key) ? 1 : n);
+  const re = result.items.reduce((sum, it) => sum + (it.party === 're' ? points(it) : -points(it)), 0);
+  return result.parties.map((p) => (p === 're' ? (result.scoring === 'solo' ? 3 : 1) * re : -re) + 0);
+}
+
+/**
  * Strafwert W für ein Falschbedienen von `culprit` (oder einen falschen Ruf des Rufers), siehe `RevokePenalty`.
  * Gerechnet mit dem Stand im Moment des Rufs.
  */

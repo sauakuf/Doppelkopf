@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import type { OnlineSession } from '../components/Online';
 import { setErrorContext } from '../error-report';
 import { onFigureChange, ownFigure } from '../profile-store';
+import { onAccountChange } from '../account';
+import { ownAccountTag } from '../table-accounts';
 import { ensurePushFor, onPushChange, pushHello } from '../push';
 import { CARD_GAMES, type CardGame } from './protocol';
 
@@ -55,6 +57,11 @@ export function useHostRoom(s: Extract<OnlineSession, { kind: 'host' }>, onLeave
     const tell = () => s.room.setOwnFigure(ownFigure());
     tell();
     return onFigureChange(tell);
+  }, [s]);
+  useEffect(() => {
+    const tell = () => s.room.setOwnTag(ownAccountTag());
+    tell();
+    return onAccountChange(tell);
   }, [s]);
   const leave = () => {
     leaveTable(s);

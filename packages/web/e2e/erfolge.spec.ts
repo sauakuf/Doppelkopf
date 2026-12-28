@@ -57,3 +57,20 @@ test('Erfolge: Einblendung, neue Karten am Rundenende und Sammlung', async ({ pa
   const rounds = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('doppelkopf.erfolge.v1')!).data.counts as Record<string, { runden: number }>).reduce((a, c) => a + c.runden, 0));
   expect(rounds).toBe(100);
 });
+
+test('Erfolge: Ein Tipp bleibt an der Partie vermerkt, ein neues Spiel mitten in der Runde beendet den Lauf', async ({ page }) => {
+  const erfolge = { owner: null, dev: 'geraet', data: { counts: {}, best: {}, sets: {}, got: {} }, parties: {}, run: 3, unseen: [] };
+  await freshStart(page, { tips: true }, { 'doppelkopf.erfolge.v1': JSON.stringify(erfolge) });
+  await fastBots(page);
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('doppelkopf.erfolge.v1')!) as { run: number; parties: Record<string, { n: number; foe?: number; helped?: boolean }> });
+  const tip = page.getByRole('button', { name: '💡 Tipp' });
+  await playUntil(page, () => tip.isVisible());
+  expect(Object.values((await state()).parties)).toEqual([{ n: 0, foe: 0 }]);
+  await tip.click();
+  await expect.poll(async () => Object.values((await state()).parties)).toEqual([{ n: 0, foe: 0, helped: true }]);
+  expect((await state()).run).toBe(3);
+  await page.getByLabel('Menü und Einstellungen').click();
+  await page.getByRole('button', { name: 'Neues Spiel' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /starten|Los|geben/i }).first().click();
+  await expect.poll(async () => (await state()).run).toBe(0);
+});

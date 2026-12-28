@@ -1,7 +1,7 @@
 /** Was die Statistik bei Rommé zählt. */
 import { decimal, percent } from '../../format';
 import { PartyStats, type StatColumn, count } from '../PartyStats';
-import { type Party, type Tally, partyKeys } from '../party-stats';
+import { type Party, type Tally, isPartial, partyKeys } from '../party-stats';
 import { ROMME_LEVEL_LABEL } from './RommeSetup';
 import { type RommeTable, rommeFinished, rommeLeaders } from './romme-table';
 
@@ -19,7 +19,7 @@ export function rommeParty(t: RommeTable, me = 0): Party {
       maxMinus: Math.max(0, ...t.history.map((h) => h.points[p]!)),
     }),
   );
-  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.levels[i] ?? 'mittel'), games: t.history.length, results: t.totals.map(String), done, tally, standing: t.totals.map((n) => -n), unit: 10 };
+  return { id: t.id, keys: partyKeys(t.players, me, t.standIns, (i) => t.levels[i] ?? 'mittel'), games: t.history.length, results: t.totals.map(String), done, tally, standing: t.totals.map((n) => -n), unit: 10, partial: isPartial(t, me) };
 }
 
 const COLUMNS: StatColumn[] = [

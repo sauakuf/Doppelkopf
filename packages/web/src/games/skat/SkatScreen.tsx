@@ -101,7 +101,7 @@ export interface DailySkatOptions extends SingleGame {
 }
 
 /** Skat gegen den Computer an diesem Gerät: Die Computer ziehen hier. */
-export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, onHelp, tips, daily }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew?: () => void; onSheet?: () => void; onHelp: () => void; tips?: boolean; daily?: DailySkatOptions }) {
+export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, onSheet, onHelp, tips, onTip, daily }: { table: SkatTable; setTable: (t: SkatTable) => void; deck: SkatDeck; paused: boolean; tempo?: number; onNew?: () => void; onSheet?: () => void; onHelp: () => void; tips?: boolean; onTip?: () => void; daily?: DailySkatOptions }) {
   const prefs = useContext(PrefsCtx);
   const speaking = useSpeaking();
   // Mit „Vorlesen“ und „Computer warten“: erst weiter, wenn fertig vorgelesen ist.
@@ -115,7 +115,7 @@ export function SkatScreen({ table, setTable, deck, paused, tempo = 1, onNew, on
     setTable(queueSkatLevel(table, p, l));
     rememberSkatLevel(p, l);
   };
-  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} after={<AfterGame hand={skatHand(table, 0, deck)} round={skatRound(table)} me={0} name={(p) => table.session.players[p]!.name} onRematch={skatCanRematch(table) ? () => setTable(skatNextGame(table, true)) : undefined} />} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} advice onLevel={changeLevel} />;
+  return <SkatBoard {...board} onNext={() => setTable(skatNextGame(table))} after={<AfterGame hand={skatHand(table, 0, deck)} round={skatRound(table)} me={0} name={(p) => table.session.players[p]!.name} onRematch={skatCanRematch(table) ? () => setTable(skatNextGame(table, true)) : undefined} />} onMore={(n) => setTable(skatPlayOn(table, n))} onNew={onNew} onSheet={onSheet} tips={tips} onTip={onTip} advice onLevel={changeLevel} />;
 }
 
 export interface SkatBoardProps {
@@ -145,6 +145,8 @@ export interface SkatBoardProps {
   onHelp: () => void;
   /** Knopf „💡 Tipp“ anbieten. */
   tips?: boolean;
+  /** Gleich, wenn ein Tipp verlangt wird. */
+  onTip?: () => void;
   /** Darf beim Reizen eine Empfehlung stehen (wenn man sie eingeschaltet hat)? Ohne Angabe wie `tips`. */
   advice?: boolean;
   /** Gegen Computer: Stärke eines Computers für das nächste Geben vormerken (Menü neben dem Namen). */
@@ -155,7 +157,7 @@ export interface SkatBoardProps {
 }
 
 /** Der Skat-Tisch selbst: Anzeige und eigene Züge, ohne Computer und ohne Speichern. */
-export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, advice = tips, onLevel, single, after, paused }: SkatBoardProps) {
+export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore, nextLabel, deck, onNew, onSheet, onHelp, tips = false, onTip, advice = tips, onLevel, single, after, paused }: SkatBoardProps) {
   const g = table.game;
   const h = humanSeat(table, me);
   const name = useCallback((s: number) => (s === h ? 'Du' : skatName(table, s)), [h, table]);
@@ -180,6 +182,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
     setThinking(false);
   }, [g.actions.length, table.session.dealsDone]);
   const askTip = () => {
+    onTip?.();
     const at = moment.current;
     setThinking(true);
     void skatTip(g, h, deck).then((t) => {

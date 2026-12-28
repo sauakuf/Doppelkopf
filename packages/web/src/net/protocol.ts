@@ -169,7 +169,7 @@ export type ToHost =
    * `away`: Seite oder App liegt gerade im Hintergrund.
    * `watch`: nur zuschauen (kein Platz am Tisch); `look`: wessen Karten man dabei sehen möchte.
    */
-  | { t: 'hello'; name: string; token: string; push?: string; nudge?: boolean; away?: boolean; watch?: boolean; look?: Look; /** Figur aus dem Profil, für das Siegertreppchen. */ figure?: Figure | null }
+  | { t: 'hello'; name: string; token: string; push?: string; nudge?: boolean; away?: boolean; watch?: boolean; look?: Look; /** Figur aus dem Profil, für das Siegertreppchen. */ figure?: Figure | null; /** Kürzel des eigenen Spielerkontos (siehe `ownAccountTag`), für „Gute Gesellschaft“. */ tag?: string }
   /**
    * Am laufenden Tisch einsteigen: Wer „Beitreten“ wählt, wartet von selbst auf das nächste Geben; `now` bittet darum, sofort
    * mitzuspielen (die anderen stimmen ab). Zuschauer melden sich so fürs nächste Geben an (on) oder wieder ab.
@@ -237,7 +237,7 @@ export type ToClient =
   | { t: 'welcome'; player: number; game?: CardGame }
   /** `secret`: Der Tisch läuft auf dem Server. */
   | ({ t: 'lobby'; names: string[]; game?: CardGame; secret?: boolean; stammtisch?: StammtischView; turnier?: TurnierTableView } & WatchInfo)
-  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name und Aussehen, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean; look?: TableLook }; turnier?: TurnierTag; botVote?: BotVote | null; levelVote?: LevelVote | null; joins?: JoinInfo; /** Gewählte Figuren je Teilnehmer; fehlt, solange niemand eine hat. */ figures?: (Figure | null)[]; /** Nur an Zuschauer: Ein Computerplatz ist frei (false) oder schon für einen vorgemerkt (true). */ joining?: boolean; /** Nur an Zuschauer: Kein Platz ist frei, die anderen müssen zustimmen (`nein`: haben sie diesmal nicht). */ joinExtra?: 'fragen' | 'nein'; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
+  | ({ t: 'state'; table: TableView; ready: number[]; votes: number[]; online: boolean[]; secret?: boolean; /** Am Stammtisch: sein Name und Aussehen, und ob die Runde zu Ende ist (dann geht es mit `again` in den Warteraum). */ stammtisch?: { name: string; done: boolean; look?: TableLook }; turnier?: TurnierTag; botVote?: BotVote | null; levelVote?: LevelVote | null; joins?: JoinInfo; /** Gewählte Figuren je Teilnehmer; fehlt, solange niemand eine hat. */ figures?: (Figure | null)[]; /** Kürzel der Spielerkonten je Teilnehmer; fehlt, solange niemand eins hat. */ tags?: (string | null)[]; /** Nur an Zuschauer: Ein Computerplatz ist frei (false) oder schon für einen vorgemerkt (true). */ joining?: boolean; /** Nur an Zuschauer: Kein Platz ist frei, die anderen müssen zustimmen (`nein`: haben sie diesmal nicht). */ joinExtra?: 'fragen' | 'nein'; /** Nur an Zuschauer: wessen Karten dieser Stand zeigt. */ look?: Look } & WatchInfo)
   /** Das Spiel läuft schon: Man wartet auf einen Platz. */
   | ({ t: 'waiting'; game?: CardGame } & WaitingView)
   | { t: 'emoji'; player: number; e: string }

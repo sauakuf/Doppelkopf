@@ -1,7 +1,8 @@
 /** Was die Statistik bei Dog zählt. Eine Partie ist ein Spiel und wird erst am Ende eingetragen. */
 import { decimal, percent } from '../../format';
 import { PartyStats, type StatColumn, count, share } from '../PartyStats';
-import { type Party, type Tally, partyKeys } from '../party-stats';
+import type { Away } from '../away';
+import { type Party, type Tally, isPartial, partyKeys } from '../party-stats';
 import { LEVEL_LABEL } from './DogSetup';
 import { type DogState, GOALS, goalsOf, inGoal, partnerOf } from './engine';
 
@@ -9,14 +10,15 @@ import { type DogState, GOALS, goalsOf, inGoal, partnerOf } from './engine';
 const SIZES: Record<number, readonly [key: string, label: string]> = { 2: ['zweit', 'Zu zweit'], 3: ['dritt', 'Zu dritt'], 4: ['viert', 'Zu viert'], 5: ['fuenft', 'Zu fünft'], 6: ['sechst', 'Zu sechst'] };
 
 /** Partie aus Sicht von Platz `me`; bis zum Ende ohne Spiele, dann trägt sie noch nichts ein. */
-export function dogParty(t: DogState & { standIns?: number[]; place?: number[] }, me = 0): Party {
+export function dogParty(t: DogState & Away & { standIns?: number[]; place?: number[] }, me = 0): Party {
   const n = t.players.length;
   const done = t.phase === 'finished';
   const won = t.winners ?? [];
   const goal = t.pawns.map((ps) => ps.filter((p) => inGoal(p, n)).length);
   // Vertreten werden Teilnehmer, die Statistik kennt Plätze.
   const standIns = (t.standIns ?? []).map((p) => t.place?.[p] ?? p);
-  const strong = t.players.map((p, i) => p.computer && !standIns.includes(i) && p.level === 'schwer');
+  const foes = (seat: number) => t.players.filter((_, i) => i !== seat && i !== partnerOf(t, seat));
+  const bot = (p: DogState['players'][number]) => p.computer && !standIns.includes(t.players.indexOf(p));
   // Figuren im Ziel je Seite, mit Partner zusammen.
   const sides = goal.map((g, i) => g + (goal[partnerOf(t, i) ?? -1] ?? 0));
   const full = Math.max(...sides);
@@ -27,16 +29,19 @@ export function dogParty(t: DogState & { standIns?: number[]; place?: number[] }
     const size = SIZES[n]![0] + (t.teams ? 'Team' : '');
     const mode = t.teams ? 'team' : 'allein';
     const c: Tally = { ...t.counts?.[i], spiele: 1, erster: first ? 1 : 0, geben: t.round, ziel: goal[i]!, [size]: 1, [`${size}Plus`]: first ? 1 : 0, [mode]: 1, [`${mode}Plus`]: first ? 1 : 0 };
+    const against = foes(i);
+    // Einsteiger ziehen zu schwach: Gegen sie gibt es besondere Siege geschenkt. Menschen zählen immer.
+    if (against.some((p) => bot(p) && p.level === 'leicht')) c.leicht = 1;
     if (short) c.kurz = 1;
     else if (first) {
-      if (!count(c, 'heim')) c.unberuehrt = 1;
-      if (sides.some((g, k) => !won.includes(k) && g === full - 1)) c.haarscharf = 1;
-      if (strong.every((s, k) => won.includes(k) || s)) c.meister = 1;
+      if (!c.leicht && !count(c, 'heim')) c.unberuehrt = 1;
+      if (!c.leicht && sides.some((g, k) => !won.includes(k) && g === full - 1)) c.haarscharf = 1;
+      if (against.length > 1 && against.every((p) => bot(p) && p.level === 'schwer')) c.meister = 1;
     } else if (!sides[i]) c.leer = 1;
     return c;
   });
   const results = t.players.map((_, i) => (won.includes(i) ? 'gewonnen' : `${goal[i]} im Ziel`));
-  return { id: t.counts && t.id, keys: partyKeys(t.players, me, standIns, (i) => t.players[i]!.level), games: done ? 1 : 0, results, done, tally, dog: true };
+  return { id: t.counts && t.id, keys: partyKeys(t.players, me, standIns, (i) => t.players[i]!.level), games: done ? 1 : 0, results, done, tally, dog: true, partial: isPartial(t, t.place?.indexOf(me) ?? me) };
 }
 
 const COLUMNS: StatColumn[] = [

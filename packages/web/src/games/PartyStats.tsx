@@ -1,8 +1,9 @@
 /** Statistik-Dialog für Schafkopf, Mau-Mau, „Stiche ansagen“, Schwimmen, Rommé und Dog: Übersicht je Spieler und letzte Partien. */
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { Select } from '../components/Field';
 import { logPartyErfolge } from '../erfolge-log';
+import { AccountsContext } from '../table-accounts';
 import { noteOnlineFinished } from '../konto-frage';
 import { percent, shortDateTime } from '../format';
 import { ME, type Party, type StatGame, type Tally, loadParties, recordParty, sumParties } from './party-stats';
@@ -22,9 +23,10 @@ export const share = (t: Tally, all: string, part: string): string => (count(t, 
 /** Läuft am Tisch mit: trägt nach jedem Spiel ein. `party` ist null ohne Tisch und für Zuschauer. */
 export function usePartyStats(game: StatGame, party: Party | null, online: boolean): void {
   const first = useRef(true);
+  const accounts = useContext(AccountsContext);
   useEffect(() => {
     if (party) {
-      logPartyErfolge(party, first.current, online);
+      logPartyErfolge(party, first.current, online, accounts);
       recordParty(game, party, online);
       if (online && party.done) noteOnlineFinished();
     }

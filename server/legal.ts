@@ -73,6 +73,7 @@ ${operatorBlock(o)}
 <p><b>Server-Tisch („Server spielt“):</b> Der Server verarbeitet den Tischcode, die eingegebenen Namen, Karten und Züge, Chat-Nachrichten und Emojis. Damit ein Spiel ein Update übersteht, speichert er den Stand des Tisches, bei angemeldeten Spielern samt Anmeldecode, bis der Tisch schließt, spätestens etwa 30 Minuten nachdem der Letzte gegangen ist. Chat-Nachrichten liegen nur im Arbeitsspeicher.</p>
 <p><b>Über den Server, ein Mitspieler ist Gastgeber:</b> Der Server reicht die Nachrichten nur weiter und speichert sie nicht. Das Spiel läuft auf dem Gerät des Gastgebers.</p>
 <p><b>Direkt:</b> Die Geräte verbinden sich miteinander (WebRTC). Dabei sehen die Mitspieler technisch bedingt die IP-Adressen der anderen. Zum Aufbau nutzt die App den öffentlichen Vermittlungsserver des Projekts PeerJS (0.peerjs.com), der deine IP-Adresse und eine Verbindungskennung verarbeitet, und STUN-Server von Google (stun.l.google.com) und Cloudflare (stun.cloudflare.com), die deine öffentliche IP-Adresse zurückmelden. Wer das nicht möchte, spielt über den Server.</p>
+<p><b>Mit Spielerkonto:</b> Dein Gerät schickt den anderen am Tisch ein Kürzel deiner Konto-Nummer, damit der Erfolg „Gute Gesellschaft“ zählen kann. Dein Anmeldecode ist nicht darin enthalten.</p>
 <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (du möchtest online spielen).</p>
 
 <h2>6. Spielerkonto (freiwillig)</h2>

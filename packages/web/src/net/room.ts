@@ -32,6 +32,8 @@ export interface RoomPlayer {
   brb?: boolean;
   /** Figur aus seinem Profil, für das Siegertreppchen. */
   figure?: Figure | null;
+  /** Kürzel des Spielerkontos, wie das Gerät es meldet. */
+  tag?: string;
 }
 
 /** Benachrichtigungen vom Tisch aus (alles freiwillig, ohne Angabe passiert nichts). */
@@ -107,8 +109,10 @@ export interface RoomWatcher {
   look: Look;
 }
 
+const cleanTag = (x: unknown): string | undefined => (typeof x === 'string' && /^\w{1,20}$/.test(x) ? x : undefined);
+
 /** Was beim Hinsetzen neben Name und Kennzeichen mitkommt. */
-type SeatExtra = Pick<RoomPlayer, 'push' | 'nudge' | 'away' | 'entrant' | 'figure'>;
+type SeatExtra = Pick<RoomPlayer, 'push' | 'nudge' | 'away' | 'entrant' | 'figure' | 'tag'>;
 
 /** Möchte am laufenden Tisch einsteigen und wartet auf einen Computerplatz (vielleicht schaut er solange zu). */
 interface RoomJoiner extends SeatExtra {
@@ -190,7 +194,7 @@ export class HostRoom {
   /** Teilnehmer und Stand des Raums zum Speichern (Server-Tisch übersteht so ein Update des Servers). */
   snapshot(): SavedRoom {
     return {
-      players: this.players.map(({ name, token, account, entrant, push, nudge, brb, figure }) => ({ name, token, ...(figure ? { figure } : {}), ...(account ? { account } : {}), ...(entrant ? { entrant } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}), ...(brb ? { brb } : {}) })),
+      players: this.players.map(({ name, token, account, entrant, push, nudge, brb, figure, tag }) => ({ name, token, ...(tag ? { tag } : {}), ...(figure ? { figure } : {}), ...(account ? { account } : {}), ...(entrant ? { entrant } : {}), ...(push ? { push } : {}), ...(nudge ? { nudge } : {}), ...(brb ? { brb } : {}) })),
       started: this.started,
       ...(this.watchAllowed ? {} : { noWatching: true }),
     };
@@ -220,6 +224,11 @@ export class HostRoom {
     return this.players.some((p) => p.figure) ? this.players.map((p) => p.figure ?? null) : undefined;
   }
 
+  /** Kürzel der Spielerkonten je Teilnehmer; undefined, solange niemand eins hat. */
+  tags(): (string | null)[] | undefined {
+    return this.players.some((p) => p.tag) ? this.players.map((p) => p.tag ?? null) : undefined;
+  }
+
   private setFigure(player: number, figure: Figure | null) {
     this.players[player]!.figure = figure;
     if (this.started) this.sendMeta();
@@ -242,7 +251,7 @@ export class HostRoom {
         if (m.t !== 'hello') return;
         greeted = true;
         const token = String(m.token ?? '');
-        const extra = { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away, figure: cleanFigure(m.figure) };
+        const extra = { push: pushIdOf(m.push), nudge: !!m.nudge, away: !!m.away, figure: cleanFigure(m.figure), tag: cleanTag(m.tag) };
         const enter = () => {
           if (m.watch && this.watch(link, cleanName(m.name), token, m.look)) return;
           this.join(link, cleanName(m.name), token, extra);
@@ -586,7 +595,7 @@ export class HostRoom {
   private sendWatcher(w: RoomWatcher) {
     const s = this.watchState;
     if (!s) return w.link.send(this.lobbyMsg());
-    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), figures: this.figures(), ...this.joiningOf(w), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
+    w.link.send({ t: 'state', table: s.viewOf(w.look), ready: s.ready, votes: s.votes, online: this.onlineList(), botVote: this.botVote, levelVote: this.levelVote, joins: this.joinInfo(), figures: this.figures(), tags: this.tags(), ...this.joiningOf(w), look: w.look, ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() } satisfies ToClient);
   }
 
   private onlineList(): boolean[] {
@@ -883,9 +892,9 @@ export class HostRoom {
   }
 
   /** Vom Wartenden (oder Zuschauer) zum Teilnehmer. */
-  private admit({ name, token, link, push, nudge, away, entrant, figure }: RoomJoiner, seat = -1): RoomPlayer {
+  private admit({ name, token, link, push, nudge, away, entrant, figure, tag }: RoomJoiner, seat = -1): RoomPlayer {
     this.watchers = this.watchers.filter((w) => w.link !== link);
-    const p: RoomPlayer = { name: this.freeName(name, seat), token, link, push, nudge, away, figure, ...(entrant ? { entrant } : {}), ...(link.account ? { account: link.account } : {}) };
+    const p: RoomPlayer = { name: this.freeName(name, seat), token, link, push, nudge, away, figure, tag, ...(entrant ? { entrant } : {}), ...(link.account ? { account: link.account } : {}) };
     // Der Platz eines Menschen, der nicht zurückkam, geht ganz an den Neuen; sonst kommt einer dazu.
     if (seat >= 0 && seat < this.players.length) {
       this.cancel(seat);
@@ -974,7 +983,7 @@ export class HostRoom {
     const online = this.onlineList();
     this.players.forEach((p, i) => {
       if (i < this.firstRemote) return;
-      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, joins, figures: this.figures(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() };
+      const msg: ToClient = { t: 'state', table: viewOf(i), ready, votes, online, botVote: this.botVote, levelVote: this.levelVote, joins, figures: this.figures(), tags: this.tags(), ...this.watchInfo(), ...(this.remoteHost ? { secret: true } : {}), ...this.tableTag() };
       this.last.set(i, msg);
       p.link?.send(msg);
     });
@@ -1006,6 +1015,13 @@ export class HostRoom {
   /** Gastgeber am eigenen Gerät: eigene Figur. */
   setOwnFigure(figure: Figure | null) {
     if (!this.remoteHost && this.players[0]) this.setFigure(0, figure);
+  }
+
+  /** Gastgeber am eigenen Gerät: eigenes Spielerkonto. */
+  setOwnTag(tag: string | undefined) {
+    if (this.remoteHost || !this.players[0]) return;
+    this.players[0].tag = tag;
+    if (this.started) this.sendMeta();
   }
 
   private setAway(player: number, away: boolean) {
@@ -1162,7 +1178,7 @@ export class HostRoom {
     this.players.forEach((p, i) => {
       const last = this.last.get(i);
       if (last?.t !== 'state') return;
-      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote, joins, figures: this.figures(), ...this.watchInfo() };
+      const msg: ToClient = { ...last, botVote: this.botVote, levelVote: this.levelVote, joins, figures: this.figures(), tags: this.tags(), ...this.watchInfo() };
       this.last.set(i, msg);
       p.link?.send(msg);
     });

@@ -12,6 +12,9 @@ import { SecretTable, type SocketLike } from '../src/net/secret-table';
 import { DEFAULT_LOOK } from '../src/profile';
 import { onFigureChange, ownFigure, setLook } from '../src/profile-store';
 import { startOnlineTable } from '../src/table-logic';
+import { otherAccounts, ownAccountTag } from '../src/table-accounts';
+import { textId } from '../src/year';
+import { saveAccount } from '../src/account';
 import { figureOf } from '../src/table-figures';
 import type { Table } from '../src/useTable';
 
@@ -54,7 +57,7 @@ describe('Online', () => {
     const toServer: ((t: string) => void)[] = [];
     const states: Extract<ToClient, { t: 'state' }>[] = [];
     const ws: SocketLike = { send: (x) => { const m = JSON.parse(x).data; if (m?.t === 'state') states.push(m); }, close: () => {}, onMessage: (cb) => toServer.push(cb), onClose: () => {} };
-    return { ws, figures: () => states.at(-1)?.figures, send: (data: unknown) => toServer.forEach((f) => f(JSON.stringify({ data }))) };
+    return { ws, figures: () => states.at(-1)?.figures, tags: () => states.at(-1)?.tags, send: (data: unknown) => toServer.forEach((f) => f(JSON.stringify({ data }))) };
   }
 
   it('alle am Tisch erfahren die Figuren, auch eine neue mitten im Spiel und nach einem Neustart des Servers', () => {
@@ -74,6 +77,22 @@ describe('Online', () => {
     till.send({ t: 'figure', figure: null });
     anna.send({ t: 'figure', figure: null });
     expect(till.figures()).toBeUndefined();
+  });
+
+  it('alle am Tisch erfahren die Kürzel der Spielerkonten, nie den Anmeldecode', () => {
+    const table = new SecretTable({ set: () => 0, clear: () => {}, now: () => 0 });
+    const [till, anna] = [socket(), socket()];
+    table.connect(till.ws, 'GEHEIM');
+    till.send({ t: 'hello', name: 'Till', token: 't', tag: 'abc123' });
+    table.connect(anna.ws);
+    anna.send({ t: 'hello', name: 'Anna', token: 'a', tag: '<b>' });
+    till.send({ t: 'start', rounds: 1, level: 'leicht' });
+    expect(anna.tags()).toEqual(['abc123', null]);
+    expect(SecretTable.restore(JSON.parse(JSON.stringify(table.snapshot())), { set: () => 0, clear: () => {}, now: () => 0 }).room.tags()).toEqual(['abc123', null]);
+    saveAccount({ server: 'https://x.example', id: 'K1', name: 'Till', secret: 'GEHEIM' });
+    const own = ownAccountTag()!;
+    expect(otherAccounts([own, 'abc', null, own, 'xyz'], 0)).toEqual(['abc', 'xyz']);
+    expect(own).not.toBe(textId('GEHEIM'));
   });
 
   it('gehört zum Profil auf dem Server; ältere Apps ohne Figur löschen sie nicht', async () => {

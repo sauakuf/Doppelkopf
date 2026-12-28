@@ -7,6 +7,7 @@
  * Die Verbindungen, Rückkehr nach Abbruch, Benachrichtigungen und Abstimmungen kommen vom selben Raum
  * (`HostRoom`) wie bei Doppelkopf. Hier steht nur, was Skat-eigen ist, ohne React (testbar mit eigener Uhr).
  */
+import type { Away } from '../away';
 import { type Card, type GameAction, type GameState, ISKO_RULES, type RuleSet, SKAT_BOT_LEVELS, WIN_AT_RANGE, type SkatBotLevel, type SkatVariant, FORMATS, createRng, createSession, skatBotAction, tablePlaces, applyAction, createGame } from '@doppelkopf/skat-engine';
 import { computeSkatMove } from '../../bot-client';
 import type { Look } from '../../net/protocol';
@@ -25,7 +26,7 @@ import { BOT_NAMES, type SkatTable, botDelay, playerAt, isSlowJob, runSkatBotJob
  */
 export const maxHumans = (v: SkatVariant = 'normal') => (v === 'normal' ? 4 : tablePlaces(v));
 
-export interface OnlineSkatTable extends SkatTable, TableExtras {
+export interface OnlineSkatTable extends SkatTable, TableExtras, Away {
   /** Menschen, für die gerade ein Computer zieht (bis sie zurück sind). */
   standIns: number[];
   /** Je Tischspieler: Spiele, die ein Computer für ihn gespielt hat (für die Rangliste). */
@@ -217,6 +218,18 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
     return seatsOf(this.table.session.players, this.table.standIns, (p) => this.rewind(p) !== null);
   }
 
+  protected gameNo() {
+    return this.table.session.games.length;
+  }
+
+  protected running() {
+    return this.table.game.phase !== 'finished';
+  }
+
+  protected override begun(t: OnlineSkatTable, p: number) {
+    return hasActed(t.game.actions, t.next.seatPlayers.indexOf(p));
+  }
+
   protected taken(p: number, name: string): OnlineSkatTable {
     const t = this.table;
     const { session, game: g } = t;
@@ -253,6 +266,7 @@ export class SkatHostCore extends TableHost<OnlineSkatTable, GameAction> {
     if (t.session.games.length !== this.table.session.games.length) this.ready = [];
     const justFinished = t.session.finished && !this.table.session.finished;
     this.table = t;
+    this.table = this.tracked();
     if (justFinished) {
       try {
         this.onSessionFinished?.(t);

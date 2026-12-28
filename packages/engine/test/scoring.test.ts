@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, type Seat, type Trick } from '../src/index.js';
-import { cards, keys, score } from './helpers.js';
+import { DEFAULT_RULES, type Seat, type Trick, plainScores, scoreGame, withAccusations } from '../src/index.js';
+import { cards, keys, score, syntheticState } from './helpers.js';
 
 const trick = (winner: Seat, ids: string, leader: Seat = 0): Trick => {
   const cs = cards(ids);
@@ -209,5 +209,22 @@ describe('Hausregeln der Wertung (Standardeinstellungen)', () => {
     const off = { ...rules, specials: { ...rules.specials, fuchsGefangen: 'aus' as const, fuchsAmSchwanz: 'aus' as const, karlchenGefangen: 'aus' as const } };
     const last = trick(0, 'kreuz-D-1 pik-9-1 karo-A-1 kreuz-B-1', 0);
     expect(keys(score({ rules: off, reEyes: 130, reTricks: 6, extraTricks: [last] }))).toEqual(['re:gewonnen']);
+  });
+});
+
+describe('plainScores: Punkte ohne Hausregeln zum Erhöhen', () => {
+  const both = { reEyes: 160, reTricks: 8, announcements: [{ party: 're' as const, level: 're-kontra' as const }, { party: 'kontra' as const, level: 're-kontra' as const }] };
+  // Gewonnen, keine 90, Re, Kontra.
+  it('ist an jedem Tisch gleich, egal was eine Ansage bringt', () => {
+    for (const over of [{ announcementsDouble: true }, { announcementsDouble: false, onePointPerAnnouncement: true }, { announcementsDouble: false, onePointPerAnnouncement: false }]) {
+      expect(plainScores(score({ ...both, rules: { ...DEFAULT_RULES, ...over } }))).toEqual([4, 4, -4, -4]);
+    }
+  });
+
+  it('lässt Bock und Strafpunkte weg, das Solo zählt dreifach', () => {
+    const state = syntheticState({ ...both, contract: { type: 'solo', soloist: 0, kind: 'damen', pflicht: false, vorgefuehrt: false }, parties: ['re', 'kontra', 'kontra', 'kontra'] });
+    const bock = scoreGame({ ...state, config: { ...state.config, bock: true } });
+    expect(bock.scores[0]).toBeGreaterThan(12);
+    expect(plainScores(withAccusations(bock, [{ seat: 1, accused: 0, suit: 'pik', correct: false, culprit: 1, value: 1 }]))).toEqual([12, -4, -4, -4]);
   });
 });

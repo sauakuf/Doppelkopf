@@ -2,6 +2,8 @@
  * Der gemeinsame Teil der Online-Tische aller Spiele neben Doppelkopf: Warteraum, Gastgeber, Mitspieler und Kopfzeile.
  * Jedes Spiel beschreibt nur, was bei ihm anders ist (`OnlineKit`), und bringt seinen Tisch und seine Einstellungen mit.
  */
+import type { Away } from './away';
+import { AccountsContext, otherAccounts } from '../table-accounts';
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../components/AwayBar';
 import { OnlineChip } from '../components/Crest';
@@ -145,7 +147,7 @@ export function LobbyFrame({
 
 // ---------------------------------------------------------------- Tisch
 
-type Table = { standIns: number[] } & TableExtras & RematchWishes;
+type Table = { standIns: number[] } & TableExtras & RematchWishes & Away;
 type Player = { name: string; computer: boolean };
 
 /** Der Tisch aus Sicht von Teilnehmer `me` (-1: Zuschauer), gleich für Gastgeber und Mitspieler. */
@@ -207,6 +209,7 @@ function HostGame<T extends Table, A>({ s, core, kit, netError, onLeave }: HostP
   const t = core.table;
   const players = kit.players(t);
   return (
+    <AccountsContext.Provider value={otherAccounts(s.room.tags(), 0)}>
     <kit.Table
       t={t}
       me={0}
@@ -237,6 +240,7 @@ function HostGame<T extends Table, A>({ s, core, kit, netError, onLeave }: HostP
         </HostNetNote>
       }
     />
+    </AccountsContext.Provider>
   );
 }
 
@@ -253,6 +257,7 @@ export function OnlineClient<T extends Table, A>({ s, st, onLeave, kit }: Client
   const gone = seats.filter((i) => i !== me && st.online[i] === false && (!players[i]!.computer || t.standIns.includes(i)));
   const free = kit.free?.(t, gone);
   return (
+    <AccountsContext.Provider value={otherAccounts(st.tags, me)}>
     <kit.Table
       t={t}
       me={me}
@@ -284,6 +289,7 @@ export function OnlineClient<T extends Table, A>({ s, st, onLeave, kit }: Client
         </ClientNetNote>
       }
     />
+    </AccountsContext.Provider>
   );
 }
 

@@ -13,6 +13,8 @@ import {
   parseCardId,
   provableRevokes,
   revokeValue,
+  createReport,
+  roundFacts,
 } from '../src/index.js';
 import { knownVoids } from '../src/pimc.js';
 import { handsWith } from './helpers.js';
@@ -42,6 +44,10 @@ describe('Falsch bedienen (Tischregel)', () => {
     const s = revoked();
     expect(s.revokes).toEqual([{ seat: 1, trick: 1 }]);
     expect(canAccuse(s, 2)).toBe(true);
+  });
+
+  it('steht in den Besonderheiten des Spiels, auch wenn es niemand gemerkt hat', () => {
+    expect(roundFacts(createReport(playOut(revoked())))!.seats.map((x) => x.revoked)).toEqual([false, true, false, false]);
   });
 
   it('berechtigter Ruf: Spiel endet, nur der Schuldige zahlt 3×W, die anderen bekommen je W', () => {

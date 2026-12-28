@@ -1,7 +1,7 @@
 import { StartPage, useStart } from '../../components/StartPage';
 import { useEffect, useRef, useState } from 'react';
 import { DailyButton } from '../../components/DailyButton';
-import { logSkatErfolge } from '../../erfolge-log';
+import { logSkatErfolge, noteFoes, noteHelp, skatFoe, skatPartyId } from '../../erfolge-log';
 import { GameFrame } from '../GameFrame';
 import { GameSettingsDialog } from '../GameSettingsDialog';
 import { seenBefore, writeFlag } from '../../storage';
@@ -9,7 +9,7 @@ import { SwitchGameButton } from './GamePicker';
 import type { MenuParts } from '../../components/HeaderTools';
 import { usePause } from '../../components/Pause';
 import { BauernScreen } from './BauernScreen';
-import { NORMAL_FORMAT, formatOf } from '@doppelkopf/skat-engine';
+import { NORMAL_FORMAT, cardId, formatOf } from '@doppelkopf/skat-engine';
 import { Loading, lazyNamed } from '../../lazy';
 import { ReizHilfe } from './ReizHilfe';
 import { ScoreSheet } from './ScoreSheet';
@@ -34,6 +34,12 @@ import {
 const SkatHands = lazyNamed(() => import('./SkatHands'), 'SkatHands');
 const BauernHands = lazyNamed(() => import('./SkatHands'), 'BauernHands');
 
+/** Kennzeichen der Liste, auch schon im ersten Spiel. */
+const skatId = ({ session, game }: SkatTable) => {
+  const first = session.games[0]?.report;
+  return first ? skatPartyId(first.initialHands, first.initialSkat) : skatPartyId(game.initialHands.map((h) => h.map(cardId)), game.initialSkat.map(cardId));
+};
+
 const TUTORIAL_SEEN = 'skat.tutorial.v1';
 
 /** Skat oder Bauernskat mit eigener Kopfzeile; „Spiel wechseln“ führt zurück zur Auswahl. */
@@ -48,6 +54,12 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
   const [inHands, setInHands] = useState(false);
   const [tutorial, setTutorial] = useState<number | null>(() => (seenBefore(TUTORIAL_SEEN) ? null : game === 'bauernskat' ? BAUERN_TUTORIAL_PAGE : 0));
   useEffect(() => saveSkatTable(skat), [skat]);
+  // Vor dem Zählen: gegen wen die Liste läuft, ab dem ersten Spiel.
+  const foe = skat ? skatFoe(skat.session.players, 0, skat.levels) : 0;
+  const party = skat ? skatId(skat) : '';
+  useEffect(() => {
+    if (skat) noteFoes(party, skat.session.games.length > 0, foe);
+  }, [party, foe]);
   const firstLog = useRef(true);
   useEffect(() => {
     if (skat) logSkatErfolge(skat.session, 0, skat.levels, firstLog.current, false);
@@ -113,7 +125,7 @@ export function SkatApp({ game, onSwitch, paused, onOnline }: { game: Extract<Ga
       menu={menu}
     >
       {start.open && <StartPage table={current && (finished ? 'beendet' : 'offen')} menu={menu} />}
-      {game === 'skat' && skat && !start.open && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
+      {game === 'skat' && skat && !start.open && <SkatScreen table={skat} setTable={setSkat} deck={deck} tips={prefs.tips} onTip={() => noteHelp(party)} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} onSheet={() => setSheetOpen(true)} onHelp={() => setHelpOpen(true)} />}
       {game === 'bauernskat' && bauern && !start.open && <BauernScreen tips={prefs.tips} table={bauern} setTable={setBauern} deck={deck} tempo={TEMPO_FACTOR[prefs.tempo]} paused={dialogs} onNew={() => setSetupOpen(true)} />}
       {tutorial !== null && <SkatTutorial deck={deck} start={tutorial} onClose={closeTutorial} />}
       {(setupOpen || needsSetup) &&

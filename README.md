@@ -741,8 +741,15 @@ Zahnrad → „Mein Profil“ → „Erfolge“ in jedem Spiel. Alle Karten mit 
 (`src/erfolge.ts`); umbenennen geht dort in einer Zeile, nur `id` muss bleiben. `src/erfolge-log.ts` zählt nach jedem Spiel mit,
 gegen Computer und online (Doppelkopf über `roundFacts` in der Engine, Skat über die Spielberichte, die anderen Spiele über
 `usePartyStats`). Beim ersten Start zählt mit, was Jahresrückblick und Statistik des Geräts hergeben. Nicht mit zählen Tutorial, Blatt
-des Tages, nachgespielte Blätter und vom Computer vertretene Spiele (nur bei Doppelkopf erkennbar). „Zaungast“ zählt online ganz
+des Tages, nachgespielte Blätter und Spiele, in denen online (auch) ein Computer für einen gespielt hat (Doppelkopf: `standInGames`,
+sonst `away` am Tisch, siehe `games/away.ts`). „Zaungast“ zählt online ganz
 gesehene Runden (`useWatchLog`). Karten mit `hidden` stehen bis zur ersten Stufe nur als „???“ in der Sammlung.
+
+Damit Erfolge nicht geschenkt sind: Runden mit eigenem Falschbedienen und Revanchen zählen nur als gespielte Runde. Punkte vergleicht
+`plainScores` ohne Bock, Verdopplung und Strafen. „In einem Spiel“ heißt höchstens 16 Runden am Stück. Siege gegen die stärksten
+Computer brauchen 16 Runden (Skat 12 Spiele) ohne Tipps und Zurücknehmen (`noteFoes`, `noteHelp`), Aufholjagden 10 und kein vorzeitiges
+Ende. Wer eine Runde Doppelkopf abbricht, verliert seinen Lauf (`abandonRound`). Neue Bedingungen gelten ab dann, Erreichtes bleibt.
+Kommen bei einer Karte unten Stufen dazu, zählt `added` sie, damit die alten im Stand ihre Nummern behalten.
 
 Gezählt wird erst, wenn eine Runde abgerechnet ist, die Einblendung „Erfolg freigeschaltet“ (`ErfolgToast`) verrät also nichts
 Geheimes. Antippen öffnet die Karte groß (`ErfolgDetail`). Am Ende der Partie öffnet ein Knopf die neuen Karten (`NeueErfolge`). Die Klänge je Seltenheit erzeugt
@@ -752,7 +759,8 @@ auch eins), für Dog `components/dog-motifs.tsx`. Die Dog-Erfolge zählen am End
 in verkürzten Partien zählen nicht.
 
 `src/erfolge-store.ts` speichert auf dem Gerät und gleicht mit Spielerkonto über `/liga/erfolge` ab (`server/erfolge.ts`). Zähler stehen
-je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Mitspieler stehen dort nur als Kürzel. Den Tagessieger
+je Gerät getrennt, deshalb zählt beim Zusammenführen nichts doppelt (`merge`). Für „Gute Gesellschaft“ melden angemeldete Geräte dem Online-Tisch
+ein Kürzel ihrer Konto-Nummer (`tag`, siehe `src/table-accounts.ts`); im Stand stehen nur diese Kürzel. Den Tagessieger
 bestimmt der Server: meiste Punkte, mindestens drei Teilnehmer, und erst, wenn keine Ergebnisse mehr nachkommen können. „Gestatten!“
 gibt es fürs Spielerkonto: beim Anlegen sofort, für schon bestehende Konten beim nächsten Abgleich, in fremden Profilen auch ohne ihn.
 

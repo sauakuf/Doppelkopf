@@ -7,6 +7,7 @@ import { type MoreVote, moreAgreedIn, voteMoreIn } from '../../more-rounds';
 import type { PushKind } from '../../net/push-texts';
 import type { Look } from '../../net/protocol';
 import type { HostRoom } from '../../net/room';
+import { type Away, markAway } from '../away';
 import type { RematchWishes } from '../rematch';
 import { type TableExtras, moveLimit } from '../table-extras';
 import type { SeatInfo } from '../../net/take-over';
@@ -25,7 +26,7 @@ export interface SavedTable<T> {
 }
 
 /** `T`: Tisch, `A`: Zug. Unterklassen rufen am Ende ihres Konstruktors `changed()`. */
-export abstract class TableHost<T extends { standIns: number[] } & TableExtras & RematchWishes, A> {
+export abstract class TableHost<T extends { standIns: number[] } & TableExtras & RematchWishes & Away, A> {
   /** Wartezeit der Computer (Faktor auf die Standard-Pausen, 0 in Tests). */
   tempo = 1;
   private timer: unknown = null;
@@ -52,7 +53,7 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
       },
       replace: (p) => this.setStandIn(p, true),
       seats: () => this.seats(),
-      take: (p, name) => this.set(this.taken(p, name)),
+      take: (p, name) => this.set(this.joined(this.taken(p, name), p)),
     });
   }
 
@@ -78,6 +79,25 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
   }
   /** Der Tisch, nachdem ein neuer Mensch `name` den Computer auf Platz `p` abgelöst hat. */
   protected abstract taken(p: number, name: string): T;
+  /** Nummer des laufenden (oder eben beendeten) Spiels in der Partie. */
+  protected abstract gameNo(): number;
+  protected abstract running(): boolean;
+  /** Hat auf Platz `p` am Tisch `_t` im laufenden Spiel schon der Computer gespielt, den ein Mensch gerade ablöst? */
+  protected begun(_t: T, _p: number): boolean {
+    return true;
+  }
+
+  /** Was der Computer auf Platz `p` bisher gespielt hat, zählt nicht für den Neuen (`Away`). */
+  private joined(t: T, p: number): T {
+    const games = this.gameNo() + (this.running() && !this.begun(t, p) ? 0 : 1);
+    return Array.from({ length: games }, (_, game) => game).reduce((x, game) => markAway(x, [p], game), t);
+  }
+
+  /** `this.table`, in dem festgehalten ist, für wen gerade ein Computer spielt. */
+  protected tracked(): T {
+    return this.running() ? markAway(this.table, this.table.standIns, this.gameNo()) : this.table;
+  }
+
   /** Nach jeder Änderung: weiter, wenn alle bereit sind, sonst den Stand verteilen und den nächsten Zug planen. */
   abstract changed(): void;
 
@@ -139,6 +159,7 @@ export abstract class TableHost<T extends { standIns: number[] } & TableExtras &
 
   protected set(t: T) {
     this.table = t;
+    this.table = this.tracked();
     this.changed();
   }
 
@@ -190,7 +211,7 @@ interface SeatedPlayer {
 }
 
 /** Tische, an denen Teilnehmer und Sitz dasselbe sind: Bauernskat, Mau-Mau, Rommé, Stiche ansagen und Schwimmen. */
-export abstract class SeatedHost<P extends SeatedPlayer, T extends { players: P[]; standIns: number[]; more?: MoreVote } & TableExtras & RematchWishes, A extends { seat: number }> extends TableHost<T, A> {
+export abstract class SeatedHost<P extends SeatedPlayer, T extends { players: P[]; standIns: number[]; more?: MoreVote } & TableExtras & RematchWishes & Away, A extends { seat: number }> extends TableHost<T, A> {
   constructor(room: HostRoom, table: T, clock: HostClock = REAL_CLOCK, ready: number[] = []) {
     super(room, table, clock, ready);
     this.changed();
@@ -240,6 +261,14 @@ export abstract class SeatedHost<P extends SeatedPlayer, T extends { players: P[
 
   private moreSession() {
     return { finished: this.finished(), players: this.table.players, more: this.table.more };
+  }
+
+  protected gameNo() {
+    return this.no();
+  }
+
+  protected running() {
+    return !this.over();
   }
 
   protected awaitsReady(game: number): boolean {

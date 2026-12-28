@@ -17,14 +17,16 @@ export interface PartyMark {
   n: number;
   /** Doppelkopf: davon vom Computer für mich gespielt. In den Partien von `party-stats`: davon von mir gespielt. */
   stood?: number;
-  /** Bis hierher im ganzen Spiel gefangene Füchse, geholte Karlchen und gewonnene Soli. */
-  foxes?: number;
-  karlchen?: number;
-  soli?: number;
+  /** Doppelkopf: gefangene Füchse, geholte Karlchen und gewonnene Soli in jeder der letzten selbst gespielten Runden. */
+  recent?: number[][];
   /** Größter Rückstand auf den Führenden bisher. */
   behind?: number;
   /** Der schwächste Gegner bisher (siehe `foeOf`); fehlt, wenn die Partie nicht von Anfang an mitgezählt ist. */
   foe?: number;
+  /** Einen Tipp geholt oder eine Karte zurückgenommen. */
+  helped?: true;
+  /** Doppelkopf: selbst falsch bedient. */
+  revoked?: boolean;
   /** Je gezähltem Spiel: war ich danach Letzter? („1“ ja, „0“ nein, „?“ unbekannt) */
   last?: string;
   /** Ende der Partie ist gezählt (zählt nach „Doch weiterspielen“ nicht noch einmal). */
