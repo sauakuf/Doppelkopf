@@ -63,6 +63,22 @@ describe('Gott', () => {
     for (let i = 0; i < 6; i++) expect(botAction(s, 3, 'gott', createRng(i))!.type).toBe('play');
   });
 
+  it('verlässt sich nicht auf einen Partner, der die Karten nicht kennt', () => {
+    const s = shared(
+      [
+        'kreuz-B-1 karo-A-1 karo-B-2 herz-D-1 kreuz-9-1 herz-9-2 pik-B-1 karo-K-2 karo-10-2 kreuz-A-2 kreuz-D-2 herz-9-1',
+        'pik-10-1 kreuz-K-2 herz-A-2 herz-K-2 herz-A-1 kreuz-B-2 karo-K-1 pik-9-1 herz-10-1 kreuz-D-1 kreuz-10-1 herz-D-2',
+        'karo-D-2 kreuz-K-1 pik-A-1 kreuz-10-2 pik-D-2 karo-9-2 herz-B-1 pik-A-2 pik-9-2 herz-B-2 kreuz-9-2 karo-10-1',
+        'karo-A-2 herz-10-2 karo-D-1 pik-B-2 karo-B-1 pik-D-1 pik-10-2 karo-9-1 herz-K-1 pik-K-2 pik-K-1 kreuz-A-1',
+      ], 1, 'kreuz-10-2 kreuz-A-1 kreuz-9-1 kreuz-10-1 pik-B-2 karo-10-2 herz-10-1 karo-9-2 kreuz-B-2 karo-D-2 karo-9-1 herz-D-1 karo-B-2 kreuz-D-1 karo-10-1 herz-10-2 herz-K-1 herz-9-2 herz-A-2 herz-B-1');
+    // Mit einem Halbgott als Partner lohnt der Kreuz König: Der sticht ihn passend. Ein Mensch auf Platz 3 sieht das nicht.
+    const human = { ...s, config: { ...s.config, seesCards: [true, true, true, false] as [boolean, boolean, boolean, boolean] } };
+    for (let i = 0; i < 4; i++) {
+      expect(botAction(s, 2, 'gott', createRng(i))).toMatchObject({ card: 'kreuz-K-1' });
+      expect(botAction(human, 2, 'gott', createRng(i))).toMatchObject({ card: 'pik-A-1' });
+    }
+  }, 30000);
+
   it('spielt mit offenen Karten regelkonform zu Ende', () => {
     for (let seed = 1; seed <= 2; seed++) {
       const s = playUntil(seed, () => false, 'gott');

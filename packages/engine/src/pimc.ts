@@ -262,7 +262,7 @@ export function openHandsChoose(state: GameState, seat: Seat, candidates: Card[]
         pending: c?.type === 'hochzeit' && c.clarifiedAtTrick === null ? { hochzeiter: c.hochzeiter, finding: c.finding ?? 'erster' } : undefined,
         trickNo: state.tricks.length + 1, totalTricks: ctx.totalTricks, secondDulle: ctx.secondDulle, dulleExceptLast: ctx.dulleExceptLast, sp: ctx.sp, won,
         value: (e, specials, re) => worth(state, re ? 're' : 'kontra', e, specials * opts.special, parties),
-        chance: slips.chance, strong: slips.strong, iters: opts.fastIters, depth: Infinity, rng: slips.rng,
+        chance: slips.chance, strong: slips.strong, blind: SEATS.map((s) => (state.config.seesCards?.[s] === false ? (slips.blindPartner ?? 0) : 0)), iters: opts.fastIters, depth: Infinity, rng: slips.rng,
       },
       candidates,
     );
@@ -384,6 +384,8 @@ export interface Slips {
   chance: number;
   /** So oft sonst `counterCard` statt der Faustregel. */
   strong: number;
+  /** So oft spielt ein Partner, der die Karten nicht kennt (`GameConfig.seesCards`), nach Tischwissen (`OpenSearch.blind`). */
+  blindPartner?: number;
 }
 
 interface Ctx {

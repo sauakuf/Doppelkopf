@@ -503,6 +503,9 @@ Vorsprung. Re/Kontra sagt er an, wenn 70 % von 100 Probespielen aufgehen, Absage
 An 536 Lagen aus Stich 1–7: 5.000 Durchläufe ohne Tiefengrenze +0,081 ± 0,028 je Lage gegenüber der alten Suche mit 100, 1.000 nur +0,054 ± 0,028.
 Nichts brachten: nach Spielpunkten statt Augen werten (0,000 ± 0,079) und 7 statt 5 exakte Stiche (+0,037 ± 0,041, aber bis 43 s je Zug). Ein erster Versuch, Soli nur nach dem offenen Probespiel zu wählen,
 spielte in 39 % der Spiele Solo und verlor deutlich (−0,42).
+Mit einem Partner, der die Karten nicht kennt (Mensch oder andere Stufe, `GameConfig.seesCards`), nimmt die Suche in der Hälfte der Fälle an, dass er
+nur nach Tischwissen spielt (`blindCard`): +0,16 ± 0,08 Punkte je Spiel (498 Spiele mit „schwer“ als Partner, abweichende Karten je zweimal zu Ende gespielt).
+Immer blind brachte nichts (+0,03 ± 0,13), und mit einem Halbgott als Partner war kein Gewinn messbar (−0,08 ± 0,26, 140 Spiele), dort bleibt es beim Alten.
 
 Legeempfehlung (Tipp-Knopf): kommt standardmäßig von Profi (Einstellung „Tipps vom Computer ‚Profi‘“, aus: Schwer).
 
