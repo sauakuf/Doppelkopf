@@ -383,7 +383,7 @@ function SoundRow({ name, value, options, onChange, onHear }: { name: string; va
 export function SyncSettings() {
   const { off, sizes, error } = useSyncState();
   const account = settingsAccount();
-  if (!account) return <p className="small">Deine Einstellungen liegen nur auf diesem Gerät. Mit einem Spielerkonto (Statistik → Rangliste → Online) sind sie auf allen Geräten gleich.</p>;
+  if (!account) return <p className="small">Deine Einstellungen liegen nur auf diesem Gerät. Mit einem Spielerkonto („Mein Profil“ → „Konto“) sind sie auf allen Geräten gleich.</p>;
   return (
     <>
       <Check checked={!off} onChange={(on) => setSyncOptions({ off: !on })}>

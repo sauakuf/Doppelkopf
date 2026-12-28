@@ -73,7 +73,7 @@ test.describe('Zahnrad-Menü', () => {
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menue-${test.info().project.name}.png` });
     const groups = {
       'Mit anderen spielen': ['Online spielen', 'Stammtische', 'Turniere'],
-      'Mein Profil': ['Profil ansehen', 'Erfolge'],
+      'Mein Profil': ['Profil ansehen', 'Erfolge', 'Statistik', 'Konto'],
       'Hilfe und mehr': ['Spiel teilen oder einfügen', 'Fehler oder Wunsch melden'],
       Üben: ['Lernen und üben', 'Übungsmodus', 'Blatt des Tages', 'Gespeicherte Blätter'],
     };

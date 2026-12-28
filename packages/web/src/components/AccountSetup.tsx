@@ -1,10 +1,9 @@
 /** Spielerkonto anlegen (Name, Wappen, Sichtbarkeit; danach Anmeldecode sichern und weitere Einstellungen) oder anmelden. */
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type Account, liga, login, loginLink, saveAccount } from '../account';
+import { type Account, liga, login, saveAccount } from '../account';
 import { normServer } from '../beta';
 import { initErfolge } from '../erfolge-log';
 import { serverBase } from '../error-report';
-import { useFlash } from '../hooks';
 import { type Audience, DEFAULT_LOOK, bestFirst, showcase } from '../profile';
 import { pendingCode, withdrawCode } from '../new-code';
 import { ownProfile, ownedCards, startProfile } from '../profile-store';
@@ -12,7 +11,7 @@ import { PrivacyLink } from './AccountPrivacy';
 import { AUDIENCE_TEXT, Choices, EmblemPick } from './Choices';
 import { CodePending, CodeRequest } from './NewCode';
 import { PushSettings, SyncSettings } from './SettingsParts';
-import { TextShareButton } from './Share';
+import { CopyCode } from './Konto';
 
 /** `intro`: Erklärung, wenn es nicht um die Rangliste geht. `onDone` kommt nach dem Anmelden, bei neuen Konten nach der letzten Seite. `emblem` false: Das Wappen wählt man schon daneben. `invite` false: nicht nach dem Code eines Stammtischs fragen. `onCreated`: Das Konto gibt es, die Seiten danach kommen noch. */
 export function AccountSetup({ serverUrl, suggestedName, onDone, intro, emblem = true, invite = true, onCreated }: { serverUrl: string; suggestedName: string; onDone: (a: Account) => void; intro?: string; emblem?: boolean; invite?: boolean; onCreated?: () => void }) {
@@ -134,15 +133,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function SaveCode({ account, renewed, onNext }: { account: Account; renewed: boolean; onNext: () => void }) {
-  const [copied, setCopied] = useFlash(2500);
   const [safe, setSafe] = useState(false);
-  const copy = () =>
-    navigator.clipboard
-      ? navigator.clipboard.writeText(account.secret).then(
-          () => setCopied('Kopiert'),
-          () => setCopied('Bitte markieren'),
-        )
-      : setCopied('Bitte markieren');
   return (
     <Page title="Sichere deinen Anmeldecode">
       <p>
@@ -152,11 +143,8 @@ function SaveCode({ account, renewed, onNext }: { account: Account; renewed: boo
         <b>Ohne diesen Code kommst du nicht mehr in dein Konto</b>, wenn du das Gerät wechselst, die App löschst oder die Browserdaten leerst. Es gibt kein Passwort, und wir können dir den Code nicht zuschicken.
       </p>
       <code className="account-code">{account.secret}</code>
-      <div className="row">
-        <button className="primary" onClick={() => void copy()}>{copied ?? 'Kopieren'}</button>
-        <TextShareButton title="Anmeldecode" label="Teilen" text={() => `Mein Anmeldecode für „${account.name}“: ${account.secret}\nAuf einem anderen Gerät anmelden: ${loginLink(account)}`} />
-      </div>
-      <p className="small">Speichere ihn in deinem Passwortmanager oder an einem anderen sicheren Ort deiner Wahl. Gib ihn niemandem: Wer ihn kennt, spielt unter deinem Namen. Solange du hier angemeldet bist, steht er auch unter Statistik → Rangliste → Online.</p>
+      <CopyCode account={account} />
+      <p className="small">Speichere ihn in deinem Passwortmanager oder an einem anderen sicheren Ort deiner Wahl. Gib ihn niemandem: Wer ihn kennt, spielt unter deinem Namen. Solange du hier angemeldet bist, steht er auch unter „Mein Profil“ → „Konto“.</p>
       <label className="check">
         <input type="checkbox" checked={safe} onChange={(e) => setSafe(e.target.checked)} /> Ich habe den Code gesichert
       </label>

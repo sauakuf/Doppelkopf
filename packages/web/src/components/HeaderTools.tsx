@@ -4,7 +4,7 @@ import { isMuted, setMuted } from '../notify';
 import { FeedbackDialog } from './Feedback';
 import { ErfolgeButton } from './ErfolgeButton';
 import { GearIcon } from './icons';
-import { ProfileButton } from './ProfileButton';
+import { KontoButton, ProfileButton } from './ProfileButton';
 import { SpeakerIcon } from './SpeakerIcon';
 import { StammtischButton } from './StammtischButton';
 
@@ -91,6 +91,7 @@ export function MenuItems({ top, onOnline, practice, onStats, onSettings, help, 
         <ProfileButton />
         <ErfolgeButton />
         {onStats && <button onClick={onStats}>Statistik</button>}
+        <KontoButton />
       </MenuGroup>
       <button onClick={onSettings}>Einstellungen</button>
       <MenuGroup label="Hilfe und mehr" {...groupProps('help')}>
