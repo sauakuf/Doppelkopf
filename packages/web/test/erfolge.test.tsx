@@ -36,6 +36,7 @@ interface Deal {
   scores?: number[];
   contract?: Contract;
   mine?: Partial<SeatFacts>;
+  bonn?: number;
   schweine?: string[];
 }
 let deck = 0;
@@ -45,8 +46,8 @@ function table(level = 'gott', names = ['Du']): SessionState {
 /** Hängt ein Spiel an, in dem Teilnehmer 0 auf Sitz 0 sitzt. */
 function add(s: SessionState, d: Deal = {}): SessionState {
   const scores = d.scores ?? [1, 1, -1, -1];
-  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, schweine: [], announced: -1, replied: -1, ...d.mine }] };
-  const report = { initialHands: [[`k${deck++}`]], contract: d.contract ?? { type: 'normal' }, actions: [], result: { scoring: 'normal', scores, items: [], winner: 're', parties: ['re', 're', 'kontra', 'kontra'] }, facts };
+  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, dullesCaught: 0, fourAces: 0, emptyTricks: 0, undercover: false, schweine: [], announced: -1, replied: -1, ...d.mine }] };
+  const report = { initialHands: [[`k${deck++}`]], contract: d.contract ?? { type: 'normal' }, actions: [], result: { scoring: 'normal', scores, items: [], winner: 're', parties: ['re', 're', 'kontra', 'kontra'], ...(d.bonn === undefined ? {} : { bonn: { seat: d.bonn, trick: 5 } }) }, facts };
   return { ...s, games: [...s.games, { report: report as never, seatPlayers: [0, 1, 2, 3] }], totals: s.totals.map((t, i) => t + scores[i]!) };
 }
 const end = (s: SessionState): SessionState => ({ ...s, finished: true });
@@ -112,6 +113,21 @@ describe('Doppelkopf zählen', () => {
     expect(n('runden')).toBe(3);
     expect(loadErfolge().data.best.fuechse).toBe(3);
     expect(got()).toEqual(['jaeger:0', 'lauf:0', 'treibjagd:0', 'treibjagd:1', 'treibjagd:2']);
+  });
+
+  it('Dullenfänger, Volles Haus und Nullnummer auch verloren, Undercover nur gewonnen', () => {
+    const mine = { dullesCaught: 1, fourAces: 1, emptyTricks: 2, undercover: true };
+    const s = add(add(table(), { mine }), { mine, scores: [-1, -1, 1, 1] });
+    log(s);
+    log(s);
+    expect([n('dullen'), n('vierAsse'), n('nullStiche'), n('undercover')]).toEqual([2, 2, 4, 1]);
+    expect(got()).toEqual(['dullenfaenger:0', 'nullnummer:0', 'undercover:0', 'volles-haus:0']);
+  });
+
+  it('Bonn spezial nur, wenn man selbst dadurch allein spielt und gewinnt', () => {
+    log([{ bonn: 0, scores: [3, -1, -1, -1] }, { bonn: 0, scores: [-3, 1, 1, 1] }, { bonn: 1, scores: [1, -3, 1, 1] }, {}, { bonn: 0, contract: { type: 'solo', soloist: 0, kind: 'karo', pflicht: false, vorgefuehrt: false } as Contract }, { bonn: 0, contract: { type: 'hochzeit', hochzeiter: 0, clarifiedAtTrick: 3, partner: null } as Contract }].reduce<SessionState>(add, table()));
+    expect(n('bonn')).toBe(1);
+    expect(got()).toContain('bonn:0');
   });
 
   it('Punktlandung mit 120 und 121, Knapp daneben nur verloren mit 120', () => {

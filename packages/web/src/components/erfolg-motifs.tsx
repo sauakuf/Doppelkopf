@@ -208,7 +208,30 @@ const FaceCard = ({ x, y, r, s = 1, d, c, t }: { x: number; y: number; r: number
     <At x={2} y={6} s={0.62}><F d={d} c={c} /></At>
   </g>
 );
+/** Zeichnet `children` nur innerhalb des Vielecks `points`. */
+const Clip = ({ points, children }: { points: string; children: ReactNode }) => {
+  const id = useId();
+  return <><clipPath id={id}><polygon points={points} /></clipPath><g clipPath={`url(#${id})`}>{children}</g></>;
+};
 const Txt = ({ x, y, s, c = INK, children }: { x: number; y: number; s: number; c?: string; children: ReactNode }) => <text x={x} y={y} textAnchor="middle" fontSize={s} fontWeight="700" fill={c}>{children}</text>;
+const Limb = ({ d, c = '#f3c9a0' }: { d: string; c?: string }) => <><L d={d} c={INK} w={9.5} /><L d={d} c={c} w={5.5} /></>;
+const Hand = ({ x, y }: { x: number; y: number }) => <circle cx={x} cy={y} r="7.5" fill="#fff" stroke={INK} strokeWidth="3" />;
+/** Besiegte Karte mit Kreuzen statt Augen. */
+const Beaten = ({ x, y, r, d, c, t }: { x: number; y: number; r: number; d: string; c: string; t: string }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(0.62)`}>
+    <rect x="-36" y="-52" width="72" height="104" rx="8" fill="#eadbc6" stroke={INK} strokeWidth="5" />
+    <Txt x={-20} y={-27} s={27} c={c}>{t}</Txt>
+    <At x={0} y={10} s={0.76}><F d={d} c={c} /></At>
+    <path d="M-17 -5L-7 5M-7 -5L-17 5M7 -5L17 5M17 -5L7 5M-9 20Q0 11 9 20" fill="none" stroke={PAPER} strokeWidth="4.5" strokeLinecap="round" />
+  </g>
+);
+/** Schwert, der Griff liegt in (x|y), `r` Grad gegen oben gedreht. */
+const Sword = ({ x, y, r, len }: { x: number; y: number; r: number; len: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r})`}>
+    <path d={`M-6.5 -14V${10 - len}L0 ${-len} 6.5 ${10 - len}V-14Z`} fill="#eef3f7" stroke={INK} strokeWidth="3" strokeLinejoin="round" /><path d={`M0 -14V${-len}L6.5 ${10 - len}V-14Z`} fill="#a9b7c4" />
+    <rect x="-4" y="-12" width="8" height="26" rx="3" fill="#8a4f1a" stroke={INK} strokeWidth="3" /><rect x="-18" y="-17" width="36" height="8.5" rx="4" fill={GOLD} stroke={INK} strokeWidth="3" /><O x={0} y={16} r={6} c={INK} /><O x={0} y={16} r={3.5} c={GOLD} />
+  </g>
+);
 const Coin = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c={DARK_GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.88} c={GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.62} line={DARK_GOLD} w={r * 0.12} /><Star x={x - r * 0.06} y={y - r * 0.06} r={r * 0.45} c="#ffe9a0" /></>);
 /** Karlchen, der gefangene Kreuz Bube. */
 const Karl = () => (
@@ -384,8 +407,8 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
 
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
 export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten', 'wildsau-gehabt']);
-/** Motive, die über den Rahmen hinausragen: Sie bekommen auf „legendär“ keine Krone. */
-export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten']);
+/** Motive, die über den Rahmen hinausragen oder selbst eine Krone tragen: Sie bekommen auf „legendär“ keine. */
+export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten', 'bonn']);
 /** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
 export const WINGED: ReadonlySet<string> = new Set(['phoenix']);
 
@@ -659,6 +682,68 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   ),
 
   // Blitz mit Götterkranz.
+  // Eine Herz 10 bohrt sich mit der Ecke in die andere.
+  dullenfaenger: () => (
+    <>
+      <FaceCard x={126} y={90} r={52} s={1} d={HEART} c="#d0312d" t="10" />
+      <FaceCard x={72} y={106} r={-8} s={1.05} d={HEART} c="#d0312d" t="10" />
+      <F d="M84 66L92 78 90 88 98 98 92 108 98 120 91 128 92 144 82 130 84 118 78 108 84 96 78 84Z" c={INK} />
+      <Clip points="84.5,-20 240,-20 240,220 84.5,220"><rect x="-36" y="-52" width="72" height="104" rx="8" transform="translate(126 90) rotate(52)" fill={INK} /></Clip>
+      <Clip points="88,-20 240,-20 240,220 88,220"><FaceCard x={126} y={90} r={52} s={1} d={HEART} c="#d0312d" t="10" /></Clip>
+    </>
+  ),
+  // Agent mit Kreuz am Hut.
+  undercover: () => (
+    <>
+      <F d="M16 196C18 156 44 142 74 136H126C156 142 182 156 184 196Z" c="#b08a55" /><F d="M100 136H126C156 142 182 156 184 196H100Z" c="#8c6a3c" />
+      <F d="M78 132H122V160L100 180 78 160Z" c={INK} />
+      <F d="M62 78H138V108C138 130 122 146 100 146C78 146 62 130 62 108Z" c="#ffd3ab" /><F d="M100 78H138V108C138 130 122 146 100 146Z" c="#e8b48a" />
+      <F d="M60 118L46 146 84 186 100 164Z" c="#cda56c" /><F d="M140 118L154 146 116 186 100 164Z" c="#a27c49" />
+      <F d="M58 88H142V94H138C138 112 108 114 104 96H96C92 114 62 112 62 94H58Z" c={INK} /><L d="M70 96L78 104M112 96L120 104" c="#8fa3b5" w={3} />
+      <L d="M91 126Q100 122 110 126" c="#972a20" w={4} />
+      <F d="M18 78C50 58 150 58 182 78C150 92 50 92 18 78Z" c="#2a3340" /><F d="M54 72C54 32 66 18 84 22C94 26 106 26 116 22C134 18 146 32 146 72C120 80 80 80 54 72Z" c="#465364" /><F d="M100 25C106 26 112 24 116 22C134 18 146 32 146 72C132 77 116 78 100 78Z" c="#323d4b" />
+      <F d="M54 58C80 66 120 66 146 58V73C120 81 80 81 54 73Z" c="#d0312d" />
+      <At x={100} y={52} s={0.36}><F d={CLUB} c={PAPER} /></At>
+    </>
+  ),
+  // Vier Asse mit 44 Punkten.
+  'volles-haus': () => (
+    <g transform="translate(100 100) scale(0.9) translate(-100 -104)">
+      {([[-33, CLUB, INK], [-11, HEART, '#d0312d'], [11, SPADE, INK], [33, DIAMOND, '#d0312d']] as const).map(([a, d, c]) => (
+        <g key={a} transform={`rotate(${a} 100 196)`}><rect x="68" y="26" width="64" height="98" rx="8" fill={PAPER} stroke={INK} strokeWidth="3.5" /><Txt x={82} y={51} s={24} c={c}>A</Txt><At x={102} y={84} s={0.5}><F d={d} c={c} /></At></g>
+      ))}
+      <Coin x={100} y={158} r={27} /><O x={99} y={156} r={17} c="#ffe9a0" /><Txt x={99} y={163} s={20}>44</Txt>
+    </g>
+  ),
+  // Vier Neunen.
+  nullnummer: () => (
+    <g transform="translate(100 104) scale(0.98) translate(-100 -84)">
+      {([[-33, CLUB, INK], [-11, HEART, '#d0312d'], [11, SPADE, INK], [33, DIAMOND, '#d0312d']] as const).map(([a, d, c]) => (
+        <g key={a} transform={`rotate(${a} 100 196)`}><rect x="68" y="26" width="64" height="98" rx="8" fill={PAPER} stroke={INK} strokeWidth="3.5" /><Txt x={82} y={51} s={24} c={c}>9</Txt><At x={102} y={84} s={0.5}><F d={d} c={c} /></At></g>
+      ))}
+    </g>
+  ),
+  // Die Pik Dame posiert mit erhobenem Schwert auf den besiegten Karten.
+  bonn: () => (
+    <>
+      <Beaten x={102} y={162} r={8} d={DIAMOND} c="#d0312d" t="A" />
+      <Beaten x={50} y={170} r={-68} d={HEART} c="#d0312d" t="10" />
+      <Beaten x={152} y={170} r={66} d={CLUB} c={INK} t="D" />
+      <Limb d="M88 100L80 138" c="#d5404c" /><Limb d="M112 100L136 114 126 142" c="#d5404c" />
+      <path d="M58 150C62 142 70 134 74 132H86V150H80L78 142 68 150Z" fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round" /><path d="M148 154C144 146 136 138 132 136H120V154H126L128 146 138 154Z" fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round" />
+      <Limb d="M130 50L160 40 166 12" /><Limb d="M70 58L42 70 64 86" />
+      <g transform="translate(100 58) rotate(4) scale(0.92)">
+        <rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="3.5" />
+        <Txt x={-23} y={-27} s={23}>D</Txt>
+        <At x={0} y={6} s={0.82}><F d={SPADE} c={INK} /></At>
+        <L d="M-17 4Q-10 -4 -4 4M17 4Q10 -4 4 4M-18 3L-22 -1M18 3L22 -1" c={PAPER} w={3.5} />
+        <path d="M-11 12Q0 15 11 12Q8 24 0 24Q-8 24 -11 12Z" fill="#ff5a5f" stroke={PAPER} strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+      </g>
+      <Sword x={167} y={8} r={-14} len={78} />
+      <Hand x={167} y={8} /><Hand x={67} y={87} />
+    </>
+  ),
   gottgleich: () => (
     <>
       <Light />
