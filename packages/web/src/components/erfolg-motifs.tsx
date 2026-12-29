@@ -908,13 +908,10 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <path d="M104 32Q82 24 58 32M20 84Q16 104 24 120M8 78Q2 100 10 122" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" fill="none" opacity="0.7" />
       <path d="M34 181H74M44 169H74" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" opacity="0.7" />
       <Limb d="M98 136L122 138 134 152" />
-      <g stroke={INK} strokeWidth="3.5" strokeLinejoin="round">
-        <path d="M166 154Q134 152 112 163Q100 168 86 156Q88 174 108 176Q136 170 166 172Z" fill="#f0b91a" /><path d="M112 163Q100 168 86 156Q88 174 108 176Q106 168 112 163Z" fill="#fff0b5" />
-        <path d="M170 160Q142 166 120 177Q102 184 82 182Q98 195 124 190Q150 184 174 178Z" fill="#ffd21f" />
-        <path d="M172 164Q164 180 148 187Q138 192 124 197Q144 205 164 198Q186 188 190 166Z" fill="#f0b91a" />
-        <path d="M175 130L187 127Q200 150 190 172Q178 184 163 176Q156 166 164 157Q176 148 175 130Z" fill="#ffd21f" /><path d="M184 136Q188 156 176 172" fill="none" stroke="#c98a10" strokeWidth="3" strokeLinecap="round" />
-        <path d="M171 119L186 115 190 128 174 132Z" fill="#5a2f0c" />
-      </g>
+      <path d="M175 130L187 127Q202 152 189 174Q174 195 132 195Q108 195 88 185Q114 186 132 180Q146 175 153 169Q132 176 112 176Q94 175 85 157Q102 166 118 160Q140 152 158 156Q177 150 175 130Z" fill="#ffd21f" />
+      <path d="M189 174Q174 195 132 195Q108 195 88 185Q112 190 138 187Q168 183 189 174Z" fill="#f0b91a" /><path d="M85 157Q94 175 112 176Q106 170 110 163Q98 165 85 157Z" fill="#fff0b5" />
+      <path d="M183 137Q187 156 172 168Q162 176 146 181" fill="none" stroke="#d99a12" strokeWidth="3" strokeLinecap="round" />
+      <path d="M175 130L187 127Q202 152 189 174Q174 195 132 195Q108 195 88 185Q114 186 132 180Q146 175 153 169Q132 176 112 176Q94 175 85 157Q102 166 118 160Q140 152 158 156Q177 150 175 130Z" fill="none" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" /><path d="M171 119L186 115 190 128 174 132Z" fill="#5a2f0c" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
       <Schuh x={139} y={158} r={-24} />
       <Limb d="M112 116L142 118 160 94" /><Schuh x={164} y={88} r={-135} />
       <Limb d="M56 122L46 142 26 144" /><Hand x={24} y={144} />
