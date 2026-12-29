@@ -213,7 +213,7 @@ die Werte in `REFERENCES` und der für Random in `strength.ts` neu zu messen.
   Stufe darunter gelegt wird.
   Keine zusammengesetzten Schweine: Auf allen Stufen zählt ein Paar nur, wenn sein Halter beide Karten schon beim
   Geben hatte, nicht wenn sie erst durch die Armut (hin oder zurück) zu ihm kommen.
-- Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück. Beim Vorbehalt steht unter „Armut“ die Zahl der Trümpfe
+- Hochzeit, Armut mit 3, Armut mit 4 (alle an); bei Armut mit 4 gibt der Partner 4 Trümpfe zurück. Beim Vorbehalt steht unter „Armut“ die Zahl der Trümpfe, in der Übersicht der Vorbehalte für alle „mit 3 Trümpfen“ (mit Auffüllen: „mit höchstens 3 Trümpfen“)
 - Schmeißen: 7 Volle (an), 5 Neunen (an), nichts über Herz Bube (aus). Beim Vorbehalt steht unter „Schmeißen“ der Grund, z. B. „5 Neunen und 7 Volle“
 - Pflichtsolo (an), Modus: Strafpunkte (Standard: −1 je mitgespieltem Umlauf, die anderen erhalten anteilig Pluspunkte), angehängt, Vorführung. Ein Pflichtsolo zählt als Spiel der Runde, danach gibt derselbe noch einmal
 - Ansagen: 1 Punkt je Re/Kontra (an, DDV: 2), Ansagen verdoppeln den Spielwert (aus)

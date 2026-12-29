@@ -143,3 +143,12 @@ export function armutGrund(hand: readonly Card[]): string {
   const n = hand.filter((c) => isTrump(c, 'karo')).length;
   return n === 1 ? '1 Trumpf' : `${n} Trümpfe`;
 }
+
+/**
+ * Mit wie vielen Trümpfen die Armut angesagt ist, soweit es der Tisch wissen darf. Wird auf 3 Karten aufgefüllt,
+ * verrät die Kartenzahl die Trümpfe nicht.
+ */
+export function armutMit(cardCount: number, rules: RuleSet): string {
+  if (rules.armutFill && cardCount === 3) return 'mit höchstens 3 Trümpfen';
+  return cardCount === 1 ? 'mit 1 Trumpf' : `mit ${cardCount} Trümpfen`;
+}
