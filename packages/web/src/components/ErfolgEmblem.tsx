@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { type Erfolg, RARITIES, type Rarity } from '../erfolge';
-import { MOTIFS, NATURAL, Snow, TALL, WINGED } from './erfolg-motifs';
+import { flying, MOTIFS, Snow, TALL, WINGED } from './erfolg-motifs';
 
 /** Farben je Seltenheit: Akzent, Rand, Fläche, dunkler Grund, Glanz. */
 const COLORS: Record<Rarity | 'locked' | 'ice', readonly [accent: string, edge: string, plate: string, deep: string, shine: string]> = {
@@ -39,17 +39,6 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
           <stop offset="0" stopColor={shine} stopOpacity="0.9" />
           <stop offset="1" stopColor={accent} stopOpacity="0" />
         </radialGradient>
-        {/* Legendär: Jedes Motiv wird zu Gold, hell bleibt hell und dunkel bleibt dunkel. */}
-        {level === 4 && (
-          <filter id={`${id}f`} colorInterpolationFilters="sRGB">
-            <feColorMatrix type="matrix" values="0.4 0.5 0.1 0 0 0.4 0.5 0.1 0 0 0.4 0.5 0.1 0 0 0 0 0 1 0" />
-            <feComponentTransfer>
-              <feFuncR type="table" tableValues="0.18 0.62 0.93 1 1" />
-              <feFuncG type="table" tableValues="0.07 0.3 0.62 0.86 0.99" />
-              <feFuncB type="table" tableValues="0.02 0.03 0.1 0.42 0.93" />
-            </feComponentTransfer>
-          </filter>
-        )}
       </defs>
       {level >= 2 && <circle cx="150" cy="150" r="150" fill={`url(#${id}g)`} opacity={0.2 + level * 0.12} />}
       {level >= 3 &&
@@ -64,19 +53,26 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
       <polygon points={hexagon(112)} fill={metal} />
       <polygon points={hexagon(101)} fill={deep} />
       <polygon points={hexagon(95)} fill={plate} stroke={accent} strokeWidth="1.5" />
+      {/* Legendär: Rahmen, Flügel und Krone sind golden, das Motiv behält seine Farben und steht vor einem hellen Schein. */}
+      {level === 4 && !WINGED.has(e.id) && e.id !== 'von-unten' && <circle cx="150" cy="150" r="88" fill={`url(#${id}g)`} opacity="0.75" />}
       <g className="ek-motif">
         {secret ? (
           <text x="150" y="150" dy="0.33em" textAnchor="middle" fontSize="130" fill={shine}>
             ?
           </text>
         ) : (
-          <g transform="translate(64 65) scale(0.86)" filter={level === 4 && !NATURAL.has(e.id) ? `url(#${id}f)` : undefined}>
+          <g transform="translate(64 65) scale(0.86)">
             {MOTIFS[e.id]?.(Math.max(0, level))}
           </g>
         )}
       </g>
       {level === 4 && !TALL.has(e.id) && <path d="M112 58l-6-30 22 15 22-26 22 26 22-15-6 30z" transform="translate(0 -6)" fill={metal} stroke={deep} strokeWidth="2" />}
-      {level >= 3 && (e.id === 'eiskalt' ? <Snow flakes={sparks} c="#eaf8ff" /> : <path d={sparks.map(spark).join('')} fill={shine} />)}
+      {level >= 3 &&
+        (e.id === 'eiskalt' || e.id === 'von-unten' ? (
+          <Snow flakes={sparks} c="#eaf8ff" />
+        ) : (
+          flying(e.id, sparks) ?? <path d={sparks.map(spark).join('')} fill={shine} />
+        ))}
     </svg>
   );
 }

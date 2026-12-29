@@ -79,6 +79,12 @@ describe('roundFacts', () => {
         if (ids.every((c) => c.endsWith('-9')) && kind !== 'neunen') w.emptyTricks++;
         if (i === s.tricks.length - 1 && r.contract.type === 'normal') t.plays.forEach((p, k) => { if (ids[k] === 'kreuz-D' && !r.actions.some((a) => a.type === 'announce' && a.seat === p.seat)) want[p.seat]!.undercover = true; });
       });
+      const winners = s.tricks.map((t) => t.winner);
+      f.seats.forEach(({ tricks, closing }, i) => {
+        expect(tricks).toBe(winners.filter((w) => w === i).length);
+        expect(winners.slice(winners.length - closing).every((w) => w === i)).toBe(true);
+        expect(winners[winners.length - closing - 1]).not.toBe(i);
+      });
       f.seats.forEach(({ dullesCaught, fourAces, emptyTricks, undercover }, i) => {
         expect({ dullesCaught, fourAces, emptyTricks, undercover }).toEqual(want[i]);
         seen.dullesCaught += dullesCaught;

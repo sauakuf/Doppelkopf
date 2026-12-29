@@ -40,6 +40,14 @@ export interface SeatFacts {
   brokeAway: boolean;
   /** Stiche, in denen die eigene Karte die schon gelegte Dulle des Partners gestochen hat (Herz 10 oder Schwein). */
   partnerDulles: number;
+  /** „Bonn spezial“: Beide Pik Damen selbst gespielt, vor der zweiten etwas angesagt und mit ihr allein gespielt. */
+  planned: boolean;
+  /** Wie `planned`, und dazu in einem eigenen Stich einen Fuchs dessen, der bis zur zweiten Pik Dame der Partner war. */
+  fraud: boolean;
+  /** Selbst gemachte Stiche. */
+  tricks: number;
+  /** Wie viele Stiche am Ende ohne Unterbrechung selbst gemacht. */
+  closing: number;
   /** Eigene Schweine, die im Spiel gegolten haben. */
   schweine: SchweinLevel[];
   /** Höchste eigene Ansage: 0 = Re/Kontra … 4 = schwarz, -1 = keine. */
@@ -63,12 +71,13 @@ interface BonnFacts {
   heldBack: Seat[];
   dodged: Seat | null;
   brokeAway: Seat | null;
+  planned: Seat | null;
   /** Parteien, bevor die zweite Pik Dame fiel. */
   before: readonly (Party | null)[] | null;
 }
 
 function bonnFacts({ config, initialHands, actions }: GameReport, tricks: readonly Trick[]): BonnFacts {
-  const out: BonnFacts = { letGo: [], heldBack: [], dodged: null, brokeAway: null, before: null };
+  const out: BonnFacts = { letGo: [], heldBack: [], dodged: null, brokeAway: null, planned: null, before: null };
   if (!config.rules.bonnSpezial) return out;
   const queens = tricks.flatMap((t, i) => t.plays.filter((p) => isPikDame(p.card)).map((p) => ({ seat: p.seat, card: cardId(p.card), trick: i })));
   const second = queens[1];
@@ -86,7 +95,8 @@ function bonnFacts({ config, initialHands, actions }: GameReport, tricks: readon
         // Wer schon allein ist, kann es durch die Pik Dame nicht erst werden.
         if (mine !== null && state.parties.every((p, s) => s === seat || (p !== null && p !== mine))) return out;
         if (winner !== seat) out.dodged = seat;
-        else if (mine !== null && state.announcements.some((x) => x.seat !== seat && state.parties[x.seat] === mine)) out.brokeAway = seat;
+        else if (queens[0]!.seat === seat && state.announcements.some((x) => x.seat === seat)) out.planned = seat;
+        if (winner === seat && mine !== null && state.announcements.some((x) => x.seat !== seat && state.parties[x.seat] === mine)) out.brokeAway = seat;
         partners = SEATS.filter((s) => s !== seat && state.parties[s] !== null && knownParty(state, s, seat) === state.parties[s]);
       } else if (partners?.includes(seat) && state.currentTrick!.plays[currentWinningPlayIndex(state) ?? 0]?.seat === second.seat) {
         const takes = (c: Card) => takesTrick(state, seat, c);
@@ -134,8 +144,14 @@ export function roundFacts(report: GameReport): RoundFacts | null {
     const own = t.plays.findIndex((p) => p.seat === t.winner);
     return parties[t.winner] !== null && t.plays.slice(0, own).some((p) => isDulle(p.card) && parties[p.seat] === parties[t.winner]);
   };
+  const closing = (seat: Seat) => {
+    const lost = [...state.tricks].reverse().findIndex((t) => t.winner !== seat);
+    return lost < 0 ? state.tricks.length : lost;
+  };
   const last = state.tricks.at(-1);
-  const fox = last?.plays.find((p) => p.seat === last.winner && isKaroAss(p.card) && isTrump(p.card, trumpScheme(state)) && !state.schweine.some((s) => s.suit === p.card.suit && s.rank === p.card.rank));
+  const isFox = (c: Card) => isKaroAss(c) && isTrump(c, trumpScheme(state)) && !state.schweine.some((s) => s.suit === c.suit && s.rank === c.rank);
+  const fox = last?.plays.find((p) => p.seat === last.winner && isFox(p.card));
+  const partnerFox = (t: Trick) => t.plays.some((p) => p.seat !== t.winner && isFox(p.card) && !!bonn.before?.[p.seat] && bonn.before[p.seat] === bonn.before[t.winner]);
   return {
     schweine: state.schweine.map((s) => s.level),
     seats: SEATS.map((seat) => {
@@ -159,6 +175,10 @@ export function roundFacts(report: GameReport): RoundFacts | null {
         dodged: bonn.dodged === seat,
         brokeAway: bonn.brokeAway === seat,
         partnerDulles: won(seat, partnerDulle),
+        planned: bonn.planned === seat,
+        fraud: bonn.planned === seat && won(seat, partnerFox) > 0,
+        tricks: won(seat, () => true),
+        closing: closing(seat),
         schweine: state.schweine.filter((s) => s.holder === seat).map((s) => s.level),
         announced: report.actions.reduce((m, a) => (a.type === 'announce' && a.seat === seat ? Math.max(m, levelIndex(a.level)) : m), -1),
         replied: foesBefore(seat),

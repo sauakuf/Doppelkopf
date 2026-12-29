@@ -50,7 +50,7 @@ function table(level = 'gott', names = ['Du']): SessionState {
 /** Hängt ein Spiel an, in dem Teilnehmer 0 auf Sitz 0 sitzt. */
 function add(s: SessionState, d: Deal = {}): SessionState {
   const scores = d.scores ?? [1, 1, -1, -1];
-  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, revoked: false, dullesCaught: 0, fourAces: 0, emptyTricks: 0, undercover: false, letGo: false, heldBack: false, dodged: false, brokeAway: false, partnerDulles: 0, schweine: [], announced: -1, replied: -1, ...d.mine }] };
+  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, revoked: false, dullesCaught: 0, fourAces: 0, emptyTricks: 0, undercover: false, letGo: false, heldBack: false, dodged: false, brokeAway: false, partnerDulles: 0, planned: false, fraud: false, tricks: 3, closing: 0, schweine: [], announced: -1, replied: -1, ...d.mine }] };
   const report = { initialHands: [[`k${deck++}`]], contract: d.contract ?? { type: 'normal' }, actions: [], config: { rules: { schweineStacked: true, ...d.rules } }, result: { scoring: Math.abs(scores[0]!) === 3 * Math.abs(scores[1]!) ? 'solo' : 'normal', scores, items: [{ key: 'gewonnen', party: scores[0]! > 0 ? 're' : 'kontra', points: Math.abs(scores[1]!) }], winner: scores[0]! > 0 ? 're' : 'kontra', parties: Math.abs(scores[0]!) === 3 * Math.abs(scores[1]!) ? ['re', 'kontra', 'kontra', 'kontra'] : ['re', 're', 'kontra', 'kontra'], ...(d.bonn === undefined ? {} : { bonn: { seat: d.bonn, trick: 5 } }), ...d.result }, facts: d.result ? null : facts };
   return { ...s, games: [...s.games, { report: report as never, seatPlayers: [0, 1, 2, 3], ...(d.rematch ? { rematch: true } : {}) }], totals: s.totals.map((t, i) => t + scores[i]!) };
 }
@@ -157,7 +157,7 @@ describe('Doppelkopf zählen', () => {
     const [won, lost] = [[3, -1, -1, -1], [-3, 1, 1, 1]];
     const solo = (kind: string, soloist = 1) => ({ type: 'solo', soloist, kind, pflicht: false, vorgefuehrt: false }) as Contract;
     const armut = (poor: number, partner: number) => ({ type: 'armut', poor, partner, cardCount: 3 }) as Contract;
-    const keys = ['bonn', 'bonnVerloren', 'soloGekippt', 'damensoloGekippt', 'koalition', 'armutGeklaut', 'armutUmsonst', 'armutWeg', 'armutAufgedeckt'];
+    const keys = ['bonn', 'bonnVerloren', 'soloGekippt', 'damensoloGekippt', 'koalition', 'armutGeklaut', 'armutUmsonst', 'armutWeg', 'armutAufgedeckt', 'rosenkrieg', 'altar', 'damensoloUmsonst', 'trittbrett', 'kehraus', 'gerupft', 'geplant', 'betrug'];
     const counts = (d: Parameters<typeof add>[1]) => {
       const before = keys.map(n);
       log(add(table(), d));
@@ -165,19 +165,64 @@ describe('Doppelkopf zählen', () => {
     };
     expect(counts({ bonn: 0, scores: won, contract: solo('karo') })).toEqual(['bonn', 'soloGekippt']);
     expect(counts({ bonn: 0, scores: won, contract: solo('damen') })).toEqual(['bonn', 'soloGekippt', 'damensoloGekippt']);
-    expect(counts({ bonn: 0, scores: lost, contract: solo('damen') })).toEqual(['bonnVerloren']);
+    expect(counts({ bonn: 0, scores: lost, contract: solo('damen') })).toEqual(['bonnVerloren', 'damensoloUmsonst']);
     expect(counts({ bonn: 0, scores: lost, contract: solo('damen', 0) })).toEqual([]);
     expect(counts({ bonn: 0, scores: won, mine: { brokeAway: true } })).toEqual(['bonn', 'koalition']);
     expect(counts({ bonn: 0, scores: lost, mine: { brokeAway: true } })).toEqual(['bonnVerloren']);
     expect(counts({ bonn: 0, scores: won, contract: armut(1, 0) })).toEqual(['bonn', 'armutGeklaut']);
     expect(counts({ bonn: 0, scores: lost, contract: armut(1, 0) })).toEqual(['bonnVerloren', 'armutUmsonst']);
+    const hochzeit = (hochzeiter: number, partner: number | null, dissolved = false) => ({ type: 'hochzeit', hochzeiter, partner, clarifiedAtTrick: 2, ...(dissolved && { dissolved }) }) as Contract;
+    expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: hochzeit(0, 1) })).toEqual(['rosenkrieg']);
+    expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: hochzeit(1, 0) })).toEqual(['rosenkrieg']);
+    expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: hochzeit(1, 2) })).toEqual([]);
+    expect(counts({ bonn: 1, scores: [-1, 3, -1, -1], contract: hochzeit(0, 1) })).toEqual(['rosenkrieg']);
+    expect(counts({ bonn: 0, scores: won, contract: hochzeit(0, 1) })).toEqual(['bonn', 'rosenkrieg']);
+    expect(counts({ bonn: 2, scores: [1, 1, -3, 1], contract: hochzeit(0, 1) })).toEqual([]);
+    expect(counts({ bonn: 1, scores: [-1, 3, -1, -1], contract: hochzeit(0, null, true) })).toEqual(['altar']);
+    expect(counts({ bonn: 0, scores: won, contract: hochzeit(1, null, true) })).toEqual(['bonn']);
+    expect(counts({ mine: { tricks: 0 } })).toEqual(['trittbrett']);
+    expect(counts({ mine: { tricks: 0 }, scores: [-1, -1, 1, 1] })).toEqual([]);
+    expect(counts({ mine: { planned: true }, scores: [-1, -1, 1, 1] })).toEqual(['geplant']);
+    expect(counts({ mine: { planned: true, fraud: true } })).toEqual(['geplant', 'betrug']);
+    expect(counts({ mine: { closing: 5 } })).toEqual(['kehraus']);
+    expect(counts({ mine: { closing: 4 } })).toEqual([]);
     // Als Armer: nur verloren und nur, wenn der eigene Partner sich abgesetzt hat.
     expect(counts({ bonn: 1, scores: [-1, 3, -1, -1], contract: armut(0, 1) })).toEqual(['armutWeg']);
     expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: armut(0, 1) })).toEqual(['armutAufgedeckt']);
     expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: armut(2, 1) })).toEqual(['armutAufgedeckt']);
     expect(counts({ bonn: 2, scores: [1, 1, -3, 1], contract: armut(0, 1) })).toEqual([]);
     expect(counts({ bonn: 2, scores: [-1, -1, 3, -1], contract: armut(0, 1) })).toEqual([]);
-    expect(got()).toEqual(expect.arrayContaining(['misstrauensvotum:0', 'palastrevolution:0', 'koalitionsbruch:0', 'spendenaffaere:0', 'ausschuss:0', 'spesen:0', 'danke-fuer-nichts:0', 'karma:0']));
+    expect(got()).toEqual(expect.arrayContaining(['misstrauensvotum:0', 'palastrevolution:0', 'koalitionsbruch:0', 'spendenaffaere:0', 'rosenkrieg:0', 'altar:0', 'koenigin:0', 'trittbrettfahrer:0', 'kehraus:0', 'geplant:0', 'betrug:0', 'ausschuss:0', 'spesen:0', 'danke-fuer-nichts:0', 'karma:0']));
+  });
+
+  it('Rache ist süß nur nach einer eigenen Niederlage im Spiel direkt davor', () => {
+    const lost = [-1, -1, 1, 1];
+    const after = (...ds: Parameters<typeof add>[1][]) => {
+      const before = n('revanche');
+      log(ds.reduce<SessionState>(add, table()));
+      return n('revanche') - before;
+    };
+    expect(after({ scores: lost }, { rematch: true })).toBe(1);
+    expect(after({}, { rematch: true })).toBe(0);
+    expect(after({ scores: lost }, { rematch: true, scores: lost })).toBe(0);
+    expect(after({ scores: lost }, {})).toBe(0);
+    expect(after({ scores: lost }, { rematch: true, mine: { revoked: true } })).toBe(0);
+    expect(after({ scores: lost }, { rematch: true, scores: lost }, { rematch: true })).toBe(1);
+    expect(got()).toContain('rache:0');
+  });
+
+  it('Gerupft, wenn die Gegner beide Füchse der eigenen Partei haben', () => {
+    const plucked = (...foes: Partial<SeatFacts>[]) => {
+      const before = n('gerupft');
+      const s = add(table(), { scores: [-1, -1, 1, 1] });
+      (s.games[0]!.report as unknown as { facts: { seats: Partial<SeatFacts>[] } }).facts.seats.push(...foes.map((x) => ({ announced: -1, ...x })));
+      log(s);
+      return n('gerupft') - before;
+    };
+    expect(plucked({ party: 'kontra', foxes: 1 }, { party: 'kontra', foxes: 1 })).toBe(1);
+    expect(plucked({ party: 'kontra', foxes: 2 })).toBe(1);
+    expect(plucked({ party: 'kontra', foxes: 1 }, { party: 're', foxes: 1 })).toBe(0);
+    expect(got()).toContain('gerupft:0');
   });
 
   it('Zu früh gefreut nur mit eigener Absage und verloren, Familienkrach immer', () => {
