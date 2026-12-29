@@ -35,6 +35,11 @@ test('„Letzten Stich ansehen“ bleibt mit Tipps frei', async ({ page }) => {
 /** Am PC passt der Tisch ins Fenster: Muss man scrollen, schiebt sich die Hand über Stich und Statuszeile. */
 test('Tisch passt mit vielen Ansagen ohne Scrollen ins Fenster, rote Sperrzeile ist frei', async ({ page }) => {
   test.skip(test.info().project.name !== 'desktop', 'Fenstergrößen am PC');
+  // Festes Blatt ohne Vorbehalte: Bei einer Hochzeit darf man erst nach der Klärung ansagen, und jeder Stich sperrt hier zehn Sekunden.
+  await page.addInitScript(() => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (a) => (a instanceof Uint32Array && a.length === 1 ? (a.fill(39595), a) : random(a));
+  });
   await freshStart(page, { tips: true, blockSeconds: 10 });
   const start = page.getByRole('button', { name: 'Spiel starten' });
   if (await start.isVisible().catch(() => false)) await start.click();
