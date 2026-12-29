@@ -45,6 +45,7 @@ jedem einzelnen Spiel „Später weiterspielen“; die Startansicht bietet dann 
 
 **Etwas anderes spielen** (`components/AfterRound.tsx`): Abrechnung und Rundenende verdecken beim Doppelkopf die Kopfzeile. Deshalb führen auch
 dort Knöpfe zu Spielwechsel, Blatt des Tages, Online, gespeicherten Blättern, Übungsmodus, Übungen und Einstellungen (`elsewhere` in `App.tsx`).
+In der Abrechnung öffnet sie ein Knopf direkt neben „Nächste Runde“, am Rundenende stehen sie offen da.
 
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.

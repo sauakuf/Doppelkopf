@@ -37,7 +37,7 @@ import { AnnounceLog } from './AnnounceLog';
 import { Chat, DialogChat } from './Chat';
 import { FindingChoice, Reservations } from './Reservations';
 import { ReservationSummary, useReservationSummary } from './ReservationSummary';
-import { AfterRound } from './AfterRound';
+import { AfterRound, AfterRoundButton } from './AfterRound';
 import { Final, LastReport, Result } from './Results';
 import { Scores, StatsDialog } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
@@ -617,7 +617,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           counts={!tutorial && !daily && !table.session.replay && !spectator}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
           chat={dialogChat}
-          below={elsewhere && <AfterRound folded onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRound>}
+          elsewhere={elsewhere && <AfterRoundButton onSettings={() => setSettingsOpen(true)}>{elsewhere}</AfterRoundButton>}
         />
       )}
       {quitAsk && !table.session.finished && table.session.endAfterDeals == null && (

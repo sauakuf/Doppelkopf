@@ -43,7 +43,26 @@ test('Abrechnung mitten in der Runde: Blatt des Tages ansehen und zur selben Abr
   await playUntil(page, () => next.isVisible());
   const daily = page.getByRole('button', { name: 'Blatt des Tages' });
   await expect(daily).toBeHidden();
-  await page.getByText('Etwas anderes spielen').click();
+  const other = page.getByRole('button', { name: 'Etwas anderes spielen' });
+  const choice = page.getByRole('dialog', { name: 'Etwas anderes spielen' });
+  const size = page.viewportSize()!;
+  if (size.width >= 1100) {
+    // Am Computer ohne Scrollen erreichbar, in derselben Zeile wie „Nächste Runde“.
+    await expect(other).toBeInViewport({ ratio: 1 });
+    const [a, b] = [(await other.boundingBox())!, (await next.boundingBox())!];
+    expect(Math.abs(a.y - b.y)).toBeLessThan(5);
+    expect(a.x).toBeLessThan(b.x);
+  }
+  // Einstellungen liegen über der Abrechnung und führen dorthin zurück; „Zurück“ schließt nur die Auswahl.
+  await other.click();
+  await choice.getByRole('button', { name: 'Einstellungen' }).click();
+  await expect(choice).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Einstellungen' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await other.click();
+  await choice.getByRole('button', { name: 'Zurück' }).click();
+  await expect(choice).toBeHidden();
+  await other.click();
   await daily.click();
   await expect(page.getByRole('dialog', { name: 'Blatt des Tages' })).toBeVisible();
   await expect(next).toBeHidden();

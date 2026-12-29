@@ -64,8 +64,6 @@ export interface ResultViewProps {
   escapable?: boolean;
   /** Weitere Knöpfe links neben dem Hauptknopf. */
   extra?: React.ReactNode;
-  /** Unter den Knöpfen, z. B. „Etwas anderes spielen“. */
-  below?: React.ReactNode;
   /** Tischchat, solange die Abrechnung ihn am Tisch verdeckt. */
   chat?: React.ReactNode;
   /** Das ganze Spiel, für das Replay mit offenen Karten. */
@@ -77,7 +75,7 @@ export interface ResultViewProps {
 }
 
 /** Abrechnung eines Spiels: Parteien, Augen, alle Wertungspunkte mit Summe je Partei. */
-export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, below, chat, game, counts, replayOnTop }: ResultViewProps) {
+export function ResultView({ result: r, contract, name, human, spectator, tricks, note, button, onClose, escapable, extra, chat, game, counts, replayOnTop }: ResultViewProps) {
   // Zählt mit, damit das Replay über dem Bericht bei jedem Klick auf einen Tipp neu an dessen Stelle beginnt.
   const [replay, countReplay] = useState(0);
   const setReplay = (on: boolean) => countReplay((n) => (on ? n + 1 : 0));
@@ -335,7 +333,6 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
           </div>
           <TrickTableAcross tricks={tricks!} human={human} name={name} better={better} />
         </section>
-        {below}
         <div className="row end sticky-foot">
           {note && <p className="small">{note}</p>}
           {replayButton}
@@ -387,12 +384,11 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
         {extra}
         {nextButton}
       </div>
-      {below}
     </Dialog>
   );
 }
 
-export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMore, onToggleQuit, onAccuse, onRematch, canSave, counts, below, chat }: { table: Table; below?: React.ReactNode; chat?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; /** Knopf nach dem letzten Spiel. */ endLabel?: string; /** Nach dem letzten Spiel: statt des Endes noch ein Umlauf. */ onMore?: () => void; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMore, onToggleQuit, onAccuse, onRematch, canSave, counts, elsewhere, chat }: { table: Table; /** Direkt neben „Nächste Runde“: „Etwas anderes spielen“. */ elsewhere?: React.ReactNode; chat?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; /** Knopf nach dem letzten Spiel. */ endLabel?: string; /** Nach dem letzten Spiel: statt des Endes noch ein Umlauf. */ onMore?: () => void; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const nextDeal = useDealWord() === 'Spiel' ? 'Nächstes Spiel' : 'Nächste Runde';
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
@@ -424,7 +420,6 @@ export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMor
       tricks={g.tricks}
       game={g}
       counts={counts}
-      below={below}
       chat={chat}
       note={ask + (info.next ? `${nextDeal}: ${info.next}` : lastNote) || null}
       button={wantsMore ? endLabel : (button ?? (last ? endLabel : nextDeal))}
@@ -462,6 +457,7 @@ export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMor
               {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
             </button>
           )}
+          {elsewhere}
         </>
       }
     />
