@@ -43,6 +43,8 @@ import { Scores, StatsDialog } from './Scores';
 import { Opponent, SeatInfo, SitOutInfo, Watching } from './Seats';
 import { QuitAlone, QuitVote } from './QuitVote';
 import { ShareButton } from './Share';
+import { useHandMark } from '../hand-mark';
+import { HandMarkButton } from './SaveHand';
 import { encodeShared, sharedFromTable } from '../share';
 import { Trick } from './TrickArea';
 import { UpdateHint } from './UpdateHint';
@@ -186,6 +188,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   useEffect(() => {
     if (!canSeeReport) setReportOpen(false);
   }, [canSeeReport]);
+  // Blatt vor der ersten Karte vormerken; gespeichert wird es nach dem Spiel.
+  const canSave = !tutorial && !daily?.saved && !spectator;
+  const handMark = useHandMark(table, canSave);
+  const [markInfo, setMarkInfo] = useState<{ text: string } | null>(null);
+  useEffect(() => {
+    if (!markInfo) return;
+    const id = setTimeout(() => setMarkInfo(null), 3500);
+    return () => clearTimeout(id);
+  }, [markInfo]);
   const nudge = useReminder(table, prefs, paused || !!tutorial || standIn);
   // Barrierefreiheit: Tischgeschehen für Bildschirmleser und Sprachausgabe.
   const news = useTableNews(table, prefs);
@@ -447,6 +458,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             peekSlot={peekSlot}
             statusSlot={statusSlot}
             notice={blocked ? `Nach der Ansage gesperrt: noch ${blockLeft} s` : null}
+            info={markInfo?.text}
             highlight={prefs.highlightHighest}
             extra={
               canSeeReport ? (
@@ -467,6 +479,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             <div className="me-head">
               <SeatInfo table={table} seat={h} active={actor === h} />
               {seatTools}
+              {handMark.open && (
+                <HandMarkButton
+                  mark={handMark}
+                  onToggle={() => {
+                    handMark.toggle();
+                    setMarkInfo({ text: handMark.marked ? 'Blatt nicht mehr vorgemerkt' : 'Blatt wird nach dem Spiel gespeichert' });
+                  }}
+                />
+              )}
               {prefs.armutBack === 'zeile' && returned.size > 0 && (
                 // Für die Sprachausgabe steht „aus der Armut zurück“ schon an jeder Karte der Hand.
                 <div className="back-strip" aria-hidden="true">
@@ -613,7 +634,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           onMore={tutorial || daily || spectator || !canAddCircle(table) ? undefined : () => ctl.more(1)}
           onToggleQuit={tutorial || daily || spectator ? undefined : onQuit}
           onRematch={tutorial || daily || spectator || !rematchPossible(table) ? undefined : ctl.rematch}
-          canSave={!tutorial && !daily?.saved && !spectator}
+          canSave={canSave}
+          kept={handMark.kept}
           counts={!tutorial && !daily && !table.session.replay && !spectator}
           onAccuse={mayAccuse ? () => setAccusing(true) : undefined}
           chat={dialogChat}

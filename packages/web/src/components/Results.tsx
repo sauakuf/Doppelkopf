@@ -36,6 +36,7 @@ import { sharedFromLastGame, sharedFromTable } from '../share';
 import { formatPoints } from '../points';
 import { strengthState } from '../strength';
 import { accusationText } from './Accuse';
+import type { Kept } from '../hand-mark';
 import { SaveHandButton } from './SaveHand';
 import { COSTLY, gainText, useAccuracy } from '../accuracy';
 import { AccuracyLine, FinalAccuracy } from './Accuracy';
@@ -388,7 +389,7 @@ export function ResultView({ result: r, contract, name, human, spectator, tricks
   );
 }
 
-export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMore, onToggleQuit, onAccuse, onRematch, canSave, counts, elsewhere, chat }: { table: Table; /** Direkt neben „Nächste Runde“: „Etwas anderes spielen“. */ elsewhere?: React.ReactNode; chat?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; /** Knopf nach dem letzten Spiel. */ endLabel?: string; /** Nach dem letzten Spiel: statt des Endes noch ein Umlauf. */ onMore?: () => void; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
+export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMore, onToggleQuit, onAccuse, onRematch, canSave, kept, counts, elsewhere, chat }: { kept?: Kept | null; table: Table; /** Direkt neben „Nächste Runde“: „Etwas anderes spielen“. */ elsewhere?: React.ReactNode; chat?: React.ReactNode; counts?: boolean; onNext: () => void; button?: string; /** Knopf nach dem letzten Spiel. */ endLabel?: string; /** Nach dem letzten Spiel: statt des Endes noch ein Umlauf. */ onMore?: () => void; onToggleQuit?: () => void; onAccuse?: () => void; /** Hausregel Revanche: dieselben Karten noch einmal verlangen (oder doch nicht). */ onRematch?: (on: boolean) => void; canSave?: boolean }) {
   const nextDeal = useDealWord() === 'Spiel' ? 'Nächstes Spiel' : 'Nächste Runde';
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
   const g = table.game;
@@ -431,7 +432,7 @@ export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMor
               Falsch bedient!
             </button>
           )}
-          {canSave && table.human >= 0 && g.result!.scoring !== 'kein-spiel' && <SaveHandButton game={() => sharedFromTable(table)} />}
+          {canSave && table.human >= 0 && g.result!.scoring !== 'kein-spiel' && <SaveHandButton game={() => sharedFromTable(table)} kept={kept} />}
           {onRematch && table.human >= 0 && (
             <button aria-pressed={wants} onClick={() => onRematch(!wants)} title="Dieselben Karten noch einmal, jeder mit dem Blatt seines rechten Nachbarn">
               {wants ? 'Revanche gewünscht ✓' : 'Revanche, gleiches Blatt'}
