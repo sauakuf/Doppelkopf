@@ -68,6 +68,28 @@ describe('Schilder und Liste', () => {
   });
 });
 
+describe('Trumpfzahl unter „Armut“', () => {
+  it.each([
+    ['mit 0 Trümpfen', 0, false],
+    ['mit 1 Trumpf', 1, false],
+    ['mit 3 Trümpfen', 3, false],
+    ['mit 4 Trümpfen', 4, true],
+    ['mit höchstens 3 Trümpfen', 3, true],
+  ])('%s (%i Karten, auffüllen: %s), auch für Mitspieler online', (text, cardCount, armutFill) => {
+    const g: GameState = {
+      ...two.game,
+      phase: 'armut-angebot',
+      contract: { type: 'armut', poor: a, partner: null, cardCount },
+      config: { ...two.game.config, rules: { ...two.game.config.rules, armutFill } },
+    };
+    for (const game of [g, redactGame(g, two.human)]) {
+      const html = renderToStaticMarkup(<ReservationSummary table={{ ...two, game }} onClose={() => {}} />);
+      expect(html.match(/<small>.*?<\/small>/g)).toEqual([`<small>${text}</small>`]);
+      expect(html).toContain(`>Armut</span><small>${text}`);
+    }
+  });
+});
+
 describe('Hochzeit nimmt die Armut', () => {
   /** Tisch, an dem ein Computer mit beiden Kreuz Damen die Armut eines anderen nimmt. */
   function taken(says: Reservation): { t: Table; taker: Seat; poor: Seat } {

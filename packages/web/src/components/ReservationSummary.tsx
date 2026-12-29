@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Seat, allPlays } from '@doppelkopf/engine';
 import { REVEAL_MS, type Table, allDeclared, declaredTracker, gameKeyOf, laidCount } from '../useTable';
 import { revealedSchweine } from '../hooks';
-import { soloDuty } from '../labels';
+import { armutMit, soloDuty } from '../labels';
 import { leadSeatOf, nameOf } from '../table-info';
 import { ReservationBadge } from './Seats';
 
@@ -49,6 +49,7 @@ export function ReservationSummary({ table, onClose }: { table: Table; onClose: 
             <span className="said">
               <ReservationBadge g={table.game} seat={seat} />
               {soloKind && c?.type === 'solo' && c.soloist === seat && <small>{soloKind}</small>}
+              {c?.type === 'armut' && c.poor === seat && <small>{armutMit(c.cardCount, table.game.config.rules)}</small>}
             </span>
           </span>
         );
