@@ -523,23 +523,19 @@ const FLYING: Readonly<Record<string, readonly [shapes: readonly ReactNode[], up
   'zu-frueh-gefreut': [[<Bit d="M-10 -7C-7 3 1 6 10 3L11 7C2 14 -12 9 -13 -6Z" c="#ffd84a" />]],
   tagessieger: [[<Bit d="M-7 -5H7V5H-7Z" c="#ff5a4f" />, <circle r="6" fill="#4aa3ff" stroke={INK} strokeWidth="2.5" />, <Bit d="M0 -8L8 6H-8Z" c="#4fc46a" />]],
 };
-/** Motive, deren Teile auch auf „legendär“ bunt bleiben. */
-const COLORFUL: ReadonlySet<string> = new Set(['lauf', 'phoenix', 'bunter-hund']);
 
-/** Die Teile zu einem Abzeichen, oder `null`, wenn es die Funken behält. `gold`: Filter für „legendär“. */
-export function flying(id: string, at: readonly (readonly [x: number, y: number, r: number])[], gold?: string): ReactNode {
+/** Die Teile zu einem Abzeichen, oder `null`, wenn es die Funken behält. */
+export function flying(id: string, at: readonly (readonly [x: number, y: number, r: number])[]): ReactNode {
   const f = FLYING[id];
   if (!f) return null;
   const [shapes, up] = f;
   return (
-    <g filter={COLORFUL.has(id) ? undefined : gold}>
+    <>
       {at.map(([x, y, r], i) => <g key={i} transform={`translate(${x} ${y}) rotate(${up ? ((i % 3) - 1) * 14 : i * 67 - 30}) scale(${0.65 + r / 20})`}>{shapes[i % shapes.length]}</g>)}
-    </g>
+    </>
   );
 }
 
-/** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
-export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten', 'wildsau-gehabt']);
 /** Motive, die über den Rahmen hinausragen oder selbst eine Krone tragen: Sie bekommen auf „legendär“ keine. */
 export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten', 'bonn', 'palastrevolution', 'karma']);
 /** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
