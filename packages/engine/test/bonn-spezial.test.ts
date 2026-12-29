@@ -247,6 +247,40 @@ describe('Bonn spezial: Erfolge rund um die zweite Pik Dame', () => {
     expect(broke(2, 'herz-B-1 pik-D-2 kreuz-D-1 karo-K-2')).toEqual([]);
   });
 
+  it('Von langer Hand geplant nur mit beiden Pik Damen und eigener Ansage davor', () => {
+    const hands = handsWith({ 0: 'karo-9-1 karo-K-1 kreuz-D-1', 1: 'karo-9-2 karo-K-2 kreuz-D-2', 2: 'karo-B-1 karo-10-1', 3: 'pik-D-1 pik-D-2 karo-10-2' });
+    const planned = (h: typeof hands, caller: Seat | null, ids: string[]) => {
+      let s = start(RULES, h);
+      if (caller !== null) s = act(s, { type: 'announce', seat: caller, level: 're-kontra' });
+      s = autoPlay(ids.reduce(plays, s));
+      expect(s.result!.bonn?.seat).toBe(3);
+      return roundFacts(createReport(s))!.seats.flatMap((x, i) => (x.planned ? [i] : []));
+    };
+    const both = ['karo-9-1 karo-9-2 karo-B-1 pik-D-1', 'pik-D-2 karo-K-1 karo-K-2 karo-10-1'];
+    expect(planned(hands, 3, both)).toEqual([3]);
+    expect(planned(hands, null, both)).toEqual([]);
+    expect(planned(hands, 2, both)).toEqual([]);
+    expect(planned(HANDS, 3, [FIRST, SECOND])).toEqual([]);
+  });
+
+  it('Vorsätzlicher Betrug nur mit dem Fuchs des bisherigen Partners im eigenen Stich', () => {
+    // Sitz 2 ist Partner von 3, Sitz 0 Gegner.
+    const fraud = (foxAt: Seat, caller: Seat, when: 1 | 2) => {
+      const low: Record<Seat, string[]> = { 0: ['karo-9-1', 'karo-K-1'], 1: ['karo-9-2', 'karo-K-2'], 2: ['karo-B-1', 'karo-10-1'], 3: ['pik-D-1', 'pik-D-2'] };
+      low[foxAt][when - 1] = 'karo-A-1';
+      const hands = handsWith({ 0: `${low[0].join(' ')} kreuz-D-1`, 1: `${low[1].join(' ')} kreuz-D-2`, 2: `${low[2].join(' ')} herz-9-1`, 3: `${low[3].join(' ')} karo-A-2` });
+      let s = act(start(RULES, hands), { type: 'announce', seat: caller, level: 're-kontra' });
+      s = plays(s, `${low[0][0]} ${low[1][0]} ${low[2][0]} ${low[3][0]}`);
+      s = plays(s, `${low[3][1]} ${low[0][1]} ${low[1][1]} ${low[2][1]}`);
+      expect(s.bonn?.seat).toBe(3);
+      return roundFacts(createReport(autoPlay(s)))!.seats.flatMap((x, i) => (x.fraud ? [i] : []));
+    };
+    expect(fraud(2, 3, 1)).toEqual([3]);
+    expect(fraud(2, 3, 2)).toEqual([3]);
+    expect(fraud(0, 3, 1)).toEqual([]);
+    expect(fraud(2, 2, 1)).toEqual([]);
+  });
+
   it('Familienkrach zählt nach den Parteien zur Zeit des Stichs', () => {
     const hands = handsWith({ 0: 'herz-10-1 karo-9-1 kreuz-D-1 karo-10-1', 1: 'herz-10-2 kreuz-D-2 pik-D-1 karo-9-2', 2: 'karo-B-1 karo-K-1 herz-B-1', 3: 'karo-B-2 karo-K-2 pik-D-2' });
     const rules = { ...RULES, secondDulleBeatsFirst: true };

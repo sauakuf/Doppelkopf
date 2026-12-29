@@ -157,7 +157,10 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
     if (skip-- > 0) continue;
     rounds++;
     // Bei einer Revanche kennt man die Karten schon: Sie zählt nur als gespielte Runde.
-    if (g.rematch) continue;
+    if (g.rematch) {
+      if (avenged(games[games.indexOf(g) - 1], g, me)) bump(s, 'revanche');
+      continue;
+    }
     const f = roundFacts(g.report);
     const mine = f?.seats[seat];
     if (!f || !mine || mine.revoked) {
@@ -179,6 +182,12 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
     if (mine.heldBack) bump(s, 'zurueckgehalten');
     if (mine.dodged) bump(s, 'dodged');
     bump(s, 'partnerDullen', mine.partnerDulles);
+    if (mine.planned) bump(s, 'geplant');
+    if (mine.fraud) bump(s, 'betrug');
+    if (mine.closing >= 5) bump(s, 'kehraus');
+    // Beide Füchse der eigenen Partei verloren: Wer selbst beide hat, hat meistens das Schwein.
+    if (f.seats.reduce((sum, x) => sum + (x.party === mine.party ? 0 : x.foxes), 0) >= 2) bump(s, 'gerupft');
+    if (c.type === 'hochzeit' && c.hochzeiter === seat && c.dissolved) bump(s, 'altar');
     if (mine.karlchenCaught) bump(s, 'hausverbot');
     // Wer schon vorher allein war, ist es nicht erst durch die Pik Dame geworden.
     const alreadyAlone = ((c.type === 'solo' || c.type === 'stille-hochzeit') && c.soloist === seat) || (c.type === 'hochzeit' && c.hochzeiter === seat && c.partner === null && (c.clarifiedAtTrick ?? 99) < (result.bonn?.trick ?? 0));
@@ -214,6 +223,9 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
         }
       }
       if (stolen && !bonn) bump(s, 'armutAufgedeckt');
+      if (mine.tricks === 0) bump(s, 'trittbrett');
+      const couple: number[] = c.type === 'hochzeit' && c.partner !== null ? [c.hochzeiter, c.partner] : [];
+      if (result.bonn && !bonn && couple.includes(seat) && couple.includes(result.bonn.seat)) bump(s, 'rosenkrieg');
       if (c.type === 'hochzeit' && mine.party === 're') bump(s, 'hochzeit');
       if (c.type === 'armut' && c.partner === seat) bump(s, 'samariter');
       raise(s, 'erwidert', mine.replied + 1);
@@ -225,6 +237,7 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
       if (bonn) {
         bump(s, 'bonnVerloren');
         if (stolen) bump(s, 'armutUmsonst');
+        if (c.type === 'solo' && c.kind === 'damen') bump(s, 'damensoloUmsonst');
       }
       if (stolen && c.poor === seat) bump(s, 'armutWeg');
       if (c.type === 'armut' && c.poor === seat && c.partner !== null) bump(s, 'armut');
@@ -261,6 +274,14 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
     }
   }
   finish(s, id, { ...m, n: games.length, stood, done: m.done || finished });
+}
+
+/** Das Spiel davor verloren und die Revanche `g` gewonnen, ohne selbst falsch zu bedienen. */
+function avenged(before: SessionState['games'][number] | undefined, g: SessionState['games'][number], me: number): boolean {
+  const seat = before ? before.seatPlayers.indexOf(me) : -1;
+  if (!before || seat < 0 || wonRound(before.report.result, seat) !== false) return false;
+  const mine = roundFacts(g.report)?.seats[g.seatPlayers.indexOf(me)];
+  return !!mine && mine.won === true && !mine.revoked;
 }
 
 function finish(s: ErfolgeState, id: string, m: PartyMark): void {

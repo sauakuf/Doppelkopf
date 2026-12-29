@@ -238,16 +238,37 @@ const LOOK = {
   froh: (c: string) => <><L d="M-17 4Q-10 -4 -4 4M17 4Q10 -4 4 4" c={PAPER} w={3.5} /><path d="M-11 12Q0 15 11 12Q8 24 0 24Q-8 24 -11 12Z" fill={c} stroke={PAPER} strokeWidth="2.5" strokeLinejoin="round" /></>,
   schreck: (c: string) => <><O x={-10} y={0} r={7} c="#fff" /><O x={10} y={0} r={7} c="#fff" /><O x={-10} y={0} r={2.6} c={INK} /><O x={10} y={0} r={2.6} c={INK} /><ellipse cx="0" cy="17" rx="6" ry="7.5" fill={c} stroke={PAPER} strokeWidth="2.5" /></>,
   streng: () => <><O x={-10} y={1} r={6} c="#fff" /><O x={10} y={1} r={6} c="#fff" /><O x={-8} y={2} r={2.8} c={INK} /><O x={12} y={2} r={2.8} c={INK} /><L d="M-19 -9L-4 -4M19 -9L4 -4" c={PAPER} w={3.5} /><L d="M-8 17Q0 12 8 17" c={PAPER} w={4} /></>,
+  trist: () => <><O x={-10} y={0} r={6} c="#fff" /><O x={10} y={0} r={6} c="#fff" /><O x={-8} y={2} r={2.8} c={INK} /><O x={12} y={2} r={2.8} c={INK} /><L d="M-19 -6L-7 -10M19 -6L7 -10" c={PAPER} w={3} /><L d="M-7 20Q0 13 7 20" c={PAPER} w={4} /></>,
+  frech: (c: string) => <><O x={-10} y={1} r={6} c="#fff" /><O x={10} y={1} r={6} c="#fff" /><O x={-7} y={2} r={2.8} c={INK} /><O x={13} y={2} r={2.8} c={INK} /><L d="M-19 -9L-4 -4M19 -9L4 -4" c={PAPER} w={3.5} /><path d="M-11 12Q2 17 14 9Q11 22 1 22Q-8 21 -11 12Z" fill={c} stroke={PAPER} strokeWidth="2.5" strokeLinejoin="round" /></>,
   cool: () => <><path d="M-21 -5H21V1H17Q15 11 7 10Q2 9 1 1H-1Q-2 9 -7 10Q-15 11 -17 1H-21Z" fill={PAPER} /><L d="M-7 18Q2 21 9 15" c={PAPER} w={4} /></>,
 } as const;
-/** Karte als Figur: Pik Dame mit Krone oder Herz 10. */
-const Figur = ({ x, y, r = 0, s, dame, look }: { x: number; y: number; r?: number; s: number; dame?: boolean; look: keyof typeof LOOK }) => (
+/** Karte als Figur: Pik Dame mit Krone, Herz 10 oder eine andere (`als`). */
+const Figur = ({ x, y, r = 0, s, dame, als, look }: { x: number; y: number; r?: number; s: number; dame?: boolean; als?: readonly [t: string, d: string, c: string]; look: keyof typeof LOOK }) => {
+  const [t, d, c] = als ?? (dame ? ['D', SPADE, INK] : ['10', HEART, '#d0312d']);
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
+      <rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="4" />
+      <Txt x={-21} y={-27} s={23} c={c}>{t}</Txt>
+      <At x={0} y={6} s={0.82}><F d={d} c={c} /></At>
+      {LOOK[look](c === INK ? '#ff5a5f' : INK)}
+      {dame && <Krone />}
+    </g>
+  );
+};
+const Krone = () => <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="4" strokeLinejoin="round" />;
+/** Kreuz Dame als Braut mit Schleier und Blumen im Haar. */
+const Braut = ({ x, y, r = 0, s, look }: { x: number; y: number; r?: number; s: number; look: keyof typeof LOOK }) => (
+  <>
+    <path transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} d="M0 -66C-34 -66 -48 -40 -50 0C-51 30 -60 52 -66 66C-40 74 -28 60 -20 50H20C28 60 40 74 66 66C60 52 51 30 50 0C48 -40 34 -66 0 -66Z" fill="#dfe9f2" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+    <Figur x={x} y={y} r={r} s={s} als={['D', CLUB, INK]} look={look} />
+    <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>{[-24, -8, 8, 24].map((k) => <g key={k}><O x={k} y={-55} r={8.5} c="#ff9fb5" line={INK} w={3} /><O x={k} y={-55} r={3} c="#ffd21f" /></g>)}</g>
+  </>
+);
+/** Rose mit Stiel, Blüte in (0|0), Stiel nach unten. */
+const Rose = ({ x, y, r = 0, s = 1, len }: { x: number; y: number; r?: number; s?: number; len: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
-    <rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="4" />
-    <Txt x={-21} y={-27} s={23} c={dame ? INK : '#d0312d'}>{dame ? 'D' : '10'}</Txt>
-    <At x={0} y={6} s={0.82}><F d={dame ? SPADE : HEART} c={dame ? INK : '#d0312d'} /></At>
-    {LOOK[look](dame ? '#ff5a5f' : INK)}
-    {dame && <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="4" strokeLinejoin="round" />}
+    <L d={`M0 6V${len}`} c={INK} w={8} /><L d={`M0 6V${len}`} c="#3f9a55" w={4.5} /><path d={`M1 ${len * 0.45}Q14 ${len * 0.45 - 14} 21 ${len * 0.45 - 6}Q14 ${len * 0.45 + 6} 1 ${len * 0.45}Z`} fill="#3f9a55" stroke={INK} strokeWidth="2.5" />
+    <path d="M-15 -5Q-17 -20 -5 -17Q0 -26 7 -17Q18 -19 15 -5Q14 11 0 12Q-14 11 -15 -5Z" fill="#d0312d" stroke={INK} strokeWidth="3" strokeLinejoin="round" /><path d="M-7 -4Q0 -13 7 -5Q4 4 -3 1M-14 -4Q-7 8 5 7" fill="none" stroke="#7d1512" strokeWidth="2.5" strokeLinecap="round" />
   </g>
 );
 /** Arme Karte: geflickt, mit leerem Blick. */
@@ -980,6 +1001,129 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <Limb d="M140 152L164 150" c="#d5404c" /><Limb d="M140 166L166 170" c="#d5404c" /><Schuh x={168} y={147} r={-80} c={INK} /><Schuh x={170} y={168} r={-80} c={INK} />
       <g transform="translate(98 158) rotate(-88) scale(0.68)"><rect x="-36" y="-50" width="72" height="100" rx="8" fill="#eadbc6" stroke={INK} strokeWidth="5" /><Txt x={-21} y={-25} s={25}>D</Txt><At x={0} y={8} s={0.82}><F d={SPADE} c={INK} /></At><path d="M-17 -4L-7 6M-7 -4L-17 6M7 -4L17 6M17 -4L7 6M-9 21Q0 12 9 21" fill="none" stroke={PAPER} strokeWidth="4.5" strokeLinecap="round" /></g>
       <g transform="translate(44 164) rotate(-68) scale(0.66)"><path d="M-27 14L-32 -14 -14 0 0 -20 14 0 32 -14 27 14Z" fill={GOLD} stroke={INK} strokeWidth="6" strokeLinejoin="round" /></g>
+    </>
+  ),
+  // Hinten auf der Straßenbahn mitfahren, ohne selbst etwas zu tun.
+  trittbrettfahrer: () => (
+    <>
+      <path d="M0 184H200" stroke="#8b97a3" strokeWidth="6" />
+      <path d="M92 34H206V160H92Q84 160 84 150V46Q84 34 92 34Z" fill="#d0312d" stroke={INK} strokeWidth="4" /><path d="M84 104H206V118H84Z" fill={PAPER} /><path d="M80 26H206V38H80Z" fill="#8f1f1c" stroke={INK} strokeWidth="4" />
+      <rect x="100" y="50" width="34" height="42" rx="4" fill="#bfe6ff" stroke={INK} strokeWidth="3.5" /><rect x="146" y="50" width="34" height="42" rx="4" fill="#bfe6ff" stroke={INK} strokeWidth="3.5" /><path d="M106 84L122 56M152 84L168 56" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+      <O x={118} y={168} r={14} c={INK} /><O x={118} y={168} r={6} c="#8b97a3" /><O x={168} y={168} r={14} c={INK} /><O x={168} y={168} r={6} c="#8b97a3" />
+      <path d="M36 158H92" stroke={INK} strokeWidth="11" strokeLinecap="round" /><path d="M36 158H92" stroke="#8b97a3" strokeWidth="5" strokeLinecap="round" /><path d="M84 58H74V146" fill="none" stroke={INK} strokeWidth="9" strokeLinejoin="round" /><path d="M84 58H74V146" fill="none" stroke={GOLD} strokeWidth="4" strokeLinejoin="round" />
+      <Limb d="M50 124L56 140 52 150" /><Limb d="M34 126L22 140 10 136" /><Schuh x={54} y={148} /><Schuh x={6} y={134} r={70} left />
+      <Limb d="M22 86L8 74 10 54" /><Hand x={10} y={52} />
+      <Figur x={44} y={90} r={-10} s={0.78} als={['9', SPADE, INK]} look="cool" />
+      <Limb d="M66 86L78 92 75 78" /><Hand x={75} y={76} />
+      <path d="M-2 104H12M0 118H10M2 166H22" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" opacity="0.7" />
+    </>
+  ),
+  // Zwei Füchse, denen das Fell ausgerupft wurde.
+  gerupft: () => (
+    <>
+      {([[56, 98, -7], [146, 102, 7]] as const).map(([x, y, r], k) => (
+        <g key={k}>
+          <Limb d={`M${x - 10} ${y + 36}L${x - 2} ${y + 54} ${x - 10} ${y + 70}`} /><Limb d={`M${x + 10} ${y + 36}L${x + 2} ${y + 54} ${x + 10} ${y + 70}`} /><Schuh x={x - 13} y={y + 73} left /><Schuh x={x + 13} y={y + 73} />
+          <path d={k ? 'M174 126Q194 128 190 108Q200 118 196 132Q190 142 172 136Z' : 'M28 122Q8 124 12 104Q2 114 6 128Q12 138 30 132Z'} fill="#f3c9a0" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" /><path d={k ? 'M186 114L190 100 198 114Z' : 'M16 110L12 96 4 110Z'} fill="#e8742a" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+          <g transform={`translate(${x} ${y}) rotate(${r}) scale(0.78)`}><path d="M-34 -42L-38 -78 -8 -50Z" fill="#e8742a" stroke={INK} strokeWidth="4.5" strokeLinejoin="round" /><path d="M34 -42L38 -78 8 -50Z" fill="#f3c9a0" stroke={INK} strokeWidth="4.5" strokeLinejoin="round" /></g>
+          <Figur x={x} y={y} r={r} s={0.78} als={['A', DIAMOND, '#d0312d']} look={k ? 'schreck' : 'trist'} />
+          <Limb d={`M${x - 26} ${y + 4}L${x - 20} ${y + 26} ${x + 2} ${y + 24}`} /><Limb d={`M${x + 26} ${y + 4}L${x + 20} ${y + 30} ${x - 2} ${y + 32}`} /><Hand x={x + 4} y={y + 23} /><Hand x={x - 4} y={y + 33} />
+        </g>
+      ))}
+      {([[100, 40, 20], [84, 22, -30], [122, 20, 50], [100, 148, 70], [100, 88, -15], [102, 178, 95]] as const).map(([x, y, r]) => <path key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${r})`} d="M-9 6Q-8 -6 -4 -10L-1 -4 4 -12 5 -4 10 -7Q9 4 2 8Q-4 10 -9 6Z" fill="#e8742a" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />)}
+      <path d="M20 88l-6 4 6 5M94 116l-5 4 5 5M108 116l5 4 -5 5M182 88l6 4 -6 5" fill="none" stroke="#bfe6ff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  // Mit Teufelshörnern und Rieseneis auf dem Verlierer.
+  rache: () => (
+    <>
+      <Beaten x={82} y={164} r={-86} d={SPADE} c={INK} t="K" />
+      <path d="M50 122C20 132 14 108 26 96" fill="none" stroke={INK} strokeWidth="9" strokeLinecap="round" /><path d="M50 122C20 132 14 108 26 96" fill="none" stroke="#d5404c" strokeWidth="5" strokeLinecap="round" /><path d="M14 98L30 80 38 102Z" fill="#d5404c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <Limb d="M66 122L62 142" /><Limb d="M88 122L96 142" /><Schuh x={58} y={142} left /><Schuh x={100} y={142} />
+      <g transform="translate(76 86) rotate(-4) scale(0.88)"><path d="M-30 -46Q-42 -62 -30 -80Q-26 -64 -10 -50ZM30 -46Q42 -62 30 -80Q26 -64 10 -50Z" fill="#d5404c" stroke={INK} strokeWidth="4" strokeLinejoin="round" /></g>
+      <Limb d="M48 90L34 102 46 116" /><Hand x={47} y={117} />
+      <Figur x={76} y={86} r={-4} s={0.88} look="frech" />
+      <path d="M130 90L150 154 170 90Z" fill="#e0a458" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M138 96L158 128M150 94L163 114M162 96L142 128M150 94L137 114" stroke="#a8642a" strokeWidth="3" />
+      <O x={134} y={78} r={19} c="#ff9fb5" line={INK} w={4} /><O x={167} y={78} r={19} c="#8a4f1a" line={INK} w={4} /><O x={150} y={50} r={20} c="#fff3c9" line={INK} w={4} /><path d="M126 72l5 -5M142 42l5 -5M160 72l5 -5" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" /><O x={150} y={24} r={8} c="#d0312d" line={INK} w={3.5} /><path d="M151 17Q154 6 164 6" fill="none" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
+      <Limb d="M106 90L118 116 140 122" /><Hand x={143} y={122} />
+    </>
+  ),
+  // Fünf Stiche auf einmal hinausgefegt.
+  kehraus: () => (
+    <>
+      <Limb d="M54 126L42 148 40 170" /><Limb d="M76 126L88 146 84 170" /><Schuh x={36} y={174} left /><Schuh x={88} y={174} />
+      <Figur x={64} y={86} r={8} s={0.88} look="froh" />
+      <g transform="translate(80 113) rotate(-50) scale(0.95)"><rect x="-4" y="-16" width="8" height="86" rx="4" fill="#c98f4e" stroke={INK} strokeWidth="3" /><path d="M-13 68H13L23 102Q0 110 -23 102Z" fill="#ffd21f" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" /><path d="M-13 76H13" stroke="#d0312d" strokeWidth="5" /><path d="M-9 84L-13 102M0 84V104M9 84L13 102" stroke="#b9780f" strokeWidth="3" strokeLinecap="round" /></g>
+      <Limb d="M36 98L48 124 78 114" /><Hand x={81} y={114} /><Limb d="M94 92L114 106 106 130" /><Hand x={104} y={133} />
+      <FaceCard x={172} y={150} r={28} s={0.4} d={HEART} c="#d0312d" t="K" /><FaceCard x={184} y={108} r={-18} s={0.4} d={SPADE} c={INK} t="A" /><FaceCard x={150} y={94} r={14} s={0.4} d={DIAMOND} c="#d0312d" t="9" /><FaceCard x={176} y={62} r={36} s={0.4} d={CLUB} c={INK} t="10" /><FaceCard x={138} y={50} r={-24} s={0.4} d={HEART} c="#d0312d" t="B" />
+      <path d="M140 178Q134 166 146 164Q148 152 160 158Q172 170 166 180Z" fill="#c9bda8" stroke={INK} strokeWidth="3" strokeLinejoin="round" opacity="0.9" />
+      <path d="M150 128Q144 122 146 114M160 78Q152 74 154 66M126 74Q118 78 114 72" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity="0.7" />
+    </>
+  ),
+  // Die Krone rutscht, und der Kalender zeigt schon den nächsten Tag.
+  koenigin: () => (
+    <>
+      <Limb d="M64 126L58 170" c="#d5404c" /><Limb d="M84 126L90 170" c="#d5404c" /><Schuh x={54} y={174} left c={INK} /><Schuh x={94} y={174} c={INK} />
+      <Limb d="M46 90L30 104 36 122" /><Hand x={36} y={123} />
+      <Figur x={74} y={86} s={0.88} als={['D', SPADE, INK]} look="trist" />
+      <g transform="translate(103 34) rotate(38) scale(0.8)"><g transform="translate(0 62)"><Krone /></g></g><path d="M62 34Q66 22 78 18" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity="0.7" />
+      <rect x="124" y="70" width="66" height="78" rx="6" fill="#fff" stroke={INK} strokeWidth="4" /><path d="M124 92V76Q124 70 130 70H184Q190 70 190 76V92Z" fill="#d0312d" stroke={INK} strokeWidth="4" /><path d="M140 62V78M174 62V78" stroke={INK} strokeWidth="6" strokeLinecap="round" /><Txt x={157} y={136} s={44}>2</Txt>
+      <g transform="translate(142 166) rotate(-16)"><path d="M-24 -22H24V14Q10 22 -4 16T-24 18Z" fill="#fff" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" /><path d="M-24 -22H24V-12H-24Z" fill="#d0312d" stroke={INK} strokeWidth="3" /><Txt x={0} y={12} s={25}>1</Txt></g>
+      <Limb d="M104 90L112 102 124 100" /><Hand x={124} y={101} /><Drop x={54} y={104} r={5} />
+    </>
+  ),
+  // Das Hochzeitspaar ficht mit Rosen.
+  rosenkrieg: () => (
+    <>
+      <Limb d="M36 136L28 172" /><Limb d="M56 136L64 172" /><Schuh x={24} y={175} left c="#fff" /><Schuh x={68} y={175} c="#fff" />
+      <Limb d="M146 134L138 172" c="#d5404c" /><Limb d="M164 134L172 172" c="#d5404c" /><Schuh x={134} y={175} left c={INK} /><Schuh x={176} y={175} c={INK} />
+      <Braut x={46} y={102} r={-5} s={0.72} look="streng" />
+      <Limb d="M180 100L192 114 182 128" /><Hand x={181} y={129} />
+      <Figur x={154} y={100} r={6} s={0.76} dame look="streng" />
+      <Rose x={120} y={26} r={32} len={80} /><Rose x={80} y={26} r={-32} len={80} />
+      <Limb d="M70 104L80 108 80 98" /><Hand x={80} y={92} /><Limb d="M130 104L120 108 120 98" /><Hand x={120} y={92} />
+      <path d="M100 40V28M88 46L80 40M112 46L120 40" stroke="#ffd21f" strokeWidth="5" strokeLinecap="round" />
+      <path d="M92 142C84 130 68 138 74 152C78 162 90 166 96 174L92 162 99 154 91 148Z" fill="#ff5a5f" stroke={INK} strokeWidth="3" strokeLinejoin="round" /><path d="M106 142C114 130 130 138 124 152C120 162 108 166 102 174L100 162 107 154 99 148Z" fill="#ff5a5f" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+    </>
+  ),
+  // Die Braut allein unter dem Bogen, hinten läuft die Pik Dame davon.
+  altar: () => (
+    <>
+      <path d="M22 178V84Q22 14 84 14Q146 14 146 84V178H132V84Q132 28 84 28Q36 28 36 84V178Z" fill="#fff" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      {([[29, 130], [29, 96], [38, 58], [60, 30], [84, 20], [108, 30], [130, 58], [139, 96], [139, 130]] as const).map(([x, y], k) => <g key={k}><O x={x} y={y} r={8.5} c={k % 2 ? '#ff9fb5' : '#d0312d'} line={INK} w={3} /><O x={x} y={y} r={2.8} c="#ffd21f" /></g>)}
+      <path d="M12 178H156" stroke={INK} strokeWidth="6" strokeLinecap="round" />
+      <Limb d="M76 144L74 170" /><Limb d="M94 144L96 170" /><Schuh x={71} y={172} left c="#fff" /><Schuh x={99} y={172} c="#fff" />
+      <Braut x={84} y={102} s={0.76} look="trist" />
+      <Rose x={70} y={160} r={-150} s={0.62} len={42} /><Rose x={100} y={160} r={150} s={0.62} len={42} /><Limb d="M58 112L60 134 78 140" /><Limb d="M110 112L108 134 92 140" /><Hand x={80} y={140} /><Hand x={90} y={140} />
+      <Drop x={72} y={112} r={5} />
+      <Limb d="M174 140L166 156 152 158" c="#d5404c" /><Limb d="M184 140L192 152 188 170" c="#d5404c" /><Schuh x={149} y={156} r={70} left c={INK} /><Schuh x={191} y={172} c={INK} />
+      <Limb d="M162 116L152 124 156 134" /><Figur x={178} y={118} r={10} s={0.5} dame look="cool" /><Hand x={156} y={135} />
+    </>
+  ),
+  // Maskiert dem Partner die Hand geben und hinter dem Rücken seinen Fuchs mitnehmen.
+  betrug: () => (
+    <>
+      <Limb d="M150 134L144 170" /><Limb d="M168 134L174 170" /><Schuh x={140} y={174} left /><Schuh x={178} y={174} />
+      <Limb d="M78 126L72 170" c="#d5404c" /><Limb d="M98 126L104 170" c="#d5404c" /><Schuh x={68} y={174} left c={INK} /><Schuh x={108} y={174} c={INK} />
+      <g transform="translate(30 104) rotate(-14) scale(0.52)"><path d="M-34 -42L-38 -80 -8 -50ZM34 -42L38 -80 8 -50Z" fill="#e8742a" stroke={INK} strokeWidth="6" strokeLinejoin="round" /></g><Figur x={30} y={104} r={-14} s={0.52} als={['A', DIAMOND, '#d0312d']} look="schreck" />
+      <path d="M8 116Q30 106 54 114Q66 150 48 164Q26 172 8 160Q-4 142 8 116Z" fill="#b06a2a" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M10 120Q30 111 53 119" fill="none" stroke="#6b3a10" strokeWidth="4" strokeLinecap="round" /><path d="M2 146Q-14 150 -8 132Q-16 142 -12 154Q-6 162 6 158Z" fill="#e8742a" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <Limb d="M62 94L48 100 52 114" /><Hand x={52} y={116} />
+      <Figur x={90} y={86} r={3} s={0.88} dame look="frech" />
+      <g transform="translate(90 86) rotate(3) scale(0.88)"><path d="M-34 -9Q-17 -15 0 -7Q17 -15 34 -9V6Q18 16 5 6Q0 2 -5 6Q-18 16 -34 6Z" fill="#59616d" stroke={PAPER} strokeWidth="2.5" strokeLinejoin="round" /><O x={-12} y={0} r={6} c="#fff" /><O x={13} y={0} r={6} c="#fff" /><O x={-15} y={1} r={3} c={INK} /><O x={10} y={1} r={3} c={INK} /></g>
+      <Limb d="M186 102L196 116 186 128" /><Hand x={186} y={129} />
+      <Figur x={160} y={100} r={4} s={0.76} look="froh" />
+      <Limb d="M118 98L126 110 132 112" /><Limb d="M136 100L130 108 128 112" /><Hand x={130} y={113} />
+    </>
+  ),
+  // Der lange Arm legt die zweite Pik Dame an ihren Platz.
+  geplant: () => (
+    <>
+      <g transform="translate(140 62) rotate(5)"><rect x="-44" y="-44" width="96" height="80" rx="4" fill="#2f6fb0" stroke={INK} strokeWidth="4" /><path d="M-44 -24H52M-44 -4H52M-44 16H52M-24 -44V36M-4 -44V36M16 -44V36M36 -44V36" stroke="#6da3d8" strokeWidth="1.5" /><Txt x={-28} y={-20} s={20} c="#fff">1.</Txt><Txt x={-28} y={6} s={20} c="#fff">2.</Txt><At x={-4} y={-27} s={0.24}><F d={SPADE} c="#fff" /></At><At x={-4} y={-1} s={0.24}><F d={SPADE} c="#fff" /></At><path d="M12 -1H28M22 -7L29 -1 22 5" fill="none" stroke="#ffd21f" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /><Txt x={4} y={30} s={17} c="#ffd21f">BONN</Txt></g>
+      <Limb d="M40 128L34 170" c="#d5404c" /><Limb d="M60 128L66 170" c="#d5404c" /><Schuh x={30} y={174} left c={INK} /><Schuh x={70} y={174} c={INK} />
+      <Limb d="M22 94L8 108 18 124" /><Hand x={19} y={125} />
+      <Figur x={50} y={90} r={-4} s={0.84} dame look="frech" />
+      <FaceCard x={124} y={158} r={-12} s={0.46} d={SPADE} c={INK} t="D" /><FaceCard x={158} y={156} r={10} s={0.46} d={SPADE} c={INK} t="D" />
+      <Limb d="M78 92C100 92 86 128 108 124C132 120 112 98 138 100C166 102 200 104 192 128C188 140 180 142 172 146" /><Hand x={170} y={147} />
     </>
   ),
   gottgleich: () => (
