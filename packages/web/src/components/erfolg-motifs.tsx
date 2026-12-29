@@ -1031,7 +1031,6 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
         </g>
       ))}
       {([[100, 40, 20], [84, 22, -30], [122, 20, 50], [100, 148, 70], [100, 88, -15], [102, 178, 95]] as const).map(([x, y, r]) => <path key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${r})`} d="M-9 6Q-8 -6 -4 -10L-1 -4 4 -12 5 -4 10 -7Q9 4 2 8Q-4 10 -9 6Z" fill="#e8742a" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />)}
-      <path d="M20 88l-6 4 6 5M94 116l-5 4 5 5M108 116l5 4 -5 5M182 88l6 4 -6 5" fill="none" stroke="#bfe6ff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
   // Mit Teufelshörnern und Rieseneis auf dem Verlierer.
