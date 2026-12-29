@@ -1,6 +1,7 @@
 /** Dialog „Neues Spiel“: Tischgröße, Runden, Computergegner und Regeln. */
 import { useState } from 'react';
 import { BOT_LEVELS, BOT_STYLES } from '@doppelkopf/engine';
+import { useBroad } from '../hooks';
 import { loadArchive } from '../persist';
 import { formatPoints } from '../points';
 import { ruleErrors } from '../rules';
@@ -16,9 +17,18 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
   const [choice, setChoice] = useState(loadChoice);
   const bots = choice.seats - 1;
   const [archive] = useState(loadArchive);
+  // Am Computer stehen Tisch, Computergegner und Regeln nebeneinander.
+  const broad = useBroad();
+  const winChance = (
+    <Check checked={(choice.rules.winChancePlayers ?? []).includes(0)} hint="geschätzt nur aus den eigenen Karten" onChange={(on) => setChoice({ ...choice, rules: { ...choice.rules, winChancePlayers: on ? [0] : [] } })}>
+      Bei der Solowahl meine Gewinnchance zeigen
+    </Check>
+  );
+  const ends = <p className="small">Das laufende Spiel wird dabei beendet. Gespeichert wird automatisch.</p>;
   return (
-    <Dialog title="Neues Spiel" onClose={onCancel}>
+    <Dialog title="Neues Spiel" wide={broad && 'broad'} onClose={onCancel}>
       <form
+        className="new-game"
         onSubmit={(e) => {
           e.preventDefault();
           writeJson(SETUP_KEY, choice);
@@ -26,21 +36,26 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
         }}
       >
         <p>Du spielst gegen Computergegner. In jeder Runde wird einmal gegeben.</p>
-        <SeatsField seats={choice.seats} onChange={(seats) => setChoice({ ...choice, seats, levels: spreadCommon(choice.levels, bots), styles: spreadCommon(choice.styles, bots) })} />
-        <RoundsField value={choice.rounds} seats={choice.seats} onChange={(rounds) => setChoice({ ...choice, rounds })} />
-        <h3 className="sub">Computergegner</h3>
-        <BotPicks
-          names={Array.from({ length: bots }, (_, i) => `Computer ${i + 1}`)}
-          level={{ values: choice.levels, options: labelled(BOT_LEVELS, LEVEL_LABEL), onChange: (levels) => setChoice({ ...choice, levels }) }}
-          style={{ values: choice.styles, options: labelled(BOT_STYLES, STYLE_LABEL), onChange: (styles) => setChoice({ ...choice, styles }) }}
-        />
-        <LevelHelp />
-        <h3 className="sub">Regeln</h3>
-        <RulesEditor rules={choice.rules} onChange={(rules) => setChoice({ ...choice, rules })} />
-        <Check checked={(choice.rules.winChancePlayers ?? []).includes(0)} hint="geschätzt nur aus den eigenen Karten" onChange={(on) => setChoice({ ...choice, rules: { ...choice.rules, winChancePlayers: on ? [0] : [] } })}>
-          Bei der Solowahl meine Gewinnchance zeigen
-        </Check>
-        <p className="small">Das laufende Spiel wird dabei beendet. Gespeichert wird automatisch.</p>
+        <section>
+          {broad && <h3 className="sub">Tisch</h3>}
+          <SeatsField seats={choice.seats} onChange={(seats) => setChoice({ ...choice, seats, levels: spreadCommon(choice.levels, bots), styles: spreadCommon(choice.styles, bots) })} />
+          <RoundsField value={choice.rounds} seats={choice.seats} onChange={(rounds) => setChoice({ ...choice, rounds })} />
+        </section>
+        <section>
+          <h3 className="sub">Computergegner</h3>
+          <BotPicks
+            names={Array.from({ length: bots }, (_, i) => `Computer ${i + 1}`)}
+            level={{ values: choice.levels, options: labelled(BOT_LEVELS, LEVEL_LABEL), onChange: (levels) => setChoice({ ...choice, levels }) }}
+            style={{ values: choice.styles, options: labelled(BOT_STYLES, STYLE_LABEL), onChange: (styles) => setChoice({ ...choice, styles }) }}
+          />
+          <LevelHelp />
+        </section>
+        <h3 className="sub rules-head">Regeln</h3>
+        <RulesEditor rules={choice.rules} onChange={(rules) => setChoice({ ...choice, rules })}>
+          {broad && winChance}
+        </RulesEditor>
+        {!broad && winChance}
+        {!broad && ends}
         {archive.length > 0 && (
           <details>
             <summary>Frühere Spiele ({archive.length})</summary>
@@ -59,6 +74,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
           </details>
         )}
         <div className="row end sticky-foot">
+          {broad && ends}
           <button type="button" onClick={onCancel}>
             Abbrechen
           </button>
