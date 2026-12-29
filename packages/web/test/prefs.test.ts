@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PREFS, THEMES, sanitizePrefs } from '../src/prefs';
+import { EMOJIS, EMOJI_MAX, toggleEmoji } from '../src/emojis';
 import { DEFAULT_NORMAL_ORDER } from '../src/sort';
 
 describe('Einstellungen', () => {
@@ -54,5 +55,27 @@ describe('Tastatur: Tab-Stopps der Hand', () => {
   it('Standard ist ein Tab-Stopp für die ganze Hand, die alte Art bleibt einstellbar', () => {
     expect(sanitizePrefs({}).tabEachCard).toBe(false);
     expect(sanitizePrefs({ tabEachCard: true }).tabEachCard).toBe(true);
+  });
+});
+
+describe('Emojis am Online-Tisch', () => {
+  it('Standard enthält auch das Gesicht auf dem Knopf, alle stehen in der erlaubten Liste', () => {
+    expect(DEFAULT_PREFS.emojis).toContain('🙂');
+    expect(DEFAULT_PREFS.emojis.every((e) => EMOJIS.includes(e))).toBe(true);
+    expect(new Set(EMOJIS).size).toBe(EMOJIS.length);
+  });
+
+  it('gespeicherte Auswahl: nur erlaubte, jedes einmal, höchstens 16, nie leer', () => {
+    expect(sanitizePrefs({ emojis: ['🍺', 'x', '🙂', '🍺', 3] }).emojis).toEqual(['🍺', '🙂']);
+    expect(sanitizePrefs({ emojis: EMOJIS }).emojis).toHaveLength(EMOJI_MAX);
+    for (const emojis of [[], ['x'], 'x', null]) expect(sanitizePrefs({ emojis }).emojis).toEqual(DEFAULT_PREFS.emojis);
+  });
+
+  it('An- und Abwählen: Neue ans Ende, das letzte bleibt, bei 16 ist Schluss', () => {
+    expect(toggleEmoji(['🙂', '👍'], '🍺')).toEqual(['🙂', '👍', '🍺']);
+    expect(toggleEmoji(['🙂', '👍'], '🙂')).toEqual(['👍']);
+    expect(toggleEmoji(['👍'], '👍')).toEqual(['👍']);
+    const full = EMOJIS.slice(0, EMOJI_MAX);
+    expect(toggleEmoji(full, EMOJIS[EMOJI_MAX]!)).toEqual(full);
   });
 });

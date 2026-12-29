@@ -4,6 +4,7 @@ import { type Prefs, ARMUT_BACKS, AUTO_PLAY_MAX, AUTO_PLAY_MIN, COLOR_PROFILES, 
 import { REMINDER_SOUNDS, playReminderSound } from '../notify';
 import { RARITIES, RARITY_LABEL } from '../erfolge';
 import { playErfolgSound } from '../erfolge-sound';
+import { DEFAULT_EMOJIS, EMOJIS, EMOJI_MAX, toggleEmoji } from '../emojis';
 import { CARD_BACKS, backOf } from '../card-backs';
 import { SIDE_SORTS } from '../sort';
 import { BASE, faceSrc } from '../table-info';
@@ -460,6 +461,36 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
             ))}
           </div>
           {check('announceNextOnly', 'Nur die nächste Stufe zeigen (erst „Re“ oder „Kontra“, danach „keine 90“ und so weiter)')}
+        </>
+      ),
+    },
+    {
+      id: 'emojis',
+      group: 'bedienung',
+      title: 'Emojis am Online-Tisch',
+      keys: 'emoji emote emotes smiley smileys gesicht reaktion schicken senden menue auswaehlen eigene mitspieler',
+      body: (
+        <>
+          <p className="small">Tippe an, was in deinem Menü stehen soll ({prefs.emojis.length} von höchstens {EMOJI_MAX}). Neue kommen ans Ende.</p>
+          <div className="emoji-choice" role="group" aria-label="Emojis zur Auswahl">
+            {EMOJIS.map((e) => {
+              const on = prefs.emojis.includes(e);
+              return (
+                <button key={e} aria-pressed={on} disabled={on ? prefs.emojis.length === 1 : prefs.emojis.length >= EMOJI_MAX} onClick={() => update({ emojis: toggleEmoji(prefs.emojis, e) })}>
+                  {e}
+                </button>
+              );
+            })}
+          </div>
+          <p className="small">So steht es im Menü:</p>
+          <div className="emoji-menu-demo" role="img" aria-label={`Dein Menü: ${prefs.emojis.join(' ')}`}>
+            {prefs.emojis.map((e) => (
+              <span key={e}>{e}</span>
+            ))}
+          </div>
+          <button disabled={prefs.emojis.join() === DEFAULT_EMOJIS.join()} onClick={() => update({ emojis: DEFAULT_EMOJIS })}>
+            Standard-Emojis
+          </button>
         </>
       ),
     },
