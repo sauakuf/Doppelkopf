@@ -49,6 +49,9 @@ dort Knöpfe zu Spielwechsel, Blatt des Tages, Online, gespeicherten Blättern, 
 **Töne je Ereignis** (`SOUND_EVENTS` in `src/notify.ts`): Du bist dran, Karte gelegt, Stich für dich oder andere, Spielende, Warteraum und Ansagen,
 jeweils mit eigenem Ton oder „aus“. Jeder Tisch meldet seinen Stand an `useTableSounds`. Alles außer Ansagen und Warteraum ist zunächst aus.
 
+**Emojis am Online-Tisch** (`src/emojis.ts`, Einstellung `emojis`): Jeder wählt 1 bis 16 aus der Liste `EMOJIS` für sein Menü. Der Tisch
+verschickt nur Emojis aus dieser Liste; neue kommen erst an, wenn auch der Server die neue Version hat.
+
 **Re und Kontra am Namen** (`PartyMark.tsx`, Einstellung `partyStyle`): farbiges Namensschild (Standard) oder rundes Siegel. Ausgefüllt heißt angesagt,
 umrandet nicht angesagt; solange die Partei offen ist, steht nur der Name da. Wer am Zug ist, leuchtet in der Farbe der Partei, in Sonnengelb oder einer eigenen Farbe (`turnColor`). Absagen hängen als Mini-Siegel am Siegel, mit `partyCall` (Standard aus) auch „Re“ und „Kontra“ selbst. Von mehreren Absagen steht nur die höchste am Namen, alle stehen in der Liste „Ansagen“.
 

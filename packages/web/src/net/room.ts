@@ -3,7 +3,8 @@ import { type Figure, cleanFigure } from '../figure';
 import type { OnlineSetup } from '../table-logic';
 import type { TableView } from './redact';
 import type { Link } from './transport';
-import { type BotVote, EXTRA_SEAT, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type TurnierTag, type WatchInfo, CARD_GAMES, QUICK_EMOJIS, type ToClient, type ToHost, cleanChat } from './protocol';
+import { EMOJIS } from '../emojis';
+import { type BotVote, EXTRA_SEAT, type CardGame, type ChatMsg, type JoinInfo, type JoinVote, type LevelVote, type Look, type TurnierTag, type WatchInfo, CARD_GAMES, type ToClient, type ToHost, cleanChat } from './protocol';
 import type { PushKind } from './push-texts';
 import type { SeatInfo } from './take-over';
 import { NOT_HERE_TEXT, type TurnierTisch } from './turnier-table';
@@ -1231,7 +1232,7 @@ export class HostRoom {
 
   /** Schnell-Emoji an alle (höchstens eins pro Sekunde und Teilnehmer, nur aus der festen Liste). */
   emoji(player: number, e: string, now = Date.now()) {
-    if (!(QUICK_EMOJIS as readonly string[]).includes(e)) return;
+    if (!EMOJIS.includes(e)) return;
     if (now - (this.lastEmoji.get(player) ?? 0) < 1000) return;
     this.lastEmoji.set(player, now);
     this.broadcast({ t: 'emoji', player, e });

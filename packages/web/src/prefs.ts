@@ -5,6 +5,7 @@ import { DEFAULT_NORMAL_ORDER, type FaceId, SIDE_SORTS, type SideSort, normalize
 import { dropOwn, takeOwn, useOwnLook } from './look';
 import { useAtTable } from './at-table';
 import { ANNOUNCE_STYLES, type AnnounceStyle, DEFAULT_SOUNDS, REMINDER_SOUNDS, type EventSounds, cleanSounds } from './notify';
+import { DEFAULT_EMOJIS, cleanEmojis } from './emojis';
 import { savedStore } from './storage';
 import { type Theme, THEMES } from './themes';
 
@@ -106,6 +107,8 @@ export interface Prefs {
   speechWait: boolean;
   /** Tastatur: Tab springt jede Handkarte einzeln an (sonst ein Tab-Stopp für die ganze Hand, Karten mit Pfeilen). */
   tabEachCard: boolean;
+  /** Schnell-Emojis im Menü am Online-Tisch, in dieser Reihenfolge (emojis.ts). */
+  emojis: readonly string[];
 }
 
 export type ColorProfile = 'standard' | 'kontrast' | 'farbenblind';
@@ -160,7 +163,7 @@ export const HAND_LAYOUTS: readonly { id: HandLayout; name: string; text: string
 /** Wählbare Wartezeiten vor der Abrechnung (Sekunden). */
 export const REPORT_DELAYS: readonly number[] = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export const DEFAULT_PREFS: Prefs = { theme: 'leinen', tableTheme: true, showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, blockAnnounce: true, reportDelaySec: 5, reportChat: false, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', partyCall: false, armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, autoPlay: false, autoPlaySec: [3, 17], vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false };
+export const DEFAULT_PREFS: Prefs = { theme: 'leinen', tableTheme: true, showTricks: true, showEyes: true, showTotals: true, highlightHighest: true, animate: true, announceMode: 'klappe', announceNextOnly: true, blockSeconds: 2, blockAnnounce: true, reportDelaySec: 5, reportChat: false, notifyVisual: true, notifySound: true, announceSound: 'tonfolge', sounds: DEFAULT_SOUNDS, erfolgSound: true, normalOrder: [...DEFAULT_NORMAL_ORDER], sideSort: 'farbe', remindDeclareSec: 60, remindPlaySec: 30, reminderSound: 'gong', handLayout: 'gross', tableLayout: 'standard', partyStyle: 'schild', partyCall: false, armutBack: 'reiter', turnColor: 'partei', turnCustom: '#8b4fd0', confirmPlay: false, autoPlay: false, autoPlaySec: [3, 17], vibrate: true, fourColor: false, cardBack: 'ornament', tips: false, tipsProfi: true, revokeLock: true, colorProfile: 'standard', suitMarks: false, textScale: 100, speech: false, speechCards: true, speechRate: 1, speechVoice: '', speechWait: true, tabEachCard: false, emojis: DEFAULT_EMOJIS };
 
 const KEY = 'doppelkopf.prefs.v1';
 
@@ -236,6 +239,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     speechVoice: typeof r.speechVoice === 'string' ? r.speechVoice.slice(0, 200) : d.speechVoice,
     speechWait: bool('speechWait'),
     tabEachCard: bool('tabEachCard'),
+    emojis: cleanEmojis(r.emojis),
   };
 }
 
