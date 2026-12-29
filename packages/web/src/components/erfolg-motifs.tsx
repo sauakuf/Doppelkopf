@@ -468,12 +468,75 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
 );
 
 const TUFT = 'M-9 6Q-8 -6 -4 -10L-1 -4 4 -12 5 -4 10 -7Q9 4 2 8Q-4 10 -9 6Z';
-/** Fellbüschel, die bei „Gerupft“ statt der Funken um das Abzeichen fliegen. */
-export const Tufts = ({ at, c }: { at: readonly (readonly [x: number, y: number, r: number])[]; c: string }) => (
-  <>
-    {at.map(([x, y, r], i) => <path key={i} d={TUFT} transform={`translate(${x} ${y}) rotate(${i * 67 - 30}) scale(${0.45 + r / 20})`} fill={c} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />)}
-  </>
-);
+/** Kleines Teil mit dunklem Rand, etwa 20 breit und um den Nullpunkt gezeichnet. */
+const Bit = ({ d, c }: { d: string; c: string }) => <path d={d} fill={c} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />;
+const HERZ = 'M0 9C-4 3 -11 1 -10 -4C-9 -10 -2 -10 0 -5C2 -10 9 -10 10 -4C11 1 4 3 0 9Z';
+const BLITZ = 'M5 -14L-10 3H-2L-6 14 10 -4H2Z';
+const Muenze = () => <><circle r="9" fill={GOLD} stroke={INK} strokeWidth="2.5" /><circle r="5" fill="none" stroke={DARK_GOLD} strokeWidth="1.8" /></>;
+const Glut = () => <><Bit d="M0 -12C1 -5 8 -3 7 4C6 13 -6 13 -7 4C-7 0 -4 -1 -4 -5C-2 -4 0 -7 0 -12Z" c="#f0641e" /><path d="M0 0C4 4 3 8 0 8C-3 8 -4 4 0 0Z" fill="#ffd84a" /></>;
+const Tropfen = () => <><Bit d="M0 -12C5 -4 8 0 8 4A8 8 0 0 1 -8 4C-8 0 -5 -4 0 -12Z" c="#8fd0fa" /><path d="M-4 4A4 4 0 0 0 0 8" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" /></>;
+const Note = () => <><path d="M-4 7V-10L8 -13V4" fill="none" stroke={PAPER} strokeWidth="3" strokeLinejoin="round" /><ellipse cx="-7" cy="8" rx="4.6" ry="3.6" fill={PAPER} /><ellipse cx="5" cy="5" rx="4.6" ry="3.6" fill={PAPER} /></>;
+const Pfote = () => <g fill={PAPER}><path d="M0 -1C5 -1 8 4 7 8C5 11 2 8 0 8C-2 8 -5 11 -7 8C-8 4 -5 -1 0 -1Z" /><ellipse cx="-8" cy="-2" rx="2.6" ry="3.6" /><ellipse cx="-3" cy="-7" rx="2.6" ry="3.8" /><ellipse cx="3" cy="-7" rx="2.6" ry="3.8" /><ellipse cx="8" cy="-2" rx="2.6" ry="3.6" /></g>;
+const Laub = () => <><Bit d="M0 -12L3 -6 9 -8 7 -1 11 3 4 5 0 9 -4 5 -11 3 -7 -1 -9 -8 -3 -6Z" c="#f08a34" /><path d="M0 -5V13" stroke={INK} strokeWidth="2" strokeLinecap="round" /></>;
+
+/**
+ * Was statt der Funken um ein Abzeichen fliegt, ab „episch“. `up`: bleibt fast aufrecht. Alle anderen behalten die Funken.
+ */
+const FLYING: Readonly<Record<string, readonly [shapes: readonly ReactNode[], up?: boolean]>> = {
+  gerupft: [[<Bit d={TUFT} c="#e8742a" />]],
+  rosenkrieg: [[<><Bit d="M0 10C-10 6 -11 -5 -5 -10C-2 -8 2 -8 5 -10C11 -5 10 6 0 10Z" c="#f0525a" /><path d="M0 7C-1 2 -1 -1 0 -4" fill="none" stroke="#8c1a1c" strokeWidth="2" strokeLinecap="round" /></>]],
+  hochzeit: [[<Bit d={HERZ} c="#e8505b" />], true],
+  altar: [[<><Bit d={HERZ} c="#e8505b" /><path d="M0 -6L-3 -2 3 1 0 8" fill="none" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" /></>], true],
+  treibjagd: [[<Laub />]],
+  jaeger: [[<Laub />]],
+  gans: [[<><Bit d="M-11 10C-10 -2 -2 -11 11 -11C11 1 3 9 -7 7Z" c="#fff" /><path d="M-11 10L5 -5" stroke={INK} strokeWidth="2" strokeLinecap="round" /></>]],
+  lauf: [[<Glut />], true],
+  phoenix: [[<Glut />], true],
+  blasphemie: [[<Glut />], true],
+  'stille-wasser': [[<Tropfen />], true],
+  'begossener-pudel': [[<Tropfen />], true],
+  solist: [[<Note />], true],
+  ouvertuere: [[<Note />], true],
+  wildsau: [[<Bit d="M-10 1C-10 -6 -4 -5 -2 -9C2 -13 6 -8 6 -5C12 -4 12 3 7 4C6 10 -1 11 -3 7C-7 8 -10 5 -10 1Z" c="#b57f4c" />]],
+  spielverderber: [[<Bit d="M-9 3L-5 -8 5 -9 10 1 3 9 -6 8Z" c="#aab0b8" />]],
+  zahltag: [[<Muenze />]],
+  spesen: [[<Muenze />]],
+  spendenaffaere: [[<><Bit d="M-13 -7H13V7H-13Z" c="#8fc48a" /><circle r="4" fill="#3f7d46" /></>]],
+  'hoch-gepokert': [[<><circle r="10" fill="#d0312d" stroke={INK} strokeWidth="2.5" /><circle r="7" fill="none" stroke="#fff" strokeWidth="3.6" strokeDasharray="3.66 3.67" /></>]],
+  undercover: [[<path d="M-5 -6C-5 -13 6 -13 6 -6C6 -1 0 -1 0 4M0 10V10.2" fill="none" stroke={PAPER} strokeWidth="4" strokeLinecap="round" />], true],
+  dodged: [[<><Bit d="M-11 -5H1C7 -5 11 -2 12 0C11 2 7 5 1 5H-11Z" c={GOLD} /><path d="M1 -5V5" stroke={INK} strokeWidth="2" /></>]],
+  koalitionsbruch: [[<><Bit d="M-9 -8H8L5 -4 9 0 5 4 8 8H-9Z" c={PAPER} /><path d="M-5 -3H1M-5 2H1" stroke="#9aa6b2" strokeWidth="2" /></>]],
+  misstrauensvotum: [[<><Bit d="M-8 -10H8V10H-8Z" c={PAPER} /><path d="M-4 -4L4 4M4 -4L-4 4" stroke="#d0312d" strokeWidth="3" strokeLinecap="round" /></>]],
+  koenigin: [[<><Bit d="M-9 -10H9V10H-9Z" c={PAPER} /><Bit d="M-9 -10H9V-4H-9Z" c="#d0312d" /></>]],
+  rache: [[<Bit d="M-8 -4H8A4 4 0 0 1 8 4H-8A4 4 0 0 1 -8 -4Z" c="#ff7eb0" />, <Bit d="M-8 -4H8A4 4 0 0 1 8 4H-8A4 4 0 0 1 -8 -4Z" c="#7fd6ff" />, <Bit d="M-8 -4H8A4 4 0 0 1 8 4H-8A4 4 0 0 1 -8 -4Z" c="#ffd84a" />]],
+  kehraus: [[<Bit d="M-9 7C-14 6 -13 -1 -8 -1C-8 -8 1 -10 4 -4C10 -6 14 6 8 7Z" c="#cfc6b8" />], true],
+  schneiderlehre: [[<><circle r="9.5" fill="#5fb0ff" stroke={INK} strokeWidth="2.5" />{[[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([x, y]) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.7" fill={INK} />)}</>]],
+  'heisse-pfoten': [[<Pfote />]],
+  rudeltier: [[<Pfote />]],
+  assistenzhund: [[<Pfote />]],
+  'bunter-hund': [['#ff5a4f', '#ffd84a', '#4fc46a', '#4aa3ff', '#c36bff'].map((c) => <Bit d="M-10 1C-10 -6 -4 -5 -2 -9C2 -13 6 -8 6 -5C12 -4 12 3 7 4C6 10 -1 11 -3 7C-7 8 -10 5 -10 1Z" c={c} />)],
+  stubenrein: [[<><circle r="9" fill="#d5f0ff" fillOpacity="0.45" stroke="#eaf8ff" strokeWidth="2" /><path d="M-5 -1A5 5 0 0 1 -1 -5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" /></>], true],
+  superhuman: [[<Bit d={BLITZ} c="#ffd84a" />], true],
+  gottgleich: [[<Bit d={BLITZ} c="#ffd84a" />], true],
+  familienkrach: [[<Bit d={BLITZ} c="#ffd84a" />], true],
+  nachteule: [[<Bit d="M4 -11A11 11 0 1 0 10 6A9 9 0 0 1 4 -11Z" c="#ffe9a0" />], true],
+  'zu-frueh-gefreut': [[<Bit d="M-10 -7C-7 3 1 6 10 3L11 7C2 14 -12 9 -13 -6Z" c="#ffd84a" />]],
+  tagessieger: [[<Bit d="M-7 -5H7V5H-7Z" c="#ff5a4f" />, <circle r="6" fill="#4aa3ff" stroke={INK} strokeWidth="2.5" />, <Bit d="M0 -8L8 6H-8Z" c="#4fc46a" />]],
+};
+/** Motive, deren Teile auch auf „legendär“ bunt bleiben. */
+const COLORFUL: ReadonlySet<string> = new Set(['lauf', 'phoenix', 'bunter-hund']);
+
+/** Die Teile zu einem Abzeichen, oder `null`, wenn es die Funken behält. `gold`: Filter für „legendär“. */
+export function flying(id: string, at: readonly (readonly [x: number, y: number, r: number])[], gold?: string): ReactNode {
+  const f = FLYING[id];
+  if (!f) return null;
+  const [shapes, up] = f;
+  return (
+    <g filter={COLORFUL.has(id) ? undefined : gold}>
+      {at.map(([x, y, r], i) => <g key={i} transform={`translate(${x} ${y}) rotate(${up ? ((i % 3) - 1) * 14 : i * 67 - 30}) scale(${0.65 + r / 20})`}>{shapes[i % shapes.length]}</g>)}
+    </g>
+  );
+}
 
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
 export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten', 'wildsau-gehabt']);
