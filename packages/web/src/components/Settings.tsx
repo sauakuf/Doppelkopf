@@ -599,12 +599,15 @@ export function settingItems(prefs: Prefs, update: Update, tipsBlocked = false, 
       id: 'block',
       group: 'ansagen',
       title: other ? 'Nach Kontra und Re' : 'Nach einer Ansage',
-      keys: 'karten sperren sperre warten sekunden versehentlich',
+      keys: `karten sperren sperre warten sekunden versehentlich${other ? '' : ' weitere ansagen absagen'}`,
       body: (
-        <label className="field">
-          Karten sperren für
-          <Select value={prefs.blockSeconds} options={[0, 1, 2, 3, 4, 5].map((s) => [s, s === 0 ? 'gar nicht' : `${s} Sekunde${s === 1 ? '' : 'n'}`])} onChange={(blockSeconds) => update({ blockSeconds })} />
-        </label>
+        <>
+          <label className="field">
+            Karten sperren für
+            <Select value={prefs.blockSeconds} options={[0, 1, 2, 3, 4, 5].map((s) => [s, s === 0 ? 'gar nicht' : `${s} Sekunde${s === 1 ? '' : 'n'}`])} onChange={(blockSeconds) => update({ blockSeconds })} />
+          </label>
+          {!other && check('blockAnnounce', 'So lange auch keine weiteren An- und Absagen zulassen', prefs.blockSeconds === 0)}
+        </>
       ),
     },
     {

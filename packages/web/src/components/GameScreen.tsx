@@ -521,6 +521,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                     nextOnly={prefs.announceNextOnly}
                     levels={announcements}
                     party={myParty}
+                    disabled={blocked && prefs.blockAnnounce}
                     onAnnounce={(l) => act({ type: 'announce', seat: h, level: l })}
                   />
                 )}
