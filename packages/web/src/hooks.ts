@@ -162,6 +162,8 @@ export function contractNews(c: Contract | null, name: (seat: number) => string)
   const obj = (seat: number, du: string) => (name(seat) === 'Du' ? du : name(seat));
   switch (c.type) {
     case 'hochzeit':
+      // Der Findungsstich wird noch gewählt; danach kommt die Meldung vollständig.
+      if (c.finding === null) return null;
       if (c.clarifiedAtTrick === null) return `${name(c.hochzeiter)}: Hochzeit! Partner wird, wer ${FINDING_WIN[c.finding ?? 'erster']} gewinnt.`;
       // Die Meldung zu „Bonn spezial“ sagt schon, wer jetzt allein spielt.
       if (c.dissolved) return null;

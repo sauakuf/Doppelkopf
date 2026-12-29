@@ -70,6 +70,7 @@ export function contractLabel(c: Contract | null, name: (seat: number) => string
     case 'normal':
       return 'Normalspiel';
     case 'hochzeit':
+      if (c.finding === null) return `Hochzeit von ${name(c.hochzeiter)}`;
       if (c.clarifiedAtTrick === null) return `Hochzeit von ${name(c.hochzeiter)} (${findingLabel(c.finding)})`;
       if (c.dissolved) return `Hochzeit von ${name(c.hochzeiter)} (aufgelöst)`;
       return c.partner === null

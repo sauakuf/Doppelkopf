@@ -2,7 +2,7 @@ import { pick } from '@doppelkopf/core';
 import { cardId } from './cards.js';
 import { legalAnnouncements, legalPlays, legalReservations } from './game.js';
 import { isTrump } from './rules.js';
-import { type GameAction, type GameState, type Reservation, SEATS } from './types.js';
+import { type GameAction, type GameState, HOCHZEIT_FINDINGS, type Reservation, SEATS } from './types.js';
 
 export interface RandomBotOptions {
   /** Wahrscheinlichkeit, statt "gesund" einen anderen erlaubten Vorbehalt zu melden. */
@@ -33,6 +33,8 @@ export function randomBotAction(state: GameState, rng: () => number, opts: Rando
       }
       return { type: 'declare', seat: seat!, reservation: r };
     }
+    case 'hochzeit-stich':
+      return { type: 'hochzeit-finding', seat: seat!, finding: pick(HOCHZEIT_FINDINGS, rng) };
     case 'armut-geben': {
       const c = state.contract;
       if (c?.type !== 'armut') return null;

@@ -6,6 +6,7 @@ import {
   defaultConfig,
   dealHands,
   legalAnnouncements,
+  simpleBotAction,
   type GameConfig,
   type GameState,
   type RuleSet,
@@ -295,5 +296,28 @@ describe('Hochzeit: Findungsvarianten', () => {
   });
   it('lehnt unbekannte Varianten ab', () => {
     expect(() => start('quatsch' as never)).toThrow();
+  });
+});
+
+describe('Hochzeit: Der Findungsstich wird erst gefragt, wenn sie gespielt wird', () => {
+  const hands = () => handsWith({ 1: 'kreuz-D-1 kreuz-D-2 karo-9-1', 2: 'herz-10-1' });
+  const ask = { type: 'hochzeit', ask: true } as const;
+
+  it('höchster Vorbehalt: Nach der Abfrage wählt der Hochzeiter, dann geht es los', () => {
+    let s = declareAll(createGame(cfg(), hands()), { 1: ask });
+    expect(s).toMatchObject({ phase: 'hochzeit-stich', turn: 1, contract: { type: 'hochzeit', hochzeiter: 1, finding: null } });
+    expect(() => act(s, { type: 'hochzeit-finding', seat: 2, finding: 'fehl' })).toThrow();
+    expect(() => act(s, { type: 'hochzeit-finding', seat: 1, finding: 'quatsch' as never })).toThrow();
+    expect(() => playId(s, 'karo-9-1')).toThrow();
+    expect(simpleBotAction(s, 1)).toEqual({ type: 'hochzeit-finding', seat: 1, finding: 'erster' });
+    expect(simpleBotAction(s, 2)).toBeNull();
+    s = act(s, { type: 'hochzeit-finding', seat: 1, finding: 'fehl' });
+    expect(s).toMatchObject({ phase: 'playing', turn: 1, contract: { type: 'hochzeit', finding: 'fehl' }, parties: [null, 're', null, null] });
+  });
+
+  it('überstimmt: Es wird nicht gefragt', () => {
+    const s = declareAll(createGame(cfg(), hands()), { 1: ask, 3: { type: 'solo', kind: 'damen' } });
+    expect(s).toMatchObject({ phase: 'playing', contract: { type: 'solo', soloist: 3 } });
+    expect(() => act(s, { type: 'hochzeit-finding', seat: 1, finding: 'fehl' })).toThrow();
   });
 });

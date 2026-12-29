@@ -413,8 +413,8 @@ export const REVEAL_MS = 5000;
 /** Wie viele Karten in diesem Spiel schon liegen. */
 export const laidCount = (g: Pick<GameState, 'tricks' | 'currentTrick'>): number => g.tricks.reduce((n, t) => n + t.plays.length, g.currentTrick?.plays.length ?? 0);
 
-/** Haben alle gemeldet und wird gespielt? (Bei einer Vorführung gibt es keine Abfrage.) */
-export const allDeclared = (g: GameState): boolean => g.phase !== 'reservations' && g.phase !== 'finished' && g.reservations.every((r) => r !== null);
+/** Haben alle gemeldet und steht das Spiel fest, bei einer Hochzeit samt Findungsstich? (Bei einer Vorführung gibt es keine Abfrage.) */
+export const allDeclared = (g: GameState): boolean => g.phase !== 'reservations' && g.phase !== 'hochzeit-stich' && g.phase !== 'finished' && g.reservations.every((r) => r !== null);
 
 /** Meldet einmal je Spiel, dass gerade der Letzte gesund oder Vorbehalt gesagt hat (nicht nach dem Neuladen). */
 export function declaredTracker() {
@@ -452,7 +452,7 @@ export function withComputer(t: Table, p: number, on: boolean): Table {
 function rewindFor(t: Table, p: number): number | null {
   const seat = t.next.seatPlayers.indexOf(p);
   if (seat < 0 || t.game.phase === 'finished') return null;
-  return rewindTo(t.game.actions, seat, (s) => !isComputerSeat(t, s as Seat), ['declare']);
+  return rewindTo(t.game.actions, seat, (s) => !isComputerSeat(t, s as Seat), ['declare', 'hochzeit-finding']);
 }
 
 /** Die Plätze am Tisch für den Raum: Wo kann noch jemand einsteigen? */

@@ -21,6 +21,7 @@ function roleLabel(g: GameState, seat: Seat): string | null {
   if (g.bonn?.seat === seat) return 'Pik Dame · allein';
   // „Bonn spezial“: Wer vorher allein oder zu zweit Re war, spielt jetzt mit den anderen.
   if (c.type === 'hochzeit' && c.dissolved) return null;
+  if (c.type === 'hochzeit' && c.hochzeiter === seat && c.finding === null) return 'Hochzeit';
   if (c.type === 'hochzeit' && c.hochzeiter === seat) return c.clarifiedAtTrick !== null && c.partner === null ? 'Hochzeit (allein)' : `Hochzeit · ${FINDING_SHORT[c.finding ?? 'erster']}`;
   if (c.type === 'solo' && c.soloist === seat) return SOLO_LABEL[c.kind];
   if (c.type === 'armut' && c.poor === seat) return 'Armut';

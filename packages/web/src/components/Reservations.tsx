@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { HOCHZEIT_FINDINGS, SEATS, type SoloKind, legalReservations } from '@doppelkopf/engine';
+import { HOCHZEIT_FINDINGS, type HochzeitFinding, SEATS, type SoloKind, legalReservations } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { SOLO_LABEL, SUIT_NAME, SUIT_SYMBOL, armutGrund, reservationLabel, schmeissGrund, soloDuty } from '../labels';
 import { nameOf } from '../table-info';
@@ -71,7 +71,7 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
   const before = SEATS.filter((s) => g.reservations[s] !== null);
   const forced = !gesund && others.length === 0 && !hochzeit && soli.length > 0;
   const owes = g.config.rules.pflichtsolo && g.config.owesPflichtsolo[h];
-  const [pop, setPop] = useState<'solo' | 'hochzeit' | null>(forced ? 'solo' : null);
+  const [pop, setPop] = useState<'solo' | null>(forced ? 'solo' : null);
   // Freigegeben wird je Spieler der Runde, nicht je Sitz (die Sitze wechseln von Spiel zu Spiel).
   const player = table.next?.seatPlayers?.[h] ?? h;
   const showChance = (g.config.rules.winChancePlayers ?? []).includes(player);
@@ -95,7 +95,7 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
   if (gesund) buttons.push({ key: 'gesund', label: 'Gesund', act: () => onPick(gesund) });
   if (soli.length) buttons.push({ key: 'solo', label: 'Solo', note: soloDuty(g.config.rules, owes), act: () => setPop(pop === 'solo' ? null : 'solo'), open: pop === 'solo', chance: showChance ? (bestSolo === null ? '…' : pct(bestSolo)) : undefined });
   for (const r of others) buttons.push({ key: r.type, label: reservationLabel(r), note: r.type === 'schmeissen' ? schmeissGrund(g.hands[h]!, g.config.rules) : armutGrund(g.hands[h]!), act: () => onPick(r) });
-  if (hochzeit) buttons.push({ key: 'hochzeit', label: 'Hochzeit', act: () => setPop(pop === 'hochzeit' ? null : 'hochzeit'), open: pop === 'hochzeit' });
+  if (hochzeit) buttons.push({ key: 'hochzeit', label: 'Hochzeit', act: () => onPick({ type: 'hochzeit', ask: true }) });
   // Bis zu drei Knöpfe in einer Zeile; sonst oben Gesund und Solo groß, darunter die übrigen kleiner.
   const rows = buttons.length <= 3 ? [buttons] : [buttons.slice(0, 2), buttons.slice(2)];
 
@@ -137,20 +137,23 @@ export function Reservations({ table, onPick }: { table: Table; onPick: (r: Res)
           onClose={forced ? undefined : () => setPop(null)}
         />
       )}
-      {pop === 'hochzeit' && (
-        <div className="res-pop" role="dialog" aria-label="Hochzeit">
-          <Close onClose={() => setPop(null)} />
-          <h2>Hochzeit</h2>
-          <p className="small">Partner wird, wer zuerst gewinnt:</p>
-          <div className="res-grid1">
-            {HOCHZEIT_FINDINGS.map((f) => (
-              <button key={f} onClick={() => onPick({ type: 'hochzeit', finding: f })}>
-                {FINDING_PICK[f]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** Hochzeit wird gespielt: Erst jetzt wählt der Hochzeiter, welcher Stich über den Partner entscheidet. */
+export function FindingChoice({ onPick }: { onPick: (f: HochzeitFinding) => void }) {
+  return (
+    <div className="panel" role="dialog" aria-label="Hochzeit">
+      <h2>Hochzeit</h2>
+      <p className="small">Partner wird, wer zuerst gewinnt:</p>
+      <div className="res-grid1">
+        {HOCHZEIT_FINDINGS.map((f) => (
+          <button key={f} onClick={() => onPick(f)}>
+            {FINDING_PICK[f]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

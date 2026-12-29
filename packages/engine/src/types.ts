@@ -19,7 +19,8 @@ export const HOCHZEIT_FINDINGS: readonly HochzeitFinding[] = ['erster', 'fehl', 
 /** Was ein Spieler bei der Vorbehaltsabfrage meldet (TSR 4.1). */
 export type Reservation =
   | { type: 'gesund' }
-  | { type: 'hochzeit'; finding?: HochzeitFinding }
+  /** `ask`: Der Findungsstich wird erst gewählt, wenn die Hochzeit gespielt wird. Ohne beides gilt der erste fremde Stich. */
+  | { type: 'hochzeit'; finding?: HochzeitFinding; ask?: boolean }
   | { type: 'armut' }
   | { type: 'schmeissen' }
   | { type: 'solo'; kind: SoloKind };
@@ -35,7 +36,7 @@ export const levelIndex = (l: AnnouncementLevel): number => ANNOUNCEMENT_LEVELS.
 export type Contract =
   | { type: 'normal' }
   /** Hochzeit (TSR 4.4). `clarifiedAtTrick` ist 1–3, sobald geklärt; `partner` fehlt, wenn der Hochzeiter allein spielt. */
-  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null; finding?: HochzeitFinding; /** „Bonn spezial“: Ein anderer spielt seit dem Klärungsstich allein, die Hochzeit ist damit aufgelöst. */ dissolved?: boolean }
+  | { type: 'hochzeit'; hochzeiter: Seat; clarifiedAtTrick: number | null; partner: Seat | null; /** null: noch nicht gewählt (Phase „hochzeit-stich“). */ finding?: HochzeitFinding | null; /** „Bonn spezial“: Ein anderer spielt seit dem Klärungsstich allein, die Hochzeit ist damit aufgelöst. */ dissolved?: boolean }
   /** Stille Hochzeit: beide Kreuz Damen, aber kein Vorbehalt (TSR 4.4.5). Gewertet wie ein Solo. */
   | { type: 'stille-hochzeit'; soloist: Seat }
   /** Solo. `pflicht` ist true für ein Pflichtsolo, `vorgefuehrt` für eine Vorführung. */
@@ -275,6 +276,8 @@ export const BOT_STYLES: readonly BotStyle[] = ['normal', 'ansager', 'vorsichtig
 
 export type GameAction =
   | { type: 'declare'; seat: Seat; reservation: Reservation }
+  /** Hochzeit: der Hochzeiter wählt den Findungsstich, nachdem alle gemeldet haben (`ask`). */
+  | { type: 'hochzeit-finding'; seat: Seat; finding: HochzeitFinding }
   /** Armut: der Arme gibt seine Trümpfe (aufgefüllt auf 3 bzw. 4 Karten) ab. */
   | { type: 'armut-give'; seat: Seat; cards: CardId[] }
   /** Armut: ein Mitspieler nimmt mit oder lehnt ab. */
@@ -374,7 +377,7 @@ export interface GameResult {
   scores: [number, number, number, number];
 }
 
-export type Phase = 'reservations' | 'armut-geben' | 'armut-angebot' | 'armut-rueckgabe' | 'playing' | 'finished';
+export type Phase = 'reservations' | 'hochzeit-stich' | 'armut-geben' | 'armut-angebot' | 'armut-rueckgabe' | 'playing' | 'finished';
 
 export interface GameState {
   config: GameConfig;

@@ -42,6 +42,7 @@ export function Trick({ table, highlight, children, extra, onPeek, peekSlot }: {
 
   let status = '';
   if (g.phase === 'reservations') status = actor === table.human ? 'Dein Vorbehalt?' : `${name(actor!)} überlegt …`;
+  else if (g.phase === 'hochzeit-stich') status = actor === table.human ? '' : `${name(actor!)} hat Hochzeit und wählt den Findungsstich …`;
   else if (g.phase.startsWith('armut')) status = actor === table.human ? '' : `${name(actor!)} ist bei der Armut dran …`;
   else if (g.phase === 'playing') {
     const who = actor === table.human ? 'Du spielst' : `${name(actor!)} spielt`;

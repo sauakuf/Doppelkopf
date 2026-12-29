@@ -18,6 +18,7 @@ import {
   type Seat,
   SCHWEIN_LEVELS,
   HOCHZEIT_FINDINGS,
+  type HochzeitFinding,
   DEFAULT_RULES,
   ANNOUNCEMENT_LEVELS,
   SEATS,
@@ -114,6 +115,9 @@ export function applyAction(state: GameState, action: GameAction): GameState {
       break;
     case 'play':
       play(s, action.seat, parseCardId(action.card));
+      break;
+    case 'hochzeit-finding':
+      chooseFinding(s, action.seat, action.finding);
       break;
     case 'armut-give':
       armutGive(s, action.seat, action.cards);
@@ -239,6 +243,10 @@ function declare(s: GameState, seat: Seat, r: Reservation): void {
     s.contract = contract;
     s.phase = 'armut-geben';
     s.turn = contract.poor;
+  } else if (contract.type === 'hochzeit' && contract.finding === null) {
+    s.contract = contract;
+    s.phase = 'hochzeit-stich';
+    s.turn = contract.hochzeiter;
   } else startPlay(s, contract);
 }
 
@@ -271,11 +279,20 @@ function resolveContract(s: GameState): Contract {
   const hochzeiter = first('hochzeit');
   if (hochzeiter !== undefined) {
     const r = res(hochzeiter);
-    return { type: 'hochzeit', hochzeiter, clarifiedAtTrick: null, partner: null, finding: (r.type === 'hochzeit' && r.finding) || 'erster' };
+    const finding = r.type !== 'hochzeit' ? 'erster' : (r.finding ?? (r.ask ? null : 'erster'));
+    return { type: 'hochzeit', hochzeiter, clarifiedAtTrick: null, partner: null, finding };
   }
   const silent = order.find((seat) => hasBothKreuzDamen(s.hands[seat]!));
   if (silent !== undefined) return { type: 'stille-hochzeit', soloist: silent };
   return { type: 'normal' };
+}
+
+/** Der Hochzeiter wählt den Findungsstich, sobald feststeht, dass die Hochzeit gespielt wird. */
+function chooseFinding(s: GameState, seat: Seat, finding: HochzeitFinding): void {
+  const c = s.contract;
+  if (s.phase !== 'hochzeit-stich' || c?.type !== 'hochzeit' || seat !== c.hochzeiter) return fail('Jetzt wird kein Findungsstich gewählt');
+  if (!HOCHZEIT_FINDINGS.includes(finding)) fail('Unbekannte Findungsvariante');
+  startPlay(s, { ...c, finding });
 }
 
 function finishWithoutGame(s: GameState, contract: Contract): void {

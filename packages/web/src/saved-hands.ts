@@ -102,18 +102,34 @@ export function mergeTries<A>(a: readonly HandTry<A>[], b: readonly HandTry<A>[]
 const face = (id: string) => id.replace(/-[12]$/, '');
 const reservationKey = (r: Reservation) => (r.type === 'solo' ? `solo ${r.kind}` : r.type === 'hochzeit' ? `hochzeit ${r.finding ?? 'erster'}` : r.type);
 
+/** Hochzeit ohne gewählten Findungsstich: Sie wurde überstimmt (oder wird gerade gefragt). */
+const openFinding = (r: Reservation) => r.type === 'hochzeit' && !!r.ask && !r.finding;
+
+function sameReservation(a: Reservation, b: Reservation): boolean {
+  return reservationKey(a) === reservationKey(b) || (a.type === b.type && (openFinding(a) || openFinding(b)));
+}
+
 function sameMove(a: GameAction, b: GameAction): boolean {
   if (a.type !== b.type || a.seat !== b.seat) return false;
   if (a.type === 'play' && b.type === 'play') return face(a.card) === face(b.card);
-  if (a.type === 'declare' && b.type === 'declare') return reservationKey(a.reservation) === reservationKey(b.reservation);
+  if (a.type === 'declare' && b.type === 'declare') return sameReservation(a.reservation, b.reservation);
   if ((a.type === 'armut-give' || a.type === 'armut-return') && a.type === b.type) return a.cards.map(face).sort().join() === b.cards.map(face).sort().join();
   if (a.type === 'armut-answer' && b.type === 'armut-answer') return a.accept === b.accept;
   if (a.type === 'announce' && b.type === 'announce') return a.level === b.level;
   return true;
 }
 
+/** Der Findungsstich steht je nach Alter des Spiels in der Meldung oder in einem eigenen Zug: hier immer in der Meldung. */
+function withFinding(actions: readonly GameAction[]): GameAction[] {
+  const pick = actions.find((a) => a.type === 'hochzeit-finding');
+  if (pick?.type !== 'hochzeit-finding') return [...actions];
+  return actions
+    .filter((a) => a !== pick)
+    .map((a) => (a.type === 'declare' && a.seat === pick.seat ? { ...a, reservation: { type: 'hochzeit', finding: pick.finding } } : a));
+}
+
 /** Züge ohne die eigenen Ansagen: Ob man früher, später oder gar nicht ansagt, ändert nicht, was die anderen legen. */
-const moves = (actions: readonly GameAction[], human: Seat) => actions.filter((a) => a.type !== 'announce' || a.seat !== human);
+const moves = (actions: readonly GameAction[], human: Seat) => withFinding(actions).filter((a) => a.type !== 'announce' || a.seat !== human);
 
 /**
  * Solange man dieselben Karten legt wie damals, spielen auch die anderen wie damals: ihr nächster Zug, wenn jetzt einer
