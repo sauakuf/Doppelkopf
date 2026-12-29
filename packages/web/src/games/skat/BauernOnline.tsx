@@ -37,12 +37,11 @@ function Lobby({ lobby, onStart }: { lobby: LobbyProps; onStart: (o: Start) => v
       hidden="verdeckte"
       openOnly
       onStart={() => onStart(o)}
+      rules={<BauernRulesEditor rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />}
     >
       <BauernGamesField games={o.games} onChange={(games) => setO({ ...o, games })} />
       <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
       <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
-      <h3 className="sub">Regeln</h3>
-      <BauernRulesEditor rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
     </LobbyFrame>
   );
 }

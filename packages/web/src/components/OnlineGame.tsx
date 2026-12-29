@@ -9,7 +9,7 @@ import { useShowGame } from '../look';
 import { GameScreen } from './GameScreen';
 import { DokoLobbySettings, RoomCode, onlineSetup, useDokoLobbyChoice } from './Lobby';
 import type { Prefs } from '../prefs';
-import { useLobbySound, useNoteFinished } from '../hooks';
+import { useBroad, useLobbySound, useNoteFinished } from '../hooks';
 import { isStandingIn } from '@doppelkopf/engine';
 import { type Table, startOnlineTable } from '../table-logic';
 import { sittersOf } from '../table-info';
@@ -75,24 +75,31 @@ export function OnlineHost({ s, prefs, paused, menu, onLeave }: { s: Extract<Onl
   const [table, setTable] = useState<Table | null>(null);
   useLobbySound(names, 'doppelkopf', !table);
   const [choice, setChoice] = useDokoLobbyChoice();
+  const broad = useBroad();
   if (table)
     return <HostGame s={s} table={table} prefs={prefs} paused={paused} menu={menu} onLeave={leave} netError={netError} />;
   const start = () => {
     s.room.started = true;
     setTable(startOnlineTable(s.room.names(), onlineSetup(choice, s.room.names())));
   };
+  const wait = names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>;
   return (
     <div className="app">
-      <Dialog title="Dein Tisch ist offen">
-        <RoomCode s={s} game="Doppelkopf" />
-        <DokoLobbySettings names={names} choice={choice} onChange={setChoice} />
-        <WatchAllowed info={s.room.watchInfo()} onChange={(on) => s.room.setWatchAllowed(on)} />
+      <Dialog title="Dein Tisch ist offen" wide={broad && 'broad'}>
+        <DokoLobbySettings
+          names={names}
+          choice={choice}
+          onChange={setChoice}
+          room={<RoomCode s={s} game="Doppelkopf" />}
+          watch={<WatchAllowed info={s.room.watchInfo()} onChange={(on) => s.room.setWatchAllowed(on)} />}
+        />
         {netError && <p className="small share-error">{netError}</p>}
-        <div className="row end">
+        <div className={`row end${broad ? ' sticky-foot' : ''}`}>
+          {broad && wait}
           <LeaveLobby onLeave={leave} />
           <StartButton disabled={names.length < 2} invalid={ruleErrors(choice.rules).length > 0} onStart={() => rememberOnlineLevel('doppelkopf', choice.level)} onClick={start} />
         </div>
-        {names.length < 2 && <LobbyOnly><p className="small">Sobald jemand beigetreten ist, kannst du starten.</p></LobbyOnly>}
+        {!broad && wait}
       </Dialog>
     </div>
   );
@@ -511,16 +518,24 @@ function BrbButton({ disabled, onClick }: { disabled: boolean; onClick: () => vo
 /** Server-Tisch: Wer eröffnet hat, wartet hier auf die anderen und startet. */
 function SecretLobby({ s, names, watch, onLeave }: { s: Extract<OnlineSession, { kind: 'client' }>; names: string[]; watch: WatchInfo; onLeave: () => void }) {
   const [choice, setChoice] = useDokoLobbyChoice();
+  const broad = useBroad();
   const start = () => s.link.send({ t: 'start', ...onlineSetup(choice, names) });
   return (
     <div className="app">
-      <Dialog title={useLobbyTitle('Dein Tisch ist offen (geheim)')}>
-        <RoomCode s={s} game="Doppelkopf">
-          <p className="small">Der Server mischt und rechnet. Kein Mitspieler, auch du nicht, kann fremde Karten auslesen.</p>
-        </RoomCode>
-        <DokoLobbySettings names={names} choice={choice} onChange={setChoice} levels={SERVER_BOT_LEVELS} />
-        <WatchAllowed info={watch} onChange={(on) => s.link.send({ t: 'watching', on })} />
-        <div className="row end">
+      <Dialog title={useLobbyTitle('Dein Tisch ist offen (geheim)')} wide={broad && 'broad'}>
+        <DokoLobbySettings
+          names={names}
+          choice={choice}
+          onChange={setChoice}
+          levels={SERVER_BOT_LEVELS}
+          room={
+            <RoomCode s={s} game="Doppelkopf">
+              <p className="small">Der Server mischt und rechnet. Kein Mitspieler, auch du nicht, kann fremde Karten auslesen.</p>
+            </RoomCode>
+          }
+          watch={<WatchAllowed info={watch} onChange={(on) => s.link.send({ t: 'watching', on })} />}
+        />
+        <div className={`row end${broad ? ' sticky-foot' : ''}`}>
           <LeaveLobby onLeave={onLeave} />
           <StartButton invalid={ruleErrors(choice.rules).length > 0} onStart={() => rememberOnlineLevel('doppelkopf', choice.level)} onClick={start} />
         </div>

@@ -56,6 +56,7 @@ test('Turnier: anlegen, mit Link beitreten, Runde spielen, nächste Runde, Siege
   await dlg.getByRole('combobox', { name: 'Runden' }).selectOption('2');
   await dlg.getByRole('button', { name: 'Regeln und Spiele je Runde' }).click();
   const editor = till.getByRole('dialog', { name: 'Doppelkopf im Turnier' });
+  await shot(till, 'turnier-regeln');
   await expect(editor.getByRole('combobox', { name: 'Spiele je Runde' })).toBeVisible();
   await expect(editor.locator('.lobby')).toHaveCount(0);
   await editor.getByRole('combobox', { name: 'Spiele je Runde' }).selectOption('1');

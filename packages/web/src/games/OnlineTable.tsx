@@ -8,13 +8,13 @@ import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { AwayBar, ClientNetNote, HostNetNote, clientJoins, hostJoins } from '../components/AwayBar';
 import { OnlineChip } from '../components/Crest';
 import { Dialog } from '../components/Dialog';
-import { RoomCode } from '../components/Lobby';
+import { LobbyColumns, RoomCode } from '../components/Lobby';
 import { Du, LeaveLobby, LobbyOnly, NotInTurnier, StartButton, useLobbyTitle } from '../components/LobbyMode';
 import type { OnlineSession } from '../components/Online';
 import { ReloadCards, reloadAsHost } from '../components/ReloadCards';
 import { MoveTimeNote } from '../components/TableExtras';
 import { type WatchProps, WatchAllowed, WatchersNote, clientWatch, hostWatch } from '../components/Watchers';
-import { useLobbySound } from '../hooks';
+import { useBroad, useLobbySound } from '../hooks';
 import { CARD_GAMES, type CardGame, type ToHost, type WatchInfo } from '../net/protocol';
 import type { HostRoom } from '../net/room';
 import type { ClientStatus } from '../net/useClientGame';
@@ -100,6 +100,7 @@ export function LobbyFrame({
   openOnly,
   onRemember,
   onStart,
+  rules,
   children,
 }: {
   lobby: LobbyProps;
@@ -118,28 +119,40 @@ export function LobbyFrame({
   /** Nur beim echten Start, nicht im Editor der Hausregeln. */
   onRemember?: () => void;
   onStart: () => void;
+  /** Regeln des Spiels, falls sie eine eigene Spalte brauchen. */
+  rules?: ReactNode;
+  /** Einstellungen des Tischs. */
   children: ReactNode;
 }) {
   const secret = s.kind === 'client';
+  const broad = useBroad();
+  const wait = names.length < min && (
+    <LobbyOnly>
+      <p className="small">Sobald {waitingFor} beigetreten ist, kannst du starten.</p>
+    </LobbyOnly>
+  );
   return (
     <div className="app skat-app">
-      <Dialog title={useLobbyTitle(`Dein ${table} ist offen${secret ? ' (geheim)' : ''}`)}>
-        <RoomCode s={s} game={CARD_GAMES[game].name}>
-          {secret && <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann {hidden} Karten auslesen.</p>}
-        </RoomCode>
-        <NotInTurnier>{seats}</NotInTurnier>
-        {children}
-        <WatchAllowed info={watch} openOnly={openOnly} onChange={onWatch} />
+      <Dialog title={useLobbyTitle(`Dein ${table} ist offen${secret ? ' (geheim)' : ''}`)} wide={broad && 'broad'}>
+        <LobbyColumns
+          room={
+            <RoomCode s={s} game={CARD_GAMES[game].name}>
+              {secret && <p className="small">Der Server mischt und rechnet. Niemand, auch du nicht, kann {hidden} Karten auslesen.</p>}
+            </RoomCode>
+          }
+          seats={<NotInTurnier>{seats}</NotInTurnier>}
+          rules={rules}
+          watch={<WatchAllowed info={watch} openOnly={openOnly} onChange={onWatch} />}
+        >
+          {children}
+        </LobbyColumns>
         {error && <p className="small share-error">{error}</p>}
         <div className="row end sticky-foot">
+          {broad && wait}
           <LeaveLobby onLeave={onLeave} />
           <StartButton disabled={names.length < min || blocked} onStart={onRemember} onClick={onStart} />
         </div>
-        {names.length < min && (
-          <LobbyOnly>
-            <p className="small">Sobald {waitingFor} beigetreten ist, kannst du starten.</p>
-          </LobbyOnly>
-        )}
+        {!broad && wait}
       </Dialog>
     </div>
   );

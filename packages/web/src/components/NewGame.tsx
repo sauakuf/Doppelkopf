@@ -8,6 +8,7 @@ import { ruleErrors } from '../rules';
 import { writeJson } from '../storage';
 import type { RoundOptions } from '../useTable';
 import { BotPicks, spreadCommon } from './BotPicks';
+import { BroadHead } from './BroadHead';
 import { Dialog } from './Dialog';
 import { Check, labelled } from './Field';
 import { RulesEditor } from './RulesEditor';
@@ -28,7 +29,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
   return (
     <Dialog title="Neues Spiel" wide={broad && 'broad'} onClose={onCancel}>
       <form
-        className="new-game"
+        className="wide-form"
         onSubmit={(e) => {
           e.preventDefault();
           writeJson(SETUP_KEY, choice);
@@ -37,7 +38,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
       >
         <p>Du spielst gegen Computergegner. In jeder Runde wird einmal gegeben.</p>
         <section>
-          {broad && <h3 className="sub">Tisch</h3>}
+          <BroadHead>Tisch</BroadHead>
           <SeatsField seats={choice.seats} onChange={(seats) => setChoice({ ...choice, seats, levels: spreadCommon(choice.levels, bots), styles: spreadCommon(choice.styles, bots) })} />
           <RoundsField value={choice.rounds} seats={choice.seats} onChange={(rounds) => setChoice({ ...choice, rounds })} />
         </section>

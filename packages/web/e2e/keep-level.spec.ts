@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 import { freshStart } from './helpers';
 
 const openMenu = async (page: Page, item: string, group?: string) => {
@@ -96,3 +96,33 @@ test('Neues Spiel: Am Computer stehen Tisch, Gegner und Regeln nebeneinander, am
   await expect(setup.getByRole('button', { name: 'Mischen und geben' })).toBeDisabled();
   if (test.info().project.name === 'desktop') await expect(setup.getByRole('alert')).toBeInViewport({ ratio: 1 });
 });
+
+test('Skat und Bauernskat: neue Runde am Computer in drei Spalten, am Handy untereinander', async ({ page }) => {
+  for (const [game, seen, title] of [['skat', { 'skat.tutorial.v1': '1' }, 'Neue Skatliste'], ['bauernskat', { 'skat.tutorial.v1': '1' }, 'Neue Partie Bauernskat']] as const) {
+    await page.addInitScript(() => sessionStorage.clear());
+    await freshStart(page, {}, { ...seen, 'doppelkopf.game.v1': game });
+    const setup = page.getByRole('dialog', { name: title });
+    await expect(setup).toBeVisible();
+    await expectColumns(setup, 'Regeln');
+  }
+});
+
+test('Online-Warteraum: am Computer in Spalten, am Handy untereinander', async ({ page }) => {
+  await freshStart(page);
+  await openMenu(page, 'Online spielen', 'Mit anderen spielen');
+  const dlg = page.getByRole('dialog', { name: /online spielen/i });
+  await dlg.getByLabel('Dein Name').fill('Till');
+  await dlg.getByRole('button', { name: /Über eigenen Server/ }).click();
+  await dlg.getByLabel('Serveradresse').fill('http://127.0.0.1:8799');
+  await dlg.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await expectColumns(page.getByRole('dialog', { name: /Tisch ist offen/ }), 'Regeln');
+});
+
+/** Die Überschrift `name` steht am Computer weit rechts, am Handy am linken Rand; nichts ragt seitlich heraus. */
+async function expectColumns(dlg: Locator, name: string) {
+  const head = (await dlg.getByRole('heading', { name, exact: true }).boundingBox())!;
+  const box = (await dlg.boundingBox())!;
+  if (test.info().project.name === 'desktop') expect(head.x).toBeGreaterThan(box.x + box.width / 2);
+  else expect(head.x).toBeLessThan(box.x + 40);
+  expect(await dlg.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+}
