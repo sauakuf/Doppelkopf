@@ -50,7 +50,7 @@ import { type SkatDeck, jackName, skatCardLabel, skatCardSrc } from './cards';
 import { KONTRA_LABEL, declarationLabel, kindName, minimumValue, minus, resultText, roleOf } from './labels';
 import { type SkatTable, botDelay, humanSeat, playerAt, queueSkatLevel, skatAct, skatCanRematch, isSlowJob, runSkatBotJob, skatBotJob, skatLastCard, skatName, skatNextGame, skatPlayOn } from './skat-table';
 import { computeSkatMove } from '../../bot-client';
-import { SKAT_LEVEL_LABEL, rememberSkatLevel } from './SkatSetup';
+import { SKAT_LEVEL_LABEL, SKAT_LEVEL_TEXT, rememberSkatLevel } from './SkatSetup';
 import { PlayOn } from '../../components/PlayOn';
 import { LevelMenu } from '../../components/LevelMenu';
 import type { SingleGame } from '../single';
@@ -340,6 +340,7 @@ export function SkatBoard({ table, me = 0, look, lookPicker, act, onNext, onMore
                   pending={table.pendingLevels?.[playerAt(table, s)]}
                   levels={SKAT_BOT_LEVELS}
                   labels={SKAT_LEVEL_LABEL}
+                  hints={SKAT_LEVEL_TEXT}
                   onPick={(l) => onLevel(playerAt(table, s), l)}
                 />
               )}

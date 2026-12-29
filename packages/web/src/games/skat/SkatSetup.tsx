@@ -44,7 +44,7 @@ const SKAT_VARIANTS: { id: SkatVariant; name: string; text: string }[] = [
 const VARIANT_IDS = SKAT_VARIANTS.map((v) => v.id);
 
 export const SKAT_LEVEL_LABEL: Record<SkatBotLevel, string> = { random: 'Zufall', leicht: 'Einsteiger', geuebt: 'Geübt', mittel: 'Könner', schwer: 'Meister', profi: 'Großmeister', gott: 'Gott' };
-const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
+export const SKAT_LEVEL_TEXT: Record<SkatBotLevel, string> = {
   random: 'legt irgendeine erlaubte Karte',
   leicht: 'reizt nach Gefühl und spielt nach Faustregeln',
   geuebt: 'denkt beim Ausspielen kurz an eine mögliche Kartenverteilung (zu fünft an vier)',
@@ -114,7 +114,7 @@ export function RoundsField({ rounds, seats, onChange }: { rounds: number; seats
 }
 
 export function SkatLevelSelect({ level, onChange }: { level: SkatBotLevel; onChange: (l: SkatBotLevel) => void }) {
-  return <Select value={level} options={labelled(SKAT_BOT_LEVELS, SKAT_LEVEL_LABEL)} onChange={onChange} />;
+  return <Select value={level} options={labelled(SKAT_BOT_LEVELS, SKAT_LEVEL_LABEL, SKAT_LEVEL_TEXT)} onChange={onChange} />;
 }
 
 export function SkatRulesEditor({ rules, onChange, variant = 'normal' }: { variant?: SkatVariant; rules: RuleSet; onChange: (r: RuleSet) => void }) {
@@ -230,7 +230,7 @@ export function SkatSetup({ onStart, onCancel }: { onStart: (o: SkatTableOptions
         </section>
         <section>
           <h3 className="sub">Computergegner</h3>
-          <BotPicks names={BOT_NAMES.slice(0, places - 1)} level={{ values: o.levels, options: labelled(SKAT_BOT_LEVELS, SKAT_LEVEL_LABEL), onChange: (levels) => setO({ ...o, levels }) }} />
+          <BotPicks names={BOT_NAMES.slice(0, places - 1)} level={{ values: o.levels, options: labelled(SKAT_BOT_LEVELS, SKAT_LEVEL_LABEL, SKAT_LEVEL_TEXT), onChange: (levels) => setO({ ...o, levels }) }} />
           <details className="levels-help">
             <summary>Was bedeuten die Stärken?</summary>
             <ul className="small levels">

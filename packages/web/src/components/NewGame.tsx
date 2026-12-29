@@ -12,7 +12,7 @@ import { BroadHead } from './BroadHead';
 import { Dialog } from './Dialog';
 import { Check, labelled } from './Field';
 import { RulesEditor } from './RulesEditor';
-import { LEVEL_LABEL, LevelHelp, RoundsField, SETUP_KEY, STYLE_LABEL, SeatsField, loadChoice } from './Setup';
+import { LEVEL_HINT, LEVEL_LABEL, LevelHelp, RoundsField, SETUP_KEY, STYLE_LABEL, SeatsField, loadChoice } from './Setup';
 
 export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: number, opts: RoundOptions) => void; onCancel: () => void }) {
   const [choice, setChoice] = useState(loadChoice);
@@ -46,7 +46,7 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
           <h3 className="sub">Computergegner</h3>
           <BotPicks
             names={Array.from({ length: bots }, (_, i) => `Computer ${i + 1}`)}
-            level={{ values: choice.levels, options: labelled(BOT_LEVELS, LEVEL_LABEL), onChange: (levels) => setChoice({ ...choice, levels }) }}
+            level={{ values: choice.levels, options: labelled(BOT_LEVELS, LEVEL_LABEL, LEVEL_HINT), onChange: (levels) => setChoice({ ...choice, levels }) }}
             style={{ values: choice.styles, options: labelled(BOT_STYLES, STYLE_LABEL), onChange: (styles) => setChoice({ ...choice, styles }) }}
           />
           <LevelHelp />

@@ -21,9 +21,29 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
   leicht: 'Anfänger: zählt nicht mit, geht drüber, wenn er kann',
   mittel: 'zählt Karten, merkt sich Fehlfarben, rechnet kurz nach, sagt Hochzeit an, Solo nur mit sehr klarer Hand',
   schwer: 'denkt gründlich voraus, spielt Soli, Hochzeit, Armut und sagt ab',
-  profi: 'wie Könner, liest dazu aus den gespielten Karten, wer was haben dürfte, und wägt Risiko nach Spielstand ab',
+  profi: 'wie Könner, rechnet aber gründlicher, liest aus den gespielten Karten, wer was haben dürfte, und sagt nach Gewinnchance an',
   gott: 'schummelt: kennt die Karten aller Spieler und rechnet damit voraus',
 };
+
+/**
+ * Punkte je Spieler und Spiel, wenn zwei dieser Stufe gegen zwei der nächstschwächeren spielen (Messung im README,
+ * „Abstand jeder Stufe“; Werkzeug `scripts/bot-arena.ts`). Nach einer Änderung an der Spielstärke neu messen.
+ */
+const LEVEL_GAIN: Partial<Record<BotLevel, readonly [points: string, against: BotLevel]>> = {
+  'random+': ['0,2', 'random'],
+  leicht: ['0,8', 'random'],
+  mittel: ['0,5', 'leicht'],
+  schwer: ['0,2', 'mittel'],
+  profi: ['0,3', 'schwer'],
+  gott: ['0,7', 'profi'],
+};
+function levelHint(l: BotLevel): string {
+  const text = `${LEVEL_TEXT[l][0]!.toUpperCase()}${LEVEL_TEXT[l].slice(1)}.`;
+  const gain = LEVEL_GAIN[l];
+  return gain ? `${text} Gewinnt gegen ${LEVEL_LABEL[gain[1]]} im Schnitt rund ${gain[0]} Punkte je Spiel.` : text;
+}
+/** Wie eine Stufe spielt und wie gut sie ist: erscheint, wenn man mit der Maus darüberfährt. */
+export const LEVEL_HINT = Object.fromEntries(BOT_LEVELS.map((l) => [l, levelHint(l)])) as Record<BotLevel, string>;
 
 export const STYLE_LABEL: Record<BotStyle, string> = { normal: 'Normal', ansager: 'Ansager', vorsichtig: 'Vorsichtig' };
 const STYLE_TEXT: Record<BotStyle, string> = {
@@ -54,7 +74,7 @@ export function LevelHelp({ levels = BOT_LEVELS }: { levels?: readonly BotLevel[
 }
 
 export function LevelSelect({ level, levels = BOT_LEVELS, onChange }: { level: BotLevel; levels?: readonly BotLevel[]; onChange: (l: BotLevel) => void }) {
-  return <Select value={level} options={labelled(levels, LEVEL_LABEL)} onChange={onChange} />;
+  return <Select value={level} options={labelled(levels, LEVEL_LABEL, LEVEL_HINT)} onChange={onChange} />;
 }
 
 export function StyleSelect({ style, label, onChange }: { style: BotStyle; label: string; onChange: (s: BotStyle) => void }) {

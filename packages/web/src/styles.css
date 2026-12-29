@@ -493,6 +493,12 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .lvl-menu button.on { border-color: #1d5537; background: #1d5537; color: #fff; font-weight: 600; }
 .lvl-now { opacity: 0.75; }
 .lvl-menu-note { font-size: 0.75rem; line-height: 1.35; opacity: 0.85; margin-top: 2px; white-space: normal; }
+/* Erklärung neben der Stärke unter der Maus; die Seite wählt LevelMenu nach dem Platz */
+.lvl-hint { position: absolute; top: calc(100% + 8px); left: 0; box-sizing: border-box; width: 240px; padding: 10px 12px; border-radius: 10px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); font-size: 0.8125rem; line-height: 1.4; white-space: normal; pointer-events: none; }
+.lvl-hint[data-side='right'] { left: calc(100% + 8px); }
+.lvl-hint[data-side='left'] { left: auto; right: calc(100% + 8px); }
+.lvl-hint > * { display: block; }
+.lvl-hint span::first-letter { text-transform: uppercase; }
 
 /* Eigene Hausregel-Sets: ein Knopf je Set */
 .rule-sets { margin: 4px 0 12px; }

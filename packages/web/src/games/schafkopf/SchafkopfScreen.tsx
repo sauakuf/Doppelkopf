@@ -24,7 +24,7 @@ import { shownTrick } from '../skat/TrickZone';
 import type { SingleGame } from '../single';
 import { useBotLoop, useLastCard } from '../skat/useBotLoop';
 import { cardSrc } from './card-src';
-import { LEVEL_LABEL, cardLabel, contractLabel, highNames, resultText, valueText } from './labels';
+import { LEVEL_LABEL, LEVEL_TEXT, cardLabel, contractLabel, highNames, resultText, valueText } from './labels';
 import { sideByValue } from '../../sort';
 import { GameCardMark } from '../GameCardMark';
 import { KontraBanner } from '../KontraBanner';
@@ -223,7 +223,7 @@ export function SchafkopfBoard({ table, me, look, lookPicker, act, onNext, onMor
             {seatBox(
               s,
               onLevel && session.players[s]!.computer && (
-                <LevelMenu name={name(s)} level={table.levels[s - 1]!} pending={table.pendingLevels?.[s]} levels={SCHAFKOPF_LEVELS} labels={LEVEL_LABEL} onPick={(l) => onLevel(s, l)} />
+                <LevelMenu name={name(s)} level={table.levels[s - 1]!} pending={table.pendingLevels?.[s]} levels={SCHAFKOPF_LEVELS} labels={LEVEL_LABEL} hints={LEVEL_TEXT} onPick={(l) => onLevel(s, l)} />
               ),
             )}
             {handOf(s)}
