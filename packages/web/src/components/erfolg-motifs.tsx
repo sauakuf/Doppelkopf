@@ -449,7 +449,7 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
 export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten', 'wildsau-gehabt']);
 /** Motive, die über den Rahmen hinausragen oder selbst eine Krone tragen: Sie bekommen auf „legendär“ keine. */
-export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten', 'bonn', 'palastrevolution']);
+export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten', 'bonn', 'palastrevolution', 'karma']);
 /** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
 export const WINGED: ReadonlySet<string> = new Set(['phoenix']);
 
@@ -945,18 +945,17 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <path d="M112 164H158L152 182H118Z" fill="#5b4636" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><ellipse cx="135" cy="163" rx="31" ry="7" fill="#7a5f4a" stroke={INK} strokeWidth="4" /><ellipse cx="135" cy="163" rx="17" ry="3.5" fill={INK} />
     </>
   ),
-  // Rollentausch: Jetzt bettelt die Pik Dame, und die arme Karte trägt ihre Krone.
+  // Die arme Karte schwebt erleuchtet über der besiegten Pik Dame.
   karma: () => (
     <>
-      <Limb d="M128 128L122 170" /><Limb d="M148 128L154 170" /><Schuh x={118} y={174} left /><Schuh x={158} y={174} />
-      <Limb d="M162 92L180 104 170 120" /><Hand x={169} y={121} />
-      <Arm x={138} y={92} r={4} s={0.82} look="froh" />
-      <g transform="translate(141 40) rotate(4) scale(0.8)"><path d="M-27 14L-32 -14 -14 0 0 -20 14 0 32 -14 27 14Z" fill={GOLD} stroke={INK} strokeWidth="5" strokeLinejoin="round" /></g>
-      <Limb d="M58 162L80 172 96 170" c="#d5404c" /><Limb d="M42 164L58 178 76 178" c="#d5404c" /><Schuh x={100} y={166} r={-60} c={INK} /><Schuh x={82} y={176} r={-60} c={INK} />
-      <g transform="translate(46 122) rotate(-6) scale(0.8)"><rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="4.5" /><Txt x={-21} y={-27} s={23}>D</Txt><At x={0} y={6} s={0.82}><F d={SPADE} c={INK} /></At>
-        <O x={-10} y={0} r={6} c="#fff" /><O x={10} y={0} r={6} c="#fff" /><O x={-8} y={2} r={2.8} c={INK} /><O x={12} y={2} r={2.8} c={INK} /><L d="M-19 -6L-7 -10M19 -6L7 -10" c={PAPER} w={3} /><L d="M-7 20Q0 13 7 20" c={PAPER} w={4} /><Drop x={-16} y={14} r={5} />
-        <rect x="13" y="27" width="19" height="17" rx="2" transform="rotate(8 22 35)" fill="#7fa36a" stroke={INK} strokeWidth="2.5" strokeDasharray="4 3" /></g>
-      <Limb d="M72 124L88 134 98 126" /><path d="M86 106H126L121 122H91Z" transform="translate(-4 14) rotate(-8 106 114)" fill="#5b4636" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><ellipse cx="101" cy="121" rx="26" ry="6" transform="rotate(-8 101 121)" fill="#7a5f4a" stroke={INK} strokeWidth="4" /><ellipse cx="101" cy="121" rx="14" ry="3" transform="rotate(-8 101 121)" fill={INK} /><Hand x={84} y={134} />
+      <O x={100} y={68} r={62} c="#ffe27a" o={0.28} /><O x={100} y={68} r={48} c="#ffe27a" o={0.35} />
+      <Limb d="M80 98L58 114 88 122" /><Limb d="M120 98L142 114 112 122" /><Schuh x={92} y={120} /><Schuh x={108} y={120} left />
+      <Limb d="M78 68L58 82 62 100" /><Hand x={62} y={102} /><Limb d="M122 68L142 82 138 100" /><Hand x={138} y={102} />
+      <Arm x={100} y={66} s={0.84} look="froh" />
+      <ellipse cx="100" cy="10" rx="24" ry="7" fill="none" stroke={INK} strokeWidth="9" /><ellipse cx="100" cy="10" rx="24" ry="7" fill="none" stroke="#ffe27a" strokeWidth="5" />
+      <Limb d="M140 152L164 150" c="#d5404c" /><Limb d="M140 166L166 170" c="#d5404c" /><Schuh x={168} y={147} r={-80} c={INK} /><Schuh x={170} y={168} r={-80} c={INK} />
+      <g transform="translate(98 158) rotate(-88) scale(0.68)"><rect x="-36" y="-50" width="72" height="100" rx="8" fill="#eadbc6" stroke={INK} strokeWidth="5" /><Txt x={-21} y={-25} s={25}>D</Txt><At x={0} y={8} s={0.82}><F d={SPADE} c={INK} /></At><path d="M-17 -4L-7 6M-7 -4L-17 6M7 -4L17 6M17 -4L7 6M-9 21Q0 12 9 21" fill="none" stroke={PAPER} strokeWidth="4.5" strokeLinecap="round" /></g>
+      <g transform="translate(44 164) rotate(-68) scale(0.66)"><path d="M-27 14L-32 -14 -14 0 0 -20 14 0 32 -14 27 14Z" fill={GOLD} stroke={INK} strokeWidth="6" strokeLinejoin="round" /></g>
     </>
   ),
   gottgleich: () => (
