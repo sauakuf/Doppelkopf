@@ -139,6 +139,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
   const [reportOpen, setReportOpen] = useState(false);
   const [peekSlot, setPeekSlot] = useState<HTMLElement | null>(null);
+  const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
   const [draft, setDraft] = useState('');
   // Abrechnung, Endstand und Abstimmung verdecken den Chat am Tisch: Auf Wunsch steht er dort noch einmal.
   const dialogChat = prefs.reportChat && <DialogChat table={table} draft={draft} onDraft={setDraft} />;
@@ -442,6 +443,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             table={table}
             onPeek={canHold ? setPeekHold : undefined}
             peekSlot={peekSlot}
+            statusSlot={statusSlot}
+            notice={blocked ? `Nach der Ansage gesperrt: noch ${blockLeft} s` : null}
             highlight={prefs.highlightHighest}
             extra={
               canSeeReport ? (
@@ -458,6 +461,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
             <Watching table={table} active={actor === bottomSeat(table)} onLevel={pickLevel} onSkip={canHold ? ctl.skipGame : undefined} skipping={ctl.skipping} tools={seatTools} look={look} />
           ) : (
           <div className={`me ${nudge ? 'nudge' : ''}`}>
+            <div className="status-slot" ref={setStatusSlot} />
             <div className="me-head">
               <SeatInfo table={table} seat={h} active={actor === h} />
               {seatTools}
@@ -502,7 +506,6 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
                 ))}
               </div>
             ) : null}
-            {blocked && <p className="blocked">Nach der Ansage gesperrt: noch {blockLeft} s</p>}
             <div className={`handrow ${layoutClass}`}>
               {/* Alle Knöpfe zum Spiel in einer Reihe: So bleibt der Tisch niedrig und die Hand schiebt sich nicht über den Stich. */}
               <div className={`me-tools${g.phase === 'playing' ? ' playing' : ''}`}>
