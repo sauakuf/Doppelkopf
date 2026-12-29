@@ -157,7 +157,7 @@ describe('Doppelkopf zählen', () => {
     const [won, lost] = [[3, -1, -1, -1], [-3, 1, 1, 1]];
     const solo = (kind: string, soloist = 1) => ({ type: 'solo', soloist, kind, pflicht: false, vorgefuehrt: false }) as Contract;
     const armut = (poor: number, partner: number) => ({ type: 'armut', poor, partner, cardCount: 3 }) as Contract;
-    const keys = ['bonn', 'bonnVerloren', 'soloGekippt', 'damensoloGekippt', 'koalition', 'armutGeklaut', 'armutUmsonst', 'armutWeg'];
+    const keys = ['bonn', 'bonnVerloren', 'soloGekippt', 'damensoloGekippt', 'koalition', 'armutGeklaut', 'armutUmsonst', 'armutWeg', 'armutAufgedeckt'];
     const counts = (d: Parameters<typeof add>[1]) => {
       const before = keys.map(n);
       log(add(table(), d));
@@ -173,9 +173,11 @@ describe('Doppelkopf zählen', () => {
     expect(counts({ bonn: 0, scores: lost, contract: armut(1, 0) })).toEqual(['bonnVerloren', 'armutUmsonst']);
     // Als Armer: nur verloren und nur, wenn der eigene Partner sich abgesetzt hat.
     expect(counts({ bonn: 1, scores: [-1, 3, -1, -1], contract: armut(0, 1) })).toEqual(['armutWeg']);
-    expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: armut(0, 1) })).toEqual([]);
+    expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: armut(0, 1) })).toEqual(['armutAufgedeckt']);
+    expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: armut(2, 1) })).toEqual(['armutAufgedeckt']);
+    expect(counts({ bonn: 2, scores: [1, 1, -3, 1], contract: armut(0, 1) })).toEqual([]);
     expect(counts({ bonn: 2, scores: [-1, -1, 3, -1], contract: armut(0, 1) })).toEqual([]);
-    expect(got()).toEqual(expect.arrayContaining(['misstrauensvotum:0', 'palastrevolution:0', 'koalitionsbruch:0', 'spendenaffaere:0', 'spesen:0', 'danke-fuer-nichts:0', 'karma:0']));
+    expect(got()).toEqual(expect.arrayContaining(['misstrauensvotum:0', 'palastrevolution:0', 'koalitionsbruch:0', 'spendenaffaere:0', 'ausschuss:0', 'spesen:0', 'danke-fuer-nichts:0', 'karma:0']));
   });
 
   it('Zu früh gefreut nur mit eigener Absage und verloren, Familienkrach immer', () => {

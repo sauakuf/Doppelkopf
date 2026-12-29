@@ -213,6 +213,7 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
           if (c.kind === 'damen') bump(s, 'damensoloGekippt');
         }
       }
+      if (stolen && !bonn) bump(s, 'armutAufgedeckt');
       if (c.type === 'hochzeit' && mine.party === 're') bump(s, 'hochzeit');
       if (c.type === 'armut' && c.partner === seat) bump(s, 'samariter');
       raise(s, 'erwidert', mine.replied + 1);

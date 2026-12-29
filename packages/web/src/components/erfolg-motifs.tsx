@@ -852,6 +852,24 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <Hand x={160} y={119} />
     </>
   ),
+  // Die drei Gegner hinter dem Richtertisch, davor die Pik Dame mit dem offenen Koffer.
+  ausschuss: () => (
+    <>
+      <Limb d="M28 60L16 74 24 84" /><Hand x={25} y={84} /><Limb d="M172 60L184 74 176 84" />
+      <Figur x={46} y={50} r={-5} s={0.62} look="streng" />
+      <FaceCard x={158} y={50} r={5} s={0.62} d={CLUB} c={INK} t="B" /><g transform="translate(159 53) rotate(5) scale(0.62)">{LOOK.streng()}</g><Hand x={175} y={84} />
+      <Arm x={100} y={44} s={0.72} look="froh" />
+      <path d="M2 82H198V96H190V134H10V96H2Z" fill="#8a4f1a" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M10 96H190" stroke={INK} strokeWidth="3.5" /><path d="M2 82H198V94H2Z" fill="#a8642a" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <rect x="126" y="102" width="56" height="22" rx="4" fill="#ffd21f" stroke={INK} strokeWidth="3.5" /><Txt x={154} y={119} s={16}>BONN</Txt>
+      <Limb d="M124 52L134 42 127 26" /><g transform="translate(126 21) rotate(-52)"><rect x="-3.5" y="-26" width="7" height="34" rx="3" fill="#c98f4e" stroke={INK} strokeWidth="3" /><rect x="-15" y="-40" width="30" height="17" rx="4" fill="#8a4f1a" stroke={INK} strokeWidth="3.5" /></g><Hand x={126} y={23} />
+      <Limb d="M58 170L54 184" c="#d5404c" /><Limb d="M76 170L80 184" c="#d5404c" /><Schuh x={50} y={187} left c={INK} /><Schuh x={84} y={187} c={INK} />
+      <Limb d="M46 146L32 154 34 168" /><Hand x={34} y={169} /><Limb d="M88 146L102 152 110 164" />
+      <Figur x={67} y={146} r={-3} s={0.64} dame look="schreck" />
+      <path d="M112 162L118 134H178L172 162Z" fill="#59616d" stroke={PAPER} strokeWidth="3" strokeLinejoin="round" />
+      <FaceCard x={128} y={156} r={-16} s={0.36} d={HEART} c="#d0312d" t="10" /><FaceCard x={156} y={156} r={14} s={0.36} d={DIAMOND} c="#d0312d" t="A" /><FaceCard x={142} y={153} r={0} s={0.36} d={CLUB} c={INK} t="D" />
+      <rect x="110" y="162" width="64" height="26" rx="5" fill="#2b2f36" stroke={PAPER} strokeWidth="3" /><rect x="136" y="166" width="12" height="9" rx="2" fill={GOLD} stroke={INK} strokeWidth="2.5" /><Hand x={110} y={166} />
+    </>
+  ),
   // Zerrissener Vertrag: je eine Hälfte für die Dame und ihren verlassenen Partner.
   koalitionsbruch: () => (
     <>
