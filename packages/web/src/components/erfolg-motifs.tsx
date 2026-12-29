@@ -1011,7 +1011,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <rect x="100" y="50" width="34" height="42" rx="4" fill="#bfe6ff" stroke={INK} strokeWidth="3.5" /><rect x="146" y="50" width="34" height="42" rx="4" fill="#bfe6ff" stroke={INK} strokeWidth="3.5" /><path d="M106 84L122 56M152 84L168 56" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
       <O x={118} y={168} r={14} c={INK} /><O x={118} y={168} r={6} c="#8b97a3" /><O x={168} y={168} r={14} c={INK} /><O x={168} y={168} r={6} c="#8b97a3" />
       <path d="M36 158H92" stroke={INK} strokeWidth="11" strokeLinecap="round" /><path d="M36 158H92" stroke="#8b97a3" strokeWidth="5" strokeLinecap="round" /><path d="M84 58H74V146" fill="none" stroke={INK} strokeWidth="9" strokeLinejoin="round" /><path d="M84 58H74V146" fill="none" stroke={GOLD} strokeWidth="4" strokeLinejoin="round" />
-      <Limb d="M50 124L56 140 52 150" /><Limb d="M34 126L22 140 10 136" /><Schuh x={54} y={148} /><Schuh x={6} y={134} r={70} left />
+      <Limb d="M50 124L56 140 52 150" /><Limb d="M34 126L22 140 10 136" /><Schuh x={54} y={148} /><Schuh x={5} y={134} r={100} />
       <Limb d="M22 86L8 74 10 54" /><Hand x={10} y={52} />
       <Figur x={44} y={90} r={-10} s={0.78} als={['9', SPADE, INK]} look="cool" />
       <Limb d="M66 86L78 92 75 78" /><Hand x={75} y={76} />
