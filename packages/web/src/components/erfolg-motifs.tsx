@@ -908,7 +908,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <path d="M104 32Q82 24 58 32M20 84Q16 104 24 120M8 78Q2 100 10 122" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" fill="none" opacity="0.7" />
       <path d="M40 180H100Q124 180 138 174M62 169H96Q110 169 120 165" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" opacity="0.7" />
       <Limb d="M98 136L126 138 144 152" />
-      <g transform="translate(150 157) rotate(-38)" stroke={INK} strokeWidth="3.5" strokeLinejoin="round"><path d="M-8 6Q-22 4 -30 18Q-16 20 -4 14Z" fill="#f0b91a" /><path d="M14 6Q32 0 40 14Q26 20 12 14Z" fill="#f0b91a" /><path d="M-12 5H20Q22 18 12 30Q2 26 -4 14Z" fill="#ffd21f" /><path d="M36 9L48 11 46 19 37 17Z" fill="#5a2f0c" /></g>
+      <g transform="translate(150 157) rotate(-38)" stroke={INK} strokeWidth="3.5" strokeLinejoin="round"><path d="M-8 6Q-22 4 -30 18Q-16 20 -4 14Z" fill="#f0b91a" /><path d="M14 6Q32 0 40 14Q26 20 12 14Z" fill="#f0b91a" /><path d="M-12 5H20Q18 22 -4 32Q-9 22 -8 12Z" fill="#ffd21f" /><path d="M36 9L48 11 46 19 37 17Z" fill="#5a2f0c" /></g>
       <Schuh x={150} y={157} r={-38} />
       <Limb d="M112 116L142 118 160 94" /><Schuh x={164} y={88} r={-135} />
       <Limb d="M56 122L46 142 26 144" /><Hand x={24} y={144} />
