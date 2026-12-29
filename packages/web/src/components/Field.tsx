@@ -1,10 +1,11 @@
 /** Bausteine für Formulare: Auswahlliste und Häkchen, gemeinsam für alle Spiele. */
 import type { ReactNode, SelectHTMLAttributes } from 'react';
 
-export type Option<T> = readonly [value: T, text: ReactNode, disabled?: boolean];
+/** `hint` erscheint, wenn man mit der Maus darüberfährt. */
+export type Option<T> = readonly [value: T, text: ReactNode, disabled?: boolean, hint?: string];
 
-/** Einträge aus einer Liste und ihren Beschriftungen. */
-export const labelled = <T extends string>(keys: readonly T[], labels: Record<T, string>): Option<T>[] => keys.map((k) => [k, labels[k]]);
+/** Einträge aus einer Liste und ihren Beschriftungen, auf Wunsch mit einer Erklärung je Eintrag. */
+export const labelled = <T extends string>(keys: readonly T[], labels: Record<T, string>, hints?: Record<T, string>): Option<T>[] => keys.map((k) => [k, labels[k], undefined, hints?.[k]]);
 
 /** Kopie von `list` mit `x` an Stelle `i`. */
 export const setAt = <T,>(list: readonly T[], i: number, x: T): T[] => list.map((y, j) => (j === i ? x : y));
@@ -19,6 +20,7 @@ export function Select<T extends string | number | null>({
   const id = (v: T) => String(v ?? '');
   return (
     <select
+      title={options.find(([v]) => v === value)?.[3]}
       {...rest}
       value={id(value)}
       onChange={(e) => {
@@ -26,8 +28,8 @@ export function Select<T extends string | number | null>({
         if (picked) onChange(picked[0]);
       }}
     >
-      {options.map(([v, text, disabled]) => (
-        <option key={id(v)} value={id(v)} disabled={disabled}>
+      {options.map(([v, text, disabled, hint]) => (
+        <option key={id(v)} value={id(v)} disabled={disabled} title={hint}>
           {text}
         </option>
       ))}

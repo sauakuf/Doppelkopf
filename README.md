@@ -497,6 +497,8 @@ wurde er wieder herausgenommen (alte Spielstände und Einstellungen mit `profi2`
 
 Abstand jeder Stufe zur nächstschwächeren (Duplikat, neue Blätter, Punkte je Spieler und Spiel): Leicht–Zufall
 +0,76 ± 0,03, Mittel–Leicht +0,52 ± 0,03, Schwer–Mittel +0,24 ± 0,04, Profi–Schwer +0,26 ± 0,02, Gott–Profi +0,66 ± 0,09.
+Gerundet stehen diese Werte in der App, wenn man am Computer mit der Maus über eine Stärke fährt (`LEVEL_GAIN` in `components/Setup.tsx`);
+nach einer Änderung an der Spielstärke dort mit anpassen.
 
 **Halbgott** (`botAction(…, 'gott')`, bis Dezember 2026 „Gott“; bei Skat heißt die Stufe weiter so, Stellschrauben in `GOTT_TUNING`) schummelt: Er kennt die Karten aller Spieler. Er spielt mit einer
 Baumsuche über die echten Hände (`openSearch`: im Schnitt 5.000 Durchläufe je erlaubter Karte, die letzten 3 Stiche exakt). Die Suche rechnet

@@ -1,6 +1,6 @@
 import { type ReactNode, useContext } from 'react';
 import { type GameState, type Party, type Seat, cardId, cardLabel, dealerOf, knownParty, sortHand } from '@doppelkopf/engine';
-import { LEVEL_LABEL } from './Setup';
+import { LEVEL_HINT, LEVEL_LABEL } from './Setup';
 import { type Table, levelOf, levelTargets } from '../useTable';
 import { type BotLevel, BOT_LEVELS } from '@doppelkopf/engine';
 import { LevelMenu } from './LevelMenu';
@@ -110,7 +110,7 @@ export function SeatInfo({ table, seat, active, onLevel }: { table: Table; seat:
         <strong>{nameOf(table, seat)}</strong>
         <SeatEmoji player={table.next.seatPlayers[seat]} />
         {canPick ? (
-          <LevelMenu name={nameOf(table, seat)} level={levelOf(table, seat)} pending={table.pendingLevels?.[player]} levels={BOT_LEVELS} labels={LEVEL_LABEL} onPick={(l) => onLevel!(player, l)} />
+          <LevelMenu name={nameOf(table, seat)} level={levelOf(table, seat)} pending={table.pendingLevels?.[player]} levels={BOT_LEVELS} labels={LEVEL_LABEL} hints={LEVEL_HINT} onPick={(l) => onLevel!(player, l)} />
         ) : (
           seat !== table.human && table.session.players[player]?.level && <span className="lvl">{LEVEL_LABEL[levelOf(table, seat)]}</span>
         )}

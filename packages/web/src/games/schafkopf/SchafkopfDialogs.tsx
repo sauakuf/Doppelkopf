@@ -15,7 +15,7 @@ import { CardImg } from './SchafkopfScreen';
 import { LEVEL_LABEL, LEVEL_TEXT, cardLabel, contractLabel, highNames } from './labels';
 import { ROUND_CHOICES, type SchafkopfOptions, loadSetup, sanitizeRules, saveSetup } from './table';
 
-export const LevelSelect = ({ level, onChange }: { level: SchafkopfLevel; onChange: (l: SchafkopfLevel) => void }) => <Select value={level} options={labelled(SCHAFKOPF_LEVELS, LEVEL_LABEL)} onChange={onChange} />;
+export const LevelSelect = ({ level, onChange }: { level: SchafkopfLevel; onChange: (l: SchafkopfLevel) => void }) => <Select value={level} options={labelled(SCHAFKOPF_LEVELS, LEVEL_LABEL, LEVEL_TEXT)} onChange={onChange} />;
 
 export function RoundsField({ rounds, onChange }: { rounds: number; onChange: (n: number) => void }) {
   return (
@@ -69,7 +69,7 @@ export function SchafkopfSetup({ onStart, onCancel }: { onStart: (o: SchafkopfOp
         </section>
         <section>
           <h3 className="sub">Computergegner</h3>
-          <BotPicks names={['links', 'gegenüber', 'rechts']} level={{ values: o.levels, options: labelled(SCHAFKOPF_LEVELS, LEVEL_LABEL), onChange: (levels) => setO({ ...o, levels }) }} />
+          <BotPicks names={['links', 'gegenüber', 'rechts']} level={{ values: o.levels, options: labelled(SCHAFKOPF_LEVELS, LEVEL_LABEL, LEVEL_TEXT), onChange: (levels) => setO({ ...o, levels }) }} />
           <details className="levels-help">
             <summary>Was bedeuten die Stärken?</summary>
             <ul className="small levels">

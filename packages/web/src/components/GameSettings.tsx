@@ -1,7 +1,7 @@
 import { BOT_LEVELS, type BotLevel } from '@doppelkopf/engine';
 import { type TableControl, levelTargets, nextLevelOf } from '../useTable';
 import { Select, labelled } from './Field';
-import { LEVEL_LABEL, LevelSelect } from './Setup';
+import { LEVEL_HINT, LEVEL_LABEL, LevelSelect } from './Setup';
 
 /** Online mit anderen Menschen: Die Spielstärke ändert sich nur per Abstimmung (alle verbundenen Menschen dafür). */
 export const levelByVote = (ctl: TableControl, alone: boolean): boolean => !!ctl.proposeLevel && (!!ctl.remote || !alone);
@@ -29,7 +29,7 @@ export function GameSettings({ ctl, alone, levels }: { ctl: TableControl; alone:
             Spielstärke {bots.length > 1 ? '(alle Computer)' : `(${table.session.players[bots[0]!]!.name})`}
             <Select<BotLevel | null>
               value={sameLevel}
-              options={[...(sameLevel === null ? [[null, 'gemischt'] as const] : []), ...labelled(BOT_LEVELS, LEVEL_LABEL)]}
+              options={[...(sameLevel === null ? [[null, 'gemischt'] as const] : []), ...labelled(BOT_LEVELS, LEVEL_LABEL, LEVEL_HINT)]}
               onChange={(l) => l && setLevel(bots.length > 1 ? -1 : bots[0]!, l)}
             />
           </label>
