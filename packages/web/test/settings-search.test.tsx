@@ -22,6 +22,7 @@ describe('Einstellungen durchsuchen', () => {
     expect(find('sortier')).toEqual(['order']);
     expect(find('vier farben')).toContain('fourColor');
     expect(find('push')).toEqual(['push']);
+    expect(find('emotes')).toEqual(['emojis']);
   });
   it('leere Suche findet nichts, Unsinn auch nicht', () => {
     expect(find('')).toEqual([]);

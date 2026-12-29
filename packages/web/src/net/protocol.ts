@@ -287,9 +287,6 @@ export function mergeChat(old: ChatMsg[] | undefined, add: ChatMsg[]): ChatMsg[]
   return [...(old ?? []), ...fresh].sort((a, b) => a.id - b.id).slice(-100);
 }
 
-/** Erlaubte Schnell-Emojis (alles andere wird verworfen). */
-export const QUICK_EMOJIS = ['👍', '👏', '😂', '😮', '🤔', '😬', '😡', '🙈', '🍀', '🔥', '😴', '☕'] as const;
-
 /**
  * Laufende Abstimmung, einen Spieler durch einen Computer zu ersetzen: einen ohne Verbindung, oder (`self`)
  * einen, der selbst darum bittet, weil er kurz weg muss.
