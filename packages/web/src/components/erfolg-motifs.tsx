@@ -906,15 +906,16 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   'zu-frueh-gefreut': () => (
     <>
       <path d="M104 32Q82 24 58 32M20 84Q16 104 24 120M8 78Q2 100 10 122" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" fill="none" opacity="0.7" />
-      <path d="M78 170H104M88 180H108" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" opacity="0.7" />
-      <Limb d="M96 134L126 150 152 140" /><Schuh x={159} y={137} r={-108} />
+      <path d="M40 180H100Q124 180 138 174M62 169H96Q110 169 120 165" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" opacity="0.7" />
+      <Limb d="M98 136L126 138 144 152" />
+      <g transform="translate(150 157) rotate(-38)" stroke={INK} strokeWidth="3.5" strokeLinejoin="round"><path d="M-8 6Q-22 4 -30 18Q-16 20 -4 14Z" fill="#f0b91a" /><path d="M14 6Q32 0 40 14Q26 20 12 14Z" fill="#f0b91a" /><path d="M-12 5H20Q22 18 12 30Q2 26 -4 14Z" fill="#ffd21f" /><path d="M36 9L48 11 46 19 37 17Z" fill="#5a2f0c" /></g>
+      <Schuh x={150} y={157} r={-38} />
       <Limb d="M112 116L142 118 160 94" /><Schuh x={164} y={88} r={-135} />
       <Limb d="M56 122L46 142 26 144" /><Hand x={24} y={144} />
       <Limb d="M98 80L118 76 124 58" /><Hand x={125} y={56} />
       <Figur x={76} y={98} r={-42} s={0.86} look="schreck" />
       <g transform="translate(24 42) rotate(-62) scale(0.95)"><path d="M-19 2L0 -44 19 2Z" fill="#4aa3df" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M-12 -12L10 -20M-6 -28L4 -32M-15 -2H13" stroke="#ffd21f" strokeWidth="4" /><O x={0} y={-46} r={7} c="#d0312d" line={INK} w={3} /></g>
       <g transform="translate(152 36) rotate(16)"><L d="M0 18V42" c={INK} w={8} /><L d="M0 18V42" c="#c98f4e" w={4} /><rect x="-42" y="-20" width="84" height="38" rx="5" fill="#fff" stroke={INK} strokeWidth="4" /><Txt x={0} y={-3} s={15}>KEINE</Txt><Txt x={0} y={13} s={17} c="#d0312d">90!</Txt></g>
-      <g transform="translate(136 170)" stroke={INK} strokeWidth="3.5" strokeLinejoin="round"><path d="M-4 -8Q-22 -8 -28 12Q-14 8 -4 4Z" fill="#f0b91a" /><path d="M4 -8Q22 -8 30 10Q16 8 4 4Z" fill="#f0b91a" /><path d="M-5 -10Q-10 4 -4 16Q6 12 8 -8Z" fill="#ffd21f" /><path d="M-6 -7L-4 -20H4L7 -7Z" fill="#ffd21f" /><path d="M-4 -20H4V-15H-4Z" fill="#5a2f0c" /></g>
     </>
   ),
   // Lange Rechnung, leerer Geldbeutel.
