@@ -23,7 +23,13 @@ test('Eine lange Spielansage macht die Seite auf dem Handy nicht zu breit', asyn
     const over = () => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.log .kind')!.getBoundingClientRect().right) - document.documentElement.clientWidth);
     await expect.poll(over, { message: `Breite bei ${width}×${height}` }).toBeLessThanOrEqual(0);
     await page.evaluate(() => window.scrollTo(0, 0));
-    const gap = () => page.evaluate(() => document.querySelector('.me')!.getBoundingClientRect().top - document.querySelector('.trickzone .status')!.getBoundingClientRect().bottom);
+    // Die Statuszeile steht frei zwischen Stich und eigenem Namensschild.
+    const gap = () =>
+      page.evaluate(() => {
+        const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+        const status = box('.me .status');
+        return Math.min(box('.me .seatinfo').top - status.bottom, status.top - box('.trickzone').bottom);
+      });
     await expect.poll(gap, { message: `Statuszeile frei bei ${width}×${height}` }).toBeGreaterThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ansage-${width}.png` });
   }
