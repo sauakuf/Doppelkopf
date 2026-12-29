@@ -175,7 +175,9 @@ describe('Doppelkopf zählen', () => {
     expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: hochzeit(0, 1) })).toEqual(['rosenkrieg']);
     expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: hochzeit(1, 0) })).toEqual(['rosenkrieg']);
     expect(counts({ bonn: 1, scores: [1, -3, 1, 1], contract: hochzeit(1, 2) })).toEqual([]);
-    expect(counts({ bonn: 1, scores: [-1, 3, -1, -1], contract: hochzeit(0, 1) })).toEqual([]);
+    expect(counts({ bonn: 1, scores: [-1, 3, -1, -1], contract: hochzeit(0, 1) })).toEqual(['rosenkrieg']);
+    expect(counts({ bonn: 0, scores: won, contract: hochzeit(0, 1) })).toEqual(['bonn', 'rosenkrieg']);
+    expect(counts({ bonn: 2, scores: [1, 1, -3, 1], contract: hochzeit(0, 1) })).toEqual([]);
     expect(counts({ bonn: 1, scores: [-1, 3, -1, -1], contract: hochzeit(0, null, true) })).toEqual(['altar']);
     expect(counts({ bonn: 0, scores: won, contract: hochzeit(1, null, true) })).toEqual(['bonn']);
     expect(counts({ mine: { tricks: 0 } })).toEqual(['trittbrett']);

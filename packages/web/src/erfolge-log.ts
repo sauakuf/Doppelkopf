@@ -188,6 +188,9 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
     // Beide Füchse der eigenen Partei verloren: Wer selbst beide hat, hat meistens das Schwein.
     if (f.seats.reduce((sum, x) => sum + (x.party === mine.party ? 0 : x.foxes), 0) >= 2) bump(s, 'gerupft');
     if (c.type === 'hochzeit' && c.hochzeiter === seat && c.dissolved) bump(s, 'altar');
+    // Das Paar spielt getrennt, sobald sich einer der beiden mit der zweiten Pik Dame absetzt.
+    const couple: number[] = c.type === 'hochzeit' && c.partner !== null ? [c.hochzeiter, c.partner] : [];
+    if (result.bonn && couple.includes(seat) && couple.includes(result.bonn.seat)) bump(s, 'rosenkrieg');
     if (mine.karlchenCaught) bump(s, 'hausverbot');
     // Wer schon vorher allein war, ist es nicht erst durch die Pik Dame geworden.
     const alreadyAlone = ((c.type === 'solo' || c.type === 'stille-hochzeit') && c.soloist === seat) || (c.type === 'hochzeit' && c.hochzeiter === seat && c.partner === null && (c.clarifiedAtTrick ?? 99) < (result.bonn?.trick ?? 0));
@@ -224,8 +227,6 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
       }
       if (stolen && !bonn) bump(s, 'armutAufgedeckt');
       if (mine.tricks === 0) bump(s, 'trittbrett');
-      const couple: number[] = c.type === 'hochzeit' && c.partner !== null ? [c.hochzeiter, c.partner] : [];
-      if (result.bonn && !bonn && couple.includes(seat) && couple.includes(result.bonn.seat)) bump(s, 'rosenkrieg');
       if (c.type === 'hochzeit' && mine.party === 're') bump(s, 'hochzeit');
       if (c.type === 'armut' && c.partner === seat) bump(s, 'samariter');
       raise(s, 'erwidert', mine.replied + 1);
