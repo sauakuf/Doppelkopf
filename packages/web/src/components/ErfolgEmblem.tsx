@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { type Erfolg, RARITIES, type Rarity } from '../erfolge';
-import { MOTIFS, NATURAL, Snow, TALL, WINGED } from './erfolg-motifs';
+import { MOTIFS, NATURAL, Snow, TALL, Tufts, WINGED } from './erfolg-motifs';
 
 /** Farben je Seltenheit: Akzent, Rand, Fläche, dunkler Grund, Glanz. */
 const COLORS: Record<Rarity | 'locked' | 'ice', readonly [accent: string, edge: string, plate: string, deep: string, shine: string]> = {
@@ -76,7 +76,7 @@ export function ErfolgEmblem({ e, rarity, secret = false }: { e: Erfolg; rarity:
         )}
       </g>
       {level === 4 && !TALL.has(e.id) && <path d="M112 58l-6-30 22 15 22-26 22 26 22-15-6 30z" transform="translate(0 -6)" fill={metal} stroke={deep} strokeWidth="2" />}
-      {level >= 3 && (e.id === 'eiskalt' ? <Snow flakes={sparks} c="#eaf8ff" /> : <path d={sparks.map(spark).join('')} fill={shine} />)}
+      {level >= 3 && (e.id === 'eiskalt' ? <Snow flakes={sparks} c="#eaf8ff" /> : e.id === 'gerupft' ? <Tufts at={sparks} c={level === 4 ? '#f6b73c' : '#e8742a'} /> : <path d={sparks.map(spark).join('')} fill={shine} />)}
     </svg>
   );
 }

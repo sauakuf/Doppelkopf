@@ -467,6 +467,14 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
   </>
 );
 
+const TUFT = 'M-9 6Q-8 -6 -4 -10L-1 -4 4 -12 5 -4 10 -7Q9 4 2 8Q-4 10 -9 6Z';
+/** Fellbüschel, die bei „Gerupft“ statt der Funken um das Abzeichen fliegen. */
+export const Tufts = ({ at, c }: { at: readonly (readonly [x: number, y: number, r: number])[]; c: string }) => (
+  <>
+    {at.map(([x, y, r], i) => <path key={i} d={TUFT} transform={`translate(${x} ${y}) rotate(${i * 67 - 30}) scale(${0.45 + r / 20})`} fill={c} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />)}
+  </>
+);
+
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
 export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten', 'wildsau-gehabt']);
 /** Motive, die über den Rahmen hinausragen oder selbst eine Krone tragen: Sie bekommen auf „legendär“ keine. */
@@ -1030,7 +1038,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
           <Limb d={`M${x - 26} ${y + 4}L${x - 20} ${y + 26} ${x + 2} ${y + 24}`} /><Limb d={`M${x + 26} ${y + 4}L${x + 20} ${y + 30} ${x - 2} ${y + 32}`} /><Hand x={x + 4} y={y + 23} /><Hand x={x - 4} y={y + 33} />
         </g>
       ))}
-      {([[100, 40, 20], [84, 22, -30], [122, 20, 50], [100, 148, 70], [100, 88, -15], [102, 178, 95]] as const).map(([x, y, r]) => <path key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${r})`} d="M-9 6Q-8 -6 -4 -10L-1 -4 4 -12 5 -4 10 -7Q9 4 2 8Q-4 10 -9 6Z" fill="#e8742a" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />)}
+      {([[100, 40, 20], [84, 22, -30], [122, 20, 50], [100, 148, 70], [100, 88, -15], [102, 178, 95]] as const).map(([x, y, r]) => <path key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${r})`} d={TUFT} fill="#e8742a" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />)}
     </>
   ),
   // Mit Teufelshörnern und Rieseneis auf dem Verlierer.
