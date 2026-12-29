@@ -615,7 +615,8 @@ Build im Browser, als PWA und in Capacitor (Android/iOS) läuft.
   danach wieder speichert, bekommt auch die Versuche zurück, solange die App offen ist). Es liegt mit Spielerkonto auf dem Server
   (höchstens 50 Blätter, je 10 Versuche), sonst auf dem Gerät. Zahnrad → „Üben“ → „Gespeicherte Blätter“ → „Nochmal spielen“: Solange man dieselben Karten legt, spielen
   die anderen wie damals (`scriptedMove`), danach entscheiden Computer mit festem Zufall. Am Ende steht der Vergleich mit damals
-  (`compareGames`). Zählt nicht in Statistik und Rangliste.
+  (`compareGames`). Zählt nicht in Statistik und Rangliste. Bis die erste Karte liegt, merkt das Lesezeichen neben dem eigenen Namen
+  das Blatt vor (`src/hand-mark.ts`, nur Doppelkopf); gespeichert wird es von selbst nach dem Spiel, geschmissene Spiele nicht.
   Die anderen sechs Spiele speichern in `src/games/saved` dasselbe in einem gemeinsamen Format (`GameHand`, immer so gedreht, dass
   man auf Platz 0 sitzt): `from-table.ts` macht es aus dem Tisch, `hand.ts` prüft, spielt nach und vergleicht (`KITS` je Spiel),
   `GameHands.tsx` ist die Ansicht. Jedes Spiel hat seine eigene Liste mit 50 Blättern. Nicht speichern lassen sich eingepasste Spiele

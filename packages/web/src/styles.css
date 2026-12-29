@@ -970,6 +970,11 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .me-head { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
 .me-head > .seatinfo { min-width: 0; }
 .emoji-pick { flex: none; }
+/* Lesezeichen neben dem Namen: Es zählt nicht zur Breite (Abstand 6 + 2 + 44 − 52 = 0), damit der Name nicht rückt, wenn es mit der ersten Karte verschwindet. */
+button.hand-mark { flex: none; margin: -5px -52px -5px 2px; width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; }
+button.hand-mark[aria-pressed='true'] { color: var(--accent); }
+/* Stehen schon andere Dinge daneben, reiht es sich ein: So ragt es auf dem Handy nicht hinaus. */
+.me-head:has(.emoji-pick, .back-strip) > .hand-mark { margin: -5px 0; }
 .emoji-pick > button.icon { font-size: 1.25rem; line-height: 1; width: 40px; height: 40px; margin: -3px 0; padding: 0; display: grid; place-items: center; border-radius: 999px; }
 .emoji-grid { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 6px); z-index: 40; display: grid; grid-template-columns: repeat(4, 44px); gap: 4px; padding: 8px; border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
 /* Handy quer: Die Sitzanzeige steht ganz links, mittig ragte die Auswahl über den Rand, und vier Reihen wären zu hoch. */
