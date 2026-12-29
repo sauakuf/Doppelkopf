@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { SEATS } from '@doppelkopf/engine';
 import { type Table } from '../useTable';
 import { announcementLabel, bonnLabel, partyLabel } from '../labels';
@@ -7,6 +8,12 @@ import { passedReservation } from './Seats';
 /** Oben links: was gespielt wird, wessen Vorbehalt überstimmt ist und wer was an- oder abgesagt hat. */
 export function AnnounceLog({ table }: { table: Table }) {
   const g = table.game;
+  const list = useRef<HTMLOListElement>(null);
+  // Der Kasten ist niedrig und scrollt: Die neueste Ansage soll zu sehen sein.
+  useEffect(() => {
+    // Je nach Fenstergröße scrollt die Liste oder der ganze Kasten.
+    for (const el of [list.current, list.current?.parentElement]) if (el) el.scrollTop = el.scrollHeight;
+  }, [g.announcements.length]);
   return (
     <section className="log" aria-label="Ansagen in diesem Spiel">
       <h2>Ansagen</h2>
@@ -26,7 +33,7 @@ export function AnnounceLog({ table }: { table: Table }) {
       {g.announcements.length === 0 ? (
         <p className="small">Noch keine</p>
       ) : (
-        <ol>
+        <ol ref={list}>
           {g.announcements.map((a, i) => (
             <li key={i}>
               <span className="nr">{i + 1}.</span>

@@ -5,7 +5,7 @@ import { type Table, actorOf } from '../useTable';
 import { POS, bottomSeat, cardSrc, nameOf, posOf } from '../table-info';
 import { CardMark } from './CardMark';
 
-export function Trick({ table, highlight, children, extra, onPeek, peekSlot }: {
+export function Trick({ table, highlight, children, extra, onPeek, peekSlot, statusSlot, notice }: {
   table: Table;
   highlight: boolean;
   children?: React.ReactNode;
@@ -13,6 +13,10 @@ export function Trick({ table, highlight, children, extra, onPeek, peekSlot }: {
   onPeek?: (on: boolean) => void;
   /** Platz für „Letzten Stich ansehen“ bei der eigenen Hand; ohne ihn (Zuschauer) steht der Knopf unter dem Stich. */
   peekSlot?: HTMLElement | null;
+  /** Platz für die Statuszeile direkt über dem eigenen Namensschild: Dort kann die Hand sie nie verdecken. */
+  statusSlot?: HTMLElement | null;
+  /** Steht vorübergehend anstelle der Statuszeile (z. B. „Nach der Ansage gesperrt“). */
+  notice?: string | null;
 }) {
   const g = table.game;
   const current = g.currentTrick?.plays ?? [];
@@ -55,6 +59,15 @@ export function Trick({ table, highlight, children, extra, onPeek, peekSlot }: {
     </button>
   );
 
+  const statusLine = notice ? (
+    <p className="status blocked">{notice}</p>
+  ) : (
+    <p className="status">
+      {status}
+      {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, tricksPerGame(g))}</span>}
+    </p>
+  );
+
   return (
     <div className="trickzone">
       {children}
@@ -72,10 +85,7 @@ export function Trick({ table, highlight, children, extra, onPeek, peekSlot }: {
           </span>
         ))}
       </div>
-      <p className="status">
-        {status}
-        {g.phase === 'playing' && <span className="trickno"> Stich {Math.min(g.tricks.length + 1, tricksPerGame(g))}</span>}
-      </p>
+      {statusSlot ? createPortal(statusLine, statusSlot) : statusLine}
       {peekButton && (peekSlot ? createPortal(peekButton, peekSlot) : peekButton)}
       {extra}
     </div>
