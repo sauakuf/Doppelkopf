@@ -1,9 +1,11 @@
 /** Bausteine des Online-Warteraums, gemeinsam für Doppelkopf und Skat. */
 import { type ReactNode, useContext, useState } from 'react';
 import { type BotLevel, BOT_LEVELS, BOT_STYLES, type RuleSet, tableSize } from '@doppelkopf/engine';
+import { useBroad } from '../hooks';
 import type { NetConfig } from '../net/transport';
 import { friendsServer } from '../friends';
 import { CARD_GAMES, type CardGame } from '../net/protocol';
+import { BroadHead } from './BroadHead';
 import { FriendsDialog } from './Friends';
 import { tableLink } from '../table-link';
 import { onlineLevel } from '../online-level';
@@ -89,36 +91,70 @@ export function onlineSetup(c: DokoLobbyChoice, names: readonly string[]): Onlin
 
 const toggle = (list: string[], name: string, on: boolean) => (on ? [...list, name] : list.filter((x) => x !== name));
 
+/** Inhalt eines Warteraums. Am Computer: wer da ist, Einstellungen und Regeln nebeneinander; sonst alles untereinander. */
+export function LobbyColumns({ room, seats, rules, watch, children }: { room?: ReactNode; seats: ReactNode; rules?: ReactNode; watch?: ReactNode; children: ReactNode }) {
+  const broad = useBroad();
+  return (
+    <div className={`wide-form lobby-form${rules ? '' : ' two'}`}>
+      <section>
+        {room}
+        {seats}
+        {broad && !rules && watch}
+      </section>
+      <section>
+        <BroadHead>Einstellungen</BroadHead>
+        {children}
+        {broad && rules && watch}
+      </section>
+      {rules && (
+        <>
+          <h3 className="sub rules-head">Regeln</h3>
+          {rules}
+        </>
+      )}
+      {!broad && watch}
+    </div>
+  );
+}
+
 /** Am Tisch, Zeitlimit, Runden, Computer und Regeln eines Doppelkopf-Warteraums. */
-export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS }: { names: string[]; choice: DokoLobbyChoice; onChange: (c: DokoLobbyChoice) => void; levels?: readonly BotLevel[] }) {
+export function DokoLobbySettings({ names, choice, onChange, room, watch, levels = BOT_LEVELS }: { room?: ReactNode; watch?: ReactNode; names: string[]; choice: DokoLobbyChoice; onChange: (c: DokoLobbyChoice) => void; levels?: readonly BotLevel[] }) {
   const set = (part: Partial<DokoLobbyChoice>) => onChange({ ...choice, ...part });
   const seats = tableSize(names.length, choice.seats);
   return (
-    <>
+    <LobbyColumns
+      room={room}
+      watch={watch}
+      rules={<RulesEditor rules={choice.rules} onChange={(rules) => set({ rules })} />}
+      seats={
+        <NotInTurnier>
+          <h3 className="sub">Am Tisch</h3>
+          <ol className="lobby">
+            {names.map((n, i) => (
+              <li key={n + i} className="lobby-player">
+                <span>
+                  {n}
+                  <Du i={i} />
+                </span>
+                <Check className="small" checked={choice.winChance.includes(n)} onChange={(on) => set({ winChance: toggle(choice.winChance, n, on) })}>
+                  Gewinnchance
+                </Check>
+                <Check className="small" checked={choice.tips.includes(n)} onChange={(on) => set({ tips: toggle(choice.tips, n, on) })}>
+                  Tipps
+                </Check>
+              </li>
+            ))}
+            {Array.from({ length: seats - names.length }, (_, i) => (
+              <li key={'c' + i} className="small">
+                frei: Computer
+              </li>
+            ))}
+          </ol>
+          <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind. Tipps: Dieser Spieler bekommt den Knopf „💡 Tipp“.</p>
+        </NotInTurnier>
+      }
+    >
       <NotInTurnier>
-        <h3 className="sub">Am Tisch</h3>
-        <ol className="lobby">
-          {names.map((n, i) => (
-            <li key={n + i} className="lobby-player">
-              <span>
-                {n}
-                <Du i={i} />
-              </span>
-              <Check className="small" checked={choice.winChance.includes(n)} onChange={(on) => set({ winChance: toggle(choice.winChance, n, on) })}>
-                Gewinnchance
-              </Check>
-              <Check className="small" checked={choice.tips.includes(n)} onChange={(on) => set({ tips: toggle(choice.tips, n, on) })}>
-                Tipps
-              </Check>
-            </li>
-          ))}
-          {Array.from({ length: seats - names.length }, (_, i) => (
-            <li key={'c' + i} className="small">
-              frei: Computer
-            </li>
-          ))}
-        </ol>
-        <p className="small">Gewinnchance: zeigt diesem Spieler bei der Solowahl, wie gut seine Karten für jedes Solo sind. Tipps: Dieser Spieler bekommt den Knopf „💡 Tipp“.</p>
         <SeatsField seats={seats} min={names.length} onChange={(n) => set({ seats: n })} />
       </NotInTurnier>
       <MoveTimeField value={choice.moveTime} onChange={(moveTime) => set({ moveTime })} />
@@ -133,8 +169,6 @@ export function DokoLobbySettings({ names, choice, onChange, levels = BOT_LEVELS
           <LevelHelp levels={levels} />
         </>
       )}
-      <h3 className="sub">Regeln</h3>
-      <RulesEditor rules={choice.rules} onChange={(rules) => set({ rules })} />
-    </>
+    </LobbyColumns>
   );
 }

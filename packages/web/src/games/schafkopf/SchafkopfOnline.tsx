@@ -31,7 +31,15 @@ function Lobby({ lobby, min, onStart }: { lobby: LobbyProps; min: number; onStar
   );
   const free = SCHAFKOPF_PLAYERS - lobby.names.length;
   return (
-    <LobbyFrame lobby={lobby} game="schafkopf" seats={<SeatList names={lobby.names} free={free} />} min={min} onRemember={() => rememberOnlineLevel('schafkopf', o.level)} onStart={() => onStart(o)}>
+    <LobbyFrame
+      lobby={lobby}
+      game="schafkopf"
+      seats={<SeatList names={lobby.names} free={free} />}
+      min={min}
+      onRemember={() => rememberOnlineLevel('schafkopf', o.level)}
+      onStart={() => onStart(o)}
+      rules={<RulesFields rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />}
+    >
       <RoundsField rounds={o.rounds} onChange={(rounds) => setO({ ...o, rounds })} />
       {free > 0 && (
         <label className="field">
@@ -41,8 +49,6 @@ function Lobby({ lobby, min, onStart }: { lobby: LobbyProps; min: number; onStar
       )}
       <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
       <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
-      <h3 className="sub">Regeln</h3>
-      <RulesFields rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
     </LobbyFrame>
   );
 }

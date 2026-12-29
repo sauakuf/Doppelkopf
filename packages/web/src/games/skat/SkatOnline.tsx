@@ -52,6 +52,7 @@ function Lobby({ lobby, min, onStart }: { lobby: LobbyProps; min: number; onStar
       blocked={tooMany}
       onRemember={() => rememberOnlineLevel('skat', o.level)}
       onStart={() => onStart({ ...o, variant })}
+      rules={<SkatRulesEditor variant={variant} rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />}
     >
       <RoundsField rounds={o.rounds} seats={Math.max(places, names.length)} onChange={(rounds) => setO({ ...o, rounds })} />
       {names.length < places && (
@@ -62,8 +63,6 @@ function Lobby({ lobby, min, onStart }: { lobby: LobbyProps; min: number; onStar
       )}
       <MoveTimeField value={o.moveTime ?? 0} onChange={(moveTime) => setO({ ...o, moveTime })} />
       <TipsCheck checked={!!o.tips} onChange={(tips) => setO({ ...o, tips })} />
-      <h3 className="sub">Regeln</h3>
-      <SkatRulesEditor variant={variant} rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
     </LobbyFrame>
   );
 }

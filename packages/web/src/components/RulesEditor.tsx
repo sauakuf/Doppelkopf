@@ -27,7 +27,7 @@ export function RulesEditor({ rules, onChange, children }: { rules: RuleSet; onC
   const activeLevels = rules.maxSchwein ? SCHWEIN_LEVELS.slice(0, SCHWEIN_LEVELS.indexOf(rules.maxSchwein) + 1) : [];
 
   return (
-    <div className="rules">
+    <div className="rules rule-form">
       <div className="rules-main">
         <label className="field">
           Vorlage
@@ -71,7 +71,7 @@ export function RulesEditor({ rules, onChange, children }: { rules: RuleSet; onC
         <summary>Regeln anpassen</summary>
 
         {/* Am Computer stehen die Gruppen nebeneinander, sonst untereinander. */}
-        <div className="rule-cols">
+        <div className="rule-cols five">
           <div>
             <fieldset>
               <legend>Karten und Dulle</legend>

@@ -2,12 +2,14 @@
 import { useState } from 'react';
 import { parseCardId } from '@doppelkopf/skat-engine';
 import { type RuleSet, type SchafkopfLevel, type SessionState, PLAYERS, SCHAFKOPF_LEVELS } from '@doppelkopf/schafkopf-engine';
+import { BroadHead } from '../../components/BroadHead';
 import { BotPicks } from '../../components/BotPicks';
 import { Dialog } from '../../components/Dialog';
 import { RematchCheck } from '../../components/Rematch';
 import { RuleSetBar } from '../../components/RuleSetBar';
 import { Check, Select, labelled } from '../../components/Field';
 import { signed } from '../../format';
+import { useBroad } from '../../hooks';
 import type { SkatDeck } from '../skat/cards';
 import { CardImg } from './SchafkopfScreen';
 import { LEVEL_LABEL, LEVEL_TEXT, cardLabel, contractLabel, highNames } from './labels';
@@ -27,28 +29,33 @@ export function RoundsField({ rounds, onChange }: { rounds: number; onChange: (n
 export function RulesFields({ rules, onChange }: { rules: RuleSet; onChange: (r: RuleSet) => void }) {
   const set = (p: Partial<RuleSet>) => onChange({ ...rules, ...p });
   return (
-    <>
-      <RuleSetBar game="schafkopf" rules={rules} clean={sanitizeRules} onApply={onChange} />
-      <label className="field">
-        Wenn alle passen
-        <Select value={rules.allPass} options={[['neu', 'neu geben'], ['ramsch', 'Ramsch spielen']]} onChange={(allPass) => set({ allPass })} />
-      </label>
-      <label className="field">
-        Tarif
-        <Select value={rules.soloValue} options={[[50, 'Rufspiel 10, Solo 50'], [20, 'Rufspiel 10, Solo 20']]} onChange={(soloValue) => set({ soloValue })} />
-      </label>
-      <Check checked={rules.kontra} onChange={(kontra) => set({ kontra })}>Kontra und Re</Check>
-      <Check checked={rules.geier} hint="wie Wenz, aber die Ober bzw. Damen sind Trumpf" onChange={(geier) => set({ geier })}>Geier erlaubt</Check>
-      <RematchCheck checked={rules.rematch} onChange={(rematch) => set({ rematch })} />
-    </>
+    <div className="rule-form">
+      <div className="rules-main">
+        <RuleSetBar game="schafkopf" rules={rules} clean={sanitizeRules} onApply={onChange} />
+        <label className="field">
+          Wenn alle passen
+          <Select value={rules.allPass} options={[['neu', 'neu geben'], ['ramsch', 'Ramsch spielen']]} onChange={(allPass) => set({ allPass })} />
+        </label>
+        <label className="field">
+          Tarif
+          <Select value={rules.soloValue} options={[[50, 'Rufspiel 10, Solo 50'], [20, 'Rufspiel 10, Solo 20']]} onChange={(soloValue) => set({ soloValue })} />
+        </label>
+        <Check checked={rules.kontra} onChange={(kontra) => set({ kontra })}>Kontra und Re</Check>
+        <Check checked={rules.geier} hint="wie Wenz, aber die Ober bzw. Damen sind Trumpf" onChange={(geier) => set({ geier })}>Geier erlaubt</Check>
+        <RematchCheck checked={rules.rematch} onChange={(rematch) => set({ rematch })} />
+      </div>
+    </div>
   );
 }
 
 export function SchafkopfSetup({ onStart, onCancel }: { onStart: (o: SchafkopfOptions) => void; onCancel: () => void }) {
   const [o, setO] = useState(loadSetup);
+  const broad = useBroad();
+  const ends = <p className="small">Die laufende Runde wird dabei beendet.</p>;
   return (
-    <Dialog title="Neue Runde Schafkopf" onClose={onCancel}>
+    <Dialog title="Neue Runde Schafkopf" wide={broad && 'broad'} onClose={onCancel}>
       <form
+        className="wide-form"
         onSubmit={(e) => {
           e.preventDefault();
           saveSetup(o);
@@ -56,23 +63,29 @@ export function SchafkopfSetup({ onStart, onCancel }: { onStart: (o: SchafkopfOp
         }}
       >
         <p>Du spielst zu viert mit drei Computern. Eine Runde heißt: jeder gibt einmal.</p>
-        <RoundsField rounds={o.rounds} onChange={(rounds) => setO({ ...o, rounds })} />
-        <h3 className="sub">Computergegner</h3>
-        <BotPicks names={['links', 'gegenüber', 'rechts']} level={{ values: o.levels, options: labelled(SCHAFKOPF_LEVELS, LEVEL_LABEL), onChange: (levels) => setO({ ...o, levels }) }} />
-        <details className="levels-help">
-          <summary>Was bedeuten die Stärken?</summary>
-          <ul className="small levels">
-            {SCHAFKOPF_LEVELS.map((l) => (
-              <li key={l}>
-                <b>{LEVEL_LABEL[l]}:</b> {LEVEL_TEXT[l]}
-              </li>
-            ))}
-          </ul>
-        </details>
-        <h3 className="sub">Regeln</h3>
+        <section>
+          <BroadHead>Tisch</BroadHead>
+          <RoundsField rounds={o.rounds} onChange={(rounds) => setO({ ...o, rounds })} />
+        </section>
+        <section>
+          <h3 className="sub">Computergegner</h3>
+          <BotPicks names={['links', 'gegenüber', 'rechts']} level={{ values: o.levels, options: labelled(SCHAFKOPF_LEVELS, LEVEL_LABEL), onChange: (levels) => setO({ ...o, levels }) }} />
+          <details className="levels-help">
+            <summary>Was bedeuten die Stärken?</summary>
+            <ul className="small levels">
+              {SCHAFKOPF_LEVELS.map((l) => (
+                <li key={l}>
+                  <b>{LEVEL_LABEL[l]}:</b> {LEVEL_TEXT[l]}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </section>
+        <h3 className="sub rules-head">Regeln</h3>
         <RulesFields rules={o.rules} onChange={(rules) => setO({ ...o, rules })} />
-        <p className="small">Die laufende Runde wird dabei beendet.</p>
+        {!broad && ends}
         <div className="row end sticky-foot">
+          {broad && ends}
           <button type="button" onClick={onCancel}>
             Abbrechen
           </button>
