@@ -178,7 +178,12 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
     if (mine.letGo) bump(s, 'ziehenLassen');
     if (mine.heldBack) bump(s, 'zurueckgehalten');
     if (mine.dodged) bump(s, 'dodged');
+    bump(s, 'partnerDullen', mine.partnerDulles);
     if (mine.karlchenCaught) bump(s, 'hausverbot');
+    // Wer schon vorher allein war, ist es nicht erst durch die Pik Dame geworden.
+    const alreadyAlone = ((c.type === 'solo' || c.type === 'stille-hochzeit') && c.soloist === seat) || (c.type === 'hochzeit' && c.hochzeiter === seat && c.partner === null && (c.clarifiedAtTrick ?? 99) < (result.bonn?.trick ?? 0));
+    const bonn = result.bonn?.seat === seat && !alreadyAlone;
+    const stolen = c.type === 'armut' && c.partner !== null && c.partner === result.bonn?.seat;
     // Wer allein gegen drei spielt, bekommt den dreifachen Spielwert.
     raise(s, 'zahltag', plainScores(result)[seat]! / (result.scoring === 'solo' && mine.party === 're' ? 3 : 1));
     // Einzeln, ohne die Stufe darunter, wären die höheren Schweine nur noch Kartenglück.
@@ -199,9 +204,15 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
       }
       if (kept && c.type === 'stille-hochzeit' && c.soloist === seat) bump(s, 'stille');
       if (mine.undercover) bump(s, 'undercover');
-      // Wer schon vorher allein war, ist es nicht erst durch die Pik Dame geworden.
-      const alreadyAlone = ((c.type === 'solo' || c.type === 'stille-hochzeit') && c.soloist === seat) || (c.type === 'hochzeit' && c.hochzeiter === seat && c.partner === null && (c.clarifiedAtTrick ?? 99) < (result.bonn?.trick ?? 0));
-      if (result.bonn?.seat === seat && !alreadyAlone) bump(s, 'bonn');
+      if (bonn) {
+        bump(s, 'bonn');
+        if (mine.brokeAway) bump(s, 'koalition');
+        if (stolen) bump(s, 'armutGeklaut');
+        if (c.type === 'solo') {
+          bump(s, 'soloGekippt');
+          if (c.kind === 'damen') bump(s, 'damensoloGekippt');
+        }
+      }
       if (c.type === 'hochzeit' && mine.party === 're') bump(s, 'hochzeit');
       if (c.type === 'armut' && c.partner === seat) bump(s, 'samariter');
       raise(s, 'erwidert', mine.replied + 1);
@@ -209,6 +220,12 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
       wonAnnounced(s, mine.announced, solo);
     } else if (mine.won === false) {
       if (mine.eyes === 120) bump(s, 'daneben');
+      if (mine.announced >= 1) bump(s, 'absageVerloren');
+      if (bonn) {
+        bump(s, 'bonnVerloren');
+        if (stolen) bump(s, 'armutUmsonst');
+      }
+      if (stolen && c.poor === seat) bump(s, 'armutWeg');
       if (c.type === 'armut' && c.poor === seat && c.partner !== null) bump(s, 'armut');
     }
     rows.unshift([mine.foxes, mine.karlchen ? 1 : 0, soli]);

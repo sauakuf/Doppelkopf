@@ -236,6 +236,30 @@ describe('Bonn spezial: Erfolge rund um die zweite Pik Dame', () => {
     expect(round(2, false, 'herz-10-1')).toEqual({ letGo: [], heldBack: [], dodged: [3] });
   });
 
+  it('Koalitionsbruch nur, wenn der Partner vorher etwas angesagt hat', () => {
+    const broke = (caller: Seat, second = SECOND) => {
+      const s = autoPlay(plays(plays(act(start(), { type: 'announce', seat: caller, level: 're-kontra' }), FIRST), second));
+      return roundFacts(createReport(s))!.seats.flatMap((x, i) => (x.brokeAway ? [i] : []));
+    };
+    expect(broke(2)).toEqual([3]);
+    expect(broke(0)).toEqual([]);
+    expect(broke(3)).toEqual([]);
+    expect(broke(2, 'herz-B-1 pik-D-2 kreuz-D-1 karo-K-2')).toEqual([]);
+  });
+
+  it('Familienkrach zählt nach den Parteien zur Zeit des Stichs', () => {
+    const hands = handsWith({ 0: 'herz-10-1 karo-9-1 kreuz-D-1 karo-10-1', 1: 'herz-10-2 kreuz-D-2 pik-D-1 karo-9-2', 2: 'karo-B-1 karo-K-1 herz-B-1', 3: 'karo-B-2 karo-K-2 pik-D-2' });
+    const rules = { ...RULES, secondDulleBeatsFirst: true };
+    const s = plays(start(rules, hands), 'herz-10-1 herz-10-2 karo-B-1 karo-B-2');
+    const facts = (g: GameState) => roundFacts(createReport(g))!.seats.map((x) => x.partnerDulles);
+    expect(s.tricks[0]!.winner).toBe(1);
+    expect(facts(autoPlay(s))).toEqual([0, 1, 0, 0]);
+    // Danach spielt Sitz 3 allein; 0 und 1 waren im ersten Stich trotzdem schon Partner.
+    const later = plays(plays(s, 'pik-D-1 karo-K-1 karo-K-2 karo-9-1'), 'karo-9-2 herz-B-1 pik-D-2 karo-10-1');
+    expect(later.bonn?.seat).toBe(3);
+    expect(facts(autoPlay(later))).toEqual([0, 1, 0, 0]);
+  });
+
   it('nichts davon zählt, wer vorher schon allein war oder ohne die Regel spielt', () => {
     const solo = start(RULES, HANDS, { 3: { type: 'solo', kind: 'normal' } });
     const lost = autoPlay(plays(plays(solo, FIRST), 'herz-B-1 pik-D-2 kreuz-D-1 karo-K-2'));

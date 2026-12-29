@@ -233,6 +233,36 @@ const Sword = ({ x, y, r, len }: { x: number; y: number; r: number; len: number 
   </g>
 );
 const Schuh = ({ x, y, r = 0, left, c = '#8a4f1a' }: { x: number; y: number; r?: number; left?: boolean; c?: string }) => <path transform={`translate(${x} ${y}) rotate(${r}) scale(${left ? -1 : 1} 1)`} d="M-7 -6H4C6 0 17 -1 17 7H-7Z" fill={c} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round" />;
+/** Gesichter der Figuren; `c` ist die Farbe des offenen Mundes. */
+const LOOK = {
+  froh: (c: string) => <><L d="M-17 4Q-10 -4 -4 4M17 4Q10 -4 4 4" c={PAPER} w={3.5} /><path d="M-11 12Q0 15 11 12Q8 24 0 24Q-8 24 -11 12Z" fill={c} stroke={PAPER} strokeWidth="2.5" strokeLinejoin="round" /></>,
+  schreck: (c: string) => <><O x={-10} y={0} r={7} c="#fff" /><O x={10} y={0} r={7} c="#fff" /><O x={-10} y={0} r={2.6} c={INK} /><O x={10} y={0} r={2.6} c={INK} /><ellipse cx="0" cy="17" rx="6" ry="7.5" fill={c} stroke={PAPER} strokeWidth="2.5" /></>,
+  streng: () => <><O x={-10} y={1} r={6} c="#fff" /><O x={10} y={1} r={6} c="#fff" /><O x={-8} y={2} r={2.8} c={INK} /><O x={12} y={2} r={2.8} c={INK} /><L d="M-19 -9L-4 -4M19 -9L4 -4" c={PAPER} w={3.5} /><L d="M-8 17Q0 12 8 17" c={PAPER} w={4} /></>,
+  cool: () => <><path d="M-21 -5H21V1H17Q15 11 7 10Q2 9 1 1H-1Q-2 9 -7 10Q-15 11 -17 1H-21Z" fill={PAPER} /><L d="M-7 18Q2 21 9 15" c={PAPER} w={4} /></>,
+} as const;
+/** Karte als Figur: Pik Dame mit Krone oder Herz 10. */
+const Figur = ({ x, y, r = 0, s, dame, look }: { x: number; y: number; r?: number; s: number; dame?: boolean; look: keyof typeof LOOK }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
+    <rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="4" />
+    <Txt x={-21} y={-27} s={23} c={dame ? INK : '#d0312d'}>{dame ? 'D' : '10'}</Txt>
+    <At x={0} y={6} s={0.82}><F d={dame ? SPADE : HEART} c={dame ? INK : '#d0312d'} /></At>
+    {LOOK[look](dame ? '#ff5a5f' : INK)}
+    {dame && <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="4" strokeLinejoin="round" />}
+  </g>
+);
+/** Arme Karte: geflickt, mit leerem Blick. */
+const Arm = ({ x, y, r = 0, s, look }: { x: number; y: number; r?: number; s: number; look: 'froh' | 'trist' }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
+    <path d="M-28 -50H18L24 -40 36 -44V42Q36 50 28 50H4L-4 42 -12 50H-28Q-36 50 -36 42V-42Q-36 -50 -28 -50Z" fill="#eadbc6" stroke={INK} strokeWidth="4.5" strokeLinejoin="round" />
+    <Txt x={-21} y={-26} s={25} c="#d0312d">9</Txt>
+    <path d="M0 -36L30 6 0 48 -30 6Z" fill="#d0312d" />
+    <O x={-9} y={-2} r={6} c="#fff" /><O x={9} y={-2} r={6} c="#fff" />
+    {look === 'froh' ? <><O x={-7} y={-4} r={2.8} c={INK} /><O x={11} y={-4} r={2.8} c={INK} /><path d="M-9 11Q0 14 9 11Q6 22 0 22Q-6 22 -9 11Z" fill={INK} stroke="#fff" strokeWidth="2" /></>
+      : <><O x={-8} y={0} r={2.8} c={INK} /><O x={10} y={0} r={2.8} c={INK} /><L d="M-18 -9L-6 -13M18 -9L6 -13" c={INK} w={3} /><L d="M-7 20Q0 13 7 20" c="#fff" w={4} /></>}
+    <rect x="13" y="25" width="19" height="17" rx="2" transform="rotate(8 22 33)" fill="#7fa36a" stroke={INK} strokeWidth="2.5" strokeDasharray="4 3" />
+  </g>
+);
+const Schild = ({ x, y }: { x: number; y: number }) => <><L d={`M${x} ${y + 10}V178`} c={INK} w={9} /><L d={`M${x} ${y + 10}V178`} c="#9aa6b2" w={5} /><rect x={x - 34} y={y - 15} width="68" height="31" rx="5" fill="#ffd21f" stroke={INK} strokeWidth="4" /><Txt x={x} y={y + 7} s={20}>BONN</Txt></>;
 /** Angewinkelter, muskulöser Arm von links mit Ärmel; für rechts gespiegelt. */
 const Muskelarm = ({ skin, dark, sleeve, shade, d, c }: { skin: string; dark: string; sleeve: string; shade: string; d: string; c: string }) => (
   <>
@@ -419,7 +449,7 @@ export const Snow = ({ flakes, c }: { flakes: readonly (readonly [x: number, y: 
 /** Motive, die auch auf „legendär“ ihre Farben behalten: Feuer und Eis. */
 export const NATURAL: ReadonlySet<string> = new Set(['lauf', 'eiskalt', 'phoenix', 'von-unten', 'wildsau-gehabt']);
 /** Motive, die über den Rahmen hinausragen oder selbst eine Krone tragen: Sie bekommen auf „legendär“ keine. */
-export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten', 'bonn']);
+export const TALL: ReadonlySet<string> = new Set(['phoenix', 'von-unten', 'bonn', 'palastrevolution']);
 /** Motive mit eigenen Schwingen: Der Rahmen bekommt dann keine. */
 export const WINGED: ReadonlySet<string> = new Set(['phoenix']);
 
@@ -804,13 +834,129 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       </g>
       <Limb d="M112 132L130 150 126 172" c="#d5404c" /><Limb d="M94 138L100 156 84 172" c="#d5404c" /><Schuh x={130} y={176} c={INK} /><Schuh x={86} y={176} c={INK} />
       <Limb d="M66 92L50 74 28 78" /><Limb d="M72 136L52 148 34 138" />
-      <g transform="translate(86 110) rotate(-48) scale(0.88)">
-        <rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="4" /><Txt x={-21} y={-27} s={23}>D</Txt>
-        <At x={0} y={6} s={0.82}><F d={SPADE} c={INK} /></At>
-        <path d="M-21 -5H21V1H17Q15 11 7 10Q2 9 1 1H-1Q-2 9 -7 10Q-15 11 -17 1H-21Z" fill={PAPER} /><L d="M-7 18Q2 21 9 15" c={PAPER} w={4} />
-        <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="4" strokeLinejoin="round" />
-      </g>
+      <Figur x={86} y={110} r={-48} s={0.88} dame look="cool" />
       <Hand x={25} y={79} /><Hand x={31} y={137} />
+    </>
+  ),
+  // Die Pik Dame mit einem Koffer voller Trümpfe aus der Armut.
+  spendenaffaere: () => (
+    <>
+      <Schild x={26} y={50} />
+      <Limb d="M84 126L78 150 74 170" c="#d5404c" /><Limb d="M104 128L110 148 108 170" c="#d5404c" /><Schuh x={70} y={174} left c={INK} /><Schuh x={112} y={174} c={INK} />
+      <Limb d="M66 92L52 106 64 122" /><Hand x={65} y={123} />
+      <Limb d="M122 82L146 90 160 114" />
+      <Figur x={94} y={86} r={-4} s={0.88} dame look="cool" />
+      <FaceCard x={138} y={138} r={-20} s={0.44} d={HEART} c="#d0312d" t="10" /><FaceCard x={182} y={138} r={20} s={0.44} d={DIAMOND} c="#d0312d" t="A" />
+      <path d="M149 138V124Q149 120 153 120H167Q171 120 171 124V138" fill="none" stroke={INK} strokeWidth="6" />
+      <rect x="124" y="138" width="72" height="42" rx="6" fill="#2b2f36" stroke={PAPER} strokeWidth="3" /><path d="M124 153H196" stroke="#59616d" strokeWidth="3" /><rect x="153" y="147" width="14" height="12" rx="2" fill={GOLD} stroke={INK} strokeWidth="2.5" />
+      <Hand x={160} y={119} />
+    </>
+  ),
+  // Zerrissener Vertrag: je eine Hälfte für die Dame und ihren verlassenen Partner.
+  koalitionsbruch: () => (
+    <>
+      <Limb d="M40 128L36 170" c="#d5404c" /><Limb d="M58 128L62 170" c="#d5404c" /><Schuh x={32} y={174} left c={INK} /><Schuh x={66} y={174} c={INK} />
+      <Limb d="M142 134L138 170" /><Limb d="M160 134L164 170" /><Schuh x={134} y={174} left /><Schuh x={168} y={174} />
+      <Limb d="M26 98L12 112 18 126" /><Hand x={19} y={127} /><Limb d="M176 102L188 114 184 128" /><Hand x={184} y={129} />
+      <Figur x={49} y={96} r={-7} s={0.72} dame look="streng" /><Figur x={151} y={100} r={7} s={0.72} look="schreck" />
+      <g transform="rotate(-9 84 60)"><path d="M56 22H100L92 34 102 46 91 58 101 70 93 82H56Z" fill="#fff" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" /><path d="M64 48H86M64 59H84M64 70H86" stroke="#9aa6b2" strokeWidth="4" strokeLinecap="round" /><Txt x={76} y={41} s={17} c="#d0312d">RE</Txt></g>
+      <g transform="translate(6 -2) rotate(9 120 60)"><path d="M108 22H148V82H101L109 70 99 58 110 46 100 34Z" fill="#fff" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" /><path d="M118 34H140M118 45H138M118 56H140" stroke="#9aa6b2" strokeWidth="4" strokeLinecap="round" /><O x={131} y={69} r={7} c="#d0312d" /></g>
+      <Limb d="M68 100L78 94 80 86" /><Hand x={80} y={83} /><Limb d="M130 104L122 96 122 88" /><Hand x={122} y={84} />
+    </>
+  ),
+  // Die Pik Dame wirft ihre Stimme gegen das Solo ein.
+  misstrauensvotum: () => (
+    <>
+      <Limb d="M52 126L46 150 42 170" c="#d5404c" /><Limb d="M72 128L78 148 78 170" c="#d5404c" /><Schuh x={38} y={174} left c={INK} /><Schuh x={82} y={174} c={INK} />
+      <Limb d="M34 90L18 104 30 120" /><Hand x={31} y={121} />
+      <Limb d="M90 82L104 96 118 88" />
+      <Figur x={62} y={86} r={-4} s={0.88} dame look="streng" />
+      <g transform="rotate(6 146 78)"><rect x="120" y="44" width="54" height="72" rx="3" fill="#fff" stroke={INK} strokeWidth="3.5" /><Txt x={147} y={64} s={17}>SOLO</Txt><path d="M134 72L160 98M160 72L134 98" stroke="#d0312d" strokeWidth="7" strokeLinecap="round" /></g>
+      <path d="M106 114H188V178H106Z" fill="#4d7fae" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M147 114H188V178H147Z" fill={INK} opacity="0.16" /><rect x="99" y="106" width="96" height="14" rx="4" fill="#79a9d4" stroke={INK} strokeWidth="4" /><path d="M116 113H178" stroke={INK} strokeWidth="5" strokeLinecap="round" />
+      <At x={147} y={149} s={0.4}><F d={SPADE} c={PAPER} /></At>
+      <Hand x={120} y={87} />
+    </>
+  ),
+  // Die Pik Dame hisst ihre Fahne vor dem Palast, die anderen Damen sind gestürzt.
+  palastrevolution: () => (
+    <>
+      <path d="M14 166V74H40V92H62V60H138V92H160V74H186V166Z" fill="#b9a58c" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M8 76L27 46 46 76ZM154 76L173 46 192 76Z" fill="#7d3b52" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <path d="M20 100Q27 88 34 100V116H20ZM166 100Q173 88 180 100V116H166Z" fill={INK} />
+      <L d="M146 128V4" c={INK} w={8} /><L d="M146 128V4" c="#c98f4e" w={4} /><path d="M146 6Q162 -2 174 8T200 8V44Q188 50 174 42T146 44Z" fill="#d0312d" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" /><At x={172} y={25} s={0.3}><F d={SPADE} c={PAPER} /></At>
+      <Limb d="M90 122L84 156" c="#d5404c" /><Limb d="M110 122L116 156" c="#d5404c" />
+      <Limb d="M70 82L54 94 68 108" /><Hand x={69} y={109} /><Limb d="M126 84L138 92 146 78" />
+      <Figur x={100} y={82} s={0.88} dame look="froh" /><Hand x={146} y={76} />
+      <Beaten x={54} y={164} r={-78} d={HEART} c="#d0312d" t="D" /><Beaten x={148} y={164} r={80} d={DIAMOND} c="#d0312d" t="D" />
+      <Schuh x={80} y={150} left c={INK} /><Schuh x={120} y={150} c={INK} />
+    </>
+  ),
+  // Zwei Dullen im Streit, eine hat schon die Pfanne abbekommen.
+  familienkrach: () => (
+    <>
+      <Limb d="M38 130L34 170" /><Limb d="M58 130L62 170" /><Schuh x={30} y={174} left /><Schuh x={66} y={174} />
+      <Limb d="M144 134L138 170" /><Limb d="M162 134L168 170" /><Schuh x={134} y={174} left /><Schuh x={172} y={174} />
+      <Limb d="M24 102L10 114 20 128" /><Hand x={21} y={129} /><Limb d="M176 98L190 84 178 64" />
+      <Figur x={48} y={96} r={-4} s={0.8} look="streng" /><Figur x={153} y={102} r={10} s={0.8} look="schreck" />
+      <Limb d="M74 90L88 78 86 58" /><g transform="translate(86 54) rotate(38)"><rect x="-4.5" y="-32" width="9" height="40" rx="4" fill="#8a4f1a" stroke={INK} strokeWidth="3" /><O x={0} y={-50} r={23} c="#59616d" line={INK} w={4} /><O x={0} y={-50} r={15} c="#7c8794" /></g><Hand x={86} y={56} />
+      <path d="M103 88L92 114 104 112 96 142 118 106 106 108 114 88Z" fill="#ffd21f" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+      <Star x={158} y={38} r={9} c="#ffd21f" /><Star x={184} y={46} r={7} c="#ffd21f" /><Hand x={177} y={62} />
+    </>
+  ),
+  // Mit Partyhut und Absage auf der Bananenschale ausgerutscht.
+  'zu-frueh-gefreut': () => (
+    <>
+      <Limb d="M106 126L128 140 152 134" /><Limb d="M88 134L96 158 112 168" /><Schuh x={156} y={130} r={-55} /><Schuh x={116} y={166} r={-14} />
+      <path transform="translate(-37 -53) scale(1.3)" d="M96 182Q104 172 118 174Q122 164 128 174Q144 170 154 182Q140 178 132 182Q124 178 116 184Q108 178 96 182Z" fill="#ffd21f" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+      <Limb d="M64 116L44 126 28 116" /><Hand x={26} y={114} />
+      <Limb d="M102 80L124 74 136 60" />
+      <Figur x={82} y={100} r={-24} s={0.86} look="froh" />
+      <g transform="translate(63 58) rotate(-24)"><path d="M-19 2L0 -44 19 2Z" fill="#4aa3df" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M-12 -12L10 -20M-6 -28L4 -32M-15 -2H13" stroke="#ffd21f" strokeWidth="4" /><O x={0} y={-46} r={7} c="#d0312d" line={INK} w={3} /></g>
+      <L d="M138 68V44" c={INK} w={8} /><L d="M138 68V44" c="#c98f4e" w={4} /><rect x="98" y="8" width="94" height="38" rx="5" fill="#fff" stroke={INK} strokeWidth="4" /><Txt x={145} y={25} s={15}>KEINE</Txt><Txt x={145} y={41} s={17} c="#d0312d">90!</Txt><Hand x={138} y={60} />
+      <path d="M20 60l7 5M36 88l-8 3M168 74l7 -5M176 104l-8 -4M28 150l7 -5" stroke="#ffd21f" strokeWidth="5" strokeLinecap="round" /><path d="M14 84l7 2M160 92l5 7M182 86l5 5M50 160l6 4" stroke="#ff5a5f" strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
+  // Lange Rechnung, leerer Geldbeutel.
+  spesen: () => (
+    <>
+      <Limb d="M90 126L84 170" c="#d5404c" /><Limb d="M110 126L116 170" c="#d5404c" /><Schuh x={80} y={174} left c={INK} /><Schuh x={120} y={174} c={INK} />
+      <Limb d="M70 90L52 92 40 76" /><Limb d="M130 90L148 98 156 112" />
+      <Figur x={100} y={86} s={0.88} dame look="schreck" />
+      <path d="M12 26L18 31 24 26 30 31 36 26 42 31 48 26 54 31V150Q54 166 68 166Q78 166 76 156Q86 178 62 180Q12 182 12 154Z" fill="#fff" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+      <Txt x={33} y={49} s={12}>BONN</Txt><path d="M20 60H36M20 72H34M20 104H36M20 116H32M20 128H36" stroke="#9aa6b2" strokeWidth="4" strokeLinecap="round" /><path d="M42 60H46M42 72H46M42 104H46M42 116H46M42 128H46" stroke="#d0312d" strokeWidth="4" strokeLinecap="round" />
+      <Hand x={42} y={84} />
+      <path d="M132 118L160 126 190 112V142L160 156 132 146Z" fill="#8a4f1a" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M140 125L160 131 182 121" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" /><path d="M160 134V152" stroke="#5a2f0c" strokeWidth="4" /><Hand x={156} y={116} />
+      <g transform="translate(172 82) rotate(18)"><path d="M0 0Q-18 -18 -18 -2Q-14 8 0 4Q14 8 18 -2Q18 -18 0 0Z" fill="#d9d2c4" stroke={INK} strokeWidth="3" strokeLinejoin="round" /><L d="M0 -4V9" c={INK} w={4} /></g><path d="M164 106q6 -5 2 -12" fill="none" stroke="#fff" strokeWidth="3" strokeDasharray="3 5" strokeLinecap="round" />
+    </>
+  ),
+  // Die arme Karte bleibt mit leerem Hut sitzen.
+  'danke-fuer-nichts': () => (
+    <>
+      <Schild x={174} y={34} />
+      <g transform="translate(-13 -2)">
+      <Limb d="M112 104L102 122 90 124" c="#d5404c" /><Limb d="M126 104L138 118 136 136" c="#d5404c" /><Schuh x={87} y={121} r={70} left c={INK} /><Schuh x={140} y={139} c={INK} />
+      <path d="M84 40C62 40 54 62 60 78C68 92 92 88 98 74C102 58 98 46 90 42L96 32 80 30Z" fill="#b06a2a" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><At x={77} y={65} s={0.24}><F d={DIAMOND} c={PAPER} /></At>
+      <Figur x={120} y={74} r={8} s={0.66} dame look="cool" />
+      <Limb d="M100 64L92 52 90 40" /><Hand x={90} y={38} />
+      </g>
+      <Limb d="M62 164L84 172 98 170" /><Limb d="M46 166L62 178 78 178" /><Schuh x={104} y={166} r={-60} /><Schuh x={84} y={176} r={-60} />
+      <Arm x={46} y={132} r={-6} s={0.74} look="trist" />
+      <Limb d="M70 134L86 142 98 134" /><Hand x={100} y={132} />
+      <Drop x={34} y={142} r={5} />
+      <path d="M112 164H158L152 182H118Z" fill="#5b4636" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><ellipse cx="135" cy="163" rx="31" ry="7" fill="#7a5f4a" stroke={INK} strokeWidth="4" /><ellipse cx="135" cy="163" rx="17" ry="3.5" fill={INK} />
+    </>
+  ),
+  // Rollentausch: Jetzt bettelt die Pik Dame, und die arme Karte trägt ihre Krone.
+  karma: () => (
+    <>
+      <Limb d="M128 128L122 170" /><Limb d="M148 128L154 170" /><Schuh x={118} y={174} left /><Schuh x={158} y={174} />
+      <Limb d="M162 92L180 104 170 120" /><Hand x={169} y={121} />
+      <Arm x={138} y={92} r={4} s={0.82} look="froh" />
+      <g transform="translate(141 40) rotate(4) scale(0.8)"><path d="M-27 14L-32 -14 -14 0 0 -20 14 0 32 -14 27 14Z" fill={GOLD} stroke={INK} strokeWidth="5" strokeLinejoin="round" /></g>
+      <Limb d="M58 162L80 172 96 170" c="#d5404c" /><Limb d="M42 164L58 178 76 178" c="#d5404c" /><Schuh x={100} y={166} r={-60} c={INK} /><Schuh x={82} y={176} r={-60} c={INK} />
+      <g transform="translate(46 122) rotate(-6) scale(0.8)"><rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="4.5" /><Txt x={-21} y={-27} s={23}>D</Txt><At x={0} y={6} s={0.82}><F d={SPADE} c={INK} /></At>
+        <O x={-10} y={0} r={6} c="#fff" /><O x={10} y={0} r={6} c="#fff" /><O x={-8} y={2} r={2.8} c={INK} /><O x={12} y={2} r={2.8} c={INK} /><L d="M-19 -6L-7 -10M19 -6L7 -10" c={PAPER} w={3} /><L d="M-7 20Q0 13 7 20" c={PAPER} w={4} /><Drop x={-16} y={14} r={5} />
+        <rect x="13" y="27" width="19" height="17" rx="2" transform="rotate(8 22 35)" fill="#7fa36a" stroke={INK} strokeWidth="2.5" strokeDasharray="4 3" /></g>
+      <Limb d="M72 124L88 134 98 126" /><path d="M86 106H126L121 122H91Z" transform="translate(-4 14) rotate(-8 106 114)" fill="#5b4636" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><ellipse cx="101" cy="121" rx="26" ry="6" transform="rotate(-8 101 121)" fill="#7a5f4a" stroke={INK} strokeWidth="4" /><ellipse cx="101" cy="121" rx="14" ry="3" transform="rotate(-8 101 121)" fill={INK} /><Hand x={84} y={134} />
     </>
   ),
   gottgleich: () => (
