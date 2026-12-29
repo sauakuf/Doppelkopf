@@ -181,6 +181,9 @@ export function simpleBotAction(state: GameState, seat: Seat): GameAction | null
   switch (state.phase) {
     case 'reservations':
       return state.turn === seat ? { type: 'declare', seat, reservation: chooseReservation(state, seat) } : null;
+    case 'hochzeit-stich':
+      // Zieht ein Computer für den Hochzeiter, gilt wie bei seiner eigenen Hochzeit der erste fremde Stich.
+      return state.turn === seat ? { type: 'hochzeit-finding', seat, finding: 'erster' } : null;
     case 'armut-geben': {
       if (c?.type !== 'armut' || c.poor !== seat) return null;
       const hand = state.hands[seat]!;

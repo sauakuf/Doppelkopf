@@ -45,6 +45,8 @@ function turnText(t: Table): string | null {
     }
     case 'reservations':
       return 'Du bist dran: gesund oder Vorbehalt?';
+    case 'hochzeit-stich':
+      return 'Du bist dran: Welcher Stich entscheidet über deinen Partner?';
     case 'armut-angebot':
       return 'Du bist dran: Armut mitnehmen oder ablehnen?';
     case 'armut-rueckgabe':
@@ -88,6 +90,9 @@ export function tableNews(prev: NewsSnapshot | null, t: Table): { news: News[]; 
       switch (a.type) {
         case 'declare':
           out.push({ kind: 'announce', text: `${who}: ${a.reservation.type === 'gesund' ? 'gesund' : 'Vorbehalt'}.` });
+          break;
+        case 'hochzeit-finding':
+          // Welcher Stich zählt, sagt gleich die Meldung zum Spiel.
           break;
         case 'armut-give':
           out.push({ kind: 'info', text: `${who} ${du ? 'gibst' : 'gibt'} die Armut ab.` });

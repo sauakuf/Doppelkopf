@@ -46,7 +46,8 @@ test('Turnier: anlegen, mit Link beitreten, Runde spielen, nächste Runde, Siege
   // Zwei weitere, damit kein Computer am Tisch sitzt: Dessen Denkpausen würden den Test in die Länge ziehen.
   const more = await Promise.all(['Ben', 'Carla'].map((n) => player(browser, n, `${serverUrl}/?turnier=${code}`)));
   for (const { page } of more) await page.getByRole('button', { name: 'Mitspielen' }).click();
-  await expect(dlg.locator('.turnier-seeds li')).toHaveCount(4);
+  // Die Seite fragt nur alle 5 Sekunden nach: so lange wie sonst die ganze Wartezeit.
+  await expect(dlg.locator('.turnier-seeds li')).toHaveCount(4, { timeout: 15_000 });
   const all = [till, anna, ...more.map((m) => m.page)];
 
   // Setzliste umstellen, Regeln und Spiele je Runde anpassen.

@@ -35,7 +35,7 @@ import { revealedSchweine, useAnnounceBanner, useCeremony, useReminder, useTable
 import { AnnounceBar } from './AnnounceBar';
 import { AnnounceLog } from './AnnounceLog';
 import { Chat, DialogChat } from './Chat';
-import { Reservations } from './Reservations';
+import { FindingChoice, Reservations } from './Reservations';
 import { ReservationSummary, useReservationSummary } from './ReservationSummary';
 import { AfterRound } from './AfterRound';
 import { Final, LastReport, Result } from './Results';
@@ -346,6 +346,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const ask =
     g.phase === 'reservations' && actor === h ? (
       <Reservations table={table} onPick={(r) => act({ type: 'declare', seat: h, reservation: r })} />
+    ) : g.phase === 'hochzeit-stich' && actor === h ? (
+      <FindingChoice onPick={(finding) => act({ type: 'hochzeit-finding', seat: h, finding })} />
     ) : g.phase === 'armut-angebot' && actor === h && g.contract?.type === 'armut' ? (
         <div className="panel" role="dialog" aria-label="Armut mitnehmen?">
           <h2>Armut mitnehmen?</h2>

@@ -43,7 +43,7 @@ export const LESSONS_SPECIAL_GAMES: Lesson[] = [
         <Cards ids={['kreuz-D-1', 'kreuz-D-2']} labels={['Kreuz Dame', 'Kreuz Dame']} />
         <p>
           Mit beiden Kreuz Damen wärst du allein Re. Meldest du <b>Hochzeit</b>, bekommst du einen Partner: Mit dir spielt, wer als Erster einen passenden Stich gewinnt. Welcher Stich
-          passt, legst du beim Melden fest:
+          passt, wählst du, sobald alle gemeldet haben und deine Hochzeit gespielt wird:
         </p>
         <ul>
           <li>
