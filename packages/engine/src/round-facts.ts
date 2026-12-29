@@ -1,7 +1,8 @@
-import type { Card } from './cards.js';
-import { trumpScheme } from './game.js';
+import { type Card, parseCardId } from './cards.js';
+import { applyAction, createGame, legalPlays, trumpScheme } from './game.js';
 import { type GameReport, replayReport } from './report.js';
 import { isKaroAss, isKreuzDame, isTrump } from './rules.js';
+import { knownParty, takesTrick } from './simple-bot.js';
 import { type Party, type SchweinLevel, type Seat, type Trick, SEATS, levelIndex } from './types.js';
 
 /** Was ein Sitz in einem Spiel geleistet hat. */
@@ -29,6 +30,8 @@ export interface SeatFacts {
   emptyTricks: number;
   /** Als Re in einem normalen Spiel ohne eigene Ansage die Kreuz Dame erst im letzten Stich gelegt. */
   undercover: boolean;
+  /** „Bonn spezial“: Den Partner, der als solcher schon bekannt war, mit der zweiten Pik Dame ziehen lassen, statt sie zu überstechen. */
+  letGo: boolean;
   /** Eigene Schweine, die im Spiel gegolten haben. */
   schweine: SchweinLevel[];
   /** Höchste eigene Ansage: 0 = Re/Kontra … 4 = schwarz, -1 = keine. */
@@ -44,6 +47,26 @@ export interface RoundFacts {
   schweine: SchweinLevel[];
   /** Je Sitz 0–3. */
   seats: SeatFacts[];
+}
+
+/** „Bonn spezial“: Wer den Alleinspieler schon sicher als Partner kannte, dessen zweite Pik Dame überstechen konnte und es nicht tat. */
+function lettingGo({ config, initialHands, actions, result }: GameReport): Seat[] {
+  const { bonn } = result;
+  if (!bonn) return [];
+  let state = createGame(config, initialHands.map((h) => h.map(parseCardId)));
+  let partners: Seat[] | null = null;
+  const out: Seat[] = [];
+  for (const a of actions) {
+    if (state.tricks.length >= bonn.trick) break;
+    if (a.type === 'play' && state.tricks.length === bonn.trick - 1) {
+      const { seat } = a;
+      if (seat === bonn.seat) partners = SEATS.filter((s) => s !== seat && state.parties[s] !== null && knownParty(state, s, seat) === state.parties[s]);
+      // Den Stich macht am Ende die Pik Dame: Wer hier überstechen kann, hat es also gelassen.
+      else if (partners?.includes(seat) && legalPlays(state).some((c) => takesTrick(state, seat, c))) out.push(seat);
+    }
+    state = applyAction(state, a);
+  }
+  return out;
 }
 
 /**
@@ -71,6 +94,7 @@ export function roundFacts(report: GameReport): RoundFacts | null {
     const [first, second] = plays.filter((p) => isDulle(p.card));
     return second?.seat === winner && result.parties[first!.seat] !== result.parties[winner];
   };
+  const letGo = lettingGo(report);
   const last = state.tricks.at(-1);
   const fox = last?.plays.find((p) => p.seat === last.winner && isKaroAss(p.card) && isTrump(p.card, trumpScheme(state)) && !state.schweine.some((s) => s.suit === p.card.suit && s.rank === p.card.rank));
   return {
@@ -91,6 +115,7 @@ export function roundFacts(report: GameReport): RoundFacts | null {
         emptyTricks: trumpScheme(state) === 'neunen' ? 0 : won(seat, (t) => t.eyes === 0),
         // „Bonn spezial“ macht auch andere zu Re.
         undercover: state.contract?.type === 'normal' && !result.bonn && !calls.some((a) => a.seat === seat) && !!last?.plays.some((p) => p.seat === seat && isKreuzDame(p.card)),
+        letGo: letGo.includes(seat),
         schweine: state.schweine.filter((s) => s.holder === seat).map((s) => s.level),
         announced: report.actions.reduce((m, a) => (a.type === 'announce' && a.seat === seat ? Math.max(m, levelIndex(a.level)) : m), -1),
         replied: foesBefore(seat),

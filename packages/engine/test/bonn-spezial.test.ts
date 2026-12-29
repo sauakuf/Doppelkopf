@@ -18,6 +18,7 @@ import {
   legalPlays,
   randomBotAction,
   replayReport,
+  roundFacts,
   sampleDeals,
   scoreGame,
   tableRules,
@@ -203,5 +204,29 @@ describe('Bonn spezial: Computer', () => {
     expect(deals.length).toBe(30);
     // Sitz 0 hat Re angesagt und hält noch eine Kreuz Dame, obwohl er jetzt Kontra ist.
     for (const d of deals) expect(d[0]!.some((c) => c.suit === 'kreuz' && c.rank === 'D')).toBe(true);
+  });
+});
+
+describe('Bonn spezial: den Partner ziehen lassen', () => {
+  /** Kontra sind 2 und 3. Sitz 3 kommt mit der zweiten Pik Dame heraus, Sitz 2 legt als Letzter. */
+  const round = (dulle: 0 | 2, known: boolean, last = 'karo-B-1') => {
+    const hands = handsWith({
+      0: `karo-9-1 karo-K-1 kreuz-D-1${dulle === 0 ? ' herz-10-1' : ''}`,
+      1: 'karo-9-2 karo-K-2 kreuz-D-2',
+      2: `pik-D-1 karo-B-1${dulle === 2 ? ' herz-10-1' : ''}`,
+      3: 'herz-10-2 pik-D-2',
+    });
+    let s = start(RULES, hands);
+    if (known) s = act(s, { type: 'announce', seat: 3, level: 're-kontra' });
+    s = autoPlay(plays(plays(s, 'karo-9-1 karo-9-2 pik-D-1 herz-10-2'), `pik-D-2 karo-K-1 karo-K-2 ${last}`));
+    return roundFacts(createReport(s))!.seats.map((x) => x.letGo);
+  };
+
+  it('zählt nur für den Partner, der es wusste und überstechen konnte', () => {
+    expect(round(2, true)).toEqual([false, false, true, false]);
+    // Partner noch unbekannt, nichts zum Überstechen (auch der Gegner mit der Dulle zählt nicht), überstochen.
+    expect(round(2, false)).toEqual([false, false, false, false]);
+    expect(round(0, true)).toEqual([false, false, false, false]);
+    expect(round(2, true, 'herz-10-1')).toEqual([false, false, false, false]);
   });
 });

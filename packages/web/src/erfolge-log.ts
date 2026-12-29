@@ -175,6 +175,7 @@ export function logErfolge(session: SessionState, me: number, first: boolean, ac
     bump(s, 'dullen', mine.dullesCaught);
     bump(s, 'vierAsse', mine.fourAces);
     bump(s, 'nullStiche', mine.emptyTricks);
+    if (mine.letGo) bump(s, 'ziehenLassen');
     if (mine.karlchenCaught) bump(s, 'hausverbot');
     // Wer allein gegen drei spielt, bekommt den dreifachen Spielwert.
     raise(s, 'zahltag', plainScores(result)[seat]! / (result.scoring === 'solo' && mine.party === 're' ? 3 : 1));

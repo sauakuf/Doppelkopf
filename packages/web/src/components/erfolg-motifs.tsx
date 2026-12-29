@@ -744,6 +744,34 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <Hand x={167} y={8} /><Hand x={67} y={87} />
     </>
   ),
+  // Die Pik Dame reist mit dem Koffer nach Bonn, ihr Partner winkt mit dem Taschentuch.
+  reisende: () => (
+    <>
+      <L d="M172 16V178" c={INK} w={9} /><L d="M172 16V178" c="#9aa6b2" w={5} />
+      <rect x="134" y="-20" width="76" height="38" rx="6" fill="#ffd21f" stroke={INK} strokeWidth="4" /><Txt x={172} y={7} s={22}>BONN</Txt>
+      <Limb d="M44 150L38 174" /><Limb d="M58 150L64 174" /><path d="M42 170V181H24Q26 172 34 170ZM60 170V181H78Q76 172 68 170Z" fill="#8a4f1a" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <Limb d="M34 112L16 92 22 66" /><path d="M20 62L2 48 12 44 8 30 22 38 32 30 32 48Z" fill="#fff" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" /><Hand x={22} y={64} />
+      <Limb d="M70 122L82 136" /><Hand x={84} y={138} />
+      <g transform="translate(51 118) rotate(-5) scale(0.66)">
+        <rect x="-36" y="-52" width="72" height="104" rx="8" fill={PAPER} stroke={INK} strokeWidth="5" /><Txt x={-19} y={-27} s={26} c="#d0312d">10</Txt>
+        <At x={0} y={10} s={0.78}><F d={HEART} c="#d0312d" /></At>
+        <O x={-10} y={-1} r={6} c="#fff" /><O x={12} y={-1} r={6} c="#fff" /><O x={-7} y={-1} r={3} c={INK} /><O x={15} y={-1} r={3} c={INK} /><path d="M-10 13Q1 24 12 13" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" />
+        <Drop x={-20} y={12} r={5} />
+      </g>
+      <Limb d="M108 128L98 150 88 160" c="#d5404c" /><Limb d="M124 128L134 148 130 170" c="#d5404c" />
+      <path d="M84 150L96 162 88 172 78 160ZM124 168H136L150 180H124Z" fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round" />
+      <Limb d="M92 88L78 98 88 112" /><Limb d="M138 88L156 100 158 116" />
+      <g transform="translate(116 84) rotate(6) scale(0.86)">
+        <rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="4" /><Txt x={-23} y={-27} s={23}>D</Txt>
+        <At x={0} y={6} s={0.82}><F d={SPADE} c={INK} /></At>
+        <O x={-7} y={2} r={5.5} c="#fff" /><O x={13} y={2} r={5.5} c="#fff" /><O x={-4.5} y={2} r={2.6} c={INK} /><O x={15.5} y={2} r={2.6} c={INK} />
+        <path d="M-7 13Q4 16 14 12Q11 23 3 23Q-5 22 -7 13Z" fill="#ff5a5f" stroke={PAPER} strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      </g>
+      <path d="M150 124V116H168V124" fill="none" stroke={INK} strokeWidth="5" /><rect x="136" y="123" width="46" height="34" rx="5" fill="#b06a2a" stroke={INK} strokeWidth="3.5" /><path d="M146 124V156M172 124V156" stroke="#6b3a10" strokeWidth="5" /><O x={159} y={140} r={6} c={PAPER} />
+      <Hand x={159} y={115} /><Hand x={89} y={113} />
+    </>
+  ),
   gottgleich: () => (
     <>
       <Light />

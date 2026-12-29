@@ -50,7 +50,7 @@ function table(level = 'gott', names = ['Du']): SessionState {
 /** Hängt ein Spiel an, in dem Teilnehmer 0 auf Sitz 0 sitzt. */
 function add(s: SessionState, d: Deal = {}): SessionState {
   const scores = d.scores ?? [1, 1, -1, -1];
-  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, revoked: false, dullesCaught: 0, fourAces: 0, emptyTricks: 0, undercover: false, schweine: [], announced: -1, replied: -1, ...d.mine }] };
+  const facts = { schweine: d.schweine ?? [], seats: [{ party: 're', won: scores[0]! > 0, eyes: 130, foxes: 0, doppelkopf: 0, karlchen: false, revoked: false, dullesCaught: 0, fourAces: 0, emptyTricks: 0, undercover: false, letGo: false, schweine: [], announced: -1, replied: -1, ...d.mine }] };
   const report = { initialHands: [[`k${deck++}`]], contract: d.contract ?? { type: 'normal' }, actions: [], config: { rules: { schweineStacked: true, ...d.rules } }, result: { scoring: Math.abs(scores[0]!) === 3 * Math.abs(scores[1]!) ? 'solo' : 'normal', scores, items: [{ key: 'gewonnen', party: scores[0]! > 0 ? 're' : 'kontra', points: Math.abs(scores[1]!) }], winner: scores[0]! > 0 ? 're' : 'kontra', parties: Math.abs(scores[0]!) === 3 * Math.abs(scores[1]!) ? ['re', 'kontra', 'kontra', 'kontra'] : ['re', 're', 'kontra', 'kontra'], ...(d.bonn === undefined ? {} : { bonn: { seat: d.bonn, trick: 5 } }), ...d.result }, facts: d.result ? null : facts };
   return { ...s, games: [...s.games, { report: report as never, seatPlayers: [0, 1, 2, 3], ...(d.rematch ? { rematch: true } : {}) }], totals: s.totals.map((t, i) => t + scores[i]!) };
 }
@@ -145,6 +145,12 @@ describe('Doppelkopf zählen', () => {
     log([{ bonn: 0, scores: [3, -1, -1, -1] }, { bonn: 0, scores: [-3, 1, 1, 1] }, { bonn: 1, scores: [1, -3, 1, 1] }, {}, { bonn: 0, contract: { type: 'solo', soloist: 0, kind: 'karo', pflicht: false, vorgefuehrt: false } as Contract }, { bonn: 0, contract: { type: 'hochzeit', hochzeiter: 0, clarifiedAtTrick: 3, partner: null } as Contract }].reduce<SessionState>(add, table()));
     expect(n('bonn')).toBe(1);
     expect(got()).toContain('bonn:0');
+  });
+
+  it('den Partner mit der Pik Dame ziehen lassen zählt, egal wie es ausgeht', () => {
+    log([{ mine: { letGo: true } }, { mine: { letGo: true }, scores: [-1, -1, 1, 1] }, {}].reduce<SessionState>(add, table()));
+    expect(n('ziehenLassen')).toBe(2);
+    expect(got()).toContain('reisende:0');
   });
 
   it('Punktlandung mit 120 und 121, Knapp daneben nur verloren mit 120', () => {
