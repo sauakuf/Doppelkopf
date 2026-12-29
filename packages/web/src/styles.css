@@ -968,10 +968,17 @@ kbd { font: 700 0.8em/1 'Alegreya Sans', system-ui, sans-serif; padding: 1px 5px
 .emoji-pick { flex: none; }
 .emoji-pick > button.icon { font-size: 1.25rem; line-height: 1; width: 40px; height: 40px; margin: -3px 0; padding: 0; display: grid; place-items: center; border-radius: 999px; }
 .emoji-grid { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 6px); z-index: 40; display: grid; grid-template-columns: repeat(4, 44px); gap: 4px; padding: 8px; border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
-/* Handy quer: Die Sitzanzeige steht ganz links, mittig ragte die Auswahl über den Rand. */
-@media (max-height: 500px) and (orientation: landscape) { .emoji-grid { left: 0; transform: none; } }
+/* Handy quer: Die Sitzanzeige steht ganz links, mittig ragte die Auswahl über den Rand, und vier Reihen wären zu hoch. */
+@media (max-height: 500px) and (orientation: landscape) { .emoji-grid { left: 0; transform: none; grid-template-columns: repeat(8, 44px); } }
 .emoji-grid button { font-size: 1.5rem; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
 .emoji-grid button:hover, .emoji-grid button:focus-visible { background: rgba(34, 29, 20, 0.1); }
+/* Einstellungen: Emojis auswählen, darunter das Menü, wie es am Tisch aussieht. */
+.emoji-choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin: 6px 0 12px; }
+.emoji-choice button { font-size: 1.5rem; line-height: 1; height: 44px; padding: 0; }
+.emoji-choice button[aria-pressed='false'] { opacity: 0.6; }
+.emoji-choice button[aria-pressed='false']:disabled { opacity: 0.25; }
+.emoji-menu-demo { display: grid; grid-template-columns: repeat(4, 44px); gap: 4px; width: max-content; padding: 8px; margin: 6px 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.emoji-menu-demo span { font-size: 1.5rem; line-height: 44px; height: 44px; text-align: center; }
 .seat-emoji { display: inline-block; font-size: 1.6rem; line-height: 1; margin: 0 4px; animation: emoji-pop 4s ease-out forwards; }
 @keyframes emoji-pop { 0% { transform: scale(0.3); opacity: 0; } 8% { transform: scale(1.25); opacity: 1; } 15% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 :root.noanim .seat-emoji { animation: none; }
@@ -2041,6 +2048,48 @@ button.res-summary { display: grid; gap: 4px; min-width: min(240px, 100%); max-w
 .across .raus { bottom: 6px; }
 .across .got td { font-size: 0.75rem; line-height: 1.25; color: #6a5f48; vertical-align: top; overflow-wrap: anywhere; }
 .across .better td { font-size: 0.8125rem; font-weight: 700; line-height: 1.2; }
+
+/* „Neues Spiel“ am Computer: Tisch, Computergegner und Regeln nebeneinander, die einzelnen Regeln darunter in vier Spalten. */
+.dialog.broad:has(> .new-game) { width: min(64rem, 100%); }
+.dialog.broad:has(> .new-game .rule-details[open]) { width: min(90rem, 100%); }
+.broad .new-game { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 44px; }
+.broad .new-game > * { grid-column: 1 / -1; }
+.broad .new-game > p { margin: 0 0 6px; }
+.broad .new-game > section { grid-row: 2 / 4; grid-column: 1; }
+.broad .new-game > section + section { grid-column: 2; }
+.broad .new-game .sub { margin: 4px 0 0; }
+.broad .new-game > .rules-head { grid-area: 2 / 3; }
+.broad .new-game .field { margin: 8px 0; }
+.broad .new-game > .rules { display: contents; }
+.broad .new-game .rules-main { grid-area: 3 / 3; }
+.broad .new-game .rules > :not(.rules-main) { grid-column: 1 / -1; }
+.broad .new-game .rule-details { border-top: 1px solid rgba(34, 29, 20, 0.2); padding-top: 10px; }
+.broad .new-game:has(.rule-details[open]) { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr) minmax(0, 2.5fr); column-gap: 32px; }
+.broad .new-game:has(.rule-details[open]) .rules-main { columns: 2; column-gap: 32px; }
+.broad .rules-main > * { break-inside: avoid; }
+.broad .new-game .rules-main { padding-top: 8px; }
+.broad .new-game .rules-main > * { margin-top: 0; }
+/* Die fünfte Gruppe füllt die zweite Spalte auf. */
+.broad .rule-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 0 14px; }
+.broad .rule-cols > :not(:nth-child(2), :nth-child(5)) { grid-row: 1 / 3; }
+.broad .rule-cols > :nth-child(3) { grid-column: 3; }
+.broad .rule-cols > :nth-child(4) { grid-column: 4; }
+.broad .rule-cols > :nth-child(5) { grid-area: 2 / 2; }
+.broad .rules fieldset { margin: 6px 0; padding: 2px 10px 6px; }
+.broad .rules fieldset .field { flex-wrap: nowrap; margin: 4px 0; line-height: 1.25; }
+.broad .rules fieldset .field > span { flex: 1 1 0; }
+.broad .rule-cols > :nth-child(4) .field { flex-wrap: wrap; }
+.broad .rule-cols > :nth-child(4) .field > :is(span, select) { flex: 1 1 100%; min-width: 0; }
+.broad .soli .row button { flex: none; }
+/* Passen die Regeln nicht zusammen, bleibt der Grund über den gesperrten Knöpfen im Bild. */
+.broad .new-game .errors { position: sticky; bottom: 48px; z-index: 1; margin: 0; padding-block: 8px; background: var(--paper); }
+.broad .rules fieldset select { min-height: 34px; padding-block: 4px; }
+.broad .rules .check { min-height: 0; margin: 4px 0; line-height: 1.3; }
+.broad .rules .check input { align-self: flex-start; }
+.broad .rules .small { font-size: 0.8125rem; line-height: 1.3; }
+.broad .rules fieldset .check .small { display: block; }
+.broad .rules fieldset p { margin: 4px 0; }
+.broad .soli-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 
 /* Rundenende am Computer: Endstand und Punktekurve nebeneinander, darunter alle Spiele quer. */
 .broad .history { margin: 0; }

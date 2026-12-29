@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { QUICK_EMOJIS } from '../net/protocol';
 import { useDismiss } from '../hooks';
+import { PrefsCtx } from '../prefs-context';
 
 /** Je Teilnehmer das zuletzt geschickte Schnell-Emoji; n zählt hoch, damit dasselbe Emoji erneut erscheint. */
 export type EmojiMap = Record<number, { e: string; n: number }>;
@@ -28,8 +28,9 @@ export function SeatEmoji({ player }: { player: number | undefined }) {
   );
 }
 
-/** Knopf mit Auswahl der Schnell-Emojis. */
+/** Knopf mit den Schnell-Emojis, die der Spieler in den Einstellungen gewählt hat. */
 export function EmojiButton({ onPick }: { onPick: (e: string) => void }) {
+  const { emojis } = useContext(PrefsCtx);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, open, () => setOpen(false));
@@ -40,7 +41,7 @@ export function EmojiButton({ onPick }: { onPick: (e: string) => void }) {
       </button>
       {open && (
         <div className="emoji-grid" role="menu">
-          {QUICK_EMOJIS.map((e) => (
+          {emojis.map((e) => (
             <button
               key={e}
               role="menuitem"

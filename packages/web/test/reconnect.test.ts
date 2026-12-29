@@ -227,12 +227,12 @@ describe('Schnell-Emojis', () => {
     a.guest.send({ t: 'emoji', e: '👍' });
     a.guest.send({ t: 'emoji', e: '👍' });
     a.guest.send({ t: 'emoji', e: '<script>' });
-    room.emoji(0, '🍀');
+    room.emoji(0, '🙂');
     expect(got.filter((m) => m.t === 'emoji')).toEqual([
       { t: 'emoji', player: 1, e: '👍' },
-      { t: 'emoji', player: 0, e: '🍀' },
+      { t: 'emoji', player: 0, e: '🙂' },
     ]);
-    expect(seen).toEqual(['1👍', '0🍀']);
+    expect(seen).toEqual(['1👍', '0🙂']);
   });
 });
 
