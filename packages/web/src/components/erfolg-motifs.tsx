@@ -828,14 +828,14 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
   // Die Pik Dame duckt sich unter einer Kugel weg.
   dodged: () => (
     <>
-      <g transform="translate(196 -26) scale(-1 1)">
+      <g transform="translate(196 -22) scale(-1 1)">
       <path d="M4 40H112M20 52H100" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity="0.55" />
       <path d="M118 32H146Q168 34 176 46Q168 58 146 60H118Z" fill={GOLD} stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M118 32H128V60H118Z" fill="#b9780f" stroke={INK} strokeWidth="3" />
       </g>
       <Limb d="M112 132L130 150 126 172" c="#d5404c" /><Limb d="M94 138L100 156 84 172" c="#d5404c" /><Schuh x={130} y={176} c={INK} /><Schuh x={86} y={176} c={INK} />
-      <Limb d="M66 92L50 74 28 78" /><Limb d="M72 136L52 148 34 138" />
+      <Limb d="M104 90L128 84 142 64" /><Limb d="M72 136L52 148 34 138" />
       <Figur x={86} y={110} r={-48} s={0.88} dame look="cool" />
-      <Hand x={25} y={79} /><Hand x={31} y={137} />
+      <Hand x={143} y={62} /><Hand x={31} y={137} />
     </>
   ),
   // Die Pik Dame mit einem Koffer voller Trümpfe aus der Armut.
