@@ -232,6 +232,17 @@ const Sword = ({ x, y, r, len }: { x: number; y: number; r: number; len: number 
     <rect x="-4" y="-12" width="8" height="26" rx="3" fill="#8a4f1a" stroke={INK} strokeWidth="3" /><rect x="-18" y="-17" width="36" height="8.5" rx="4" fill={GOLD} stroke={INK} strokeWidth="3" /><O x={0} y={16} r={6} c={INK} /><O x={0} y={16} r={3.5} c={GOLD} />
   </g>
 );
+const Schuh = ({ x, y, r = 0, left, c = '#8a4f1a' }: { x: number; y: number; r?: number; left?: boolean; c?: string }) => <path transform={`translate(${x} ${y}) rotate(${r}) scale(${left ? -1 : 1} 1)`} d="M-7 -6H4C6 0 17 -1 17 7H-7Z" fill={c} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round" />;
+/** Angewinkelter, muskulöser Arm von links mit Ärmel; für rechts gespiegelt. */
+const Muskelarm = ({ skin, dark, sleeve, shade, d, c }: { skin: string; dark: string; sleeve: string; shade: string; d: string; c: string }) => (
+  <>
+    <path d="M40 88C60 80 78 92 82 110C88 100 88 82 90 58L114 60C118 96 118 128 106 150C96 170 72 176 54 164C40 156 30 150 24 142Z" fill={skin} stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+    <path d="M106 66C109 98 108 126 98 144C88 160 70 164 52 156C68 168 92 164 102 148C112 128 113 98 110 64Z" fill={dark} />
+    <L d="M82 110C82 120 76 128 66 130M56 98C64 98 70 102 73 108" c={dark} w={4} />
+    <path d="M-8 62C14 50 40 58 54 78L42 156C24 164 6 164 -8 158Z" fill={sleeve} stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M46 82L36 152C26 158 10 160 -4 156C16 150 32 122 46 82Z" fill={shade} />
+    <At x={20} y={104} s={0.4}><F d={d} c={c} /></At>
+  </>
+);
 const Coin = ({ x, y, r }: { x: number; y: number; r: number }) => (<><O x={x} y={y} r={r} c={DARK_GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.88} c={GOLD} /><O x={x - r * 0.06} y={y - r * 0.08} r={r * 0.62} line={DARK_GOLD} w={r * 0.12} /><Star x={x - r * 0.06} y={y - r * 0.06} r={r * 0.45} c="#ffe9a0" /></>);
 /** Karlchen, der gefangene Kreuz Bube. */
 const Karl = () => (
@@ -770,6 +781,36 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       </g>
       <path d="M150 124V116H168V124" fill="none" stroke={INK} strokeWidth="5" /><rect x="136" y="123" width="46" height="34" rx="5" fill="#b06a2a" stroke={INK} strokeWidth="3.5" /><path d="M146 124V156M172 124V156" stroke="#6b3a10" strokeWidth="5" /><O x={159} y={140} r={6} c={PAPER} />
       <Hand x={159} y={115} /><Hand x={89} y={113} />
+    </>
+  ),
+  // Handschlag wie im bekannten Meme, mit Pik und Herz auf den Ärmeln.
+  'play-alone': () => (
+    <>
+      <g transform="translate(209 0) scale(-1 1)"><Muskelarm skin="#f3b98a" dark="#d08a58" sleeve="#d0312d" shade="#a5231f" d={HEART} c={PAPER} /></g>
+      <g transform="translate(-9 0)"><Muskelarm skin="#8f5a38" dark="#673c22" sleeve={PAPER} shade="#d8cab4" d={SPADE} c={INK} /></g>
+      <path d="M79 66C74 50 82 34 98 28L122 32C128 44 118 62 106 68Z" fill="#8f5a38" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <path d="M98 68L122 66C130 56 130 42 122 30C112 20 94 18 86 28C80 36 84 44 92 44L102 46C104 54 100 62 98 68Z" fill="#f3b98a" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <L d="M94 24L90 42M103 22L101 45M112 25L111 44" c={INK} w={2.5} />
+      <L d="M80 54L94 56M81 61L92 63" c={INK} w={2.5} />
+      <L d="M70 22L58 12M66 38L50 34M138 22L150 12M142 38L158 34M104 8V-6" c="#ffd84a" w={5} />
+    </>
+  ),
+  // Die Pik Dame duckt sich unter einer Kugel weg.
+  dodged: () => (
+    <>
+      <g transform="translate(196 -26) scale(-1 1)">
+      <path d="M4 40H112M20 52H100" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity="0.55" />
+      <path d="M118 32H146Q168 34 176 46Q168 58 146 60H118Z" fill={GOLD} stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M118 32H128V60H118Z" fill="#b9780f" stroke={INK} strokeWidth="3" />
+      </g>
+      <Limb d="M112 132L130 150 126 172" c="#d5404c" /><Limb d="M94 138L100 156 84 172" c="#d5404c" /><Schuh x={130} y={176} c={INK} /><Schuh x={86} y={176} c={INK} />
+      <Limb d="M66 92L50 74 28 78" /><Limb d="M72 136L52 148 34 138" />
+      <g transform="translate(86 110) rotate(-48) scale(0.88)">
+        <rect x="-36" y="-50" width="72" height="100" rx="8" fill={PAPER} stroke={INK} strokeWidth="4" /><Txt x={-21} y={-27} s={23}>D</Txt>
+        <At x={0} y={6} s={0.82}><F d={SPADE} c={INK} /></At>
+        <path d="M-21 -5H21V1H17Q15 11 7 10Q2 9 1 1H-1Q-2 9 -7 10Q-15 11 -17 1H-21Z" fill={PAPER} /><L d="M-7 18Q2 21 9 15" c={PAPER} w={4} />
+        <path d="M-27 -48L-32 -76 -14 -62 0 -82 14 -62 32 -76 27 -48Z" fill={GOLD} stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      </g>
+      <Hand x={25} y={79} /><Hand x={31} y={137} />
     </>
   ),
   gottgleich: () => (

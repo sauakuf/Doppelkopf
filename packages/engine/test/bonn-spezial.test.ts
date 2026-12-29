@@ -207,7 +207,7 @@ describe('Bonn spezial: Computer', () => {
   });
 });
 
-describe('Bonn spezial: den Partner ziehen lassen', () => {
+describe('Bonn spezial: Erfolge rund um die zweite Pik Dame', () => {
   /** Kontra sind 2 und 3. Sitz 3 kommt mit der zweiten Pik Dame heraus, Sitz 2 legt als Letzter. */
   const round = (dulle: 0 | 2, known: boolean, last = 'karo-B-1') => {
     const hands = handsWith({
@@ -219,14 +219,27 @@ describe('Bonn spezial: den Partner ziehen lassen', () => {
     let s = start(RULES, hands);
     if (known) s = act(s, { type: 'announce', seat: 3, level: 're-kontra' });
     s = autoPlay(plays(plays(s, 'karo-9-1 karo-9-2 pik-D-1 herz-10-2'), `pik-D-2 karo-K-1 karo-K-2 ${last}`));
-    return roundFacts(createReport(s))!.seats.map((x) => x.letGo);
+    const { seats } = roundFacts(createReport(s))!;
+    const who = (key: 'letGo' | 'heldBack' | 'dodged') => seats.flatMap((x, i) => (x[key] ? [i] : []));
+    return { letGo: who('letGo'), heldBack: who('heldBack'), dodged: who('dodged') };
   };
 
-  it('zählt nur für den Partner, der es wusste und überstechen konnte', () => {
-    expect(round(2, true)).toEqual([false, false, true, false]);
-    // Partner noch unbekannt, nichts zum Überstechen (auch der Gegner mit der Dulle zählt nicht), überstochen.
-    expect(round(2, false)).toEqual([false, false, false, false]);
-    expect(round(0, true)).toEqual([false, false, false, false]);
-    expect(round(2, true, 'herz-10-1')).toEqual([false, false, false, false]);
+  it('ziehen lassen zählt nur für den Partner, der es wusste und überstechen konnte', () => {
+    expect(round(2, true)).toEqual({ letGo: [2], heldBack: [], dodged: [] });
+    // Partner noch unbekannt, nichts zum Überstechen (auch der Gegner mit der Dulle zählt nicht).
+    expect(round(2, false)).toEqual({ letGo: [], heldBack: [], dodged: [] });
+    expect(round(0, true)).toEqual({ letGo: [], heldBack: [], dodged: [] });
+  });
+
+  it('überstechen zählt nur beim bekannten Partner, der verpasste Stich immer', () => {
+    expect(round(2, true, 'herz-10-1')).toEqual({ letGo: [], heldBack: [2], dodged: [3] });
+    expect(round(2, false, 'herz-10-1')).toEqual({ letGo: [], heldBack: [], dodged: [3] });
+  });
+
+  it('nichts davon zählt, wer vorher schon allein war oder ohne die Regel spielt', () => {
+    const solo = start(RULES, HANDS, { 3: { type: 'solo', kind: 'normal' } });
+    const lost = autoPlay(plays(plays(solo, FIRST), 'herz-B-1 pik-D-2 kreuz-D-1 karo-K-2'));
+    const off = autoPlay(plays(plays(start({ ...RULES, bonnSpezial: false }), FIRST), 'herz-B-1 pik-D-2 kreuz-D-1 karo-K-2'));
+    for (const s of [lost, off]) expect(roundFacts(createReport(s))!.seats.some((x) => x.letGo || x.heldBack || x.dodged)).toBe(false);
   });
 });
