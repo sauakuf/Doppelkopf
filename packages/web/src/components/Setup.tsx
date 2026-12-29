@@ -25,7 +25,7 @@ const LEVEL_TEXT: Record<BotLevel, string> = {
   gott: 'schummelt: kennt die Karten aller Spieler und rechnet damit voraus',
 };
 
-const STYLE_LABEL: Record<BotStyle, string> = { normal: 'Normal', ansager: 'Ansager', vorsichtig: 'Vorsichtig' };
+export const STYLE_LABEL: Record<BotStyle, string> = { normal: 'Normal', ansager: 'Ansager', vorsichtig: 'Vorsichtig' };
 const STYLE_TEXT: Record<BotStyle, string> = {
   normal: 'sagt an, wenn die Hand es hergibt',
   ansager: 'sagt früher und mutiger an',

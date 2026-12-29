@@ -1,17 +1,20 @@
 /** Dialog „Neues Spiel“: Tischgröße, Runden, Computergegner und Regeln. */
 import { useState } from 'react';
+import { BOT_LEVELS, BOT_STYLES } from '@doppelkopf/engine';
 import { loadArchive } from '../persist';
 import { formatPoints } from '../points';
 import { ruleErrors } from '../rules';
 import { writeJson } from '../storage';
 import type { RoundOptions } from '../useTable';
+import { BotPicks, spreadCommon } from './BotPicks';
 import { Dialog } from './Dialog';
-import { Check, setAt } from './Field';
+import { Check, labelled } from './Field';
 import { RulesEditor } from './RulesEditor';
-import { LevelHelp, LevelSelect, RoundsField, SETUP_KEY, SeatsField, StyleSelect, loadChoice } from './Setup';
+import { LEVEL_LABEL, LevelHelp, RoundsField, SETUP_KEY, STYLE_LABEL, SeatsField, loadChoice } from './Setup';
 
 export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: number, opts: RoundOptions) => void; onCancel: () => void }) {
   const [choice, setChoice] = useState(loadChoice);
+  const bots = choice.seats - 1;
   const [archive] = useState(loadArchive);
   return (
     <Dialog title="Neues Spiel" onClose={onCancel}>
@@ -23,16 +26,14 @@ export function Setup({ onStart, onCancel }: { onStart: (name: string, rounds: n
         }}
       >
         <p>Du spielst gegen Computergegner. In jeder Runde wird einmal gegeben.</p>
-        <SeatsField seats={choice.seats} onChange={(seats) => setChoice({ ...choice, seats })} />
+        <SeatsField seats={choice.seats} onChange={(seats) => setChoice({ ...choice, seats, levels: spreadCommon(choice.levels, bots), styles: spreadCommon(choice.styles, bots) })} />
         <RoundsField value={choice.rounds} seats={choice.seats} onChange={(rounds) => setChoice({ ...choice, rounds })} />
         <h3 className="sub">Computergegner</h3>
-        {choice.levels.slice(0, choice.seats - 1).map((l, i) => (
-          <label key={i} className="field">
-            Computer {i + 1}
-            <LevelSelect level={l} onChange={(x) => setChoice({ ...choice, levels: setAt(choice.levels, i, x) })} />
-            <StyleSelect label={`Spielweise Computer ${i + 1}`} style={choice.styles[i]!} onChange={(x) => setChoice({ ...choice, styles: setAt(choice.styles, i, x) })} />
-          </label>
-        ))}
+        <BotPicks
+          names={Array.from({ length: bots }, (_, i) => `Computer ${i + 1}`)}
+          level={{ values: choice.levels, options: labelled(BOT_LEVELS, LEVEL_LABEL), onChange: (levels) => setChoice({ ...choice, levels }) }}
+          style={{ values: choice.styles, options: labelled(BOT_STYLES, STYLE_LABEL), onChange: (styles) => setChoice({ ...choice, styles }) }}
+        />
         <LevelHelp />
         <h3 className="sub">Regeln</h3>
         <RulesEditor rules={choice.rules} onChange={(rules) => setChoice({ ...choice, rules })} />

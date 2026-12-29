@@ -2,10 +2,11 @@
 import { useState } from 'react';
 import { parseCardId } from '@doppelkopf/skat-engine';
 import { type RuleSet, type SchafkopfLevel, type SessionState, PLAYERS, SCHAFKOPF_LEVELS } from '@doppelkopf/schafkopf-engine';
+import { BotPicks } from '../../components/BotPicks';
 import { Dialog } from '../../components/Dialog';
 import { RematchCheck } from '../../components/Rematch';
 import { RuleSetBar } from '../../components/RuleSetBar';
-import { Check, Select, labelled, setAt } from '../../components/Field';
+import { Check, Select, labelled } from '../../components/Field';
 import { signed } from '../../format';
 import type { SkatDeck } from '../skat/cards';
 import { CardImg } from './SchafkopfScreen';
@@ -57,12 +58,7 @@ export function SchafkopfSetup({ onStart, onCancel }: { onStart: (o: SchafkopfOp
         <p>Du spielst zu viert mit drei Computern. Eine Runde heißt: jeder gibt einmal.</p>
         <RoundsField rounds={o.rounds} onChange={(rounds) => setO({ ...o, rounds })} />
         <h3 className="sub">Computergegner</h3>
-        {['links', 'gegenüber', 'rechts'].map((where, i) => (
-          <label key={where} className="field">
-            {where}
-            <LevelSelect level={o.levels[i]!} onChange={(l) => setO({ ...o, levels: setAt(o.levels, i, l) })} />
-          </label>
-        ))}
+        <BotPicks names={['links', 'gegenüber', 'rechts']} level={{ values: o.levels, options: labelled(SCHAFKOPF_LEVELS, LEVEL_LABEL), onChange: (levels) => setO({ ...o, levels }) }} />
         <details className="levels-help">
           <summary>Was bedeuten die Stärken?</summary>
           <ul className="small levels">
