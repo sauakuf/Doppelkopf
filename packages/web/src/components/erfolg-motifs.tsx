@@ -909,7 +909,7 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <path d="M34 181H74M44 169H74" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" opacity="0.7" />
       <Limb d="M98 136L122 138 134 152" />
       <path d="M175 130L187 127Q202 152 189 174Q174 195 132 195Q108 195 88 185Q114 186 132 180Q146 175 153 169Q132 176 112 176Q94 175 85 157Q102 166 118 160Q140 152 158 156Q177 150 175 130Z" fill="#ffd21f" />
-      <path d="M189 174Q174 195 132 195Q108 195 88 185Q112 190 138 187Q168 183 189 174Z" fill="#f0b91a" /><path d="M85 157Q94 175 112 176Q106 170 110 163Q98 165 85 157Z" fill="#fff0b5" />
+      <path d="M189 174Q174 195 132 195Q108 195 88 185Q112 190 138 187Q168 183 189 174Z" fill="#f0b91a" /><path d="M85 157Q94 175 112 176Q132 176 153 169Q134 171 114 170Q96 168 85 157Z" fill="#f0b91a" />
       <path d="M183 137Q187 156 172 168Q162 176 146 181" fill="none" stroke="#d99a12" strokeWidth="3" strokeLinecap="round" />
       <path d="M175 130L187 127Q202 152 189 174Q174 195 132 195Q108 195 88 185Q114 186 132 180Q146 175 153 169Q132 176 112 176Q94 175 85 157Q102 166 118 160Q140 152 158 156Q177 150 175 130Z" fill="none" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" /><path d="M171 119L186 115 190 128 174 132Z" fill="#5a2f0c" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
       <Schuh x={139} y={158} r={-24} />
