@@ -17,7 +17,7 @@ for (const g of GAMES)
     await freshStart(page, {}, { 'doppelkopf.game.v1': g.game, [g.rules]: '1', 'skat.prefs.v1': JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell' }) });
     const setup = page.getByRole('dialog', { name: /^Neue (Partie|Runde)/ });
     await expect(setup).toBeVisible();
-    for (const select of await setup.locator('select').all()) if ((await select.locator('option').allTextContents()).includes(g.label)) await select.selectOption({ label: g.label });
+    for (const select of await setup.locator('select:visible').all()) if ((await select.locator('option').allTextContents()).includes(g.label)) await select.selectOption({ label: g.label });
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${g.game}-setup.png` });
     await setup.locator('button.primary').last().click();
     await expect(setup).toBeHidden();
