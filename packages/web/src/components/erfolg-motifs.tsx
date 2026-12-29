@@ -890,29 +890,31 @@ export const MOTIFS: Readonly<Record<string, Motif>> = {
       <Schuh x={80} y={150} left c={INK} /><Schuh x={120} y={150} c={INK} />
     </>
   ),
-  // Zwei Dullen im Streit, eine hat schon die Pfanne abbekommen.
+  // Zwei Dullen im Streit.
   familienkrach: () => (
     <>
       <Limb d="M38 130L34 170" /><Limb d="M58 130L62 170" /><Schuh x={30} y={174} left /><Schuh x={66} y={174} />
       <Limb d="M144 134L138 170" /><Limb d="M162 134L168 170" /><Schuh x={134} y={174} left /><Schuh x={172} y={174} />
       <Limb d="M24 102L10 114 20 128" /><Hand x={21} y={129} /><Limb d="M176 98L190 84 178 64" />
       <Figur x={48} y={96} r={-4} s={0.8} look="streng" /><Figur x={153} y={102} r={10} s={0.8} look="schreck" />
-      <Limb d="M74 90L88 78 86 58" /><g transform="translate(86 54) rotate(38)"><rect x="-4.5" y="-32" width="9" height="40" rx="4" fill="#8a4f1a" stroke={INK} strokeWidth="3" /><O x={0} y={-50} r={23} c="#59616d" line={INK} w={4} /><O x={0} y={-50} r={15} c="#7c8794" /></g><Hand x={86} y={56} />
-      <path d="M103 88L92 114 104 112 96 142 118 106 106 108 114 88Z" fill="#ffd21f" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
-      <Star x={158} y={38} r={9} c="#ffd21f" /><Star x={184} y={46} r={7} c="#ffd21f" /><Hand x={177} y={62} />
+      <Limb d="M74 90L92 78 88 58" /><Hand x={88} y={55} />
+      <path transform="translate(-4 -18) scale(1.04)" d="M103 88L92 114 104 112 96 142 118 106 106 108 114 88Z" fill="#ffd21f" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+      <Hand x={177} y={62} />
     </>
   ),
   // Mit Partyhut und Absage auf der Bananenschale ausgerutscht.
   'zu-frueh-gefreut': () => (
     <>
-      <Limb d="M106 126L128 140 152 134" /><Limb d="M88 134L96 158 112 168" /><Schuh x={156} y={130} r={-55} /><Schuh x={116} y={166} r={-14} />
-      <path transform="translate(-37 -53) scale(1.3)" d="M96 182Q104 172 118 174Q122 164 128 174Q144 170 154 182Q140 178 132 182Q124 178 116 184Q108 178 96 182Z" fill="#ffd21f" stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
-      <Limb d="M64 116L44 126 28 116" /><Hand x={26} y={114} />
-      <Limb d="M102 80L124 74 136 60" />
-      <Figur x={82} y={100} r={-24} s={0.86} look="froh" />
-      <g transform="translate(63 58) rotate(-24)"><path d="M-19 2L0 -44 19 2Z" fill="#4aa3df" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M-12 -12L10 -20M-6 -28L4 -32M-15 -2H13" stroke="#ffd21f" strokeWidth="4" /><O x={0} y={-46} r={7} c="#d0312d" line={INK} w={3} /></g>
-      <L d="M138 68V44" c={INK} w={8} /><L d="M138 68V44" c="#c98f4e" w={4} /><rect x="98" y="8" width="94" height="38" rx="5" fill="#fff" stroke={INK} strokeWidth="4" /><Txt x={145} y={25} s={15}>KEINE</Txt><Txt x={145} y={41} s={17} c="#d0312d">90!</Txt><Hand x={138} y={60} />
-      <path d="M20 60l7 5M36 88l-8 3M168 74l7 -5M176 104l-8 -4M28 150l7 -5" stroke="#ffd21f" strokeWidth="5" strokeLinecap="round" /><path d="M14 84l7 2M160 92l5 7M182 86l5 5M50 160l6 4" stroke="#ff5a5f" strokeWidth="5" strokeLinecap="round" />
+      <path d="M104 32Q82 24 58 32M20 84Q16 104 24 120M8 78Q2 100 10 122" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" fill="none" opacity="0.7" />
+      <path d="M78 170H104M88 180H108" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" opacity="0.7" />
+      <Limb d="M96 134L126 150 152 140" /><Schuh x={159} y={137} r={-108} />
+      <Limb d="M112 116L142 118 160 94" /><Schuh x={164} y={88} r={-135} />
+      <Limb d="M56 122L46 142 26 144" /><Hand x={24} y={144} />
+      <Limb d="M98 80L118 76 124 58" /><Hand x={125} y={56} />
+      <Figur x={76} y={98} r={-42} s={0.86} look="schreck" />
+      <g transform="translate(24 42) rotate(-62) scale(0.95)"><path d="M-19 2L0 -44 19 2Z" fill="#4aa3df" stroke={INK} strokeWidth="4" strokeLinejoin="round" /><path d="M-12 -12L10 -20M-6 -28L4 -32M-15 -2H13" stroke="#ffd21f" strokeWidth="4" /><O x={0} y={-46} r={7} c="#d0312d" line={INK} w={3} /></g>
+      <g transform="translate(152 36) rotate(16)"><L d="M0 18V42" c={INK} w={8} /><L d="M0 18V42" c="#c98f4e" w={4} /><rect x="-42" y="-20" width="84" height="38" rx="5" fill="#fff" stroke={INK} strokeWidth="4" /><Txt x={0} y={-3} s={15}>KEINE</Txt><Txt x={0} y={13} s={17} c="#d0312d">90!</Txt></g>
+      <g transform="translate(136 170)" stroke={INK} strokeWidth="3.5" strokeLinejoin="round"><path d="M-4 -8Q-22 -8 -28 12Q-14 8 -4 4Z" fill="#f0b91a" /><path d="M4 -8Q22 -8 30 10Q16 8 4 4Z" fill="#f0b91a" /><path d="M-5 -10Q-10 4 -4 16Q6 12 8 -8Z" fill="#ffd21f" /><path d="M-6 -7L-4 -20H4L7 -7Z" fill="#ffd21f" /><path d="M-4 -20H4V-15H-4Z" fill="#5a2f0c" /></g>
     </>
   ),
   // Lange Rechnung, leerer Geldbeutel.
