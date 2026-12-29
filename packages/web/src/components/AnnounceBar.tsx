@@ -8,6 +8,7 @@ export function AnnounceBar({
   nextOnly = false,
   levels,
   party,
+  disabled = false,
   onAnnounce,
 }: {
   mode: Prefs['announceMode'];
@@ -15,6 +16,8 @@ export function AnnounceBar({
   nextOnly?: boolean;
   levels: AnnouncementLevel[];
   party: Party;
+  /** Gerade gesperrt: Die Knöpfe bleiben stehen, damit nichts springt, lassen sich aber nicht drücken. */
+  disabled?: boolean;
   onAnnounce: (l: AnnouncementLevel) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -23,6 +26,7 @@ export function AnnounceBar({
       {(nextOnly ? levels.slice(0, 1) : levels).map((l) => (
         <button
           key={l}
+          disabled={disabled}
           className={`ann ${l === 're-kontra' ? party : ''}`}
           onClick={() => {
             onAnnounce(l);
@@ -38,7 +42,7 @@ export function AnnounceBar({
   if (mode === 'zeile' || open) return row;
   return (
     <div className="announce">
-      <button className="annopen" onClick={() => setOpen(true)} aria-expanded={false}>
+      <button className="annopen" disabled={disabled} onClick={() => setOpen(true)} aria-expanded={false}>
         An- und Absagen
       </button>
     </div>
