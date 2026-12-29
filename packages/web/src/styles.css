@@ -234,8 +234,6 @@ summary { cursor: pointer; min-height: 32px; color: var(--muted); }
 .row.end { justify-content: flex-end; }
 .after-round { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
 .after-round h3 { margin: 0; }
-.after-round summary { display: flex; align-items: center; justify-content: flex-end; min-height: 44px; }
-.after-round p { margin: 0; }
 .soli button { flex: 1 1 140px; }
 
 @media (max-width: 600px) {
