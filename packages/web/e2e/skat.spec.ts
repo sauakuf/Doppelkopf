@@ -74,7 +74,7 @@ test.describe('Skat', () => {
       page.on('pageerror', (e) => errors.push(e.message));
       const worker = page.waitForEvent('worker');
       await freshStart(page, {}, { ...skatStorage(), 'doppelkopf.game.v1': 'skat', 'skat.prefs.v1': JSON.stringify({ deck: 'franzoesisch', tempo: 'schnell', tips: true }), 'skat.setup.v1': JSON.stringify({ rounds: 2, rules: { ramsch: true } }) });
-      for (const pick of await page.locator('select').filter({ hasText: 'Großmeister' }).all()) await pick.selectOption({ label: level });
+      await page.getByLabel('Spielstärke aller Computer').selectOption({ label: level });
       await page.getByRole('button', { name: 'Mischen und geben' }).click();
       const tip = page.getByRole('button', { name: '💡 Tipp' });
       // Reizen erst beide Computer, rechnen sie auf langsamen Rechnern zusammen bis zu zehn Sekunden.

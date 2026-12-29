@@ -14,6 +14,7 @@ import {
   SKAT_BOT_LEVELS,
   tablePlaces,
 } from '@doppelkopf/skat-engine';
+import { BotPicks, spreadCommon } from '../../components/BotPicks';
 import { Dialog } from '../../components/Dialog';
 import { RematchCheck } from '../../components/Rematch';
 import { RuleSetBar } from '../../components/RuleSetBar';
@@ -202,18 +203,13 @@ export function SkatSetup({ onStart, onCancel }: { onStart: (o: SkatTableOptions
           onStart(o);
         }}
       >
-        <VariantChoice variant={o.variant} onChange={(variant) => setO({ ...o, variant })} />
+        <VariantChoice variant={o.variant} onChange={(variant) => setO({ ...o, variant, levels: spreadCommon(o.levels, places - 1) })} />
         <p>
           {places === 3 ? 'Du spielst zu dritt gegen zwei Computer.' : 'Ihr seid zu fünft: du und vier Computer.'} Eine Runde heißt: jeder gibt einmal.
         </p>
         <RoundsField rounds={o.rounds} seats={places} onChange={(rounds) => setO({ ...o, rounds })} />
         <h3 className="sub">Computergegner</h3>
-        {o.levels.slice(0, places - 1).map((l, i) => (
-          <label key={i} className="field">
-            {BOT_NAMES[i]}
-            <SkatLevelSelect level={l} onChange={(x) => setO({ ...o, levels: setAt(o.levels, i, x) })} />
-          </label>
-        ))}
+        <BotPicks names={BOT_NAMES.slice(0, places - 1)} level={{ values: o.levels, options: labelled(SKAT_BOT_LEVELS, SKAT_LEVEL_LABEL), onChange: (levels) => setO({ ...o, levels }) }} />
         <details className="levels-help">
           <summary>Was bedeuten die Stärken?</summary>
           <ul className="small levels">

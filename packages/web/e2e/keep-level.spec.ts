@@ -17,7 +17,7 @@ test('Am Tisch auf Meister gestellt: Die nächste neue Runde beginnt wieder gege
   await page.reload();
   await openMenu(page, 'Neues Spiel');
   const setup = page.getByRole('dialog', { name: 'Neues Spiel' });
-  for (const n of [1, 2, 3]) await expect(setup.getByRole('combobox', { name: new RegExp(`^Computer ${n}`) }).first()).toHaveValue('profi');
+  await expect(setup.getByLabel('Spielstärke aller Computer')).toHaveValue('profi');
   await setup.getByRole('button', { name: 'Mischen und geben' }).click();
   await expect(page.getByRole('button', { name: /^Spielstärke von .*: Meister/ })).toHaveCount(3);
 });
@@ -42,4 +42,57 @@ test('Online-Warteraum: Die zuletzt gespielte Stärke ist beim nächsten Tisch e
   await page.goto('/');
   await openTable();
   await expect(level).toHaveValue('profi');
+});
+
+test('Neues Spiel: eine Stärke für alle Computer, auf Wunsch jeder einzeln', async ({ page }) => {
+  await freshStart(page);
+  await openMenu(page, 'Neues Spiel');
+  const setup = page.getByRole('dialog', { name: 'Neues Spiel' });
+  const all = setup.getByLabel('Spielstärke aller Computer');
+  const one = (n: number) => setup.getByLabel(`Spielstärke Computer ${n}`);
+  await expect(one(1)).toBeHidden();
+  await all.selectOption({ label: 'Meister' });
+  // Wer dazukommt, spielt so stark wie die anderen.
+  await setup.getByLabel('Spieler am Tisch').selectOption('5');
+  await expect(all).toHaveValue('profi');
+  await setup.getByText('Einzeln einstellen').click();
+  await expect(one(4)).toHaveValue('profi');
+  await one(2).selectOption({ label: 'Einsteiger' });
+  await expect(all.locator('option:checked')).toHaveText('gemischt');
+  await one(2).selectOption({ label: 'Meister' });
+  await expect(all).toHaveValue('profi');
+  await expect(one(2)).toBeVisible();
+  await setup.getByLabel('Spieler am Tisch').selectOption('4');
+  await one(1).selectOption({ label: 'Einsteiger' });
+  await setup.getByRole('button', { name: 'Mischen und geben' }).click();
+  await expect(page.getByRole('button', { name: /^Spielstärke von .*: Meister/ })).toHaveCount(2);
+  // Verschieden gewählt: beim nächsten Mal gleich aufgeklappt.
+  await openMenu(page, 'Neues Spiel');
+  await expect(one(1)).toHaveValue('leicht');
+  await expect(one(1)).toBeVisible();
+});
+
+test('Neues Spiel: Am Computer stehen Tisch, Gegner und Regeln nebeneinander, am Handy untereinander', async ({ page }) => {
+  await freshStart(page);
+  await openMenu(page, 'Neues Spiel');
+  const setup = page.getByRole('dialog', { name: 'Neues Spiel' });
+  await setup.getByText('Regeln anpassen', { exact: true }).click();
+  const box = async (l: ReturnType<typeof setup.getByRole>) => (await l.boundingBox())!;
+  const group = (name: string) => setup.getByRole('group', { name, exact: true });
+  const [bots, rules] = [await box(setup.getByRole('heading', { name: 'Computergegner' })), await box(setup.getByRole('heading', { name: 'Regeln', exact: true }))];
+  const [cards, bonn] = [await box(group('Karten und Dulle')), await box(group('Bonn spezial'))];
+  const size = await setup.evaluate((e) => ({ over: e.scrollWidth - e.clientWidth, height: e.scrollHeight }));
+  expect(size.over).toBe(0);
+  if (test.info().project.name === 'desktop') {
+    expect(rules.y).toBe(bots.y);
+    expect(bonn.y).toBe(cards.y);
+    expect(size.height).toBeLessThan(1700);
+  } else {
+    expect(rules.y).toBeGreaterThan(bots.y);
+    expect(bonn.y).toBeGreaterThan(cards.y);
+  }
+  // Der Grund für den gesperrten Knopf ist ohne Scrollen zu lesen.
+  await setup.getByRole('checkbox', { name: /^Mit Neunen/ }).uncheck();
+  await expect(setup.getByRole('button', { name: 'Mischen und geben' })).toBeDisabled();
+  if (test.info().project.name === 'desktop') await expect(setup.getByRole('alert')).toBeInViewport({ ratio: 1 });
 });
