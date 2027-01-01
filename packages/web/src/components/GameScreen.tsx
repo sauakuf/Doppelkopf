@@ -138,7 +138,15 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   // Zuschauer am Online-Tisch: kein Teilnehmer, darf nichts auslösen.
   const spectator = isSpectator(table);
   const [quitAsk, setQuitAsk] = useState(false);
-  const onQuit = alone ? () => setQuitAsk(true) : toggleQuitRequest;
+  // Als Mitspieler an einem Online-Tisch entscheidet der Gastgeber oder Server: auch allein über Wunsch und Abstimmung.
+  const quitDirectly = alone && !ctl.remote;
+  const onQuit = quitDirectly ? () => setQuitAsk(true) : toggleQuitRequest;
+  // In der Abrechnung heißt „aufhören“ auch: Ich bin fertig mit diesem Spiel, weiter zur Abstimmung. Allein mit Computern
+  // darf es nicht weitergehen: Sonst wäre schon das nächste Spiel gegeben, bevor man gewählt hat, wann Schluss ist.
+  const onQuitAfterGame = () => {
+    onQuit();
+    if (!quitDirectly && !table.session.quitRequested?.[myPlayer(table)]) continueSession();
+  };
   const [reportOpen, setReportOpen] = useState(false);
   const [peekSlot, setPeekSlot] = useState<HTMLElement | null>(null);
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
@@ -349,7 +357,8 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
   const dealWord = useDealWord();
   const plannedGames = totalDeals(table.session);
   const totalGames = dealsToPlay(table.session);
-  const gameNo = Math.min(table.session.dealsDone + 1, totalGames);
+  // Während der Abstimmung ist das letzte Spiel schon verbucht, das nächste aber noch nicht gegeben.
+  const gameNo = Math.min(Math.max(1, table.session.dealsDone + (table.pendingVote ? 0 : 1)), totalGames);
   const canQuit = !resting && !tutorial && !daily && !spectator && !table.session.finished && table.session.endAfterDeals == null && !atLastGame(table);
   const wantsQuit = table.session.quitRequested?.[myPlayer(table)] ?? false;
 
@@ -632,7 +641,7 @@ export function GameScreen({ ctl, prefs, paused: outerPaused, tools, seatTools, 
           button={spectator ? 'Schließen' : ((tutorial ?? daily)?.endLabel ?? ctl.nextLabel)}
           endLabel={celebrates ? 'Zur Siegerehrung' : 'Zum Endstand'}
           onMore={tutorial || daily || spectator || !canAddCircle(table) ? undefined : () => ctl.more(1)}
-          onToggleQuit={tutorial || daily || spectator ? undefined : onQuit}
+          onToggleQuit={tutorial || daily || spectator ? undefined : onQuitAfterGame}
           onRematch={tutorial || daily || spectator || !rematchPossible(table) ? undefined : ctl.rematch}
           canSave={canSave}
           kept={handMark.kept}
