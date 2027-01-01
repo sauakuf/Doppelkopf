@@ -37,7 +37,8 @@ test('Lesezeichen neben dem Namen: vor der ersten Karte vorgemerkt, nach dem Spi
     await playUntil(page, async () => (await page.locator('.trick .tc').count()) > 0 || (await next.isVisible()));
     await expect(mark).toHaveCount(0);
     await playUntil(page, () => next.isVisible());
-    if (await saved.isVisible().catch(() => false)) break;
+    // Den Knopf gibt es nur bei einem gewerteten Spiel. Gespeichert wird kurz nach dem Öffnen der Abrechnung, darauf wartet unten `saved`.
+    if (await page.locator('.save-hand').isVisible()) break;
     await next.click();
   }
   await expect(saved).toBeVisible();
