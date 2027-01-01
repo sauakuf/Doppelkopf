@@ -449,11 +449,7 @@ export function Result({ table, onNext, button, endLabel = 'Zum Endstand', onMor
             <button
               aria-pressed={wantsQuit}
               className={wantsQuit ? 'quit on' : 'quit'}
-              onClick={() => {
-                onToggleQuit();
-                // Nach dem Spiel heißt „aufhören“ auch: Ich bin fertig mit diesem Spiel, weiter zur Abstimmung.
-                if (!wantsQuit) onNext();
-              }}
+              onClick={onToggleQuit}
             >
               {wantsQuit ? 'Aufhören gewünscht' : 'Ich möchte aufhören'}
             </button>
