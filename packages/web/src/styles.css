@@ -1223,7 +1223,9 @@ img[src*='cards/'], img[src*='cards4/'] { aspect-ratio: 208 / 296; }
 .lesson-cards.fan { flex-wrap: nowrap; }
 .lesson-cards.fan > span + span { margin-left: -22px; }
 @media (max-width: 520px) { .lesson-cards.fan > span + span { margin-left: -40px; } }
-.game-pick { display: grid; gap: 8px; }
+/* Am Handy untereinander, am Computer drei Spiele nebeneinander. */
+.game-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 10px; margin-bottom: 12px; }
+.dialog:has(> .game-pick) { width: min(56rem, 100%); }
 .skat-hand .card:disabled, .stacks .card:disabled { opacity: 1; cursor: default; }
 /* Vom Tipp gemeinte Karten */
 :is(.skat-hand, .stacks, .mau-hand, .sw-row) .card.tip img { outline: 3px solid var(--accent); outline-offset: -3px; }
